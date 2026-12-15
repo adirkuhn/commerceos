@@ -13,6 +13,8 @@ import type { WhatsAppConversation } from './types'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { EntityLink } from '../entities/EntityLink'
 
 function conversationLabel(conv: WhatsAppConversation): string {
   return conv.customer_name || conv.phone_e164
@@ -85,7 +87,7 @@ export default function WhatsAppConversationsPanel() {
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium text-ink truncate">{conversationLabel(conv)}</span>
+                  <span className="text-xs font-medium text-ink truncate"><EntityHoverCard type="customer" id={conv.customer_id}>{conversationLabel(conv)}</EntityHoverCard></span>
                   <span className="text-2xs text-ink-4 shrink-0">
                     {formatDate(conv.last_message_at)}
                   </span>
@@ -108,7 +110,11 @@ export default function WhatsAppConversationsPanel() {
           <>
             <div className="px-5 py-3 border-b border-line shrink-0 flex items-center justify-between gap-3">
               <div>
-                <p className="text-sm font-semibold text-ink">{conversationLabel(selected)}</p>
+                <p className="text-sm font-semibold text-ink">
+                  {selected.customer_id
+                    ? <EntityLink type="customer" id={selected.customer_id} className="hover:underline">{conversationLabel(selected)}</EntityLink>
+                    : conversationLabel(selected)}
+                </p>
                 {selected.customer_name && (
                   <p className="text-2xs text-ink-4">{selected.phone_e164}</p>
                 )}

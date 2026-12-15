@@ -17,6 +17,9 @@ import { Amount, Compare, DateField, Sections, StatementTable, TH, Toolbar, Tota
 import type {
   AssetRegister, AssetRegisterAmounts, CashAccount, CashFlow, DateRange, DocLang, FileFormat, Grain, PartySide, PartyTotals, RevenueAndCosts, StatementSection, VatByCode,
 } from '../../journal/reports/types'
+import { INVOICE_DOC } from '../../journal/reports/types'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { entityPath, type EntityType } from '../../entities/entityTypes'
 
 // The financial reports under Reports: each reads the books (Financial ▸
 // Bookkeeping) and needs a chart of accounts.
@@ -210,9 +213,12 @@ function RevenueCostsReport({ token, currency }: { token: string; currency: stri
   )
 }
 
+// A party's own record, by the side it is on.
+const PARTY_ENTITY: Record<PartySide, EntityType> = { customers: 'customer', suppliers: 'supplier' }
+
 const docPath = (type: string, id: string): string | null => {
   switch (type) {
-    case 'invoice': return `/invoices/${encodeURIComponent(id)}`
+    case INVOICE_DOC: return entityPath('invoice', id)
     case 'incoming_document': return `/incoming/${encodeURIComponent(id)}`
     case 'journal_entry': return `/bookkeeping/entries/${encodeURIComponent(id)}`
   }
@@ -275,7 +281,7 @@ function PartyTotalsReport({ token, currency }: { token: string; currency: strin
                     <td className="px-3 py-2">
                       <button type="button" aria-expanded={expanded} className="flex items-center gap-1 text-ink" onClick={e => { e.stopPropagation(); toggle(p.party_id) }}>
                         {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                        {p.name || t('fin.parties.removed')}
+                        <EntityHoverCard type={PARTY_ENTITY[side]} id={p.name ? p.party_id : null}>{p.name || t('fin.parties.removed')}</EntityHoverCard>
                       </button>
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-ink-3">
@@ -289,7 +295,9 @@ function PartyTotalsReport({ token, currency }: { token: string; currency: strin
                       <tr key={`${d.type}-${d.id}`} className="border-b border-line/30 bg-sunken/40">
                         <td className="pl-9 pr-3 py-1.5">
                           {to ? (
-                            <button type="button" onClick={() => navigate(to)} className="text-accent hover:underline">{t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}</button>
+                            <EntityHoverCard type="invoice" id={d.type === INVOICE_DOC ? d.id : null}>
+                              <button type="button" onClick={() => navigate(to)} className="text-accent hover:underline">{t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}</button>
+                            </EntityHoverCard>
                           ) : t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}
                           <span className="ml-2 text-2xs text-ink-4">{formatDate(d.date)}</span>
                         </td>

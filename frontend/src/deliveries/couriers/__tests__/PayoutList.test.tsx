@@ -6,6 +6,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { PayoutList } from '../PayoutList'
 import { payout } from './fixtures'
 import { forgetSummaries } from '../../../entities/summaries'
+import { OPEN_DELAY } from '../../../entities/EntityHoverCard'
 
 vi.mock('../../courierApi')
 // The pages are only reached with the deliveries module on.
@@ -39,14 +40,15 @@ describe('PayoutList', () => {
     expect(within(rows[0]).getAllByRole('link')[0]).toHaveAttribute('href', '/couriers/c-1/payouts/p-1')
   })
 
-  it("shows a payment's card on its date", async () => {
+  // A list of payments opens each one by its link: no card for the
+  // payment itself (the card would offer the same page again).
+  it("shows no card for a payment in the payments list", async () => {
     forgetSummaries()
-    vi.mocked(api.getPayout).mockResolvedValue(payout({ invoice_reference: 'JK-7' }))
     renderList()
     act(() => within(screen.getAllByTestId('payout')[0]).getAllByRole('link')[0].focus())
-    const card = await screen.findByRole('dialog', { name: 'Courier payment' }, { timeout: 2000 })
-    expect(card).toHaveTextContent('JK-7')
-    expect(api.getPayout).toHaveBeenCalledWith('', 'p-1')
+    await new Promise(r => setTimeout(r, OPEN_DELAY + 50))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(api.getPayout).not.toHaveBeenCalled()
   })
 
   it('offers Mark as paid only on a payment still to pay', async () => {

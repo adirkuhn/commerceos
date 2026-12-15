@@ -1,7 +1,9 @@
 import { CheckCircle, PackagePlus, Tag, Truck, Undo2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '../oms/types'
-import { customerName, shippingAddressLine, shippingMethodLabel } from '../oms/salesOrderDisplay'
+import { shippingAddressLine, shippingMethodLabel } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard } from '../oms/OrderCards'
+import { orderNumber } from './orderDisplay'
 import { Money } from '../format/amountVisibility'
 
 interface PackingSessionHeaderProps {
@@ -22,9 +24,9 @@ export function PackingSessionHeader({ order, showCreateLabel, readOnly, onCreat
     <div className="flex items-center gap-4 px-6 py-3 border-b border-line shrink-0">
       <div className="flex-1">
         <div className="flex items-center gap-2 mb-0.5">
-          <h2 className="text-sm font-semibold text-ink">#{order.number || order.external_order_id}</h2>
+          <h2 className="text-sm font-semibold text-ink">#{orderNumber(order)}</h2>
           <span className="text-xs text-ink-4">·</span>
-          <span className="text-xs text-ink-3">{customerName(order)}</span>
+          <span className="text-xs text-ink-3"><OrderCustomerCard order={order} /></span>
         </div>
         <p className="text-xs text-ink-4"><Money minor={order.total_minor_units} currency={order.currency_code} /></p>
         {shippingAddressLine(order.shipping) && (

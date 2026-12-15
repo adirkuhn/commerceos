@@ -17,7 +17,8 @@ import { CustomerDetailPage } from '../customers/CustomerDetailPage'
 import { CustomerEditPage } from '../customers/CustomerEditPage'
 import { customerName } from '../customers/identity/customerIdentity'
 import { apiErrorText } from '../api/apiErrorText'
-import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { rowOpenProps } from '../components/common/rowOpen'
+import { entityPath } from '../entities/entityTypes'
 
 const PAGE_SIZE = 20
 
@@ -166,7 +167,7 @@ export default function Customers() {
             {paged.map(c => (
               <tr
                 key={c.id}
-                onClick={() => navigate(`/customers/${c.id}`)}
+                {...rowOpenProps(() => navigate(entityPath('customer', c.id)))}
                 className="group hover:bg-hover/60 transition-colors cursor-pointer"
               >
                 <td className="px-2 py-2.5">
@@ -176,7 +177,7 @@ export default function Customers() {
                 </td>
                 <td className="px-3 py-2.5 max-w-[280px]">
                   <p className="font-medium text-ink truncate">
-                    <EntityHoverCard type="customer" id={c.id}>{customerName(c)}</EntityHoverCard>
+                    {customerName(c)}
                     {c.client_number && <span className="ml-1.5 text-2xs font-normal text-ink-4 tabular-nums">#{c.client_number}</span>}
                   </p>
                   <p className="text-2xs text-ink-4 truncate">

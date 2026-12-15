@@ -11,6 +11,7 @@ import Pagination from '../../components/common/Pagination'
 import { INTERNAL_TYPE, enrollmentLabel } from './salesChannelConstants'
 import { PricingSection } from './PricingSection'
 import { apiErrorText } from '../../api/apiErrorText'
+import { EntityLink } from '../../entities/EntityLink'
 
 const PER_PAGE = 20
 
@@ -159,7 +160,7 @@ export function ChannelProductsPanel({ channel, onClose, update, categories }: C
             {items.map(({ product, enrolled }) => (
               <div key={product.id} className="flex items-center justify-between px-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-ink truncate">{product.name}</p>
+                  <p className="text-xs font-medium text-ink truncate"><EntityLink type="product" id={product.id} className="hover:underline">{product.name}</EntityLink></p>
                   {(product.tags ?? []).length > 0 && (
                     <p className="text-2xs text-ink-4 truncate">{(product.tags ?? []).join(', ')}</p>
                   )}

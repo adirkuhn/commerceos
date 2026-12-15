@@ -147,9 +147,7 @@ export function SavedQuotesList({ token, onOpen, onNew }: { token: string; onOpe
                   <input type="checkbox" checked={selected.has(q.id)} onChange={() => toggle(q.id)} aria-label={t('bulk.select', { name: label(q) })} />
                 </td>
                 <td className="px-3 py-2 font-mono text-ink-2">
-                  <EntityHoverCard type="quote" id={q.id}>
-                    {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
-                  </EntityHoverCard>
+                  {q.reference ?? <span className="inline-block px-1.5 py-0.5 rounded bg-fill font-sans text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>}
                   {q.status !== 'draft' && q.status !== 'final' && (
                     <QuoteStatusBadge status={q.status} title={q.status === 'sent' && q.sent_at ? formatDateTime(q.sent_at) : undefined} className="ml-1.5" />
                   )}

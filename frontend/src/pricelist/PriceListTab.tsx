@@ -10,6 +10,7 @@ import { CostCell } from './CostCell'
 import { applyDiscount, listPrice, unitEconomics } from './pricing'
 import { belowTargetText, formatPercent, formatQuantity } from './format'
 import type { PriceListRow } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 const PAGE_SIZE = 50
 
@@ -90,7 +91,7 @@ function PriceListTableRow({ token, row, discount, pricesIncludeTax, onCostSaved
   return (
     <tr data-testid={`price-row-${row.sku_id}`} className={clsx(economics.belowTarget && 'bg-danger/10')}>
       <td className="px-3 py-2 max-w-[260px]">
-        <p className="font-medium text-ink truncate">{row.product_name}{row.variant_name && <span className="text-ink-3"> — {row.variant_name}</span>}</p>
+        <p className="font-medium text-ink truncate"><EntityLink type="product" id={row.product_id} className="hover:underline">{row.product_name}</EntityLink>{row.variant_name && <span className="text-ink-3"> — {row.variant_name}</span>}</p>
         <p className="text-2xs font-mono text-ink-4 truncate">{row.sku_code}</p>
       </td>
       <td className="px-3 py-2 text-right tabular-nums text-ink-2">{formatQuantity(row, row.available_quantity)}</td>

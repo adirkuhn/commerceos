@@ -48,6 +48,7 @@ describe('Reviews', () => {
     expect(await screen.findByText('Ada')).toBeInTheDocument()
     expect(screen.getByText('Loved it')).toBeInTheDocument()
     expect(screen.getByLabelText('5 out of 5 stars')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'product-1' })).toHaveAttribute('href', '/products/product-1')
   })
 
   it('filters by search', async () => {

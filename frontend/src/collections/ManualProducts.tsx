@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { listProducts } from '../pms/api'
 import type { Product } from '../pms/types'
 import { inputClass } from './styles'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 /** Hand-picked products of a manual collection, in the order shown to shoppers. */
 export function ManualProducts({ ids, names, onChange }: { ids: string[]; names: Record<string, string>; onChange: (ids: string[], names: Record<string, string>) => void }) {
@@ -36,7 +37,7 @@ export function ManualProducts({ ids, names, onChange }: { ids: string[]; names:
         {ids.map((id, i) => (
           <li key={id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-xs">
             <span className="text-ink-4 w-5">{i + 1}.</span>
-            <span className="flex-1 truncate text-ink-2">{names[id] ?? id}</span>
+            <span className="flex-1 truncate text-ink-2"><EntityHoverCard type="product" id={id}>{names[id] ?? id}</EntityHoverCard></span>
             <button type="button" aria-label={t('manual.moveUp')} disabled={i === 0} onClick={() => move(i, -1)} className="disabled:opacity-30"><ArrowUp size={12} /></button>
             <button type="button" aria-label={t('manual.moveDown')} disabled={i === ids.length - 1} onClick={() => move(i, 1)} className="disabled:opacity-30"><ArrowDown size={12} /></button>
             <button type="button" aria-label={t('manual.remove', { name: names[id] ?? id })} onClick={() => onChange(ids.filter(x => x !== id), names)} className="hover:text-danger"><X size={12} /></button>

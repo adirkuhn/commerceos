@@ -2,7 +2,6 @@ import { useRevenueAccounts } from '../../documents/lines/useRevenueAccounts'
 import { useEffect, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, Pause, Play, Trash2 } from 'lucide-react'
-import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../../api/apiErrorText'
 import { useConfirm } from '../../components/common/useConfirm'
@@ -25,6 +24,8 @@ import type { Invoice } from '../types'
 import { createRecurring, deleteRecurring, setRecurringActive, updateRecurring } from './api'
 import { formFrom, toRecurringInput, tomorrow, type RecurringForm } from './form'
 import type { RecurringInvoice, RecurringUnit } from './types'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { EntityLink } from '../../entities/EntityLink'
 
 const UNITS: RecurringUnit[] = ['week', 'month', 'quarter', 'year']
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
@@ -220,7 +221,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
               {noEmail && form.customer && (
                 <p role="alert" className="text-2xs text-warning">
                   {t('recurring.noEmail')}{' '}
-                  <Link to={`/customers/${encodeURIComponent(form.customer.id)}`} className="underline">{t('recurring.addEmail')}</Link>
+                  <EntityLink type="customer" id={form.customer.id} className="underline">{t('recurring.addEmail')}</EntityLink>
                 </p>
               )}
             </RailSection>
@@ -233,7 +234,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
                 <ul className="space-y-1">
                   {made.map(inv => (
                     <li key={inv.id} className="flex items-center justify-between text-xs">
-                      <button type="button" onClick={() => onOpenInvoice(inv.id)} className="font-mono text-accent hover:underline">{inv.number}</button>
+                      <EntityHoverCard type="invoice" id={inv.id}><button type="button" onClick={() => onOpenInvoice(inv.id)} className="font-mono text-accent hover:underline">{inv.number}</button></EntityHoverCard>
                       <span className="text-ink-4">{inv.issue_date && formatDate(inv.issue_date)}</span>
                       <span className="tabular-nums"><Money minor={inv.totals.gross_minor} currency={inv.currency} /></span>
                     </li>

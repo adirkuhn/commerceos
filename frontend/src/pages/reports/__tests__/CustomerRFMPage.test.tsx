@@ -39,7 +39,7 @@ describe('CustomerRFMPage', () => {
     renderAt(<CustomerRFMPage />, '/reports')
 
     const champions = await screen.findByTestId('rfm-champions')
-    expect(within(champions).getByText('Champion Customer')).toBeInTheDocument()
+    expect(within(champions).getByRole('link', { name: 'Champion Customer' })).toHaveAttribute('href', '/customers/cust-champ')
     expect(within(screen.getByTestId('rfm-lost')).getByText('None')).toBeInTheDocument()
   })
 

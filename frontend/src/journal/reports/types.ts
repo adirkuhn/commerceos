@@ -61,9 +61,12 @@ export interface ProfitAndLoss {
 
 export type AgeingSide = 'debtors' | 'creditors'
 
+// The document type of a sales invoice in the reports.
+export const INVOICE_DOC = 'invoice'
+
 export interface AgedItem {
   document_id: string
-  document_type: 'invoice' | 'incoming_document'
+  document_type: typeof INVOICE_DOC | 'incoming_document'
   number: string
   date: string
   due_date?: string | null

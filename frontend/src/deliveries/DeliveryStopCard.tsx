@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import { Snowflake } from 'lucide-react'
 import clsx from 'clsx'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { EntityLink } from '../entities/EntityLink'
+import { entityPath } from '../entities/entityTypes'
+import { Link } from 'react-router-dom'
 import { deliverySlotText } from './localDelivery'
 import { stopAddress } from './deliveryDay'
 import type { DeliveryStop } from './types'
@@ -9,7 +12,7 @@ import type { DeliveryStop } from './types'
 // One stop on the driver's list: when, who, where, whether someone will
 // be home, who drives it (courier), and what goes in the bag (cold items
 // marked).
-export function DeliveryStopCard({ stop, index, courier }: { stop: DeliveryStop; index: number; courier?: string }) {
+export function DeliveryStopCard({ stop, index, courier, courierId }: { stop: DeliveryStop; index: number; courier?: string; courierId?: string | null }) {
   const { t } = useTranslation('deliveries')
   const r = stop.recipient
   return (
@@ -23,12 +26,14 @@ export function DeliveryStopCard({ stop, index, courier }: { stop: DeliveryStop;
           <p className="font-semibold text-ink">{[r.name, r.company].filter(Boolean).join(' · ')}</p>
           {stopAddress(r).map(line => <p key={line} className="text-ink-2">{line}</p>)}
           {r.phone && <p className="text-ink-3">{t('day.phone')} <a href={`tel:${r.phone}`} className="text-ink">{r.phone}</a></p>}
-          {courier && <p className="text-ink-3" data-testid="stop-courier">{t('day.courier')}: <span className="font-semibold text-ink-2">{courier}</span></p>}
+          {courier && <p className="text-ink-3" data-testid="stop-courier">{t('day.courier')}: <span className="font-semibold text-ink-2">{courierId ? <EntityLink type="courier" id={courierId} className="hover:underline">{courier}</EntityLink> : courier}</span></p>}
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">
-          <Link to={`/sales-orders/${encodeURIComponent(stop.sales_order_id)}`} className="font-semibold text-accent tabular-nums" aria-label={t('day.openOrder', { number: stop.number })}>
-            #{stop.number}
-          </Link>
+          <EntityHoverCard type="order" id={stop.sales_order_id}>
+            <Link to={entityPath('order', stop.sales_order_id)} className="font-semibold text-accent tabular-nums" aria-label={t('day.openOrder', { number: stop.number })}>
+              #{stop.number}
+            </Link>
+          </EntityHoverCard>
           <span className={clsx('px-1.5 py-0.5 rounded-sm text-2xs font-semibold', stop.presence_confirmed_at ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning')}>
             {stop.presence_confirmed_at ? t('day.presenceConfirmed') : t('day.presenceMissing')}
           </span>

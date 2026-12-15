@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { Ageing, BalanceSheet, ProfitAndLoss, StatementSection } from '../types'
 
 vi.mock('../api', () => ({
@@ -11,6 +12,7 @@ vi.mock('../api', () => ({
   getStockValuation: vi.fn(), exportStockValuation: vi.fn(),
 }))
 vi.mock('../../api', () => ({ getPeriods: vi.fn() }))
+vi.mock('../../../customers/api', () => ({ getCustomer: vi.fn().mockRejectedValue(new Error('offline')) }))
 import * as api from '../api'
 import * as journalApi from '../../api'
 import { ReportsView } from '../ReportsView'
@@ -258,6 +260,7 @@ describe('debtors and creditors', () => {
     expect(screen.getByTestId('report-filter')).toHaveTextContent(/^Debtors up to and including \w+ \d{4}$/)
     expect(screen.queryByRole('button', { name: /^Go to/ })).not.toBeInTheDocument()
     expect(screen.getByTestId('ageing-totals')).toHaveTextContent('121.00')
+    await expectHoverCard(within(row).getByText('Jan Voorbeeld'), '/customers/c1')
     await userEvent.click(row)
     await userEvent.click(await screen.findByRole('button', { name: '2026-0001' }))
     expect(navigate).toHaveBeenCalledWith('/invoices/inv-1')

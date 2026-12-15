@@ -9,6 +9,7 @@ import { FormCard } from './FormCard'
 import * as pmsApi from './api'
 import type { SKUSupplierCosts, SupplierCostEntry, SupplierCostKind } from './types'
 import { EntityLink } from '../entities/EntityLink'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const PAGE_SIZE = 20
 
@@ -65,6 +66,10 @@ export function SupplierCostsCard({ skuId, inventoryCostMinorUnits }: { skuId: s
   const currency = data?.currency_code ?? ''
   const money = (minor: number) => <Money minor={minor} currency={currency} />
   const supplierLabel = (name: string | null, id: string | null) => name ?? (id ? t('supplierCosts.deletedSupplier') : t('supplierCosts.noSupplier'))
+  // A supplier still on file links to it; a deleted one is plain text.
+  const supplierRef = (name: string | null, id: string | null) => name && id
+    ? <EntityLink type="supplier" id={id} className="hover:underline">{name}</EntityLink>
+    : supplierLabel(name, id)
   const filterName = supplierFilter && data?.by_supplier.find(s => s.supplier_id === supplierFilter)?.supplier_name
 
   return (
@@ -83,7 +88,7 @@ export function SupplierCostsCard({ skuId, inventoryCostMinorUnits }: { skuId: s
                 <>
                   <div className="font-medium text-ink">{money(data.last.landed_unit_cost_minor_units)}</div>
                   <div className="text-2xs text-ink-4 mt-0.5">
-                    {supplierLabel(data.last.supplier_name, data.last.supplier_id)} · {formatDate(data.last.received_at)} ·{' '}
+                    {supplierRef(data.last.supplier_name, data.last.supplier_id)} · {formatDate(data.last.received_at)} ·{' '}
                     <EntityLink type="purchase-order" id={data.last.purchase_order_id} className="text-accent hover:underline">{t('supplierCosts.purchaseOrder')}</EntityLink>
                   </div>
                 </>
@@ -123,12 +128,14 @@ export function SupplierCostsCard({ skuId, inventoryCostMinorUnits }: { skuId: s
                     <tr key={s.supplier_id ?? 'none'} data-testid="supplier-row">
                       <td className="py-1.5 pr-3">
                         {s.supplier_id ? (
-                          <button
-                            type="button" onClick={() => setSupplierFilter(s.supplier_id)} title={t('supplierCosts.filterHint')}
-                            className={clsx('text-accent hover:underline', supplierFilter === s.supplier_id && 'font-semibold')}
-                          >
-                            {supplierLabel(s.supplier_name, s.supplier_id)}
-                          </button>
+                          <EntityHoverCard type="supplier" id={s.supplier_name ? s.supplier_id : null}>
+                            <button
+                              type="button" onClick={() => setSupplierFilter(s.supplier_id)} title={t('supplierCosts.filterHint')}
+                              className={clsx('text-accent hover:underline', supplierFilter === s.supplier_id && 'font-semibold')}
+                            >
+                              {supplierLabel(s.supplier_name, s.supplier_id)}
+                            </button>
+                          </EntityHoverCard>
                         ) : <span className="text-ink-3 italic">{supplierLabel(null, null)}</span>}
                       </td>
                       <td className="py-1.5 pr-3 text-ink">{s.last_landed_unit_cost_minor_units != null ? money(s.last_landed_unit_cost_minor_units) : '—'}</td>
@@ -169,7 +176,7 @@ export function SupplierCostsCard({ skuId, inventoryCostMinorUnits }: { skuId: s
                   {items.map((e, i) => (
                     <tr key={`${e.purchase_order_line_item_id}-${e.kind}-${e.received_at}-${i}`} data-testid="history-row">
                       <td className="py-1.5 pr-3 text-ink-2 whitespace-nowrap">{formatDate(e.received_at)}</td>
-                      <td className="py-1.5 pr-3 text-ink-2">{supplierLabel(e.supplier_name, e.supplier_id)}</td>
+                      <td className="py-1.5 pr-3 text-ink-2">{supplierRef(e.supplier_name, e.supplier_id)}</td>
                       <td className="py-1.5 pr-3">
                         <span className={clsx('px-1.5 py-0.5 rounded text-2xs', KIND_STYLE[e.kind])}>{t(`supplierCosts.kinds.${e.kind}`)}</span>
                       </td>

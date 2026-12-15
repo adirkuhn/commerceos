@@ -3,7 +3,9 @@ import { Search, Lock } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { QueueEntry } from '../oms/types'
-import { customerName, salesOrderSourceLabel } from '../oms/salesOrderDisplay'
+import { salesOrderSourceLabel } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard } from '../oms/OrderCards'
+import { orderNumber } from '../packing/orderDisplay'
 import { MiniLegs } from '../oms/FulfilmentLegs'
 import { Money } from '../format/amountVisibility'
 import { lockLabel } from '../packing/lockDisplay'
@@ -75,12 +77,12 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
               )}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-semibold text-ink tabular-nums truncate">#{o.number || o.external_order_id}</span>
+                <span className="text-xs font-semibold text-ink tabular-nums truncate">#{orderNumber(o)}</span>
                 {activeOrderId === o.id && activeInProgress
                   ? <span className="text-2xs font-semibold text-accent">{t('queue.inProgress')}</span>
                   : <MiniLegs order={o} />}
               </div>
-              <p className="text-2xs text-ink-3 truncate">{customerName(o)} · {salesOrderSourceLabel(o.source)}</p>
+              <p className="text-2xs text-ink-3 truncate"><OrderCustomerCard order={o} /> · {salesOrderSourceLabel(o.source)}</p>
               <p className="text-2xs text-ink-4 mt-0.5"><Money minor={o.total_minor_units} currency={o.currency_code} static /></p>
               {(lock || in_packing) && (
                 <p className="flex items-center gap-1 mt-1 text-2xs text-ink-4">

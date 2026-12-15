@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { SupplierRecommendationCard } from '../SupplierRecommendationCard'
 import type { RecommendationLine, SupplierRecommendation } from '../types'
+
+const renderCard = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
 function line(overrides: Partial<RecommendationLine> = {}): RecommendationLine {
   return {
@@ -29,16 +33,17 @@ const AS_OF = '2026-10-06'
 
 describe('SupplierRecommendationCard', () => {
   it('shows the supplier, lead time, order-by date and estimated total', () => {
-    render(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
+    renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
 
     expect(screen.getByRole('heading', { name: 'Bauducco NL' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Bauducco NL' })).toHaveAttribute('href', '/suppliers/sup-1')
     expect(screen.getByText('Lead time 21 days')).toBeInTheDocument()
     expect(screen.getByText('Order by 09/10/2026')).toBeInTheDocument()
     expect(screen.getByText(/Est\. €774\.00/)).toBeInTheDocument()
   })
 
   it('explains a seasonal forecast and what to order', () => {
-    render(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
+    renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
 
     const row = screen.getByTestId('recommendation-row')
     expect(within(row).getByText('Kerststol')).toBeInTheDocument()
@@ -53,7 +58,7 @@ describe('SupplierRecommendationCard', () => {
   })
 
   it('shows a weight pool in kg and a recent-velocity forecast', () => {
-    render(<SupplierRecommendationCard group={group({
+    renderCard(<SupplierRecommendationCard group={group({
       lines: [line({
         is_weight_pool: true, on_hand: 2000, on_order: { sent: 0, draft: 0 }, purchase_quantity: 42, units_per_purchased_item: 1000,
         forecast: { units: 44000, method: 'recent_velocity', growth_factor: 1, days: 44, recent_units: 56000, last_year_units: 0 },
@@ -70,7 +75,7 @@ describe('SupplierRecommendationCard', () => {
   })
 
   it('flags SKUs without a supplier and an assumed lead time', () => {
-    render(<SupplierRecommendationCard group={group({
+    renderCard(<SupplierRecommendationCard group={group({
       supplier_id: null, supplier_name: '', lead_time_days: 14, lead_time_assumed: true, estimated_cost_minor_units: null,
       lines: [line({ unit_cost_minor_units: null, estimated_cost_minor_units: null })],
     })} asOf={AS_OF} />)
@@ -82,7 +87,7 @@ describe('SupplierRecommendationCard', () => {
   })
 
   it('shows a season line\'s pre-season demand and seasonal lift', () => {
-    render(<SupplierRecommendationCard group={group({
+    renderCard(<SupplierRecommendationCard group={group({
       lines: [line({ pre_season: { units: 48, method: 'seasonal', growth_factor: 1.18, days: 38 }, seasonal_lift: 18.64 })],
     })} asOf={AS_OF} />)
 
@@ -92,7 +97,7 @@ describe('SupplierRecommendationCard', () => {
   })
 
   it('is read-only without an order action', () => {
-    render(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
+    renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
     expect(screen.queryByRole('button', { name: 'Create draft PO' })).not.toBeInTheDocument()
   })
 })
@@ -105,7 +110,7 @@ describe('SupplierRecommendationCard ordering', () => {
 
   it('creates a draft PO with the edited quantities, skipping zeros', async () => {
     const onCreateOrder = vi.fn().mockResolvedValue(undefined)
-    render(<SupplierRecommendationCard group={twoLines} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
+    renderCard(<SupplierRecommendationCard group={twoLines} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
 
     const pan = screen.getByLabelText('Quantity for Kerststol')
     expect(pan).toHaveValue(172)
@@ -122,7 +127,7 @@ describe('SupplierRecommendationCard ordering', () => {
 
   it('needs a supplier picked for products never bought on a PO', async () => {
     const onCreateOrder = vi.fn().mockResolvedValue(undefined)
-    render(<SupplierRecommendationCard group={group({ supplier_id: null, supplier_name: '' })} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
+    renderCard(<SupplierRecommendationCard group={group({ supplier_id: null, supplier_name: '' })} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
 
     const create = screen.getByRole('button', { name: 'Create draft PO' })
     expect(create).toBeDisabled()
@@ -134,7 +139,7 @@ describe('SupplierRecommendationCard ordering', () => {
 
   it('shows why creating failed', async () => {
     const onCreateOrder = vi.fn().mockRejectedValue(new Error('insufficient role'))
-    render(<SupplierRecommendationCard group={group()} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
+    renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} suppliers={suppliers} onCreateOrder={onCreateOrder} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Create draft PO' }))
 
@@ -143,7 +148,7 @@ describe('SupplierRecommendationCard ordering', () => {
   })
 
   it('can\'t create an order with nothing in it', async () => {
-    render(<SupplierRecommendationCard group={group()} asOf={AS_OF} suppliers={suppliers} onCreateOrder={vi.fn()} />)
+    renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} suppliers={suppliers} onCreateOrder={vi.fn()} />)
 
     await userEvent.clear(screen.getByLabelText('Quantity for Kerststol'))
 

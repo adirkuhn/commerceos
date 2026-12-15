@@ -228,7 +228,7 @@ function InventoryStockView({ token, view, warehouses, onClose, onViewHistory, o
   const initialRow = batchParam ? { batch: batchParam } : ledgerParam ? { ledger: ledgerParam } : null
   return (
     <AdjustStockPage
-      token={token} productName={data.productName} sku={data.sku} warehouses={warehouses} initialRow={initialRow}
+      token={token} productId={view.productId} productName={data.productName} sku={data.sku} warehouses={warehouses} initialRow={initialRow}
       onClose={onClose} onViewHistory={onViewHistory} onWriteOff={onWriteOff}
     />
   )

@@ -13,7 +13,8 @@ import { getEntry, getPeriodLock, reverseEntry } from './api'
 import { KindBadge } from './JournalList'
 import { today } from './lines'
 import { entrySourcePath } from './posting'
-import type { JournalEntry, JournalSource, PeriodLock } from './types'
+import type { JournalEntry, JournalLine, JournalSource, PeriodLock } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
 
@@ -109,7 +110,7 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
                   </td>
                   <td className="px-3 py-2 text-ink-3">
                     {l.description}
-                    {l.party_name && <span className="block text-ink-4">{l.party_name}</span>}
+                    {l.party_name && <span className="block text-ink-4"><PartyName line={l} /></span>}
                     {l.foreign_currency && l.foreign_amount_minor != null && (
                       <span className="block text-2xs text-ink-4 tabular-nums" data-testid="foreign-amount">
                         <Money minor={l.foreign_amount_minor} currency={l.foreign_currency} />
@@ -133,6 +134,13 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
       )}
     </div>
   )
+}
+
+// The customer or supplier a line is booked on, linked to its record.
+function PartyName({ line }: { line: JournalLine }) {
+  if (line.customer_id) return <EntityLink type="customer" id={line.customer_id} className="hover:underline">{line.party_name}</EntityLink>
+  if (line.supplier_id) return <EntityLink type="supplier" id={line.supplier_id} className="hover:underline">{line.party_name}</EntityLink>
+  return <>{line.party_name}</>
 }
 
 // Which document an entry was posted from, with a way to it. It follows

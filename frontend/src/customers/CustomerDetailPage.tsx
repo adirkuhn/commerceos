@@ -15,6 +15,7 @@ import { ContactPersonsCard } from './contactPersons/ContactPersonsCard'
 import { CompanyDetailsCard } from './contactPersons/CompanyDetailsCard'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityLink } from '../entities/EntityLink'
 
 // "3 days ago" style formatting for the "Last order placed" stat -- no
 // shared relative-time utility exists elsewhere in the app to reuse.
@@ -60,6 +61,8 @@ function AddressLines({ address }: { address?: Address }) {
 interface CustomerTimelineEntry {
   id: string
   label: string
+  // The order the entry is about, linked from the timeline.
+  orderId?: string
   date: Date
 }
 
@@ -69,6 +72,7 @@ interface CustomerTimelineEntry {
 function buildCustomerTimeline(customer: Customer, orders: SalesOrder[], formatMoney: (minor: number, currency: string) => string): CustomerTimelineEntry[] {
   const entries: CustomerTimelineEntry[] = orders.map(o => ({
     id: `order-${o.id}`,
+    orderId: o.id,
     label: i18next.t('customers:detail.placedOrder', { number: o.number || o.external_order_id, total: formatMoney(o.total_minor_units, o.currency_code) }),
     date: new Date(o.occurred_at),
   }))
@@ -211,7 +215,7 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
                     <p className="text-ink-4">{t('detail.noActivity')}</p>
                   ) : timeline.map(entry => (
                     <div key={entry.id} className="flex justify-between gap-3 text-ink-3">
-                      <span className="text-ink">{entry.label}</span>
+                      <span className="text-ink">{entry.orderId ? <EntityLink type="order" id={entry.orderId} className="hover:underline">{entry.label}</EntityLink> : entry.label}</span>
                       <span className="shrink-0">{formatDateTime(entry.date)}</span>
                     </div>
                   ))}

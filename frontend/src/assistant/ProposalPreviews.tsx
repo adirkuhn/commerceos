@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ProposalMoney as Money } from './ProposalMoney'
 import { ProposalLinesTable, ShortfallList } from './ProposalLines'
+import { EntityLink } from '../entities/EntityLink'
 import type {
   ConversionProposalPreview, CustomerProposalPreview, DraftState, DraftUpdateProposalPreview, InvoiceProposalPreview,
   ProposalCustomer, QuoteProposalPreview,
@@ -14,7 +15,7 @@ function Customer({ customer }: { customer?: ProposalCustomer | null }) {
       <span className="text-ink-4">{t('proposal.customer')}: </span>
       {customer ? (
         <>
-          <span className="text-ink">{customer.name}</span>
+          <span className="text-ink">{customer.id ? <EntityLink type="customer" id={customer.id} className="hover:underline">{customer.name}</EntityLink> : customer.name}</span>
           {customer.email && <span className="text-ink-4"> · {customer.email}</span>}
         </>
       ) : t('proposal.noCustomer')}
@@ -56,7 +57,7 @@ export function ConversionPreview({ preview, warehouseId, onWarehouse, editable 
   const id = `proposal-warehouse-${preview.quote_id}`
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium text-ink">{preview.name}</p>
+      <p className="text-sm font-medium text-ink"><EntityLink type="quote" id={preview.quote_id} className="hover:underline">{preview.name}</EntityLink></p>
       <Customer customer={preview.customer} />
       <ProposalLinesTable lines={preview.lines} currency={preview.currency_code} showListPrice={false} />
       <Total minor={preview.total_minor_units} currency={preview.currency_code} />

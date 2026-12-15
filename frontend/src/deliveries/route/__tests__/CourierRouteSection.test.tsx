@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../routeApi')
 import * as api from '../../routeApi'
@@ -26,7 +27,7 @@ const mapsHref = () => new URL(screen.getByRole('link', { name: /google maps/i }
 beforeEach(() => { vi.resetAllMocks() })
 
 function renderSection(connected = true, courier: Courier | null = anna) {
-  return render(<CourierRouteSection token="tok" date="2026-12-12" group={{ courier, stops }} start="Shop 1, 1000 AA Amsterdam, NL" connected={connected} />)
+  return render(<MemoryRouter><CourierRouteSection token="tok" date="2026-12-12" group={{ courier, stops }} start="Shop 1, 1000 AA Amsterdam, NL" connected={connected} /></MemoryRouter>)
 }
 
 describe('CourierRouteSection', () => {
@@ -35,6 +36,7 @@ describe('CourierRouteSection', () => {
 
     expect(screen.getByText('Route · Anna')).toBeTruthy()
     expect(numbers()).toEqual(['#C', '#A', '#B'])
+    expect(screen.getByRole('link', { name: '#A' })).toHaveAttribute('href', '/sales-orders/a')
     const q = mapsHref()
     expect(q.get('origin')).toBe('Shop 1, 1000 AA Amsterdam, NL')
     expect(q.get('destination')).toBe('Straat b, 1000AA Stad, NL')
@@ -84,7 +86,7 @@ describe('CourierRouteSection', () => {
     vi.mocked(api.planDeliveryRoute).mockResolvedValue(route)
     vi.mocked(api.fillDeliveryRouteKm).mockResolvedValue({ route, filled: ['a'], kept: ['b'] })
     const onKmFilled = vi.fn()
-    render(<CourierRouteSection token="tok" date="2026-12-12" group={{ courier: anna, stops }} start="Shop" connected onKmFilled={onKmFilled} />)
+    render(<MemoryRouter><CourierRouteSection token="tok" date="2026-12-12" group={{ courier: anna, stops }} start="Shop" connected onKmFilled={onKmFilled} /></MemoryRouter>)
     fireEvent.click(screen.getByRole('button', { name: /plan best route/i }))
 
     fireEvent.click(await screen.findByRole('button', { name: /use route km/i }))

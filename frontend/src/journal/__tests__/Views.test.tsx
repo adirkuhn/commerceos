@@ -44,6 +44,17 @@ describe('EntryPage', () => {
     expect(props.onAccount).toHaveBeenCalledWith('sales')
   })
 
+  it('links the customer or supplier a line is booked on', async () => {
+    show(entry({ lines: [
+      { id: 'l1', position: 0, ledger_account_id: 'bank', debit_minor: 100, credit_minor: 0, description: '', customer_id: 'c1', party_name: 'Jan Voorbeeld' },
+      { id: 'l2', position: 1, ledger_account_id: 'sales', debit_minor: 0, credit_minor: 100, description: '', supplier_id: 's1', party_name: 'Groothandel' },
+      { id: 'l3', position: 2, ledger_account_id: 'vat', debit_minor: 0, credit_minor: 0, description: '', party_name: 'Removed party' },
+    ] }))
+    expect(await screen.findByRole('link', { name: 'Jan Voorbeeld' })).toHaveAttribute('href', '/customers/c1')
+    expect(screen.getByRole('link', { name: 'Groothandel' })).toHaveAttribute('href', '/suppliers/s1')
+    expect(screen.getByText('Removed party').closest('a')).toBeNull()
+  })
+
   it('reverses an entry made by hand', async () => {
     vi.mocked(api.reverseEntry).mockResolvedValue(entry({ id: 'rev', kind: 'reversal', reverses_entry_id: 'e1' }))
     const props = show()

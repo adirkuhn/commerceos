@@ -3,12 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { CashFlow, PartyTotals, RevenueAndCosts, StatementSection, VatByCode } from '../../../journal/reports/types'
 
 vi.mock('../../../journal/reports/api', () => ({
   getCashFlow: vi.fn(), exportCashFlow: vi.fn(), getRevenueAndCosts: vi.fn(), exportRevenueAndCosts: vi.fn(),
   getPartyTotals: vi.fn(), exportPartyTotals: vi.fn(), getVatByCode: vi.fn(), exportVatByCode: vi.fn(),
 }))
+vi.mock('../../../customers/api', () => ({ getCustomer: vi.fn().mockRejectedValue(new Error('offline')) }))
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: 'customer_owner' } }) }))
 const books = { accounts: [{ id: 'a' }] as unknown[] | null, currency: 'EUR', error: '' }
 vi.mock('../../../journal/useBooks', () => ({ useBooks: () => books }))
@@ -111,6 +113,7 @@ describe('PartyTotalsPage', () => {
     expect(await screen.findByText('Example Shop B.V.')).toBeInTheDocument()
     expect(screen.getByText('66.7%')).toBeInTheDocument()
     expect(screen.getByText('Removed customer or supplier')).toBeInTheDocument()
+    await expectHoverCard(screen.getByText('Example Shop B.V.'), '/customers/c1')
 
     await userEvent.click(screen.getByRole('button', { name: /Example Shop B.V./ }))
     await userEvent.click(screen.getByRole('button', { name: 'Invoice' }))

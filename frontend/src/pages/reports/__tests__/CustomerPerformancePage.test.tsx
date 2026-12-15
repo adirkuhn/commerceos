@@ -36,7 +36,7 @@ describe('CustomerPerformancePage', () => {
   it('shows top customers by revenue', async () => {
     renderAt(<CustomerPerformancePage />, '/reports')
 
-    expect(await screen.findByText('Jane Doe')).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Jane Doe' })).toHaveAttribute('href', '/customers/cust-1')
     expect(screen.getByText('€500.00')).toBeInTheDocument()
   })
 

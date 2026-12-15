@@ -15,10 +15,10 @@ import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useConfirm } from '../components/common/useConfirm'
 import { apiErrorText } from '../api/apiErrorText'
-import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { listLedgerAccounts } from '../bookkeeping/api'
 import { offered, type LedgerAccount } from '../bookkeeping/types'
 import { useModules } from '../modules/ModulesProvider'
+import { rowOpenProps } from '../components/common/rowOpen'
 
 // The accounts a supplier's documents may be booked to by default.
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
@@ -136,7 +136,7 @@ export default function Suppliers() {
             {paged.map(s => (
               <tr
                 key={s.id}
-                onClick={() => openEditor(s.id)}
+                {...rowOpenProps(() => openEditor(s.id))}
                 className="group hover:bg-hover/60 transition-colors cursor-pointer"
               >
                 <td className="px-2 py-2.5">
@@ -145,7 +145,7 @@ export default function Suppliers() {
                   </div>
                 </td>
                 <td className="px-3 py-2.5 max-w-[280px]">
-                  <p className="font-medium text-ink truncate"><EntityHoverCard type="supplier" id={s.id}>{s.name}</EntityHoverCard></p>
+                  <p className="font-medium text-ink truncate">{s.name}</p>
                   {s.email && <p className="text-2xs text-ink-4 truncate">{s.email}</p>}
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{s.country || '—'}</td>

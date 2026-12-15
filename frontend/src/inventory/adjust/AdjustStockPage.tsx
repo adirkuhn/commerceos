@@ -11,6 +11,7 @@ import { formatSKUQuantity, movementTypeLabel } from '../inventoryFormat'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { apiErrorText } from '../../api/apiErrorText'
 import { AdjustStockForm } from './AdjustStockForm'
+import { EntityLink } from '../../entities/EntityLink'
 import { stockSlots, type StockSlot } from './stockSlots'
 import type { BatchRowRef } from '../useSkuActionRoute'
 
@@ -19,8 +20,10 @@ const RECENT = 8
 // The stock page for one SKU: every place it is kept (warehouse + lot) as
 // coupons to pick from, the adjust form, and the latest movements so the
 // change just made shows up underneath.
-export function AdjustStockPage({ token, productName, sku, warehouses, initialRow, onClose, onViewHistory, onWriteOff }: {
+export function AdjustStockPage({ token, productId, productName, sku, warehouses, initialRow, onClose, onViewHistory, onWriteOff }: {
   token: string
+  // The product the SKU belongs to; its name then links to it.
+  productId?: string
   productName: string
   sku: SKU
   warehouses: { id: string; name: string }[]
@@ -51,7 +54,7 @@ export function AdjustStockPage({ token, productName, sku, warehouses, initialRo
           </button>
           <h1 className="text-xl font-semibold leading-tight text-ink">{t('adjust.title')}</h1>
           <p className="mt-0.5 truncate text-xs text-ink-3">
-            {productName} · <span className="font-mono">{sku.sku_code}</span>
+            {productId ? <EntityLink type="product" id={productId} className="hover:underline">{productName}</EntityLink> : productName} · <span className="font-mono">{sku.sku_code}</span>
           </p>
         </div>
         {level && (

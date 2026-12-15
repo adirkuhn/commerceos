@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { Check, ExternalLink, Home, Tag, TriangleAlert } from 'lucide-react'
 import type { PackedOrder } from '../../oms/types'
+import { OrderCustomerLink } from '../../oms/OrderCards'
 import { orderNumber } from '../orderDisplay'
-import { customerName } from '../../oms/salesOrderDisplay'
+import { EntityLink } from '../../entities/EntityLink'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { usePackedSession } from './usePackedSession'
 import { useShippingLabel } from '../useShippingLabel'
@@ -47,12 +47,12 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-ink tabular-nums">#{orderNumber(o)}</h2>
-            <p className="text-xs text-ink-3">{customerName(o)}</p>
+            <p className="text-xs text-ink-3"><OrderCustomerLink order={o} className="hover:underline" /></p>
             <p className="mt-1 text-2xs text-ink-4">{t('packed.packedAt', { time: dates.formatDateTime(entry.packed_at), name: nameFor(entry.packed_by) })}</p>
           </div>
-          <Link to={`/sales-orders/${encodeURIComponent(o.id)}`} className="flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
+          <EntityLink type="order" id={o.id} className="flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
             {t('packed.openOrder')} <ExternalLink size={12} aria-hidden />
-          </Link>
+          </EntityLink>
         </div>
 
         <section className="rounded-xl border border-line bg-raised px-4 py-3" aria-label={t('packed.label')}>

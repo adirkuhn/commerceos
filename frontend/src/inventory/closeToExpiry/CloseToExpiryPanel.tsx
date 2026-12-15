@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { Money } from '../../format/amountVisibility'
 import { DaysLeftStamp } from './DaysLeftStamp'
+import { EntityLink } from '../../entities/EntityLink'
 import { ClearancePromotionDialog, type ClearanceCreated } from './ClearancePromotionDialog'
 import { nextWindowOf } from './clearance'
 import { useSkuTaxContext } from '../../pms/hooks/useSkuTaxContext'
@@ -155,7 +156,7 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
           : <ImageIcon size={14} className="text-ink-4" aria-hidden />}
       </div>
       <div className="min-w-0 flex-1 basis-40">
-        <p className="text-sm font-medium text-ink truncate">{b.product_name}</p>
+        <p className="text-sm font-medium text-ink truncate"><EntityLink type="product" id={b.product_id} className="hover:underline">{b.product_name}</EntityLink></p>
         <p className="text-xs text-ink-4 truncate">
           <span className="font-mono">{b.sku_code}</span>
           {b.lot_number && <>, {t('closeToExpiry.lot', { lot: b.lot_number })}</>}

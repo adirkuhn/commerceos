@@ -21,7 +21,9 @@ import {
   exportAgeing, exportAuditFile, exportBalanceSheet, exportProfitAndLoss, exportStockValuation, getAgeing, getBalanceSheet, getProfitAndLoss,
   getStockValuation,
 } from './api'
-import type { Ageing, AgeingSide, BalanceSheet, DateRange, DocLang, FileFormat, ProfitAndLoss, StatementSection, StockValuation } from './types'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { entityPath, type EntityType } from '../../entities/entityTypes'
+import { INVOICE_DOC, type Ageing, type AgeingSide, type BalanceSheet, type DateRange, type DocLang, type FileFormat, type ProfitAndLoss, type StatementSection, type StockValuation } from './types'
 
 export type ReportSub = 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
 const SUBS: ReportSub[] = ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile']
@@ -316,6 +318,9 @@ function ProfitAndLossReport({ token, currency, lang, setLang, onAccount }: Repo
 // AgeingReport: what is open with each customer (debtors) or supplier
 // (creditors) at the end of a month, by how old it is; a party unfolds
 // into its documents.
+// A party's own record, by the side of the ageing it is on.
+const AGEING_PARTY: Record<AgeingSide, EntityType> = { debtors: 'customer', creditors: 'supplier' }
+
 function AgeingReport({ token, currency, lang, setLang, side, navigate }: ReportProps & { side: AgeingSide }) {
   const { t } = useTranslation('journal')
   const { formatDate } = useDateFormat()
@@ -326,7 +331,7 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
   const { data, error, setError } = useReport<Ageing>(() => getAgeing(token, side, date), [token, side, date])
   const onExport = (f: FileFormat) => exportAgeing(token, side, date, f, lang).catch(e => setError(apiErrorText(e) ?? t('reports.exportFailed')))
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const docPath = (type: string, id: string) => (type === 'invoice' ? `/invoices/${encodeURIComponent(id)}` : `/incoming/${encodeURIComponent(id)}`)
+  const docPath = (type: string, id: string) => (type === INVOICE_DOC ? entityPath('invoice', id) : `/incoming/${encodeURIComponent(id)}`)
   const buckets = [0, 1, 2, 3] as const
   const cell = 'px-4 py-1.5 text-right tabular-nums whitespace-nowrap'
   return (
@@ -355,7 +360,7 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
                         <th scope="row" className="px-4 py-1.5 text-left font-normal">
                           <button type="button" aria-expanded={shown} className="inline-flex items-center gap-1 text-accent hover:underline" onClick={() => toggle(key)}>
                             {shown ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                            {p.name || t('reports.noParty')}
+                            <EntityHoverCard type={AGEING_PARTY[side]} id={p.name ? p.party_id : null}>{p.name || t('reports.noParty')}</EntityHoverCard>
                           </button>
                         </th>
                         {p.buckets.map((a, i) => <td key={i} className={cell}>{a === 0 ? '' : amount(a)}</td>)}
@@ -364,9 +369,11 @@ function AgeingReport({ token, currency, lang, setLang, side, navigate }: Report
                       {shown && p.items.map(it => (
                         <tr key={it.document_id} className="bg-sunken/40">
                           <td className="pl-10 pr-4 py-1.5">
-                            <button type="button" onClick={() => navigate(docPath(it.document_type, it.document_id))} className="text-accent hover:underline">
-                              {it.number || t('reports.noNumber')}
-                            </button>
+                            <EntityHoverCard type="invoice" id={it.document_type === INVOICE_DOC ? it.document_id : null}>
+                              <button type="button" onClick={() => navigate(docPath(it.document_type, it.document_id))} className="text-accent hover:underline">
+                                {it.number || t('reports.noNumber')}
+                              </button>
+                            </EntityHoverCard>
                             <span className="ml-2 text-2xs text-ink-4">
                               {formatDate(it.date)}{it.due_date ? ` · ${t('reports.due', { date: formatDate(it.due_date) })}` : ''} · {t('reports.days', { count: it.days })}
                             </span>

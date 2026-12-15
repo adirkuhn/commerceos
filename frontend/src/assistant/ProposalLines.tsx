@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ProposalMoney as Money } from './ProposalMoney'
 import type { ProposalLine, ProposalShortfall } from './types'
+import { EntityLink } from '../entities/EntityLink'
 
 const TH = 'px-2 py-1.5 text-2xs font-medium text-ink-4 caps-label'
 const TD = 'px-2 py-1.5 text-xs text-ink-2'
@@ -10,12 +11,18 @@ export function variantLabel(l: { variant_name: string; sku_code: string }): str
   return [l.variant_name, l.sku_code].filter(Boolean).join(' · ')
 }
 
-function ProductCell({ line }: { line: { product_name: string; variant_name: string; sku_code: string } }) {
+// A product's name, linked to the product when the line has one.
+function ProductName({ line }: { line: { product_id: string; product_name: string } }) {
   const { t } = useTranslation('assistant')
+  const name = line.product_name || t('proposal.unknownProduct')
+  return line.product_id ? <EntityLink type="product" id={line.product_id} className="hover:underline">{name}</EntityLink> : <>{name}</>
+}
+
+function ProductCell({ line }: { line: { product_id: string; product_name: string; variant_name: string; sku_code: string } }) {
   const sub = variantLabel(line)
   return (
     <td className={TD}>
-      <span className="block text-ink">{line.product_name || t('proposal.unknownProduct')}</span>
+      <span className="block text-ink"><ProductName line={line} /></span>
       {sub && <span className="block text-2xs text-ink-4">{sub}</span>}
     </td>
   )
@@ -66,7 +73,7 @@ export function ShortfallList({ shortfall }: { shortfall: ProposalShortfall[] })
       <ul className="mt-1 flex flex-col gap-0.5">
         {shortfall.map(s => (
           <li key={s.sku_id} className="text-xs text-ink-2">
-            <span className="text-ink">{s.product_name || t('proposal.unknownProduct')}</span>
+            <span className="text-ink"><ProductName line={s} /></span>
             {variantLabel(s) && <span className="text-ink-4"> ({variantLabel(s)})</span>}
             {': '}
             {t('proposal.shortfallLine', { requested: s.requested, available: s.available, short: s.short })}

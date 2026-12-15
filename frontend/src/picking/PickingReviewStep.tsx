@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '../oms/types'
 import type { PickingSessionDetail } from '../scanner/types'
 import { computeMissingItems } from '../scanner/pickingMissingItems'
-import { customerName, shippingAddressLine, shippingMethodLabel } from '../oms/salesOrderDisplay'
+import { shippingAddressLine, shippingMethodLabel } from '../oms/salesOrderDisplay'
+import { OrderCustomerCard } from '../oms/OrderCards'
+import { orderNumber } from '../packing/orderDisplay'
 
 interface PickingReviewStepProps {
   order: SalesOrder
@@ -32,7 +34,7 @@ export function PickingReviewStep({ order, session, error, completing, onConfirm
           have to go back just to double-check who this ships to. */}
       <div className="px-6 py-3 border-b border-line shrink-0">
         <p className="text-sm font-medium text-ink">
-          #{order.number || order.external_order_id} · {customerName(order)}
+          #{orderNumber(order)} · <OrderCustomerCard order={order} />
         </p>
         {shippingAddressLine(order.shipping) && (
           <p className="text-xs text-ink-4 mt-0.5">{shippingAddressLine(order.shipping)}</p>

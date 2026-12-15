@@ -35,6 +35,10 @@ export interface BankAccountInput {
 
 export type Source = 'file' | 'manual' | 'api'
 
+// The kinds of document a bank transaction can be matched to.
+export const MATCH_KIND = { invoice: 'invoice', incoming: 'incoming' } as const
+export type MatchKind = typeof MATCH_KIND[keyof typeof MATCH_KIND]
+
 export interface BankTransaction {
   id: string
   account_id: string
@@ -60,7 +64,7 @@ export type MatchState = 'unmatched' | 'partly' | 'matched'
 export type LinkVia = 'manual' | 'auto' | 'rule'
 
 export interface LinkedPayment {
-  kind: 'invoice' | 'incoming'
+  kind: MatchKind
   payment_id: string
   target_id: string
   label: string
@@ -88,7 +92,7 @@ export interface Matches {
 export type Reason = 'rf' | 'number' | 'amount' | 'iban' | 'name' | 'date' | 'batch'
 
 export interface DocumentSuggestion {
-  kind: 'invoice' | 'incoming'
+  kind: MatchKind
   id: string
   number: string
   reference: string
@@ -110,7 +114,7 @@ export interface DocumentSuggestion {
 export interface MatchProposal {
   id: string
   transaction: BankTransaction
-  kind: 'invoice' | 'incoming'
+  kind: MatchKind
   document_id: string
   /** The invoice's number, the document's reference. */
   label: string

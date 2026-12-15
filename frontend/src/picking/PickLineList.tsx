@@ -3,6 +3,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { PickScan, PickingSessionLineItem } from '../scanner/types'
 import { ProductThumb, ADMIN_THUMB } from '../pms/ProductThumb'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { SoldExpiryNote } from '../oms/SoldExpiryNote'
 import { ChannelReferenceNote } from '../oms/ChannelReferenceNote'
 import { actionLabel } from './pickingDisplay'
@@ -79,7 +80,7 @@ export function PickLineList({ token, sessionId, lineItems, pickedByLineItem, re
               <ProductThumb token={token} productId={li.product_id} mediaId={li.featured_media_id} appearance={ADMIN_THUMB} />
             )}
             <div className="flex-1 min-w-0">
-              <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : 'text-ink')}>{li.name}</p>
+              <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : 'text-ink')}><EntityHoverCard type="product" id={li.product_id}>{li.name}</EntityHoverCard></p>
               <div className="flex items-center gap-2 mt-0.5">
                 <span className="text-2xs font-mono text-ink-4">{li.sku_code}</span>
                 {!li.sku_id && <span className="text-2xs text-warning">{t('line.unlinked')}</span>}

@@ -17,7 +17,7 @@ import { STATUS_STYLES } from '../pms/productFormat'
 import { Money } from '../format/amountVisibility'
 import { ProductEditPage } from '../pms/ProductEditPage'
 import { apiErrorText } from '../api/apiErrorText'
-import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { rowOpenProps } from '../components/common/rowOpen'
 const PAGE_SIZE = 20
 
 // 409 codes for "can't delete, history references it" (backend
@@ -198,7 +198,7 @@ export default function Products() {
             {products.map(p => (
               <tr
                 key={p.id}
-                onClick={() => openEditor(p.id)}
+                {...rowOpenProps(() => openEditor(p.id))}
                 className="group hover:bg-hover/60 transition-colors cursor-pointer"
               >
                 <td className="px-2 py-2.5">
@@ -211,7 +211,7 @@ export default function Products() {
                   )}
                 </td>
                 <td className="px-3 py-2.5 max-w-[220px]">
-                  <p className="font-medium text-ink truncate"><EntityHoverCard type="product" id={p.id}>{p.name}</EntityHoverCard></p>
+                  <p className="font-medium text-ink truncate">{p.name}</p>
                   <p className="text-2xs font-mono text-ink-4 truncate">{p.slug}</p>
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{categoryName(p.category_id)}</td>

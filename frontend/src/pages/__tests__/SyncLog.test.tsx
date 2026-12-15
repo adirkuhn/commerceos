@@ -49,6 +49,7 @@ describe('Sync History page', () => {
     expect(screen.getByText(/mystore\.com/)).toBeInTheDocument()
     expect(screen.getByText('success')).toBeInTheDocument()
     expect(screen.getByText('name:')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'T-Shirt' })).toHaveAttribute('href', '/products/prod-1')
   })
 
   it('falls back to product_id when product_name is missing', async () => {
