@@ -226,6 +226,7 @@ export interface MissingBookingItemReport {
   purchase_order_id: string
   completed_at?: string | null
   line_item_id: string
+  sku_id?: string | null
   sku_code?: string | null
   product_name?: string | null
   raw_description: string

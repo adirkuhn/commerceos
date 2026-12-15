@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryEnum } from '../routing/useQueryState'
 import { useBookingDiscrepancies } from './hooks/useBookingDiscrepancies'
 import { useDateFormat } from '../format/DateFormatProvider'
+import { EntityLink } from '../entities/EntityLink'
 
 const DISCREPANCY_TABS = ['missing', 'damaged-lost'] as const
 
@@ -77,7 +78,7 @@ export function BookingDiscrepanciesPage({ token, onClose }: { token: string; on
                   {report.missing_items.map(m => (
                     <tr key={m.line_item_id} className="hover:bg-hover/60 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-ink-2">{m.sku_code ?? '—'}</td>
-                      <td className="px-4 py-2.5 text-ink">{m.product_name ?? m.raw_description}</td>
+                      <td className="px-4 py-2.5 text-ink"><EntityLink type="sku" id={m.sku_id} className="hover:underline">{m.product_name ?? m.raw_description}</EntityLink></td>
                       <td className="px-4 py-2.5 tabular-nums text-ink-2">{m.expected_qty}</td>
                       <td className="px-4 py-2.5 tabular-nums text-ink-2">{m.scanned_qty}</td>
                       <td className="px-4 py-2.5 tabular-nums text-danger">{m.missing_qty}</td>
@@ -109,7 +110,7 @@ export function BookingDiscrepanciesPage({ token, onClose }: { token: string; on
                   {report.damaged_lost.map(d => (
                     <tr key={d.scan_id} className="hover:bg-hover/60 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-ink-2">{d.sku_code ?? '—'}</td>
-                      <td className="px-4 py-2.5 text-ink">{d.product_name ?? '—'}</td>
+                      <td className="px-4 py-2.5 text-ink"><EntityLink type="sku" id={d.sku_id} className="hover:underline">{d.product_name ?? '—'}</EntityLink></td>
                       <td className="px-4 py-2.5 capitalize text-danger">{d.action_type === 'damaged' ? t('booking.damaged') : d.action_type === 'lost' ? t('booking.lost') : d.action_type}</td>
                       <td className="px-4 py-2.5 tabular-nums text-ink-2">{d.quantity}</td>
                       <td className="px-4 py-2.5 text-ink-3">{d.reason || '—'}</td>
