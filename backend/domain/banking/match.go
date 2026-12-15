@@ -355,6 +355,9 @@ type Suggestion struct {
 	// Best marks the one suggestion that clearly stands out (see
 	// clearBest); the others are only other possibilities.
 	Best bool
+	// dateNear is whether the document is due within a week of the
+	// transaction's day.
+	dateNear bool
 }
 
 func (s Suggestion) has(r Reason) bool {
@@ -372,15 +375,16 @@ func (s Suggestion) named() bool { return s.has(ReasonRF) || s.has(ReasonNumber)
 
 // strength is how sure a suggestion is, beyond its points: 2 when the
 // text names the document and the amount is exactly what is open of it,
-// 1 when the counterparty's account is the party's and the amount is
-// exact, else 0. A payment batch item of just this amount counts as the
-// exact amount.
+// 1 when the amount is exact and either the counterparty's account is the
+// party's, or the name is the party's and the document is due within a
+// week (a card payment in a shop carries nothing more), else 0. A payment
+// batch item of just this amount counts as the exact amount.
 func (s Suggestion) strength() int {
 	exact := s.has(ReasonAmount) || s.has(ReasonBatch)
 	switch {
 	case exact && s.named():
 		return 2
-	case exact && s.has(ReasonIBAN):
+	case exact && s.has(ReasonIBAN), exact && s.has(ReasonName) && s.dateNear:
 		return 1
 	}
 	return 0
@@ -388,11 +392,10 @@ func (s Suggestion) strength() int {
 
 // clearBest is the index of the suggestion that clearly stands out of
 // ranked (best first, as Suggest sorts), -1 when none does: it has the
-// exact amount and is named in the text (RF or number) or comes from the
-// party's own account, and no other suggestion is as strong. A suggestion
-// by the account alone is not clear when the text names another document.
-// Equal amounts, a similar name and a near due date are too common to be
-// clear on their own.
+// exact amount and is named in the text (RF or number), comes from the
+// party's own account, or has the party's name and is due within a week,
+// and no other suggestion is as strong. A suggestion of strength 1 is not
+// clear when the text names another document.
 func clearBest(ranked []Suggestion) int {
 	if len(ranked) == 0 {
 		return -1
@@ -463,6 +466,7 @@ func Suggest(t Transaction, cands []Candidate, limit int) []Suggestion {
 			switch {
 			case days <= 7:
 				add(ReasonDate, pointsDateNear)
+				s.dateNear = true
 			case days <= 31:
 				add(ReasonDate, pointsDateMonth)
 			}
