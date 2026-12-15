@@ -309,7 +309,7 @@ func chooseAll(t *testing.T, svc *bankingapp.Service, c *banking.Connection) *ba
 	for _, o := range c.Offers {
 		ids = append(ids, o.ExternalID)
 	}
-	chosen, err := svc.ChooseAccounts(adminCtx(), c.ID, ids)
+	chosen, err := svc.ChooseAccounts(adminCtx(), c.ID, ids, false)
 	require.NoError(t, err)
 	return chosen
 }
@@ -573,12 +573,12 @@ func TestChooseAccounts_LinksOnlyTheTickedOnes(t *testing.T) {
 	c, err := svc.CompleteConsent(adminCtx(), fd.bank.state, "code-1")
 	require.NoError(t, err)
 
-	_, err = svc.ChooseAccounts(adminCtx(), c.ID, []string{"nope"})
+	_, err = svc.ChooseAccounts(adminCtx(), c.ID, []string{"nope"}, false)
 	assert.ErrorIs(t, err, banking.ErrConnectionNotOffered)
-	_, err = svc.ChooseAccounts(shopCtx(), c.ID, []string{"ext-main"})
+	_, err = svc.ChooseAccounts(shopCtx(), c.ID, []string{"ext-main"}, false)
 	assert.ErrorIs(t, err, banking.ErrConnectionForbidden)
 
-	got, err := svc.ChooseAccounts(adminCtx(), c.ID, []string{"ext-main"})
+	got, err := svc.ChooseAccounts(adminCtx(), c.ID, []string{"ext-main"}, false)
 	require.NoError(t, err)
 	require.Len(t, got.Accounts, 1)
 	assert.Equal(t, "ext-main", got.Accounts[0].ExternalID)

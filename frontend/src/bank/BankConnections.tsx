@@ -75,7 +75,9 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
 
   const sync = (c: BankConnection) => act(c.id, async () => {
     const r = await syncConnection(token, c.id)
-    setMessage(t('connections.synced', { added: r.added, skipped: r.skipped }))
+    setMessage(r.adopted > 0
+      ? t('connections.syncedAdopted', { added: r.added, skipped: r.skipped, adopted: r.adopted })
+      : t('connections.synced', { added: r.added, skipped: r.skipped }))
   })
 
   const reconnect = (c: BankConnection) => {
@@ -209,8 +211,8 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
               )}
               {c.offers.length > 0 && (
                 <ChooseAccounts offers={c.offers} busy={busy === c.id}
-                  onChoose={ids => act(c.id, async () => {
-                    await chooseConnectionAccounts(token, c.id, ids)
+                  onChoose={(ids, startAfter) => act(c.id, async () => {
+                    await chooseConnectionAccounts(token, c.id, ids, startAfter)
                     setMessage(t('connections.choose.done', { count: ids.length }))
                   })} />
               )}
@@ -236,9 +238,20 @@ export function BankConnections({ token, onBack, notice }: { token: string; onBa
 
 // ChooseAccounts lists the accounts a bank gave access to: only the ones
 // ticked are read; the others are left alone.
-function ChooseAccounts({ offers, busy, onChoose }: { offers: BankConnectionOffer[]; busy: boolean; onChoose: (ids: string[]) => Promise<void> }) {
+// An account the shop already holds transactions in (from a bookkeeping
+// import, a statement file or by hand) says so, with the part of a first
+// reading's period it overlaps, and the reading can start the day after
+// its last transaction instead.
+function ChooseAccounts({ offers, busy, onChoose }: {
+  offers: BankConnectionOffer[]
+  busy: boolean
+  onChoose: (ids: string[], startAfterExisting: boolean) => Promise<void>
+}) {
   const { t } = useTranslation('bank')
+  const { formatDate } = useDateFormat()
   const [ticked, setTicked] = useState<Set<string>>(new Set())
+  const [startAfter, setStartAfter] = useState(true)
+  const overlapping = offers.some(o => ticked.has(o.external_id) && o.existing?.overlap_from)
   const toggle = (id: string) => setTicked(prev => {
     const next = new Set(prev)
     if (next.has(id)) next.delete(id)
@@ -258,10 +271,27 @@ function ChooseAccounts({ offers, busy, onChoose }: { offers: BankConnectionOffe
               {o.iban && <span className="font-mono text-ink-4">{o.iban}</span>}
               {o.currency && <span className="text-ink-4">{o.currency}</span>}
             </label>
+            {o.existing && (
+              <p className="ml-6 mt-0.5 text-2xs text-warning" data-testid="offer-overlap">
+                {t('connections.choose.existing', { account: o.existing.account_name, count: o.existing.transactions,
+                  first: formatDate(o.existing.first_booking), last: formatDate(o.existing.last_booking) })}
+                {o.existing.overlap_from && o.existing.overlap_to && <> {t('connections.choose.overlap', {
+                  from: formatDate(o.existing.overlap_from), to: formatDate(o.existing.overlap_to) })}</>}
+              </p>
+            )}
           </li>
         ))}
       </ul>
-      <button type="button" disabled={busy} onClick={() => { void onChoose(offers.filter(o => ticked.has(o.external_id)).map(o => o.external_id)) }}
+      {overlapping && (
+        <label className="mt-2 flex items-start gap-2">
+          <input type="checkbox" checked={startAfter} onChange={e => setStartAfter(e.target.checked)} className="mt-0.5" />
+          <span>
+            <span className="text-ink-2">{t('connections.choose.startAfter')}</span>
+            <span className="block text-2xs text-ink-4">{t('connections.choose.startAfterHint')}</span>
+          </span>
+        </label>
+      )}
+      <button type="button" disabled={busy} onClick={() => { void onChoose(offers.filter(o => ticked.has(o.external_id)).map(o => o.external_id), overlapping && startAfter) }}
         className={`${primary} mt-3`}>
         {ticked.size === 0 ? t('connections.choose.none') : t('connections.choose.submit')}
       </button>

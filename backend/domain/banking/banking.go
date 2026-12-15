@@ -298,6 +298,9 @@ type Import struct {
 	FileName  string
 	Added     int
 	Skipped   int
+	// Adopted counts rows that were already on the account from another
+	// source: the stored row took this source's key instead.
+	Adopted   int
 	CreatedBy *string
 	CreatedAt time.Time
 }
@@ -352,9 +355,11 @@ type Repository interface {
 	CreateTransaction(ctx context.Context, t *Transaction) error
 	UpdateTransaction(ctx context.Context, t *Transaction) error
 	DeleteTransaction(ctx context.Context, id string) error
-	// AddImported writes the import and those of its transactions not
-	// already on the account, and returns those it added.
-	AddImported(ctx context.Context, imp *Import, ts []Transaction) ([]Transaction, error)
+	// AddImported writes the import, gives each adopted row its incoming
+	// key, and adds those of ts not already on the account; it returns
+	// those it added. imp.Skipped comes in as the rows the caller already
+	// left out as known, and goes out with those found on writing too.
+	AddImported(ctx context.Context, imp *Import, ts []Transaction, adopt []Adoption) ([]Transaction, error)
 	ListImports(ctx context.Context, accountID string, limit int) ([]Import, error)
 	// GetImport finds an import by id.
 	GetImport(ctx context.Context, id string) (*Import, error)

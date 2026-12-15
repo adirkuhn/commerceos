@@ -66,6 +66,7 @@ type bankImportModel struct {
 	FileName  string
 	Added     int
 	Skipped   int
+	Adopted   int
 	CreatedBy *string `gorm:"type:uuid"`
 	CreatedAt time.Time
 }
@@ -466,7 +467,7 @@ func (r *BankingRepo) DeleteTransaction(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts []banking.Transaction) ([]banking.Transaction, error) {
+func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts []banking.Transaction, adopt []banking.Adoption) ([]banking.Transaction, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
@@ -476,6 +477,10 @@ func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts [
 		return nil, bankingWriteErr("AddImported import", err)
 	}
 	imp.ID = im.ID
+	adopted, err := r.adopt(tx, imp, adopt)
+	if err != nil {
+		return nil, err
+	}
 	added := 0
 	if len(ts) > 0 {
 		rows := make([]bankTransactionModel, len(ts))
@@ -493,8 +498,10 @@ func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts [
 		}
 		added = int(res.RowsAffected)
 	}
-	imp.Added, imp.Skipped = added, len(ts)-added
-	if err := tx.Model(&bankImportModel{}).Where("id = ?", im.ID).Updates(map[string]any{"added": imp.Added, "skipped": imp.Skipped}).Error; err != nil {
+	imp.Added, imp.Adopted = added, adopted
+	imp.Skipped += len(ts) - added + len(adopt) - adopted
+	if err := tx.Model(&bankImportModel{}).Where("id = ?", im.ID).
+		Updates(map[string]any{"added": imp.Added, "skipped": imp.Skipped, "adopted": imp.Adopted}).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.AddImported counts: %w", err)
 	}
 	// A row already on the account keeps its own import, so the rows of
@@ -522,7 +529,7 @@ func (r *BankingRepo) ListImports(ctx context.Context, accountID string, limit i
 	out := make([]banking.Import, len(rows))
 	for i, m := range rows {
 		out[i] = banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, FileName: m.FileName,
-			Added: m.Added, Skipped: m.Skipped, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
+			Added: m.Added, Skipped: m.Skipped, Adopted: m.Adopted, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
 	}
 	return out, nil
 }
@@ -540,7 +547,7 @@ func (r *BankingRepo) GetImport(ctx context.Context, id string) (*banking.Import
 		return nil, fmt.Errorf("bankingRepo.GetImport: %w", err)
 	}
 	return &banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, FileName: m.FileName,
-		Added: m.Added, Skipped: m.Skipped, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}, nil
+		Added: m.Added, Skipped: m.Skipped, Adopted: m.Adopted, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}, nil
 }
 
 func (r *BankingRepo) DeleteImport(ctx context.Context, id string) error {

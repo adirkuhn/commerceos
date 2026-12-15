@@ -160,6 +160,11 @@ func (l link) Transactions(ctx context.Context, accountID string, since time.Tim
 	return txs, feedError(err)
 }
 
+func (l link) Balance(ctx context.Context, accountID string) (bankfeed.Balance, bool, error) {
+	b, ok, err := l.c.Balance(ctx, accountID)
+	return b, ok, feedError(err)
+}
+
 func (l link) Close(ctx context.Context, sessionID string) error {
 	return feedError(l.c.Close(ctx, sessionID))
 }

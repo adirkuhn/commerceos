@@ -199,6 +199,76 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /bank-accounts/{id}/duplicates:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listBankDuplicates
+      summary: Rows that look like one transaction stored twice (read-only)
+      description: >
+        Pairs of the account's transactions from two different sources (a
+        bookkeeping import or a hand-typed row, a statement file, a live
+        connection) with the same amount, booked at most two days apart,
+        and the same counterparty IBAN -- or, when one has none, alike
+        texts. Each row is in one pair at most; two equal rows of one
+        source are never paired (they can be genuine repeats). keep is the
+        row a merge keeps: the matched one, else the one stored first.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankDuplicateListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-accounts/{id}/balance-check:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getBankBalanceCheck
+      summary: The bank's reported balance against the account's own
+      description: >
+        The booked balance the bank last reported through a live
+        connection (Enable Banking), and the account's opening balance
+        plus its transactions booked up to the same day. data is null when
+        no bank reported a balance.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankBalanceCheckResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-transactions/{id}/merge:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: mergeBankTransactions
+      summary: Merge a duplicate row into this one
+      description: >
+        Moves the duplicate's payments, allocations, provider fee, import
+        links and source keys onto this transaction (the bank's key too,
+        so its next reading does not add the row again), then deletes the
+        duplicate. Its journal entry is reversed and this one is posted
+        again. 409 BANK_MERGE_BOTH_MATCHED when both are matched; 422
+        BANK_MERGE_MISMATCH unless both are on one account with the same
+        amount at most two days apart; 422 BANK_MERGE_SAME.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankMergeInput' }
+      responses:
+        '200':
+          description: the transaction kept
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankTransactionResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /bank-imports:
     post:
       operationId: importBankStatement
@@ -208,7 +278,9 @@ paths:
         (and must match the file's IBAN when both are there). A CSV that is
         not a known format needs the account's column mapping first (422
         BANK_IMPORT_NEEDS_MAPPING). Rows already on the account are skipped
-        and counted.
+        and counted; rows it has from another source (a bookkeeping import,
+        a hand-typed row, a live connection) are adopted -- the stored row
+        takes the file's key -- and counted as adopted.
       requestBody:
         required: true
         content:
@@ -1176,6 +1248,39 @@ components:
         linked_minor: { type: integer, format: int64, description: "how much is matched, with the amount's sign" }
         state: { $ref: '#/components/schemas/MatchState' }
         created_at: { type: string, format: date-time }
+    BankMergeInput:
+      type: object
+      required: [duplicate_id]
+      properties:
+        duplicate_id: { type: string, description: the row to fold into this one and delete }
+    BankDuplicatePair:
+      type: object
+      required: [keep, drop]
+      properties:
+        keep: { $ref: '#/components/schemas/BankTransaction' }
+        drop: { $ref: '#/components/schemas/BankTransaction' }
+    BankDuplicateListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankDuplicatePair' }
+    BankBalanceCheck:
+      type: object
+      required: [reported_minor, reported_on, own_minor, difference_minor]
+      properties:
+        reported_minor: { type: integer, format: int64, description: the booked balance the bank reported }
+        reported_on: { type: string, format: date, description: the day that balance is for }
+        own_minor: { type: integer, format: int64, description: opening balance plus the transactions booked up to reported_on }
+        difference_minor: { type: integer, format: int64, description: own_minor minus reported_minor }
+    BankBalanceCheckResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          nullable: true
+          allOf: [{ $ref: '#/components/schemas/BankBalanceCheck' }]
     BankTransactionResponse:
       type: object
       required: [data]
@@ -1204,7 +1309,7 @@ components:
         account_id: { type: string }
     BankImport:
       type: object
-      required: [id, account_id, format, file_name, added, skipped, created_at]
+      required: [id, account_id, format, file_name, added, skipped, adopted, created_at]
       properties:
         id: { type: string }
         account_id: { type: string }
@@ -1212,6 +1317,7 @@ components:
         file_name: { type: string }
         added: { type: integer }
         skipped: { type: integer, description: rows already on the account }
+        adopted: { type: integer, description: "rows the account already had from another source: they took this import's key instead of being added" }
         created_at: { type: string, format: date-time }
     BankImportListResponse:
       type: object
@@ -1747,10 +1853,11 @@ components:
         revolut: { type: boolean }
     BankConnectionAccount:
       type: object
-      required: [account_id, synced_at]
+      required: [account_id, synced_at, sync_from]
       properties:
         account_id: { type: string }
         synced_at: { type: string, format: date-time, nullable: true }
+        sync_from: { type: string, format: date, nullable: true, description: "the first booking day read, when the shop chose to start after what the account already held" }
     BankConnection:
       type: object
       required: [id, provider, bank_name, country, status, valid_until, last_synced_at, last_error_code, next_attempt_at, signing_public_key, accounts, offers, created_at]
@@ -1783,12 +1890,28 @@ components:
         created_at: { type: string, format: date-time }
     BankConnectionOffer:
       type: object
-      required: [external_id, name, iban, currency]
+      required: [external_id, name, iban, currency, existing]
       properties:
         external_id: { type: string }
         name: { type: string }
         iban: { type: string }
         currency: { type: string }
+        existing:
+          nullable: true
+          description: the shop's account with the offer's IBAN, when it already holds transactions
+          allOf: [{ $ref: '#/components/schemas/BankOfferExisting' }]
+    BankOfferExisting:
+      type: object
+      required: [account_id, account_name, transactions, first_booking, last_booking, overlap_from, overlap_to, start_after]
+      properties:
+        account_id: { type: string }
+        account_name: { type: string }
+        transactions: { type: integer }
+        first_booking: { type: string, format: date }
+        last_booking: { type: string, format: date }
+        overlap_from: { type: string, format: date, nullable: true, description: "start of the part of a first reading's period the account already has; null when none" }
+        overlap_to: { type: string, format: date, nullable: true }
+        start_after: { type: string, format: date, description: "the day after the last transaction: where a reading starts with start_after_existing" }
     BankConnectionChoiceInput:
       type: object
       required: [external_ids]
@@ -1797,6 +1920,14 @@ components:
           type: array
           maxItems: 100
           items: { type: string }
+        start_after_existing:
+          type: boolean
+          default: false
+          description: >
+            Start reading an account that already holds transactions the
+            day after its last one, instead of as far back as a first
+            reading goes. Either way, rows the account already has from
+            another source are adopted, not added twice.
     BankConnectionResponse:
       type: object
       required: [data]
@@ -1863,10 +1994,11 @@ components:
       properties:
         data:
           type: object
-          required: [added, skipped]
+          required: [added, skipped, adopted]
           properties:
             added: { type: integer }
             skipped: { type: integer }
+            adopted: { type: integer, description: rows the accounts already had from another source }
 
     ErrorResponse:
       type: object

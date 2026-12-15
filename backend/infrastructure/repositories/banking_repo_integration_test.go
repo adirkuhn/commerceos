@@ -42,14 +42,14 @@ func TestBankingRepo_ImportSkipsWhatIsThereAndSumsTheBalance(t *testing.T) {
 		}
 		now := time.Now().UTC()
 		imp := &banking.Import{TenantID: tid, AccountID: a.ID, Format: "camt", FileName: "statement.xml", CreatedAt: now}
-		added, err := repo.AddImported(ctx, imp, banking.FromEntries(*a, entries, now))
+		added, err := repo.AddImported(ctx, imp, banking.FromEntries(*a, entries, now), nil)
 		require.NoError(t, err)
 		assert.Len(t, added, 3)
 		assert.NotEmpty(t, added[0].ID)
 
 		again := &banking.Import{TenantID: tid, AccountID: a.ID, Format: "camt", CreatedAt: now}
 		more := append(entries, bankfile.Entry{Date: day, Amount: 100, TransactionID: "REF-9"})
-		added, err = repo.AddImported(ctx, again, banking.FromEntries(*a, more, now))
+		added, err = repo.AddImported(ctx, again, banking.FromEntries(*a, more, now), nil)
 		require.NoError(t, err)
 		require.Len(t, added, 1, "only the new row comes back")
 		assert.Equal(t, int64(100), added[0].AmountMinor)

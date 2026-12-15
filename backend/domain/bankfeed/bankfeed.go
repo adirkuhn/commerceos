@@ -112,6 +112,21 @@ type Feed interface {
 	Transactions(ctx context.Context, accountID string, since time.Time) ([]Transaction, error)
 }
 
+// Balance is an account's booked balance as the bank reports it.
+type Balance struct {
+	AmountMinor int64
+	Currency    string
+	// On is the day the balance is for: the transactions booked up to
+	// and including it.
+	On time.Time
+}
+
+// BalanceFeed is a feed that also reports an account's booked balance;
+// ok is false when the bank gives none.
+type BalanceFeed interface {
+	Balance(ctx context.Context, accountID string) (b Balance, ok bool, err error)
+}
+
 // ConsentLink is a provider the user authorises at their bank.
 type ConsentLink interface {
 	Feed

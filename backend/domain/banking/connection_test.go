@@ -244,3 +244,30 @@ func TestSigningKey_SetAndRemove(t *testing.T) {
 	assert.ErrorIs(t, eb.SetSigningKey("s", now), banking.ErrConnectionWrongKind)
 	assert.ErrorIs(t, eb.RemoveSigningKey(now), banking.ErrConnectionWrongKind)
 }
+
+func TestSyncFromRespectsChosenStart(t *testing.T) {
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	start := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, start, banking.SyncFrom(banking.LinkedAccount{StartFrom: &start}, now))
+	synced := time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+	assert.Equal(t, time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC), banking.SyncFrom(banking.LinkedAccount{SyncedAt: &synced, StartFrom: &start}, now))
+	early := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	assert.Equal(t, banking.FirstSyncFrom(now), banking.SyncFrom(banking.LinkedAccount{StartFrom: &early}, now))
+}
+
+func TestExistingAccountOverlap(t *testing.T) {
+	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	assert.Nil(t, banking.Existing(banking.Account{ID: "a"}, banking.Span{}, now))
+	first, last := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
+	e := banking.Existing(banking.Account{ID: "a", Name: "Main"}, banking.Span{First: &first, Last: &last, Count: 40}, now)
+	if assert.NotNil(t, e) && assert.NotNil(t, e.Overlap) {
+		assert.Equal(t, banking.FirstSyncFrom(now), e.Overlap.From)
+		assert.Equal(t, last, e.Overlap.To)
+		assert.Equal(t, time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC), e.StartAfter)
+	}
+}
+
+func TestBalanceCheck(t *testing.T) {
+	c := banking.NewBalanceCheck(banking.ReportedBalance{AmountMinor: 1000}, 1250)
+	assert.Equal(t, int64(250), c.Difference)
+}

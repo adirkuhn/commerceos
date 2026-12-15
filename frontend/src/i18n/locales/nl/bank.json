@@ -86,6 +86,7 @@
     "count_other": "{{count}} transacties",
     "imports": "Laatste imports",
     "importLine": "{{format}}: {{added}} toegevoegd, {{skipped}} waren er al",
+    "importLineAdopted": "{{format}}: {{added}} toegevoegd, {{skipped}} al aanwezig, {{adopted}} gekoppeld aan regels uit een andere bron",
     "editTx": "Wijzigen",
     "deleteTx": "Verwijderen",
     "confirmDeleteTx": "Deze transactie verwijderen?",
@@ -149,6 +150,7 @@
     "saveAndImport": "Kolommen opslaan en importeren",
     "done": "Klaar",
     "result": "{{account}}: {{added}} toegevoegd, {{skipped}} waren er al",
+    "resultAdopted": "{{account}}: {{added}} toegevoegd, {{skipped}} al aanwezig, {{adopted}} gekoppeld aan regels uit een andere bron",
     "close": "Sluiten",
     "failed": "Het bestand kon niet worden geïmporteerd."
   },
@@ -399,6 +401,7 @@
     "reconnect": "Opnieuw koppelen",
     "disconnect": "Ontkoppelen",
     "synced": "{{added}} nieuwe transacties, {{skipped}} waren er al.",
+    "syncedAdopted": "{{added}} nieuwe transacties, {{skipped}} al aanwezig, {{adopted}} gekoppeld aan regels uit een andere bron.",
     "validUntil": "Toegang tot {{date}}",
     "lastSync": "Laatst opgehaald {{when}}",
     "neverSynced": "Nog niet opgehaald",
@@ -426,7 +429,11 @@
       "submit": "Aangevinkte rekeningen ophalen",
       "none": "Geen ervan ophalen",
       "done_one": "{{count}} rekening wordt opgehaald.",
-      "done_other": "{{count}} rekeningen worden opgehaald."
+      "done_other": "{{count}} rekeningen worden opgehaald.",
+      "existing": "Al in {{account}}: {{count}} transacties van {{first}} tot {{last}}.",
+      "overlap": "Een eerste ophaling gaat terug tot {{from}}, dus {{from}} tot {{to}} overlapt.",
+      "startAfter": "Begin met ophalen op de dag na de laatste transactie die er al is",
+      "startAfterHint": "Hoe dan ook worden transacties die er al zijn herkend en niet dubbel toegevoegd."
     },
     "makeSigningKey": "Eerst een ondertekeningssleutel maken",
     "signingHint": "Vraagt Revolut om een ondertekeningssleutel als je de API-sleutel maakt? Maak er hier eerst een.",
@@ -495,5 +502,25 @@
     "draftsPermissions": "Geef de API-sleutel in de API Console van Revolut Payment drafts: Read en Write en Counterparties: Read en Write, naast Accounts en Transactions: Read.",
     "draftsSave": "Revolut-betalingen opslaan",
     "draftsSaving": "Opslaan…"
+  },
+  "duplicates": {
+    "title": "Mogelijke dubbele transacties",
+    "intro": "Deze regels lijken één transactie die twee keer is opgeslagen, uit twee bronnen.",
+    "show": "Tonen",
+    "hide": "Verbergen",
+    "keep": "Houden",
+    "drop": "Weghalen",
+    "merge": "Samenvoegen",
+    "confirmTitle": "Deze twee transacties samenvoegen?",
+    "confirmText": "De regel met Weghalen wordt verwijderd. Zijn koppelingen, importkoppelingen en bankreferentie gaan naar de regel die blijft, en zijn journaalpost wordt teruggedraaid.",
+    "failed": "De dubbele transacties konden niet worden geladen of samengevoegd."
+  },
+  "balanceCheck": {
+    "title": "Saldo wijkt af van de bank.",
+    "bank": "De bank meldde op {{date}}:",
+    "own": "hier:",
+    "difference": "verschil:",
+    "hint": "Een dubbele of ontbrekende transactie of een niet ingevuld beginsaldo kan de oorzaak zijn.",
+    "failed": "De saldocontrole kon niet worden geladen."
   }
 }

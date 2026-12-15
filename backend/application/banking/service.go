@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/bank"
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -74,6 +75,12 @@ type Service struct {
 	conns    banking.ConnectionRepository
 	settings banking.ConnectionSettingsRepository
 	notifier Notifier
+
+	// Recognising rows stored from another source; off until WithSources.
+	sources banking.SourceRepository
+	finder  dedupe.Finder[banking.Transaction]
+	// Bank-reported balances; off until WithBalances.
+	balances banking.BalanceRepository
 }
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {
@@ -419,7 +426,7 @@ func (s *Service) Import(ctx context.Context, file Upload, accountID string) ([]
 		for _, a := range accounts {
 			ts := banking.FromEntries(a, rows[a.ID], now)
 			imp := &banking.Import{TenantID: a.TenantID, AccountID: a.ID, Format: format, FileName: clipName(file.Name), CreatedBy: by, CreatedAt: now}
-			added, err := s.repo.AddImported(ctx, imp, ts)
+			added, err := s.store(ctx, imp, ts)
 			if err != nil {
 				return err
 			}
@@ -430,7 +437,7 @@ func (s *Service) Import(ctx context.Context, file Upload, accountID string) ([]
 				return err
 			}
 			if err := eventrecord.Record(ctx, s.outbox, events.BankStatementImported, imp.ID, eventrecord.Data{
-				"account_id": a.ID, "format": format, "added": imp.Added, "skipped": imp.Skipped,
+				"account_id": a.ID, "format": format, "added": imp.Added, "skipped": imp.Skipped, "adopted": imp.Adopted,
 			}); err != nil {
 				return err
 			}

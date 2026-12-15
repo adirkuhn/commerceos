@@ -11,6 +11,8 @@ import Pagination from '../components/common/Pagination'
 import { useConfirm } from '../components/common/useConfirm'
 import { deleteAccount, deleteTransaction, getAccount, listAccounts, listImports, listProposals, listTransactions, searchProposals, undoImport } from './api'
 import { AccountForm } from './AccountForm'
+import { BalanceCheckNote } from './BalanceCheckNote'
+import { DuplicatesPanel } from './DuplicatesPanel'
 import { ImportDialog } from './ImportDialog'
 import { MatchPanel, StateBadge } from './MatchPanel'
 import { ReviewList } from './ReviewList'
@@ -213,6 +215,8 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
         </div>
       </div>
       {account && !account.ledger_account_id && <p className="px-5 py-1.5 text-2xs text-ink-4 border-b border-line">{t('accounts.notBooked')}</p>}
+      {account && <BalanceCheckNote token={token} accountId={id} currency={account.currency} reload={reload} onError={setError} />}
+      <DuplicatesPanel token={token} accountId={id} reload={reload} onChanged={refresh} />
       <div className="flex flex-wrap items-end gap-3 px-5 py-2.5 border-b border-line">
         <div role="group" aria-label={t('account.filter.label')} className="flex rounded-lg border border-line bg-raised p-0.5">
           {DIRECTIONS.map(d => (
@@ -295,7 +299,9 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
             <ul className="space-y-0.5 text-2xs text-ink-3">
               {imports.map(i => (
                 <li key={i.id}>
-                  {formatDateTime(i.created_at)} · {t('account.importLine', { format: t(`format.${i.format}`), added: i.added, skipped: i.skipped })}
+                  {formatDateTime(i.created_at)} · {i.adopted > 0
+                    ? t('account.importLineAdopted', { format: t(`format.${i.format}`), added: i.added, skipped: i.skipped, adopted: i.adopted })
+                    : t('account.importLine', { format: t(`format.${i.format}`), added: i.added, skipped: i.skipped })}
                   {i.added > 0 && (
                     <button type="button" onClick={() => { void undo(i) }} className="ml-2 text-accent hover:underline">{t('account.undoImport')}</button>
                   )}

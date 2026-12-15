@@ -248,3 +248,44 @@ func TestErrors(t *testing.T) {
 		t.Errorf("bad key = %v, want a setup error, not an expired link", err)
 	}
 }
+
+func TestBalancePrefersClosingBooked(t *testing.T) {
+	c := fakeAPI(t, map[string]http.HandlerFunc{
+		"GET /accounts/u-1/balances": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"balances":[
+				{"balance_amount":{"amount":"900.00","currency":"EUR"},"balance_type":"ITAV","reference_date":"2026-11-16"},
+				{"balance_amount":{"amount":"-12.50","currency":"EUR"},"balance_type":"ITBD"},
+				{"balance_amount":{"amount":"1234.56","currency":"EUR"},"balance_type":"CLBD","reference_date":"2026-11-16"}]}`))
+		},
+	})
+	b, ok, err := c.Balance(context.Background(), "u-1")
+	if err != nil || !ok {
+		t.Fatalf("balance: %v %v", ok, err)
+	}
+	if b.AmountMinor != 123456 || b.Currency != "EUR" || b.On.Format(time.DateOnly) != "2026-11-16" {
+		t.Fatalf("balance = %+v", b)
+	}
+}
+
+func TestBalanceInterimBookedWithoutDateIsToday(t *testing.T) {
+	c := fakeAPI(t, map[string]http.HandlerFunc{
+		"GET /accounts/u-1/balances": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"balances":[{"balance_amount":{"amount":"-12.50","currency":"EUR"},"balance_type":"ITBD"}]}`))
+		},
+	})
+	b, ok, err := c.Balance(context.Background(), "u-1")
+	if err != nil || !ok || b.AmountMinor != -1250 || !b.On.Equal(time.Date(2026, 11, 17, 0, 0, 0, 0, time.UTC)) {
+		t.Fatalf("balance = %+v %v %v", b, ok, err)
+	}
+}
+
+func TestBalanceWithoutBookedKind(t *testing.T) {
+	c := fakeAPI(t, map[string]http.HandlerFunc{
+		"GET /accounts/u-1/balances": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"balances":[{"balance_amount":{"amount":"5.00","currency":"EUR"},"balance_type":"CLAV"}]}`))
+		},
+	})
+	if _, ok, err := c.Balance(context.Background(), "u-1"); err != nil || ok {
+		t.Fatalf("want none, got %v %v", ok, err)
+	}
+}
