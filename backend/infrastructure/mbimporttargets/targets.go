@@ -33,6 +33,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/fx"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	"github.com/adirkuhn/commerceos/domain/pms"
@@ -376,6 +377,38 @@ func (t *Targets) RecordSalesInvoice(ctx context.Context, in appmb.SalesInvoice)
 		return "", err
 	}
 	return inv.ID, nil
+}
+
+// ExistingSales are the invoices already stored, from any source, that the
+// sales of a batch are (see appmb.Targets).
+func (t *Targets) ExistingSales(ctx context.Context, admin string, in []appmb.SaleCandidate) (map[mbimport.ID]appmb.ExistingSale, error) {
+	cands := make([]invoices.Candidate, len(in))
+	for i, c := range in {
+		cands[i] = invoices.Candidate{Number: c.Number, Currency: c.Currency, Source: invoices.SourceBookkeepingImport,
+			ConnectionID: admin, ExternalID: string(c.SourceID)}
+		if c.TotalMinor != nil {
+			cands[i].Gross, cands[i].HasTotal = *c.TotalMinor, true
+		}
+	}
+	matches, err := t.invoices.FindExisting(ctx, cands)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[mbimport.ID]appmb.ExistingSale, len(matches))
+	for _, m := range matches {
+		inv, err := t.invoices.Get(ctx, m.ID)
+		if err != nil {
+			return nil, err
+		}
+		out[in[m.Index].SourceID] = appmb.ExistingSale{InvoiceID: m.ID, Paid: len(inv.Payments) > 0}
+	}
+	return out, nil
+}
+
+// LinkSale records that a sales invoice of the import came in as the
+// invoice already stored.
+func (t *Targets) LinkSale(ctx context.Context, invoiceID string) error {
+	return t.invoices.LinkSource(ctx, invoiceID, invoices.SourceBookkeepingImport)
 }
 
 // OrdersByKeys finds the shop's orders by number or by their id where they

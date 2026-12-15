@@ -347,5 +347,41 @@
       "pdf_one": "{{count}} PDF downloaded",
       "pdf_other": "{{count}} PDFs downloaded"
     }
+  },
+  "dedupe": {
+    "number": "Number",
+    "status": "Status",
+    "billTo": "Billed to",
+    "reference": "Reference",
+    "date": "Date",
+    "amount": "Total",
+    "paid": "Paid",
+    "payments_one": "{{count}} payment, {{amount}}",
+    "payments_other": "{{count}} payments, {{amount}}",
+    "sent_one": "Sent once",
+    "sent_other": "Sent {{count}} times",
+    "sentLabel": "Sent",
+    "original": "Original",
+    "order": "Order",
+    "linked": "Linked",
+    "sources": "Came from",
+    "added": "Added",
+    "draft": "Draft",
+    "issued": "Issued here",
+    "external": "Recorded from elsewhere",
+    "creditNote": "Credit note",
+    "weak": "Only the customer, total and date match: check before merging.",
+    "reason": {
+      "same_number": "Same number",
+      "same_order": "Same order",
+      "same_amount": "Same customer, total and week"
+    },
+    "source": {
+      "manual": "Made here",
+      "order": "From an order",
+      "recurring": "Recurring invoice",
+      "external": "Typed in",
+      "bookkeeping_import": "Bookkeeping import"
+    }
   }
 }

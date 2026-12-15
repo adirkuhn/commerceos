@@ -263,3 +263,32 @@ export interface BulkOutcome {
   ok: boolean
   error_code?: string
 }
+
+/** Where an invoice came from, as the duplicates list names it. */
+export type InvoiceSource = 'manual' | 'order' | 'recurring' | 'external' | 'bookkeeping_import'
+
+/** An invoice as the duplicates list shows it (GET /invoices/duplicates). */
+export interface InvoiceDuplicateSummary {
+  id: string
+  /** "" for a draft. */
+  number: string
+  status: InvoiceStatus
+  /** Recorded from elsewhere. */
+  external: boolean
+  credit_note: boolean
+  customer_id?: string | null
+  bill_to_name: string
+  reference: string
+  issue_date?: string | null
+  currency: string
+  gross_minor: number
+  paid_minor: number
+  payments: number
+  /** Times it was sent. */
+  sends: number
+  sales_order_id?: string | null
+  /** The name of its original ("" for none). */
+  original_name: string
+  sources: InvoiceSource[]
+  created_at: string
+}

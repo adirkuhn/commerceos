@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { invoice, issued, page } from './fixtures'
 
-vi.mock('../api', () => ({ INVOICE_PAGE_SIZE: 50, listInvoicePage: vi.fn() }))
+vi.mock('../api', () => ({ INVOICE_PAGE_SIZE: 50, listInvoicePage: vi.fn(), listInvoiceDuplicates: vi.fn(async () => []), mergeInvoices: vi.fn() }))
 import * as api from '../api'
 import { InvoiceList } from '../InvoiceList'
 

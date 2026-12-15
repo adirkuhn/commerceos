@@ -1089,5 +1089,14 @@
   "INCOMING_MERGE_OVERPAID": "Samen betalen de betalingen van beide documenten meer dan het document. Verwijder eerst de dubbel geboekte betaling (of ontkoppel de banktransactie).",
   "INCOMING_MERGE_TWO_ORDERS": "Beide documenten zijn de factuur van een ontvangst van een inkooporder; ze kunnen niet worden samengevoegd.",
   "INCOMING_MERGE_SAME_BATCH": "Beide documenten staan in dezelfde betaalopdracht aan leveranciers. Haal er eerst één uit.",
-  "INCOMING_MERGE_HAS_ASSETS": "Van de regels van het document dat verdwijnt zijn vaste activa gemaakt. Behoud dat document en voeg het andere erin samen."
+  "INCOMING_MERGE_HAS_ASSETS": "Van de regels van het document dat verdwijnt zijn vaste activa gemaakt. Behoud dat document en voeg het andere erin samen.",
+  "INVOICE_MERGE_SAME": "Een factuur kan niet met zichzelf worden samengevoegd.",
+  "INVOICE_MERGE_ISSUED": "De factuur die verdwijnt is hier uitgegeven, en een uitgegeven factuur wordt nooit verwijderd. Behoud die en voeg de andere erin samen; zijn beide hier uitgegeven, crediteer dan de dubbele.",
+  "INVOICE_MERGE_KEEP_DRAFT": "De factuur die verdwijnt is uitgegeven en de factuur die blijft is een concept. Behoud de uitgegeven factuur.",
+  "INVOICE_MERGE_KINDS_DIFFER": "Een factuur en een creditfactuur kunnen niet worden samengevoegd.",
+  "INVOICE_MERGE_CUSTOMERS_DIFFER": "De facturen zijn aan verschillende klanten gericht. Zijn het één klant, voeg dan eerst de klanten samen.",
+  "INVOICE_MERGE_TWO_ORDERS": "De facturen horen bij twee verschillende orders; ze kunnen niet worden samengevoegd.",
+  "INVOICE_MERGE_CURRENCIES_DIFFER": "De factuur die verdwijnt heeft betalingen in een andere valuta dan de factuur die blijft.",
+  "INVOICE_MERGE_OVERPAID": "Samen betalen de betalingen van beide facturen meer dan de factuur. Verwijder eerst de dubbel geboekte betaling (of ontkoppel de banktransactie).",
+  "INVOICE_MERGE_LOCKED": "De factuur die verdwijnt, of een betaling ervan, is geboekt in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken, en kan dus niet weg."
 }

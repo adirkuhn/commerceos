@@ -16,13 +16,16 @@ const button = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-l
 // Merge that keeps one and folds the other into it, after the shop
 // confirms. Nothing shows while there are none. Read-only until the shop
 // clicks Merge; the pair can be turned round to keep the other one.
-export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, preview, reload, onMerged }: {
+export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, weakLabel, preview, reload, onMerged }: {
   load: () => Promise<DuplicatePair<T>[]>
   merge: (keepId: string, dropId: string) => Promise<unknown>
   fields: PairField<T>[]
   nameOf: (record: T) => string
   linkTo: (id: string) => string
   reasonLabel: (reason: string) => string
+  // weakLabel says what a weak pair shares, to check before merging; the
+  // default speaks of a name and postcode (customers, suppliers).
+  weakLabel?: string
   // preview, when given, draws a small picture of each record above its
   // column (a document's first page, say).
   preview?: (record: T) => ReactNode
@@ -98,7 +101,7 @@ export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields,
                       {reasonLabel(r)}
                     </span>
                   ))}
-                  {!original.strong && <span className="text-2xs text-ink-4">{t('weak')}</span>}
+                  {!original.strong && <span className="text-2xs text-ink-4">{weakLabel ?? t('weak')}</span>}
                 </div>
                 <PairTable pair={p} fields={fields} nameOf={nameOf} linkTo={linkTo} preview={preview} />
                 <div className="mt-1.5 flex justify-end gap-2">

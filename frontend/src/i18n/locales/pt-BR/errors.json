@@ -1089,5 +1089,14 @@
   "INCOMING_MERGE_OVERPAID": "Juntos, os pagamentos dos dois documentos pagam mais que o documento. Exclua primeiro o pagamento registrado duas vezes (ou desfaça a conciliação da transação bancária).",
   "INCOMING_MERGE_TWO_ORDERS": "Os dois documentos são a fatura do recebimento de um pedido de compra; não podem ser mesclados.",
   "INCOMING_MERGE_SAME_BATCH": "Os dois documentos estão no mesmo lote de pagamento a fornecedores. Tire um deles do lote primeiro.",
-  "INCOMING_MERGE_HAS_ASSETS": "Foram criados ativos imobilizados a partir das linhas do documento a ser removido. Mantenha esse e mescle o outro nele."
+  "INCOMING_MERGE_HAS_ASSETS": "Foram criados ativos imobilizados a partir das linhas do documento a ser removido. Mantenha esse e mescle o outro nele.",
+  "INVOICE_MERGE_SAME": "Uma fatura não pode ser mesclada com ela mesma.",
+  "INVOICE_MERGE_ISSUED": "A fatura a remover foi emitida aqui, e uma fatura emitida nunca é excluída. Mantenha-a e mescle a outra nela; se as duas foram emitidas aqui, emita uma nota de crédito para a duplicada.",
+  "INVOICE_MERGE_KEEP_DRAFT": "A fatura a remover está emitida e a que fica é um rascunho. Mantenha a emitida.",
+  "INVOICE_MERGE_KINDS_DIFFER": "Uma fatura e uma nota de crédito não podem ser mescladas.",
+  "INVOICE_MERGE_CUSTOMERS_DIFFER": "As faturas são de clientes diferentes. Se forem o mesmo cliente, mescle os clientes primeiro.",
+  "INVOICE_MERGE_TWO_ORDERS": "As faturas são de dois pedidos diferentes, por isso não podem ser mescladas.",
+  "INVOICE_MERGE_CURRENCIES_DIFFER": "A fatura a remover tem pagamentos em outra moeda que a fatura que fica.",
+  "INVOICE_MERGE_OVERPAID": "Juntos, os pagamentos das duas faturas pagam mais do que a fatura. Exclua primeiro o pagamento registrado em dobro (ou desfaça a conciliação da transação bancária).",
+  "INVOICE_MERGE_LOCKED": "A fatura a remover, ou um pagamento dela, está lançada em um ano fechado, um período de IVA declarado ou antes do início da contabilidade, por isso não pode ser removida."
 }

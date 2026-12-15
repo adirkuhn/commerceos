@@ -409,6 +409,34 @@ type targets struct {
 	stored  map[string]storedDoc
 	lookups []string
 	linked  []string
+	// sales are invoices already here, by number; saleLookups what each
+	// ExistingSales call was asked (admin/id/number/total), saleLinks the
+	// invoices a sale was linked to.
+	sales       map[string]appmb.ExistingSale
+	saleLookups [][]string
+	saleLinks   []string
+}
+
+func (t *targets) ExistingSales(_ context.Context, admin string, in []appmb.SaleCandidate) (map[mbimport.ID]appmb.ExistingSale, error) {
+	var asked []string
+	out := map[mbimport.ID]appmb.ExistingSale{}
+	for _, c := range in {
+		total := "?"
+		if c.TotalMinor != nil {
+			total = fmt.Sprint(*c.TotalMinor)
+		}
+		asked = append(asked, fmt.Sprintf("%s/%s/%s/%s", admin, c.SourceID, c.Number, total))
+		if e, ok := t.sales[c.Number]; ok {
+			out[c.SourceID] = e
+		}
+	}
+	t.saleLookups = append(t.saleLookups, asked)
+	return out, nil
+}
+
+func (t *targets) LinkSale(_ context.Context, id string) error {
+	t.saleLinks = append(t.saleLinks, id)
+	return nil
 }
 
 type storedDoc struct {
