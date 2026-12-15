@@ -282,3 +282,35 @@ func TestFindExisting_WithoutSourcesFindsNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, m)
 }
+
+// A CAMT statement of days a CSV export already brought adopts its rows;
+// the same CSV again only skips them.
+func TestImport_AnotherFormatAdoptsTheRowsOfAFile(t *testing.T) {
+	svc, d := setup(t)
+	a, err := svc.CreateAccount(shopCtx(), banking.AccountInput{Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true})
+	require.NoError(t, err)
+	require.NoError(t, svc.SaveMapping(shopCtx(), a.ID, csvMapping()))
+	csv := "Date,Amount,Name,Description\n2026-11-01,-4.50,Bakery,bread\n2026-11-01,-4.50,Bakery,bread\n"
+	imps, err := svc.Import(shopCtx(), bankingapp.Upload{Name: "s.csv", Data: []byte(csv)}, a.ID)
+	require.NoError(t, err)
+	require.Equal(t, 2, imps[0].Added)
+
+	camt := `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><GrpHdr><MsgId>M</MsgId></GrpHdr><Stmt><Id>S</Id>
+<Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id><Ccy>EUR</Ccy></Acct>
+<Ntry><Amt Ccy="EUR">4.50</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-11-01</Dt></BookgDt><AcctSvcrRef>R1</AcctSvcrRef>
+<NtryDtls><TxDtls><RltdPties><Cdtr><Nm>BAKERY</Nm></Cdtr></RltdPties><RmtInf><Ustrd>bread</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+<Ntry><Amt Ccy="EUR">4.50</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-11-01</Dt></BookgDt><AcctSvcrRef>R2</AcctSvcrRef>
+<NtryDtls><TxDtls><RltdPties><Cdtr><Nm>BAKERY</Nm></Cdtr></RltdPties><RmtInf><Ustrd>bread</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`
+	imps, err = svc.Import(shopCtx(), bankingapp.Upload{Name: "s.xml", Data: []byte(camt)}, a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, imps[0].Added)
+	assert.Equal(t, 2, imps[0].Adopted)
+	assert.Len(t, d.repo.txs, 2)
+
+	imps, err = svc.Import(shopCtx(), bankingapp.Upload{Name: "s.csv", Data: []byte(csv)}, a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, imps[0].Skipped)
+	assert.Len(t, d.repo.txs, 2)
+}

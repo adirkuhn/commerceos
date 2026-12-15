@@ -94,25 +94,32 @@ func (r *BankingRepo) KnownKeys(ctx context.Context, accountID string, keys []st
 	return out, nil
 }
 
-func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, source banking.Source, from, to time.Time) ([]banking.Transaction, error) {
+func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, feed banking.Transaction, from, to time.Time) ([]banking.Transaction, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	q := tx.Where(`account_id = ? AND booking_date BETWEEN ? AND ? AND source <> ? AND payout_of IS NULL
-			AND NOT EXISTS (SELECT 1 FROM bank_transaction_sources s WHERE s.transaction_id = bank_transactions.id AND s.source = ?)`,
-		accountID, from.Format(time.DateOnly), to.Format(time.DateOnly), string(source), string(source))
-	if source == banking.SourceManual {
+	// A statement file's feed is its format: another format's rows are
+	// another feed's, and so are the keys another format left.
+	q := tx.Table("bank_transactions t").Select("t.*, COALESCE(i.format, '') AS import_format").
+		Joins("LEFT JOIN bank_imports i ON i.id = t.import_id").
+		Where(`t.account_id = ? AND t.booking_date BETWEEN ? AND ? AND t.payout_of IS NULL
+			AND NOT (t.source = ? AND (t.source <> 'file' OR i.format IS NOT DISTINCT FROM ?))
+			AND NOT EXISTS (SELECT 1 FROM bank_transaction_sources s LEFT JOIN bank_imports si ON si.id = s.import_id
+				WHERE s.transaction_id = t.id AND s.source = ? AND (s.source <> 'file' OR si.format IS NOT DISTINCT FROM ?))`,
+			accountID, from.Format(time.DateOnly), to.Format(time.DateOnly), string(feed.Source), feed.Format, string(feed.Source), feed.Format)
+	if feed.Source == banking.SourceManual {
 		// A bookkeeping import's rows are typed in; the key it gives a row
 		// it adopts is its own link to it.
 		q = q.Where(`NOT EXISTS (SELECT 1 FROM moneybird_import_links l
-			WHERE l.tenant_id = bank_transactions.tenant_id AND l.kind = ? AND l.target_id = bank_transactions.id::text)`, importLinkTransaction)
+			WHERE l.tenant_id = t.tenant_id AND l.kind = ? AND l.target_id = t.id::text)`, importLinkTransaction)
 	}
 	var rows []bankTransactionModel
-	if err := q.Order("booking_date, created_at, id").Find(&rows).Error; err != nil {
+	if err := q.Order("t.booking_date, t.created_at, t.id").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.Unclaimed: %w", err)
 	}
-	return transactionsFromModels(rows), nil
+	out := transactionsFromModels(rows)
+	return out, nil
 }
 
 func (r *BankingRepo) SuspectRows(ctx context.Context, accountID string) ([]banking.Transaction, error) {

@@ -124,11 +124,11 @@ func TestBankingRepo_UnclaimedForABookkeepingImport(t *testing.T) {
 		require.NoError(t, tx(ctx).Exec(`INSERT INTO moneybird_import_links (tenant_id, administration_id, kind, source_id, target_id)
 			VALUES (?, '100', 'financial_mutation', '1', ?)`, tid, added[0].ID).Error)
 
-		got, err := repo.Unclaimed(ctx, a.ID, banking.SourceManual, day, day)
+		got, err := repo.Unclaimed(ctx, a.ID, banking.Transaction{Source: banking.SourceManual}, day, day)
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Equal(t, added[1].ID, got[0].ID)
-		got, err = repo.Unclaimed(ctx, a.ID, banking.SourceFile, day, day)
+		got, err = repo.Unclaimed(ctx, a.ID, banking.Transaction{Source: banking.SourceFile, Format: "csv"}, day, day)
 		require.NoError(t, err)
 		assert.Len(t, got, 2, "other sources still see both")
 		return nil

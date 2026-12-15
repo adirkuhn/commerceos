@@ -49,7 +49,7 @@ func (f TransactionFinder) FindExisting(ctx context.Context, in []banking.Transa
 			to = t.BookingDate
 		}
 	}
-	existing, err := f.Sources.Unclaimed(ctx, in[0].AccountID, in[0].Source,
+	existing, err := f.Sources.Unclaimed(ctx, in[0].AccountID, in[0],
 		from.AddDate(0, 0, -banking.MatchDays), to.AddDate(0, 0, banking.MatchDays))
 	if err != nil {
 		return nil, err
@@ -96,8 +96,11 @@ func (s *Service) store(ctx context.Context, imp *banking.Import, ts []banking.T
 		return s.repo.AddImported(ctx, imp, ts, nil)
 	}
 	keys := make([]string, len(ts))
-	for i, t := range ts {
-		keys[i] = t.DedupeKey
+	for i := range ts {
+		keys[i] = ts[i].DedupeKey
+		if ts[i].Source == banking.SourceFile {
+			ts[i].Format = imp.Format
+		}
 	}
 	known, err := s.sources.KnownKeys(ctx, imp.AccountID, keys)
 	if err != nil {
