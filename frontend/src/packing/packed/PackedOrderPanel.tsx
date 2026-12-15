@@ -14,6 +14,7 @@ import { ownDeliveryText } from '../../deliveries/localDelivery'
 import { packedLabelText } from './packedLabel'
 import { useDeleteLabel } from '../../shipping/useDeleteLabel'
 import { DeleteLabelButton, DeleteLabelOutcome } from '../DeleteLabelButton'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
 
 const BUTTON = 'px-3 py-1.5 rounded-lg text-xs font-semibold'
 
@@ -48,7 +49,9 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
           <div>
             <h2 className="text-base font-semibold text-ink tabular-nums">#{orderNumber(o)}</h2>
             <p className="text-xs text-ink-3"><OrderCustomerLink order={o} className="hover:underline" /></p>
-            <p className="mt-1 text-2xs text-ink-4">{t('packed.packedAt', { time: dates.formatDateTime(entry.packed_at), name: nameFor(entry.packed_by) })}</p>
+            <p className="mt-1 text-2xs text-ink-4"><EntityHoverCard type="user" id={entry.packed_by}>
+              {t('packed.packedAt', { time: dates.formatDateTime(entry.packed_at), name: nameFor(entry.packed_by) })}
+            </EntityHoverCard></p>
           </div>
           <EntityLink type="order" id={o.id} className="flex items-center gap-1 text-xs font-semibold text-accent hover:underline">
             {t('packed.openOrder')} <ExternalLink size={12} aria-hidden />
@@ -59,7 +62,7 @@ export function PackedOrderPanel({ token, entry, nameFor, onError, onLabelMade }
           {entry.label && (
             <div className="flex flex-wrap items-center gap-3">
               <Tag size={14} className="text-success" aria-hidden />
-              <span className="flex-1 text-sm font-medium text-ink">{packedLabelText(entry.label)}</span>
+              <span className="flex-1 text-sm font-medium text-ink"><EntityLink type="shipment" id={entry.label.shipment_id} className="hover:underline">{packedLabelText(entry.label)}</EntityLink></span>
               {entry.label.tracking_url && <a href={entry.label.tracking_url} target="_blank" rel="noreferrer" className="text-xs text-accent hover:underline">{t('packed.track')}</a>}
               <button type="button" onClick={() => label.openLabel(entry.label!.shipment_id)} className={`${BUTTON} bg-fill text-ink-2 hover:bg-hover`}>{t('packed.printLabel')}</button>
               <DeleteLabelButton busy={deleteLabel.deleting} className={`${BUTTON} bg-fill text-danger hover:bg-hover`}

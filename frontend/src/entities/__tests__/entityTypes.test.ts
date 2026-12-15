@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ENTITY_MODULE, entityPath } from '../entityTypes'
+import { ENTITY_MODULE, OPENS_AS, entityPath } from '../entityTypes'
 
 describe('entityPath', () => {
   it('sends a SKU to its short link, which goes on to its product', () => {
@@ -51,5 +51,27 @@ describe('bank transaction', () => {
   it('opens through its short link, which goes on to its account, while financial is on', () => {
     expect(entityPath('bank-transaction', 't 1')).toBe('/bank/transactions/t%201')
     expect(ENTITY_MODULE['bank-transaction']).toBe('financial')
+  })
+})
+
+describe('warehouse', () => {
+  it('opens on the warehouse’s own page, while the warehouse module is on', () => {
+    expect(entityPath('warehouse', 'w 1')).toBe('/warehouses/w%201')
+    expect(ENTITY_MODULE.warehouse).toBe('warehouse')
+  })
+})
+
+describe('lot', () => {
+  it('opens through its short link, which goes on to the lot’s history, while the warehouse module is on', () => {
+    expect(entityPath('lot', 'b 1')).toBe('/lots/b%201')
+    expect(ENTITY_MODULE.lot).toBe('warehouse')
+  })
+})
+
+describe('shipment', () => {
+  it('opens through its short link, which goes on to its order, while sales are on', () => {
+    expect(entityPath('shipment', 's 1')).toBe('/shipments/s%201')
+    expect(OPENS_AS.shipment).toBe('order')
+    expect(ENTITY_MODULE.shipment).toBe('sales')
   })
 })

@@ -38,6 +38,10 @@ export function listWarehouses(token: string): Promise<Warehouse[]> {
   return request<Warehouse[]>(`${base()}/warehouses`, { method: 'GET' }, token)
 }
 
+export function getWarehouse(token: string, id: string): Promise<Warehouse> {
+  return request<Warehouse>(`${base()}/warehouses/${encodeURIComponent(id)}`, { method: 'GET' }, token)
+}
+
 export function createWarehouse(token: string, input: WarehouseInput): Promise<Warehouse> {
   return request<Warehouse>(
     `${base()}/warehouses`,
@@ -62,6 +66,11 @@ export function deleteWarehouse(token: string, id: string): Promise<null> {
 
 export function listBatches(token: string, skuId: string): Promise<Batch[]> {
   return request<Batch[]>(`${base()}/skus/${skuId}/batches`, { method: 'GET' }, token)
+}
+
+// One batch (lot) with the quantity left in it.
+export function getBatch(token: string, id: string): Promise<Batch> {
+  return request<Batch>(`${base()}/batches/${encodeURIComponent(id)}`, { method: 'GET' }, token)
 }
 
 export function createBatch(token: string, skuId: string, input: CreateBatchInput): Promise<Batch> {

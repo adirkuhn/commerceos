@@ -459,6 +459,23 @@ paths:
                     items: { $ref: '#/components/schemas/Shipment' }
                   error: { nullable: true }
 
+  /shipping/shipments/{shipmentId}:
+    get:
+      operationId: getShipment
+      summary: One shipment with its best tracking link (hover cards, short links)
+      parameters:
+        - name: shipmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ShipmentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /shipping/shipments/{shipmentId}/tracking-events:
     get:
       operationId: listShipmentTrackingEvents

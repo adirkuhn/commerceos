@@ -91,8 +91,8 @@ export function ProductMovementHistoryPage({ token, productName, skus, warehouse
                   <td className="px-4 py-2.5 text-ink-3 whitespace-nowrap">{formatDateTime(m.occurred_at)}</td>
                   <td className="px-4 py-2.5 font-mono text-ink-2"><EntityLink type="sku" id={m.sku_id} className="hover:underline">{m.skuCode}</EntityLink></td>
                   <td className="px-4 py-2.5 text-ink">{movementTypeLabel(m.type)}</td>
-                  <td className="px-4 py-2.5 text-ink-3">{warehouseName(m.warehouse_id)}</td>
-                  <td className="px-4 py-2.5 text-ink-3">{batchLabel(m.batch_id)}</td>
+                  <td className="px-4 py-2.5 text-ink-3"><EntityLink type="warehouse" id={m.warehouse_id} className="hover:underline">{warehouseName(m.warehouse_id)}</EntityLink></td>
+                  <td className="px-4 py-2.5 text-ink-3"><EntityLink type="lot" id={m.batch_id} className="hover:underline">{batchLabel(m.batch_id)}</EntityLink></td>
                   <td className={clsx('px-4 py-2.5 font-medium tabular-nums', m.quantity_delta >= 0 ? 'text-success' : 'text-danger')}>
                     {m.quantity_delta >= 0 ? '+' : ''}{m.quantity_delta}
                   </td>
@@ -167,8 +167,8 @@ export function SKUMovementHistoryPage({ token, sku, warehouses, onClose }: {
                 <tr key={m.id} className="hover:bg-hover/60 transition-colors">
                   <td className="px-4 py-2.5 text-ink-3 whitespace-nowrap">{formatDateTime(m.occurred_at)}</td>
                   <td className="px-4 py-2.5 text-ink">{movementTypeLabel(m.type)}</td>
-                  <td className="px-4 py-2.5 text-ink-3">{warehouseName(m.warehouse_id)}</td>
-                  <td className="px-4 py-2.5 text-ink-3">{batchLabel(m.batch_id)}</td>
+                  <td className="px-4 py-2.5 text-ink-3"><EntityLink type="warehouse" id={m.warehouse_id} className="hover:underline">{warehouseName(m.warehouse_id)}</EntityLink></td>
+                  <td className="px-4 py-2.5 text-ink-3"><EntityLink type="lot" id={m.batch_id} className="hover:underline">{batchLabel(m.batch_id)}</EntityLink></td>
                   <td className={clsx('px-4 py-2.5 font-medium tabular-nums', m.quantity_delta >= 0 ? 'text-success' : 'text-danger')}>
                     {m.quantity_delta >= 0 ? '+' : ''}{m.quantity_delta}
                   </td>
@@ -239,7 +239,7 @@ export function BatchMovementHistoryPage({ token, sku, batch, warehouses, onClos
                 <tr key={m.id} className="hover:bg-hover/60 transition-colors">
                   <td className="px-4 py-2.5 text-ink-3 whitespace-nowrap">{formatDateTime(m.occurred_at)}</td>
                   <td className="px-4 py-2.5 text-ink">{movementTypeLabel(m.type)}</td>
-                  <td className="px-4 py-2.5 text-ink-3">{warehouseName(m.warehouse_id)}</td>
+                  <td className="px-4 py-2.5 text-ink-3"><EntityLink type="warehouse" id={m.warehouse_id} className="hover:underline">{warehouseName(m.warehouse_id)}</EntityLink></td>
                   <td className={clsx('px-4 py-2.5 font-medium tabular-nums', m.quantity_delta >= 0 ? 'text-success' : 'text-danger')}>
                     {m.quantity_delta >= 0 ? '+' : ''}{m.quantity_delta}
                   </td>

@@ -174,7 +174,7 @@ export default function Packing() {
 
             {pack.heldByOther && (
               <PackingLockBanner
-                holderName={nameFor(pack.heldByOther)} lockedSince={session.session.locked_since}
+                holderId={pack.heldByOther} holderName={nameFor(pack.heldByOther)} lockedSince={session.session.locked_since}
                 canTakeOver={isAdmin} onTakeOver={pack.takeOver}
               />
             )}

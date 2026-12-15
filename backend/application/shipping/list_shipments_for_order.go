@@ -36,15 +36,8 @@ func (uc *ListShipmentsForOrderUseCase) Execute(ctx context.Context, salesOrderI
 			return err
 		}
 		for i := range result {
-			override, err := uc.carrierOverrideRepo.FindByConnectionAndCarrier(ctx, result[i].ConnectionID, result[i].Carrier)
-			if err != nil {
+			if err := applyCarrierTrackingURL(ctx, uc.carrierOverrideRepo, &result[i]); err != nil {
 				return err
-			}
-			if override == nil {
-				continue
-			}
-			if link := shippingDomain.BuildCarrierTrackingURL(override.TrackingURLTemplate, result[i].Barcode, result[i].RecipientPostalCode); link != "" {
-				result[i].TrackingURL = link
 			}
 		}
 		return nil

@@ -18,7 +18,7 @@ import (
 func postShipment(t *testing.T, createErr error) *httptest.ResponseRecorder {
 	t.Helper()
 	create := &stubCreateShipment{err: createErr}
-	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, create, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil)
+	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, create, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{}, nil, nil, &stubGetShipment{})
 	body, _ := json.Marshal(map[string]any{
 		"sales_order_id": "11111111-1111-1111-1111-111111111111",
 		"connection_id":  "22222222-2222-2222-2222-222222222222",

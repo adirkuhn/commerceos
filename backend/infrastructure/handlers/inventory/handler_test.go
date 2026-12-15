@@ -369,6 +369,7 @@ func newTestHandler(list *stubListWarehouses, create *stubCreateWarehouse, updat
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 }
 
@@ -396,6 +397,7 @@ func newBatchTestHandlerWithReceive(
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 }
 
@@ -408,6 +410,7 @@ func newSplitCaseTestHandler(split *stubSplitCaseIntoUnits) *inventoryhandler.Ha
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 }
 
@@ -613,6 +616,7 @@ func TestListExpiringBatchesHandler_returnsBatches(t *testing.T) {
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/inventory/batches/expiring-soon?within_days=10", nil)
 
@@ -634,6 +638,7 @@ func TestListStockMovementsHandler_returnsMovements(t *testing.T) {
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/inventory/skus/sku-1/movements", nil)
 
@@ -654,6 +659,7 @@ func TestListBatchMovementsHandler_returnsMovementsForOneBatch(t *testing.T) {
 			{ID: "movement-1", SKUID: "sku-1", BatchID: &batchID, Type: invDomain.MovementTypeReceipt, QuantityDelta: 6},
 		}},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/inventory/batches/batch-1/movements", nil)
 
@@ -671,6 +677,7 @@ func newExpiredReviewTestHandler(list *stubListPendingExpiredBatches, writeOff *
 		list, writeOff, extend, dismiss,
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 }
 
@@ -861,6 +868,7 @@ func TestPortionFromBulkHandler_success(t *testing.T) {
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/inventory/skus/sku-378g/portion-from-bulk",
 		map[string]any{"warehouse_id": "wh-1", "weight_grams": 378})
@@ -884,6 +892,7 @@ func TestPortionFromBulkHandler_notPortionedReturns422(t *testing.T) {
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/inventory/skus/sku-1/portion-from-bulk",
 		map[string]any{"warehouse_id": "wh-1"})
@@ -966,6 +975,7 @@ func newDiscardTestHandler(discard *stubDiscardBatch, list *stubListDiscards) *i
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		discard, list,
+		&stubGetWarehouse{}, &stubGetBatch{},
 	)
 }
 

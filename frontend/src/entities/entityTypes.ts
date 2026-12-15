@@ -1,15 +1,22 @@
 import type { ModuleId } from '../modules/modules'
 import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
-import { BANK_PATH } from '../bank/bankPaths'
+import { BANK_PATH, bankAccountPath } from '../bank/bankPaths'
+import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
+import { USERS_PATH } from '../team/usersPaths'
+import { isTenantOwner } from '../auth/roles'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
-  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction'
+  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment' | 'bank-account' | 'user'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
 // A bank transaction's short link (see pages/BankTransactionRedirect.tsx).
 export const BANK_TRANSACTION_PATH = `${BANK_PATH}/transactions`
+// A lot's (stock batch's) short link (see pages/LotRedirect.tsx).
+export const LOT_PATH = '/lots'
+// A shipment's short link (see pages/ShipmentRedirect.tsx).
+export const SHIPMENT_PATH = '/shipments'
 
 // Where a record's own page is.
 export function entityPath(type: EntityType, id: string): string {
@@ -39,6 +46,16 @@ export function entityPath(type: EntityType, id: string): string {
     // A bank transaction is shown on its account's page; its short link
     // looks the account up and opens the transaction there.
     case 'bank-transaction': return `${BANK_TRANSACTION_PATH}/${e}`
+    case 'warehouse': return `${WAREHOUSES_PATH}/${e}`
+    // A lot's movement history sits under its product and SKU; its short
+    // link looks them up and goes on there.
+    case 'lot': return `${LOT_PATH}/${e}`
+    // A shipment is shown on its order's page; its short link looks the
+    // order up and goes on there.
+    case 'shipment': return `${SHIPMENT_PATH}/${e}`
+    case 'bank-account': return bankAccountPath(id)
+    // A team member, open on the users page.
+    case 'user': return `${USERS_PATH}/${e}`
   }
 }
 
@@ -46,6 +63,14 @@ export function entityPath(type: EntityType, id: string): string {
 // opens its product. The card's open link names that record.
 export const OPENS_AS: Partial<Record<EntityType, EntityType>> = {
   sku: 'product',
+  shipment: 'order',
+}
+
+// The roles that may open a record's page, for pages kept to some roles;
+// anyone else gets no card. Team members are the owner's (the users page,
+// and lm2's member list behind the card).
+export const ENTITY_ROLE: Partial<Record<EntityType, (role: string | undefined) => boolean>> = {
+  user: isTenantOwner,
 }
 
 // The module a record belongs to; while it is off there is no card.
@@ -67,6 +92,10 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   'fixed-asset': 'financial',
   'journal-entry': 'financial',
   'bank-transaction': 'financial',
+  warehouse: 'warehouse',
+  lot: 'warehouse',
+  shipment: 'sales',
+  'bank-account': 'financial',
 }
 
 // The records whose cards add stock levels while the warehouse is on.

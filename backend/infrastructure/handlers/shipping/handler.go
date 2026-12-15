@@ -68,6 +68,9 @@ type getDeliveryPriceEstimateUseCase interface {
 type cancelShipmentUseCase interface {
 	Execute(ctx context.Context, in appshipping.CancelShipmentInput) (*appshipping.CancelShipmentResult, error)
 }
+type getShipmentUseCase interface {
+	Execute(ctx context.Context, id string) (*shippingDomain.Shipment, error)
+}
 
 // Handler implements genshipping.ServerInterface.
 type Handler struct {
@@ -86,6 +89,7 @@ type Handler struct {
 	cancelShipment      cancelShipmentUseCase
 	getDeliveryEstimate getDeliveryPriceEstimateUseCase
 	ownDeliveryLabel    createOwnDeliveryLabelUseCase
+	getShipment         getShipmentUseCase
 	*PreferencesHandler
 	*PostNLHandler
 }
@@ -107,13 +111,14 @@ func NewHandler(
 	getDeliveryEstimate getDeliveryPriceEstimateUseCase,
 	preferences *PreferencesHandler,
 	postnl *PostNLHandler,
+	getShipment getShipmentUseCase,
 ) *Handler {
 	return &Handler{
 		connect: connect, registerWebhook: registerWebhook, getSettings: getSettings, updateSettings: updateSettings,
 		upsertOverride: upsertOverride, createShipment: createShipment, getLabel: getLabel, listShipments: listShipments,
 		exportMyParcelOrder: exportMyParcelOrder, listTrackingEvents: listTrackingEvents, refreshTracking: refreshTracking,
 		lookupAddress: lookupAddress, cancelShipment: cancelShipment, getDeliveryEstimate: getDeliveryEstimate,
-		PreferencesHandler: preferences, PostNLHandler: postnl,
+		PreferencesHandler: preferences, PostNLHandler: postnl, getShipment: getShipment,
 	}
 }
 
@@ -171,6 +176,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 			appintegrations.NewGetPostNLConnectionUseCase(db, connRepo),
 			appintegrations.NewUpdatePostNLConnectionUseCase(db, connRepo, encryptionSecret, outboxRepo),
 		),
+		appshipping.NewGetShipmentUseCase(db, shipmentRepo, overrideRepo),
 	)
 	h.WithOwnDeliveryLabel(appshipping.NewCreateOwnDeliveryLabelUseCase(db, salesOrderRepo, ownDeliveryMethods, preferencesRepo, shipmentRepo, labelRepo,
 		addressResolver, tenantSettingsRepo, docpdf.DeliveryLabelRenderer{}, outboxRepo, recordActivity))
