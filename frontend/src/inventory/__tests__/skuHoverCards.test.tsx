@@ -19,7 +19,7 @@ vi.mock('../hooks/useSKUStock', () => ({ useSKUStock: () => ({ level: null, batc
 import * as inventoryApi from '../api'
 
 const sku = { id: 'sku-1', variant_id: 'v-1', sku_code: 'FAR-500', price_minor_units: 450, currency_code: 'EUR', is_virtual: false } as SKU
-const movement = { id: 'm-1', sku_id: 'sku-1', warehouse_id: 'w-1', type: 'stock_in', quantity_delta: 3, occurred_at: '2026-12-01T10:00:00Z', reason: '' } as StockMovement
+const movement: StockMovement = { id: 'm-1', tenant_id: 't-1', created_at: '2026-12-01T10:00:00Z', sku_id: 'sku-1', warehouse_id: 'w-1', type: 'receipt', quantity_delta: 3, occurred_at: '2026-12-01T10:00:00Z', reason: '' }
 const warehouses = [{ id: 'w-1', name: 'Main' }]
 
 describe('inventory screens show SKU cards', () => {
