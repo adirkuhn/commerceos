@@ -514,6 +514,20 @@ paths:
           $ref: '#/components/responses/Error'
 
   /pms/skus/{id}:
+    get:
+      operationId: getSKUSummary
+      summary: A SKU's summary -- code, product, variant and selling price (hover cards, short links)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SKUSummaryResponse'
+        '404':
+          $ref: '#/components/responses/Error'
     patch:
       operationId: updateSKU
       summary: Update a SKU
@@ -1920,6 +1934,27 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/SKU' }
+        error: { nullable: true }
+
+    SKUSummary:
+      type: object
+      required: [id, sku_code, product_id, product_name, variant_id, variant_name, unit_type, price_minor_units, currency_code]
+      properties:
+        id: { type: string }
+        sku_code: { type: string }
+        product_id: { type: string }
+        product_name: { type: string }
+        variant_id: { type: string }
+        variant_name: { type: string }
+        unit_type: { $ref: '#/components/schemas/SKUUnitType' }
+        price_minor_units: { type: integer, format: int64 }
+        sale_price_minor_units: { type: integer, format: int64, nullable: true }
+        currency_code: { type: string }
+
+    SKUSummaryResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SKUSummary' }
         error: { nullable: true }
 
     ResolveBarcodeResult:
