@@ -107,12 +107,56 @@ type Account struct {
 	UpdatedAt       time.Time
 }
 
-// Summary is an account with what is worked out from its transactions.
+// Summary is an account with what is worked out from the books and its
+// transactions.
 type Summary struct {
 	Account
+	// BalanceMinor is what the account holds: its ledger account's
+	// balance in the books when it has one, so it equals the balance
+	// sheet; else its opening balance plus what moved since it started.
 	BalanceMinor int64
+	// StatementBalanceMinor is the opening balance plus the account's
+	// own transactions, for an account booked on a ledger account that
+	// has transactions; nil otherwise. Where it differs from BalanceMinor
+	// part of the statement is not booked (yet).
+	StatementBalanceMinor *int64
+	// Transactions counts the account's own transactions, the payments
+	// booked straight on its ledger account and the transfers to it from
+	// other accounts (a provider's payouts).
 	Transactions int
 	LastImportAt *time.Time
+}
+
+// Figures are what an account's summary is worked out from.
+type Figures struct {
+	// LedgerMinor is the balance of the account's ledger account from
+	// the day the books start, the opening balance entry included; nil
+	// when it has no ledger account.
+	LedgerMinor *int64
+	// StatementMinor sums its transactions from its opening date on.
+	StatementMinor int64
+	// SinceStartMinor sums its transactions less the transfers out of it
+	// to other accounts, both from its opening date and the books' start
+	// on.
+	SinceStartMinor int64
+	// Statements counts its own transactions; Booked the payments booked
+	// straight on its ledger account and the transfers to it.
+	Statements, Booked int
+}
+
+// NewSummary works out an account's balances from its figures.
+func NewSummary(a Account, f Figures, lastImportAt *time.Time) Summary {
+	s := Summary{Account: a, Transactions: f.Statements + f.Booked, LastImportAt: lastImportAt}
+	if f.LedgerMinor == nil {
+		s.BalanceMinor = a.OpeningBalanceMinor + f.SinceStartMinor
+		return s
+	}
+	s.BalanceMinor = *f.LedgerMinor
+	if f.Statements > 0 {
+		st := a.OpeningBalanceMinor + f.StatementMinor
+		s.StatementBalanceMinor = &st
+	}
+	return s
 }
 
 // AccountInput is an account as entered.
@@ -298,6 +342,9 @@ type Import struct {
 	FileName  string
 	Added     int
 	Skipped   int
+	// Adopted counts rows that were already on the account from another
+	// source: the stored row took this source's key instead.
+	Adopted   int
 	CreatedBy *string
 	CreatedAt time.Time
 }
@@ -352,9 +399,11 @@ type Repository interface {
 	CreateTransaction(ctx context.Context, t *Transaction) error
 	UpdateTransaction(ctx context.Context, t *Transaction) error
 	DeleteTransaction(ctx context.Context, id string) error
-	// AddImported writes the import and those of its transactions not
-	// already on the account, and returns those it added.
-	AddImported(ctx context.Context, imp *Import, ts []Transaction) ([]Transaction, error)
+	// AddImported writes the import, gives each adopted row its incoming
+	// key, and adds those of ts not already on the account; it returns
+	// those it added. imp.Skipped comes in as the rows the caller already
+	// left out as known, and goes out with those found on writing too.
+	AddImported(ctx context.Context, imp *Import, ts []Transaction, adopt []Adoption) ([]Transaction, error)
 	ListImports(ctx context.Context, accountID string, limit int) ([]Import, error)
 	// GetImport finds an import by id.
 	GetImport(ctx context.Context, id string) (*Import, error)

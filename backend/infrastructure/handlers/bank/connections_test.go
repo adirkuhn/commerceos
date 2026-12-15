@@ -185,7 +185,7 @@ func (f *fakeSvc) UnlinkAccount(context.Context, string, string) error { return 
 
 var lastChosen []string
 
-func (f *fakeSvc) ChooseAccounts(_ context.Context, id string, ids []string) (*banking.Connection, error) {
+func (f *fakeSvc) ChooseAccounts(_ context.Context, id string, ids []string, _ bool) (*banking.Connection, error) {
 	if id != "conn-1" {
 		return nil, banking.ErrConnectionNotFound
 	}
@@ -289,7 +289,7 @@ func TestConnections_ConnectFlow(t *testing.T) {
 
 	w = do(t, r, http.MethodPost, "/api/v1/bank-connections/conn-1/sync", "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.JSONEq(t, `{"data":{"added":3,"skipped":1}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"added":3,"skipped":1,"adopted":0}}`, w.Body.String())
 
 	assert.Equal(t, http.StatusNoContent, do(t, r, http.MethodDelete, "/api/v1/bank-connections/conn-1", "").Code)
 	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodDelete, "/api/v1/bank-connections/nope", "").Code)

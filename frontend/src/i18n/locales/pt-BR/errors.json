@@ -1073,5 +1073,8 @@
   "BANK_BATCH_REVOLUT_UNSURE": "O Revolut não respondeu. O lote foi mantido: envie de novo em Pagamentos a fornecedores; um rascunho que o Revolut já criou é encontrado, não criado duas vezes.",
   "BANK_BATCH_REVOLUT_DRAFT": "Este lote é pago por um rascunho de pagamento do Revolut; não tem arquivo.",
   "BANK_BATCH_REVOLUT_SENT": "Este lote já está no Revolut como rascunho de pagamento.",
-  "BANK_BATCH_NOT_REVOLUT": "Este lote é pago com um arquivo SEPA, não pelo Revolut."
+  "BANK_BATCH_NOT_REVOLUT": "Este lote é pago com um arquivo SEPA, não pelo Revolut.",
+  "BANK_MERGE_SAME": "Uma transação não pode ser mesclada com ela mesma.",
+  "BANK_MERGE_MISMATCH": "Só podem ser mescladas duas transações da mesma conta, com o mesmo valor e no máximo dois dias de diferença.",
+  "BANK_MERGE_BOTH_MATCHED": "As duas transações estão conciliadas. Desfaça primeiro as conciliações de uma delas."
 }

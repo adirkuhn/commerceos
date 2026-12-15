@@ -128,6 +128,7 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.BankTransactionCreated.Subject:        syncEntity(posting.BankTransaction),
 	events.BankTransactionUpdated.Subject:        syncEntity(posting.BankTransaction),
 	events.BankTransactionDeleted.Subject:        syncEntity(posting.BankTransaction),
+	events.BankTransactionMerged.Subject:         syncEntity(posting.BankTransaction),
 	events.BankTransactionMatched.Subject:        syncEntity(posting.BankTransaction),
 	events.BankTransactionUnmatched.Subject:      syncEntity(posting.BankTransaction),
 	events.BankPaymentBatchMatched.Subject:       syncDataTransaction,

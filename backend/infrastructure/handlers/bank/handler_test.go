@@ -43,7 +43,7 @@ type fakeSvc struct {
 func newFake() *fakeSvc {
 	return &fakeSvc{
 		cleanup: 30,
-		accounts: map[string]banking.Summary{"acc-1": {Account: banking.Account{ID: "acc-1", Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true}, BalanceMinor: 1250, Transactions: 2}},
+		accounts: map[string]banking.Summary{"acc-1": {Account: banking.Account{ID: "acc-1", Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true}, BalanceMinor: 1250, StatementBalanceMinor: ptrInt64(1700), Transactions: 2}},
 		txs: map[string]banking.Transaction{
 			"tx-1": {ID: "tx-1", AccountID: "acc-1", BookingDate: day, AmountMinor: -450, Description: "coffee", Source: banking.SourceManual},
 			"tx-2": {ID: "tx-2", AccountID: "acc-1", BookingDate: day, AmountMinor: 1700, Source: banking.SourceFile},
@@ -168,6 +168,8 @@ func TestAccounts(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &list))
 	require.Len(t, list.Data, 1)
 	assert.Equal(t, int64(1250), list.Data[0].BalanceMinor)
+	require.NotNil(t, list.Data[0].StatementBalanceMinor)
+	assert.Equal(t, int64(1700), *list.Data[0].StatementBalanceMinor, "the statement's balance beside the books'")
 
 	w = do(t, r, http.MethodPost, "/api/v1/bank-accounts", `{"name":"Till","kind":"cash","currency":"EUR","active":true,"opening_date":"2026-01-01"}`)
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
@@ -251,3 +253,5 @@ func TestUndoImport(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, do(t, r, http.MethodDelete, "/api/v1/bank-imports/imp-1", "").Code)
 	assert.Equal(t, http.StatusConflict, do(t, r, http.MethodDelete, "/api/v1/bank-imports/used", "").Code)
 }
+
+func ptrInt64(v int64) *int64 { return &v }

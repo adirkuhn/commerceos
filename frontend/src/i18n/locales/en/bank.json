@@ -37,7 +37,12 @@
     "transactions_other": "{{count}} transactions",
     "inactive": "Inactive",
     "total": "Total in {{currency}}",
-    "notBooked": "Not yet on a ledger account: set up the chart of accounts first."
+    "notBooked": "Not yet on a ledger account: set up the chart of accounts first.",
+    "balanceHint": "Its ledger account's balance in the books, from the day the books start.",
+    "perStatement": "Per statement",
+    "unbooked": "not booked yet",
+    "inBooks": "In the books",
+    "inBooksHint": "Every payment and payout booked on this account"
   },
   "form": {
     "newTitle": "New account",
@@ -86,6 +91,7 @@
     "count_other": "{{count}} transactions",
     "imports": "Recent imports",
     "importLine": "{{format}}: {{added}} added, {{skipped}} already there",
+    "importLineAdopted": "{{format}}: {{added}} added, {{skipped}} already there, {{adopted}} linked to rows from another source",
     "editTx": "Edit",
     "deleteTx": "Delete",
     "confirmDeleteTx": "Delete this transaction?",
@@ -149,6 +155,7 @@
     "saveAndImport": "Save columns and import",
     "done": "Done",
     "result": "{{account}}: {{added}} added, {{skipped}} already there",
+    "resultAdopted": "{{account}}: {{added}} added, {{skipped}} already there, {{adopted}} linked to rows from another source",
     "close": "Close",
     "failed": "The file could not be imported."
   },
@@ -399,6 +406,7 @@
     "reconnect": "Connect again",
     "disconnect": "Disconnect",
     "synced": "{{added}} new transactions, {{skipped}} already there.",
+    "syncedAdopted": "{{added}} new transactions, {{skipped}} already there, {{adopted}} linked to rows from another source.",
     "validUntil": "Access until {{date}}",
     "lastSync": "Last fetched {{when}}",
     "neverSynced": "Not fetched yet",
@@ -426,7 +434,11 @@
       "submit": "Fetch the ticked accounts",
       "none": "Fetch none of them",
       "done_one": "{{count}} account will be fetched.",
-      "done_other": "{{count}} accounts will be fetched."
+      "done_other": "{{count}} accounts will be fetched.",
+      "existing": "Already in {{account}}: {{count}} transactions from {{first}} to {{last}}.",
+      "overlap": "A first reading goes back to {{from}}, so {{from}} to {{to}} overlaps.",
+      "startAfter": "Start reading the day after the last transaction already there",
+      "startAfterHint": "Either way, transactions that are already there are recognised and not added twice."
     },
     "makeSigningKey": "Make a signing key first",
     "signingHint": "Does Revolut ask for a signing key when you make the API key? Make one here first.",
@@ -495,5 +507,25 @@
     "draftsPermissions": "In Revolut's API Console, give the API key Payment drafts: Read and Write and Counterparties: Read and Write, besides Accounts and Transactions: Read.",
     "draftsSave": "Save Revolut payments",
     "draftsSaving": "Saving…"
+  },
+  "duplicates": {
+    "title": "Possible duplicates",
+    "intro": "These rows look like one transaction stored twice, from two sources.",
+    "show": "Show",
+    "hide": "Hide",
+    "keep": "Keep",
+    "drop": "Remove",
+    "merge": "Merge",
+    "confirmTitle": "Merge these two transactions?",
+    "confirmText": "The row marked Remove is deleted. Its matches, import links and bank reference move to the row that is kept, and its journal entry is reversed.",
+    "failed": "The duplicates could not be loaded or merged."
+  },
+  "balanceCheck": {
+    "title": "Balance differs from the bank.",
+    "bank": "The bank reported on {{date}}:",
+    "own": "here:",
+    "difference": "difference:",
+    "hint": "A duplicate, a missing transaction or an opening balance not set can cause this.",
+    "failed": "The balance check could not be loaded."
   }
 }

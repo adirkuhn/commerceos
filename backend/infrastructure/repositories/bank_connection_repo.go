@@ -46,6 +46,7 @@ type bankConnectionAccountModel struct {
 	AccountID    string `gorm:"type:uuid"`
 	ExternalID   string `gorm:"primaryKey"`
 	SyncedAt     *time.Time
+	SyncFrom     *time.Time `gorm:"type:date"`
 }
 
 func (bankConnectionAccountModel) TableName() string { return "bank_connection_accounts" }
@@ -117,7 +118,7 @@ func withAccounts(tx *gorm.DB, rows []bankConnectionModel) ([]banking.Connection
 	}
 	for _, l := range links {
 		i := at[l.ConnectionID]
-		out[i].Accounts = append(out[i].Accounts, banking.LinkedAccount{AccountID: l.AccountID, ExternalID: l.ExternalID, SyncedAt: utcPtr(l.SyncedAt)})
+		out[i].Accounts = append(out[i].Accounts, banking.LinkedAccount{AccountID: l.AccountID, ExternalID: l.ExternalID, SyncedAt: utcPtr(l.SyncedAt), StartFrom: datePtr(l.SyncFrom)})
 	}
 	var offers []bankConnectionOfferModel
 	if err := tx.Where("connection_id IN ?", ids).Order("name, external_id").Find(&offers).Error; err != nil {
@@ -285,7 +286,7 @@ func (r *BankConnectionRepo) LinkAccount(ctx context.Context, connectionID strin
 	if taken > 0 {
 		return banking.ErrConnectionAccountTaken
 	}
-	m := bankConnectionAccountModel{TenantID: tenantID, ConnectionID: connectionID, AccountID: a.AccountID, ExternalID: a.ExternalID, SyncedAt: utcPtr(a.SyncedAt)}
+	m := bankConnectionAccountModel{TenantID: tenantID, ConnectionID: connectionID, AccountID: a.AccountID, ExternalID: a.ExternalID, SyncedAt: utcPtr(a.SyncedAt), SyncFrom: datePtr(a.StartFrom)}
 	if err := tx.Create(&m).Error; err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -402,4 +403,14 @@ func (r *BankConnectionRepo) SaveSettings(ctx context.Context, s *banking.Connec
 		return fmt.Errorf("bankConnectionRepo save settings: %w", err)
 	}
 	return nil
+}
+
+// datePtr is the calendar day of t at midnight UTC; nil stays nil.
+func datePtr(t *time.Time) *time.Time {
+	if t == nil {
+		return nil
+	}
+	y, m, d := t.Date()
+	v := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	return &v
 }

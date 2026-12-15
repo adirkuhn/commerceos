@@ -1073,5 +1073,8 @@
   "BANK_BATCH_REVOLUT_UNSURE": "Revolut antwoordde niet. De opdracht blijft bewaard: stuur hem opnieuw vanuit Leveranciersbetalingen; een concept dat Revolut al maakte wordt gevonden, niet twee keer gemaakt.",
   "BANK_BATCH_REVOLUT_DRAFT": "Deze opdracht wordt betaald via een Revolut-betaalconcept; er is geen bestand.",
   "BANK_BATCH_REVOLUT_SENT": "Deze opdracht staat al als betaalconcept in Revolut.",
-  "BANK_BATCH_NOT_REVOLUT": "Deze opdracht wordt betaald met een SEPA-bestand, niet via Revolut."
+  "BANK_BATCH_NOT_REVOLUT": "Deze opdracht wordt betaald met een SEPA-bestand, niet via Revolut.",
+  "BANK_MERGE_SAME": "Een transactie kan niet met zichzelf worden samengevoegd.",
+  "BANK_MERGE_MISMATCH": "Alleen twee transacties op dezelfde rekening, met hetzelfde bedrag en hooguit twee dagen uit elkaar, kunnen worden samengevoegd.",
+  "BANK_MERGE_BOTH_MATCHED": "Beide transacties zijn gekoppeld. Maak eerst de koppelingen van een van de twee ongedaan."
 }

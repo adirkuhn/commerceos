@@ -66,6 +66,7 @@ type bankImportModel struct {
 	FileName  string
 	Added     int
 	Skipped   int
+	Adopted   int
 	CreatedBy *string `gorm:"type:uuid"`
 	CreatedAt time.Time
 }
@@ -123,30 +124,80 @@ func bankingWriteErr(op string, err error) error {
 // accountSummaryRow names its account field: GORM skips an embedded
 // field of an unexported type, which left every column but the sums empty.
 type accountSummaryRow struct {
-	Account      financialAccountModel `gorm:"embedded"`
-	BalanceMinor int64
-	Transactions int
-	LastImportAt *time.Time
+	Account         financialAccountModel `gorm:"embedded"`
+	LedgerMinor     *int64
+	StatementMinor  int64
+	SinceStartMinor int64
+	Statements      int
+	Booked          int
+	LastImportAt    *time.Time
 }
 
+// summarySQL reads every account's figures (banking.Figures) in one
+// statement, each sum through an index on the account:
+//   - ledger_minor: the balance of its ledger account, less the entries
+//     dated before the books start other than the opening balance and
+//     its reversal (before_start, read once); null without a ledger
+//     account.
+//   - statement_minor: its transactions from its opening date on.
+//   - since_start_minor: its transactions less the transfers out of it to
+//     other accounts (a provider's payouts), from its opening date and
+//     the books' start on.
+//   - statements / booked: its transactions; the payments booked straight
+//     on its ledger account and the transfers to it.
+const summarySQL = `WITH before_start AS MATERIALIZED (
+		SELECT l.ledger_account_id, SUM(l.amount_minor) AS minor
+		FROM bookkeeping_settings bs
+		JOIN journal_entries e ON e.tenant_id = bs.tenant_id AND e.entry_date < bs.books_from AND e.entry_date < ?
+		JOIN journal_lines l ON l.entry_id = e.id
+		LEFT JOIN journal_entries o ON o.id = e.reverses_entry_id
+		WHERE e.kind <> 'opening' AND o.kind IS DISTINCT FROM 'opening'
+			AND l.ledger_account_id IN (SELECT ledger_account_id FROM financial_accounts WHERE ledger_account_id IS NOT NULL)
+		GROUP BY l.ledger_account_id)
+	SELECT fa.*,
+		CASE WHEN fa.ledger_account_id IS NOT NULL THEN
+			COALESCE((SELECT SUM(l.amount_minor) FROM journal_lines l
+				WHERE l.tenant_id = fa.tenant_id AND l.ledger_account_id = fa.ledger_account_id), 0)
+			- COALESCE((SELECT b.minor FROM before_start b WHERE b.ledger_account_id = fa.ledger_account_id), 0)
+		END AS ledger_minor,
+		COALESCE(st.statement_minor, 0) AS statement_minor,
+		COALESCE(st.since_start_minor, 0) - COALESCE(tr.since_start_minor, 0) AS since_start_minor,
+		st.n AS statements,
+		tr.n + CASE WHEN fa.ledger_account_id IS NULL THEN 0 ELSE
+			(SELECT COUNT(*) FROM invoice_payments ip WHERE ip.ledger_account_id = fa.ledger_account_id)
+			+ (SELECT COUNT(*) FROM incoming_document_payments dp WHERE dp.ledger_account_id = fa.ledger_account_id) END AS booked,
+		(SELECT MAX(i.created_at) FROM bank_imports i WHERE i.account_id = fa.id) AS last_import_at
+	FROM financial_accounts fa
+	LEFT JOIN bookkeeping_settings bs ON bs.tenant_id = fa.tenant_id
+	CROSS JOIN LATERAL (SELECT GREATEST(fa.opening_date, bs.books_from) AS day) since
+	CROSS JOIN LATERAL (SELECT COUNT(*) AS n,
+			SUM(t.amount_minor) FILTER (WHERE fa.opening_date IS NULL OR t.booking_date >= fa.opening_date) AS statement_minor,
+			SUM(t.amount_minor) FILTER (WHERE since.day IS NULL OR t.booking_date >= since.day) AS since_start_minor
+		FROM bank_transactions t WHERE t.tenant_id = fa.tenant_id AND t.account_id = fa.id) st
+	CROSS JOIN LATERAL (SELECT COUNT(*) AS n,
+			SUM(a.amount_minor) FILTER (WHERE since.day IS NULL OR t.booking_date >= since.day) AS since_start_minor
+		FROM bank_allocations a JOIN bank_transactions t ON t.id = a.transaction_id
+		WHERE a.tenant_id = fa.tenant_id AND a.counter_account_id = fa.id) tr`
+
 func (r *BankingRepo) summaries(tx *gorm.DB, where string, args ...any) ([]banking.Summary, error) {
-	q := tx.Table("financial_accounts fa").
-		Select(`fa.*,
-			fa.opening_balance_minor + COALESCE((SELECT SUM(t.amount_minor) FROM bank_transactions t WHERE t.account_id = fa.id), 0)
-				- COALESCE((SELECT SUM(a.amount_minor) FROM bank_allocations a WHERE a.counter_account_id = fa.id), 0)
-				+ COALESCE((SELECT SUM(so.total_minor_units) FROM sales_orders so WHERE ` + providerOrdersWhere + `), 0) AS balance_minor,
-			(SELECT COUNT(*) FROM bank_transactions t WHERE t.account_id = fa.id) AS transactions,
-			(SELECT MAX(i.created_at) FROM bank_imports i WHERE i.account_id = fa.id) AS last_import_at`)
+	// The latest books start, as a value, lets the planner read the few
+	// entries before it through the date index (none without a start).
+	var start struct{ BooksFrom *time.Time }
+	if err := tx.Raw(`SELECT MAX(books_from) AS books_from FROM bookkeeping_settings`).Scan(&start).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.summaries books start: %w", err)
+	}
+	q := summarySQL
 	if where != "" {
-		q = q.Where(where, args...)
+		q += " WHERE " + where
 	}
 	var rows []accountSummaryRow
-	if err := q.Order("fa.active DESC, fa.kind, fa.name, fa.id").Scan(&rows).Error; err != nil {
+	if err := tx.Raw(q+" ORDER BY fa.active DESC, fa.kind, fa.name, fa.id", append([]any{start.BooksFrom}, args...)...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.summaries: %w", err)
 	}
 	out := make([]banking.Summary, len(rows))
 	for i, row := range rows {
-		out[i] = banking.Summary{Account: accountFromModel(row.Account), BalanceMinor: row.BalanceMinor, Transactions: row.Transactions, LastImportAt: row.LastImportAt}
+		out[i] = banking.NewSummary(accountFromModel(row.Account), banking.Figures{LedgerMinor: row.LedgerMinor, StatementMinor: row.StatementMinor,
+			SinceStartMinor: row.SinceStartMinor, Statements: row.Statements, Booked: row.Booked}, row.LastImportAt)
 	}
 	return out, nil
 }
@@ -466,7 +517,7 @@ func (r *BankingRepo) DeleteTransaction(ctx context.Context, id string) error {
 	return nil
 }
 
-func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts []banking.Transaction) ([]banking.Transaction, error) {
+func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts []banking.Transaction, adopt []banking.Adoption) ([]banking.Transaction, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
@@ -476,6 +527,10 @@ func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts [
 		return nil, bankingWriteErr("AddImported import", err)
 	}
 	imp.ID = im.ID
+	adopted, err := r.adopt(tx, imp, adopt)
+	if err != nil {
+		return nil, err
+	}
 	added := 0
 	if len(ts) > 0 {
 		rows := make([]bankTransactionModel, len(ts))
@@ -493,8 +548,10 @@ func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts [
 		}
 		added = int(res.RowsAffected)
 	}
-	imp.Added, imp.Skipped = added, len(ts)-added
-	if err := tx.Model(&bankImportModel{}).Where("id = ?", im.ID).Updates(map[string]any{"added": imp.Added, "skipped": imp.Skipped}).Error; err != nil {
+	imp.Added, imp.Adopted = added, adopted
+	imp.Skipped += len(ts) - added + len(adopt) - adopted
+	if err := tx.Model(&bankImportModel{}).Where("id = ?", im.ID).
+		Updates(map[string]any{"added": imp.Added, "skipped": imp.Skipped, "adopted": imp.Adopted}).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.AddImported counts: %w", err)
 	}
 	// A row already on the account keeps its own import, so the rows of
@@ -522,7 +579,7 @@ func (r *BankingRepo) ListImports(ctx context.Context, accountID string, limit i
 	out := make([]banking.Import, len(rows))
 	for i, m := range rows {
 		out[i] = banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, FileName: m.FileName,
-			Added: m.Added, Skipped: m.Skipped, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
+			Added: m.Added, Skipped: m.Skipped, Adopted: m.Adopted, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
 	}
 	return out, nil
 }
@@ -540,7 +597,7 @@ func (r *BankingRepo) GetImport(ctx context.Context, id string) (*banking.Import
 		return nil, fmt.Errorf("bankingRepo.GetImport: %w", err)
 	}
 	return &banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, FileName: m.FileName,
-		Added: m.Added, Skipped: m.Skipped, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}, nil
+		Added: m.Added, Skipped: m.Skipped, Adopted: m.Adopted, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}, nil
 }
 
 func (r *BankingRepo) DeleteImport(ctx context.Context, id string) error {

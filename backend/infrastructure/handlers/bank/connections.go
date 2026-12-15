@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	appbanking "github.com/adirkuhn/commerceos/application/banking"
@@ -28,7 +29,7 @@ type connectionService interface {
 	SigningPublicKey(c banking.Connection) string
 	Disconnect(ctx context.Context, id string) error
 	UnlinkAccount(ctx context.Context, id, accountID string) error
-	ChooseAccounts(ctx context.Context, id string, externalIDs []string) (*banking.Connection, error)
+	ChooseAccounts(ctx context.Context, id string, externalIDs []string, startAfterExisting bool) (*banking.Connection, error)
 	SyncNow(ctx context.Context, id string) (*appbanking.SyncResult, error)
 
 	ConnectionSettings(ctx context.Context) (*appbanking.SettingsView, error)
@@ -55,11 +56,11 @@ func failConnection(c *gin.Context, err error) {
 func (h *Handler) toConnection(c banking.Connection, now time.Time) genbank.BankConnection {
 	accounts := make([]genbank.BankConnectionAccount, len(c.Accounts))
 	for i, a := range c.Accounts {
-		accounts[i] = genbank.BankConnectionAccount{AccountId: a.AccountID, SyncedAt: a.SyncedAt}
+		accounts[i] = genbank.BankConnectionAccount{AccountId: a.AccountID, SyncedAt: a.SyncedAt, SyncFrom: date(a.StartFrom)}
 	}
 	offers := make([]genbank.BankConnectionOffer, len(c.Offers))
 	for i, o := range c.Offers {
-		offers[i] = genbank.BankConnectionOffer{ExternalId: o.ExternalID, Name: o.Name, Iban: o.IBAN, Currency: o.Currency}
+		offers[i] = genbank.BankConnectionOffer{ExternalId: o.ExternalID, Name: o.Name, Iban: o.IBAN, Currency: o.Currency, Existing: toExisting(o.Existing)}
 	}
 	return genbank.BankConnection{
 		Id: c.ID, Provider: genbank.BankConnectionProvider(c.Provider), BankName: c.BankName, Country: c.Country,
@@ -67,6 +68,19 @@ func (h *Handler) toConnection(c banking.Connection, now time.Time) genbank.Bank
 		LastErrorCode: c.LastErrorCode, NextAttemptAt: c.NextAttemptAt, SigningPublicKey: h.conn.SigningPublicKey(c),
 		Accounts: accounts, Offers: offers, CreatedAt: c.CreatedAt,
 	}
+}
+
+func toExisting(e *banking.ExistingAccount) *genbank.BankOfferExisting {
+	if e == nil || e.Span.First == nil || e.Span.Last == nil {
+		return nil
+	}
+	out := &genbank.BankOfferExisting{AccountId: e.AccountID, AccountName: e.AccountName, Transactions: e.Span.Count,
+		FirstBooking: openapi_types.Date{Time: *e.Span.First}, LastBooking: openapi_types.Date{Time: *e.Span.Last},
+		StartAfter: openapi_types.Date{Time: e.StartAfter}}
+	if e.Overlap != nil {
+		out.OverlapFrom, out.OverlapTo = date(&e.Overlap.From), date(&e.Overlap.To)
+	}
+	return out
 }
 
 func (h *Handler) connection(c *gin.Context, status int, conn *banking.Connection, err error) {
@@ -190,7 +204,7 @@ func (h *Handler) ChooseBankConnectionAccounts(c *gin.Context, id string) {
 	if !bind(c, &body) {
 		return
 	}
-	conn, err := h.conn.ChooseAccounts(c.Request.Context(), id, body.ExternalIds)
+	conn, err := h.conn.ChooseAccounts(c.Request.Context(), id, body.ExternalIds, deref(body.StartAfterExisting))
 	h.connection(c, http.StatusOK, conn, err)
 }
 
@@ -201,7 +215,7 @@ func (h *Handler) SyncBankConnection(c *gin.Context, id string) {
 		return
 	}
 	var out genbank.BankSyncResponse
-	out.Data.Added, out.Data.Skipped = res.Added, res.Skipped
+	out.Data.Added, out.Data.Skipped, out.Data.Adopted = res.Added, res.Skipped, res.Adopted
 	c.JSON(http.StatusOK, out)
 }
 

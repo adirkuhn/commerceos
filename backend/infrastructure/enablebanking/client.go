@@ -227,6 +227,45 @@ func (c *Client) Transactions(ctx context.Context, uid string, from time.Time) (
 	}
 }
 
+// bookedBalances are the balance types that count booked transactions
+// only, best first: the closing balance of a day, then the one during it.
+// Available and expected balances hold credit lines or pending items, so
+// they are not compared with booked transactions.
+var bookedBalances = []string{"CLBD", "ITBD"}
+
+// Balance returns the account's booked balance; ok is false when the bank
+// reports none of the booked kinds.
+func (c *Client) Balance(ctx context.Context, uid string) (bankfeed.Balance, bool, error) {
+	var out struct {
+		Balances []struct {
+			Amount        amount `json:"balance_amount"`
+			Type          string `json:"balance_type"`
+			ReferenceDate string `json:"reference_date"`
+		} `json:"balances"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/accounts/"+url.PathEscape(uid)+"/balances", nil, &out); err != nil {
+		return bankfeed.Balance{}, false, err
+	}
+	for _, kind := range bookedBalances {
+		for _, b := range out.Balances {
+			if b.Type != kind {
+				continue
+			}
+			minor, err := bankfeed.ParseAmount(b.Amount.Amount)
+			if err != nil {
+				return bankfeed.Balance{}, false, fmt.Errorf("enable banking: balance %s: %w", kind, err)
+			}
+			on, ok := day(b.ReferenceDate)
+			if !ok {
+				y, m, d := c.Now().UTC().Date()
+				on = time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+			}
+			return bankfeed.Balance{AmountMinor: minor, Currency: b.Amount.Currency, On: on}, true, nil
+		}
+	}
+	return bankfeed.Balance{}, false, nil
+}
+
 func day(s string) (time.Time, bool) {
 	t, err := time.Parse(time.DateOnly, s)
 	return t, err == nil

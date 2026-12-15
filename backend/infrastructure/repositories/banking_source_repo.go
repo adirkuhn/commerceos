@@ -1,0 +1,240 @@
+package repositories
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+
+	"github.com/adirkuhn/commerceos/domain/banking"
+)
+
+// The bank transaction sources part of BankingRepo: the keys other
+// sources gave a row they adopted, the rows a source could adopt, and
+// merging a row stored twice (banking.SourceRepository), plus the
+// balances a bank reports (banking.BalanceRepository).
+
+var (
+	_ banking.SourceRepository  = (*BankingRepo)(nil)
+	_ banking.BalanceRepository = (*BankingRepo)(nil)
+)
+
+type bankTransactionSourceModel struct {
+	TenantID      string `gorm:"type:uuid"`
+	AccountID     string `gorm:"primaryKey;type:uuid"`
+	TransactionID string `gorm:"type:uuid"`
+	Source        string
+	DedupeKey     string  `gorm:"primaryKey"`
+	ImportID      *string `gorm:"type:uuid"`
+	CreatedAt     time.Time
+}
+
+func (bankTransactionSourceModel) TableName() string { return "bank_transaction_sources" }
+
+// keyChunk bounds the keys of one lookup.
+const keyChunk = 1000
+
+// adopt gives each adopted row the incoming key (and the bank's reference
+// when it had none), and returns how many it gave a key: a key some row
+// took meanwhile is skipped.
+func (r *BankingRepo) adopt(tx *gorm.DB, imp *banking.Import, adopt []banking.Adoption) (int, error) {
+	if len(adopt) == 0 {
+		return 0, nil
+	}
+	rows := make([]bankTransactionSourceModel, len(adopt))
+	var values []string
+	var args []any
+	for i, a := range adopt {
+		rows[i] = bankTransactionSourceModel{TenantID: imp.TenantID, AccountID: imp.AccountID, TransactionID: a.TransactionID,
+			Source: string(a.Incoming.Source), DedupeKey: a.Incoming.DedupeKey, ImportID: &imp.ID, CreatedAt: imp.CreatedAt}
+		if a.Incoming.BankReference != "" {
+			values = append(values, "(?::uuid, ?)")
+			args = append(args, a.TransactionID, a.Incoming.BankReference)
+		}
+	}
+	res := tx.Clauses(clause.OnConflict{DoNothing: true}).CreateInBatches(&rows, 500)
+	if res.Error != nil {
+		return 0, fmt.Errorf("bankingRepo.adopt: %w", res.Error)
+	}
+	if len(values) > 0 {
+		if err := tx.Exec(`UPDATE bank_transactions t SET bank_reference = v.ref
+			FROM (VALUES `+strings.Join(values, ", ")+`) AS v(id, ref)
+			WHERE t.id = v.id AND t.bank_reference = ''`, args...).Error; err != nil {
+			return 0, fmt.Errorf("bankingRepo.adopt reference: %w", err)
+		}
+	}
+	return int(res.RowsAffected), nil
+}
+
+func (r *BankingRepo) KnownKeys(ctx context.Context, accountID string, keys []string) (map[string]bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for start := 0; start < len(keys); start += keyChunk {
+		chunk := keys[start:min(start+keyChunk, len(keys))]
+		var found []string
+		if err := tx.Raw(`SELECT dedupe_key FROM bank_transactions WHERE account_id = ? AND dedupe_key IN ?
+			UNION SELECT dedupe_key FROM bank_transaction_sources WHERE account_id = ? AND dedupe_key IN ?`,
+			accountID, chunk, accountID, chunk).Scan(&found).Error; err != nil {
+			return nil, fmt.Errorf("bankingRepo.KnownKeys: %w", err)
+		}
+		for _, k := range found {
+			out[k] = true
+		}
+	}
+	return out, nil
+}
+
+func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, source banking.Source, from, to time.Time) ([]banking.Transaction, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []bankTransactionModel
+	if err := tx.Where(`account_id = ? AND booking_date BETWEEN ? AND ? AND source <> ? AND payout_of IS NULL
+			AND NOT EXISTS (SELECT 1 FROM bank_transaction_sources s WHERE s.transaction_id = bank_transactions.id AND s.source = ?)`,
+		accountID, from.Format(time.DateOnly), to.Format(time.DateOnly), string(source), string(source)).
+		Order("booking_date, created_at, id").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.Unclaimed: %w", err)
+	}
+	return transactionsFromModels(rows), nil
+}
+
+func (r *BankingRepo) SuspectRows(ctx context.Context, accountID string) ([]banking.Transaction, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []bankTransactionModel
+	if err := tx.Select(transactionColumns).Where(`account_id = ? AND payout_of IS NULL AND EXISTS (
+			SELECT 1 FROM bank_transactions o
+			WHERE o.tenant_id = bank_transactions.tenant_id AND o.account_id = bank_transactions.account_id
+			  AND o.booking_date BETWEEN bank_transactions.booking_date - ?::int AND bank_transactions.booking_date + ?::int
+			  AND o.amount_minor = bank_transactions.amount_minor AND o.source <> bank_transactions.source AND o.payout_of IS NULL)`,
+		accountID, banking.MatchDays, banking.MatchDays).
+		Order("booking_date, created_at, id").Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.SuspectRows: %w", err)
+	}
+	return transactionsFromModels(rows), nil
+}
+
+func (r *BankingRepo) Merge(ctx context.Context, keep, drop banking.Transaction) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	steps := []struct {
+		name, sql string
+		args      []any
+	}{
+		{"invoice payments", `UPDATE invoice_payments SET bank_transaction_id = ? WHERE bank_transaction_id = ?`, []any{keep.ID, drop.ID}},
+		{"incoming payments", `UPDATE incoming_document_payments SET bank_transaction_id = ? WHERE bank_transaction_id = ?`, []any{keep.ID, drop.ID}},
+		{"allocations", `UPDATE bank_allocations SET transaction_id = ? WHERE transaction_id = ?`, []any{keep.ID, drop.ID}},
+		{"provider fee", `UPDATE bank_transactions SET payout_of = ? WHERE payout_of = ?`, []any{keep.ID, drop.ID}},
+		// What a bookkeeping import's record became here: a uuid names one
+		// row whatever the link's kind.
+		{"import links", `UPDATE moneybird_import_links SET target_id = ? WHERE target_id = ?`, []any{keep.ID, drop.ID}},
+		{"source keys", `UPDATE bank_transaction_sources SET transaction_id = ? WHERE transaction_id = ?`, []any{keep.ID, drop.ID}},
+		{"reference", `UPDATE bank_transactions SET bank_reference = CASE WHEN bank_reference = '' THEN ? ELSE bank_reference END,
+			updated_at = NOW() WHERE id = ?`, []any{drop.BankReference, keep.ID}},
+	}
+	for _, s := range steps {
+		if err := tx.Exec(s.sql, s.args...).Error; err != nil {
+			return bankingWriteErr("Merge "+s.name, err)
+		}
+	}
+	res := tx.Exec(`DELETE FROM bank_transactions WHERE id = ?`, drop.ID)
+	if res.Error != nil {
+		return bankingWriteErr("Merge delete", res.Error)
+	}
+	if res.RowsAffected == 0 {
+		return banking.ErrTransactionNotFound
+	}
+	// The removed row's own key stays with the account, on the row kept,
+	// so the source that brought it skips it next time.
+	if drop.DedupeKey != "" && drop.Source != banking.SourceManual {
+		m := bankTransactionSourceModel{TenantID: keep.TenantID, AccountID: keep.AccountID, TransactionID: keep.ID,
+			Source: string(drop.Source), DedupeKey: drop.DedupeKey, ImportID: drop.ImportID, CreatedAt: time.Now().UTC()}
+		if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&m).Error; err != nil {
+			return bankingWriteErr("Merge key", err)
+		}
+	}
+	return nil
+}
+
+func (r *BankingRepo) Span(ctx context.Context, accountID string) (banking.Span, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return banking.Span{}, err
+	}
+	var row struct {
+		First, Last *time.Time
+		Count       int
+	}
+	if err := tx.Raw(`SELECT MIN(booking_date) AS first, MAX(booking_date) AS last, COUNT(*) AS count
+		FROM bank_transactions WHERE account_id = ?`, accountID).Scan(&row).Error; err != nil {
+		return banking.Span{}, fmt.Errorf("bankingRepo.Span: %w", err)
+	}
+	return banking.Span{First: datePtr(row.First), Last: datePtr(row.Last), Count: row.Count}, nil
+}
+
+func (r *BankingRepo) SaveReportedBalance(ctx context.Context, accountID string, b banking.ReportedBalance) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`UPDATE bank_connection_accounts SET reported_balance_minor = ?, reported_balance_on = ? WHERE account_id = ?`,
+		b.AmountMinor, b.On.Format(time.DateOnly), accountID).Error; err != nil {
+		return fmt.Errorf("bankingRepo.SaveReportedBalance: %w", err)
+	}
+	return nil
+}
+
+func (r *BankingRepo) ReportedBalance(ctx context.Context, accountID string) (*banking.ReportedBalance, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ReportedBalanceMinor int64
+		ReportedBalanceOn    time.Time
+	}
+	if err := tx.Raw(`SELECT reported_balance_minor, reported_balance_on FROM bank_connection_accounts
+		WHERE account_id = ? AND reported_balance_on IS NOT NULL`, accountID).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.ReportedBalance: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return &banking.ReportedBalance{AmountMinor: rows[0].ReportedBalanceMinor, On: *datePtr(&rows[0].ReportedBalanceOn)}, nil
+}
+
+func (r *BankingRepo) StatementBalance(ctx context.Context, accountID string, on time.Time) (int64, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var out []int64
+	if err := tx.Raw(`SELECT fa.opening_balance_minor + COALESCE((SELECT SUM(t.amount_minor) FROM bank_transactions t
+			WHERE t.account_id = fa.id AND t.booking_date <= ?), 0)
+		FROM financial_accounts fa WHERE fa.id = ?`, on.Format(time.DateOnly), accountID).Scan(&out).Error; err != nil {
+		return 0, fmt.Errorf("bankingRepo.StatementBalance: %w", err)
+	}
+	if len(out) == 0 {
+		return 0, banking.ErrNotFound
+	}
+	return out[0], nil
+}
+
+func transactionsFromModels(rows []bankTransactionModel) []banking.Transaction {
+	out := make([]banking.Transaction, len(rows))
+	for i, m := range rows {
+		out[i] = transactionFromModel(m)
+	}
+	return out
+}

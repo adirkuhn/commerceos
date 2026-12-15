@@ -58,7 +58,7 @@ func TestBankConnectionRepo_ConsentLinkSyncAndDelete(t *testing.T) {
 		ts, err := banking.FromFeed(*a, []bankfeed.Transaction{{ExternalID: "tx-1", BookingDate: now, AmountMinor: 1000, Currency: "EUR"}}, now)
 		require.NoError(t, err)
 		imp := &banking.Import{TenantID: tid, AccountID: a.ID, Format: "api", CreatedAt: now}
-		added, err := accounts.AddImported(ctx, imp, ts)
+		added, err := accounts.AddImported(ctx, imp, ts, nil)
 		require.NoError(t, err)
 		assert.Len(t, added, 1)
 		assert.Equal(t, banking.SourceAPI, added[0].Source)

@@ -101,7 +101,9 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
         {results ? (
           <div className="space-y-3">
             <ul className="text-xs text-ink-2 space-y-1" aria-live="polite">
-              {results.map(r => <li key={r.id}>{t('import.result', { account: nameOf(r.account_id), added: r.added, skipped: r.skipped })}</li>)}
+              {results.map(r => <li key={r.id}>{r.adopted > 0
+                ? t('import.resultAdopted', { account: nameOf(r.account_id), added: r.added, skipped: r.skipped, adopted: r.adopted })
+                : t('import.result', { account: nameOf(r.account_id), added: r.added, skipped: r.skipped })}</li>)}
             </ul>
             <div className="flex justify-end"><button type="button" onClick={onClose} className={primary}>{t('import.close')}</button></div>
           </div>

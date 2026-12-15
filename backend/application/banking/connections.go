@@ -77,7 +77,7 @@ type Availability struct {
 
 // SyncResult counts what one reading of a connection brought in.
 type SyncResult struct {
-	Added, Skipped int
+	Added, Skipped, Adopted int
 }
 
 // WithFeeds turns on the live connection use cases.
@@ -588,8 +588,10 @@ func (s *Service) offer(ctx context.Context, c *banking.Connection, accounts []b
 }
 
 // ChooseAccounts links the offered accounts the shop ticked; the others
-// are not read. Ticking none is allowed.
-func (s *Service) ChooseAccounts(ctx context.Context, id string, externalIDs []string) (*banking.Connection, error) {
+// are not read. Ticking none is allowed. startAfterExisting starts the
+// reading of an account that already holds transactions the day after its
+// last one, instead of as far back as a first reading goes.
+func (s *Service) ChooseAccounts(ctx context.Context, id string, externalIDs []string, startAfterExisting bool) (*banking.Connection, error) {
 	if s.conns == nil {
 		return nil, banking.ErrConnectionNotFound
 	}
@@ -611,7 +613,7 @@ func (s *Service) ChooseAccounts(ctx context.Context, id string, externalIDs []s
 		for i, o := range chosen {
 			accounts[i] = bankfeed.Account{ExternalID: o.ExternalID, Name: o.Name, IBAN: o.IBAN, Currency: o.Currency}
 		}
-		if err := s.linkAccounts(ctx, c, accounts); err != nil {
+		if err := s.linkAccounts(ctx, c, accounts, startAfterExisting); err != nil {
 			return err
 		}
 		if err := s.conns.SaveOffers(ctx, c.ID, nil); err != nil {
@@ -626,7 +628,7 @@ func (s *Service) ChooseAccounts(ctx context.Context, id string, externalIDs []s
 // linkAccounts reads each account the bank gave access to into the shop's
 // account with its IBAN, or into a new bank account. An account already
 // read through another connection is left alone.
-func (s *Service) linkAccounts(ctx context.Context, c *banking.Connection, accounts []bankfeed.Account) error {
+func (s *Service) linkAccounts(ctx context.Context, c *banking.Connection, accounts []bankfeed.Account, startAfterExisting bool) error {
 	known := map[string]bool{}
 	for _, a := range c.Accounts {
 		known[a.ExternalID] = true
@@ -671,6 +673,16 @@ func (s *Service) linkAccounts(ctx context.Context, c *banking.Connection, accou
 			acc = made
 		}
 		link := banking.LinkedAccount{AccountID: acc.ID, ExternalID: fa.ExternalID}
+		if startAfterExisting && s.sources != nil {
+			span, err := s.sources.Span(ctx, acc.ID)
+			if err != nil {
+				return err
+			}
+			if span.Last != nil {
+				start := span.Last.AddDate(0, 0, 1)
+				link.StartFrom = &start
+			}
+		}
 		err := s.conns.LinkAccount(ctx, c.ID, link)
 		if errors.Is(err, banking.ErrConnectionAccountTaken) {
 			continue
@@ -705,10 +717,32 @@ func (s *Service) ListConnections(ctx context.Context) ([]banking.Connection, er
 	var out []banking.Connection
 	err := s.run(ctx, "listConnections", func(ctx context.Context) error {
 		var err error
-		out, err = s.conns.ListConnections(ctx)
-		return err
+		if out, err = s.conns.ListConnections(ctx); err != nil {
+			return err
+		}
+		for i := range out {
+			if err := s.describeOffers(ctx, &out[i]); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return out, err
+}
+
+// describeOffers fills in, on each offer, the shop's account it would be
+// read into when that account already holds transactions: the shop sees
+// the overlap before it chooses.
+func (s *Service) describeOffers(ctx context.Context, c *banking.Connection) error {
+	now := s.now().UTC()
+	for i, o := range c.Offers {
+		e, err := s.existingFor(ctx, o, now)
+		if err != nil {
+			return err
+		}
+		c.Offers[i].Existing = e
+	}
+	return nil
 }
 
 // Disconnect removes a connection; a consent is closed at the bank where
@@ -814,7 +848,7 @@ func (s *Service) syncOne(ctx context.Context, c *banking.Connection) (SyncResul
 			return err
 		}
 		return eventrecord.Record(ctx, s.outbox, events.BankConnectionSynced, c.ID, eventrecord.Data{
-			"provider": string(c.Provider), "ok": code == "", "added": res.Added, "skipped": res.Skipped, "error_code": code})
+			"provider": string(c.Provider), "ok": code == "", "added": res.Added, "skipped": res.Skipped, "adopted": res.Adopted, "error_code": code})
 	}); serr != nil {
 		return res, serr
 	}
@@ -852,7 +886,7 @@ func (s *Service) fetch(ctx context.Context, c *banking.Connection) (SyncResult,
 				return err
 			}
 			imp := &banking.Import{TenantID: a.TenantID, AccountID: a.ID, Format: FormatAPI, CreatedAt: now}
-			added, err := s.repo.AddImported(ctx, imp, ts)
+			added, err := s.store(ctx, imp, ts)
 			if err != nil {
 				return err
 			}
@@ -864,13 +898,47 @@ func (s *Service) fetch(ctx context.Context, c *banking.Connection) (SyncResult,
 			}
 			res.Added += imp.Added
 			res.Skipped += imp.Skipped
+			res.Adopted += imp.Adopted
 			return nil
 		})
 		if err != nil {
 			return res, err
 		}
+		s.keepBalance(ctx, feed, link)
 	}
 	return res, nil
+}
+
+// keepBalance records the booked balance the bank reports for the
+// account, when the feed gives one. It is a check, not part of the
+// reading: a failure is logged and the reading still counts.
+func (s *Service) keepBalance(ctx context.Context, feed bankfeed.Feed, link banking.LinkedAccount) {
+	bf, ok := feed.(bankfeed.BalanceFeed)
+	if !ok || s.balances == nil {
+		return
+	}
+	b, ok, err := bf.Balance(ctx, link.ExternalID)
+	if err != nil {
+		log.Printf("bank account %s: read the reported balance: %v", link.AccountID, err)
+		return
+	}
+	if !ok {
+		return
+	}
+	err = s.run(ctx, "keepReportedBalance", func(ctx context.Context) error {
+		sum, err := s.repo.GetAccount(ctx, link.AccountID)
+		if err != nil {
+			return err
+		}
+		if b.Currency != "" && b.Currency != sum.Currency {
+			return nil
+		}
+		y, m, d := b.On.Date()
+		return s.balances.SaveReportedBalance(ctx, link.AccountID, banking.ReportedBalance{AmountMinor: b.AmountMinor, On: time.Date(y, m, d, 0, 0, 0, 0, time.UTC)})
+	})
+	if err != nil {
+		log.Printf("bank account %s: keep the reported balance: %v", link.AccountID, err)
+	}
 }
 
 func (s *Service) feedFor(ctx context.Context, c *banking.Connection) (bankfeed.Feed, error) {
@@ -906,6 +974,15 @@ type sessionFeed struct {
 
 func (f sessionFeed) Transactions(ctx context.Context, accountID string, since time.Time) ([]bankfeed.Transaction, error) {
 	return f.l.Transactions(ctx, accountID, since)
+}
+
+// Balance passes on the provider's reported balance, when it gives one.
+func (f sessionFeed) Balance(ctx context.Context, accountID string) (bankfeed.Balance, bool, error) {
+	bf, ok := f.l.(bankfeed.BalanceFeed)
+	if !ok {
+		return bankfeed.Balance{}, false, nil
+	}
+	return bf.Balance(ctx, accountID)
 }
 
 // Syncer is the scheduled job: once a day it reads the live connections

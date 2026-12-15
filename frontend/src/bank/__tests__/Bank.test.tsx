@@ -10,6 +10,7 @@ vi.mock('../api', () => ({
   listTransactions: vi.fn(), createTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(),
   listImports: vi.fn(), undoImport: vi.fn(), getMapping: vi.fn(), saveMapping: vi.fn(), previewStatement: vi.fn(), importStatement: vi.fn(),
   listProposals: vi.fn(), searchProposals: vi.fn(), confirmProposal: vi.fn(), confirmProposals: vi.fn(), rejectProposal: vi.fn(),
+  listDuplicates: vi.fn(), mergeTransactions: vi.fn(), getBalanceCheck: vi.fn(),
 }))
 import * as api from '../api'
 import { BankAccounts } from '../BankAccounts'
@@ -22,6 +23,8 @@ const noProposals = { data: [], meta: { total: 0, page: 1, per_page: 50 } }
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listProposals).mockResolvedValue(noProposals)
+  vi.mocked(api.listDuplicates).mockResolvedValue([])
+  vi.mocked(api.getBalanceCheck).mockResolvedValue(null)
 })
 
 describe('BankAccounts', () => {
@@ -43,6 +46,21 @@ describe('BankAccounts', () => {
 
     await userEvent.click(main)
     expect(onOpen).toHaveBeenCalledWith('acc-1')
+  })
+
+  it('shows the statement beside the books when part of it is not booked', async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      bankAccount({ ledger_account_id: 'la-1', balance_minor: 125000, statement_balance_minor: 124550 }),
+      bankAccount({ id: 'acc-2', name: 'Savings', iban: '', ledger_account_id: 'la-2', balance_minor: 5000, statement_balance_minor: 5000 }),
+    ])
+    renderAt(<BankAccounts token="t" onOpen={vi.fn()} />, '/bank')
+
+    const main = (await screen.findByText('Main account')).closest('button')!
+    expect(within(main).getByText('€1,245.50')).toBeInTheDocument()
+    expect(within(main).getByText(/not booked/)).toHaveTextContent('-€4.50 not booked')
+    const savings = screen.getByText('Savings').closest('button')!
+    expect(within(savings).queryByText(/not booked/)).toBeNull()
+    expect(within(savings).queryByText(/Per statement/)).toBeNull()
   })
 
   it('adds an account', async () => {
@@ -69,7 +87,7 @@ describe('BankAccountPage', () => {
   it('shows transactions; only typed-in ones can be changed', async () => {
     vi.mocked(api.getAccount).mockResolvedValue(bankAccount())
     vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
-    vi.mocked(api.listImports).mockResolvedValue([{ id: 'imp-1', account_id: 'acc-1', format: 'camt', file_name: 'x.xml', added: 2, skipped: 1, created_at: '2026-11-03T10:00:00Z' }])
+    vi.mocked(api.listImports).mockResolvedValue([{ id: 'imp-1', account_id: 'acc-1', format: 'camt', file_name: 'x.xml', added: 2, skipped: 1, adopted: 0, created_at: '2026-11-03T10:00:00Z' }])
     vi.mocked(api.listTransactions).mockResolvedValue({ data: [
       bankTransaction(),
       bankTransaction({ id: 'tx-2', source: 'manual', amount_minor: -450, counterparty_name: '', description: 'coffee beans', import_id: null }),
@@ -97,6 +115,21 @@ describe('BankAccountPage', () => {
     await waitFor(() => expect(api.undoImport).toHaveBeenCalledWith('t', 'imp-1'))
   })
 
+  it('links a booked account to its movements in the books', async () => {
+    const stripe = bankAccount({ id: 'acc-3', name: 'Stripe balance', kind: 'payment_provider', provider: 'stripe', iban: '',
+      ledger_account_id: 'la-3', balance_minor: 2400, transactions: 3 })
+    vi.mocked(api.getAccount).mockResolvedValue(stripe)
+    vi.mocked(api.listAccounts).mockResolvedValue([stripe])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+    renderAt(<BankAccountPage token="t" id="acc-3" onBack={vi.fn()} />, '/bank/acc-3')
+
+    const link = await screen.findByRole('link', { name: /In the books/ })
+    expect(link).toHaveAttribute('href', '/bookkeeping/accounts/la-3')
+    expect(screen.getByText('€24.00')).toBeInTheDocument()
+    expect(screen.queryByText(/not booked/)).toBeNull()
+  })
+
   it('filters by direction and types in a cash payment', async () => {
     vi.mocked(api.getAccount).mockResolvedValue(bankAccount({ kind: 'cash', iban: '' }))
     vi.mocked(api.listAccounts).mockResolvedValue([])
@@ -115,6 +148,54 @@ describe('BankAccountPage', () => {
     await userEvent.type(within(dialog).getByLabelText('Description'), 'milk')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.createTransaction).toHaveBeenCalledWith('t', 'acc-1', expect.objectContaining({ amount_minor: -1250, description: 'milk' })))
+  })
+})
+
+describe('BankAccountPage duplicates and balance check', () => {
+  beforeEach(() => {
+    vi.mocked(api.getAccount).mockResolvedValue(bankAccount())
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+  })
+
+  it('lists possible duplicates and merges a pair after confirming', async () => {
+    const keep = bankTransaction({ id: 'tx-keep', source: 'manual', import_id: null, linked_minor: 2500, state: 'matched' })
+    const drop = bankTransaction({ id: 'tx-drop', source: 'api', booking_date: '2026-11-04', counterparty_name: 'EXAMPLE CLIENT' })
+    vi.mocked(api.listDuplicates).mockResolvedValueOnce([{ keep, drop }]).mockResolvedValue([])
+    vi.mocked(api.mergeTransactions).mockResolvedValue(keep)
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    const panel = await screen.findByRole('region', { name: 'Possible duplicates' })
+    expect(within(panel).getByText('Possible duplicates (1)')).toBeInTheDocument()
+    await userEvent.click(within(panel).getByRole('button', { name: 'Show' }))
+    const pair = within(panel).getByTestId('duplicate-pair')
+    expect(within(pair).getByText('Keep')).toBeInTheDocument()
+    expect(within(pair).getByText('Remove')).toBeInTheDocument()
+    expect(within(pair).getAllByRole('link')[1]).toHaveAttribute('href', '/bank/acc-1?tx=tx-drop')
+
+    await userEvent.click(within(pair).getByRole('button', { name: 'Merge' }))
+    const ask = await screen.findByRole('alertdialog')
+    expect(within(ask).getByText('Merge these two transactions?')).toBeInTheDocument()
+    await userEvent.click(within(ask).getByRole('button', { name: 'Merge' }))
+    await waitFor(() => expect(api.mergeTransactions).toHaveBeenCalledWith('t', 'tx-keep', 'tx-drop'))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Possible duplicates' })).not.toBeInTheDocument())
+  })
+
+  it('shows the difference with the balance the bank reported', async () => {
+    vi.mocked(api.getBalanceCheck).mockResolvedValue({ reported_minor: 100000, reported_on: '2026-11-30', own_minor: 125000, difference_minor: 25000 })
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    const note = (await screen.findByText('Balance differs from the bank.')).closest('p')!
+    expect(within(note).getByText('€250.00')).toBeInTheDocument()
+    expect(within(note).getByText('€1,000.00')).toBeInTheDocument()
+  })
+
+  it('says nothing when the balances agree', async () => {
+    vi.mocked(api.getBalanceCheck).mockResolvedValue({ reported_minor: 125000, reported_on: '2026-11-30', own_minor: 125000, difference_minor: 0 })
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+    await screen.findByText(/No transactions yet/)
+    expect(screen.queryByText('Balance differs from the bank.')).not.toBeInTheDocument()
   })
 })
 

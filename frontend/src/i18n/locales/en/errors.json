@@ -1073,5 +1073,8 @@
   "BANK_BATCH_REVOLUT_UNSURE": "Revolut did not answer. The batch is kept: send it again from Supplier payments; a draft Revolut already made is found, not made twice.",
   "BANK_BATCH_REVOLUT_DRAFT": "This batch is paid through a Revolut payment draft; it has no file.",
   "BANK_BATCH_REVOLUT_SENT": "This batch is already in Revolut as a payment draft.",
-  "BANK_BATCH_NOT_REVOLUT": "This batch is paid with a SEPA file, not through Revolut."
+  "BANK_BATCH_NOT_REVOLUT": "This batch is paid with a SEPA file, not through Revolut.",
+  "BANK_MERGE_SAME": "A transaction cannot be merged with itself.",
+  "BANK_MERGE_MISMATCH": "Only two transactions on the same account, with the same amount and at most two days apart, can be merged.",
+  "BANK_MERGE_BOTH_MATCHED": "Both transactions are matched. Undo the matches of one of them first."
 }

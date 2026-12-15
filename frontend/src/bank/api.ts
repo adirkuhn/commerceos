@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  BankAccount, BankAccountInput, BankConnection, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
+  BankAccount, BankAccountInput, BankBalanceCheck, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   TransactionFilter, TransactionPage,
 } from './types'
@@ -68,6 +68,21 @@ export function confirmProposals(token: string, ids: string[]): Promise<ConfirmR
 /** Turns a proposal down; it is not proposed again. */
 export function rejectProposal(token: string, id: string): Promise<void> {
   return codedRequest<void>('POST', `${api()}/bank-match-proposals/${encodeURIComponent(id)}/reject`, token)
+}
+
+/** Rows of the account that look like one transaction stored twice (from two sources). */
+export function listDuplicates(token: string, accountId: string): Promise<BankDuplicatePair[]> {
+  return codedRequest<BankDuplicatePair[]>('GET', `${account(accountId)}/duplicates`, token)
+}
+
+/** Folds duplicateId into keepId: its matches, import links and bank key move over, and it is deleted. */
+export function mergeTransactions(token: string, keepId: string, duplicateId: string): Promise<BankTransaction> {
+  return codedRequest<BankTransaction>('POST', `${transaction(keepId)}/merge`, token, { duplicate_id: duplicateId })
+}
+
+/** The bank's last reported balance against the account's own; null when no bank reported one. */
+export function getBalanceCheck(token: string, accountId: string): Promise<BankBalanceCheck | null> {
+  return codedRequest<BankBalanceCheck | null>('GET', `${account(accountId)}/balance-check`, token)
 }
 
 export function createTransaction(token: string, accountId: string, input: BankTransactionInput): Promise<BankTransaction> {
@@ -278,17 +293,18 @@ export function removeSigningKey(token: string, id: string): Promise<BankConnect
   return codedRequest<BankConnection>('DELETE', `${connection(id)}/signing-key`, token)
 }
 
-export function syncConnection(token: string, id: string): Promise<{ added: number; skipped: number }> {
-  return codedRequest('POST', `${connection(id)}/sync`, token)
+export function syncConnection(token: string, id: string): Promise<BankSyncResult> {
+  return codedRequest<BankSyncResult>('POST', `${connection(id)}/sync`, token)
 }
 
 export function deleteConnection(token: string, id: string): Promise<void> {
   return codedRequest<void>('DELETE', connection(id), token)
 }
 
-/** Links the offered accounts named; the others are not read. */
-export function chooseConnectionAccounts(token: string, id: string, externalIds: string[]): Promise<BankConnection> {
-  return codedRequest<BankConnection>('POST', `${connection(id)}/accounts`, token, { external_ids: externalIds })
+/** Links the offered accounts named; the others are not read. startAfterExisting starts an account that already holds
+ *  transactions the day after its last one. */
+export function chooseConnectionAccounts(token: string, id: string, externalIds: string[], startAfterExisting = false): Promise<BankConnection> {
+  return codedRequest<BankConnection>('POST', `${connection(id)}/accounts`, token, { external_ids: externalIds, start_after_existing: startAfterExisting })
 }
 
 export function unlinkConnectionAccount(token: string, id: string, accountId: string): Promise<void> {

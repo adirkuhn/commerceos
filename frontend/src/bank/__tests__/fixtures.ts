@@ -3,7 +3,7 @@ import type { BankAccount, BankTransaction } from '../types'
 export function bankAccount(over: Partial<BankAccount> = {}): BankAccount {
   return {
     id: 'acc-1', name: 'Main account', kind: 'bank', provider: '', iban: 'NL91ABNA0417164300', currency: 'EUR', active: true,
-    opening_balance_minor: 0, opening_date: null, ledger_account_id: null, balance_minor: 125000, transactions: 2,
+    opening_balance_minor: 0, opening_date: null, ledger_account_id: null, balance_minor: 125000, statement_balance_minor: null, transactions: 2,
     last_import_at: null, created_at: '2026-11-01T10:00:00Z', updated_at: '2026-11-01T10:00:00Z',
     ...over,
   }
