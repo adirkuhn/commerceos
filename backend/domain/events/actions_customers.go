@@ -10,7 +10,9 @@ var (
 	CustomerUpdated = defineAction("customers.customer.updated",
 		"A customer changed (changes: woo_customer_id, role, ship_to_billing, customer_type, company_name, client_number, kvk_number, vat_number). data.changed_fields: personal fields that changed (email, first_name, last_name, username, billing, shipping, avatar_url, customer_note), names only.")
 	CustomerDeleted = defineAction("customers.customer.deleted",
-		"A customer was deleted. data: woo_customer_id.")
+		"A customer was deleted. data: woo_customer_id; merged_into when it was merged into another (customers.customer.merged).")
+	CustomerMerged = defineAction("customers.customer.merged",
+		"Two customers that were one stored twice were merged by the shop: the other one's orders, quotes, invoices, recurring invoices, contact persons, shipping addresses, WhatsApp messages, custom field values, import links and source ids moved onto this one, its empty fields were filled from the other, and the other was deleted (customers.customer.deleted); the journal entries that named the other are posted again naming this one. entity_id is the customer kept (data: merged_id, repost: the documents posted again as type:id, repost_all when there were too many to list).")
 
 	// A company customer's contact persons; their names, email and phone are
 	// personal data and stay out of the events.

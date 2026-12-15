@@ -7,8 +7,10 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -30,6 +32,19 @@ type reading struct {
 	memory    incoming.MemoryRepository
 	suppliers SupplierFinder
 	create    SupplierCreator
+	// parties finds the supplier a reading names that is here already
+	// (same VAT, KVK or IBAN number); nil makes a new one every time.
+	parties dedupe.Finder[parties.Candidate]
+}
+
+// WithSupplierMatching has "make supplier" use the supplier already here
+// with the read VAT, KVK or IBAN number instead of making a second one.
+// After WithReading.
+func (s *Service) WithSupplierMatching(f dedupe.Finder[parties.Candidate]) *Service {
+	if s.reading != nil {
+		s.reading.parties = f
+	}
+	return s
 }
 
 // WithReading has new files read (application/incomingread does the
@@ -198,12 +213,17 @@ func (s *Service) ChooseReadLines(ctx context.Context, id string, useReading boo
 }
 
 // SupplierFromReading makes a supplier of what a draft's file says about
-// its sender, and makes it the draft's supplier when it has none.
+// its sender, and makes it the draft's supplier when it has none. A
+// supplier here already with the read VAT, KVK or IBAN number is used
+// instead of making a second one.
 func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming.Document, error) {
 	if s.reading == nil {
 		return nil, incoming.ErrReadingOff
 	}
 	var read incoming.ReadSupplier
+	// supplierID is the supplier here already that the reading names, or
+	// the one made of it.
+	var supplierID string
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		d, err := s.repo.Get(ctx, id)
 		if err != nil {
@@ -220,17 +240,28 @@ func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming
 			return incoming.ErrNoSupplierRead
 		}
 		read = rec.Supplier
-		return nil
+		if s.reading.parties == nil {
+			return nil
+		}
+		ms, err := s.reading.parties.FindExisting(ctx, []parties.Candidate{{Keys: parties.Keys{Name: read.Name, Email: read.Email,
+			VATNumber: read.VATNumber, KVKNumber: read.KVK, IBAN: read.IBAN, Postcode: read.Zipcode}}})
+		if len(ms) == 1 {
+			supplierID = ms[0].ID
+		}
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("supplierFromReading: %w", err)
 	}
-	sup, err := s.reading.create.Execute(ctx, suppliersapp.CreateSupplierInput{
-		Name: strings.TrimSpace(read.Name), Email: read.Email, Country: strings.ToUpper(read.Country), Status: suppliersDomain.SupplierStatusActive,
-		Details: suppliersDomain.Details{Address1: read.Address1, Postcode: read.Zipcode, City: read.City, VATNumber: read.VATNumber, KVKNumber: read.KVK, IBAN: read.IBAN},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("supplierFromReading: %w", err)
+	if supplierID == "" {
+		sup, err := s.reading.create.Execute(ctx, suppliersapp.CreateSupplierInput{
+			Name: strings.TrimSpace(read.Name), Email: read.Email, Country: strings.ToUpper(read.Country), Status: suppliersDomain.SupplierStatusActive,
+			Details: suppliersDomain.Details{Address1: read.Address1, Postcode: read.Zipcode, City: read.City, VATNumber: read.VATNumber, KVKNumber: read.KVK, IBAN: read.IBAN},
+		})
+		if err != nil {
+			return nil, fmt.Errorf("supplierFromReading: %w", err)
+		}
+		supplierID = sup.ID
 	}
 	var out *incoming.Document
 	err = tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
@@ -243,7 +274,7 @@ func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming
 			return err
 		}
 		if d.Status == incoming.Draft && d.SupplierID == nil && rec != nil {
-			fields, err := rec.Apply(d, incoming.Proposal{SupplierID: incoming.Propose(sup.ID, incoming.MarkRead)}, s.now().UTC())
+			fields, err := rec.Apply(d, incoming.Proposal{SupplierID: incoming.Propose(supplierID, incoming.MarkRead)}, s.now().UTC())
 			if err != nil {
 				return err
 			}

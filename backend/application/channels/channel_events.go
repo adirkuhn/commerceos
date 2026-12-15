@@ -66,6 +66,14 @@ func recordCustomerImported(ctx context.Context, outbox eventrecord.Enqueuer, c 
 	})
 }
 
+// recordCustomerLinked records a Woo customer linked to a customer
+// already here from another source.
+func recordCustomerLinked(ctx context.Context, outbox eventrecord.Enqueuer, c customersDomain.Customer, source string) error {
+	return eventrecord.Record(ctx, outbox, events.ChannelCustomerLinked, c.ID, eventrecord.Data{
+		"provider": string(integrationsDomain.ProviderWooCommerce), "external_customer_id": c.WooCustomerID, "source": source,
+	})
+}
+
 // recordOrderImported records a sales order created from a channel order,
 // with the origin it was recorded under.
 func recordOrderImported(ctx context.Context, outbox eventrecord.Enqueuer, o omsDomain.SalesOrder, origin integrationsDomain.SalesOrderOriginInput, lineCount, unlinkedLines int) error {

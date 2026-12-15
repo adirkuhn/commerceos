@@ -10,6 +10,7 @@ import type ns_coupons from './locales/en/coupons.json'
 import type ns_customers from './locales/en/customers.json'
 import type ns_customfields from './locales/en/customfields.json'
 import type ns_dashboard from './locales/en/dashboard.json'
+import type ns_dedupe from './locales/en/dedupe.json'
 import type ns_deliveries from './locales/en/deliveries.json'
 import type ns_documents from './locales/en/documents.json'
 import type ns_entities from './locales/en/entities.json'
@@ -67,6 +68,7 @@ declare module 'i18next' {
       customers: typeof ns_customers
       customfields: typeof ns_customfields
       dashboard: typeof ns_dashboard
+      dedupe: typeof ns_dedupe
       deliveries: typeof ns_deliveries
       documents: typeof ns_documents
       entities: typeof ns_entities

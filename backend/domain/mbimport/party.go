@@ -3,6 +3,8 @@ package mbimport
 import (
 	"strings"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/parties"
 )
 
 // Party is a Moneybird contact as a customer or supplier here.
@@ -62,6 +64,7 @@ type Known struct {
 	Phone      string
 	VATNumber  string
 	KVKNumber  string
+	IBAN       string
 	PostalCode string
 	City       string
 }
@@ -72,6 +75,7 @@ type MatchBy string
 const (
 	ByVAT   MatchBy = "vat"
 	ByKVK   MatchBy = "kvk"
+	ByIBAN  MatchBy = "iban"
 	ByEmail MatchBy = "email"
 	ByPhone MatchBy = "phone"
 	// ByName is only the same company name: someone checks it by hand.
@@ -87,12 +91,9 @@ type Match struct {
 	By MatchBy
 }
 
-// normalID is a VAT or KVK number without case, spaces, dots or dashes.
-func normalID(s string) string {
-	return strings.ToUpper(strings.Join(strings.Fields(strings.NewReplacer(".", "", "-", "").Replace(s)), ""))
-}
-
-func normalEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+// An email compares as parties.NormEmail has it: a placeholder or a
+// marketplace's address tells nobody apart.
+func normalEmail(s string) string { return parties.NormEmail(s) }
 
 // phoneDigits is the number's last nine digits: a Dutch number is nine
 // digits after +31, 0031 or 0, so the ways one number is written compare
@@ -135,17 +136,20 @@ func normalName(s string) string {
 }
 
 // Match finds the record here that is this party, so importing never makes
-// a second one: the same VAT number, else KVK number, else email, else
-// phone number. Only the same company name is a match by name, which is
-// never merged without asking.
+// a second one: the same VAT number, else KVK number, else IBAN, else
+// email, else phone number; never one whose VAT or KVK number differs
+// from the party's (two companies sharing an email or a phone). Only the
+// same company name is a match by name, which is never merged without
+// asking.
 func (p Party) Match(known []Known) (Match, bool) {
 	tries := []struct {
 		by   MatchBy
 		want string
 		get  func(Known) string
 	}{
-		{ByVAT, normalID(p.VATNumber), func(k Known) string { return normalID(k.VATNumber) }},
-		{ByKVK, normalID(p.KVKNumber), func(k Known) string { return normalID(k.KVKNumber) }},
+		{ByVAT, parties.NormVAT(p.VATNumber), func(k Known) string { return parties.NormVAT(k.VATNumber) }},
+		{ByKVK, parties.NormKVK(p.KVKNumber), func(k Known) string { return parties.NormKVK(k.KVKNumber) }},
+		{ByIBAN, parties.NormIBAN(p.IBAN), func(k Known) string { return parties.NormIBAN(k.IBAN) }},
 		{ByEmail, normalEmail(p.Email), func(k Known) string { return normalEmail(k.Email) }},
 		{ByPhone, phoneDigits(p.Phone), func(k Known) string { return phoneDigits(k.Phone) }},
 	}
@@ -156,12 +160,17 @@ func (p Party) Match(known []Known) (Match, bool) {
 			get  func(Known) string
 		}{ByName, normalName(p.CompanyName), func(k Known) string { return normalName(k.Name) }})
 	}
+	vat, kvk := parties.NormVAT(p.VATNumber), parties.NormKVK(p.KVKNumber)
+	differs := func(k Known) bool {
+		kv, kk := parties.NormVAT(k.VATNumber), parties.NormKVK(k.KVKNumber)
+		return vat != "" && kv != "" && vat != kv || kvk != "" && kk != "" && kvk != kk
+	}
 	for _, t := range tries {
 		if t.want == "" {
 			continue
 		}
 		for _, k := range known {
-			if v := t.get(k); v != "" && v == t.want {
+			if v := t.get(k); v != "" && v == t.want && !differs(k) {
 				return Match{ID: k.ID, By: t.by}, true
 			}
 		}

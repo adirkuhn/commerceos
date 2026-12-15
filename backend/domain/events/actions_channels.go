@@ -54,6 +54,8 @@ var (
 		"An external shop's tax class was linked to the sales VAT code at its rate (one is added when the shop has none); entity_id is the link. data: provider, external_slug, vat_code_id.")
 	ChannelCustomerImported = defineAction("channels.customer.imported",
 		"A customer was created from an external shop's customer. data: provider, external_customer_id, email, source (customer_import, order_import).")
+	ChannelCustomerLinked = defineAction("channels.customer.linked",
+		"An external shop's customer was recognised as a customer already stored from another source (same VAT, KVK or IBAN number or email): it was linked to that customer, not created again; entity_id is the customer. data: provider, external_customer_id, source (customer_import, order_import).")
 	ChannelOrderImported = defineAction("channels.order.imported",
 		"A sales order was created from an external channel's order. data: provider, connection_id, external_order_id, number, status, currency_code, total_minor_units, line_count, unlinked_line_count, needs_sku_review.")
 	ChannelOrderStockShortageDetected = defineAction("channels.order.stock_shortage_detected",

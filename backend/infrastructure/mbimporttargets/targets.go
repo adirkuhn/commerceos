@@ -15,8 +15,8 @@ import (
 	"gorm.io/gorm"
 
 	appassets "github.com/adirkuhn/commerceos/application/assets"
-	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appbanking "github.com/adirkuhn/commerceos/application/banking"
+	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appfx "github.com/adirkuhn/commerceos/application/fx"
@@ -65,8 +65,8 @@ type Targets struct {
 	// taken in is never matched by the shop's own rules on its way in.
 	matcher *appbanking.Service
 	assets  *appassets.Service
-	rates       *appfx.Service
-	outbox      eventrecord.Enqueuer
+	rates   *appfx.Service
+	outbox  eventrecord.Enqueuer
 }
 
 var _ appmb.Targets = (*Targets)(nil)
@@ -92,9 +92,9 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
 		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
 			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)),
-		assets:  statementshandler.NewAssetService(db, outbox),
-		rates:   fxhandler.NewService(db, outbox),
-		outbox:  outbox,
+		assets: statementshandler.NewAssetService(db, outbox),
+		rates:  fxhandler.NewService(db, outbox),
+		outbox: outbox,
 	}
 }
 
@@ -243,6 +243,7 @@ type knownRow struct {
 	Phone      string
 	VATNumber  string
 	KVKNumber  string
+	IBAN       string
 	PostalCode string
 	City       string
 }
@@ -264,13 +265,13 @@ func (t *Targets) Customers(ctx context.Context) ([]mbimport.Known, error) {
 	return t.known(ctx, `SELECT id, COALESCE(NULLIF(company_name, ''), billing_company, '') AS name,
 		COALESCE(NULLIF(email, ''), billing_email, '') AS email,
 		COALESCE(NULLIF(phone_e164, ''), NULLIF(billing_phone, ''), shipping_phone, '') AS phone,
-		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number,
+		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number, COALESCE(iban, '') AS iban,
 		COALESCE(billing_postcode, '') AS postal_code, COALESCE(billing_city, '') AS city FROM customers`)
 }
 
 func (t *Targets) Suppliers(ctx context.Context) ([]mbimport.Known, error) {
 	return t.known(ctx, `SELECT id, name, COALESCE(email, '') AS email, COALESCE(phone, '') AS phone,
-		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number,
+		COALESCE(vat_number, '') AS vat_number, COALESCE(kvk_number, '') AS kvk_number, COALESCE(iban, '') AS iban,
 		COALESCE(postcode, '') AS postal_code, COALESCE(city, '') AS city FROM suppliers`)
 }
 

@@ -19,6 +19,33 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for PartyReason.
+const (
+	Email        PartyReason = "email"
+	Iban         PartyReason = "iban"
+	Kvk          PartyReason = "kvk"
+	NamePostcode PartyReason = "name_postcode"
+	Vat          PartyReason = "vat"
+)
+
+// Valid indicates whether the value is a known member of the PartyReason enum.
+func (e PartyReason) Valid() bool {
+	switch e {
+	case Email:
+		return true
+	case Iban:
+		return true
+	case Kvk:
+		return true
+	case NamePostcode:
+		return true
+	case Vat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SupplierStatus.
 const (
 	Active   SupplierStatus = "active"
@@ -70,6 +97,34 @@ type ErrorResponse struct {
 	} `json:"error,omitempty"`
 }
 
+// PartyMergeInput defines model for PartyMergeInput.
+type PartyMergeInput struct {
+	// DuplicateId the one to fold into this one and delete
+	DuplicateId string `json:"duplicate_id"`
+}
+
+// PartyReason What the two share, as it compares (case, spaces and punctuation aside). vat, kvk, iban and (for customers) email link a party a source delivers to the one here without asking; name_postcode, and a supplier's email, only propose.
+type PartyReason string
+
+// PartySummary defines model for PartySummary.
+type PartySummary struct {
+	Address   string    `json:"address"`
+	City      string    `json:"city"`
+	Country   string    `json:"country"`
+	CreatedAt time.Time `json:"created_at"`
+	Email     string    `json:"email"`
+	Iban      string    `json:"iban"`
+	Id        string    `json:"id"`
+	KvkNumber string    `json:"kvk_number"`
+	Name      string    `json:"name"`
+	Phone     string    `json:"phone"`
+	Postcode  string    `json:"postcode"`
+
+	// Sources The sources that delivered it (woocommerce, bookkeeping_import, ...); none for one typed in or read from a document.
+	Sources   []string `json:"sources"`
+	VatNumber string   `json:"vat_number"`
+}
+
 // Supplier defines model for Supplier.
 type Supplier struct {
 	Country   string    `json:"country"`
@@ -106,6 +161,22 @@ type SupplierDetails struct {
 	KvkNumber string `json:"kvk_number"`
 	Postcode  string `json:"postcode"`
 	VatNumber string `json:"vat_number"`
+}
+
+// SupplierDuplicateListResponse defines model for SupplierDuplicateListResponse.
+type SupplierDuplicateListResponse struct {
+	Data  *[]SupplierDuplicatePair `json:"data,omitempty"`
+	Error interface{}              `json:"error,omitempty"`
+}
+
+// SupplierDuplicatePair defines model for SupplierDuplicatePair.
+type SupplierDuplicatePair struct {
+	Drop    PartySummary  `json:"drop"`
+	Keep    PartySummary  `json:"keep"`
+	Reasons []PartyReason `json:"reasons"`
+
+	// Strong They share a VAT, KVK or IBAN number (or, customers, an email); false when only a name at one postcode.
+	Strong bool `json:"strong"`
 }
 
 // SupplierListResponse defines model for SupplierListResponse.
@@ -153,6 +224,9 @@ type CreateSupplierJSONRequestBody = CreateSupplierRequest
 // UpdateSupplierJSONRequestBody defines body for UpdateSupplier for application/json ContentType.
 type UpdateSupplierJSONRequestBody = UpdateSupplierRequest
 
+// MergeSuppliersJSONRequestBody defines body for MergeSuppliers for application/json ContentType.
+type MergeSuppliersJSONRequestBody = PartyMergeInput
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListSuppliers List suppliers for the current tenant
@@ -161,6 +235,9 @@ type ServerInterface interface {
 	// CreateSupplier Create a supplier
 	// (POST /suppliers)
 	CreateSupplier(c *gin.Context)
+	// ListSupplierDuplicates Suppliers that look stored twice
+	// (GET /suppliers/duplicates)
+	ListSupplierDuplicates(c *gin.Context)
 	// DeleteSupplier Delete a supplier
 	// (DELETE /suppliers/{id})
 	DeleteSupplier(c *gin.Context, id Id)
@@ -170,6 +247,9 @@ type ServerInterface interface {
 	// UpdateSupplier Update a supplier
 	// (PATCH /suppliers/{id})
 	UpdateSupplier(c *gin.Context, id Id)
+	// MergeSuppliers Merge a duplicate supplier into this one
+	// (POST /suppliers/{id}/merge)
+	MergeSuppliers(c *gin.Context, id Id)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -205,6 +285,19 @@ func (siw *ServerInterfaceWrapper) CreateSupplier(c *gin.Context) {
 	}
 
 	siw.Handler.CreateSupplier(c)
+}
+
+// ListSupplierDuplicates operation middleware
+func (siw *ServerInterfaceWrapper) ListSupplierDuplicates(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListSupplierDuplicates(c)
 }
 
 // DeleteSupplier operation middleware
@@ -282,6 +375,31 @@ func (siw *ServerInterfaceWrapper) UpdateSupplier(c *gin.Context) {
 	siw.Handler.UpdateSupplier(c, id)
 }
 
+// MergeSuppliers operation middleware
+func (siw *ServerInterfaceWrapper) MergeSuppliers(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Id
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MergeSuppliers(c, id)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -314,6 +432,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/suppliers/:id", wrapper.DeleteSupplier)
 	router.GET(options.BaseURL+"/suppliers/:id", wrapper.GetSupplier)
 	router.PATCH(options.BaseURL+"/suppliers/:id", wrapper.UpdateSupplier)
+	router.GET(options.BaseURL+"/suppliers/duplicates", wrapper.ListSupplierDuplicates)
+	router.POST(options.BaseURL+"/suppliers/:id/merge", wrapper.MergeSuppliers)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -321,30 +441,45 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

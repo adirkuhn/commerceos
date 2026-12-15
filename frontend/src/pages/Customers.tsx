@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Search, User, Trash2, Edit3 } from 'lucide-react'
 import clsx from 'clsx'
@@ -19,6 +19,8 @@ import { customerName } from '../customers/identity/customerIdentity'
 import { apiErrorText } from '../api/apiErrorText'
 import { rowOpenProps } from '../components/common/rowOpen'
 import { entityPath } from '../entities/entityTypes'
+import { PartyDuplicates } from '../dedupe/PartyDuplicates'
+import { listCustomerDuplicates, mergeCustomers } from '../customers/api'
 
 const PAGE_SIZE = 20
 
@@ -39,7 +41,9 @@ export default function Customers() {
   const { t } = useTranslation(['customers', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const { customers, loading, error, create, update, remove } = useCustomers(token ?? '')
+  const { customers, loading, error, create, update, remove, refresh } = useCustomers(token ?? '')
+  const loadDuplicates = useCallback(() => listCustomerDuplicates(token ?? ''), [token])
+  const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeCustomers(token ?? '', keepId, dropId), [token])
 
   // Search and page live in the URL (?q=, ?page=) -- refresh and Back keep them.
   const [searchParam, setSearch] = useQueryString('q', { resets: ['page'] })
@@ -144,6 +148,9 @@ export default function Customers() {
           {(error || deleteError) && <span className={clsx('text-xs text-danger ml-auto', LIST_TOOLBAR_INLINE)}>{error || deleteError}</span>}
         </div>
       </div>
+
+      <PartyDuplicates load={loadDuplicates} merge={mergeDuplicate} linkTo={id => entityPath('customer', id)}
+        reload={customers.length} onMerged={refresh} />
 
       {/* Table */}
       <div className="flex-1 overflow-auto">

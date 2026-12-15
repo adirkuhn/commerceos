@@ -1,0 +1,159 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import clsx from 'clsx'
+import { ArrowLeftRight, Copy, Merge } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
+import { useConfirm } from '../components/common/useConfirm'
+import { compareField, swapped } from './pairDiff'
+import type { DuplicatePair, PairField } from './types'
+
+const button = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50'
+
+// DuplicatesStrip shows, above a list, the records that look stored
+// twice (from two sources, or typed in twice): "Possible duplicates (n)",
+// opening to each pair side by side with what differs marked, and a
+// Merge that keeps one and folds the other into it, after the shop
+// confirms. Nothing shows while there are none. Read-only until the shop
+// clicks Merge; the pair can be turned round to keep the other one.
+export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, reload, onMerged }: {
+  load: () => Promise<DuplicatePair<T>[]>
+  merge: (keepId: string, dropId: string) => Promise<unknown>
+  fields: PairField<T>[]
+  nameOf: (record: T) => string
+  linkTo: (id: string) => string
+  reasonLabel: (reason: string) => string
+  // reload: bump to read the pairs again (after the list changed).
+  reload?: number
+  onMerged: () => void
+}) {
+  const { t } = useTranslation('dedupe')
+  const { confirm, confirmDialog } = useConfirm()
+  const [pairs, setPairs] = useState<DuplicatePair<T>[]>([])
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [turned, setTurned] = useState<Record<string, boolean>>({})
+  const [reads, setReads] = useState(0)
+
+  useEffect(() => {
+    let live = true
+    load()
+      .then(p => { if (live) { setPairs(p); setError('') } })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? t('failed')) })
+    return () => { live = false }
+  }, [load, reload, reads, t])
+
+  if (pairs.length === 0 && !error) return null
+
+  async function doMerge(p: DuplicatePair<T>) {
+    if (!(await confirm({
+      title: t('confirmTitle'),
+      message: t('confirmText', { keep: nameOf(p.keep), drop: nameOf(p.drop) }),
+      confirmLabel: t('merge'), destructive: true,
+    }))) return
+    setBusy(true)
+    setError('')
+    try {
+      await merge(p.keep.id, p.drop.id)
+      setReads(n => n + 1)
+      onMerged()
+    } catch (e) {
+      setError(apiErrorText(e) ?? t('failed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pairKey = (p: DuplicatePair<T>) => [p.keep.id, p.drop.id].sort().join(':')
+
+  return (
+    <section className="border-b border-line bg-warning/5 px-5 py-2 text-xs shrink-0" aria-label={t('title')}>
+      {confirmDialog}
+      <div className="flex flex-wrap items-center gap-2">
+        <Copy size={13} className="text-warning" />
+        <span className="font-medium text-ink">{t('titleCount', { count: pairs.length })}</span>
+        <span className="text-ink-4">{t('intro')}</span>
+        {pairs.length > 0 && (
+          <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="ml-auto text-accent hover:underline">
+            {open ? t('hide') : t('show')}
+          </button>
+        )}
+      </div>
+      {error && <p role="alert" className="mt-1 text-danger">{error}</p>}
+      {open && (
+        <ul className="mt-2 space-y-2 max-h-[50vh] overflow-auto">
+          {pairs.map(original => {
+            const k = pairKey(original)
+            const p = turned[k] ? swapped(original) : original
+            return (
+              <li key={k} className="rounded-md border border-line bg-raised p-2" data-testid="duplicate-pair">
+                <div className="mb-1.5 flex flex-wrap items-center gap-1">
+                  {p.reasons.map(r => (
+                    <span key={r} className={clsx('rounded-sm px-1.5 py-0.5 text-2xs font-semibold',
+                      original.strong ? 'bg-warning/15 text-warning' : 'bg-fill text-ink-4')}>
+                      {reasonLabel(r)}
+                    </span>
+                  ))}
+                  {!original.strong && <span className="text-2xs text-ink-4">{t('weak')}</span>}
+                </div>
+                <PairTable pair={p} fields={fields} nameOf={nameOf} linkTo={linkTo} />
+                <div className="mt-1.5 flex justify-end gap-2">
+                  <button type="button" className={button} disabled={busy}
+                    onClick={() => setTurned(s => ({ ...s, [k]: !s[k] }))}>
+                    <ArrowLeftRight size={12} /> {t('swap')}
+                  </button>
+                  <button type="button" className={button} disabled={busy} onClick={() => { void doMerge(p) }}>
+                    <Merge size={12} /> {t('merge')}
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function PairTable<T extends { id: string }>({ pair, fields, nameOf, linkTo }: {
+  pair: DuplicatePair<T>
+  fields: PairField<T>[]
+  nameOf: (record: T) => string
+  linkTo: (id: string) => string
+}) {
+  const { t } = useTranslation('dedupe')
+  return (
+    <table className="w-full table-fixed text-xs">
+      <thead>
+        <tr className="text-left">
+          <th className="w-28" />
+          <th className="px-2 py-1 font-medium text-ink-4 caps-label">
+            {t('keep')}: <Link to={linkTo(pair.keep.id)} className="normal-case text-ink hover:underline">{nameOf(pair.keep)}</Link>
+          </th>
+          <th className="px-2 py-1 font-medium text-ink-4 caps-label">
+            {t('drop')}: <Link to={linkTo(pair.drop.id)} className="normal-case text-ink hover:underline">{nameOf(pair.drop)}</Link>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {fields.map(f => {
+          const state = compareField(f, pair.keep, pair.drop)
+          if (state === 'empty') return null
+          return (
+            <tr key={f.key} data-state={state} className={clsx(state === 'differs' && 'bg-warning/10')}>
+              <td className="px-2 py-0.5 text-2xs text-ink-4">{f.label}</td>
+              <td className="truncate px-2 py-0.5 text-ink-2">
+                {f.value(pair.keep) || (state === 'dropOnly'
+                  ? <span className="text-2xs italic text-ink-4">{t('filledFromOther')}</span> : '—')}
+              </td>
+              <td className={clsx('truncate px-2 py-0.5', state === 'differs' ? 'text-ink-2 line-through decoration-ink-4/50' : 'text-ink-3')}>
+                {f.value(pair.drop) || '—'}
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}

@@ -18,6 +18,8 @@ func TestParty_Match(t *testing.T) {
 		{ID: "mail", Name: "Mail Holder", Email: " Info@Example.com "},
 		{ID: "phone", Name: "Phone Holder", Phone: "+31 (0)20 123 4567"},
 		{ID: "name", Name: "Example Bakery BV"},
+		{ID: "iban", Name: "Iban Holder", IBAN: "NL91ABNA0417164300"},
+		{ID: "shared", Name: "Accountant Client", Email: "boekhouding@kantoor.nl", VATNumber: "NL111111111B01"},
 	}
 	cases := []struct {
 		name  string
@@ -38,6 +40,10 @@ func TestParty_Match(t *testing.T) {
 		{"company name, V.O.F. vs nothing", mbimport.Party{CompanyName: "Example  Bakery V.O.F."}, "name", mbimport.ByName, true},
 		{"a person's name is never matched", mbimport.Party{FirstName: "Example", LastName: "Bakery"}, "", "", false},
 		{"nothing", mbimport.Party{CompanyName: "Somebody Else"}, "", "", false},
+		{"IBAN, written otherwise", mbimport.Party{IBAN: "nl91 abna 0417 1643 00"}, "iban", mbimport.ByIBAN, true},
+		{"same email, other VAT number: two companies", mbimport.Party{Email: "boekhouding@kantoor.nl", VATNumber: "NL222222222B01"}, "", "", false},
+		{"same email, no VAT number", mbimport.Party{Email: "boekhouding@kantoor.nl"}, "shared", mbimport.ByEmail, true},
+		{"a placeholder email matches nothing", mbimport.Party{Email: "noreply@example.com"}, "", "", false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -50,7 +56,7 @@ func TestParty_Match(t *testing.T) {
 }
 
 func TestMatchBy_Automatic(t *testing.T) {
-	for _, by := range []mbimport.MatchBy{mbimport.ByVAT, mbimport.ByKVK, mbimport.ByEmail, mbimport.ByPhone} {
+	for _, by := range []mbimport.MatchBy{mbimport.ByVAT, mbimport.ByKVK, mbimport.ByIBAN, mbimport.ByEmail, mbimport.ByPhone} {
 		assert.True(t, by.Automatic(), by)
 	}
 	assert.False(t, mbimport.ByName.Automatic())

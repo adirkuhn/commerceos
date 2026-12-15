@@ -21,6 +21,7 @@ import (
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
+	apptax "github.com/adirkuhn/commerceos/application/tax"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	fxDomain "github.com/adirkuhn/commerceos/domain/fx"
@@ -32,7 +33,6 @@ import (
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
 	"github.com/adirkuhn/commerceos/domain/vat"
-	apptax "github.com/adirkuhn/commerceos/application/tax"
 )
 
 func strPtr(s string) *string { return &s }
@@ -1424,6 +1424,8 @@ func (s *stubOrdersLinkRepo) ListByLineItem(_ context.Context, lineItemID string
 }
 
 type stubOrdersCustomerRepo struct {
+	byID      map[string]customersDomain.Customer
+	updated   []customersDomain.Customer
 	byWooID   map[int64]customersDomain.Customer
 	byEmail   map[string]customersDomain.Customer
 	created   []customersDomain.Customer
@@ -1439,7 +1441,10 @@ func (s *stubOrdersCustomerRepo) Create(_ context.Context, c *customersDomain.Cu
 	s.created = append(s.created, *c)
 	return nil
 }
-func (s *stubOrdersCustomerRepo) FindByID(_ context.Context, _ string) (*customersDomain.Customer, error) {
+func (s *stubOrdersCustomerRepo) FindByID(_ context.Context, id string) (*customersDomain.Customer, error) {
+	if c, ok := s.byID[id]; ok {
+		return &c, nil
+	}
 	return nil, customersDomain.ErrCustomerNotFound
 }
 func (s *stubOrdersCustomerRepo) FindByWooCustomerID(_ context.Context, wooCustomerID int64) (*customersDomain.Customer, error) {
@@ -1469,7 +1474,8 @@ func (s *stubOrdersCustomerRepo) List(_ context.Context) ([]customersDomain.Cust
 func (s *stubOrdersCustomerRepo) Search(_ context.Context, _ string, _ int) ([]customersDomain.Customer, error) {
 	return nil, nil
 }
-func (s *stubOrdersCustomerRepo) Update(_ context.Context, _ *customersDomain.Customer) error {
+func (s *stubOrdersCustomerRepo) Update(_ context.Context, c *customersDomain.Customer) error {
+	s.updated = append(s.updated, *c)
 	return nil
 }
 func (s *stubOrdersCustomerRepo) Delete(_ context.Context, _ string) error { return nil }

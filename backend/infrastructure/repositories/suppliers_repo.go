@@ -203,6 +203,10 @@ func (r *SupplierRepo) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	// The ids sources gave it go with it (no foreign key holds them).
+	if err := tx.Exec("DELETE FROM external_refs WHERE entity = 'supplier' AND entity_id = ?", id).Error; err != nil {
+		return fmt.Errorf("supplierRepo.Delete: %w", err)
+	}
 	if err := tx.Where("id = ?", id).Delete(&supplierModel{}).Error; err != nil {
 		return fmt.Errorf("supplierRepo.Delete: %w", err)
 	}

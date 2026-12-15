@@ -95,6 +95,24 @@ func syncReposted(e events.EntityAction) postingWork {
 	return w
 }
 
+// syncMergedParty posts again the documents whose entries named a
+// customer or supplier merged away (data.repost, each type:id), so they
+// name the one kept; every document when there were too many to list.
+func syncMergedParty(e events.EntityAction) postingWork {
+	if all, _ := e.Data["repost_all"].(bool); all {
+		return postingWork{all: true}
+	}
+	var w postingWork
+	docs, _ := e.Data["repost"].([]any)
+	for _, d := range docs {
+		s, _ := d.(string)
+		if t, id, ok := strings.Cut(s, ":"); ok && t != "" && id != "" {
+			w.docs = append(w.docs, postingDoc{posting.SourceType(t), id})
+		}
+	}
+	return w
+}
+
 // sweepStockDays posts the days whose stock moved since they were posted.
 func sweepStockDays(events.EntityAction) postingWork {
 	return postingWork{sweep: []posting.SourceType{posting.StockDay}, changed: true}
@@ -139,6 +157,9 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.ChartConfirmed.Subject:                sweepEverything,
 	events.BooksStartChanged.Subject:             sweepEverything,
 	events.PostingCatchUpRequested.Subject:       sweepCatchUp,
+	// A merged party's entries are posted again naming the one kept.
+	events.CustomerMerged.Subject: syncMergedParty,
+	events.SupplierMerged.Subject: syncMergedParty,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,
