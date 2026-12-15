@@ -5,6 +5,8 @@ import { AlertTriangle, BookOpen, FileInput, Landmark } from 'lucide-react'
 import clsx from 'clsx'
 import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
+import { EntityLink } from '../../entities/EntityLink'
+import { BANK_PATH } from '../../bank/bankPaths'
 import type { FinancialOverview, OverviewAttention, OverviewOpen, OverviewSection } from './types'
 
 // The money part of the Today page: cash, what customers owe and what is
@@ -21,8 +23,7 @@ export const financePaths = {
   profit: '/bookkeeping/reports/profit',
   vat: (periodId: string) => `/bookkeeping/vat/${encodeURIComponent(periodId)}`,
   oss: '/bookkeeping/vat/oss',
-  bank: '/bank',
-  account: (id: string) => `/bank/${encodeURIComponent(id)}`,
+  bank: BANK_PATH,
   journal: '/bookkeeping/journal',
   incoming: '/incoming?show=draft',
   assets: '/assets',
@@ -170,7 +171,9 @@ export function FinancePanel({ data, error }: { data: FinancialOverview | null; 
                     <li key={a.ledger_account_id} className="flex items-baseline justify-between gap-3 py-2">
                       <div className="min-w-0">
                         {a.financial_account_id ? (
-                          <Link to={financePaths.account(a.financial_account_id)} className="block truncate text-xs font-medium text-ink hover:underline">{a.name}</Link>
+                          <span className="block truncate text-xs font-medium text-ink">
+                            <EntityLink type="bank-account" id={a.financial_account_id} className="hover:underline">{a.name}</EntityLink>
+                          </span>
                         ) : (
                           <span className="block truncate text-xs font-medium text-ink">{a.name}</span>
                         )}

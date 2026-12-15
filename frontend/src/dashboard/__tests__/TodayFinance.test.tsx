@@ -24,6 +24,7 @@ vi.mock('../api', () => ({
 }))
 
 vi.mock('../finance/api', () => ({ getFinancialOverview: vi.fn() }))
+vi.mock('../../bank/api', () => ({ getAccount: vi.fn().mockRejectedValue(new Error('offline')), listTransactions: vi.fn().mockRejectedValue(new Error('offline')) }))
 
 vi.mock('../../inventory/api', () => ({
   listExpiringBatches: vi.fn().mockResolvedValue([]),
@@ -32,6 +33,7 @@ vi.mock('../../inventory/api', () => ({
 import * as api from '../api'
 import * as financeApi from '../finance/api'
 import TodayPage from '../TodayPage'
+import { expectHoverCard } from '../../test/hoverCard'
 
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
 
@@ -95,6 +97,7 @@ describe('Today page money', () => {
     const cash = await screen.findByRole('region', { name: 'Cash and bank' })
     expect(within(cash).getByText('€1,300.00')).toBeTruthy()
     expect(within(cash).getByRole('link', { name: 'Main account' }).getAttribute('href')).toBe('/bank/f1')
+    await expectHoverCard(within(cash).getByText('Main account'), '/bank/f1')
     expect(within(cash).getByText('Till')).toBeTruthy()
 
     const owed = screen.getByRole('region', { name: 'Customers owe you' })
