@@ -17,7 +17,8 @@
     "recurring-invoice": "Terugkerende factuur",
     "fixed-asset": "Vast activum",
     "journal-entry": "Journaalpost",
-    "bank-transaction": "Banktransactie"
+    "bank-transaction": "Banktransactie",
+    "warehouse": "Magazijn"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -64,7 +65,8 @@
     "bookValue": "Boekwaarde",
     "disposedOn": "Afgestoten",
     "amount": "Bedrag",
-    "account": "Rekening"
+    "account": "Rekening",
+    "address": "Adres"
   },
   "status": {
     "draft": "Concept",

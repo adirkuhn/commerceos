@@ -17,7 +17,8 @@
     "recurring-invoice": "Fatura recorrente",
     "fixed-asset": "Ativo imobilizado",
     "journal-entry": "Lançamento contábil",
-    "bank-transaction": "Transação bancária"
+    "bank-transaction": "Transação bancária",
+    "warehouse": "Armazém"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -64,7 +65,8 @@
     "bookValue": "Valor contábil",
     "disposedOn": "Baixado em",
     "amount": "Valor",
-    "account": "Conta"
+    "account": "Conta",
+    "address": "Endereço"
   },
   "status": {
     "draft": "Rascunho",

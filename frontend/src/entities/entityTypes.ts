@@ -1,10 +1,11 @@
 import type { ModuleId } from '../modules/modules'
 import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
 import { BANK_PATH } from '../bank/bankPaths'
+import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
-  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction'
+  | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -39,6 +40,7 @@ export function entityPath(type: EntityType, id: string): string {
     // A bank transaction is shown on its account's page; its short link
     // looks the account up and opens the transaction there.
     case 'bank-transaction': return `${BANK_TRANSACTION_PATH}/${e}`
+    case 'warehouse': return `${WAREHOUSES_PATH}/${e}`
   }
 }
 
@@ -67,6 +69,7 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   'fixed-asset': 'financial',
   'journal-entry': 'financial',
   'bank-transaction': 'financial',
+  warehouse: 'warehouse',
 }
 
 // The records whose cards add stock levels while the warehouse is on.

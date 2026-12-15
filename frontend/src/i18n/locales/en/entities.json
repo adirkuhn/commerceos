@@ -17,7 +17,8 @@
     "recurring-invoice": "Recurring invoice",
     "fixed-asset": "Fixed asset",
     "journal-entry": "Journal entry",
-    "bank-transaction": "Bank transaction"
+    "bank-transaction": "Bank transaction",
+    "warehouse": "Warehouse"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -64,7 +65,8 @@
     "bookValue": "Book value",
     "disposedOn": "Disposed of",
     "amount": "Amount",
-    "account": "Account"
+    "account": "Account",
+    "address": "Address"
   },
   "status": {
     "draft": "Draft",

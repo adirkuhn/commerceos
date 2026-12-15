@@ -53,3 +53,10 @@ describe('bank transaction', () => {
     expect(ENTITY_MODULE['bank-transaction']).toBe('financial')
   })
 })
+
+describe('warehouse', () => {
+  it('opens on the warehouse’s own page, while the warehouse module is on', () => {
+    expect(entityPath('warehouse', 'w 1')).toBe('/warehouses/w%201')
+    expect(ENTITY_MODULE.warehouse).toBe('warehouse')
+  })
+})

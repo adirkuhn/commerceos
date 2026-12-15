@@ -7,7 +7,7 @@ import { getQuote } from '../quotes/quotesApi'
 import { getInvoice } from '../invoices/api'
 import { getPurchaseOrder } from '../procurement/api'
 import { getCompanyProfile } from '../settings/company/api'
-import { getSKUStockLevel } from '../inventory/api'
+import { getSKUStockLevel, getWarehouse } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
 import { getPromotion } from '../promotions/api'
@@ -31,7 +31,7 @@ export type FactLabel =
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
-  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account'
+  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -227,6 +227,14 @@ const loaders: Record<EntityType, Loader> = {
       title: x.counterparty_name, status: x.state,
       facts: [...date('date', x.booking_date), ...money('amount', x.amount_minor, x.currency), ...text('account', account),
         ...text('subject', x.description)],
+    }
+  },
+  async warehouse(token, id) {
+    const w = await getWarehouse(token, id)
+    const street = [w.address1, w.address2].map(p => p.trim()).filter(Boolean).join(', ')
+    return {
+      title: w.name, status: w.active ? 'active' : 'inactive',
+      facts: [...text('address', street), ...text('city', joined(w.zip, w.city)), ...text('country', w.country), ...text('phone', w.phone)],
     }
   },
   async company(token) {

@@ -38,6 +38,10 @@ export function listWarehouses(token: string): Promise<Warehouse[]> {
   return request<Warehouse[]>(`${base()}/warehouses`, { method: 'GET' }, token)
 }
 
+export function getWarehouse(token: string, id: string): Promise<Warehouse> {
+  return request<Warehouse>(`${base()}/warehouses/${encodeURIComponent(id)}`, { method: 'GET' }, token)
+}
+
 export function createWarehouse(token: string, input: WarehouseInput): Promise<Warehouse> {
   return request<Warehouse>(
     `${base()}/warehouses`,
