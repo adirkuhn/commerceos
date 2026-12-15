@@ -1576,7 +1576,7 @@ func TestListBookingDiscrepanciesHandler_returnsMissingAndDamagedLostItems(t *te
 	list := &stubListBookingDiscrepancies{out: &appprocurement.BookingDiscrepancyReport{
 		MissingItems: []appprocurement.MissingBookingItemReport{{
 			BookingID: "booking-1", PurchaseOrderID: "po-1", CompletedAt: &completedAt,
-			LineItemID: "line-1", SKUCode: strPtr("WGT-1"), ProductName: strPtr("Widget"),
+			LineItemID: "line-1", SKUID: strPtr("sku-9"), SKUCode: strPtr("WGT-1"), ProductName: strPtr("Widget"),
 			RawDescription: "Widget 12pk", ExpectedQty: 10, ScannedQty: 4, MissingQty: 6,
 		}},
 		DamagedLost: []appprocurement.DamagedLostBookingItemReport{{
@@ -1591,6 +1591,7 @@ func TestListBookingDiscrepanciesHandler_returnsMissingAndDamagedLostItems(t *te
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `"missing_qty":6`)
+	assert.Contains(t, w.Body.String(), `"sku_id":"sku-9"`)
 	assert.Contains(t, w.Body.String(), `"product_name":"Widget"`)
 	assert.Contains(t, w.Body.String(), `"action_type":"damaged"`)
 	assert.Contains(t, w.Body.String(), `"reason":"box crushed"`)

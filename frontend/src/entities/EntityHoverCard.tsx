@@ -6,7 +6,7 @@ import { useSessionToken } from '../auth/useSessionToken'
 import { useModules } from '../modules/ModulesProvider'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatMoney } from '../format/money'
-import { ENTITY_MODULE, entityPath, type EntityType } from './entityTypes'
+import { ENTITY_MODULE, OPENS_AS, STOCKED_TYPES, entityPath, type EntityType } from './entityTypes'
 import { loadSummary, type EntitySummary, type Fact } from './summaries'
 
 // How long the pointer rests on a name before its card opens, how long it
@@ -36,7 +36,7 @@ function HoverCard({ type, id, block, children }: { type: EntityType; id: string
   const token = useSessionToken()
   const { t } = useTranslation('entities')
   const { isOn } = useModules()
-  const stock = type === 'product' && isOn('warehouse')
+  const stock = STOCKED_TYPES.has(type) && isOn('warehouse')
   const cardId = useId()
   const anchor = useRef<HTMLSpanElement>(null)
   const card = useRef<HTMLDivElement>(null)
@@ -161,7 +161,7 @@ function CardBody({ type, id, load }: { type: EntityType; id: string; load: Load
         </dl>
       )}
       <Link to={entityPath(type, id)} className="inline-block text-xs font-medium text-accent hover:underline">
-        {t('open', { type: typeName.toLowerCase() })}
+        {t('open', { type: t(`types.${OPENS_AS[type] ?? type}`).toLowerCase() })}
       </Link>
     </div>
   )

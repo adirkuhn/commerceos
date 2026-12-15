@@ -1,0 +1,13 @@
+import { describe, expect, it } from 'vitest'
+import { ENTITY_MODULE, entityPath } from '../entityTypes'
+
+describe('entityPath', () => {
+  it('sends a SKU to its short link, which goes on to its product', () => {
+    expect(entityPath('sku', 'sku-1')).toBe('/skus/sku-1')
+    expect(entityPath('sku', 'a b')).toBe('/skus/a%20b')
+  })
+
+  it('shows a SKU’s card only while the catalog is on', () => {
+    expect(ENTITY_MODULE.sku).toBe('catalog')
+  })
+})

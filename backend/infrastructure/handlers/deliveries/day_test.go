@@ -30,6 +30,7 @@ func (s *stubListDay) Execute(_ context.Context, date time.Time) (*deliveriesDom
 
 func TestGetDeliveryDay(t *testing.T) {
 	day := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	skuID := "sku-pdq"
 	o := omsDomain.SalesOrder{
 		ID: orderID, Number: "1001", Status: omsDomain.SalesOrderStatusProcessing, CustomerNote: "ring twice",
 		Billing:  omsDomain.Address{Phone: "+31 6 1111", Email: "ana@example.com"},
@@ -37,7 +38,7 @@ func TestGetDeliveryDay(t *testing.T) {
 	}
 	o.BookLocalDelivery(&omsDomain.LocalDelivery{Date: day, Slot: omsDomain.DeliverySlot{Start: "09:00", End: "22:00"}})
 	list := &stubListDay{out: &deliveriesDomain.Day{Date: day, Stops: []deliveriesDomain.Stop{{
-		Order: o, Lines: []deliveriesDomain.StopLine{{Name: "Pão de queijo", SKUCode: "PDQ", Quantity: 2, ColdChain: true}},
+		Order: o, Lines: []deliveriesDomain.StopLine{{Name: "Pão de queijo", SKUID: &skuID, SKUCode: "PDQ", Quantity: 2, ColdChain: true}},
 	}}}}
 	r := newRouter(t, handler.NewHandler(handler.UseCases{ListDay: list}))
 
@@ -57,7 +58,7 @@ func TestGetDeliveryDay(t *testing.T) {
 		Name: "Ana Silva", Address1: "Damrak 1", Postcode: "1012 LG", City: "Amsterdam", Country: "NL",
 		Phone: "+31 6 1111", Email: "ana@example.com",
 	}, s.Recipient, "no shipping phone falls back to the billing phone")
-	assert.Equal(t, []gendeliveries.DeliveryStopLine{{Name: "Pão de queijo", SkuCode: "PDQ", Quantity: 2, ColdChain: true}}, s.Lines)
+	assert.Equal(t, []gendeliveries.DeliveryStopLine{{Name: "Pão de queijo", SkuId: &skuID, SkuCode: "PDQ", Quantity: 2, ColdChain: true}}, s.Lines)
 }
 
 func TestGetDeliveryDay_InvalidDateIsBadRequest(t *testing.T) {

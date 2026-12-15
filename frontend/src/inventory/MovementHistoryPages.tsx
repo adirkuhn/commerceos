@@ -1,13 +1,14 @@
 import { useState, useEffect } from 'react'
 import { ArrowLeft } from 'lucide-react'
 import clsx from 'clsx'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import * as inventoryApi from './api'
 import type { SKU } from '../pms/types'
 import type { Batch, StockMovement } from './types'
 import { movementTypeLabel } from './inventoryFormat'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityLink } from '../entities/EntityLink'
 
 type ProductMovementRow = StockMovement & { skuCode: string; balance: number }
 
@@ -88,7 +89,7 @@ export function ProductMovementHistoryPage({ token, productName, skus, warehouse
               {rows.map(m => (
                 <tr key={m.id} className="hover:bg-hover/60 transition-colors">
                   <td className="px-4 py-2.5 text-ink-3 whitespace-nowrap">{formatDateTime(m.occurred_at)}</td>
-                  <td className="px-4 py-2.5 font-mono text-ink-2">{m.skuCode}</td>
+                  <td className="px-4 py-2.5 font-mono text-ink-2"><EntityLink type="sku" id={m.sku_id} className="hover:underline">{m.skuCode}</EntityLink></td>
                   <td className="px-4 py-2.5 text-ink">{movementTypeLabel(m.type)}</td>
                   <td className="px-4 py-2.5 text-ink-3">{warehouseName(m.warehouse_id)}</td>
                   <td className="px-4 py-2.5 text-ink-3">{batchLabel(m.batch_id)}</td>
@@ -142,7 +143,7 @@ export function SKUMovementHistoryPage({ token, sku, warehouses, onClose }: {
             <ArrowLeft size={11} /> {t('history.backToInventory')}
           </button>
           <h1 className="text-xl font-semibold text-ink leading-tight">{t('history.title')}</h1>
-          <p className="text-xs font-mono text-ink-4 mt-0.5">{sku.sku_code}</p>
+          <p className="text-xs font-mono text-ink-4 mt-0.5"><EntityLink type="sku" id={sku.id} className="hover:underline">{sku.sku_code}</EntityLink></p>
         </div>
       </div>
 
@@ -211,7 +212,10 @@ export function BatchMovementHistoryPage({ token, sku, batch, warehouses, onClos
             <ArrowLeft size={11} /> {t('history.backToInventory')}
           </button>
           <h1 className="text-xl font-semibold text-ink leading-tight">{t('history.batchTitle')}</h1>
-          <p className="text-xs font-mono text-ink-4 mt-0.5">{t('history.lot', { sku: sku.sku_code, lot: batch.lot_number || '—' })}</p>
+          <p className="text-xs font-mono text-ink-4 mt-0.5">
+            <Trans t={t} i18nKey="history.lot" values={{ sku: sku.sku_code, lot: batch.lot_number || '—' }}
+              components={{ sku: <EntityLink type="sku" id={sku.id} className="hover:underline">{sku.sku_code}</EntityLink> }} />
+          </p>
         </div>
       </div>
 

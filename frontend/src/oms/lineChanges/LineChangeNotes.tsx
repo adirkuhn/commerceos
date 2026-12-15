@@ -2,6 +2,7 @@ import { CornerDownRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { Money } from '../../format/amountVisibility'
+import { EntityLink } from '../../entities/EntityLink'
 import type { SalesOrderLineChange } from '../types'
 import { changeProductLabel, isExtraItem } from './lineChanges'
 
@@ -53,7 +54,7 @@ function LineChangeNote({ change: c, currency }: { change: SalesOrderLineChange;
         {c.action === 'substitute' ? (
           <p className="text-ink-2">
             {t('lineChanges.replacedBy', { product: changeProductLabel(c), quantity: c.quantity })}
-            {c.sku_code && <span className="text-ink-4"> ({c.sku_code})</span>}
+            {c.sku_code && <span className="text-ink-4"> (<EntityLink type="sku" id={c.sku_id} className="hover:underline">{c.sku_code}</EntityLink>)</span>}
             {c.original_qty_covered != null && <span className="text-ink-4"> · {t('lineChanges.covers', { count: c.original_qty_covered })}</span>}
           </p>
         ) : (

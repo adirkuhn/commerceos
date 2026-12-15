@@ -5,7 +5,10 @@ import type { ReactElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import userEvent from '@testing-library/user-event'
 import { SupplierRecommendationCard } from '../SupplierRecommendationCard'
+import { expectHoverCard } from '../../test/hoverCard'
 import type { RecommendationLine, SupplierRecommendation } from '../types'
+
+vi.mock('../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
 
 const renderCard = (ui: ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>)
 
@@ -32,6 +35,14 @@ function group(overrides: Partial<SupplierRecommendation> = {}): SupplierRecomme
 const AS_OF = '2026-10-06'
 
 describe('SupplierRecommendationCard', () => {
+  it('links each line’s product to its SKU with the SKU’s card', async () => {
+    renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
+
+    const row = screen.getByTestId('recommendation-row')
+    expect(within(row).getByRole('link', { name: 'Kerststol' })).toHaveAttribute('href', '/skus/sku-1')
+    await expectHoverCard(within(row).getByText('Kerststol'), '/skus/sku-1')
+  })
+
   it('shows the supplier, lead time, order-by date and estimated total', () => {
     renderCard(<SupplierRecommendationCard group={group()} asOf={AS_OF} />)
 

@@ -1320,6 +1320,7 @@ components:
           format: date-time
           nullable: true
         line_item_id: { type: string }
+        sku_id: { type: string, nullable: true }
         sku_code: { type: string, nullable: true }
         product_name: { type: string, nullable: true }
         raw_description: { type: string }

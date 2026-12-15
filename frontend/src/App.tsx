@@ -18,7 +18,7 @@ import type { NavItem } from './types'
 import { CompanyLanguage } from './i18n/CompanyLanguage'
 import Sidebar from './components/layout/Sidebar'
 import Topbar from './components/layout/Topbar'
-import { PAGE_ROUTES, SUB_PAGE_ROUTES } from './routes'
+import { PAGE_ROUTES, REDIRECT_ROUTES, SUB_PAGE_ROUTES } from './routes'
 import { useApp } from './context/AppContext'
 import { usePageShortcuts } from './shortcuts/usePageShortcuts'
 import { useShortcutsOn } from './shortcuts/useShortcutsOn'
@@ -69,7 +69,7 @@ function AppContent() {
         <TimezoneBanner />
         <main className="flex-1 overflow-y-auto bg-canvas">
           <Routes>
-            {[...PAGE_ROUTES, ...SUB_PAGE_ROUTES].map(({ nav, path, Component }) => (
+            {[...PAGE_ROUTES, ...SUB_PAGE_ROUTES, ...REDIRECT_ROUTES].map(({ nav, path, Component }) => (
               <Route key={path} path={path} element={page(nav, Component)} />
             ))}
             <Route path="*" element={<NotFoundPage />} />

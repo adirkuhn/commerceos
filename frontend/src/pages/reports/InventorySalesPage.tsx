@@ -5,6 +5,7 @@ import * as reportsApi from '../../reports/api'
 import { useSingleReport } from '../../reports/hooks/useSingleReport'
 import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
+import { EntityLink } from '../../entities/EntityLink'
 
 export default function InventorySalesPage() {
   const { token } = useAuth()
@@ -32,7 +33,7 @@ export default function InventorySalesPage() {
             <tbody className="divide-y divide-line/50">
               {inventoryVsSales.map(row => (
                 <tr key={row.sku_id} className="hover:bg-hover/30">
-                  <td className="px-4 py-2 text-ink font-medium">{row.product_name || row.sku_code}</td>
+                  <td className="px-4 py-2 text-ink font-medium"><EntityLink type="sku" id={row.sku_id} className="hover:underline">{row.product_name || row.sku_code}</EntityLink></td>
                   <td className="px-4 py-2 font-mono text-ink-4">{row.sku_code}</td>
                   <td className="px-4 py-2 text-ink-3">{row.stock_on_hand}</td>
                   <td className="px-4 py-2 text-ink-3">{row.quantity_sold_in_period}</td>

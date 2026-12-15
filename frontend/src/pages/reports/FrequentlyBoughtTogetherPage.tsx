@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { Fragment, useState, useEffect, useCallback } from 'react'
 import { Search, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../../auth/AuthContext'
@@ -56,7 +56,12 @@ export default function FrequentlyBoughtTogetherPage() {
                 {frequentlyBoughtTogether.rows.map((row, i) => (
                   <tr key={i} data-testid="fbt-row" className="hover:bg-hover/30">
                     <td className="px-4 py-2 text-ink">
-                      {row.items.map(item => item.product_name || item.sku_code || item.sku_id).join(' + ')}
+                      {row.items.map((item, n) => (
+                        <Fragment key={item.sku_id}>
+                          {n > 0 && ' + '}
+                          <EntityLink type="sku" id={item.sku_id} className="hover:underline">{item.product_name || item.sku_code || item.sku_id}</EntityLink>
+                        </Fragment>
+                      ))}
                     </td>
                     <td className="px-4 py-2 text-right text-ink-3">{row.support}</td>
                     <td className="px-4 py-2 text-right text-ink-3">{row.support_percent.toFixed(1)}%</td>
@@ -231,7 +236,7 @@ function ProductRecommendationsSearch({ token, period }: { token: string; period
               <div data-testid="product-recommendations" className="space-y-1">
                 {recommendations.rows.map(row => (
                   <div key={row.sku_id} className="flex items-center justify-between gap-2 text-xs px-3 py-1.5 rounded-lg border border-line">
-                    <span className="text-ink truncate">{row.product_name || row.sku_code || row.sku_id}</span>
+                    <span className="text-ink truncate"><EntityLink type="sku" id={row.sku_id} className="hover:underline">{row.product_name || row.sku_code || row.sku_id}</EntityLink></span>
                     <span className="text-ink-4 shrink-0">{t('fbt.supportValue', { value: row.support })}</span>
                   </div>
                 ))}

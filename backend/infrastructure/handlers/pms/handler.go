@@ -91,6 +91,10 @@ type updateMediaUC interface {
 type resolveBarcodeUC interface {
 	Execute(ctx context.Context, code string) (*apppms.ResolveBarcodeResult, error)
 }
+type getSKUSummaryUC interface {
+	Execute(ctx context.Context, id string) (*apppms.SKUSummary, error)
+}
+
 type getSKUMarginInsightUC interface {
 	Execute(ctx context.Context, skuID string) (*apppms.GetSKUMarginInsightResult, error)
 }
@@ -184,6 +188,7 @@ type Handler struct {
 	listPriceList          listPriceListUC
 	setAutomaticCostPrice  setManualCostPriceUC
 	listSKUSupplierCosts   listSKUSupplierCostsUC
+	getSKUSummary          getSKUSummaryUC
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -232,6 +237,7 @@ func NewHandler(
 	listPriceList listPriceListUC,
 	setAutomaticCostPrice setManualCostPriceUC,
 	listSKUSupplierCosts listSKUSupplierCostsUC,
+	getSKUSummary getSKUSummaryUC,
 ) *Handler {
 	return &Handler{
 		listBarcodeAliases:     listBarcodeAliases,
@@ -278,6 +284,7 @@ func NewHandler(
 		listPriceList:          listPriceList,
 		setAutomaticCostPrice:  setAutomaticCostPrice,
 		listSKUSupplierCosts:   listSKUSupplierCosts,
+		getSKUSummary:          getSKUSummary,
 	}
 }
 
@@ -383,6 +390,7 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage, ou
 		NewListPriceListUseCase(db),
 		apppms.NewSetAutomaticCostPriceUseCase(db, skuRepo, outboxRepo),
 		procurementapp.NewListSKUSupplierCostsUseCase(db, repositories.NewSupplierCostRepo(db), settingsRepo, repositories.NewSupplierRepo(db)),
+		apppms.NewGetSKUSummaryUseCase(db, skuRepo, variantRepo, productRepo),
 	)
 	genpms.RegisterHandlers(rg, h)
 }

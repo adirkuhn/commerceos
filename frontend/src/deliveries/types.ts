@@ -30,6 +30,8 @@ export interface DeliveryRecipient {
 
 export interface DeliveryStopLine {
   name: string
+  // null for a line not linked to a SKU.
+  sku_id?: string | null
   sku_code: string
   quantity: number
   cold_chain: boolean

@@ -12,6 +12,7 @@ import type { ExpiredBatchReview } from './types'
 import { Dialog } from '../components/common/Dialog'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityLink } from '../entities/EntityLink'
 
 // A single discard target, whichever tab it was opened from -- carries
 // everything DiscardBatchInput needs plus enough to refresh the right
@@ -239,7 +240,7 @@ export function ExpiryDiscardPage({
                   {batches.map(b => (
                     <tr key={b.batch_id} className="hover:bg-hover/60 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-ink-2">{b.sku_code}</td>
-                      <td className="px-4 py-2.5 text-ink">{b.product_name}</td>
+                      <td className="px-4 py-2.5 text-ink"><EntityLink type="sku" id={b.sku_id} className="hover:underline">{b.product_name}</EntityLink></td>
                       <td className="px-4 py-2.5 text-ink-3">{b.warehouse_name}</td>
                       <td className="px-4 py-2.5 text-ink-3">{b.lot_number || '—'}</td>
                       <td className="px-4 py-2.5 text-danger">{formatDate(b.expiry_date)}</td>
@@ -336,7 +337,7 @@ export function ExpiryDiscardPage({
                         )}
                       </td>
                       <td className="px-4 py-2.5 font-mono text-ink-2">{d.sku_code}</td>
-                      <td className="px-4 py-2.5 text-ink">{d.product_name}</td>
+                      <td className="px-4 py-2.5 text-ink"><EntityLink type="sku" id={d.sku_id} className="hover:underline">{d.product_name}</EntityLink></td>
                       <td className="px-4 py-2.5">
                         <span className={clsx(
                           'px-1.5 py-0.5 rounded text-2xs font-medium capitalize',

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../suppliers/api', () => ({ getSupplier: vi.fn() }))
-vi.mock('../../pms/api', () => ({ getProduct: vi.fn() }))
+vi.mock('../../pms/api', () => ({ getProduct: vi.fn(), getSKUSummary: vi.fn() }))
 vi.mock('../../inventory/api', () => ({ getSKUStockLevel: vi.fn() }))
 vi.mock('../../procurement/api', () => ({ getPurchaseOrder: vi.fn() }))
 vi.mock('../../customers/api', () => ({ getCustomer: vi.fn() }))
@@ -76,6 +76,47 @@ describe('entity summaries', () => {
 
     expect(inventory.getSKUStockLevel).not.toHaveBeenCalled()
     expect(s.facts.map(f => f.label)).not.toContain('inStock')
+  })
+
+  const sku = {
+    id: 'sku-1', sku_code: 'FAR-500', product_id: 'p-1', product_name: 'Farofa', variant_id: 'v-1', variant_name: '500 g',
+    unit_type: 'unit', price_minor_units: 450, sale_price_minor_units: 400, currency_code: 'EUR',
+  }
+
+  it('describes a SKU by its product, code, variant and price', async () => {
+    vi.mocked(pms.getSKUSummary).mockResolvedValue(sku as never)
+
+    const s = await loadSummary('t', 'sku', 'sku-1')
+
+    expect(pms.getSKUSummary).toHaveBeenCalledWith('t', 'sku-1')
+    expect(s.title).toBe('Farofa')
+    expect(s.facts).toEqual([
+      { label: 'sku', kind: 'text', value: 'FAR-500' },
+      { label: 'variant', kind: 'text', value: '500 g' },
+      { label: 'price', kind: 'money', minor: 450, currency: 'EUR' },
+      { label: 'salePrice', kind: 'money', minor: 400, currency: 'EUR' },
+    ])
+    expect(inventory.getSKUStockLevel).not.toHaveBeenCalled()
+  })
+
+  it('adds a SKU’s stock when asked', async () => {
+    vi.mocked(pms.getSKUSummary).mockResolvedValue(sku as never)
+    vi.mocked(inventory.getSKUStockLevel).mockResolvedValue({ sku_id: 'sku-1', total: 7, syncable: 5 } as never)
+
+    const s = await loadSummary('t', 'sku', 'sku-1', { stock: true })
+
+    expect(inventory.getSKUStockLevel).toHaveBeenCalledWith('t', 'sku-1')
+    expect(s.facts).toContainEqual({ label: 'inStock', kind: 'text', value: '7' })
+    expect(s.facts).toContainEqual({ label: 'available', kind: 'text', value: '5' })
+  })
+
+  it('leaves a weight pool’s grams out of a SKU’s card', async () => {
+    vi.mocked(pms.getSKUSummary).mockResolvedValue({ ...sku, unit_type: 'kilo', variant_name: '', sale_price_minor_units: null } as never)
+
+    const s = await loadSummary('t', 'sku', 'sku-1', { stock: true })
+
+    expect(inventory.getSKUStockLevel).not.toHaveBeenCalled()
+    expect(s.facts.map(f => f.label)).toEqual(['sku', 'price'])
   })
 
   it('loads a record again after it was saved', async () => {

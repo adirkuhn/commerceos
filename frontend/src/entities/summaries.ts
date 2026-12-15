@@ -1,6 +1,6 @@
 import { getCustomer } from '../customers/api'
 import { getSupplier } from '../suppliers/api'
-import { getProduct } from '../pms/api'
+import { getProduct, getSKUSummary } from '../pms/api'
 import { getSalesOrder } from '../oms/api'
 import { customerName } from '../oms/salesOrderDisplay'
 import { getQuote } from '../quotes/quotesApi'
@@ -17,7 +17,7 @@ import type { EntityType } from './entityTypes'
 // A fact on a card: its label (a key under entities:facts), and its value,
 // formatted by the card (money in minor units, a date, or plain text).
 export type FactLabel =
-  | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'price' | 'priceFrom' | 'variants'
+  | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
 
@@ -85,6 +85,17 @@ const loaders: Record<EntityType, Loader> = {
       facts.push(...text('inStock', sum(l => l.total)), ...text('available', sum(l => l.syncable)))
     }
     return { title: product.name, status: product.status, facts }
+  },
+  async sku(token, id, opts) {
+    const s = await getSKUSummary(token, id)
+    const facts: Fact[] = [...text('sku', s.sku_code), ...text('variant', s.variant_name), ...money('price', s.price_minor_units, s.currency_code),
+      ...money('salePrice', s.sale_price_minor_units, s.currency_code)]
+    // A weight pool's stock is grams, not a count; left out as on a product.
+    if (opts.stock && s.unit_type !== 'kilo') {
+      const level = await getSKUStockLevel(token, s.id)
+      facts.push(...text('inStock', String(level.total)), ...text('available', String(level.syncable)))
+    }
+    return { title: s.product_name, facts }
   },
   async order(token, id) {
     const { sales_order: o } = await getSalesOrder(token, id)

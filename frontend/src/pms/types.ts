@@ -71,6 +71,21 @@ export interface Product {
   currency_code?: string | null
 }
 
+// One SKU's summary (GET /pms/skus/{id}): its code, product, variant and
+// selling price, for its hover card and short link.
+export interface SKUSummary {
+  id: string
+  sku_code: string
+  product_id: string
+  product_name: string
+  variant_id: string
+  variant_name: string
+  unit_type: SKUUnitType
+  price_minor_units: number
+  sale_price_minor_units?: number | null
+  currency_code: string
+}
+
 export interface SKU {
   id: string
   tenant_id: string
