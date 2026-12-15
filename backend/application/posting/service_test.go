@@ -529,3 +529,38 @@ func TestRunner_catchesUpEveryShop(t *testing.T) {
 	require.NoError(t, f.svc.Runner().Run(context.Background()))
 	assert.Len(t, f.books.entries, 1)
 }
+
+// A merge moves the invoices of the customer removed onto the one kept;
+// posting the invoice again reverses the entry naming the removed one
+// and posts it naming the one kept. Every account's balance stays as it
+// was, the journal stays balanced, and only the reversed pair names the
+// removed customer.
+func TestSync_anInvoiceOfAMergedCustomerIsPostedAgainNamingTheOneKept(t *testing.T) {
+	f := setUp(t)
+	f.docs.invoices["inv-1"] = issued("inv-1", 10000)
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	before := map[string]int64{}
+	for _, l := range f.books.entries[0].Lines {
+		before[l.AccountID] += l.AmountMinor
+	}
+
+	merged := issued("inv-1", 10000)
+	merged.CustomerID = ptr("kept")
+	f.docs.invoices["inv-1"] = merged
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+	require.Len(t, f.books.entries, 3, "reversed, then posted again")
+
+	after := map[string]int64{}
+	var sum int64
+	for _, e := range f.books.entries {
+		for _, l := range e.Lines {
+			after[l.AccountID] += l.AmountMinor
+			sum += l.AmountMinor
+		}
+	}
+	assert.Zero(t, sum, "the journal stays balanced")
+	assert.Equal(t, before, after, "no account's balance moves")
+	assert.Equal(t, journal.KindReversal, f.books.entries[1].Kind)
+	assert.Equal(t, ptr("cust"), f.books.entries[1].Lines[0].CustomerID)
+	assert.Equal(t, ptr("kept"), f.books.entries[2].Lines[0].CustomerID)
+}

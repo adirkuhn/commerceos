@@ -1076,5 +1076,9 @@
   "BANK_BATCH_NOT_REVOLUT": "Este lote é pago com um arquivo SEPA, não pelo Revolut.",
   "BANK_MERGE_SAME": "Uma transação não pode ser mesclada com ela mesma.",
   "BANK_MERGE_MISMATCH": "Só podem ser mescladas duas transações da mesma conta, com o mesmo valor e no máximo dois dias de diferença.",
-  "BANK_MERGE_BOTH_MATCHED": "As duas transações estão conciliadas. Desfaça primeiro as conciliações de uma delas."
+  "BANK_MERGE_BOTH_MATCHED": "As duas transações estão conciliadas. Desfaça primeiro as conciliações de uma delas.",
+  "PARTY_UNKNOWN_KIND": "O tipo é cliente ou fornecedor.",
+  "PARTY_MERGE_SAME": "Um cliente ou fornecedor não pode ser mesclado com ele mesmo.",
+  "PARTY_MERGE_LOCKED": "O que seria removido tem lançamentos em um ano fechado, em um período de IVA declarado ou antes do início da contabilidade. Mantenha esse e mescle o outro nele.",
+  "PARTY_MERGE_MANUAL_BOOKINGS": "O que seria removido aparece em lançamentos manuais do diário. Mantenha esse e mescle o outro nele."
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Plus, Search, Truck, Trash2, Edit3, ArrowLeft } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +19,9 @@ import { listLedgerAccounts } from '../bookkeeping/api'
 import { offered, type LedgerAccount } from '../bookkeeping/types'
 import { useModules } from '../modules/ModulesProvider'
 import { rowOpenProps } from '../components/common/rowOpen'
+import { entityPath } from '../entities/entityTypes'
+import { PartyDuplicates } from '../dedupe/PartyDuplicates'
+import { listSupplierDuplicates, mergeSuppliers } from '../suppliers/api'
 
 // The accounts a supplier's documents may be booked to by default.
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
@@ -34,7 +37,9 @@ export default function Suppliers() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   const { t } = useTranslation(['suppliers', 'common'])
-  const { suppliers, loading, error, create, update, remove } = useSuppliers(token ?? '')
+  const { suppliers, loading, error, create, update, remove, refresh } = useSuppliers(token ?? '')
+  const loadDuplicates = useCallback(() => listSupplierDuplicates(token ?? ''), [token])
+  const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeSuppliers(token ?? '', keepId, dropId), [token])
 
   // Search and page live in the URL (?q=, ?page=) -- refresh and Back keep them.
   const [searchParam, setSearch] = useQueryString('q', { resets: ['page'] })
@@ -112,6 +117,9 @@ export default function Suppliers() {
           {(error || deleteError) && <span className={clsx('text-xs text-danger ml-auto', LIST_TOOLBAR_INLINE)}>{error || deleteError}</span>}
         </div>
       </div>
+
+      <PartyDuplicates load={loadDuplicates} merge={mergeDuplicate} linkTo={id => entityPath('supplier', id)}
+        reload={suppliers.length} onMerged={refresh} />
 
       {/* Table */}
       <div className="flex-1 overflow-auto">

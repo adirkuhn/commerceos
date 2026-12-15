@@ -2,6 +2,7 @@ import type { Supplier, SupplierInput, APIResponse } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
+import type { DuplicatePair, PartySummary } from '../dedupe/types'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/suppliers`
@@ -45,4 +46,15 @@ export function updateSupplier(token: string, id: string, input: SupplierInput):
 
 export function deleteSupplier(token: string, id: string): Promise<null> {
   return saved('supplier', id)(request<null>(`${base()}/${id}`, { method: 'DELETE' }, token))
+}
+
+// Suppliers that look stored twice, with what they share (read-only).
+export function listSupplierDuplicates(token: string): Promise<DuplicatePair<PartySummary>[]> {
+  return request<DuplicatePair<PartySummary>[]>(`${base()}/duplicates`, { method: 'GET' }, token)
+}
+
+// Folds the supplier duplicateId into keepId, which it returns.
+export function mergeSuppliers(token: string, keepId: string, duplicateId: string): Promise<Supplier> {
+  return saved('supplier', keepId)(request<Supplier>(`${base()}/${keepId}/merge`,
+    { method: 'POST', body: JSON.stringify({ duplicate_id: duplicateId }) }, token))
 }

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-432 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+435 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -158,6 +158,7 @@ Payload (`events.EntityAction`):
 | `channels.bol_shipment_confirmation.sent` | action | Once the carrier scanned a Bol order's parcel, its transporter + track & trace was sent to Bol so the order closes there (action create_shipment), or -- when the parcel Bol was told about had been cancelled and replaced -- the shipment on Bol was corrected (action update_transport, one per Bol transport). Status pending while Bol processes it; failure when it could not be sent (Bol refused it, or the carrier has no Bol transporter code) and must be fixed by hand in Bol. data: sales_order_id, shipment_id, connection_id, external_order_id, action, transport_id, transporter_code, track_and_trace, process_status_id, status (pending, success, failure, timeout), error_message. | envelope |
 | `channels.category.imported` | action | A category was created from an external shop's category while importing its products. data: provider, external_id, name, slug, parent_id. | envelope |
 | `channels.customer.imported` | action | A customer was created from an external shop's customer. data: provider, external_customer_id, email, source (customer_import, order_import). | envelope |
+| `channels.customer.linked` | action | An external shop's customer was recognised as a customer already stored from another source (same VAT, KVK or IBAN number or email): it was linked to that customer, not created again; entity_id is the customer. data: provider, external_customer_id, source (customer_import, order_import). | envelope |
 | `channels.external_category_link.deleted` | action | A category mapping to an external shop was removed. | envelope |
 | `channels.external_category_link.saved` | action | A CommerceOS category was linked to a category in an external shop (a person mapped it, or it was matched by slug on push). data: connection_id, provider, external_id, category_id, source (manual, slug_match). | envelope |
 | `channels.external_product.deleted` | action | A deleted product was also deleted from an external shop (entity_id is the external id). data: provider, connection_id. | envelope |
@@ -210,7 +211,8 @@ Payload (`events.EntityAction`):
 | `customers.contact_person.removed` | action | A contact person was removed. data: customer_id. | envelope |
 | `customers.contact_person.updated` | action | A contact person changed. data: customer_id, changed_fields (names only). | envelope |
 | `customers.customer.created` | action | A customer was created. data: woo_customer_id, role, customer_type, client_number. | envelope |
-| `customers.customer.deleted` | action | A customer was deleted. data: woo_customer_id. | envelope |
+| `customers.customer.deleted` | action | A customer was deleted. data: woo_customer_id; merged_into when it was merged into another (customers.customer.merged). | envelope |
+| `customers.customer.merged` | action | Two customers that were one stored twice were merged by the shop: the other one's orders, quotes, invoices, recurring invoices, contact persons, shipping addresses, WhatsApp messages, custom field values, import links and source ids moved onto this one, its empty fields were filled from the other, and the other was deleted (customers.customer.deleted); the journal entries that named the other are posted again naming this one. entity_id is the customer kept (data: merged_id, repost: the documents posted again as type:id, repost_all when there were too many to list). | envelope |
 | `customers.customer.updated` | action | A customer changed (changes: woo_customer_id, role, ship_to_billing, customer_type, company_name, client_number, kvk_number, vat_number). data.changed_fields: personal fields that changed (email, first_name, last_name, username, billing, shipping, avatar_url, customer_note), names only. | envelope |
 | `customers.shipping_address.added` | action | A shipping address was added to a customer. data: customer_id, default (whether it is the default now). | envelope |
 | `customers.shipping_address.default_changed` | action | Another of a customer's shipping addresses became the default (entity_id). data: customer_id. | envelope |
@@ -625,7 +627,8 @@ Payload (`events.EntityAction`):
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
 | `suppliers.supplier.created` | action | A supplier was created. data: name, status. | envelope |
-| `suppliers.supplier.deleted` | action | A supplier was deleted. data: name. | envelope |
+| `suppliers.supplier.deleted` | action | A supplier was deleted. data: name; merged_into when it was merged into another (suppliers.supplier.merged). | envelope |
+| `suppliers.supplier.merged` | action | Two suppliers that were one stored twice were merged by the shop: the other one's purchase orders, incoming documents, cost entries, product aliases, learnt categories, custom field values, import links and source ids moved onto this one, its empty fields were filled from the other, and the other was deleted (suppliers.supplier.deleted); the journal entries that named the other are posted again naming this one. entity_id is the supplier kept (data: merged_id, repost: the documents posted again as type:id, repost_all when there were too many to list). | envelope |
 | `suppliers.supplier.updated` | action | A supplier's details changed (changes: name, email, phone, country, lead_time_days, status, notes). | envelope |
 
 ### tax

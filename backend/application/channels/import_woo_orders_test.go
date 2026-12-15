@@ -1004,3 +1004,26 @@ func TestImportWooOrders_reimportNeverBlanksKnownPaymentInfo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, h.updateOrder.calls)
 }
+
+// A Woo account's first order, for a buyer the bookkeeping import brought
+// in already (same email, no Woo id): the order links to that customer,
+// which takes the Woo id, instead of a second customer being created.
+func TestImportWooOrders_aBuyerHereFromAnotherSourceIsLinkedNotCreated(t *testing.T) {
+	order := simpleWooOrder()
+	order.CustomerID = 77
+	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {order}})
+	h.skuRepo.byCode["WID-A"] = pmsDomain.SKU{ID: "sku-1", SKUCode: "WID-A"}
+	h.customerRepo.byID = map[string]customersDomain.Customer{"here-1": {ID: "here-1", Email: "jane@example.com"}}
+	uc := h.newImportUseCase(t, 4).WithParties(&stubPartyFinder{byEmail: map[string]string{"jane@example.com": "here-1"}})
+
+	_, err := uc.Execute(context.Background(), appchannels.ImportWooOrdersInput{
+		ConnectionID: "conn-1", DefaultWarehouseID: "warehouse-1",
+	})
+
+	require.NoError(t, err)
+	assert.Empty(t, h.customerRepo.created, "no second customer")
+	require.Len(t, h.customerRepo.updated, 1)
+	assert.Equal(t, int64(77), *h.customerRepo.updated[0].WooCustomerID)
+	require.Len(t, h.salesOrderRepo.created, 1)
+	assert.Equal(t, "here-1", *h.salesOrderRepo.created[0].CustomerID)
+}

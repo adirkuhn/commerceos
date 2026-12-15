@@ -7,6 +7,7 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -44,6 +45,29 @@ func (uc *ImportWooOrdersUseCase) resolveOrCreateCustomer(ctx context.Context, w
 		// No Woo account and no billing email -- nothing to key a customer
 		// off of. Leave the order unlinked, same as before this fix.
 		return nil, nil
+	}
+
+	// A buyer that is a customer already here from another source (same
+	// VAT, KVK or IBAN number or email) is linked to it, not created.
+	if uc.parties != nil {
+		var wooID int64
+		if wooCustomerID != nil {
+			wooID = *wooCustomerID
+		}
+		ms, err := uc.parties.FindExisting(ctx, []parties.Candidate{
+			wooCandidate(wo.Billing.Email, wo.Billing.FirstName, wo.Billing.LastName, wo.Billing, wooID)})
+		if err != nil {
+			return nil, err
+		}
+		if len(ms) == 1 {
+			if wooCustomerID != nil {
+				from := customersDomain.Customer{WooCustomerID: wooCustomerID}
+				if err := linkWooCustomer(ctx, uc.customerRepo, uc.outbox, ms[0].ID, from, CustomerImportSourceOrders); err != nil {
+					return nil, err
+				}
+			}
+			return &ms[0].ID, nil
+		}
 	}
 
 	now := time.Now()

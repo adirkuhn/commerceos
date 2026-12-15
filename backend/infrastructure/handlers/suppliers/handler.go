@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
+	appparties "github.com/adirkuhn/commerceos/application/parties"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -40,6 +41,7 @@ type deleteSupplierUC interface {
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 type Handler struct {
+	dedupe         partyDedupe
 	listSuppliers  listSuppliersUC
 	getSupplier    getSupplierUC
 	createSupplier createSupplierUC
@@ -79,6 +81,8 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		appsuppliers.NewUpdateSupplierUseCase(db, supplierRepo, outboxRepo),
 		appsuppliers.NewDeleteSupplierUseCase(db, supplierRepo, outboxRepo),
 	)
+	h.WithDedupe(appparties.NewService(appparties.Deps{DB: db, Store: repositories.NewPartyRepo(db),
+		Customers: repositories.NewCustomerRepo(db), Suppliers: supplierRepo, Locks: repositories.NewPeriodsRepo(db), Outbox: outboxRepo}))
 	gensuppliers.RegisterHandlers(rg, h)
 }
 

@@ -114,6 +114,14 @@ type ImportWooOrdersUseCase struct {
 	updateOrder      updateSalesOrderUC
 	outbox           eventrecord.Enqueuer
 	vatCodes         lineVATCodes
+	parties          PartyFinder
+}
+
+// WithParties links an order's buyer that is a customer already here,
+// from another source, instead of creating it again.
+func (uc *ImportWooOrdersUseCase) WithParties(f PartyFinder) *ImportWooOrdersUseCase {
+	uc.parties = f
+	return uc
 }
 
 func NewImportWooOrdersUseCase(

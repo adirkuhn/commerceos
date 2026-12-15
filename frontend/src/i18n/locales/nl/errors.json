@@ -1076,5 +1076,9 @@
   "BANK_BATCH_NOT_REVOLUT": "Deze opdracht wordt betaald met een SEPA-bestand, niet via Revolut.",
   "BANK_MERGE_SAME": "Een transactie kan niet met zichzelf worden samengevoegd.",
   "BANK_MERGE_MISMATCH": "Alleen twee transacties op dezelfde rekening, met hetzelfde bedrag en hooguit twee dagen uit elkaar, kunnen worden samengevoegd.",
-  "BANK_MERGE_BOTH_MATCHED": "Beide transacties zijn gekoppeld. Maak eerst de koppelingen van een van de twee ongedaan."
+  "BANK_MERGE_BOTH_MATCHED": "Beide transacties zijn gekoppeld. Maak eerst de koppelingen van een van de twee ongedaan.",
+  "PARTY_UNKNOWN_KIND": "Soort is klant of leverancier.",
+  "PARTY_MERGE_SAME": "Een klant of leverancier kan niet met zichzelf worden samengevoegd.",
+  "PARTY_MERGE_LOCKED": "Degene die verdwijnt heeft boekingen in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken. Behoud die en voeg de ander erin samen.",
+  "PARTY_MERGE_MANUAL_BOOKINGS": "Degene die verdwijnt staat op handmatig ingevoerde memoriaalboekingen. Behoud die en voeg de ander erin samen."
 }

@@ -11,6 +11,7 @@ import (
 	incomingreadapp "github.com/adirkuhn/commerceos/application/incomingread"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	orderrulesapp "github.com/adirkuhn/commerceos/application/orderrules"
+	partiesapp "github.com/adirkuhn/commerceos/application/parties"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
@@ -44,6 +45,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	schedulerDomain "github.com/adirkuhn/commerceos/domain/scheduler"
 	"github.com/adirkuhn/commerceos/infrastructure/ai"
 	bolinfra "github.com/adirkuhn/commerceos/infrastructure/bol"
@@ -480,6 +482,7 @@ func main() {
 	incomingSupplierRepo := repositories.NewSupplierRepo(db)
 	incomingByMail := incomingapp.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), fileStorage, outboxRepo).
 		WithReading(incomingRepo, incomingRepo, incomingSupplierRepo, suppliersapp.NewCreateSupplierUseCase(db, incomingSupplierRepo, outboxRepo)).
+		WithSupplierMatching(partiesapp.Finder{Kind: parties.Supplier, Store: repositories.NewPartyRepo(db)}).
 		WithEmails(incomingRepo)
 	jobRunners[schedulerDomain.JobIncomingEmail] = emailinapp.NewPoller(emailinapp.PollDeps{
 		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
@@ -545,12 +548,16 @@ func main() {
 	}
 
 	lineVATCodes := taxapp.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil))
+	// Customers a web shop delivers that are here already, from another
+	// source, are linked to them instead of created again.
+	customerParties := partiesapp.Finder{Kind: parties.Customer, Store: repositories.NewPartyRepo(db)}
 	ordersImportUC := channelsapp.NewImportWooOrdersUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		salesOrderRepo, orderOrigins, salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, customerRepo,
 		allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db), lineVATCodes,
-	)
-	customersImportUC := channelsapp.NewImportWooCustomersUseCase(db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret, customerRepo, repositories.NewOutboxRepository(db))
+	).WithParties(customerParties)
+	customersImportUC := channelsapp.NewImportWooCustomersUseCase(db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret, customerRepo, repositories.NewOutboxRepository(db)).
+		WithParties(customerParties)
 	runManualWooImportUC := channelsapp.NewRunManualWooImportUseCase(importUC, customersImportUC, ordersImportUC)
 
 	notifyShipmentDeliveryUC := whatsappapp.NewNotifyShipmentDeliveryUseCase(

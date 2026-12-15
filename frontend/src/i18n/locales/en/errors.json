@@ -1076,5 +1076,9 @@
   "BANK_BATCH_NOT_REVOLUT": "This batch is paid with a SEPA file, not through Revolut.",
   "BANK_MERGE_SAME": "A transaction cannot be merged with itself.",
   "BANK_MERGE_MISMATCH": "Only two transactions on the same account, with the same amount and at most two days apart, can be merged.",
-  "BANK_MERGE_BOTH_MATCHED": "Both transactions are matched. Undo the matches of one of them first."
+  "BANK_MERGE_BOTH_MATCHED": "Both transactions are matched. Undo the matches of one of them first.",
+  "PARTY_UNKNOWN_KIND": "Kind is customer or supplier.",
+  "PARTY_MERGE_SAME": "A customer or supplier cannot be merged with itself.",
+  "PARTY_MERGE_LOCKED": "The one to merge away has bookings in a closed year, a filed VAT period or before the books start. Keep that one and merge the other into it.",
+  "PARTY_MERGE_MANUAL_BOOKINGS": "The one to merge away is named on journal entries typed in by hand. Keep that one and merge the other into it."
 }
