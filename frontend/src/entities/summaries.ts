@@ -14,6 +14,9 @@ import { getPromotion } from '../promotions/api'
 import { getCollection } from '../collections/api'
 import { getRecurring } from '../invoices/recurring/api'
 import type { RecurringUnit } from '../invoices/recurring/types'
+import { getAsset } from '../fixedassets/api'
+import { getTenantSettings } from '../settings/api'
+import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -26,6 +29,7 @@ export type FactLabel =
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
+  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -62,6 +66,11 @@ const money = (label: FactLabel, minor: number | null | undefined, currency: str
   minor == null || !currency ? [] : [{ label, kind: 'money', minor, currency }]
 const date = (label: FactLabel, value: string | null | undefined): Fact[] => (value ? [{ label, kind: 'date', value }] : [])
 const joined = (...parts: (string | null | undefined)[]) => parts.map(p => p?.trim()).filter(Boolean).join(' ')
+
+// The shop's currency, which the books are kept in: amounts with no
+// currency of their own (an asset, an entry) are in it.
+const shopCurrency = (token: string): Promise<string> =>
+  cached('shop:currency', () => getTenantSettings(token).then(s => s.default_currency || FALLBACK_CURRENCY, () => FALLBACK_CURRENCY))
 
 const loaders: Record<EntityType, Loader> = {
   async customer(token, id) {
@@ -191,6 +200,14 @@ const loaders: Record<EntityType, Loader> = {
       title: r.reference, status: r.ended ? 'ended' : r.active ? 'active' : 'paused',
       facts: [...text('customer', r.customer_name), { label: 'every', kind: 'every', count: r.every, unit: r.unit },
         ...(r.ended ? [] : date('next', r.next_date)), ...date('ends', r.end_date)],
+    }
+  },
+  async 'fixed-asset'(token, id) {
+    const [a, currency] = await Promise.all([getAsset(token, id), shopCurrency(token)])
+    return {
+      title: a.name, status: a.disposed_on ? 'disposed' : 'active',
+      facts: [...date('purchased', a.purchase_date), ...money('cost', a.cost_minor, currency), ...money('bookValue', a.book_value_minor, currency),
+        ...date('disposedOn', a.disposed_on)],
     }
   },
   async company(token) {

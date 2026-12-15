@@ -14,7 +14,8 @@
     "sku": "SKU",
     "promotion": "Actie",
     "collection": "Collectie",
-    "recurring-invoice": "Terugkerende factuur"
+    "recurring-invoice": "Terugkerende factuur",
+    "fixed-asset": "Vast activum"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -55,7 +56,11 @@
     "products": "Producten",
     "conditions": "Voorwaarden",
     "every": "Herhaalt",
-    "next": "Volgende"
+    "next": "Volgende",
+    "purchased": "Gekocht",
+    "cost": "Aanschafwaarde",
+    "bookValue": "Boekwaarde",
+    "disposedOn": "Afgestoten"
   },
   "status": {
     "draft": "Concept",
@@ -87,7 +92,8 @@
     "ended": "Afgelopen",
     "visible": "Zichtbaar",
     "hidden": "Verborgen",
-    "paused": "Gepauzeerd"
+    "paused": "Gepauzeerd",
+    "disposed": "Afgestoten"
   },
   "terms": {
     "person": "Persoon",

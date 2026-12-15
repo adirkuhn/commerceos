@@ -32,3 +32,10 @@ describe('recurring invoice', () => {
     expect(ENTITY_MODULE['recurring-invoice']).toBe('invoices')
   })
 })
+
+describe('fixed asset', () => {
+  it('opens on the asset’s own page, while financial is on', () => {
+    expect(entityPath('fixed-asset', 'a 1')).toBe('/assets/a%201')
+    expect(ENTITY_MODULE['fixed-asset']).toBe('financial')
+  })
+})

@@ -6,7 +6,7 @@ import { apiErrorText } from '../api/apiErrorText'
 
 // The shop's currency when it never picked one, as the backend has it
 // (domain/settings FallbackCurrency).
-const FALLBACK_CURRENCY = 'USD'
+export const FALLBACK_CURRENCY = 'USD'
 
 export interface Books {
   /** null while loading. */

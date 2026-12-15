@@ -14,7 +14,8 @@
     "sku": "SKU",
     "promotion": "Promoção",
     "collection": "Coleção",
-    "recurring-invoice": "Fatura recorrente"
+    "recurring-invoice": "Fatura recorrente",
+    "fixed-asset": "Ativo imobilizado"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -55,7 +56,11 @@
     "products": "Produtos",
     "conditions": "Condições",
     "every": "Repete",
-    "next": "Próxima"
+    "next": "Próxima",
+    "purchased": "Comprado em",
+    "cost": "Custo",
+    "bookValue": "Valor contábil",
+    "disposedOn": "Baixado em"
   },
   "status": {
     "draft": "Rascunho",
@@ -87,7 +92,8 @@
     "ended": "Encerrada",
     "visible": "Visível",
     "hidden": "Oculta",
-    "paused": "Pausada"
+    "paused": "Pausada",
+    "disposed": "Baixado"
   },
   "terms": {
     "person": "Pessoa",

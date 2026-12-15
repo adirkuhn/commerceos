@@ -19,6 +19,7 @@ import type {
 } from '../../journal/reports/types'
 import { INVOICE_DOC } from '../../journal/reports/types'
 import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { EntityLink } from '../../entities/EntityLink'
 import { entityPath, type EntityType } from '../../entities/entityTypes'
 
 // The financial reports under Reports: each reads the books (Financial ▸
@@ -442,7 +443,7 @@ function AssetRegisterReport({ token, currency }: { token: string; currency: str
               <tr key={r.asset_id} className="border-b border-line/40" data-testid={`register-${r.asset_id}`}>
                 <td className="px-3 py-1.5 text-ink-3 tabular-nums">{formatDate(r.purchase_date)}</td>
                 <td className="px-3 py-1.5">
-                  <Link to={`/assets/${encodeURIComponent(r.asset_id)}`} className="text-ink hover:underline">{r.name}</Link>
+                  <EntityLink type="fixed-asset" id={r.asset_id} className="text-ink hover:underline">{r.name}</EntityLink>
                   {r.disposed_on && <span className="ml-2 text-2xs text-ink-4">{t('fin.assetRegister.disposedOn', { date: formatDate(r.disposed_on) })}</span>}
                 </td>
                 {registerAmounts(r).map((a, i) => <td key={i} className="px-3 py-1.5 text-right tabular-nums"><Amount minor={a} currency={currency} /></td>)}

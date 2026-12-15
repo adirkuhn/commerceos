@@ -3,11 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../promotions/api', () => ({ getPromotion: vi.fn() }))
 vi.mock('../../collections/api', () => ({ getCollection: vi.fn() }))
 vi.mock('../../invoices/recurring/api', () => ({ getRecurring: vi.fn() }))
+vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn() }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
 
 import * as promotions from '../../promotions/api'
 import * as collections from '../../collections/api'
 import * as recurring from '../../invoices/recurring/api'
+import * as assets from '../../fixedassets/api'
+import * as settings from '../../settings/api'
 import { forgetSummaries, loadSummary } from '../summaries'
+import { FALLBACK_CURRENCY } from '../../journal/useBooks'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -109,5 +114,37 @@ describe('recurring invoice summary', () => {
     const ended = await loadSummary('t', 'recurring-invoice', 'r-2')
     expect(ended.status).toBe('ended')
     expect(ended.facts.map(f => f.label)).not.toContain('next')
+  })
+})
+
+describe('fixed asset summary', () => {
+  const asset = { id: 'a-1', name: 'Delivery van', purchase_date: '2026-03-15', cost_minor: 1000000, book_value_minor: 775000, disposed_on: null }
+
+  it('names the asset with its purchase date, cost and book value in the shop’s currency', async () => {
+    vi.mocked(assets.getAsset).mockResolvedValue(asset as never)
+    vi.mocked(settings.getTenantSettings).mockResolvedValue({ default_currency: 'EUR' } as never)
+
+    const s = await loadSummary('t', 'fixed-asset', 'a-1')
+
+    expect(assets.getAsset).toHaveBeenCalledWith('t', 'a-1')
+    expect(s).toEqual({
+      title: 'Delivery van', status: 'active',
+      facts: [
+        { label: 'purchased', kind: 'date', value: '2026-03-15' },
+        { label: 'cost', kind: 'money', minor: 1000000, currency: 'EUR' },
+        { label: 'bookValue', kind: 'money', minor: 775000, currency: 'EUR' },
+      ],
+    })
+  })
+
+  it('says when it was disposed of, and still shows amounts when the currency cannot be read', async () => {
+    vi.mocked(assets.getAsset).mockResolvedValue({ ...asset, disposed_on: '2026-11-01' } as never)
+    vi.mocked(settings.getTenantSettings).mockRejectedValue(new Error('down'))
+
+    const s = await loadSummary('t', 'fixed-asset', 'a-1')
+
+    expect(s.status).toBe('disposed')
+    expect(s.facts).toContainEqual({ label: 'disposedOn', kind: 'date', value: '2026-11-01' })
+    expect(s.facts).toContainEqual({ label: 'cost', kind: 'money', minor: 1000000, currency: FALLBACK_CURRENCY })
   })
 })

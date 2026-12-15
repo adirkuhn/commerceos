@@ -14,7 +14,8 @@
     "sku": "SKU",
     "promotion": "Promotion",
     "collection": "Collection",
-    "recurring-invoice": "Recurring invoice"
+    "recurring-invoice": "Recurring invoice",
+    "fixed-asset": "Fixed asset"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -55,7 +56,11 @@
     "products": "Products",
     "conditions": "Conditions",
     "every": "Repeats",
-    "next": "Next"
+    "next": "Next",
+    "purchased": "Bought",
+    "cost": "Cost",
+    "bookValue": "Book value",
+    "disposedOn": "Disposed of"
   },
   "status": {
     "draft": "Draft",
@@ -87,7 +92,8 @@
     "ended": "Ended",
     "visible": "Visible",
     "hidden": "Hidden",
-    "paused": "Paused"
+    "paused": "Paused",
+    "disposed": "Disposed"
   },
   "terms": {
     "person": "Person",

@@ -3,10 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
+import { expectHoverCard } from '../../test/hoverCard'
 import { entry, ledger } from './fixtures'
 
 vi.mock('../../suppliers/api', () => ({ listSuppliers: vi.fn(() => Promise.resolve([])) }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn() }))
+vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn(async () => ({ id: 'a-1', name: 'Delivery van', purchase_date: '2026-03-15', cost_minor: 1000000, book_value_minor: 775000 })) }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../api', () => ({
   listEntries: vi.fn(), getEntry: vi.fn(), createEntry: vi.fn(), reverseEntry: vi.fn(),
   getOpening: vi.fn(), setOpening: vi.fn(), accountLines: vi.fn(), trialBalance: vi.fn(),
@@ -101,6 +105,11 @@ describe('EntryPage', () => {
     show(entry({ kind: 'auto', entry_date: '2026-04-01', document_date: '2026-03-20',
       source: { type: 'sales_invoice', id: 'i', version: 1, parent_id: null } }))
     expect(await screen.findByTestId('entry-document-date')).toHaveTextContent(/a date already closed/)
+  })
+
+  it('shows the card of the asset an entry comes from', async () => {
+    show(entry({ kind: 'auto', source: { type: 'asset_depreciation', id: 'dep-1', version: 1, parent_id: 'a-1' } }))
+    await expectHoverCard(await screen.findByRole('link', { name: 'Open the document' }), '/assets/a-1')
   })
 
   it('names the document an automatic entry comes from, with a way to it', async () => {

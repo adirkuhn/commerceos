@@ -12,9 +12,10 @@ import { accountLabel } from './AccountSelect'
 import { getEntry, getPeriodLock, reverseEntry } from './api'
 import { KindBadge } from './JournalList'
 import { today } from './lines'
-import { entrySourcePath } from './posting'
+import { entrySourceEntity, entrySourcePath } from './posting'
 import type { JournalEntry, JournalLine, JournalSource, PeriodLock } from './types'
 import { EntityLink } from '../entities/EntityLink'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
 
@@ -148,10 +149,12 @@ function PartyName({ line }: { line: JournalLine }) {
 function SourceLine({ source }: { source: JournalSource }) {
   const { t } = useTranslation('journal')
   const path = entrySourcePath(source)
+  const record = entrySourceEntity(source)
+  const link = path && <Link to={path} className="text-accent hover:underline">{t('entry.openSource')}</Link>
   return (
     <p className="text-xs text-ink-3">
       {t('entry.source', { doc: t(`posting.source.${source.type}`), version: source.version })}{' '}
-      {path && <Link to={path} className="text-accent hover:underline">{t('entry.openSource')}</Link>}
+      {record ? <EntityHoverCard type={record.type} id={record.id}>{link}</EntityHoverCard> : link}
     </p>
   )
 }
