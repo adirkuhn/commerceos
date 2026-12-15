@@ -20,7 +20,8 @@
     "bank-transaction": "Bank transaction",
     "warehouse": "Warehouse",
     "lot": "Lot",
-    "shipment": "Shipment"
+    "shipment": "Shipment",
+    "bank-account": "Bank account"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -75,7 +76,11 @@
     "onHand": "On hand",
     "carrier": "Carrier",
     "tracking": "Tracking",
-    "order": "Order"
+    "order": "Order",
+    "provider": "Provider",
+    "iban": "IBAN",
+    "currency": "Currency",
+    "toMatch": "To match"
   },
   "status": {
     "draft": "Draft",
@@ -129,7 +134,15 @@
     "opening": "Opening balance",
     "auto": "Automatic",
     "reversal": "Reversal",
-    "closing": "Year-end closing"
+    "closing": "Year-end closing",
+    "bank": "Bank account",
+    "cash": "Cash",
+    "card": "Card",
+    "payment_provider": "Payment provider",
+    "stripe": "Stripe",
+    "revolut": "Revolut",
+    "woo": "WooCommerce",
+    "other": "Other"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",

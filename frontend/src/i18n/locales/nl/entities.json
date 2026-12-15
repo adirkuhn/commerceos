@@ -20,7 +20,8 @@
     "bank-transaction": "Banktransactie",
     "warehouse": "Magazijn",
     "lot": "Partij",
-    "shipment": "Zending"
+    "shipment": "Zending",
+    "bank-account": "Bankrekening"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -75,7 +76,11 @@
     "onHand": "Op voorraad",
     "carrier": "Vervoerder",
     "tracking": "Track & trace",
-    "order": "Bestelling"
+    "order": "Bestelling",
+    "provider": "Provider",
+    "iban": "IBAN",
+    "currency": "Valuta",
+    "toMatch": "Te koppelen"
   },
   "status": {
     "draft": "Concept",
@@ -129,7 +134,15 @@
     "opening": "Beginbalans",
     "auto": "Automatisch",
     "reversal": "Tegenboeking",
-    "closing": "Jaarafsluiting"
+    "closing": "Jaarafsluiting",
+    "bank": "Bankrekening",
+    "cash": "Kas",
+    "card": "Kaart",
+    "payment_provider": "Betaalprovider",
+    "stripe": "Stripe",
+    "revolut": "Revolut",
+    "woo": "WooCommerce",
+    "other": "Anders"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",

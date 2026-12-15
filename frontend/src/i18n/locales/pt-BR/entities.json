@@ -20,7 +20,8 @@
     "bank-transaction": "Transação bancária",
     "warehouse": "Armazém",
     "lot": "Lote",
-    "shipment": "Envio"
+    "shipment": "Envio",
+    "bank-account": "Conta bancária"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -75,7 +76,11 @@
     "onHand": "Em estoque",
     "carrier": "Transportadora",
     "tracking": "Rastreio",
-    "order": "Pedido"
+    "order": "Pedido",
+    "provider": "Provedor",
+    "iban": "IBAN",
+    "currency": "Moeda",
+    "toMatch": "A conciliar"
   },
   "status": {
     "draft": "Rascunho",
@@ -129,7 +134,15 @@
     "opening": "Saldo inicial",
     "auto": "Automático",
     "reversal": "Estorno",
-    "closing": "Encerramento do ano"
+    "closing": "Encerramento do ano",
+    "bank": "Conta bancária",
+    "cash": "Caixa",
+    "card": "Cartão",
+    "payment_provider": "Provedor de pagamento",
+    "stripe": "Stripe",
+    "revolut": "Revolut",
+    "woo": "WooCommerce",
+    "other": "Outro"
   },
   "loading": "Carregando…",
   "failed": "Não foi possível carregar os detalhes.",

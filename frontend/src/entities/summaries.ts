@@ -18,7 +18,7 @@ import { getAsset } from '../fixedassets/api'
 import { getTenantSettings } from '../settings/api'
 import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
-import { getAccount, getTransaction } from '../bank/api'
+import { getAccount, getTransaction, listTransactions } from '../bank/api'
 import { rateText } from '../deliveries/statement'
 import i18next from 'i18next'
 import { getShipment } from '../shipping/api'
@@ -37,6 +37,7 @@ export type FactLabel =
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
   | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
   | 'product' | 'warehouse' | 'expires' | 'onHand' | 'carrier' | 'tracking' | 'order'
+  | 'provider' | 'iban' | 'currency' | 'toMatch'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -267,6 +268,21 @@ const loaders: Record<EntityType, Loader> = {
       title: s.barcode, status: s.cancelled_at ? 'cancelled' : undefined,
       facts: [...text('carrier', shipmentCarrierLabel(s.carrier)), ...text('tracking', tracking), ...text('order', order),
         ...date('date', s.created_at)],
+    }
+  },
+  async 'bank-account'(token, id) {
+    // No balance here (yet): the name, kind, IBAN and currency, and how
+    // many of its transactions are not fully matched -- a count of one
+    // row, a nicety the card goes without.
+    const [a, open] = await Promise.all([
+      getAccount(token, id),
+      listTransactions(token, { account_id: id, state: 'open', per_page: 1 }).then(p => String(p.meta.total), () => ''),
+    ])
+    const provider: Fact[] = a.provider ? [{ label: 'provider', kind: 'term', value: a.provider }] : []
+    return {
+      title: a.name, status: a.active ? 'active' : 'inactive',
+      facts: [{ label: 'kind', kind: 'term', value: a.kind }, ...provider, ...text('iban', a.iban), ...text('currency', a.currency),
+        ...text('toMatch', open)],
     }
   },
   async company(token) {
