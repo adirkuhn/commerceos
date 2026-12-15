@@ -101,3 +101,9 @@ func nonEmpty(s string) *string {
 	}
 	return &s
 }
+
+// toProductCollection is the short line for a collection a product is in.
+func toProductCollection(c collections.Collection) gencollections.ProductCollection {
+	id, _ := uuid.Parse(c.ID) // ids come from the database, always UUIDs
+	return gencollections.ProductCollection{Id: id, Name: c.Name, Type: gencollections.CollectionType(c.Type), Published: c.Published}
+}

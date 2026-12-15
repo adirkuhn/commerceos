@@ -15,6 +15,7 @@ import (
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
 	appcollections "github.com/adirkuhn/commerceos/application/collections"
 	"github.com/adirkuhn/commerceos/domain/collections"
+	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -37,6 +38,9 @@ type UseCases struct {
 	}
 	SetProducts interface {
 		Execute(ctx context.Context, id string, productIDs []string) error
+	}
+	ProductCollections interface {
+		Execute(ctx context.Context, productID string) ([]collections.Collection, error)
 	}
 }
 
@@ -61,6 +65,7 @@ func NewUseCases(db *gorm.DB) UseCases {
 		List: appcollections.NewListCollectionsUseCase(deps), Get: appcollections.NewGetCollectionUseCase(deps),
 		Create: appcollections.NewCreateCollectionUseCase(deps), Update: appcollections.NewUpdateCollectionUseCase(deps),
 		Delete: appcollections.NewDeleteCollectionUseCase(deps), SetProducts: appcollections.NewSetCollectionProductsUseCase(deps),
+		ProductCollections: appcollections.NewListProductCollectionsUseCase(db, repositories.NewProductRepo(db), deps.Repo),
 	}
 }
 
@@ -68,7 +73,7 @@ func fail(c *gin.Context, err error) bool {
 	switch {
 	case err == nil:
 		return false
-	case errors.Is(err, collections.ErrCollectionNotFound):
+	case errors.Is(err, collections.ErrCollectionNotFound), errors.Is(err, pms.ErrProductNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, collections.ErrSlugTaken), errors.Is(err, collections.ErrNotManual):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
@@ -163,4 +168,16 @@ func (h *Handler) SetCollectionProducts(c *gin.Context, id uuid.UUID) {
 		return
 	}
 	h.GetCollection(c, id)
+}
+
+func (h *Handler) ListProductCollections(c *gin.Context, id uuid.UUID) {
+	list, err := h.uc.ProductCollections.Execute(c.Request.Context(), id.String())
+	if fail(c, err) {
+		return
+	}
+	data := make([]gencollections.ProductCollection, len(list))
+	for i, col := range list {
+		data[i] = toProductCollection(col)
+	}
+	middleware.OK(c, data)
 }
