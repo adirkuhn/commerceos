@@ -12,7 +12,8 @@
     "payout": "Courier payment",
     "incoming": "Incoming document",
     "sku": "SKU",
-    "promotion": "Promotion"
+    "promotion": "Promotion",
+    "collection": "Collection"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -48,7 +49,10 @@
     "paidOn": "Paid on",
     "starts": "Starts",
     "ends": "Ends",
-    "skus": "SKUs"
+    "skus": "SKUs",
+    "slug": "Web address",
+    "products": "Products",
+    "conditions": "Conditions"
   },
   "status": {
     "draft": "Draft",
@@ -77,7 +81,9 @@
     "voided": "Voided",
     "partly_paid": "Partly paid",
     "overpaid": "Overpaid",
-    "ended": "Ended"
+    "ended": "Ended",
+    "visible": "Visible",
+    "hidden": "Hidden"
   },
   "terms": {
     "person": "Person",
@@ -88,7 +94,9 @@
     "general": "General document",
     "percentage": "Percentage off",
     "fixed_amount": "Amount off",
-    "fixed_price": "Fixed price"
+    "fixed_price": "Fixed price",
+    "manual": "Manual",
+    "smart": "Automatic"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",

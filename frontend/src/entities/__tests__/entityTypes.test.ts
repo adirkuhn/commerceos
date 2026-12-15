@@ -18,3 +18,10 @@ describe('promotion', () => {
     expect(ENTITY_MODULE.promotion).toBe('marketing')
   })
 })
+
+describe('collection', () => {
+  it('opens on the collection’s own page, while the catalog is on', () => {
+    expect(entityPath('collection', 'c 1')).toBe('/collections/c%201')
+    expect(ENTITY_MODULE.collection).toBe('catalog')
+  })
+})

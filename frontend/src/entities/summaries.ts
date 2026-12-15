@@ -11,6 +11,7 @@ import { getSKUStockLevel } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
 import { getPromotion } from '../promotions/api'
+import { getCollection } from '../collections/api'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -22,7 +23,7 @@ export type FactLabel =
   | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
-  | 'starts' | 'ends' | 'skus'
+  | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -168,6 +169,16 @@ const loaders: Record<EntityType, Loader> = {
       title: p.name, status: p.status,
       facts: [{ label: 'kind', kind: 'term', value: p.type }, ...date('starts', p.starts_at), ...date('ends', p.ends_at),
         ...text('skus', skus ? String(skus) : '')],
+    }
+  },
+  async collection(token, id) {
+    const c = await getCollection(token, id)
+    // A smart collection picks its products by conditions; a manual one
+    // holds the ones picked.
+    const count = c.type === 'smart' ? text('conditions', String(c.rules?.length ?? 0)) : text('products', String(c.product_ids?.length ?? 0))
+    return {
+      title: c.name, status: c.published ? 'visible' : 'hidden',
+      facts: [{ label: 'kind', kind: 'term', value: c.type }, ...text('slug', c.slug), ...count],
     }
   },
   async company(token) {

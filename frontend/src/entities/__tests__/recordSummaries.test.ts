@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../promotions/api', () => ({ getPromotion: vi.fn() }))
+vi.mock('../../collections/api', () => ({ getCollection: vi.fn() }))
 
 import * as promotions from '../../promotions/api'
+import * as collections from '../../collections/api'
 import { forgetSummaries, loadSummary } from '../summaries'
 
 beforeEach(() => {
@@ -39,5 +41,37 @@ describe('promotion summary', () => {
     const s = await loadSummary('t', 'promotion', 'pr-1')
 
     expect(s.facts.map(f => f.label)).toEqual(['kind', 'starts'])
+  })
+})
+
+describe('collection summary', () => {
+  it('names a hand-picked collection with whether stores show it and how many products it holds', async () => {
+    vi.mocked(collections.getCollection).mockResolvedValue({
+      id: 'c-1', name: 'Snacks', slug: 'snacks', type: 'manual', published: true, rules: [], product_ids: ['p-1', 'p-2', 'p-3'],
+    } as never)
+
+    const s = await loadSummary('t', 'collection', 'c-1')
+
+    expect(collections.getCollection).toHaveBeenCalledWith('t', 'c-1')
+    expect(s).toEqual({
+      title: 'Snacks', status: 'visible',
+      facts: [
+        { label: 'kind', kind: 'term', value: 'manual' },
+        { label: 'slug', kind: 'text', value: 'snacks' },
+        { label: 'products', kind: 'text', value: '3' },
+      ],
+    })
+  })
+
+  it('counts the conditions of a smart collection', async () => {
+    vi.mocked(collections.getCollection).mockResolvedValue({
+      id: 'c-1', name: 'Sale', slug: 'sale', type: 'smart', published: false, rules: [{ field: 'on_sale' }, { field: 'tag', value: 'x' }],
+    } as never)
+
+    const s = await loadSummary('t', 'collection', 'c-1')
+
+    expect(s.status).toBe('hidden')
+    expect(s.facts).toContainEqual({ label: 'conditions', kind: 'text', value: '2' })
+    expect(s.facts.map(f => f.label)).not.toContain('products')
   })
 })
