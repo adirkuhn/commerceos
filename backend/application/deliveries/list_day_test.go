@@ -75,7 +75,7 @@ func strp(s string) *string { return &s }
 func TestListDay_StopsInDrivingOrderWithColdChainMarked(t *testing.T) {
 	orders := &fakeOrderLister{orders: []omsDomain.SalesOrder{booked("so-2", "1002", "14:00"), booked("so-1", "1001", "09:00")}}
 	lines := fakeLineItems{
-		"so-1": {{Name: "Pão de queijo 1kg", SKUCode: "PDQ", Quantity: 2, ProductID: strp("p-frozen")}, {Name: "Guaraná", Quantity: 6, ProductID: strp("p-dry")}},
+		"so-1": {{Name: "Pão de queijo 1kg", SKUID: strp("sku-pdq"), SKUCode: "PDQ", Quantity: 2, ProductID: strp("p-frozen")}, {Name: "Guaraná", Quantity: 6, ProductID: strp("p-dry")}},
 		"so-2": {{Name: "Coxinha", Quantity: 1, ProductID: strp("p-frozen-sub")}, {Name: "Free line", Quantity: 1}},
 	}
 	settings := deliveriesDomain.NewSettings("tenant-1", nil, []string{"cat-frozen"})
@@ -95,7 +95,7 @@ func TestListDay_StopsInDrivingOrderWithColdChainMarked(t *testing.T) {
 	require.Len(t, day.Stops, 2)
 	assert.Equal(t, "1001", day.Stops[0].Order.Number, "09:00 drives first")
 	assert.Equal(t, []deliveriesDomain.StopLine{
-		{Name: "Pão de queijo 1kg", SKUCode: "PDQ", Quantity: 2, ColdChain: true},
+		{Name: "Pão de queijo 1kg", SKUID: strp("sku-pdq"), SKUCode: "PDQ", Quantity: 2, ColdChain: true},
 		{Name: "Guaraná", Quantity: 6},
 	}, day.Stops[0].Lines)
 	assert.True(t, day.Stops[1].Lines[0].ColdChain, "a subcategory of a cold-chain category is cold chain")

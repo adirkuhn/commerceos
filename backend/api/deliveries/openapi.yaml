@@ -513,6 +513,7 @@ components:
       required: [name, sku_code, quantity, cold_chain]
       properties:
         name: { type: string }
+        sku_id: { type: string, nullable: true, description: The line's SKU; null for a line not linked to one. }
         sku_code: { type: string }
         quantity: { type: integer, format: int64 }
         cold_chain: { type: boolean }

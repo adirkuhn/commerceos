@@ -119,7 +119,7 @@ func (uc *ListDayUseCase) coldChain(ctx context.Context) (deliveriesDomain.ColdC
 func stopLines(items []omsDomain.SalesOrderLineItem, categoryOf map[string]string, coldChain deliveriesDomain.ColdChain) []deliveriesDomain.StopLine {
 	out := make([]deliveriesDomain.StopLine, 0, len(items))
 	for _, li := range items {
-		line := deliveriesDomain.StopLine{Name: li.Name, SKUCode: li.SKUCode, Quantity: li.Quantity}
+		line := deliveriesDomain.StopLine{Name: li.Name, SKUID: li.SKUID, SKUCode: li.SKUCode, Quantity: li.Quantity}
 		if li.ProductID != nil {
 			line.ColdChain = coldChain.Includes(categoryOf[*li.ProductID])
 		}
