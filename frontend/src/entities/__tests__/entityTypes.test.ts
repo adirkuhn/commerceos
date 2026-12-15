@@ -11,3 +11,45 @@ describe('entityPath', () => {
     expect(ENTITY_MODULE.sku).toBe('catalog')
   })
 })
+
+describe('promotion', () => {
+  it('opens on the promotion’s own page, while marketing is on', () => {
+    expect(entityPath('promotion', 'p 1')).toBe('/promotions/p%201')
+    expect(ENTITY_MODULE.promotion).toBe('marketing')
+  })
+})
+
+describe('collection', () => {
+  it('opens on the collection’s own page, while the catalog is on', () => {
+    expect(entityPath('collection', 'c 1')).toBe('/collections/c%201')
+    expect(ENTITY_MODULE.collection).toBe('catalog')
+  })
+})
+
+describe('recurring invoice', () => {
+  it('opens on its own page under the invoices, while invoices are on', () => {
+    expect(entityPath('recurring-invoice', 'r 1')).toBe('/invoices/recurring/r%201')
+    expect(ENTITY_MODULE['recurring-invoice']).toBe('invoices')
+  })
+})
+
+describe('fixed asset', () => {
+  it('opens on the asset’s own page, while financial is on', () => {
+    expect(entityPath('fixed-asset', 'a 1')).toBe('/assets/a%201')
+    expect(ENTITY_MODULE['fixed-asset']).toBe('financial')
+  })
+})
+
+describe('journal entry', () => {
+  it('opens on the entry’s own page in the books, while financial is on', () => {
+    expect(entityPath('journal-entry', 'e 1')).toBe('/bookkeeping/entries/e%201')
+    expect(ENTITY_MODULE['journal-entry']).toBe('financial')
+  })
+})
+
+describe('bank transaction', () => {
+  it('opens through its short link, which goes on to its account, while financial is on', () => {
+    expect(entityPath('bank-transaction', 't 1')).toBe('/bank/transactions/t%201')
+    expect(ENTITY_MODULE['bank-transaction']).toBe('financial')
+  })
+})

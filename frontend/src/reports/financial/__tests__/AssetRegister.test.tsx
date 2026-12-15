@@ -3,10 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { AssetRegister } from '../../../journal/reports/types'
 
 vi.mock('../../../journal/reports/api', () => ({ getAssetRegister: vi.fn(), exportAssetRegister: vi.fn() }))
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: 'customer_owner' } }) }))
+vi.mock('../../../fixedassets/api', () => ({ getAsset: vi.fn(async () => ({ id: 'a-1', name: 'Delivery van', purchase_date: '2026-03-15', cost_minor: 1000000, book_value_minor: 775000 })) }))
+vi.mock('../../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../../../journal/useBooks', () => ({ useBooks: () => ({ accounts: [{ id: 'a' }], currency: 'EUR', error: '' }) }))
 import * as api from '../../../journal/reports/api'
 import { AssetRegisterPage } from '../FinancialReports'
@@ -29,5 +33,13 @@ describe('AssetRegisterPage', () => {
     expect(within(screen.getByTestId('register-total')).getByText('€7,750.00')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /CSV/ }))
     await waitFor(() => expect(api.exportAssetRegister).toHaveBeenCalledWith('t', expect.objectContaining({ from: expect.any(String) }), 'csv', 'nl'))
+  })
+
+  it('shows an asset’s card', async () => {
+    vi.mocked(api.getAssetRegister).mockResolvedValue(reg)
+    renderAt(<AssetRegisterPage />, '/reports/asset-register')
+
+    const row = await screen.findByTestId('register-a1')
+    await expectHoverCard(within(row).getByRole('link', { name: 'Delivery van' }), '/assets/a1')
   })
 })

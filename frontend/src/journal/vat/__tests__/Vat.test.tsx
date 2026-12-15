@@ -3,9 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { IcpListing, Oss, VatBoxes, VatReturn, VatReturnSummary } from '../types'
 import { VAT_BOXES } from '../types'
 
+vi.mock('../../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
+vi.mock('../../api', () => ({ getEntry: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../../invoices/api', () => ({ getInvoice: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../api', () => ({
   listVatReturns: vi.fn(), getVatReturn: vi.fn(), fileVatReturn: vi.fn(), fileVatCorrection: vi.fn(), listBoxLines: vi.fn(),
   fileVatReturnsElsewhere: vi.fn(),
@@ -154,7 +159,8 @@ describe('VatView', () => {
     expect(screen.getByText('Total to pay / to reclaim')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Sales taxed at the standard rate/ }))
     expect(api.listBoxLines).toHaveBeenCalledWith('t', ID, '1a', false)
-    await userEvent.click(await screen.findByRole('button', { name: '2026-0001' }))
+    await expectHoverCard(await screen.findByRole('button', { name: '2026-0001' }), '/invoices/inv-1')
+    await userEvent.click(screen.getByRole('button', { name: '2026-0001' }))
     expect(navigate).toHaveBeenCalledWith('/invoices/inv-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Mark as filed' }))
@@ -190,6 +196,16 @@ describe('VatView', () => {
     const icpSection = await screen.findByRole('region', { name: 'EU sales listing (ICP)' })
     expect(await within(icpSection).findByText('Not checked with VIES')).toBeInTheDocument()
     lookups.vies = false
+  })
+
+  it('shows the card of a booking without a VAT number, and of a box line booked by hand', async () => {
+    vi.mocked(api.listBoxLines).mockResolvedValue([{ entry_id: 'e5', entry_date: '2026-02-01', description: 'Correction', source_type: '',
+      source_id: '', account_code: '8000', account_name: 'Sales', vat_code_name: '21% VAT', side: 'base', amount_minor: -100 }])
+    show(ID)
+    const icpSection = await screen.findByRole('region', { name: 'EU sales listing (ICP)' })
+    await expectHoverCard(within(icpSection).getByRole('button', { name: '2026-0002' }), '/bookkeeping/entries/e2')
+    await userEvent.click(screen.getByRole('button', { name: /Sales taxed at the standard rate/ }))
+    await expectHoverCard(await screen.findByRole('button', { name: 'Correction' }), '/bookkeeping/entries/e5')
   })
 
   it('lists the EU sales and flags sales without a VAT number', async () => {

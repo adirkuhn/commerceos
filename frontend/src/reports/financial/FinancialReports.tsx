@@ -19,6 +19,7 @@ import type {
 } from '../../journal/reports/types'
 import { INVOICE_DOC } from '../../journal/reports/types'
 import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { EntityLink } from '../../entities/EntityLink'
 import { entityPath, type EntityType } from '../../entities/entityTypes'
 
 // The financial reports under Reports: each reads the books (Financial ▸
@@ -216,14 +217,8 @@ function RevenueCostsReport({ token, currency }: { token: string; currency: stri
 // A party's own record, by the side it is on.
 const PARTY_ENTITY: Record<PartySide, EntityType> = { customers: 'customer', suppliers: 'supplier' }
 
-const docPath = (type: string, id: string): string | null => {
-  switch (type) {
-    case INVOICE_DOC: return entityPath('invoice', id)
-    case 'incoming_document': return `/incoming/${encodeURIComponent(id)}`
-    case 'journal_entry': return `/bookkeeping/entries/${encodeURIComponent(id)}`
-  }
-  return null
-}
+// The record each kind of document a party total lists is.
+const DOC_ENTITY: Record<string, EntityType> = { [INVOICE_DOC]: 'invoice', incoming_document: 'incoming', journal_entry: 'journal-entry' }
 
 // PartyTotalsPage: revenue per customer or costs per supplier, largest
 // first, each with the documents it came from.
@@ -290,13 +285,13 @@ function PartyTotalsReport({ token, currency }: { token: string; currency: strin
                     <td className="px-3 py-2 text-right tabular-nums font-medium"><Money minor={p.amount} currency={currency} /></td>
                   </tr>
                   {expanded && p.documents.map(d => {
-                    const to = docPath(d.type, d.id)
+                    const docType = DOC_ENTITY[d.type]
                     return (
                       <tr key={`${d.type}-${d.id}`} className="border-b border-line/30 bg-sunken/40">
                         <td className="pl-9 pr-3 py-1.5">
-                          {to ? (
-                            <EntityHoverCard type="invoice" id={d.type === INVOICE_DOC ? d.id : null}>
-                              <button type="button" onClick={() => navigate(to)} className="text-accent hover:underline">{t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}</button>
+                          {docType ? (
+                            <EntityHoverCard type={docType} id={d.id}>
+                              <button type="button" onClick={() => navigate(entityPath(docType, d.id))} className="text-accent hover:underline">{t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}</button>
                             </EntityHoverCard>
                           ) : t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}
                           <span className="ml-2 text-2xs text-ink-4">{formatDate(d.date)}</span>
@@ -442,7 +437,7 @@ function AssetRegisterReport({ token, currency }: { token: string; currency: str
               <tr key={r.asset_id} className="border-b border-line/40" data-testid={`register-${r.asset_id}`}>
                 <td className="px-3 py-1.5 text-ink-3 tabular-nums">{formatDate(r.purchase_date)}</td>
                 <td className="px-3 py-1.5">
-                  <Link to={`/assets/${encodeURIComponent(r.asset_id)}`} className="text-ink hover:underline">{r.name}</Link>
+                  <EntityLink type="fixed-asset" id={r.asset_id} className="text-ink hover:underline">{r.name}</EntityLink>
                   {r.disposed_on && <span className="ml-2 text-2xs text-ink-4">{t('fin.assetRegister.disposedOn', { date: formatDate(r.disposed_on) })}</span>}
                 </td>
                 {registerAmounts(r).map((a, i) => <td key={i} className="px-3 py-1.5 text-right tabular-nums"><Amount minor={a} currency={currency} /></td>)}

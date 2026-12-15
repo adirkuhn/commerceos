@@ -9,8 +9,12 @@ vi.mock('../../auth/AuthContext', () => ({
 }))
 const api = vi.hoisted(() => ({ globalSearch: vi.fn() }))
 vi.mock('../../search/api', () => api)
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
+vi.mock('../../journal/api', () => ({ getEntry: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(() => new Promise(() => {})) }))
 
 import Search from '../Search'
+import { expectHoverCard } from '../../test/hoverCard'
 
 const RESULT = {
   products: [{ id: 'p1', name: 'Crème brûlée', slug: 'creme' }],
@@ -37,6 +41,16 @@ describe('Search page', () => {
     expect(screen.getByRole('region', { name: 'Suppliers' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'All 2' })).toHaveAttribute('aria-pressed', 'true')
     expect(api.globalSearch).toHaveBeenCalledWith('t', 'creme', 50)
+  })
+
+  it('shows the card of a journal entry found', async () => {
+    api.globalSearch.mockResolvedValue({ ...RESULT, journal_entries: [{ id: 'je-1', date: '2026-03-03', description: 'Crème correction', kind: 'manual' }] })
+    renderAt('/search?q=creme')
+
+    const entries = await screen.findByRole('region', { name: /entries/i })
+    // The words searched for are marked inside the name.
+    const name = within(within(entries).getByRole('link', { name: /Crème correction/ })).getByText('Crème')
+    await expectHoverCard(name, '/bookkeeping/entries/je-1')
   })
 
   it('puts each kind under its own heading with how many were found', async () => {

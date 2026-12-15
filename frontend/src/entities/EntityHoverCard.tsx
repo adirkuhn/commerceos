@@ -156,6 +156,7 @@ function CardBody({ type, id, load, pic }: { type: EntityType; id: string; load:
       case 'date': return formatDate(f.value)
       case 'term': return t(`terms.${f.value}`, { defaultValue: f.value })
       case 'period': return `${formatDate(f.from)} – ${formatDate(f.to)}`
+      case 'every': return t('every', { count: f.count, unit: t(`units.${f.unit}`, { count: f.count }) })
       case 'text': return f.value
     }
   }

@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { secondary } from '../bank/ui'
-import { getPostingStatus, listPostingProblems, retryPostingProblem, sourcePath } from './posting'
+import { getPostingStatus, listPostingProblems, retryPostingProblem, sourceEntity, sourcePath } from './posting'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 import type { PostingProblem, PostingStatus } from './types'
 
 const KNOWN_CODES = ['POSTING_EXCHANGE_RATE_MISSING', 'POSTING_ACCOUNT_WITHOUT_LEDGER', 'POSTING_ROLE_ACCOUNT_MISSING', 'JOURNAL_LINE_UNKNOWN_ACCOUNT']
@@ -61,13 +62,15 @@ export function PostingPanel({ token, canPost, version }: { token: string; canPo
           <ul>
             {problems.map(p => {
               const path = sourcePath(p.source_type, p.source_id, p.parent_id)
+              const record = sourceEntity(p.source_type, p.source_id, p.parent_id)
               const name = p.label || t(`posting.source.${p.source_type}`)
+              const link = path ? <Link to={path} className="text-accent hover:underline">{name}</Link> : name
               return (
                 <li key={p.id} className="flex flex-wrap items-center gap-3 px-3 py-2 border-b border-line/60 last:border-b-0 text-xs">
                   <div className="min-w-0 flex-1">
                     <p className="text-ink">
                       <span className="text-ink-4">{t(`posting.source.${p.source_type}`)}</span>{' '}
-                      {path ? <Link to={path} className="text-accent hover:underline">{name}</Link> : name}
+                      {record ? <EntityHoverCard type={record.type} id={record.id}>{link}</EntityHoverCard> : link}
                     </p>
                     <p className="text-ink-3">{KNOWN_CODES.includes(p.code) ? t(`posting.code.${p.code}` as 'posting.code.POSTING_EXCHANGE_RATE_MISSING') : p.code}</p>
                   </div>

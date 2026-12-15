@@ -9,6 +9,7 @@ import { AssetForm, type AssetDraft } from '../fixedassets/AssetForm'
 import { AssetList } from '../fixedassets/AssetList'
 import { AssetPage } from '../fixedassets/AssetPage'
 import { getAssetAccounts, type AssetAccounts } from '../fixedassets/api'
+import { entityPath } from '../entities/entityTypes'
 
 // draftFrom reads a new asset's start from the URL: "Make asset" on a
 // booked purchase line passes the line (document, position), its
@@ -78,13 +79,13 @@ export default function Assets() {
       {sub === 'new' ? (
         canEdit && setup?.complete ? (
           <AssetForm token={shared.token} accounts={shared.accounts} draft={draftFrom(location.search)}
-            onSaved={a => navigate(`/assets/${encodeURIComponent(a.id)}`)} onCancel={back} />
+            onSaved={a => navigate(entityPath('fixed-asset', a.id))} onCancel={back} />
         ) : null
       ) : (
         <>
           <p className="text-xs text-ink-3">{t('assets.intro')}</p>
           <AssetList token={shared.token} currency={shared.currency} canEdit={canEdit}
-            onOpen={id => navigate(`/assets/${encodeURIComponent(id)}`)} onNew={setup?.complete ? () => navigate('/assets/new') : undefined} />
+            onOpen={id => navigate(entityPath('fixed-asset', id))} onNew={setup?.complete ? () => navigate('/assets/new') : undefined} />
         </>
       )}
     </div>

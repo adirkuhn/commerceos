@@ -14,9 +14,11 @@ vi.mock('../api', () => ({
   listStockMovements: vi.fn(), listBatches: vi.fn().mockResolvedValue([]), listBatchMovements: vi.fn().mockResolvedValue([]),
   getSKUStockLevel: vi.fn(), listCloseToExpiryBatches: vi.fn().mockResolvedValue([]),
 }))
+vi.mock('../closeToExpiry/api', () => ({ listCloseToExpiry: vi.fn(), acknowledgeBatchExpiry: vi.fn(), unacknowledgeBatchExpiry: vi.fn() }))
 vi.mock('../hooks/useSKUStock', () => ({ useSKUStock: () => ({ level: null, batches: [], loading: false, error: null }) }))
 
 import * as inventoryApi from '../api'
+import * as closeToExpiryApi from '../closeToExpiry/api'
 
 const sku = { id: 'sku-1', variant_id: 'v-1', sku_code: 'FAR-500', price_minor_units: 450, currency_code: 'EUR', is_virtual: false } as SKU
 const movement: StockMovement = { id: 'm-1', tenant_id: 't-1', created_at: '2026-12-01T10:00:00Z', sku_id: 'sku-1', warehouse_id: 'w-1', type: 'receipt', quantity_delta: 3, occurred_at: '2026-12-01T10:00:00Z', reason: '' }
@@ -36,6 +38,20 @@ describe('inventory screens show SKU cards', () => {
 
     renderAt(<ExpiryDiscardPage {...props} />, '/inventory', '/inventory/expiry?tab=discarded')
     await expectHoverCard(screen.getByText('Caldo'), '/skus/sku-2')
+  })
+
+  it('expiring rows link the product to its SKU too', async () => {
+    const window = { window_days: 30, min_days_left: 16, from: '2026-12-01', to: '2026-12-31', open_count: 1, acknowledged_count: 0 }
+    vi.mocked(closeToExpiryApi.listCloseToExpiry).mockResolvedValue({ today: '2026-12-15', window, windows: [window], page: 1, per_page: 50, total: 1,
+      items: [{ batch_id: 'b-3', lot_number: 'L3', expiry_date: '2026-12-30', days_left: 15, quantity: 4, warehouse_id: 'w-1', warehouse_name: 'Main',
+        sku_id: 'sku-3', sku_code: 'PQ-1', product_id: 'p-3', product_name: 'Pão de queijo', image_url: '', price_minor_units: 650, currency_code: 'EUR' }] })
+    const props = { token: 't', onClose: vi.fn(), expiredReview: { batches: [], loading: false, error: null, extend: vi.fn(), dismiss: vi.fn(), refresh: vi.fn() },
+      discardsReport: { discards: [], total: 0, loading: false, error: null, refresh: vi.fn() },
+      discardHook: { discarding: false, error: null, discard: vi.fn() } } as unknown as Parameters<typeof ExpiryDiscardPage>[0]
+
+    renderAt(<ExpiryDiscardPage {...props} />, '/inventory', '/inventory/expiry?tab=expiring')
+    expect(await screen.findByRole('link', { name: 'Pão de queijo' })).toHaveAttribute('href', '/skus/sku-3')
+    await expectHoverCard(screen.getByText('Pão de queijo'), '/skus/sku-3')
   })
 
   it('movement history links each SKU code', async () => {

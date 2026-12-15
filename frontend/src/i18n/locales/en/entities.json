@@ -11,7 +11,13 @@
     "courier": "Courier",
     "payout": "Courier payment",
     "incoming": "Incoming document",
-    "sku": "SKU"
+    "sku": "SKU",
+    "promotion": "Promotion",
+    "collection": "Collection",
+    "recurring-invoice": "Recurring invoice",
+    "fixed-asset": "Fixed asset",
+    "journal-entry": "Journal entry",
+    "bank-transaction": "Bank transaction"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -44,7 +50,21 @@
     "period": "Period",
     "shipments": "Shipments",
     "invoice": "Invoice",
-    "paidOn": "Paid on"
+    "paidOn": "Paid on",
+    "starts": "Starts",
+    "ends": "Ends",
+    "skus": "SKUs",
+    "slug": "Web address",
+    "products": "Products",
+    "conditions": "Conditions",
+    "every": "Repeats",
+    "next": "Next",
+    "purchased": "Bought",
+    "cost": "Cost",
+    "bookValue": "Book value",
+    "disposedOn": "Disposed of",
+    "amount": "Amount",
+    "account": "Account"
   },
   "status": {
     "draft": "Draft",
@@ -72,7 +92,16 @@
     "to_pay": "To pay",
     "voided": "Voided",
     "partly_paid": "Partly paid",
-    "overpaid": "Overpaid"
+    "overpaid": "Overpaid",
+    "ended": "Ended",
+    "visible": "Visible",
+    "hidden": "Hidden",
+    "paused": "Paused",
+    "disposed": "Disposed",
+    "reversed": "Reversed",
+    "unmatched": "To match",
+    "partly": "Partly matched",
+    "matched": "Matched"
   },
   "terms": {
     "person": "Person",
@@ -80,10 +109,31 @@
     "purchase_invoice": "Purchase invoice",
     "receipt": "Receipt",
     "credit_note": "Credit note",
-    "general": "General document"
+    "general": "General document",
+    "percentage": "Percentage off",
+    "fixed_amount": "Amount off",
+    "fixed_price": "Fixed price",
+    "manual": "Manual",
+    "smart": "Automatic",
+    "opening": "Opening balance",
+    "auto": "Automatic",
+    "reversal": "Reversal",
+    "closing": "Year-end closing"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",
   "open": "Open {{type}}",
-  "preview": "Picture of the document"
+  "preview": "Picture of the document",
+  "every_one": "Every {{unit}}",
+  "every_other": "Every {{count}} {{unit}}",
+  "units": {
+    "week_one": "week",
+    "week_other": "weeks",
+    "month_one": "month",
+    "month_other": "months",
+    "quarter_one": "quarter",
+    "quarter_other": "quarters",
+    "year_one": "year",
+    "year_other": "years"
+  }
 }

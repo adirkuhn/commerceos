@@ -11,7 +11,13 @@
     "courier": "Koerier",
     "payout": "Koeriersbetaling",
     "incoming": "Inkomend document",
-    "sku": "SKU"
+    "sku": "SKU",
+    "promotion": "Actie",
+    "collection": "Collectie",
+    "recurring-invoice": "Terugkerende factuur",
+    "fixed-asset": "Vast activum",
+    "journal-entry": "Journaalpost",
+    "bank-transaction": "Banktransactie"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -44,7 +50,21 @@
     "period": "Periode",
     "shipments": "Zendingen",
     "invoice": "Factuur",
-    "paidOn": "Betaald op"
+    "paidOn": "Betaald op",
+    "starts": "Begint",
+    "ends": "Eindigt",
+    "skus": "SKU’s",
+    "slug": "Webadres",
+    "products": "Producten",
+    "conditions": "Voorwaarden",
+    "every": "Herhaalt",
+    "next": "Volgende",
+    "purchased": "Gekocht",
+    "cost": "Aanschafwaarde",
+    "bookValue": "Boekwaarde",
+    "disposedOn": "Afgestoten",
+    "amount": "Bedrag",
+    "account": "Rekening"
   },
   "status": {
     "draft": "Concept",
@@ -72,7 +92,16 @@
     "to_pay": "Te betalen",
     "voided": "Ongedaan gemaakt",
     "partly_paid": "Deels betaald",
-    "overpaid": "Te veel betaald"
+    "overpaid": "Te veel betaald",
+    "ended": "Afgelopen",
+    "visible": "Zichtbaar",
+    "hidden": "Verborgen",
+    "paused": "Gepauzeerd",
+    "disposed": "Afgestoten",
+    "reversed": "Tegengeboekt",
+    "unmatched": "Te koppelen",
+    "partly": "Deels gekoppeld",
+    "matched": "Gekoppeld"
   },
   "terms": {
     "person": "Persoon",
@@ -80,10 +109,31 @@
     "purchase_invoice": "Inkoopfactuur",
     "receipt": "Bon",
     "credit_note": "Creditnota",
-    "general": "Algemeen document"
+    "general": "Algemeen document",
+    "percentage": "Percentage korting",
+    "fixed_amount": "Bedrag korting",
+    "fixed_price": "Vaste prijs",
+    "manual": "Handmatig",
+    "smart": "Automatisch",
+    "opening": "Beginbalans",
+    "auto": "Automatisch",
+    "reversal": "Tegenboeking",
+    "closing": "Jaarafsluiting"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",
   "open": "{{type}} openen",
-  "preview": "Afbeelding van het document"
+  "preview": "Afbeelding van het document",
+  "every_one": "Elke {{unit}}",
+  "every_other": "Elke {{count}} {{unit}}",
+  "units": {
+    "week_one": "week",
+    "week_other": "weken",
+    "month_one": "maand",
+    "month_other": "maanden",
+    "quarter_one": "kwartaal",
+    "quarter_other": "kwartalen",
+    "year_one": "jaar",
+    "year_other": "jaar"
+  }
 }

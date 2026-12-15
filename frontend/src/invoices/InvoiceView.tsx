@@ -3,7 +3,7 @@ import { useShopCurrency } from '../fx/hooks/useShopCurrency'
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft, Download, FileCode, FileText, MoreHorizontal, Paperclip, Pencil, ReceiptText, Send, ShoppingBag, CheckCheck } from 'lucide-react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -158,9 +158,9 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           </h1>
           {overdueDays > 0 && <p className="text-xs text-danger mt-1">{t('view.overdueBy', { count: overdueDays })}</p>}
           {invoice.recurring_invoice_id && (
-            <Link to={`/invoices/recurring/${encodeURIComponent(invoice.recurring_invoice_id)}`} className="text-xs text-accent hover:underline">
+            <EntityLink type="recurring-invoice" id={invoice.recurring_invoice_id} className="text-xs text-accent hover:underline">
               {t('recurring.madeBy')}
-            </Link>
+            </EntityLink>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -16,6 +16,7 @@ import { today, yearOf } from '../journal/lines'
 import { useBooks } from '../journal/useBooks'
 import { ReportsView } from '../journal/reports/ReportsView'
 import { VatView } from '../journal/vat/VatView'
+import { entityPath } from '../entities/entityTypes'
 
 // Bookkeeping, with a side navigation in three groups:
 //   VAT: the returns at /bookkeeping (one period's at /bookkeeping/vat/<id>;
@@ -39,7 +40,7 @@ export default function Bookkeeping() {
   const isOwner = user?.role === 'customer_owner' || user?.role === 'super_admin'
   const sub = idFromPath(location.pathname, '/bookkeeping') ?? ''
   const page = pageOf(sub)
-  const openEntry = (id: string) => navigate(`/bookkeeping/entries/${encodeURIComponent(id)}`)
+  const openEntry = (id: string) => navigate(entityPath('journal-entry', id))
   const openAccount = (id: string, period?: { from: string; to: string }) =>
     navigate(`/bookkeeping/accounts/${encodeURIComponent(id)}${period ? `?${new URLSearchParams(period)}` : ''}`)
 

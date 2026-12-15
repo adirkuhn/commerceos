@@ -3,8 +3,13 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
+import { expectHoverCard } from '../../test/hoverCard'
 import { entry, ledger } from './fixtures'
 
+vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn(async () => ({ id: 'a-1', name: 'Delivery van', purchase_date: '2026-03-15', cost_minor: 1000000, book_value_minor: 775000 })) }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../bank/api', () => ({ getTransaction: vi.fn(() => new Promise(() => {})), getAccount: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../api', () => ({ listEntries: vi.fn(), getPeriodLock: vi.fn(async () => ({})) }))
 vi.mock('../posting', async importOriginal => ({
   ...await importOriginal<object>(),
@@ -35,6 +40,18 @@ describe('PostingPanel', () => {
     const { container } = renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
     await waitFor(() => expect(posting.listPostingProblems).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the card of the bank transaction a problem is about', async () => {
+    vi.mocked(posting.listPostingProblems).mockResolvedValue([problem()])
+    renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
+    await expectHoverCard(await screen.findByRole('link', { name: 'Jan Voorbeeld' }), '/bank/transactions/tx1')
+  })
+
+  it('shows the card of the asset a problem is about', async () => {
+    vi.mocked(posting.listPostingProblems).mockResolvedValue([problem({ source_type: 'fixed_asset', source_id: 'a-1', parent_id: null, label: 'Delivery van' })])
+    renderAt(<PostingPanel token="t" canPost />, '/bookkeeping')
+    await expectHoverCard(await screen.findByRole('link', { name: 'Delivery van' }), '/assets/a-1')
   })
 
   it('lists what could not be posted, with a way to each document, and tries again', async () => {
@@ -103,6 +120,13 @@ describe('JournalList catch-up', () => {
 })
 
 describe('BookedAs', () => {
+  it('shows the card of the entry a document is booked as', async () => {
+    vi.mocked(api.listEntries).mockResolvedValue({ data: [entry({ id: 'e-9', kind: 'auto' })], meta: { total: 1, page: 1, per_page: 20 } })
+    renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" />, '/invoices')
+    const booked = await screen.findByTestId('booked-as')
+    await expectHoverCard(within(booked).getByRole('link'), '/bookkeeping/entries/e-9')
+  })
+
   it('links the entry a document stands posted as', async () => {
     vi.mocked(api.listEntries).mockResolvedValue({ data: [
       entry({ id: 'old', kind: 'auto', reversed_by_entry_id: 'rev' }),

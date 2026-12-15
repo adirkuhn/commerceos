@@ -12,9 +12,10 @@ import { accountLabel } from './AccountSelect'
 import { getEntry, getPeriodLock, reverseEntry } from './api'
 import { KindBadge } from './JournalList'
 import { today } from './lines'
-import { entrySourcePath } from './posting'
+import { entrySourceEntity, entrySourcePath } from './posting'
 import type { JournalEntry, JournalLine, JournalSource, PeriodLock } from './types'
 import { EntityLink } from '../entities/EntityLink'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
 
@@ -83,12 +84,16 @@ export function EntryPage({ token, id, accounts, currency, canPost, onBack, onOp
           )}
           {entry.reverses_entry_id && (
             <p className="text-xs text-ink-3">{t('entry.reverses')}{' '}
-              <button type="button" onClick={() => onOpen(entry.reverses_entry_id!)} className="text-accent hover:underline">{t('entry.openReversed')}</button>
+              <EntityHoverCard type="journal-entry" id={entry.reverses_entry_id}>
+                <button type="button" onClick={() => onOpen(entry.reverses_entry_id!)} className="text-accent hover:underline">{t('entry.openReversed')}</button>
+              </EntityHoverCard>
             </p>
           )}
           {entry.reversed_by_entry_id && (
             <p className="text-xs text-warning">{t('entry.reversedBy')}{' '}
-              <button type="button" onClick={() => onOpen(entry.reversed_by_entry_id!)} className="text-accent hover:underline">{t('entry.openReversal')}</button>
+              <EntityHoverCard type="journal-entry" id={entry.reversed_by_entry_id}>
+                <button type="button" onClick={() => onOpen(entry.reversed_by_entry_id!)} className="text-accent hover:underline">{t('entry.openReversal')}</button>
+              </EntityHoverCard>
             </p>
           )}
           <table className="w-full text-xs border border-line rounded-lg overflow-hidden">
@@ -148,10 +153,12 @@ function PartyName({ line }: { line: JournalLine }) {
 function SourceLine({ source }: { source: JournalSource }) {
   const { t } = useTranslation('journal')
   const path = entrySourcePath(source)
+  const record = entrySourceEntity(source)
+  const link = path && <Link to={path} className="text-accent hover:underline">{t('entry.openSource')}</Link>
   return (
     <p className="text-xs text-ink-3">
       {t('entry.source', { doc: t(`posting.source.${source.type}`), version: source.version })}{' '}
-      {path && <Link to={path} className="text-accent hover:underline">{t('entry.openSource')}</Link>}
+      {record ? <EntityHoverCard type={record.type} id={record.id}>{link}</EntityHoverCard> : link}
     </p>
   )
 }

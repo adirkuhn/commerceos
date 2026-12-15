@@ -14,6 +14,7 @@ import { ExternalInvoiceEditor } from '../invoices/ExternalInvoiceEditor'
 import { InvoiceList } from '../invoices/InvoiceList'
 import { InvoiceView } from '../invoices/InvoiceView'
 import type { Invoice, SendMethod } from '../invoices/types'
+import { entityPath } from '../entities/entityTypes'
 
 // Sales invoices: the list at /invoices, a new draft at /invoices/new, an
 // invoice at /invoices/<id> -- editable while a draft, fixed once issued.
@@ -40,7 +41,7 @@ export default function Invoices() {
 
   if (section === 'recurring') {
     return <RecurringRoute token={token ?? ''} id={recurringId ?? null}
-      onOpen={id => navigate(`/invoices/recurring/${encodeURIComponent(id)}`)} onList={() => navigate('/invoices/recurring')}
+      onOpen={id => navigate(entityPath('recurring-invoice', id))} onList={() => navigate('/invoices/recurring')}
       onOpenInvoice={id => open(`/invoices/${encodeURIComponent(id)}`)} />
   }
 

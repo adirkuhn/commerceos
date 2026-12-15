@@ -10,6 +10,15 @@ import { getCompanyProfile } from '../settings/company/api'
 import { getSKUStockLevel } from '../inventory/api'
 import { getCourier, getPayout } from '../deliveries/courierApi'
 import { fetchIncomingThumbnail, getIncoming } from '../incoming/api'
+import { getPromotion } from '../promotions/api'
+import { getCollection } from '../collections/api'
+import { getRecurring } from '../invoices/recurring/api'
+import type { RecurringUnit } from '../invoices/recurring/types'
+import { getAsset } from '../fixedassets/api'
+import { getTenantSettings } from '../settings/api'
+import { FALLBACK_CURRENCY } from '../journal/useBooks'
+import { getEntry } from '../journal/api'
+import { getAccount, getTransaction } from '../bank/api'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -21,6 +30,8 @@ export type FactLabel =
   | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
+  | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
+  | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account'
 
 export type Fact =
   | { label: FactLabel; kind: 'text'; value: string }
@@ -30,6 +41,8 @@ export type Fact =
   | { label: FactLabel; kind: 'term'; value: string }
   // Two days, from - to.
   | { label: FactLabel; kind: 'period'; from: string; to: string }
+  // How often something repeats: every count units (week, month...).
+  | { label: FactLabel; kind: 'every'; count: number; unit: RecurringUnit }
 
 // What a hover card shows about a record.
 export interface EntitySummary {
@@ -55,6 +68,11 @@ const money = (label: FactLabel, minor: number | null | undefined, currency: str
   minor == null || !currency ? [] : [{ label, kind: 'money', minor, currency }]
 const date = (label: FactLabel, value: string | null | undefined): Fact[] => (value ? [{ label, kind: 'date', value }] : [])
 const joined = (...parts: (string | null | undefined)[]) => parts.map(p => p?.trim()).filter(Boolean).join(' ')
+
+// The shop's currency, which the books are kept in: amounts with no
+// currency of their own (an asset, an entry) are in it.
+const shopCurrency = (token: string): Promise<string> =>
+  cached('shop:currency', () => getTenantSettings(token).then(s => s.default_currency || FALLBACK_CURRENCY, () => FALLBACK_CURRENCY))
 
 const loaders: Record<EntityType, Loader> = {
   async customer(token, id) {
@@ -157,6 +175,58 @@ const loaders: Record<EntityType, Loader> = {
       title: d.reference ?? '', status,
       facts: [...text('supplier', d.supplier_name), { label: 'kind', kind: 'term', value: d.kind }, ...date('date', d.document_date),
         ...date('due', d.due_date), ...money('total', d.totals?.gross_minor, d.currency)],
+    }
+  },
+  async promotion(token, id) {
+    const p = await getPromotion(token, id)
+    const skus = p.lines?.length ?? 0
+    return {
+      title: p.name, status: p.status,
+      facts: [{ label: 'kind', kind: 'term', value: p.type }, ...date('starts', p.starts_at), ...date('ends', p.ends_at),
+        ...text('skus', skus ? String(skus) : '')],
+    }
+  },
+  async collection(token, id) {
+    const c = await getCollection(token, id)
+    // A smart collection picks its products by conditions; a manual one
+    // holds the ones picked.
+    const count = c.type === 'smart' ? text('conditions', String(c.rules?.length ?? 0)) : text('products', String(c.product_ids?.length ?? 0))
+    return {
+      title: c.name, status: c.published ? 'visible' : 'hidden',
+      facts: [{ label: 'kind', kind: 'term', value: c.type }, ...text('slug', c.slug), ...count],
+    }
+  },
+  async 'recurring-invoice'(token, id) {
+    const r = await getRecurring(token, id)
+    return {
+      title: r.reference, status: r.ended ? 'ended' : r.active ? 'active' : 'paused',
+      facts: [...text('customer', r.customer_name), { label: 'every', kind: 'every', count: r.every, unit: r.unit },
+        ...(r.ended ? [] : date('next', r.next_date)), ...date('ends', r.end_date)],
+    }
+  },
+  async 'fixed-asset'(token, id) {
+    const [a, currency] = await Promise.all([getAsset(token, id), shopCurrency(token)])
+    return {
+      title: a.name, status: a.disposed_on ? 'disposed' : 'active',
+      facts: [...date('purchased', a.purchase_date), ...money('cost', a.cost_minor, currency), ...money('bookValue', a.book_value_minor, currency),
+        ...date('disposedOn', a.disposed_on)],
+    }
+  },
+  async 'journal-entry'(token, id) {
+    const [e, currency] = await Promise.all([getEntry(token, id), shopCurrency(token)])
+    return {
+      title: e.description, status: e.reversed_by_entry_id ? 'reversed' : undefined,
+      facts: [{ label: 'kind', kind: 'term', value: e.kind }, ...date('date', e.entry_date), ...money('total', e.total_minor, currency)],
+    }
+  },
+  async 'bank-transaction'(token, id) {
+    const x = await getTransaction(token, id)
+    // The account's name is a nicety: the card goes without it.
+    const account = await getAccount(token, x.account_id).then(a => a.name, () => '')
+    return {
+      title: x.counterparty_name, status: x.state,
+      facts: [...date('date', x.booking_date), ...money('amount', x.amount_minor, x.currency), ...text('account', account),
+        ...text('subject', x.description)],
     }
   },
   async company(token) {
