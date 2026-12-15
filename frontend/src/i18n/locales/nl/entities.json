@@ -83,7 +83,9 @@
     "currency": "Valuta",
     "toMatch": "Te koppelen",
     "role": "Rol",
-    "lastLogin": "Laatst ingelogd"
+    "lastLogin": "Laatst ingelogd",
+    "balance": "Saldo",
+    "statementBalance": "Volgens bankafschrift"
   },
   "status": {
     "draft": "Concept",

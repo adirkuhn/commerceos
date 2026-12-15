@@ -83,7 +83,9 @@
     "currency": "Moeda",
     "toMatch": "A conciliar",
     "role": "Função",
-    "lastLogin": "Último acesso"
+    "lastLogin": "Último acesso",
+    "balance": "Saldo",
+    "statementBalance": "Segundo o extrato"
   },
   "status": {
     "draft": "Rascunho",

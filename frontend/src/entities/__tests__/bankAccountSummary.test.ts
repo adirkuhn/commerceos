@@ -36,12 +36,25 @@ describe('bank account summary', () => {
         { label: 'kind', kind: 'term', value: 'bank' },
         { label: 'iban', kind: 'text', value: 'NL91ABNA0417164300' },
         { label: 'currency', kind: 'text', value: 'EUR' },
+        { label: 'balance', kind: 'money', minor: 125000, currency: 'EUR' },
         { label: 'toMatch', kind: 'text', value: '4' },
       ],
     })
   })
 
-  it('names a payment provider account’s provider, never shows a balance, and goes without the count when it cannot be read', async () => {
+  it('adds the balance per the bank statement only when it differs from the books', async () => {
+    vi.mocked(bank.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 1 } })
+    vi.mocked(bank.getAccount).mockResolvedValue(bankAccount({ statement_balance_minor: 120000 }))
+    const differs = await loadSummary('t', 'bank-account', 'acc-1')
+    expect(differs.facts).toContainEqual({ label: 'statementBalance', kind: 'money', minor: 120000, currency: 'EUR' })
+
+    forgetSummaries()
+    vi.mocked(bank.getAccount).mockResolvedValue(bankAccount({ statement_balance_minor: 125000 }))
+    const same = await loadSummary('t', 'bank-account', 'acc-1')
+    expect(same.facts.map(f => f.label)).not.toContain('statementBalance')
+  })
+
+  it('names a payment provider account’s provider and goes without the count when it cannot be read', async () => {
     vi.mocked(bank.getAccount).mockResolvedValue(bankAccount({ kind: 'payment_provider', provider: 'stripe', iban: '', active: false }))
     vi.mocked(bank.listTransactions).mockRejectedValue(new Error('down'))
 
@@ -53,6 +66,7 @@ describe('bank account summary', () => {
         { label: 'kind', kind: 'term', value: 'payment_provider' },
         { label: 'provider', kind: 'term', value: 'stripe' },
         { label: 'currency', kind: 'text', value: 'EUR' },
+        { label: 'balance', kind: 'money', minor: 125000, currency: 'EUR' },
       ],
     })
   })

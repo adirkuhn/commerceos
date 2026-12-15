@@ -39,7 +39,7 @@ export type FactLabel =
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
   | 'purchased' | 'cost' | 'bookValue' | 'disposedOn' | 'amount' | 'account' | 'address'
-  | 'product' | 'warehouse' | 'expires' | 'onHand' | 'carrier' | 'tracking' | 'order'
+  | 'product' | 'warehouse' | 'expires' | 'onHand' | 'carrier' | 'tracking' | 'order' | 'balance' | 'statementBalance'
   | 'provider' | 'iban' | 'currency' | 'toMatch' | 'role' | 'lastLogin'
 
 export type Fact =
@@ -280,18 +280,20 @@ const loaders: Record<EntityType, Loader> = {
     }
   },
   async 'bank-account'(token, id) {
-    // No balance here (yet): the name, kind, IBAN and currency, and how
-    // many of its transactions are not fully matched -- a count of one
-    // row, a nicety the card goes without.
+    // The name, kind, IBAN and currency; the balance as the books have it
+    // (the Accounts page's), the bank statement's only when it differs;
+    // and how many of its transactions are not fully matched -- a count of
+    // one row, a nicety the card goes without.
     const [a, open] = await Promise.all([
       getAccount(token, id),
       listTransactions(token, { account_id: id, state: 'open', per_page: 1 }).then(p => String(p.meta.total), () => ''),
     ])
     const provider: Fact[] = a.provider ? [{ label: 'provider', kind: 'term', value: a.provider }] : []
+    const statement = a.statement_balance_minor !== a.balance_minor ? money('statementBalance', a.statement_balance_minor, a.currency) : []
     return {
       title: a.name, status: a.active ? 'active' : 'inactive',
       facts: [{ label: 'kind', kind: 'term', value: a.kind }, ...provider, ...text('iban', a.iban), ...text('currency', a.currency),
-        ...text('toMatch', open)],
+        ...money('balance', a.balance_minor, a.currency), ...statement, ...text('toMatch', open)],
     }
   },
   async user(token, id) {

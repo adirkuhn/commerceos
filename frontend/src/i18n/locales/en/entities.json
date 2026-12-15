@@ -83,7 +83,9 @@
     "currency": "Currency",
     "toMatch": "To match",
     "role": "Role",
-    "lastLogin": "Last login"
+    "lastLogin": "Last login",
+    "balance": "Balance",
+    "statementBalance": "Per bank statement"
   },
   "status": {
     "draft": "Draft",
