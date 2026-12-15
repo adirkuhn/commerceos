@@ -9,7 +9,8 @@
     "purchase-order": "Purchase order",
     "company": "Your company",
     "courier": "Courier",
-    "payout": "Courier payment"
+    "payout": "Courier payment",
+    "sku": "SKU"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -19,7 +20,9 @@
     "country": "Country",
     "vatNumber": "VAT no.",
     "sku": "SKU",
+    "variant": "Variant",
     "price": "Price",
+    "salePrice": "Sale price",
     "priceFrom": "From",
     "variants": "Variants",
     "customer": "Customer",

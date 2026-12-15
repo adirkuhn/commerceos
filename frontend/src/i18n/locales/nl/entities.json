@@ -9,7 +9,8 @@
     "purchase-order": "Inkooporder",
     "company": "Je bedrijf",
     "courier": "Koerier",
-    "payout": "Koeriersbetaling"
+    "payout": "Koeriersbetaling",
+    "sku": "SKU"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -19,7 +20,9 @@
     "country": "Land",
     "vatNumber": "Btw-nr.",
     "sku": "SKU",
+    "variant": "Variant",
     "price": "Prijs",
+    "salePrice": "Actieprijs",
     "priceFrom": "Vanaf",
     "variants": "Varianten",
     "customer": "Klant",

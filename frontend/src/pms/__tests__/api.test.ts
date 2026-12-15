@@ -47,6 +47,19 @@ const sampleSKU: SKU = {
 
 beforeEach(() => { vi.restoreAllMocks() })
 
+describe('getSKUSummary', () => {
+  it('loads one SKU’s summary', async () => {
+    const summary = {
+      id: 's1', sku_code: 'WID-L', product_id: 'p1', product_name: 'Widget', variant_id: 'v1', variant_name: 'Large',
+      unit_type: 'unit' as const, price_minor_units: 1999, sale_price_minor_units: null, currency_code: 'USD',
+    }
+    mockFetch(summary)
+    const result = await api.getSKUSummary(TOKEN, 's1')
+    expect(result).toEqual(summary)
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(`${BASE}/skus/s1`, expect.objectContaining({ method: 'GET' }))
+  })
+})
+
 describe('listCategories', () => {
   it('returns categories', async () => {
     mockFetch([sampleCategory])

@@ -1,5 +1,6 @@
 import { createElement, type ComponentType } from 'react'
 import type { NavItem } from './types'
+import { SKU_PATH } from './entities/entityTypes'
 
 import Home from './pages/Home'
 import Assistant from './pages/Assistant'
@@ -42,6 +43,7 @@ import Settings from './pages/Settings'
 import ScheduledJobs from './pages/ScheduledJobs'
 import DeadLetters from './pages/DeadLetters'
 import Search from './pages/Search'
+import SkuRedirect from './pages/SkuRedirect'
 import OverviewPage from './pages/reports/OverviewPage'
 import ProductPerformancePage from './pages/reports/ProductPerformancePage'
 import ProductPerformanceMatrixPage from './pages/reports/ProductPerformanceMatrixPage'
@@ -139,6 +141,13 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'scheduled-jobs', path: '/scheduled-jobs', Component: ScheduledJobs },
   { nav: 'dead-letters', path: '/dead-letters', Component: DeadLetters },
   { nav: 'search', path: '/search', Component: Search },
+]
+
+// Short links with no page of their own: each looks its record up and goes
+// on to the page that shows it. nav is the page they belong to (its module
+// gates them); they never take part in the nav lookups below.
+export const REDIRECT_ROUTES: PageRoute[] = [
+  { nav: 'products', path: `${SKU_PATH}/*`, Component: SkuRedirect },
 ]
 
 const NAV_TO_PATH = Object.fromEntries(
