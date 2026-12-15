@@ -157,7 +157,6 @@ const SETTINGS_LINK: NavLink = { id: 'settings', get label() { return i18next.t(
 
 // Pages reachable by URL but not listed in the sidebar (demo screens).
 const UNLISTED_TITLES: Partial<Record<NavItem, () => string>> = {
-  orders: () => i18next.t('layout:nav.orders'),
   shipping: () => i18next.t('layout:nav.shipping'),
   search: () => i18next.t('layout:ui.searchTitle'),
 }
