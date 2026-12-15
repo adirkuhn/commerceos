@@ -17,7 +17,6 @@ export type NavItem =
   | 'newsletter'
   | 'inventory'
   | 'warehouses'
-  | 'orders'
   | 'picking'
   | 'packing'
   | 'deliveries'
