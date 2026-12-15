@@ -265,7 +265,7 @@ export interface BulkOutcome {
 }
 
 /** Why two invoices look like one stored twice. */
-export type InvoiceDuplicateReason = 'same_number' | 'same_order' | 'same_amount'
+export type InvoiceDuplicateReason = 'same_number' | 'same_order'
 
 /** Where an invoice came from, as the duplicates list names it. */
 export type InvoiceDuplicateSource = 'manual' | 'order' | 'recurring' | 'external' | 'bookkeeping_import'

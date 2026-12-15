@@ -3,9 +3,7 @@ package invoices
 import (
 	"context"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/adirkuhn/commerceos/domain/dedupe"
 )
@@ -38,19 +36,16 @@ const (
 	SameNumber Reason = "same_number"
 	// SameOrder: one invoices an order the other's reference names.
 	SameOrder Reason = "same_order"
-	// SameAmount: the same customer, currency and total, dated within a
-	// week.
-	SameAmount Reason = "same_amount"
 )
 
-var reasonOrder = map[Reason]int{SameNumber: 0, SameOrder: 1, SameAmount: 2}
+// An invoice stored twice always carries the same number or the same
+// order: a total and a date alone never pair two invoices (till sales to
+// one walk-in customer share both all the time).
 
-// amountWindow is how far apart two invoices of one customer and total
-// may be dated and still look like one.
-const amountWindow = 7 * 24 * time.Hour
+var reasonOrder = map[Reason]int{SameNumber: 0, SameOrder: 1}
 
-// maxShared is how many invoices can share a customer, amount and week
-// before it stops telling them apart (a weekly delivery of one price).
+// maxShared is how many invoices can name one order before it stops
+// telling them apart.
 const maxShared = 3
 
 // NumberKey is how invoice numbers compare: upper-cased, only letters and
@@ -96,15 +91,6 @@ func (s Stored) HasTotal() bool { return len(s.Lines) > 0 }
 // Own says the invoice is numbered in the shop's own series: issued here,
 // not recorded from elsewhere. Such an invoice is never deleted.
 func (s Stored) Own() bool { return s.Status == Issued && !s.External }
-
-// day is the date it is dated: its issue date, else (a draft without one)
-// the day it was made.
-func (s Stored) day() time.Time {
-	if s.IssueDate != nil {
-		return dateOf(*s.IssueDate)
-	}
-	return dateOf(s.CreatedAt)
-}
 
 func (s Stored) deliveredAs(source, connectionID, externalID string) bool {
 	for _, o := range s.Sources {
@@ -266,11 +252,9 @@ func apart(a, b Stored) bool {
 }
 
 // Suspected lists the stored invoices that look stored twice, read-only:
-// pairs with the same number; one invoicing an order the other's
-// reference names; or of one customer, currency and total dated within a
-// week. Never an invoice and a credit note, two orders' invoices or two
-// of one recurring invoice; an amount many share pairs none of them. It
-// never merges anything.
+// pairs with the same number, or one invoicing an order the other's
+// reference names. Never an invoice and a credit note, two orders'
+// invoices or two of one recurring invoice. It never merges anything.
 func Suspected(all []Stored) []Pair {
 	type pairKey struct{ a, b string }
 	pairs := map[pairKey]*Pair{}
@@ -300,7 +284,6 @@ func Suspected(all []Stored) []Pair {
 
 	byNumber := map[string][]int{}
 	byOrderKey := map[string][]int{}
-	byAmount := map[string][]int{}
 	for i, s := range all {
 		if k := NumberKey(s.Number); k != "" {
 			byNumber[k] = append(byNumber[k], i)
@@ -309,10 +292,6 @@ func Suspected(all []Stored) []Pair {
 			if k = strings.TrimSpace(k); k != "" {
 				byOrderKey[k] = append(byOrderKey[k], i)
 			}
-		}
-		if s.CustomerID != nil && s.HasTotal() {
-			key := *s.CustomerID + "|" + s.Currency + "|" + strconv.FormatInt(s.Gross(), 10)
-			byAmount[key] = append(byAmount[key], i)
 		}
 	}
 	for _, g := range byNumber {
@@ -340,26 +319,6 @@ func Suspected(all []Stored) []Pair {
 			add(all[j], s, SameOrder)
 		}
 	}
-	for _, g := range byAmount {
-		sort.Slice(g, func(x, y int) bool { return all[g[x]].day().Before(all[g[y]].day()) })
-		// An invoice with more than maxShared of the group within a week
-		// either side of it (itself included) is one of many: none pairs.
-		crowded := make([]bool, len(g))
-		for x := range g {
-			d := all[g[x]].day()
-			from := sort.Search(len(g), func(y int) bool { return !all[g[y]].day().Before(d.Add(-amountWindow)) })
-			to := sort.Search(len(g), func(y int) bool { return all[g[y]].day().After(d.Add(amountWindow)) })
-			crowded[x] = to-from > maxShared
-		}
-		for x := 0; x < len(g); x++ {
-			for y := x + 1; y < len(g) && all[g[y]].day().Sub(all[g[x]].day()) <= amountWindow; y++ {
-				if !crowded[x] && !crowded[y] {
-					add(all[g[x]], all[g[y]], SameAmount)
-				}
-			}
-		}
-	}
-
 	out := make([]Pair, 0, len(order))
 	for _, pk := range order {
 		p := pairs[pk]

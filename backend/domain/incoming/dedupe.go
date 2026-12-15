@@ -337,7 +337,7 @@ func Suspected(all []Stored) []Pair {
 			a := all[g[x]]
 			for y := x + 1; y < len(g) && all[g[y]].DocumentDate.Sub(*a.DocumentDate) <= amountWindow; y++ {
 				// Two numbered documents with different numbers are two.
-				if ra, rb := refKey(a.Reference), refKey(all[g[y]].Reference); ra == "" || rb == "" || ra == rb {
+				if !numberedApart(a.Reference, all[g[y]].Reference) {
 					near = append(near, g[y])
 				}
 			}

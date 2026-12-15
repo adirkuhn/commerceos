@@ -370,11 +370,10 @@
     "issued": "Emitida aqui",
     "external": "Registrada de fora",
     "creditNote": "Nota de crédito",
-    "weak": "Só o cliente, o total e a data coincidem: confira antes de mesclar.",
+    "weak": "O número ou o pedido batem, mas os totais diferem: confira antes de mesclar.",
     "reason": {
       "same_number": "Mesmo número",
-      "same_order": "Mesmo pedido",
-      "same_amount": "Mesmo cliente, total e semana"
+      "same_order": "Mesmo pedido"
     },
     "source": {
       "manual": "Feita aqui",

@@ -88,19 +88,19 @@ func TestSuspected_Reasons(t *testing.T) {
 		stored("own", "2026-0001", 1000, customer("c"), func(s *Stored) { s.SalesOrderID = &order; s.OrderKeys = []string{"1001", "woo-77"} }),
 		stored("ext", "20260001", 1000, external, customer("c"), dated(dd.AddDate(0, 0, 2)), func(s *Stored) { s.Reference = "Order #1001" }),
 		stored("draft", "", 1000, customer("c"), created(dd.AddDate(0, 0, 3))),
-		stored("far", "", 1000, customer("c"), created(dd.AddDate(0, 1, 0))),
 	}
 	pairs := Suspected(all)
-	require.Len(t, pairs, 3)
+	require.Len(t, pairs, 1, "the draft shares only a customer, a total and a week")
 	assert.Equal(t, "own", pairs[0].Keep.ID)
 	assert.Equal(t, "ext", pairs[0].Drop.ID)
-	assert.Equal(t, []Reason{SameNumber, SameOrder, SameAmount}, pairs[0].Reasons)
+	assert.Equal(t, []Reason{SameNumber, SameOrder}, pairs[0].Reasons)
 	assert.True(t, pairs[0].Strong)
-	for _, p := range pairs[1:] {
-		assert.False(t, p.Strong)
-		assert.Equal(t, []Reason{SameAmount}, p.Reasons)
-		assert.Equal(t, "draft", p.Drop.ID, "an issued one is kept before a draft")
-	}
+}
+
+func TestSuspected_SameNumberOtherTotalIsWeak(t *testing.T) {
+	pairs := Suspected([]Stored{stored("a", "7", 1000), stored("b", "7", 900, external)})
+	require.Len(t, pairs, 1)
+	assert.False(t, pairs[0].Strong, "the shop judges a pair whose totals differ")
 }
 
 func TestSuspected_Apart(t *testing.T) {
@@ -110,11 +110,15 @@ func TestSuspected_Apart(t *testing.T) {
 			stored("b", "", 1000, customer("c"), func(s *Stored) { s.SalesOrderID = &o2 })},
 		"one recurring invoice": {stored("a", "1", 1000, customer("c"), func(s *Stored) { s.RecurringID = &rec }),
 			stored("b", "2", 1000, customer("c"), dated(dd.AddDate(0, 0, 7)), func(s *Stored) { s.RecurringID = &rec })},
-		"no customer":             {stored("a", "", 1000), stored("b", "", 1000)},
-		"another currency":        {stored("a", "", 1000, customer("c")), stored("b", "", 1000, customer("c"), func(s *Stored) { s.Currency = "USD" })},
 		"invoice and credit note": {stored("a", "1", 1000), stored("b", "1", 1000, func(s *Stored) { s.CreditsInvoiceID = ptr("x") })},
-		"many of one amount": {stored("a", "", 1000, customer("c")), stored("b", "", 1000, customer("c")),
-			stored("c", "", 1000, customer("c")), stored("d", "", 1000, customer("c"))},
+		// Till sales all go to one walk-in customer: a total and a week
+		// never make two invoices one.
+		"two numbers, one total": {stored("a", "POS-1001", 1000, external, customer("guest")),
+			stored("b", "POS-1002", 1000, external, customer("guest"), dated(dd.AddDate(0, 0, 3)))},
+		"two numbers, one day": {stored("a", "2026-0001", 1000, customer("c")),
+			stored("b", "2026-0002", 1000, customer("c"))},
+		"a draft of one total": {stored("a", "2026-0001", 1000, customer("c")),
+			stored("b", "", 1000, customer("c"), created(dd.AddDate(0, 0, 1)))},
 	}
 	for name, all := range tests {
 		t.Run(name, func(t *testing.T) {
