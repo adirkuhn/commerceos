@@ -1135,6 +1135,61 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-payment-duplicates:
+    get:
+      operationId: listPaymentDuplicates
+      summary: Payments recorded twice on invoices and incoming documents (read-only)
+      description: >
+        Documents paid more than they owe because one payment was recorded
+        twice: two payments of one document with the same amount, dated at
+        most two days apart, one matched with a bank transaction and one
+        not, or recorded by two different sources (a bookkeeping import,
+        an order rule, typed in). Never two payments that each have their
+        own bank transaction (two part payments of an equal amount). Each
+        payment is in one pair at most, and a document's pairs together
+        remove no more than it is overpaid. keep is the payment a merge
+        keeps: the one matched with the bank, else one booked on an
+        account, else one a source delivered, else the older. With kind
+        and document_id, only that document's pairs.
+      parameters:
+        - { name: kind, in: query, required: false, schema: { $ref: '#/components/schemas/BankPaymentDuplicateKind' } }
+        - { name: document_id, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPaymentDuplicateListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-payment-duplicates/merge:
+    post:
+      operationId: mergePaymentDuplicates
+      summary: Remove a payment recorded twice
+      description: >
+        Removes drop_id as the payment keep_id recorded twice on the
+        document: its source ids move onto keep_id and it is deleted. The
+        journal is never edited: its entry is reversed. 409
+        PAYMENT_MERGE_KEEP_BANK when drop_id is the one matched with the
+        bank, PAYMENT_MERGE_BOTH_BANK when each has its own bank
+        transaction, PAYMENT_MERGE_NOT_OVERPAID when removing it would leave
+        the document owing, PAYMENT_MERGE_LOCKED when it is booked in a
+        closed year, a filed VAT period or before the books start; 422
+        PAYMENT_MERGE_AMOUNTS_DIFFER, PAYMENT_MERGE_DATES_DIFFER,
+        PAYMENT_MERGE_DOCUMENTS_DIFFER, PAYMENT_MERGE_SAME; 404 when a
+        payment is not the document's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BankPaymentDuplicateMergeInput' }
+      responses:
+        '204': { description: removed }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -1254,6 +1309,67 @@ components:
       required: [duplicate_id]
       properties:
         duplicate_id: { type: string, description: the row to fold into this one and delete }
+    BankPaymentDuplicateKind:
+      type: string
+      description: what the payments pay
+      enum: [invoice, incoming]
+    BankPaymentDuplicateSource:
+      type: string
+      description: where a payment came from; bank when matched with a bank transaction
+      enum: [manual, bank, order, bookkeeping_import]
+    BankPaymentDuplicateReason:
+      type: string
+      description: bank_and_recorded -- one matched with the bank, one not; two_sources -- recorded by two sources
+      enum: [bank_and_recorded, two_sources]
+    BankPaymentDuplicatePayment:
+      type: object
+      required: [id, paid_on, amount_minor, booked_on_account, source, sources, created_at]
+      properties:
+        id: { type: string }
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64 }
+        bank_transaction_id: { type: string, nullable: true }
+        booked_on_account: { type: boolean, description: booked on an account without the bank (a provider's balance, a loan) }
+        source: { $ref: '#/components/schemas/BankPaymentDuplicateSource' }
+        sources:
+          type: array
+          description: the sources that delivered it
+          items: { $ref: '#/components/schemas/BankPaymentDuplicateSource' }
+        created_at: { type: string, format: date-time }
+    BankPaymentDuplicateDocument:
+      type: object
+      required: [kind, id, number, party, currency, owed_minor, paid_minor]
+      properties:
+        kind: { $ref: '#/components/schemas/BankPaymentDuplicateKind' }
+        id: { type: string }
+        number: { type: string, description: the invoice's number, or the supplier's reference }
+        party: { type: string, description: who is billed, or the supplier }
+        currency: { type: string }
+        owed_minor: { type: integer, format: int64 }
+        paid_minor: { type: integer, format: int64 }
+    BankPaymentDuplicatePair:
+      type: object
+      required: [document, keep, drop, reason]
+      properties:
+        document: { $ref: '#/components/schemas/BankPaymentDuplicateDocument' }
+        keep: { $ref: '#/components/schemas/BankPaymentDuplicatePayment' }
+        drop: { $ref: '#/components/schemas/BankPaymentDuplicatePayment' }
+        reason: { $ref: '#/components/schemas/BankPaymentDuplicateReason' }
+    BankPaymentDuplicateListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/BankPaymentDuplicatePair' }
+    BankPaymentDuplicateMergeInput:
+      type: object
+      required: [kind, document_id, keep_id, drop_id]
+      properties:
+        kind: { $ref: '#/components/schemas/BankPaymentDuplicateKind' }
+        document_id: { type: string }
+        keep_id: { type: string }
+        drop_id: { type: string }
     BankDuplicatePair:
       type: object
       required: [keep, drop]

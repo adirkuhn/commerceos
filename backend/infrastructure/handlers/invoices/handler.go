@@ -128,7 +128,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithSenders(appsenders.NewChecker(repositories.NewSenderIdentityRepo(db))).
 		WithRates(repositories.NewExchangeRateRepo(db)).
 		WithOrderLinks(repo).
-		WithDedupe(Dedupe(db))
+		WithDedupe(Dedupe(db)).
+		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db))
 }
 
 // Register mounts the invoice routes on rg; files keeps external

@@ -188,3 +188,90 @@ func (CatalogProductReferences) ReassignProduct(ctx context.Context, from, to st
 		`DELETE FROM bol_product_overrides WHERE product_id = ?`,
 	}, from)
 }
+
+// DocumentSKUReferences moves what documents and records outside stock
+// say about a SKU: invoice and quote lines (a quote holds one line per
+// SKU, so a line whose quote has the existing SKU already keeps its own),
+// supplier costs, packing scans, and the duplicate's prices in a currency
+// the existing SKU has no price in (the existing SKU's own prices stand).
+type DocumentSKUReferences struct{}
+
+func NewDocumentSKUReferences() *DocumentSKUReferences { return &DocumentSKUReferences{} }
+
+func (DocumentSKUReferences) ReassignSKU(ctx context.Context, from, to string) error {
+	tx, err := mergeTx(ctx)
+	if err != nil {
+		return err
+	}
+	args := map[string]any{"from": from, "to": to}
+	for _, stmt := range []string{
+		`UPDATE invoice_lines SET sku_id = @to WHERE sku_id = @from`,
+		`UPDATE quote_lines q SET sku_id = @to WHERE q.sku_id = @from
+			AND NOT EXISTS (SELECT 1 FROM quote_lines t WHERE t.quote_id = q.quote_id AND t.sku_id = @to)`,
+		`UPDATE supplier_cost_entries SET sku_id = @to WHERE sku_id = @from`,
+		`UPDATE pack_scans SET sku_id = @to WHERE sku_id = @from`,
+		`UPDATE sku_currency_prices p SET sku_id = @to WHERE p.sku_id = @from
+			AND NOT EXISTS (SELECT 1 FROM sku_currency_prices t WHERE t.sku_id = @to AND t.currency_code = p.currency_code)`,
+	} {
+		if err := tx.Exec(stmt, args).Error; err != nil {
+			return fmt.Errorf("documents merge: %s: %w", stmt, err)
+		}
+	}
+	return nil
+}
+
+// DocumentProductReferences moves what documents and the shop's own
+// lists say about a product: invoice and quote lines, collections (the
+// existing product keeps its own place in a collection it is in), and
+// a sales channel's include/exclude choice the existing product has none
+// of.
+type DocumentProductReferences struct{}
+
+func NewDocumentProductReferences() *DocumentProductReferences { return &DocumentProductReferences{} }
+
+func (DocumentProductReferences) ReassignProduct(ctx context.Context, from, to string) error {
+	tx, err := mergeTx(ctx)
+	if err != nil {
+		return err
+	}
+	args := map[string]any{"from": from, "to": to}
+	for _, stmt := range []string{
+		`UPDATE invoice_lines SET product_id = @to WHERE product_id = @from`,
+		`UPDATE quote_lines SET product_id = @to WHERE product_id = @from`,
+		`UPDATE collection_products c SET product_id = @to WHERE c.product_id = @from
+			AND NOT EXISTS (SELECT 1 FROM collection_products t WHERE t.collection_id = c.collection_id AND t.product_id = @to)`,
+		`UPDATE sales_channel_product_overrides o SET product_id = @to WHERE o.product_id = @from
+			AND NOT EXISTS (SELECT 1 FROM sales_channel_product_overrides t WHERE t.channel_id = o.channel_id AND t.product_id = @to)`,
+	} {
+		if err := tx.Exec(stmt, args).Error; err != nil {
+			return fmt.Errorf("documents merge: %s: %w", stmt, err)
+		}
+	}
+	return nil
+}
+
+// ChannelListingMover moves a duplicate product's channel listings onto
+// the existing product (application/pms mergeListingMover): a product-
+// level listing as it is, a variant's onto the existing variant its SKUs
+// fold into. A variant listing with no such variant stays, and goes with
+// the duplicate.
+type ChannelListingMover struct{}
+
+func NewChannelListingMover() *ChannelListingMover { return &ChannelListingMover{} }
+
+func (ChannelListingMover) MoveListings(ctx context.Context, from, to string, variants map[string]string) error {
+	tx, err := mergeTx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`UPDATE product_channel_listings SET product_id = ?, updated_at = now() WHERE product_id = ? AND variant_id IS NULL`, to, from).Error; err != nil {
+		return fmt.Errorf("channel merge: product listings: %w", err)
+	}
+	for fromVariant, toVariant := range variants {
+		if err := tx.Exec(`UPDATE product_channel_listings SET product_id = ?, variant_id = ?, updated_at = now() WHERE product_id = ? AND variant_id = ?`,
+			to, toVariant, from, fromVariant).Error; err != nil {
+			return fmt.Errorf("channel merge: variant listings: %w", err)
+		}
+	}
+	return nil
+}

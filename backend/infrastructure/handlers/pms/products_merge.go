@@ -21,10 +21,48 @@ type mergeProductsUC interface {
 	Execute(ctx context.Context, in apppms.MergeProductsInput) (*apppms.MergeProductsResult, error)
 }
 
-// ProductMergeUseCases groups the merge endpoints' use cases.
+type listProductDuplicatesUC interface {
+	Execute(ctx context.Context) ([]apppms.ProductDuplicatePair, error)
+}
+
+// ProductMergeUseCases groups the merge endpoints' use cases. Duplicates
+// is nil when products stored twice are not listed.
 type ProductMergeUseCases struct {
-	Preview previewProductMergeUC
-	Merge   mergeProductsUC
+	Preview    previewProductMergeUC
+	Merge      mergeProductsUC
+	Duplicates listProductDuplicatesUC
+}
+
+// ListProductDuplicates lists the products that look stored twice;
+// read-only.
+func (h *Handler) ListProductDuplicates(c *gin.Context) {
+	out := []genpms.ProductDuplicatePair{}
+	if h.merge.Duplicates == nil {
+		c.JSON(http.StatusOK, genpms.ProductDuplicatePairListResponse{Data: out})
+		return
+	}
+	pairs, err := h.merge.Duplicates.Execute(c.Request.Context())
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	summary := func(p apppms.ProductSummary) genpms.ProductDuplicateSummary {
+		nonNil := func(v []string) []string {
+			if v == nil {
+				return []string{}
+			}
+			return v
+		}
+		return genpms.ProductDuplicateSummary{Id: p.ID, Name: p.Name, SkuCodes: nonNil(p.SKUCodes), Barcodes: nonNil(p.Barcodes),
+			Channels: nonNil(p.Channels), CreatedAt: p.CreatedAt}
+	}
+	for _, p := range pairs {
+		reasons := make([]genpms.ProductDuplicateReason, len(p.Reasons))
+		for i, r := range p.Reasons {
+			reasons[i] = genpms.ProductDuplicateReason(r)
+		}
+		out = append(out, genpms.ProductDuplicatePair{Keep: summary(p.Keep), Drop: summary(p.Drop), Reasons: reasons, Strong: p.Strong})
+	}
+	c.JSON(http.StatusOK, genpms.ProductDuplicatePairListResponse{Data: out})
 }
 
 func (h *Handler) PreviewProductMerge(c *gin.Context, id genpms.Id) {

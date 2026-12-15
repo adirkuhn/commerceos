@@ -450,3 +450,40 @@ export interface BankConnectionSettings {
   /** This installation can make Revolut payment drafts. */
   revolut_drafts_offered: boolean
 }
+
+/** What a payment recorded twice is on: a sales invoice or a supplier's document. */
+export type PaymentDuplicateKind = 'invoice' | 'incoming'
+/** Who recorded a payment: by hand, the bank, an order rule, the bookkeeping import. */
+export type PaymentDuplicateSource = 'manual' | 'bank' | 'order' | 'bookkeeping_import'
+
+export interface PaymentDuplicatePayment {
+  id: string
+  paid_on: string
+  amount_minor: number
+  bank_transaction_id?: string | null
+  booked_on_account: boolean
+  source: PaymentDuplicateSource
+  sources: PaymentDuplicateSource[]
+  created_at: string
+}
+
+export interface PaymentDuplicateDocument {
+  kind: PaymentDuplicateKind
+  id: string
+  number: string
+  party: string
+  currency: string
+  owed_minor: number
+  paid_minor: number
+}
+
+/**
+ * A payment recorded twice on an overpaid document: keep stays (the one
+ * matched with the bank, if one is), drop is removed by a merge.
+ */
+export interface PaymentDuplicatePair {
+  document: PaymentDuplicateDocument
+  keep: PaymentDuplicatePayment
+  drop: PaymentDuplicatePayment
+  reason: 'bank_and_recorded' | 'two_sources'
+}

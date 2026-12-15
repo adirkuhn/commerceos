@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-439 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+443 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -292,7 +292,9 @@ Payload (`events.EntityAction`):
 | `incoming.mailbox.updated` | action | The shop's mailbox for incoming documents was set up or changed; entity_id is the tenant (data: enabled, security). Never the server, user or password. | envelope |
 | `incoming.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a lease, a loan, a write-off); entity_id is the payment (data: document_id; bank_transaction_id or ledger_account_id). | envelope |
 | `incoming.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment (data: document_id, amount_minor_units; bank_transaction_id when it was paid from the bank). | envelope |
+| `incoming.payment.merged` | action | The shop found a payment recorded twice on an incoming document and removed the second (incoming.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: document_id, merged_id). | envelope |
 | `incoming.payment.recorded` | action | A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units). | envelope |
+| `incoming.payment.source_linked` | action | A source (an import) delivered a payment the document has already (the same amount, dated at most two days apart); it was linked to the stored one instead of being recorded twice. entity_id is the payment (data: document_id, source). | envelope |
 
 ### integrations
 
@@ -356,7 +358,9 @@ Payload (`events.EntityAction`):
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |
 | `invoices.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a loan, a write-off); entity_id is the payment. data: invoice_id; bank_transaction_id or ledger_account_id. | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
+| `invoices.payment.merged` | action | The shop found a payment recorded twice on an invoice and removed the second (invoices.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: invoice_id, merged_id). | envelope |
 | `invoices.payment.recorded` | action | A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it). | envelope |
+| `invoices.payment.source_linked` | action | A source (an import, an order rule) delivered a payment the invoice has already (the same amount, dated at most two days apart); it was linked to the stored one instead of being recorded twice. entity_id is the payment (data: invoice_id, source). | envelope |
 | `invoices.recurring_invoice.created` | action | A recurring invoice was set up. data: customer_id, every, unit, start_date, auto_send. | envelope |
 | `invoices.recurring_invoice.deleted` | action | A recurring invoice was stopped for good; the invoices it made stay. | envelope |
 | `invoices.recurring_invoice.updated` | action | A recurring invoice was changed, paused or resumed (changes: customer_id, every, unit, next_date, auto_send, line_count, active). | envelope |

@@ -244,6 +244,26 @@ paths:
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
+  /pms/products/duplicates:
+    get:
+      operationId: listProductDuplicates
+      summary: Products that look like one product stored twice (read-only)
+      description: >
+        Pairs of products whose SKUs share a SKU code as codes compare
+        (letters and digits, any case: "ab-1" is "AB1") or a barcode as
+        GTINs compare (an EAN-8, UPC-A, EAN-13 or GTIN-14 with a valid check
+        digit, also a one-unit barcode alias) -- strong -- or that share a
+        name as names compare (weak: for the shop to judge; never when more
+        than three products share it). keep is the older product. Merging
+        is POST /pms/products/{id}/merge with the duplicate's id.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDuplicatePairListResponse'
+
   /pms/products/{id}/merge-preview:
     post:
       operationId: previewProductMerge
@@ -283,7 +303,12 @@ paths:
         purchase orders, receiving, aliases, promotions) moves to its
         matched existing SKU, images and reviews join the existing product,
         the duplicate's barcodes keep scanning as aliases, and the duplicate
-        is deleted. The existing product's name, description, category and
+        is deleted. The duplicate's channel listings (its ids in a web shop,
+        bol, ...) move to the existing product, so the channel keeps syncing
+        one product; 409 PRODUCT_MERGE_CHANNEL_CONFLICT when both are listed
+        on one channel connection. Invoice and quote lines, supplier costs,
+        collections and prices in currencies the existing SKU has none in
+        move too. The existing product's name, description, category and
         prices are unchanged. Irreversible; owners and admins only (403).
       parameters:
         - $ref: '#/components/parameters/id'
@@ -301,6 +326,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProductMergeResultResponse'
         '403':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
@@ -1990,6 +2017,34 @@ components:
         data: { $ref: '#/components/schemas/ResolveBarcodeResult' }
         error: { nullable: true }
 
+    ProductDuplicateReason:
+      type: string
+      enum: [same_sku, same_barcode, same_name]
+    ProductDuplicateSummary:
+      type: object
+      required: [id, name, sku_codes, barcodes, channels, created_at]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sku_codes: { type: array, items: { type: string } }
+        barcodes: { type: array, items: { type: string }, description: its SKUs' barcodes and one-unit barcode aliases }
+        channels: { type: array, items: { type: string }, description: the channels (providers) it is listed on }
+        created_at: { type: string, format: date-time }
+    ProductDuplicatePair:
+      type: object
+      required: [keep, drop, reasons, strong]
+      properties:
+        keep: { $ref: '#/components/schemas/ProductDuplicateSummary' }
+        drop: { $ref: '#/components/schemas/ProductDuplicateSummary' }
+        reasons: { type: array, items: { $ref: '#/components/schemas/ProductDuplicateReason' } }
+        strong: { type: boolean }
+    ProductDuplicatePairListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ProductDuplicatePair' }
     ProductMergeRequest:
       type: object
       required: [target_product_id]

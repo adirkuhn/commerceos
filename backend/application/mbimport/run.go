@@ -905,6 +905,7 @@ func (r *run) salePayments(ctx context.Context, step string, source mbimport.ID,
 			err = r.keepPaymentRate(ctx, cur, p, pay.Date)
 		}
 		if err == nil {
+			pay.Administration = r.admin()
 			err = r.s.d.Targets.RecordInvoicePayment(ctx, invoiceID, pay)
 		}
 		if err != nil {
@@ -1025,7 +1026,7 @@ func payment(p mbimport.Payment) (Payment, error) {
 		return Payment{}, err
 	}
 	amount, err := mbimport.Minor(p.Price)
-	return Payment{Date: d, AmountMinor: amount}, err
+	return Payment{Date: d, AmountMinor: amount, SourceID: string(p.ID)}, err
 }
 
 func (r *run) purchase(kind, path string) importOne {
@@ -1145,6 +1146,7 @@ func (r *run) purchasePayments(ctx context.Context, doc mbimport.PurchaseDocumen
 			err = r.keepPaymentRate(ctx, currency, p, pay.Date)
 		}
 		if err == nil {
+			pay.Administration = r.admin()
 			err = r.s.d.Targets.RecordPurchasePayment(ctx, id, pay)
 		}
 		if err != nil {

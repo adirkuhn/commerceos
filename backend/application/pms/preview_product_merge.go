@@ -131,21 +131,12 @@ func (uc *PreviewProductMergeUseCase) Execute(ctx context.Context, in PreviewPro
 	return &preview, nil
 }
 
+// suggestMergePairs is the 1:1 match when both products have one SKU,
+// else each duplicate SKU's twin by SKU code or barcode
+// (pmsDomain.SuggestSKUPairs).
 func suggestMergePairs(sourceSKUs, targetSKUs []pmsDomain.SKU) []pmsDomain.SKUMergePair {
 	if pairs, ok := pmsDomain.DefaultSKUMergePairs(sourceSKUs, targetSKUs); ok {
 		return pairs
 	}
-	byBarcode := make(map[string]string)
-	for _, t := range targetSKUs {
-		if t.Barcode != "" {
-			byBarcode[t.Barcode] = t.ID
-		}
-	}
-	var pairs []pmsDomain.SKUMergePair
-	for _, s := range sourceSKUs {
-		if id, ok := byBarcode[s.Barcode]; ok && s.Barcode != "" {
-			pairs = append(pairs, pmsDomain.SKUMergePair{SourceSKUID: s.ID, TargetSKUID: id})
-		}
-	}
-	return pairs
+	return pmsDomain.SuggestSKUPairs(sourceSKUs, targetSKUs)
 }

@@ -79,6 +79,14 @@ type mergeListingLister interface {
 	ListByProduct(ctx context.Context, productID string) ([]channelsDomain.ProductChannelListing, error)
 }
 
+// mergeListingMover moves the duplicate's channel listings (its ids in a
+// web shop, bol, ...) onto the existing product, a variant's onto the
+// existing variant its SKUs fold into (variants: duplicate variant id to
+// existing one), so the channel keeps syncing the one product.
+type mergeListingMover interface {
+	MoveListings(ctx context.Context, fromProductID, toProductID string, variants map[string]string) error
+}
+
 // MergeProductsDeps groups MergeProductsUseCase's ports -- more than a
 // constructor's positional parameters can keep readable.
 type MergeProductsDeps struct {
@@ -92,7 +100,10 @@ type MergeProductsDeps struct {
 	CodeAliases        mergeCodeAliases
 	Records            mergeRecordStore
 	Listings           mergeListingLister
-	Outbox             outbox.Repository
+	// ListingMover is nil when the duplicate's listings are deleted
+	// with it (and the channels told to remove it).
+	ListingMover mergeListingMover
+	Outbox       outbox.Repository
 }
 
 type MergeProductsInput struct {
@@ -170,6 +181,9 @@ func (uc *MergeProductsUseCase) Execute(ctx context.Context, in MergeProductsInp
 			}
 		}
 
+		if err := uc.moveListings(ctx, merge, bySKUID); err != nil {
+			return err
+		}
 		for _, r := range uc.deps.ProductReassigners {
 			if err := r.ReassignProduct(ctx, merge.SourceProductID, merge.TargetProductID); err != nil {
 				return err
@@ -216,6 +230,41 @@ func (uc *MergeProductsUseCase) Execute(ctx context.Context, in MergeProductsInp
 		return nil, fmt.Errorf("mergeProducts: %w", err)
 	}
 	return &result, nil
+}
+
+// moveListings moves the duplicate's channel listings onto the existing
+// product, refused when both are listed on one connection
+// (pmsDomain.CheckListings).
+func (uc *MergeProductsUseCase) moveListings(ctx context.Context, merge *pmsDomain.ProductMerge, bySKUID map[string]pmsDomain.SKU) error {
+	if uc.deps.ListingMover == nil {
+		return nil
+	}
+	source, err := uc.deps.Listings.ListByProduct(ctx, merge.SourceProductID)
+	if err != nil || len(source) == 0 {
+		return err
+	}
+	target, err := uc.deps.Listings.ListByProduct(ctx, merge.TargetProductID)
+	if err != nil {
+		return err
+	}
+	conns := func(ls []channelsDomain.ProductChannelListing) []string {
+		out := make([]string, len(ls))
+		for i, l := range ls {
+			out[i] = l.ConnectionID
+		}
+		return out
+	}
+	if err := pmsDomain.CheckListings(conns(source), conns(target)); err != nil {
+		return err
+	}
+	variants := map[string]string{}
+	for _, p := range merge.Pairs {
+		from, to := bySKUID[p.SourceSKUID].VariantID, bySKUID[p.TargetSKUID].VariantID
+		if _, ok := variants[from]; !ok && from != "" && to != "" {
+			variants[from] = to
+		}
+	}
+	return uc.deps.ListingMover.MoveListings(ctx, merge.SourceProductID, merge.TargetProductID, variants)
 }
 
 // blendCosts writes each pair's folded inventory cost (see foldMergePairs)

@@ -146,3 +146,41 @@ func TestCreateProductAndLinkLineItem_propagatesLinkError(t *testing.T) {
 
 	assert.ErrorIs(t, err, procurementDomain.ErrLineItemNotFound)
 }
+
+type stubFindSKU struct {
+	id  string
+	got pmsDomain.SKUCandidate
+}
+
+func (s *stubFindSKU) Execute(_ context.Context, c pmsDomain.SKUCandidate) (string, bool, error) {
+	s.got = c
+	return s.id, s.id != "", nil
+}
+
+func TestCreateProductAndLinkLineItem_linksTheSKUStoredAlready(t *testing.T) {
+	createProduct := &stubCreateProductUC{}
+	link := &stubLinkUC{}
+	find := &stubFindSKU{id: "existing-sku"}
+	uc := appprocurement.NewCreateProductAndLinkLineItemUseCase(createProduct, &stubCreateVariantUC{}, &stubCreateSKUUC{}, link).WithDedupe(find)
+
+	_, err := uc.Execute(context.Background(), appprocurement.CreateProductAndLinkLineItemInput{
+		LineItemID: "line-item-1", ProductName: "Widget", SKUCode: "wid-001", Barcode: "4006381333931",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, pmsDomain.SKUCandidate{SKUCode: "wid-001", Barcode: "4006381333931"}, find.got)
+	assert.Equal(t, "existing-sku", link.gotInput.SKUID)
+	assert.Empty(t, createProduct.gotInput.Name, "no product is made twice")
+}
+
+func TestCreateProductAndLinkLineItem_makesTheProductWhenNoneIsStored(t *testing.T) {
+	createProduct := &stubCreateProductUC{}
+	link := &stubLinkUC{}
+	uc := appprocurement.NewCreateProductAndLinkLineItemUseCase(createProduct, &stubCreateVariantUC{}, &stubCreateSKUUC{}, link).WithDedupe(&stubFindSKU{})
+
+	_, err := uc.Execute(context.Background(), appprocurement.CreateProductAndLinkLineItemInput{LineItemID: "line-item-1", ProductName: "Widget", SKUCode: "W"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Widget", createProduct.gotInput.Name)
+	assert.Equal(t, "sku-1", link.gotInput.SKUID)
+}

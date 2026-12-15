@@ -6,11 +6,12 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { deletePayment, recordPayment } from './api'
+import { deletePayment, getInvoice, recordPayment } from './api'
 import { parseMinor } from './numbers'
 import type { Invoice, Settlement } from './types'
 import { EntityLink } from '../entities/EntityLink'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
+import { PaidTwice } from '../bank/PaymentDuplicates'
 
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
@@ -72,6 +73,10 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
         </dd>
       </dl>
 
+      {balance < 0 && (
+        <PaidTwice token={token} kind="invoice" documentId={invoice.id} reload={invoice.payments}
+          onMerged={() => { getInvoice(token, invoice.id).then(onChange).catch(() => undefined) }} />
+      )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       {adding && (
         <PaymentForm token={token} invoice={invoice} balance={balance}

@@ -1098,5 +1098,15 @@
   "INVOICE_MERGE_TWO_ORDERS": "De facturen horen bij twee verschillende orders; ze kunnen niet worden samengevoegd.",
   "INVOICE_MERGE_CURRENCIES_DIFFER": "De factuur die verdwijnt heeft betalingen in een andere valuta dan de factuur die blijft.",
   "INVOICE_MERGE_OVERPAID": "Samen betalen de betalingen van beide facturen meer dan de factuur. Verwijder eerst de dubbel geboekte betaling (of ontkoppel de banktransactie).",
-  "INVOICE_MERGE_LOCKED": "De factuur die verdwijnt, of een betaling ervan, is geboekt in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken, en kan dus niet weg."
+  "INVOICE_MERGE_LOCKED": "De factuur die verdwijnt, of een betaling ervan, is geboekt in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken, en kan dus niet weg.",
+  "PAYMENT_MERGE_NOT_FOUND": "Die betaling hoort niet bij dit document. Laad de pagina opnieuw en probeer het nog eens.",
+  "PAYMENT_MERGE_SAME": "Een betaling kan niet met zichzelf worden samengevoegd.",
+  "PAYMENT_MERGE_DOCUMENTS_DIFFER": "De betalingen betalen verschillende documenten.",
+  "PAYMENT_MERGE_AMOUNTS_DIFFER": "De betalingen hebben verschillende bedragen, dus de ene is geen kopie van de andere.",
+  "PAYMENT_MERGE_DATES_DIFFER": "De betalingen liggen meer dan twee dagen uit elkaar, dus het zijn twee betalingen.",
+  "PAYMENT_MERGE_BOTH_BANK": "Beide betalingen zijn gekoppeld aan een eigen banktransactie: het zijn twee betalingen. Is een transactie verkeerd gekoppeld, ontkoppel die dan eerst.",
+  "PAYMENT_MERGE_KEEP_BANK": "De betaling die verdwijnt is gekoppeld aan een banktransactie of geboekt op een rekening. Houd die en verwijder de andere.",
+  "PAYMENT_MERGE_NOT_OVERPAID": "Het document is niet met dit bedrag te veel betaald, dus de betaling is niet dubbel geboekt.",
+  "PAYMENT_MERGE_LOCKED": "De betaling die verdwijnt is geboekt in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken, en kan dus niet weg.",
+  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Beide producten staan op hetzelfde verkoopkanaal, elk met een eigen id daar. Samenvoegen zou de synchronisatie met dat kanaal breken: ontkoppel eerst de koppeling van het dubbele product (of verwijder het product in het kanaal)."
 }

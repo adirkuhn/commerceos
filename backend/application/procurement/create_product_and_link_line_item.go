@@ -50,6 +50,22 @@ type CreateProductAndLinkLineItemUseCase struct {
 	createVariantUC createVariantForLinkingUC
 	createSKUUC     createSKUForLinkingUC
 	linkUC          linkLineItemForCreateUC
+	// existing is nil when a product is always made.
+	existing findSKUForLinkingUC
+}
+
+// findSKUForLinkingUC finds the SKU already stored that a SKU code or
+// barcode names (*pmsapp.FindSKUUseCase).
+type findSKUForLinkingUC interface {
+	Execute(ctx context.Context, c pmsDomain.SKUCandidate) (id string, found bool, err error)
+}
+
+// WithDedupe links the line to the SKU already stored with the same SKU
+// code (as codes compare) or GTIN, from any source, instead of making the
+// product twice.
+func (uc *CreateProductAndLinkLineItemUseCase) WithDedupe(existing findSKUForLinkingUC) *CreateProductAndLinkLineItemUseCase {
+	uc.existing = existing
+	return uc
 }
 
 func NewCreateProductAndLinkLineItemUseCase(
@@ -64,6 +80,19 @@ func NewCreateProductAndLinkLineItemUseCase(
 }
 
 func (uc *CreateProductAndLinkLineItemUseCase) Execute(ctx context.Context, in CreateProductAndLinkLineItemInput) (*procurementDomain.PurchaseOrderLineItem, error) {
+	if uc.existing != nil {
+		id, found, err := uc.existing.Execute(ctx, pmsDomain.SKUCandidate{SKUCode: in.SKUCode, Barcode: in.Barcode})
+		if err != nil {
+			return nil, fmt.Errorf("createProductAndLinkLineItem: %w", err)
+		}
+		if found {
+			li, err := uc.linkUC.Execute(ctx, LinkLineItemToSKUInput{LineItemID: in.LineItemID, SKUID: id})
+			if err != nil {
+				return nil, fmt.Errorf("createProductAndLinkLineItem: %w", err)
+			}
+			return li, nil
+		}
+	}
 	// Draft, not Active -- a procurement-created product hasn't been
 	// reviewed (pricing, description, category, images...) yet, so it
 	// shouldn't be live/sellable/pushed to channels the moment it exists.

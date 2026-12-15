@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/adirkuhn/commerceos/application/eventrecord"
-	"github.com/adirkuhn/commerceos/domain/events"
 	"time"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
+	"github.com/adirkuhn/commerceos/domain/events"
 
 	"gorm.io/gorm"
 
@@ -76,6 +78,41 @@ type ImportWooProductsUseCase struct {
 	vatCodes         vat.Repository
 	taxLinkRepo      taxDomain.ExternalTaxClassLinkRepository
 	outbox           eventrecord.Enqueuer
+	// existing finds a SKU already stored from any source by its SKU code
+	// as codes compare or its GTIN (pms SKUFinder); nil matches the exact
+	// SKU code only.
+	existing dedupe.Finder[pmsDomain.SKUCandidate]
+}
+
+// errWooSKULinkedElsewhere: the SKU a Woo product names is a product
+// here linked to another Woo product of the same shop.
+var errWooSKULinkedElsewhere = errors.New("the same product is linked to another Woo product already; merge them in the shop first")
+
+// WithDedupe links a Woo product to the SKU already stored with the same
+// SKU code (as codes compare: "ab-1" is "AB1") or the same GTIN, from any
+// source, instead of storing it twice.
+func (uc *ImportWooProductsUseCase) WithDedupe(f dedupe.Finder[pmsDomain.SKUCandidate]) *ImportWooProductsUseCase {
+	uc.existing = f
+	return uc
+}
+
+// existingSKU is the stored SKU the Woo product is; ErrSKUNotFound for
+// none.
+func (uc *ImportWooProductsUseCase) existingSKU(ctx context.Context, wp integrationsDomain.WooProduct) (*pmsDomain.SKU, error) {
+	if uc.existing == nil {
+		if wp.SKU == "" {
+			return nil, pmsDomain.ErrSKUNotFound
+		}
+		return uc.skuRepo.FindByCode(ctx, wp.SKU)
+	}
+	m, err := uc.existing.FindExisting(ctx, []pmsDomain.SKUCandidate{{SKUCode: wp.SKU, Barcode: wp.GTIN}})
+	if err != nil {
+		return nil, err
+	}
+	if len(m) == 0 {
+		return nil, pmsDomain.ErrSKUNotFound
+	}
+	return uc.skuRepo.FindByID(ctx, m[0].ID)
 }
 
 func NewImportWooProductsUseCase(
@@ -211,8 +248,8 @@ func (uc *ImportWooProductsUseCase) importOne(
 		// different channel), link to it instead of creating a duplicate
 		// — and never touch its stock, since Woo's number isn't
 		// authoritative once CommerceOS already owns this SKU.
-		if wp.SKU != "" {
-			existingSKU, err := uc.skuRepo.FindByCode(ctx, wp.SKU)
+		if wp.SKU != "" || wp.GTIN != "" {
+			existingSKU, err := uc.existingSKU(ctx, wp)
 			if err == nil {
 				existingVariant, err := uc.variantRepo.FindByID(ctx, existingSKU.VariantID)
 				if err != nil {
@@ -220,6 +257,13 @@ func (uc *ImportWooProductsUseCase) importOne(
 				}
 				existingProduct, err := uc.productRepo.FindByID(ctx, existingVariant.ProductID)
 				if err != nil {
+					return err
+				}
+				// Listed on this shop under another id already: a second
+				// listing would sync two Woo products into one.
+				if l, err := uc.listingRepo.FindByProductAndConnection(ctx, existingProduct.ID, in.ConnectionID); err == nil {
+					return fmt.Errorf("%w: SKU %q is product %q here, already linked to Woo product %s", errWooSKULinkedElsewhere, existingSKU.SKUCode, existingProduct.Name, l.ExternalID)
+				} else if !errors.Is(err, channelsDomain.ErrListingNotFound) {
 					return err
 				}
 
