@@ -21,7 +21,7 @@ const order = { id: 'so-1', number: '1001', currency_code: 'EUR' } as SalesOrder
 describe('shipment cards', () => {
   it('a packed order’s label shows its shipment’s card (the row selects the order, so no link)', async () => {
     renderAt(<PackedOrdersList packed={{ from: '2026-12-10', to: '2026-12-10', entries: [{ sales_order: order, packed_at: '2026-12-10T13:05:00Z', packed_by: 'u-1',
-      packing_session_id: 'ps-1', label: { shipment_id: 'sh-1', carrier: 1, barcode: '3SEXAMPLE1', tracking_url: '' } }] }}
+      packing_session_id: 'ps-1', label: { shipment_id: 'sh-1', carrier: 1, barcode: '3SEXAMPLE1', tracking_url: '' } }], total: 1 }}
       loading={false} error="" isOwnDelivery={() => false} selectedId={null} nameFor={() => 'Example'} onSelect={vi.fn()} />, '/packing')
 
     await expectHoverCard(screen.getByText('PostNL · 3SEXAMPLE1'), '/shipments/sh-1')

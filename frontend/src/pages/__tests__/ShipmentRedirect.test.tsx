@@ -31,7 +31,7 @@ describe('shipment short link', () => {
     const { router } = openShortLink(entityPath('shipment', 's-1'))
 
     await waitFor(() => expect(router.state.location.pathname).toBe(entityPath('order', 'o-1')))
-    expect(screen.getByText('order page')).toBeInTheDocument()
+    expect(await screen.findByText('order page')).toBeInTheDocument()
     expect(shipping.getShipment).toHaveBeenCalledWith('tok', 's-1')
     expect(router.state.historyAction).toBe('REPLACE')
   })

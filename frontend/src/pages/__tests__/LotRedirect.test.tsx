@@ -38,7 +38,7 @@ describe('lot short link', () => {
     const { router } = openShortLink(entityPath('lot', 'b-1'))
 
     await waitFor(() => expect(router.state.location.pathname).toBe(inventoryPaths.batchHistory('p-1', 'sku-1', 'b-1')))
-    expect(screen.getByText('lot history')).toBeInTheDocument()
+    expect(await screen.findByText('lot history')).toBeInTheDocument()
     expect(inventory.getBatch).toHaveBeenCalledWith('tok', 'b-1')
     expect(pms.getSKUSummary).toHaveBeenCalledWith('tok', 'sku-1')
     expect(router.state.historyAction).toBe('REPLACE')
