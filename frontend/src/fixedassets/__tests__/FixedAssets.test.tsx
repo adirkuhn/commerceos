@@ -22,6 +22,7 @@ import { expectHoverCard } from '../../test/hoverCard'
 
 vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../../journal/api', async importOriginal => ({ ...(await importOriginal<object>()), getEntry: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../incoming/api', async importOriginal => ({ ...(await importOriginal<object>()), getIncoming: vi.fn(() => new Promise(() => {})), fetchIncomingThumbnail: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
 
 const accounts: LedgerAccount[] = [
@@ -118,6 +119,14 @@ describe('AssetPage', () => {
     await waitFor(() => expect(api.disposeAsset).toHaveBeenCalledWith('t', 'a1', { disposed_on: '2026-10-15', proceeds_minor: 900000, proceeds_account_id: 'bank' }))
     expect(await screen.findByTestId('asset-result')).toHaveTextContent('Gain')
     expect(screen.getByRole('button', { name: 'Undo disposal' })).toBeInTheDocument()
+  })
+
+  it('links the purchase it came from to the incoming document, with its card', async () => {
+    vi.mocked(api.getAsset).mockResolvedValue({ ...van, purchase_line: { document_id: 'doc-1', position: 2 } })
+    render(<MemoryRouter><AssetPage token="t" id="a1" accounts={accounts} currency="EUR" canEdit={false} onBack={vi.fn()} /></MemoryRouter>)
+    await screen.findByTestId('asset-schedule')
+
+    await expectHoverCard(screen.getByRole('link', { name: 'Bought with this purchase' }), '/incoming/doc-1')
   })
 
   it('reads only for a user who cannot change it', async () => {

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { EntityLink } from '../entities/EntityLink'
 import { Loader2, ScanText, TriangleAlert, UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
@@ -65,7 +65,7 @@ export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currenc
       {reading.memory_document_id && reading.marks.line_categories === 'memory' && (
         <p className="text-ink-3">
           {t('reading.fromEarlier')}{' '}
-          <Link to={`/incoming/${encodeURIComponent(reading.memory_document_id)}`} className="text-accent hover:underline">{t('reading.earlierDocument')}</Link>
+          <EntityLink type="incoming" id={reading.memory_document_id} className="text-accent hover:underline">{t('reading.earlierDocument')}</EntityLink>
         </p>
       )}
       {draft && !hasSupplier && reading.status === 'done' && sender.name && (

@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { EntityLink } from '../entities/EntityLink'
 import { ArrowLeft } from 'lucide-react'
 import clsx from 'clsx'
@@ -84,9 +83,9 @@ export function AssetPage({ token, id, accounts, currency, canEdit, onBack }: {
           <h1 className="text-base font-semibold text-ink">{asset.name}</h1>
           {asset.description && <p className="text-xs text-ink-3 whitespace-pre-line">{asset.description}</p>}
           {asset.purchase_line && (
-            <Link to={`/incoming/${encodeURIComponent(asset.purchase_line.document_id)}`} className="text-xs text-accent hover:underline">
+            <EntityLink type="incoming" id={asset.purchase_line.document_id} className="text-xs text-accent hover:underline">
               {t('assets.fromPurchase')}
-            </Link>
+            </EntityLink>
           )}
         </div>
         {canEdit && !editing && (
