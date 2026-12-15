@@ -3,7 +3,8 @@ import { formatDate } from '../format/date'
 import { navItemToPath } from '../routes'
 import type { NavItem } from '../types'
 import type { GlobalSearchResult } from './types'
-import type { EntityType } from '../entities/entityTypes'
+import { entityPath, type EntityType } from '../entities/entityTypes'
+import { transactionOnAccountPath } from '../bank/bankPaths'
 
 // The kinds of record search finds, in the order they are shown: daily
 // work first.
@@ -20,12 +21,15 @@ export const KIND_PAGE: Record<SearchKind, NavItem> = {
   journal_entries: 'bookkeeping',
 }
 
-// The hover card each kind of result shows; the financial kinds have none.
-export const KIND_ENTITY: Partial<Record<SearchKind, EntityType>> = {
+// The hover card each kind of result shows.
+export const KIND_ENTITY: Record<SearchKind, EntityType> = {
   sales_orders: 'order',
   customers: 'customer',
   products: 'product',
   suppliers: 'supplier',
+  incoming_documents: 'incoming',
+  bank_transactions: 'bank-transaction',
+  journal_entries: 'journal-entry',
 }
 
 export interface SearchRow {
@@ -38,13 +42,8 @@ export interface SearchRow {
 
 function path(kind: SearchKind, id: string): string {
   const base = navItemToPath(KIND_PAGE[kind])
-  if (kind === 'journal_entries') return `${base}/entries/${encodeURIComponent(id)}`
+  if (kind === 'journal_entries') return entityPath('journal-entry', id)
   return `${base}/${encodeURIComponent(id)}`
-}
-
-// A bank transaction opens on its account's page.
-function transactionPath(accountId: string, id: string): string {
-  return `${navItemToPath('bank')}/${encodeURIComponent(accountId)}?tx=${encodeURIComponent(id)}`
 }
 
 function joined(...parts: (string | undefined)[]): string {
@@ -78,7 +77,8 @@ export function rowsOf(kind: SearchKind, result: GlobalSearchResult, t: TFunctio
       return (result.bank_transactions ?? []).map(x => ({
         kind, id: x.id, label: x.counterparty_name || x.description || t('ui.searchTransactionFallback'),
         sublabel: joined(formatDate(x.booking_date), x.counterparty_name ? x.description : undefined) || undefined,
-        to: transactionPath(x.account_id, x.id),
+        // Straight to its account's page, where it is shown.
+        to: transactionOnAccountPath(x.account_id, x.id),
       }))
     case 'journal_entries':
       return (result.journal_entries ?? []).map(e => ({

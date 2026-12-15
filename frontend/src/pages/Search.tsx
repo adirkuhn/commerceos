@@ -96,11 +96,7 @@ export default function Search() {
                     <Icon size={15} className="text-ink-3 shrink-0" aria-hidden />
                     <span className="flex-1 min-w-0">
                       <span className="block truncate text-sm text-ink-2">
-                        {(() => {
-                          const entity = KIND_ENTITY[r.kind]
-                          const label = <Highlighted text={r.label} words={words} />
-                          return entity ? <EntityHoverCard type={entity} id={r.id}>{label}</EntityHoverCard> : label
-                        })()}
+                        <EntityHoverCard type={KIND_ENTITY[r.kind]} id={r.id}><Highlighted text={r.label} words={words} /></EntityHoverCard>
                       </span>
                       {r.sublabel && <span className="block truncate text-2xs text-ink-4"><Highlighted text={r.sublabel} words={words} /></span>}
                     </span>

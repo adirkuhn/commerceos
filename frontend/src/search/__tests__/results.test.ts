@@ -8,9 +8,11 @@ const t = ((key: string) => key) as unknown as TFunction<'layout'>
 const empty: GlobalSearchResult = { products: [], suppliers: [], customers: [], sales_orders: [] }
 
 describe('search results: financial kinds', () => {
-  it('come after the daily kinds and have no hover card', () => {
+  it('come after the daily kinds, each with its card', () => {
     expect(SEARCH_KINDS.slice(4)).toEqual(['incoming_documents', 'bank_transactions', 'journal_entries'])
-    expect(KIND_ENTITY.journal_entries).toBeUndefined()
+    expect(KIND_ENTITY.incoming_documents).toBe('incoming')
+    expect(KIND_ENTITY.bank_transactions).toBe('bank-transaction')
+    expect(KIND_ENTITY.journal_entries).toBe('journal-entry')
   })
 
   it('are empty when the response has none (Financial off, older responses)', () => {
