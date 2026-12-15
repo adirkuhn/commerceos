@@ -1,6 +1,8 @@
 package shipping
 
 import (
+	"errors"
+	"log"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -95,6 +97,26 @@ func (h *Handler) ListShipmentsForOrder(c *gin.Context, salesOrderId openapi_typ
 		out[i] = shipmentToResponse(s)
 	}
 	c.JSON(http.StatusOK, gin.H{"data": out, "error": nil})
+}
+
+// GetShipment answers GET /shipping/shipments/{shipmentId}: one shipment,
+// for its hover card and its short link.
+func (h *Handler) GetShipment(c *gin.Context, shipmentId openapi_types.UUID) {
+	s, err := h.getShipment.Execute(c.Request.Context(), shipmentId.String())
+	switch {
+	case errors.Is(err, shippingDomain.ErrShipmentNotFound):
+		mapErr(c, err)
+		return
+	case err != nil:
+		// A plain read talks to no carrier: anything else is our own
+		// failure, never shown (mapErr's default would pass it on as an
+		// upstream message).
+		log.Printf("shipping: getShipment: %v", err)
+		middleware.Fail(c, http.StatusInternalServerError, "internal", "internal server error")
+		return
+	}
+	resp := shipmentToResponse(*s)
+	c.JSON(http.StatusOK, genshipping.ShipmentResponse{Data: &resp})
 }
 
 func (h *Handler) CancelShipment(c *gin.Context, shipmentId openapi_types.UUID) {

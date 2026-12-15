@@ -31,7 +31,7 @@ func (s *stubConnectPostNL) Execute(_ context.Context, in appintegrations.Connec
 
 func postnlRouter(connect *stubConnectPostNL) http.Handler {
 	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{},
-		nil, shippinghandler.NewPostNLHandler(connect, &stubGetPostNL{}, &stubUpdatePostNL{}))
+		nil, shippinghandler.NewPostNLHandler(connect, &stubGetPostNL{}, &stubUpdatePostNL{}), &stubGetShipment{})
 	return newTestRouter(h)
 }
 
@@ -102,7 +102,7 @@ func (s *stubUpdatePostNL) Execute(_ context.Context, id string, in appintegrati
 
 func postnlAccountRouter(get *stubGetPostNL, update *stubUpdatePostNL) http.Handler {
 	h := shippinghandler.NewHandler(&stubConnect{}, &stubRegisterWebhook{}, &stubGetSettings{}, &stubUpdateSettings{}, &stubUpsertOverride{}, &stubCreateShipment{}, &stubGetLabel{}, &stubListShipments{}, &stubExportMyParcelOrder{}, &stubListTrackingEvents{}, &stubRefreshTracking{}, &stubLookupAddress{}, &stubCancelShipment{}, &stubGetDeliveryEstimate{},
-		nil, shippinghandler.NewPostNLHandler(&stubConnectPostNL{}, get, update))
+		nil, shippinghandler.NewPostNLHandler(&stubConnectPostNL{}, get, update), &stubGetShipment{})
 	return newTestRouter(h)
 }
 
