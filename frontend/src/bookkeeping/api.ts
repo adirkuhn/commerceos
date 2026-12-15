@@ -58,6 +58,19 @@ export function listLedgerAccounts(token: string, opts: { usage?: boolean } = {}
   return codedRequest<LedgerAccount[]>('GET', `${base()}/ledger-accounts${opts.usage ? '?usage=true' : ''}`, token)
 }
 
+// Two accounts of the chart that look like one account twice (the same
+// name, or an RGS code only the two share). Read-only: never merged.
+export interface LedgerAccountDuplicatePair {
+  a: LedgerAccount
+  b: LedgerAccount
+  reasons: ('same_name' | 'same_taxonomy')[]
+}
+
+// GET /ledger-accounts/duplicates.
+export function listLedgerAccountDuplicates(token: string): Promise<LedgerAccountDuplicatePair[]> {
+  return codedRequest<LedgerAccountDuplicatePair[]>('GET', `${base()}/ledger-accounts/duplicates`, token)
+}
+
 export interface LedgerAccountInput {
   code: string
   name: string

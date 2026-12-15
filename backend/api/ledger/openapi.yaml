@@ -143,6 +143,25 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /ledger-accounts/duplicates:
+    get:
+      operationId: listLedgerAccountDuplicates
+      summary: Accounts that look like one account twice (read-only)
+      description: >
+        Pairs of accounts of one type with the same name (letters and
+        digits, any case), or an RGS code only the two of them share (an
+        import that added an account the chart scheme had). Never merged:
+        the journal is append-only and has no reclassification, so each
+        keeps the entries booked on it. The shop books on one from now on
+        and archives the other.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountDuplicateListResponse'
+
   /ledger-accounts/{id}:
     parameters:
       - name: id
@@ -403,6 +422,26 @@ components:
       properties:
         data: { $ref: '#/components/schemas/LedgerAccount' }
         error: { nullable: true }
+
+    LedgerAccountDuplicateReason:
+      type: string
+      enum: [same_name, same_taxonomy]
+    LedgerAccountDuplicatePair:
+      type: object
+      required: [a, b, reasons]
+      properties:
+        a: { $ref: '#/components/schemas/LedgerAccount' }
+        b: { $ref: '#/components/schemas/LedgerAccount' }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/LedgerAccountDuplicateReason' }
+    LedgerAccountDuplicateListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/LedgerAccountDuplicatePair' }
 
     LedgerAccountListResponse:
       type: object

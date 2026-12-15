@@ -1098,5 +1098,15 @@
   "INVOICE_MERGE_TWO_ORDERS": "As faturas são de dois pedidos diferentes, por isso não podem ser mescladas.",
   "INVOICE_MERGE_CURRENCIES_DIFFER": "A fatura a remover tem pagamentos em outra moeda que a fatura que fica.",
   "INVOICE_MERGE_OVERPAID": "Juntos, os pagamentos das duas faturas pagam mais do que a fatura. Exclua primeiro o pagamento registrado em dobro (ou desfaça a conciliação da transação bancária).",
-  "INVOICE_MERGE_LOCKED": "A fatura a remover, ou um pagamento dela, está lançada em um ano fechado, um período de IVA declarado ou antes do início da contabilidade, por isso não pode ser removida."
+  "INVOICE_MERGE_LOCKED": "A fatura a remover, ou um pagamento dela, está lançada em um ano fechado, um período de IVA declarado ou antes do início da contabilidade, por isso não pode ser removida.",
+  "PAYMENT_MERGE_NOT_FOUND": "Esse pagamento não é deste documento. Recarregue a página e tente novamente.",
+  "PAYMENT_MERGE_SAME": "Um pagamento não pode ser unido a si mesmo.",
+  "PAYMENT_MERGE_DOCUMENTS_DIFFER": "Os pagamentos pagam documentos diferentes.",
+  "PAYMENT_MERGE_AMOUNTS_DIFFER": "Os pagamentos têm valores diferentes, então um não é cópia do outro.",
+  "PAYMENT_MERGE_DATES_DIFFER": "Os pagamentos têm mais de dois dias de diferença, então são dois pagamentos.",
+  "PAYMENT_MERGE_BOTH_BANK": "Os dois pagamentos estão conciliados com sua própria transação bancária: são dois pagamentos. Se uma transação foi conciliada errado, desfaça a conciliação primeiro.",
+  "PAYMENT_MERGE_KEEP_BANK": "O pagamento a remover está conciliado com uma transação bancária ou lançado em uma conta. Mantenha esse e remova o outro.",
+  "PAYMENT_MERGE_NOT_OVERPAID": "O documento não está pago a mais por esse valor, então o pagamento não foi registrado em dobro.",
+  "PAYMENT_MERGE_LOCKED": "O pagamento a remover está lançado em um ano fechado, um período de IVA declarado ou antes do início da contabilidade, por isso não pode ser removido.",
+  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Os dois produtos estão listados no mesmo canal de vendas, cada um com seu próprio id lá. Unir quebraria a sincronização desse canal: desvincule primeiro a listagem do produto duplicado (ou remova o produto no canal)."
 }

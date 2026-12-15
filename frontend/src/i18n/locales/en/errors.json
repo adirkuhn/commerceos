@@ -1098,5 +1098,15 @@
   "INVOICE_MERGE_TWO_ORDERS": "The invoices are for two different orders, so they cannot be merged.",
   "INVOICE_MERGE_CURRENCIES_DIFFER": "The invoice to merge away has payments in another currency than the one to keep.",
   "INVOICE_MERGE_OVERPAID": "Together, the payments of both invoices pay more than the invoice. Delete the payment recorded twice (or unmatch its bank transaction) first.",
-  "INVOICE_MERGE_LOCKED": "The invoice to merge away, or one of its payments, is booked in a closed year, a filed VAT period or before the books start, so it cannot be removed."
+  "INVOICE_MERGE_LOCKED": "The invoice to merge away, or one of its payments, is booked in a closed year, a filed VAT period or before the books start, so it cannot be removed.",
+  "PAYMENT_MERGE_NOT_FOUND": "That payment is not one of this document's. Reload the page and try again.",
+  "PAYMENT_MERGE_SAME": "A payment cannot be merged with itself.",
+  "PAYMENT_MERGE_DOCUMENTS_DIFFER": "The payments pay different documents.",
+  "PAYMENT_MERGE_AMOUNTS_DIFFER": "The payments are of different amounts, so one is not a copy of the other.",
+  "PAYMENT_MERGE_DATES_DIFFER": "The payments are dated more than two days apart, so they are two payments.",
+  "PAYMENT_MERGE_BOTH_BANK": "Both payments are matched with their own bank transaction: they are two payments. If one transaction is matched wrongly, unmatch it first.",
+  "PAYMENT_MERGE_KEEP_BANK": "The payment to remove is matched with a bank transaction or booked on an account. Keep that one and remove the other.",
+  "PAYMENT_MERGE_NOT_OVERPAID": "The document is not paid more than it is owed by this amount, so the payment was not recorded twice.",
+  "PAYMENT_MERGE_LOCKED": "The payment to remove is booked in a closed year, a filed VAT period or before the books start, so it cannot be removed.",
+  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Both products are listed on the same sales channel, each under its own id there. Merging would break that channel's sync: unlink the duplicate's listing (or remove the product in the channel) first."
 }

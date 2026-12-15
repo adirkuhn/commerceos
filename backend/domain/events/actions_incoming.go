@@ -48,3 +48,12 @@ var (
 	IncomingAttachmentDeleted = defineAction("incoming.attachment.deleted",
 		"A file was removed from a draft incoming document; entity_id is the attachment (data: document_id).")
 )
+
+// Payments recorded twice (application/paydedupe): by two sources, or by
+// a source and a bank match.
+var (
+	IncomingPaymentMerged = defineAction("incoming.payment.merged",
+		"The shop found a payment recorded twice on an incoming document and removed the second (incoming.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: document_id, merged_id).")
+	IncomingPaymentSourceLinked = defineAction("incoming.payment.source_linked",
+		"A source (an import) delivered a payment the document has already (the same amount, dated at most two days apart); it was linked to the stored one instead of being recorded twice. entity_id is the payment (data: document_id, source).")
+)

@@ -595,5 +595,19 @@
     "showAll": "Alleen {{supplier}} · alles tonen",
     "supplier": "Leverancier",
     "title": "Kostprijshistorie per leverancier"
+  },
+  "duplicates": {
+    "name": "Naam",
+    "sku": "SKU",
+    "barcode": "Barcode",
+    "channels": "Verkocht op",
+    "added": "Toegevoegd",
+    "weak": "Alleen de naam komt overeen: controleer of het één product is voordat je samenvoegt.",
+    "pairSkus": "De SKU's van deze producten kunnen niet vanzelf aan elkaar gekoppeld worden. Open het dubbele product en voeg het daar samen, met per SKU de juiste koppeling.",
+    "reason": {
+      "same_sku": "Zelfde SKU",
+      "same_barcode": "Zelfde barcode",
+      "same_name": "Zelfde naam"
+    }
   }
 }

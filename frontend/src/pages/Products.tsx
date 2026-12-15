@@ -18,6 +18,7 @@ import { Money } from '../format/amountVisibility'
 import { ProductEditPage } from '../pms/ProductEditPage'
 import { apiErrorText } from '../api/apiErrorText'
 import { rowOpenProps } from '../components/common/rowOpen'
+import { ProductDuplicates } from '../pms/ProductDuplicates'
 const PAGE_SIZE = 20
 
 // 409 codes for "can't delete, history references it" (backend
@@ -69,7 +70,7 @@ export default function Products() {
   // Back/Forward to a URL with a different ?q= updates the box too.
   useEffect(() => { setSearchInput(search) }, [search])
 
-  const { products, total, loading, error, create: createProduct, update: updateProduct, remove: removeProduct } =
+  const { products, total, loading, error, refresh, create: createProduct, update: updateProduct, remove: removeProduct } =
     useProducts(token ?? '', { page, perPage: PAGE_SIZE, search })
   const { categories, create: createCategory, update: updateCategory } = useCategories(token ?? '')
 
@@ -173,6 +174,8 @@ export default function Products() {
           {(error || duplicateError || deleteError) && <span className={clsx('text-xs text-danger ml-auto', LIST_TOOLBAR_INLINE)}>{error || duplicateError || deleteError}</span>}
         </div>
       </div>
+
+      <ProductDuplicates token={token ?? ''} onMerged={() => { void refresh() }} />
 
       {/* Table */}
       <div className="flex-1 overflow-auto">

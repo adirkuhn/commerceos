@@ -11,6 +11,7 @@ import (
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -878,4 +879,60 @@ func TestImportWooProducts_getProductUnitsFailureDegradesGracefullyInsteadOfAbor
 	require.NoError(t, err)
 	require.Equal(t, 1, result.Imported)
 	require.Nil(t, h.skuRepo.created[0].WeightGrams)
+}
+
+// skuFinder is the SKU dedupe finder over a fixed list of stored SKUs.
+type skuFinder []pmsDomain.StoredSKU
+
+func (f skuFinder) FindExisting(_ context.Context, in []pmsDomain.SKUCandidate) ([]dedupe.Match, error) {
+	return pmsDomain.MatchExistingSKUs(in, f), nil
+}
+
+func TestImportWooProducts_linksBySKUCodeAsCodesCompareOrGTIN(t *testing.T) {
+	for name, wp := range map[string]func(integrationsDomain.WooProduct) integrationsDomain.WooProduct{
+		"sku code written otherwise": func(wp integrationsDomain.WooProduct) integrationsDomain.WooProduct {
+			wp.SKU = "pic-bacon 40"
+			return wp
+		},
+		"GTIN": func(wp integrationsDomain.WooProduct) integrationsDomain.WooProduct {
+			wp.SKU, wp.GTIN = "WOO-ONLY", "4006381333931"
+			return wp
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness([]integrationsDomain.WooProduct{wp(simpleWooProduct())})
+			h.skuRepo.byID = map[string]pmsDomain.SKU{"existing-sku": {ID: "existing-sku", VariantID: "existing-variant", SKUCode: "PIC-BACON-40"}}
+			h.variantRepo.findByIDResult = &pmsDomain.Variant{ID: "existing-variant", ProductID: "existing-product"}
+			h.productRepo.byID = map[string]pmsDomain.Product{"existing-product": {ID: "existing-product", Name: "Existing Product"}}
+
+			uc := h.newImportUseCase(t, 3).WithDedupe(skuFinder{{ID: "existing-sku", SKUCode: "PIC-BACON-40", Barcode: "4006381333931"}})
+			result, err := uc.Execute(context.Background(), appchannels.ImportWooProductsInput{
+				ConnectionID: "conn-1", DefaultWarehouseID: "wh-1", DefaultCurrency: "EUR",
+			})
+
+			require.NoError(t, err)
+			require.Equal(t, 1, result.AlreadyLinked)
+			require.Empty(t, h.productRepo.createdProducts)
+			require.Len(t, h.listingRepo.created, 1)
+			require.Equal(t, "existing-product", h.listingRepo.created[0].ProductID)
+		})
+	}
+}
+
+func TestImportWooProducts_neverLinksAProductListedOnTheShopAlready(t *testing.T) {
+	h := newHarness([]integrationsDomain.WooProduct{simpleWooProduct()})
+	h.skuRepo.byID = map[string]pmsDomain.SKU{"existing-sku": {ID: "existing-sku", VariantID: "existing-variant", SKUCode: "7896222211910"}}
+	h.variantRepo.findByIDResult = &pmsDomain.Variant{ID: "existing-variant", ProductID: "existing-product"}
+	h.productRepo.byID = map[string]pmsDomain.Product{"existing-product": {ID: "existing-product", Name: "Existing Product"}}
+	h.listingRepo.byProduct["existing-product"] = channelsDomain.ProductChannelListing{ProductID: "existing-product", ConnectionID: "conn-1", ExternalID: "111"}
+
+	uc := h.newImportUseCase(t, 2).WithDedupe(skuFinder{{ID: "existing-sku", SKUCode: "7896222211910"}})
+	result, err := uc.Execute(context.Background(), appchannels.ImportWooProductsInput{
+		ConnectionID: "conn-1", DefaultWarehouseID: "wh-1", DefaultCurrency: "EUR",
+	})
+
+	require.NoError(t, err)
+	require.Empty(t, h.listingRepo.created)
+	require.Len(t, result.Errors, 1)
+	require.Contains(t, result.Errors[0], "111")
 }

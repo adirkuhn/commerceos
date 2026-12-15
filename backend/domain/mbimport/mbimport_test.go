@@ -107,6 +107,33 @@ func TestMatchAccount_by_RGS_code_then_number_then_name(t *testing.T) {
 	assert.False(t, ok)
 }
 
+func TestMatchAccount_number_then_RGS_never_another_meaning(t *testing.T) {
+	tax := func(c string) *struct {
+		Code string `json:"code"`
+	} {
+		return &struct {
+			Code string `json:"code"`
+		}{c}
+	}
+	chart := []ledger.Account{
+		{ID: "car", Code: "4000", Name: "Autokosten", Type: ledger.Expenses, Taxonomy: "WBedAutBra"},
+		{ID: "staff", Code: "4100", Name: "Lonen", Type: ledger.Expenses, Taxonomy: "WPerLesLoo"},
+		{ID: "sales", Code: "8000", Name: "Omzet", Type: ledger.Revenue},
+		{ID: "sales-rgs", Code: "8100", Name: "Omzet hoog", Type: ledger.Revenue, Taxonomy: "WOmzNopOlh"},
+	}
+	// Number 4000 here is car costs; the import's 4000 is wages (its RGS
+	// says so): matched by RGS, not by number.
+	id, ok := mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: "Salarissen", AccountType: "expenses", AccountID: code("4000"), Taxonomy: tax("WPerLesLoo")})
+	assert.True(t, ok)
+	assert.Equal(t, "staff", id)
+	// The same number, the chart's account without an RGS code: the number.
+	id, _ = mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: "Sales", AccountType: "revenue", AccountID: code("8000"), Taxonomy: tax("WOmzNopOlh")})
+	assert.Equal(t, "sales", id)
+	// A name of another type is another account.
+	_, ok = mbimport.MatchAccount(chart, mbimport.LedgerAccount{Name: "Omzet", AccountType: "expenses"})
+	assert.False(t, ok)
+}
+
 func TestNewAccount_takes_its_number_when_free(t *testing.T) {
 	chart := []ledger.Account{{Code: "4500"}, {Code: "8000"}}
 	got := mbimport.NewAccount(chart, mbimport.LedgerAccount{Name: "Marketing", AccountID: code("4700")}, ledger.Expenses)

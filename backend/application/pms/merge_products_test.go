@@ -328,3 +328,66 @@ func TestMergeProducts_onlyTenantAdminsMayMerge(t *testing.T) {
 	require.ErrorIs(t, err, pmsDomain.ErrProductMergeForbidden)
 	assert.Empty(t, h.catalog.deleted)
 }
+
+type listingsByProduct map[string][]channelsDomain.ProductChannelListing
+
+func (f listingsByProduct) ListByProduct(_ context.Context, id string) ([]channelsDomain.ProductChannelListing, error) {
+	return f[id], nil
+}
+
+type fakeListingMover struct {
+	moved    [][2]string
+	variants map[string]string
+	after    listingsByProduct
+}
+
+func (f *fakeListingMover) MoveListings(_ context.Context, from, to string, variants map[string]string) error {
+	f.moved, f.variants = append(f.moved, [2]string{from, to}), variants
+	f.after[to] = append(f.after[to], f.after[from]...)
+	delete(f.after, from)
+	return nil
+}
+
+func newListingHarness(t *testing.T, listings listingsByProduct) (*mergeHarness, *fakeListingMover) {
+	h := newMergeHarness(t)
+	mover := &fakeListingMover{after: listings}
+	h.uc = apppms.NewMergeProductsUseCase(newMockGormDBN(t, 2), apppms.MergeProductsDeps{
+		Products: h.catalog, Variants: h.catalog, SKUs: h.catalog, OnHand: h.onHand,
+		SKUReassigners:     []apppms.SKUReferenceReassigner{h.inventory, h.orders},
+		ProductReassigners: []apppms.ProductReferenceReassigner{h.products},
+		Ledger:             h.ledger, CodeAliases: h.aliases, Records: h.records, Listings: listings, ListingMover: mover, Outbox: h.outbox,
+	})
+	return h, mover
+}
+
+func TestMergeProducts_movesTheDuplicatesChannelListingsOntoTheExistingProduct(t *testing.T) {
+	h, mover := newListingHarness(t, listingsByProduct{
+		"dup": {{ConnectionID: "woo", Provider: "woocommerce", ExternalID: "99"}},
+	})
+
+	_, err := h.uc.Execute(mergeCtx(), apppms.MergeProductsInput{SourceProductID: "dup", TargetProductID: "orig", MergedBy: "user-1"})
+
+	require.NoError(t, err)
+	assert.Equal(t, [][2]string{{"dup", "orig"}}, mover.moved)
+	assert.Equal(t, map[string]string{"vd": "vo"}, mover.variants)
+	for i, subject := range h.outbox.calls {
+		if subject == "pms.product.deleted" {
+			var ev events.ProductDeleted
+			require.NoError(t, json.Unmarshal(h.outbox.payloads[i], &ev))
+			assert.Empty(t, ev.Listings, "the listing moved: the channel keeps its product")
+		}
+	}
+}
+
+func TestMergeProducts_refusesWhenBothAreListedOnOneChannel(t *testing.T) {
+	h, mover := newListingHarness(t, listingsByProduct{
+		"dup":  {{ConnectionID: "woo", Provider: "woocommerce", ExternalID: "99"}},
+		"orig": {{ConnectionID: "woo", Provider: "woocommerce", ExternalID: "12"}},
+	})
+
+	_, err := h.uc.Execute(mergeCtx(), apppms.MergeProductsInput{SourceProductID: "dup", TargetProductID: "orig", MergedBy: "user-1"})
+
+	require.ErrorIs(t, err, pmsDomain.ErrMergeChannelConflict)
+	assert.Empty(t, mover.moved)
+	assert.Empty(t, h.inventory.calls, "nothing moves")
+}

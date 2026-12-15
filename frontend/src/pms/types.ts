@@ -590,3 +590,15 @@ export interface SKULinkSummary {
   sku_code: string
   barcode: string
 }
+
+// A product as the "Possible duplicates" list shows it.
+export interface ProductDuplicateSummary {
+  id: string
+  name: string
+  sku_codes: string[]
+  // Its SKUs' barcodes and one-unit barcode aliases.
+  barcodes: string[]
+  // The channels (providers) it is listed on.
+  channels: string[]
+  created_at: string
+}

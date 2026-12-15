@@ -661,6 +661,17 @@
       "confirm": "Schema resetten",
       "cancel": "Annuleren",
       "failed": "Kon het rekeningschema niet resetten"
+    },
+    "duplicates": {
+      "title": "Rekeningen die mogelijk twee keer bestaan",
+      "titleCount_one": "{{count}} paar rekeningen is mogelijk één rekening die twee keer bestaat",
+      "titleCount_other": "{{count}} paren rekeningen zijn mogelijk één rekening die twee keer bestaat",
+      "guidance": "Rekeningen worden nooit samengevoegd: de boeken houden elke boeking waar die geboekt is. Zijn twee rekeningen eigenlijk één, boek dan voortaan op één ervan, archiveer de andere en verplaats zo nodig een saldo met een memoriaalboeking.",
+      "archived": "gearchiveerd",
+      "reason": {
+        "same_name": "zelfde naam",
+        "same_taxonomy": "zelfde RGS-code"
+      }
     }
   },
   "tax": {

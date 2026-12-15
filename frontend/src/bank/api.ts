@@ -4,7 +4,7 @@ import { appEnv } from '../config/appEnv'
 import type {
   BankAccount, BankAccountInput, BankBalanceCheck, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
-  TransactionFilter, TransactionPage,
+  PaymentDuplicateKind, PaymentDuplicatePair, TransactionFilter, TransactionPage,
 } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
@@ -339,4 +339,19 @@ export function removeEnableBankingKey(token: string): Promise<BankConnectionSet
 /** Tries the application with Enable Banking; no bank is asked for access. */
 export function checkEnableBanking(token: string): Promise<void> {
   return codedRequest<void>('POST', `${settingsURL()}/check`, token)
+}
+
+/**
+ * The payments recorded twice on overpaid invoices and supplier documents;
+ * with only, those on one document.
+ */
+export function listPaymentDuplicates(token: string, only?: { kind: PaymentDuplicateKind; documentId: string }): Promise<PaymentDuplicatePair[]> {
+  const params = only ? `?${new URLSearchParams({ kind: only.kind, document_id: only.documentId })}` : ''
+  return codedRequest<PaymentDuplicatePair[]>('GET', `${api()}/bank-payment-duplicates${params}`, token)
+}
+
+/** Removes drop, recorded twice, from the document; keep stays. */
+export function mergePaymentDuplicates(token: string, kind: PaymentDuplicateKind, documentId: string, keepId: string, dropId: string): Promise<void> {
+  return codedRequest<void>('POST', `${api()}/bank-payment-duplicates/merge`, token,
+    { kind, document_id: documentId, keep_id: keepId, drop_id: dropId })
 }

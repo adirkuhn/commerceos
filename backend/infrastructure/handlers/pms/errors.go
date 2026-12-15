@@ -32,7 +32,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, pmsDomain.ErrDuplicateBarcode),
 		errors.Is(err, pmsDomain.ErrDuplicateScaleCode),
 		errors.Is(err, pmsDomain.ErrDuplicateBarcodeAliasCode),
-		errors.Is(err, pmsDomain.ErrDuplicateScaleCodeAlias):
+		errors.Is(err, pmsDomain.ErrDuplicateScaleCodeAlias),
+		errors.Is(err, pmsDomain.ErrMergeChannelConflict):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, pmsDomain.ErrProductMergeForbidden):
 		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)

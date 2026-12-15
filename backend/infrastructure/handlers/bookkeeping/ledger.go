@@ -35,6 +35,7 @@ type editLedgerAccountsUC interface {
 	Archive(ctx context.Context, id string) (ledger.Account, error)
 	Restore(ctx context.Context, id string) (ledger.Account, error)
 	Delete(ctx context.Context, id string) error
+	Duplicates(ctx context.Context) ([]ledger.DuplicatePair, error)
 }
 
 type chartActionUC interface {
@@ -265,4 +266,27 @@ func failLedger(c *gin.Context, err error) {
 		log.Printf("bookkeeping: chart: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")
 	}
+}
+
+// ListLedgerAccountDuplicates lists the accounts that look like one
+// account twice; read-only (they are never merged).
+func (h *LedgerHandler) ListLedgerAccountDuplicates(c *gin.Context) {
+	out := []genledger.LedgerAccountDuplicatePair{}
+	if h.edit == nil {
+		c.JSON(http.StatusOK, genledger.LedgerAccountDuplicateListResponse{Data: out})
+		return
+	}
+	pairs, err := h.edit.Duplicates(c.Request.Context())
+	if err != nil {
+		failLedger(c, err)
+		return
+	}
+	for _, p := range pairs {
+		reasons := make([]genledger.LedgerAccountDuplicateReason, len(p.Reasons))
+		for i, r := range p.Reasons {
+			reasons[i] = genledger.LedgerAccountDuplicateReason(r)
+		}
+		out = append(out, genledger.LedgerAccountDuplicatePair{A: toGenAccount(p.A), B: toGenAccount(p.B), Reasons: reasons})
+	}
+	c.JSON(http.StatusOK, genledger.LedgerAccountDuplicateListResponse{Data: out})
 }

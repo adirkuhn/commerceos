@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -70,6 +71,9 @@ type Service struct {
 	fields    requiredFields
 	rates     rateFinder
 	dedupe    *Dedupe
+	// payRefs is nil when a source's payment is recorded without looking
+	// for it (see WithPaymentRefs).
+	payRefs paydedupe.Refs
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and

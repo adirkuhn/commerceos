@@ -527,5 +527,36 @@
     "difference": "diferença:",
     "hint": "Uma duplicata, uma transação faltando ou um saldo inicial não informado pode causar isso.",
     "failed": "Não foi possível carregar a verificação de saldo."
+  },
+  "paymentDuplicates": {
+    "title": "Possíveis pagamentos duplicados",
+    "intro": "Documentos pagos a mais porque um pagamento foi registrado duas vezes. Unir remove a cópia; o pagamento conciliado com o banco fica.",
+    "paidTwice": "Pago duas vezes?",
+    "pair": "{{drop}} parece uma cópia de {{keep}}.",
+    "merge": "Unir",
+    "confirmTitle": "Remover o pagamento registrado duas vezes?",
+    "confirmText": "O pagamento de {{drop}} é removido e seu lançamento estornado; {{keep}} fica. Isso não pode ser desfeito.",
+    "failed": "Não foi possível unir os pagamentos.",
+    "document": "Documento",
+    "party": "Cliente ou fornecedor",
+    "paidOn": "Pago em",
+    "amount": "Valor",
+    "source": "Registrado por",
+    "overpaid": "Pago a mais",
+    "onAccount": "lançado em uma conta",
+    "kind": {
+      "invoice": "Fatura",
+      "incoming": "Compra"
+    },
+    "sourceName": {
+      "manual": "manualmente",
+      "bank": "banco",
+      "order": "regra de pedido",
+      "bookkeeping_import": "importação contábil"
+    },
+    "reason": {
+      "bank_and_recorded": "Banco e registrado",
+      "two_sources": "Duas fontes"
+    }
   }
 }

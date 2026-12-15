@@ -18,6 +18,7 @@ vi.mock('../../auth/AuthContext', () => ({
 
 vi.mock('../../pms/api', () => ({
   listProducts: vi.fn(),
+  listProductDuplicates: vi.fn(async () => []),
   createProduct: vi.fn(),
   updateProduct: vi.fn(),
   deleteProduct: vi.fn(),

@@ -231,3 +231,22 @@ func (uc *LedgerAccountsUseCase) Delete(ctx context.Context, id string) error {
 	}
 	return nil
 }
+
+// Duplicates lists the chart's accounts that look like one stored twice
+// (ledger.SuspectedDuplicates); read-only: the journal has no
+// reclassification, so accounts with entries are never merged.
+func (uc *LedgerAccountsUseCase) Duplicates(ctx context.Context) ([]ledger.DuplicatePair, error) {
+	var out []ledger.DuplicatePair
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		chart, err := uc.accounts.List(ctx)
+		if err != nil {
+			return err
+		}
+		out = ledger.SuspectedDuplicates(chart)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("ledgerAccountDuplicates: %w", err)
+	}
+	return out, nil
+}

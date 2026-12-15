@@ -189,7 +189,7 @@ func main() {
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		categoryRepo, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockRecorderUC, uploadMediaUC,
 		vatCodes, taxLinkRepo, repositories.NewOutboxRepository(db),
-	)
+	).WithDedupe(pmsapp.SKUFinder{Store: skuRepo})
 	// Notifications honour each tenant's delivery preferences (bell and/or
 	// email); the email half is sent by NotificationEmailConsumer below.
 	notifyUC := notificationsapp.NewDeliverNotificationUseCase(db, notificationRepo, repositories.NewNotificationPreferencesRepo(db), outboxRepo)

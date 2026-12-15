@@ -16,12 +16,14 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -176,7 +178,10 @@ func (a *Applier) settle(ctx context.Context, order *oms.SalesOrder, inv *invoic
 		paidOn = *inv.IssueDate
 	}
 	_, err = a.d.Invoices.RecordPayment(ctx, inv.ID, appinvoices.PaymentInput{
-		PaidOn: paidOn, AmountMinor: order.TotalMinorUnits, LedgerAccountID: booking.LedgerAccountID})
+		PaidOn: paidOn, AmountMinor: order.TotalMinorUnits, LedgerAccountID: booking.LedgerAccountID,
+		// Recorded once: the order's payment the invoice has from another
+		// source (an import) is linked instead (application/paydedupe).
+		Source: &dedupe.Ref{Source: paydedupe.SourceOrder, ExternalID: order.ID}})
 	return err
 }
 

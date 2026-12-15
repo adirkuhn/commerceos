@@ -57,6 +57,8 @@ type Handler struct {
 	proposal proposalService
 	batch    batchService
 	conn     connectionService
+	// payments is nil when payments recorded twice are not listed.
+	payments paymentDedupe
 }
 
 // NewHandler serves the API; svc also does the matching, the payment
@@ -86,7 +88,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 		WithFeeds(feeds, conns, conns, notifier).
 		WithSources(repo).
 		WithBalances(repo)
-	genbank.RegisterHandlers(rg, NewHandler(svc))
+	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)))
 }
 
 var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,

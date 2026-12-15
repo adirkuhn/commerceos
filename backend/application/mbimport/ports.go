@@ -147,6 +147,10 @@ type Payment struct {
 	// was booked on (a lease, a loan, a write-off); nil waits on the
 	// suspense account for its bank transaction.
 	LedgerAccountID *string
+	// SourceID is the payment's id in the administration Administration,
+	// kept with the payment so it is recorded once ("" when not known).
+	SourceID       string
+	Administration string
 }
 
 // DocumentKind is what a payment pays: a sales invoice or an incoming
