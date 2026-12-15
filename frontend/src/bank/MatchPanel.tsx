@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { ArrowRight, Search, Undo2, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -14,7 +13,7 @@ import { parseMinor } from '../invoices/numbers'
 import {
   bookPayout, getMatches, getPayout, getSuggestions, linkTransaction, matchBatch, unlinkAllocation, unlinkPayment,
 } from './api'
-import { MATCH_KIND, type BankAccount, type DocumentSuggestion, type LinkInput, type MatchKind, type Matches, type Payout, type Suggestions } from './types'
+import { MATCH_KIND, matchEntity, type BankAccount, type DocumentSuggestion, type LinkInput, type MatchKind, type Matches, type Payout, type Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
 import { EntityLink } from '../entities/EntityLink'
 
@@ -271,15 +270,9 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                 <ul className="divide-y divide-line/60 rounded-lg border border-line">
                   {matches.payments.map(p => (
                     <li key={p.payment_id} className="flex items-center gap-2 px-3 py-2 text-xs">
-                      {p.kind === MATCH_KIND.invoice ? (
-                        <EntityLink type="invoice" id={p.target_id} className="text-accent hover:underline truncate">
-                          {t(`match.kind.${p.kind}`)} {p.label || '—'}
-                        </EntityLink>
-                      ) : (
-                        <Link to={`/incoming/${encodeURIComponent(p.target_id)}`} className="text-accent hover:underline truncate">
-                          {t(`match.kind.${p.kind}`)} {p.label || '—'}
-                        </Link>
-                      )}
+                      <EntityLink type={matchEntity(p.kind)} id={p.target_id} className="text-accent hover:underline truncate">
+                        {t(`match.kind.${p.kind}`)} {p.label || '—'}
+                      </EntityLink>
                       {p.via !== 'manual' && <span className="text-2xs text-ink-4">{t(`match.via.${p.via}`)}</span>}
                       <Money minor={p.amount_minor} currency={tx.currency} className="ml-auto tabular-nums text-ink-2" />
                       <button type="button" disabled={busy} onClick={() => { void act(() => unlinkPayment(token, transactionId, p.payment_id)) }}
@@ -333,9 +326,8 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                               <p className="text-xs text-ink truncate">
                                 {s.best && <span className="mr-1 rounded bg-accent text-white px-1.5 text-2xs font-medium">{t('match.best')}</span>}
                                 {s.refund && <span className="mr-1 rounded bg-warning/10 text-warning px-1.5 text-2xs">{t('match.refund')}</span>}
-                                {s.kind === MATCH_KIND.invoice
-                                  ? <EntityLink type="invoice" id={s.id} className="hover:underline">{s.number || s.reference || '—'}</EntityLink>
-                                  : s.number || s.reference || '—'} <span className="text-ink-4">· {s.party_name}</span>
+                                <EntityLink type={matchEntity(s.kind)} id={s.id} className="hover:underline">{s.number || s.reference || '—'}</EntityLink>
+                                {' '}<span className="text-ink-4">· {s.party_name}</span>
                               </p>
                               <p className="flex flex-wrap gap-1 mt-0.5">
                                 {s.reasons.map(r => <span key={r} className="rounded bg-accent/10 text-accent px-1.5 text-2xs">{t(`match.reason.${r}`)}</span>)}
@@ -365,7 +357,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                       <ul className="mt-1.5 space-y-1">
                         {found.map(f => (
                           <li key={f.id} className="flex items-center gap-2 text-xs">
-                            <span className="truncate text-ink">{f.kind === MATCH_KIND.invoice ? <EntityLink type="invoice" id={f.id} className="hover:underline">{f.label}</EntityLink> : f.label} <span className="text-ink-4">· {f.party}</span></span>
+                            <span className="truncate text-ink"><EntityLink type={matchEntity(f.kind)} id={f.id} className="hover:underline">{f.label}</EntityLink> <span className="text-ink-4">· {f.party}</span></span>
                             <Money minor={f.open_minor} currency={tx.currency} className="ml-auto tabular-nums text-ink-2" />
                             <button type="button" disabled={busy} onClick={() => takeSuggestion(f)} className={secondary}>{t('match.take')}</button>
                           </li>

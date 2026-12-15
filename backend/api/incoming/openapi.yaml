@@ -396,6 +396,27 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/thumbnail:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getIncomingThumbnail
+      summary: A small picture of the document's file, for a hover card
+      description: >-
+        A JPEG of at most 320 x 480 pixels of the document's first PDF (its first page) or image file. It is made on
+        the first request and kept, one per file content, so later requests are quick; it is removed with the last
+        document file of that content. A document with no such file (none, or only an XML e-invoice) has no thumbnail
+        (404 INCOMING_NO_THUMBNAIL). A PDF's page is drawn by the OCR service: while it does not answer, 503
+        INCOMING_THUMBNAIL_UNAVAILABLE.
+      responses:
+        '200':
+          description: the picture
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:

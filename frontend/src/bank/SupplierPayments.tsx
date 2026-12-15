@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import clsx from 'clsx'
 import { ArrowLeft, ChevronDown, ChevronRight, Download, RefreshCw, Send, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
+import { EntityLink } from '../entities/EntityLink'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { downloadBlob } from '../newsletter/download'
@@ -160,7 +160,7 @@ export function SupplierPayments({ token, pick, onBack }: { token: string; pick?
                           onChange={() => toggle(p.document_id)} aria-label={t('payments.select', { name })} />
                       </td>
                       <td className="px-3 py-2">
-                        <Link to={`/incoming/${encodeURIComponent(p.document_id)}`} className="text-accent hover:underline">{p.reference || '—'}</Link>
+                        <EntityLink type="incoming" id={p.document_id} className="text-accent hover:underline">{p.reference || '—'}</EntityLink>
                         {p.open_batch?.method === 'revolut_draft'
                           ? <span className="block text-2xs text-warning">{t(p.open_batch.sent ? 'payments.inRevolutDraft' : 'payments.notInRevolut', { date: formatDate(p.open_batch.execution_date) })}</span>
                           : p.problem && <span className="block text-2xs text-warning">{errorCodeText(p.problem)}</span>}
@@ -224,9 +224,9 @@ export function SupplierPayments({ token, pick, onBack }: { token: string; pick?
                       {b.items.map(it => (
                         <tr key={it.id}>
                           <td className="px-3 py-1.5">
-                            <Link to={`/incoming/${encodeURIComponent(it.document_id)}`} className="text-accent hover:underline">
+                            <EntityLink type="incoming" id={it.document_id} className="text-accent hover:underline">
                               {docRef.get(it.document_id) || it.remittance || it.creditor_reference || '—'}
-                            </Link>
+                            </EntityLink>
                           </td>
                           <td className="px-3 py-1.5">{it.creditor_name}</td>
                           <td className="px-3 py-1.5 font-mono">{it.creditor_iban}</td>

@@ -12,7 +12,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
-var notFound = []error{incoming.ErrNotFound, incoming.ErrPaymentNotFound, incoming.ErrAttachmentNotFound, suppliersDomain.ErrSupplierNotFound}
+var notFound = []error{incoming.ErrNotFound, incoming.ErrNoThumbnail, incoming.ErrPaymentNotFound, incoming.ErrAttachmentNotFound, suppliersDomain.ErrSupplierNotFound}
 
 var conflict = []error{incoming.ErrNotDraft, incoming.ErrNotBooked, incoming.ErrHasPayments, incoming.ErrAttachmentFromOrder, incoming.ErrNoLineChoice}
 
@@ -31,6 +31,8 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case is(err, conflict):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
+	case errors.Is(err, incoming.ErrThumbnailUnavailable):
+		middleware.FailErr(c, http.StatusServiceUnavailable, "SERVICE_UNAVAILABLE", err)
 	case errors.Is(err, incoming.ErrFileTooLarge):
 		middleware.FailErr(c, http.StatusRequestEntityTooLarge, "VALIDATION_ERROR", err)
 	case isDomain(err):
