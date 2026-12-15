@@ -109,6 +109,9 @@ type Service struct {
 	rates rateFinder
 	// thumbs is nil when documents have no thumbnails (see WithThumbnails).
 	thumbs *thumbnails
+	// dedupe is nil when documents stored twice are neither looked for
+	// nor merged (see WithDedupe).
+	dedupe *Dedupe
 }
 
 // requiredFields checks, in the caller's transaction, that a record has

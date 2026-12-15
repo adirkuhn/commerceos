@@ -34,18 +34,76 @@ paths:
     post:
       operationId: createIncomingDocument
       summary: Start a draft, with the files sent along (one draft for all of them)
+      description: >-
+        When a document already stored holds every file sent (the same file uploaded, mailed or imported before, by
+        its sha256), nothing is stored: that document is answered, with already_stored (200).
       requestBody:
         required: true
         content:
           multipart/form-data:
             schema: { $ref: '#/components/schemas/CreateForm' }
       responses:
+        '200':
+          description: the files are stored already, on this document
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingUploadResponse' }
         '201':
           description: created
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+              schema: { $ref: '#/components/schemas/IncomingUploadResponse' }
         '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/duplicates:
+    get:
+      operationId: listIncomingDocumentDuplicates
+      summary: Documents that look stored twice, in pairs, with why (read-only)
+      description: >-
+        Pairs of the shop's documents that may be one stored twice: the same file (sha256); the same supplier and
+        reference (letters and digits, case aside); or the same supplier, currency and total dated within a week, unless
+        both are numbered differently. A file or amount shared by more than 3 documents pairs none. keep is the one a
+        merge keeps by default: the booked one, else the one with payments, else the one stored first. strong pairs
+        (the same file of one supplier, or the same supplier and reference with the same total) come first. Nothing is
+        merged without POST .../merge.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDuplicatePairListResponse' }
+
+  /incoming-documents/{id}/merge:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string }, description: the document to keep }
+    post:
+      operationId: mergeIncomingDocuments
+      summary: Merge a document stored twice into this one
+      description: >-
+        Folds duplicate_id into this document, which keeps its own fields and lines and fills its empty ones from the
+        other (a booked one only its notes). The other's payments, bank match proposals, payment batch items, files
+        (not one this one has already), purchase order receiving, mail, import links, source ids, custom field values
+        and supplier memories move onto this one, and the other is deleted. The journal is never edited: the other's
+        entry is reversed and this one's, the payments' and their bank transactions' are posted again. Refused (409)
+        when the other's payments do not fit this one (INCOMING_MERGE_PAYMENTS_ON_DRAFT, INCOMING_MERGE_KINDS_DIFFER,
+        INCOMING_MERGE_CURRENCIES_DIFFER, INCOMING_MERGE_OVERPAID), when the other or what moves off it is booked in a
+        locked period (INCOMING_MERGE_LOCKED: keep the other one instead), when both are a purchase order's invoice
+        (INCOMING_MERGE_TWO_ORDERS) or in one payment batch (INCOMING_MERGE_SAME_BATCH), or fixed assets were made from
+        the other's lines (INCOMING_MERGE_HAS_ASSETS).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MergeInput' }
+      responses:
+        '200':
+          description: the document kept, merged
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomingDocumentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
   /incoming-documents/bulk/{action}:
@@ -685,6 +743,61 @@ components:
         reasons:
           type: array
           items: { $ref: '#/components/schemas/DuplicateReason' }
+    IncomingUploadResponse:
+      type: object
+      required: [data, already_stored]
+      properties:
+        data: { $ref: '#/components/schemas/IncomingDocument' }
+        already_stored: { type: boolean, description: "the files sent are stored already, on this document; nothing was added" }
+    MergeInput:
+      type: object
+      required: [duplicate_id]
+      properties:
+        duplicate_id: { type: string, description: the document to fold into this one and delete }
+    DuplicateSource:
+      type: string
+      enum: [upload, email, purchase_order, bookkeeping_import]
+    DuplicateSummary:
+      type: object
+      required: [id, kind, status, supplier_name, reference, currency, gross_minor, paid_minor, payments, files, has_preview, sources, created_at]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/Kind' }
+        status: { $ref: '#/components/schemas/Status' }
+        supplier_id: { type: string, nullable: true }
+        supplier_name: { type: string }
+        reference: { type: string }
+        document_date: { type: string, format: date, nullable: true }
+        currency: { type: string }
+        gross_minor: { type: integer, format: int64, description: "as the books count it: negative on a credit note; 0 without lines" }
+        paid_minor: { type: integer, format: int64 }
+        payments: { type: integer }
+        files:
+          type: array
+          description: the names of its files
+          items: { type: string }
+        has_preview: { type: boolean, description: "it has a PDF or image file: GET .../thumbnail draws it" }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/DuplicateSource' }
+        created_at: { type: string, format: date-time }
+    IncomingDuplicatePair:
+      type: object
+      required: [keep, drop, reasons, strong]
+      properties:
+        keep: { $ref: '#/components/schemas/DuplicateSummary' }
+        drop: { $ref: '#/components/schemas/DuplicateSummary' }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/DuplicateReason' }
+        strong: { type: boolean }
+    IncomingDuplicatePairListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/IncomingDuplicatePair' }
     DuplicateListResponse:
       type: object
       required: [data]

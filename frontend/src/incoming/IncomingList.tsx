@@ -10,7 +10,8 @@ import { useQueryString } from '../routing/useQueryState'
 import { SearchField } from '../pricelist/SearchField'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { useConfirm } from '../components/common/useConfirm'
-import { bulkIncoming, createIncoming, listIncoming } from './api'
+import { bulkIncoming, createIncoming, listIncoming, uploadIncoming } from './api'
+import { IncomingDuplicates } from './IncomingDuplicates'
 import { IncomingStateBadge } from './IncomingStateBadge'
 import { KINDS, type IncomingDocument, type IncomingFilter, type IncomingKind } from './types'
 
@@ -71,15 +72,18 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
     setUploadErrors([])
     setUploading(files.length)
     const failed: string[] = []
+    const stored: string[] = []
     for (const file of files) {
       try {
-        await createIncoming(token, kind, [file])
+        const { alreadyStored } = await uploadIncoming(token, kind, file)
+        if (alreadyStored) stored.push(t('drop.alreadyStored', { name: file.name }))
       } catch (e) {
         failed.push(t('drop.failed', { name: file.name, error: apiErrorText(e) ?? '' }))
       }
       setUploading(n => n - 1)
     }
     setUploadErrors(failed)
+    setNotice(stored.join(' '))
     setReload(n => n + 1)
   }
 
@@ -176,6 +180,7 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
           {notice && <p className="text-ink-3">{notice}</p>}
         </div>
       )}
+      <IncomingDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} />
       {picked.length > 0 && (
         <div className="flex items-center gap-2 px-5 py-2 border-b border-line bg-accent/5 text-xs" role="toolbar" aria-label={t('bulk.selected', { count: picked.length })}>
           <span className="font-medium text-ink">{t('bulk.selected', { count: picked.length })}</span>

@@ -7,6 +7,8 @@ package mbimporttargets
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -27,6 +29,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/assets"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/fx"
 	"github.com/adirkuhn/commerceos/domain/incoming"
@@ -76,6 +79,7 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 	settings := repositories.NewTenantSettingsRepo(db)
 	bankRepo := repositories.NewBankingRepo(db)
 	customerRepo, supplierRepo := repositories.NewCustomerRepo(db), repositories.NewSupplierRepo(db)
+	incomingRepo := repositories.NewIncomingDocumentRepo(db)
 	return &Targets{
 		db: db, chart: repositories.NewLedgerRepo(db), setups: repositories.NewLedgerSetupRepo(db),
 		vat: repositories.NewVATCodeRepo(db), settings: settings,
@@ -87,8 +91,10 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 		setSupplier: appsuppliers.NewUpdateSupplierUseCase(db, supplierRepo, outbox),
 		invoices:    invoicehandler.NewService(db, outbox).WithFiles(files),
 		// No reading: the records come with their lines.
-		incoming: appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db), settings, files, outbox).
-			WithRates(repositories.NewExchangeRateRepo(db)),
+		incoming: appincoming.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), settings, files, outbox).
+			WithRates(repositories.NewExchangeRateRepo(db)).
+			WithDedupe(appincoming.Dedupe{Store: incomingRepo, Refs: repositories.NewPartyRepo(db), Merger: incomingRepo,
+				Bookings: incomingRepo, Locks: repositories.NewPeriodsRepo(db)}),
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
 		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
 			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)),
@@ -438,17 +444,110 @@ func isMail(name, contentType string) bool {
 	return strings.EqualFold(filepath.Ext(name), ".eml") || strings.EqualFold(strings.TrimSpace(strings.Split(contentType, ";")[0]), mailType)
 }
 
+func purchaseKind(in appmb.Purchase) incoming.Kind {
+	if in.Kind == "receipt" {
+		return incoming.Receipt
+	}
+	return incoming.PurchaseInvoice
+}
+
+// ExistingPurchase is the document already stored, from any source, that
+// the purchase is (see appmb.Targets).
+func (t *Targets) ExistingPurchase(ctx context.Context, admin string, sourceID mbimport.ID, in appmb.Purchase) (string, error) {
+	date := in.Date
+	c := incoming.Candidate{Kind: purchaseKind(in), SupplierID: in.SupplierID, Reference: in.Reference, DocumentDate: &date,
+		Currency: in.Currency, Source: incoming.SourceBookkeepingImport, ConnectionID: admin, ExternalID: string(sourceID)}
+	if in.TotalMinor != nil {
+		c.Owed, c.HasTotal = c.Kind.Sign()**in.TotalMinor, true
+	}
+	for _, f := range in.Files {
+		sum := sha256.Sum256(f.Data)
+		c.Files = append(c.Files, hex.EncodeToString(sum[:]))
+	}
+	id, _, err := t.incoming.FindExisting(ctx, c)
+	return id, err
+}
+
+// LinkPurchase takes the purchase in onto the document already stored
+// (see appmb.Targets): a draft fills its empty fields from it, its lines
+// when it has none, and is booked unless the purchase was not; a booked
+// one stays as it is.
+func (t *Targets) LinkPurchase(ctx context.Context, documentID string, in appmb.Purchase) (appmb.LinkedPurchase, error) {
+	d, err := t.incoming.Get(ctx, documentID)
+	if err != nil {
+		return appmb.LinkedPurchase{}, err
+	}
+	if err := t.incoming.LinkSource(ctx, documentID, incoming.SourceBookkeepingImport); err != nil {
+		return appmb.LinkedPurchase{}, err
+	}
+	out := appmb.LinkedPurchase{Booked: d.Status == incoming.Booked, Payments: len(d.Payments) > 0}
+	if d.Status != incoming.Draft {
+		return out, nil
+	}
+	if _, err := t.incoming.Update(ctx, documentID, filledFrom(*d, in)); err != nil {
+		return out, err
+	}
+	if len(d.Lines) == 0 && in.FXRateMicros != nil && d.FXRateMicros == nil {
+		if _, err := t.incoming.SetExchangeRate(ctx, documentID, in.FXRateMicros); err != nil {
+			return out, err
+		}
+	}
+	if in.Unbooked {
+		return out, nil
+	}
+	if _, err := t.incoming.Book(ctx, documentID); err != nil {
+		// Left a draft, filled in, for the shop to book: a required field
+		// the import has no value for, say.
+		if errors.As(err, new(*errs.Coded)) {
+			return out, nil
+		}
+		return out, err
+	}
+	out.Booked = true
+	return out, nil
+}
+
+// filledFrom is a draft's content with its empty fields filled from the
+// purchase: its own fields and lines stay.
+func filledFrom(d incoming.Document, in appmb.Purchase) appincoming.UpdateInput {
+	out := appincoming.UpdateInput{SupplierID: d.SupplierID, Reference: d.Reference, CorrectsReference: d.CorrectsReference,
+		DocumentDate: d.DocumentDate, DueDate: d.DueDate, Currency: d.Currency, PricesIncludeTax: d.PricesIncludeTax, Notes: d.Notes}
+	if out.SupplierID == nil {
+		out.SupplierID = in.SupplierID
+	}
+	if out.Reference == "" {
+		out.Reference = in.Reference
+	}
+	if out.DocumentDate == nil {
+		date := in.Date
+		out.DocumentDate = &date
+	}
+	if out.DueDate == nil && in.DueDate != nil && !in.DueDate.Before(*out.DocumentDate) {
+		due := *in.DueDate
+		out.DueDate = &due
+	}
+	for _, l := range d.Lines {
+		out.Lines = append(out.Lines, appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli,
+			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+	}
+	if len(d.Lines) == 0 {
+		out.Kind = purchaseKind(in)
+		out.Currency, out.PricesIncludeTax = in.Currency, in.PricesIncludeTax
+		for _, l := range in.Lines {
+			out.Lines = append(out.Lines, appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli,
+				UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+		}
+	}
+	return out
+}
+
 // RecordPurchase adds the document with its files, fills it in and books it.
 func (t *Targets) RecordPurchase(ctx context.Context, in appmb.Purchase) (string, error) {
 	var uploads []appincoming.Upload
 	for _, f := range in.Files {
 		uploads = append(uploads, appincoming.Upload{Name: f.Name, Data: f.Data})
 	}
-	kind := incoming.PurchaseInvoice
-	if in.Kind == "receipt" {
-		kind = incoming.Receipt
-	}
-	d, err := t.incoming.Create(ctx, kind, in.Currency, uploads)
+	d, err := t.incoming.Create(ctx, purchaseKind(in), in.Currency, uploads)
 	if err != nil {
 		return "", err
 	}

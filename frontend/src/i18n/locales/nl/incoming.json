@@ -70,7 +70,8 @@
     "as": "Toevoegen als",
     "uploading_one": "{{count}} bestand toevoegen…",
     "uploading_other": "{{count}} bestanden toevoegen…",
-    "failed": "{{name}} is niet toegevoegd: {{error}}"
+    "failed": "{{name}} is niet toegevoegd: {{error}}",
+    "alreadyStored": "{{name}} staat er al (hetzelfde bestand): niet nogmaals toegevoegd."
   },
   "bulk": {
     "selectAll": "Alle documenten kiezen",
@@ -270,5 +271,25 @@
     "from": "Van",
     "subject": "Onderwerp",
     "received": "Ontvangen"
+  },
+  "dedupe": {
+    "kind": "Soort",
+    "supplier": "Leverancier",
+    "reference": "Nummer",
+    "date": "Datum",
+    "amount": "Bedrag",
+    "paid": "Betaald",
+    "payments_one": "{{count}} betaling, {{amount}}",
+    "payments_other": "{{count}} betalingen, {{amount}}",
+    "files": "Bestanden",
+    "sources": "Binnengekomen via",
+    "added": "Toegevoegd",
+    "preview": "Het bestand van het document",
+    "source": {
+      "upload": "Upload",
+      "email": "E-mail",
+      "purchase_order": "Inkooporder",
+      "bookkeeping_import": "Boekhoudimport"
+    }
   }
 }
