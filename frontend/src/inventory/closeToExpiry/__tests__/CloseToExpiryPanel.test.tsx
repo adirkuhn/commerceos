@@ -65,7 +65,7 @@ describe('CloseToExpiryPanel', () => {
   it('lists the batch with its days-left stamp, stock and price', () => {
     renderPanel(state())
     expect(screen.getByRole('img', { name: '18 days left' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Pão de queijo' })).toHaveAttribute('href', '/products/p-1')
+    expect(screen.getByRole('link', { name: 'Pão de queijo' })).toHaveAttribute('href', '/skus/sku-1')
     expect(screen.getByText(/Lot L1/)).toBeInTheDocument()
     expect(screen.getByText('7 in stock')).toBeInTheDocument()
     expect(screen.getByText('€6.50')).toBeInTheDocument()

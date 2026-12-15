@@ -158,7 +158,7 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
           : <ImageIcon size={14} className="text-ink-4" aria-hidden />}
       </div>
       <div className="min-w-0 flex-1 basis-40">
-        <p className="text-sm font-medium text-ink truncate"><EntityLink type="product" id={b.product_id} className="hover:underline">{b.product_name}</EntityLink></p>
+        <p className="text-sm font-medium text-ink truncate"><EntityLink type="sku" id={b.sku_id} className="hover:underline">{b.product_name}</EntityLink></p>
         <p className="text-xs text-ink-4 truncate">
           <span className="font-mono">{b.sku_code}</span>
           {b.lot_number && <>, {t('closeToExpiry.lot', { lot: b.lot_number })}</>}
