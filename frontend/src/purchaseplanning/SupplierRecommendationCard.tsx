@@ -110,7 +110,7 @@ function RecommendationRow({ line, asOf, order }: { line: RecommendationLine; as
   return (
     <tr data-testid="recommendation-row" className="hover:bg-hover/30 align-top">
       <td className="px-4 py-2">
-        <div className="text-ink">{line.product_name}</div>
+        <div className="text-ink"><EntityLink type="sku" id={line.sku_id} className="hover:underline">{line.product_name}</EntityLink></div>
         <div className="text-2xs text-ink-4">{line.sku_code}</div>
       </td>
       <td className="px-4 py-2 text-right text-ink-3">{qty(line.on_hand)}</td>

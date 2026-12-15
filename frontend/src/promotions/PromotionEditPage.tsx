@@ -11,6 +11,7 @@ import type { SKU } from '../pms/types'
 import { PromotionPerformanceCard } from './PromotionPerformanceCard'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // ── Promotion Edit Page ──────────────────────────────────────────────────────
 
@@ -266,7 +267,8 @@ export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onCl
                 {lines.map(l => (
                   <div key={l.sku_id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 py-2">
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs text-ink truncate">{l.product_name || l.sku_code}</p>
+                      {/* Card only: a link would leave the unsaved form. */}
+                      <p className="text-xs text-ink truncate"><EntityHoverCard type="sku" id={l.sku_id}>{l.product_name || l.sku_code}</EntityHoverCard></p>
                       <p className="text-2xs font-mono text-ink-4">{l.sku_code}</p>
                       {l.finished_at && (
                         <p className="text-2xs text-ink-4">{t('edit.batchFinished', { date: formatDate(l.finished_at) })}</p>
