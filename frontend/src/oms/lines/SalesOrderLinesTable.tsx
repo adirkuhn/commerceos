@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { formatRate } from '../../bookkeeping/format'
 import { Money } from '../../format/amountVisibility'
+import { EntityLink } from '../../entities/EntityLink'
 import { LineChangeNotes } from '../lineChanges/LineChangeNotes'
 import { SoldExpiryNote } from '../SoldExpiryNote'
 import type { SalesOrderLineChange, SalesOrderLineItem } from '../types'
@@ -48,7 +49,7 @@ export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOr
             return (
               <tr key={li.id}>
                 <td className="py-2">
-                  <p className="text-ink">{li.name}</p>
+                  <p className="text-ink"><EntityLink type="sku" id={li.sku_id} className="hover:underline">{li.name}</EntityLink></p>
                   {li.sku_code && <p className="text-2xs text-ink-4">{li.sku_code}</p>}
                   {li.barcode && <p className="text-2xs text-ink-4">{li.barcode}</p>}
                   <SoldExpiryNote date={li.sold_expiry_date} />

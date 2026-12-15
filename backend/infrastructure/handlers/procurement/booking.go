@@ -137,7 +137,7 @@ func (h *Handler) ListBookingDiscrepancies(c *gin.Context) {
 	for i, m := range report.MissingItems {
 		missing[i] = genprocurement.MissingBookingItemReport{
 			BookingId: m.BookingID, PurchaseOrderId: m.PurchaseOrderID, CompletedAt: m.CompletedAt,
-			LineItemId: m.LineItemID, SkuCode: m.SKUCode, ProductName: m.ProductName,
+			LineItemId: m.LineItemID, SkuId: m.SKUID, SkuCode: m.SKUCode, ProductName: m.ProductName,
 			RawDescription: m.RawDescription, ExpectedQty: m.ExpectedQty, ScannedQty: m.ScannedQty, MissingQty: m.MissingQty,
 		}
 	}

@@ -3,11 +3,14 @@ import { screen, within } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import StockoutRiskPage from '../StockoutRiskPage'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { StockoutRiskReport } from '../../../reports/types'
 
 vi.mock('../../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
+
+vi.mock('../../../pms/api', () => ({ getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')) }))
 
 vi.mock('../../../reports/api', () => ({
   getStockoutRiskReport: vi.fn(),
@@ -39,6 +42,14 @@ beforeEach(() => {
 })
 
 describe('StockoutRiskPage', () => {
+  it('links each product to its SKU with the SKU’s card', async () => {
+    renderAt(<StockoutRiskPage />, '/reports')
+
+    const link = await screen.findByRole('link', { name: 'Risky Widget' })
+    expect(link).toHaveAttribute('href', '/skus/sku-a')
+    await expectHoverCard(link, '/skus/sku-a')
+  })
+
   it('shows only at-risk SKUs, ranked soonest-first', async () => {
     renderAt(<StockoutRiskPage />, '/reports')
 

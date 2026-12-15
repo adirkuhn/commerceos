@@ -60,7 +60,7 @@
     "emptyProduct": "No stock movements recorded for this product yet.",
     "emptySku": "No stock movements recorded for this SKU yet.",
     "generalLedger": "General ledger",
-    "lot": "{{sku}} · Lot {{lot}}",
+    "lot": "<sku>{{sku}}</sku> · Lot {{lot}}",
     "productSubtitle": "{{name}} — every SKU, running balance",
     "title": "Movement History"
   },

@@ -19,6 +19,7 @@ import { ExpiryStamp } from './ExpiryStamp'
 import { BatchRowActionModal, NewBatchModal, PriceModal } from './BatchActionModals'
 import { DamagedLostModal, SplitCaseModal, TransferModal } from './TransferStockModals'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityLink } from '../entities/EntityLink'
 
 export function SKUStockPanel({ token, productId, sku, variantName, warehouses, onSKUUpdated, onStockChanged, onViewHistory, onViewBatchHistory }: {
   token: string; productId: string; sku: SKU; variantName?: string; warehouses: { id: string; name: string }[]
@@ -125,7 +126,7 @@ export function SKUStockPanel({ token, productId, sku, variantName, warehouses, 
         <div className="flex items-center gap-3">
           <span className="font-mono text-2xs text-ink-2">
             {variantName && <span className="font-sans text-ink-3">{variantName} · </span>}
-            {sku.sku_code}
+            <EntityLink type="sku" id={sku.id} className="hover:underline">{sku.sku_code}</EntityLink>
           </span>
           <button
             type="button"

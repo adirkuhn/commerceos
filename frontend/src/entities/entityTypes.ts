@@ -2,7 +2,10 @@ import type { ModuleId } from '../modules/modules'
 import { PROCUREMENT_PATH } from '../procurement/procurementHelpers'
 
 // The kinds of record a hover card can describe.
-export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming'
+export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
+
+// A SKU's short link (see pages/SkuRedirect.tsx).
+export const SKU_PATH = '/skus'
 
 // Where a record's own page is.
 export function entityPath(type: EntityType, id: string): string {
@@ -22,7 +25,15 @@ export function entityPath(type: EntityType, id: string): string {
     case 'payout': return `/couriers/payouts/${e}`
     // A supplier's bill, receipt or credit note.
     case 'incoming': return `/incoming/${e}`
+    // A SKU has no page of its own; its short link goes on to its product.
+    case 'sku': return `${SKU_PATH}/${e}`
   }
+}
+
+// A record with no page of its own opens another record's page: a SKU
+// opens its product. The card's open link names that record.
+export const OPENS_AS: Partial<Record<EntityType, EntityType>> = {
+  sku: 'product',
 }
 
 // The module a record belongs to; while it is off there is no card.
@@ -37,4 +48,8 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   courier: 'deliveries',
   payout: 'deliveries',
   incoming: 'financial',
+  sku: 'catalog',
 }
+
+// The records whose cards add stock levels while the warehouse is on.
+export const STOCKED_TYPES: ReadonlySet<EntityType> = new Set<EntityType>(['product', 'sku'])

@@ -7,6 +7,7 @@ import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { seriesColor, useChartTheme } from '../charts/chartTheme'
 import { Money } from '../format/amountVisibility'
+import { EntityLink } from '../entities/EntityLink'
 import type { SalesOrderSource } from '../oms/types'
 import type { DailyStockFlow, TopProduct } from './types'
 
@@ -83,7 +84,7 @@ export function TopProductsPanel({ products, currency, className }: { products: 
             {products.map(p => (
               <tr key={p.sku_id ?? p.sku_code} className="border-b border-line/50 last:border-0 hover:bg-hover/30 transition-colors">
                 <td className="px-4 py-2.5">
-                  <p className="text-xs font-medium text-ink">{p.product_name}</p>
+                  <p className="text-xs font-medium text-ink"><EntityLink type="sku" id={p.sku_id} className="hover:underline">{p.product_name}</EntityLink></p>
                   <p className="text-2xs text-ink-4 font-mono">{p.sku_code}</p>
                 </td>
                 <td className="px-4 py-2.5 text-right">

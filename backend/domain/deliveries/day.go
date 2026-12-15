@@ -27,7 +27,9 @@ type Stop struct {
 
 // StopLine is one item to bring; ColdChain marks it to pack and load cold.
 type StopLine struct {
-	Name      string
+	Name string
+	// SKUID is nil for a line not linked to a SKU (a free line).
+	SKUID     *string
 	SKUCode   string
 	Quantity  int64
 	ColdChain bool

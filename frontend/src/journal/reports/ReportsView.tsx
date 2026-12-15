@@ -24,6 +24,7 @@ import {
 import { EntityHoverCard } from '../../entities/EntityHoverCard'
 import { entityPath, type EntityType } from '../../entities/entityTypes'
 import { INVOICE_DOC, type Ageing, type AgeingSide, type BalanceSheet, type DateRange, type DocLang, type FileFormat, type ProfitAndLoss, type StatementSection, type StockValuation } from './types'
+import { EntityLink } from '../../entities/EntityLink'
 
 export type ReportSub = 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
 const SUBS: ReportSub[] = ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile']
@@ -433,7 +434,7 @@ function StockValuationReport({ token, currency, lang, setLang }: ReportProps) {
                 {data.rows.length === 0 && <tr><td colSpan={5} className="px-5 py-8 text-center text-ink-3">{t('reports.noStock')}</td></tr>}
                 {data.rows.map(r => (
                   <tr key={r.sku_id} className="hover:bg-hover/40">
-                    <td className="px-4 py-1.5 text-2xs text-ink-4">{r.sku_code}</td>
+                    <td className="px-4 py-1.5 text-2xs text-ink-4"><EntityLink type="sku" id={r.sku_id} className="hover:underline">{r.sku_code}</EntityLink></td>
                     <td className="px-4 py-1.5">{r.name}</td>
                     <td className={cell}>{r.quantity}</td>
                     <td className={cell}>{r.unit_cost == null ? <span className="text-warning">{t('reports.noCost')}</span> : amount(r.unit_cost)}</td>

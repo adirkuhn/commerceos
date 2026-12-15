@@ -23,12 +23,14 @@ type MissingBookingItemReport struct {
 	PurchaseOrderID string
 	CompletedAt     *time.Time
 	LineItemID      string
-	SKUCode         *string
-	ProductName     *string
-	RawDescription  string
-	ExpectedQty     int64
-	ScannedQty      int64
-	MissingQty      int64
+	// SKUID is nil for a line not yet linked to a SKU.
+	SKUID          *string
+	SKUCode        *string
+	ProductName    *string
+	RawDescription string
+	ExpectedQty    int64
+	ScannedQty     int64
+	MissingQty     int64
 }
 
 // DamagedLostBookingItemReport is one completed booking's damaged/lost
@@ -137,7 +139,7 @@ func (uc *ListBookingDiscrepanciesUseCase) Execute(ctx context.Context) (*Bookin
 				}
 				report.MissingItems = append(report.MissingItems, MissingBookingItemReport{
 					BookingID: latest.ID, PurchaseOrderID: poID, CompletedAt: latest.CompletedAt,
-					LineItemID: m.LineItemID, SKUCode: skuCode, ProductName: productName,
+					LineItemID: m.LineItemID, SKUID: li.SKUID, SKUCode: skuCode, ProductName: productName,
 					RawDescription: m.RawDescription, ExpectedQty: m.ExpectedQty, ScannedQty: m.ScannedQty,
 					MissingQty: m.ExpectedQty - m.ScannedQty,
 				})

@@ -45,7 +45,7 @@ func toGenStop(s deliveriesDomain.Stop) (gendeliveries.DeliveryStop, error) {
 		out.SlotStart, out.SlotEnd, out.PresenceConfirmedAt = d.Slot.Start, d.Slot.End, presenceUTC(d.PresenceConfirmedAt)
 	}
 	for i, l := range s.Lines {
-		out.Lines[i] = gendeliveries.DeliveryStopLine{Name: l.Name, SkuCode: l.SKUCode, Quantity: l.Quantity, ColdChain: l.ColdChain}
+		out.Lines[i] = gendeliveries.DeliveryStopLine{Name: l.Name, SkuId: l.SKUID, SkuCode: l.SKUCode, Quantity: l.Quantity, ColdChain: l.ColdChain}
 	}
 	return out, nil
 }

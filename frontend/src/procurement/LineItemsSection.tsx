@@ -15,6 +15,7 @@ import { friendlyParsingError, lineTypeLabel, isChargeLineType, signedLineItemAm
 import { LineItemFormRow } from './LineItemFormRow'
 import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityLink } from '../entities/EntityLink'
 
 // ── Line Items ───────────────────────────────────────────────────────────────
 
@@ -218,7 +219,7 @@ export function LineItemsSection({ purchaseOrderId, lineItems, currencyCode, ini
                     ) : li.sku_id ? (
                       li.product_name ? (
                         <span className="text-2xs">
-                          {li.product_name} <span className="font-mono text-ink-4">— {li.sku_code}</span>
+                          <EntityLink type="sku" id={li.sku_id} className="hover:underline">{li.product_name}</EntityLink> <span className="font-mono text-ink-4">— {li.sku_code}</span>
                           {li.units_per_purchased_item > 1 && (
                             <span className="ml-1 text-warning" title={t('lines.unitsPerItemTitle')}>
                               × {li.units_per_purchased_item}

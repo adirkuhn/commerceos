@@ -7,6 +7,7 @@ import { useSingleReport } from '../../reports/hooks/useSingleReport'
 import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
 import { Money } from '../../format/amountVisibility'
+import { EntityLink } from '../../entities/EntityLink'
 
 const TOP_PRODUCTS_LIMIT = 20
 
@@ -32,7 +33,7 @@ export default function ProductPerformancePage() {
             {topProducts.map(p => (
               <div key={p.sku_id ?? p.sku_code} className="flex items-center gap-3 px-4 py-2.5">
                 <div className="flex-1 min-w-0">
-                  <p className="text-xs text-ink truncate">{p.product_name || p.sku_code}</p>
+                  <p className="text-xs text-ink truncate"><EntityLink type="sku" id={p.sku_id} className="hover:underline">{p.product_name || p.sku_code}</EntityLink></p>
                   <p className="text-2xs font-mono text-ink-4">{p.sku_code}</p>
                 </div>
                 <div className="text-right shrink-0">

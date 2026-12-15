@@ -56,6 +56,7 @@ func TestListBookingDiscrepancies_reportsUnderScannedLineItemsEnrichedWithProduc
 	require.Equal(t, "WGT-1", *item.SKUCode)
 	require.NotNil(t, item.ProductName)
 	require.Equal(t, "Widget", *item.ProductName)
+	require.Equal(t, &skuID, item.SKUID)
 	require.Empty(t, report.DamagedLost)
 }
 

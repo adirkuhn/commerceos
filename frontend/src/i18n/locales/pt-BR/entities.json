@@ -10,7 +10,8 @@
     "company": "Sua empresa",
     "courier": "Entregador",
     "payout": "Pagamento de entregador",
-    "incoming": "Documento recebido"
+    "incoming": "Documento recebido",
+    "sku": "SKU"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -20,7 +21,9 @@
     "country": "País",
     "vatNumber": "Nº de IVA",
     "sku": "SKU",
+    "variant": "Variante",
     "price": "Preço",
+    "salePrice": "Preço promocional",
     "priceFrom": "A partir de",
     "variants": "Variantes",
     "customer": "Cliente",

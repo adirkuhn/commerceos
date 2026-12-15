@@ -436,10 +436,17 @@ type stubs struct {
 	listPriceList          stubListPriceList
 	setAutomaticCostPrice  stubSetManualCostPrice
 	listSKUSupplierCosts   stubListSKUSupplierCosts
+	getSKUSummary          stubGetSKUSummary
 }
 
 func newTestRouter(s *stubs) *gin.Engine {
-	h := pmshandler.NewHandler(
+	r := gin.New()
+	genpms.RegisterHandlers(r.Group("/api/v1"), newTestHandler(s))
+	return r
+}
+
+func newTestHandler(s *stubs) *pmshandler.Handler {
+	return pmshandler.NewHandler(
 		&s.listCategories, &s.createCategory, &s.updateCategory, &s.deleteCategory,
 		&s.listProducts, &s.createProduct, &s.getProduct, &s.updateProduct, &s.duplicateProduct, &s.deleteProduct,
 		&s.createVariant, &s.updateVariant, &s.deleteVariant,
@@ -460,10 +467,8 @@ func newTestRouter(s *stubs) *gin.Engine {
 		&s.listPriceList,
 		&s.setAutomaticCostPrice,
 		&s.listSKUSupplierCosts,
+		&s.getSKUSummary,
 	)
-	r := gin.New()
-	genpms.RegisterHandlers(r.Group("/api/v1"), h)
-	return r
 }
 
 func doRequest(r *gin.Engine, method, path string, body any) *httptest.ResponseRecorder {

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import FrequentlyBoughtTogetherPage from '../FrequentlyBoughtTogetherPage'
 import { renderAt } from '../../../test/renderAt'
+import { expectHoverCard } from '../../../test/hoverCard'
 import type { FrequentlyBoughtTogetherReport, ProductRecommendationsReport } from '../../../reports/types'
 import type { Product, ProductDetail, SKU } from '../../../pms/types'
 
@@ -19,6 +20,7 @@ vi.mock('../../../reports/api', () => ({
 vi.mock('../../../pms/api', () => ({
   listProducts: vi.fn(),
   getProduct: vi.fn(),
+  getSKUSummary: vi.fn().mockRejectedValue(new Error('offline')),
 }))
 
 import * as reportsApi from '../../../reports/api'
@@ -76,11 +78,19 @@ beforeEach(() => {
 })
 
 describe('FrequentlyBoughtTogetherPage', () => {
+  it('links each SKU of a set to its SKU with the SKU’s card', async () => {
+    renderAt(<FrequentlyBoughtTogetherPage />, '/reports')
+
+    const row = await screen.findByTestId('fbt-row')
+    expect(within(row).getByRole('link', { name: 'Acai 1L' })).toHaveAttribute('href', '/skus/sku-a')
+    await expectHoverCard(within(row).getByRole('link', { name: 'Granola 500g' }), '/skus/sku-b')
+  })
+
   it('shows the tenant-wide frequently bought together table', async () => {
     renderAt(<FrequentlyBoughtTogetherPage />, '/reports')
 
-    expect(await screen.findByText('Acai 1L + Granola 500g')).toBeInTheDocument()
-    const row = screen.getByTestId('fbt-row')
+    const row = await screen.findByTestId('fbt-row')
+    expect(row).toHaveTextContent('Acai 1L + Granola 500g')
     expect(row).toHaveTextContent('8')
     expect(row).toHaveTextContent('40.0%')
   })
@@ -96,7 +106,7 @@ describe('FrequentlyBoughtTogetherPage', () => {
   it('searches a product, auto-selects its only SKU, and shows recommendations', async () => {
     const user = userEvent.setup()
     renderAt(<FrequentlyBoughtTogetherPage />, '/reports')
-    await screen.findByText('Acai 1L + Granola 500g')
+    await screen.findByTestId('fbt-row')
 
     await user.type(screen.getByPlaceholderText('Search products…'), 'acai')
     const result = await screen.findByRole('button', { name: 'Acai 1L' })
@@ -106,7 +116,8 @@ describe('FrequentlyBoughtTogetherPage', () => {
     const recs = await screen.findByTestId('product-recommendations')
     expect(recs).toHaveTextContent('Granola 500g')
     expect(recs).toHaveTextContent('support 8')
-    expect(screen.getByRole('link', { name: 'Acai 1L' })).toHaveAttribute('href', '/products/product-1')
+    expect(within(recs).getByRole('link', { name: 'Granola 500g' })).toHaveAttribute('href', '/skus/sku-b')
+    expect(screen.getAllByRole('link', { name: 'Acai 1L' }).map(l => l.getAttribute('href'))).toContain('/products/product-1')
     expect(reportsApi.getProductRecommendations).toHaveBeenCalledWith('test-token', 'sku-a', expect.any(String), expect.any(String))
   })
 
@@ -120,7 +131,7 @@ describe('FrequentlyBoughtTogetherPage', () => {
     })
     const user = userEvent.setup()
     renderAt(<FrequentlyBoughtTogetherPage />, '/reports')
-    await screen.findByText('Acai 1L + Granola 500g')
+    await screen.findByTestId('fbt-row')
 
     await user.type(screen.getByPlaceholderText('Search products…'), 'acai')
     await user.click(await screen.findByRole('button', { name: 'Acai 1L' }))

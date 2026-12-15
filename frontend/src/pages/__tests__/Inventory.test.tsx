@@ -680,7 +680,7 @@ describe('Variant name in the SKU header', () => {
     renderAt(<Inventory />, '/inventory')
     await user.click(await screen.findByText('Widget'))
 
-    const skuHeader = (await screen.findByText('WIDGET-1')).closest('span')!
+    const skuHeader = (await screen.findByText('WIDGET-1')).closest('span.font-mono')!
     expect(skuHeader.textContent).toContain('Default')
   })
 })

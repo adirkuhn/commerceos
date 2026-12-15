@@ -5,6 +5,7 @@ import * as reportsApi from '../../reports/api'
 import { useSingleReport } from '../../reports/hooks/useSingleReport'
 import { ReportPageShell, ReportCard, EmptyState } from './shared'
 import { useReportPeriod } from '../../reports/hooks/useReportPeriod'
+import { EntityLink } from '../../entities/EntityLink'
 
 export default function SlowMovingProductsPage() {
   const { token } = useAuth()
@@ -32,7 +33,7 @@ export default function SlowMovingProductsPage() {
             <tbody className="divide-y divide-line/50">
               {slowMovers.map(p => (
                 <tr key={p.sku_id} className="hover:bg-hover/30">
-                  <td className="px-4 py-2 text-ink font-medium">{p.product_name || p.sku_code}</td>
+                  <td className="px-4 py-2 text-ink font-medium"><EntityLink type="sku" id={p.sku_id} className="hover:underline">{p.product_name || p.sku_code}</EntityLink></td>
                   <td className="px-4 py-2 font-mono text-ink-4">{p.sku_code}</td>
                   <td className="px-4 py-2 text-warning font-medium">{p.stock_on_hand}</td>
                 </tr>

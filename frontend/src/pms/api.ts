@@ -1,6 +1,6 @@
 import type {
   ProductTexts,
-  Category, Product, ProductDetail, Variant, SKU, Media, ResolveBarcodeResult,
+  Category, Product, ProductDetail, Variant, SKU, SKUSummary, Media, ResolveBarcodeResult,
   CreateCategoryPayload, UpdateCategoryPayload,
   CreateProductPayload, UpdateProductPayload,
   CreateVariantPayload, UpdateVariantPayload,
@@ -149,8 +149,12 @@ export function createSKU(token: string, variantId: string, payload: CreateSKUPa
   return request<SKU>(`${base()}/variants/${variantId}/skus`, { method: 'POST', body: JSON.stringify(payload) }, token)
 }
 
+export function getSKUSummary(token: string, id: string): Promise<SKUSummary> {
+  return request<SKUSummary>(`${base()}/skus/${encodeURIComponent(id)}`, { method: 'GET' }, token)
+}
+
 export function updateSKU(token: string, id: string, payload: UpdateSKUPayload): Promise<SKU> {
-  return saved('product')(request<SKU>(`${base()}/skus/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token))
+  return saved('sku', id)(saved('product')(request<SKU>(`${base()}/skus/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }, token)))
 }
 
 export function deleteSKU(token: string, id: string): Promise<null> {

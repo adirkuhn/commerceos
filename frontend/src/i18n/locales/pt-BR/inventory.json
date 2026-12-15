@@ -60,7 +60,7 @@
     "emptyProduct": "Nenhuma movimentação de estoque registrada para este produto ainda.",
     "emptySku": "Nenhuma movimentação de estoque registrada para este SKU ainda.",
     "generalLedger": "Estoque geral",
-    "lot": "{{sku}} · Lote {{lot}}",
+    "lot": "<sku>{{sku}}</sku> · Lote {{lot}}",
     "productSubtitle": "{{name}} — todos os SKUs, saldo acumulado",
     "title": "Histórico de movimentações"
   },
