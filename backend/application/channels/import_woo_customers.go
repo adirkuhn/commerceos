@@ -3,13 +3,15 @@ package channels
 import (
 	"context"
 	"fmt"
-	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"time"
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/internal/crypto"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -24,6 +26,10 @@ type ImportWooCustomersInput struct {
 
 type ImportCustomersResult struct {
 	Created int
+	// Linked counts a Woo customer recognised as a customer already here
+	// from another source (same VAT, KVK or IBAN number or email): that
+	// customer took its Woo id instead of a second one being created.
+	Linked int
 	// Skipped counts a Woo customer already linked to a CommerceOS
 	// Customer row (WooCustomerID match) -- this use case never updates
 	// an existing customer, only creates new ones, so a re-run is a safe
@@ -49,6 +55,18 @@ type ImportWooCustomersUseCase struct {
 	encryptionSecret string
 	customerRepo     customersDomain.CustomerRepository
 	outbox           eventrecord.Enqueuer
+	parties          PartyFinder
+}
+
+// PartyFinder finds the customers a batch from a source already has here
+// from another source (application/parties.Finder).
+type PartyFinder = dedupe.Finder[parties.Candidate]
+
+// WithParties links a Woo customer that is a customer already here, from
+// another source, instead of creating it again.
+func (uc *ImportWooCustomersUseCase) WithParties(f PartyFinder) *ImportWooCustomersUseCase {
+	uc.parties = f
+	return uc
 }
 
 func NewImportWooCustomersUseCase(
@@ -96,31 +114,69 @@ func (uc *ImportWooCustomersUseCase) Execute(ctx context.Context, in ImportWooCu
 		if len(customers) == 0 {
 			break
 		}
-		for _, woo := range customers {
-			uc.importOne(ctx, woo, &result)
-		}
+		uc.importPage(ctx, customers, &result)
 	}
 	return &result, nil
 }
 
-func (uc *ImportWooCustomersUseCase) importOne(ctx context.Context, woo integrationsDomain.WooCustomer, result *ImportCustomersResult) {
-	wooID := int64(woo.ID)
-
-	var existing *customersDomain.Customer
+// importPage takes in one page of Woo customers: those linked before are
+// skipped; those that are a customer already here from another source are
+// linked to it (one lookup for the page); the rest are created.
+func (uc *ImportWooCustomersUseCase) importPage(ctx context.Context, page []integrationsDomain.WooCustomer, result *ImportCustomersResult) {
+	pageErr := func(err error) {
+		for _, woo := range page {
+			result.Errors = append(result.Errors, fmt.Sprintf("woo customer %d: %v", woo.ID, err))
+		}
+	}
+	var fresh []integrationsDomain.WooCustomer
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		var err error
-		existing, err = uc.customerRepo.FindByWooCustomerID(ctx, wooID)
-		return err
+		for _, woo := range page {
+			existing, err := uc.customerRepo.FindByWooCustomerID(ctx, int64(woo.ID))
+			if err != nil {
+				return err
+			}
+			if existing != nil {
+				result.Skipped++
+				continue
+			}
+			fresh = append(fresh, woo)
+		}
+		return nil
 	})
 	if err != nil {
-		result.Errors = append(result.Errors, fmt.Sprintf("woo customer %d: %v", woo.ID, err))
+		pageErr(err)
 		return
 	}
-	if existing != nil {
-		result.Skipped++
-		return
+	linked := map[int]string{}
+	if uc.parties != nil && len(fresh) > 0 {
+		in := make([]parties.Candidate, len(fresh))
+		for i, woo := range fresh {
+			in[i] = wooCandidate(woo.Email, woo.FirstName, woo.LastName, woo.Billing, int64(woo.ID))
+		}
+		err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+			ms, err := uc.parties.FindExisting(ctx, in)
+			for _, m := range ms {
+				linked[m.Index] = m.ID
+			}
+			return err
+		})
+		if err != nil {
+			// Creating them anyway could store them twice.
+			pageErr(err)
+			return
+		}
 	}
+	for i, woo := range fresh {
+		if id, ok := linked[i]; ok {
+			uc.linkOne(ctx, id, woo, result)
+			continue
+		}
+		uc.createOne(ctx, woo, result)
+	}
+}
 
+func (uc *ImportWooCustomersUseCase) fromWoo(ctx context.Context, woo integrationsDomain.WooCustomer) customersDomain.Customer {
+	wooID := int64(woo.ID)
 	now := time.Now()
 	dateCreated, err := parseWooGMTTime(woo.DateCreated)
 	if err != nil {
@@ -130,16 +186,19 @@ func (uc *ImportWooCustomersUseCase) importOne(ctx context.Context, woo integrat
 	if err != nil {
 		dateModified = dateCreated
 	}
+	return customersDomain.Customer{
+		TenantID: tenant.IDFromContext(ctx), WooCustomerID: &wooID,
+		Email: woo.Email, FirstName: woo.FirstName, LastName: woo.LastName,
+		Username: woo.Username, Role: woo.Role,
+		Billing: wooAddressToCustomerAddress(woo.Billing), Shipping: wooAddressToCustomerAddress(woo.Shipping),
+		AvatarURL:   woo.AvatarURL,
+		DateCreated: dateCreated, DateModified: dateModified,
+	}
+}
 
-	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		customer := customersDomain.Customer{
-			TenantID: tenant.IDFromContext(ctx), WooCustomerID: &wooID,
-			Email: woo.Email, FirstName: woo.FirstName, LastName: woo.LastName,
-			Username: woo.Username, Role: woo.Role,
-			Billing: wooAddressToCustomerAddress(woo.Billing), Shipping: wooAddressToCustomerAddress(woo.Shipping),
-			AvatarURL:   woo.AvatarURL,
-			DateCreated: dateCreated, DateModified: dateModified,
-		}
+func (uc *ImportWooCustomersUseCase) createOne(ctx context.Context, woo integrationsDomain.WooCustomer, result *ImportCustomersResult) {
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		customer := uc.fromWoo(ctx, woo)
 		if err := uc.customerRepo.Create(ctx, &customer); err != nil {
 			return err
 		}
@@ -150,6 +209,19 @@ func (uc *ImportWooCustomersUseCase) importOne(ctx context.Context, woo integrat
 		return
 	}
 	result.Created++
+}
+
+// linkOne gives the customer already here the Woo customer's id, and its
+// empty fields the Woo customer's; a field it has keeps its value.
+func (uc *ImportWooCustomersUseCase) linkOne(ctx context.Context, id string, woo integrationsDomain.WooCustomer, result *ImportCustomersResult) {
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		return linkWooCustomer(ctx, uc.customerRepo, uc.outbox, id, uc.fromWoo(ctx, woo), CustomerImportSourceCustomers)
+	})
+	if err != nil {
+		result.Errors = append(result.Errors, fmt.Sprintf("woo customer %d: %v", woo.ID, err))
+		return
+	}
+	result.Linked++
 }
 
 func wooAddressToCustomerAddress(a integrationsDomain.WooAddress) customersDomain.Address {

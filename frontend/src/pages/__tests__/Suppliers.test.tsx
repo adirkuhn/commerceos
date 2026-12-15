@@ -26,6 +26,8 @@ vi.mock('../../suppliers/api', () => ({
   createSupplier: vi.fn(),
   updateSupplier: vi.fn(),
   deleteSupplier: vi.fn(),
+  listSupplierDuplicates: vi.fn(() => Promise.resolve([])),
+  mergeSuppliers: vi.fn(),
 }))
 
 import * as suppliersApi from '../../suppliers/api'

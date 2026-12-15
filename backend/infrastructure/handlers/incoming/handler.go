@@ -20,9 +20,11 @@ import (
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
+	appparties "github.com/adirkuhn/commerceos/application/parties"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/ocr"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -76,6 +78,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 	svc := appincoming.NewService(db, repo, repositories.NewVATCodeRepo(db),
 		repositories.NewTenantSettingsRepo(db), files, outbox).
 		WithReading(repo, repo, supplierRepo, appsuppliers.NewCreateSupplierUseCase(db, supplierRepo, outbox)).
+		WithSupplierMatching(appparties.Finder{Kind: parties.Supplier, Store: repositories.NewPartyRepo(db)}).
 		WithDeliveries(repositories.NewIncomingDeliveryRepo(db)).
 		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db))).
 		WithRates(repositories.NewExchangeRateRepo(db)).

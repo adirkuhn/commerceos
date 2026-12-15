@@ -10,7 +10,9 @@ import (
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/internal/crypto"
 )
 
@@ -141,4 +143,50 @@ func TestImportWooCustomers_propagatesConnectionNotFound(t *testing.T) {
 
 	require.Error(t, err)
 	assert.ErrorIs(t, err, integrationsDomain.ErrConnectionNotFound)
+}
+
+// stubPartyFinder answers a batch with the customers here sharing an
+// email with it, as application/parties.Finder would.
+type stubPartyFinder struct {
+	byEmail map[string]string
+	batches int
+}
+
+func (f *stubPartyFinder) FindExisting(_ context.Context, in []parties.Candidate) ([]dedupe.Match, error) {
+	f.batches++
+	var out []dedupe.Match
+	for i, c := range in {
+		if id, ok := f.byEmail[c.Email]; ok {
+			out = append(out, dedupe.Match{Index: i, ID: id})
+		}
+	}
+	return out, nil
+}
+
+func TestImportWooCustomers_linksACustomerAlreadyHereFromAnotherSource(t *testing.T) {
+	other := simpleWooCustomer()
+	other.ID, other.Email = 43, "other@voorbeeld.nl"
+	h := newCustomersHarness(map[int][]integrationsDomain.WooCustomer{1: {simpleWooCustomer(), other}})
+	// Brought in by the bookkeeping import: the same email, no Woo id, no address.
+	h.customerRepo.byID = map[string]customersDomain.Customer{"here-1": {ID: "here-1", FirstName: "J.", Email: "jane@example.com"}}
+	finder := &stubPartyFinder{byEmail: map[string]string{"jane@example.com": "here-1"}}
+	outbox := &eventrecordtest.Outbox{}
+	uc := appchannels.NewImportWooCustomersUseCase(newMockGormDB(t, 6), h.connRepo, h.wooFactory, testEncryptionSecret, h.customerRepo, outbox).
+		WithParties(finder)
+
+	result, err := uc.Execute(context.Background(), appchannels.ImportWooCustomersInput{ConnectionID: "conn-1"})
+
+	require.NoError(t, err)
+	assert.Empty(t, result.Errors)
+	assert.Equal(t, 1, result.Linked)
+	assert.Equal(t, 1, result.Created, "only the other one is new")
+	assert.Equal(t, 1, finder.batches, "one lookup for the page")
+	require.Len(t, h.customerRepo.updated, 1)
+	linked := h.customerRepo.updated[0]
+	assert.Equal(t, "here-1", linked.ID)
+	require.NotNil(t, linked.WooCustomerID)
+	assert.Equal(t, int64(42), *linked.WooCustomerID)
+	assert.Equal(t, "J.", linked.FirstName, "its own fields stay")
+	assert.Equal(t, "123 Main St", linked.Billing.Address1, "its empty ones are filled")
+	assert.Contains(t, outbox.Subjects(), "channels.customer.linked")
 }

@@ -287,6 +287,58 @@ paths:
               schema:
                 $ref: '#/components/schemas/WhatsAppMessageListResponse'
 
+  /customers/duplicates:
+    get:
+      operationId: listCustomerDuplicates
+      summary: Customers that look stored twice
+      description: >
+        Read-only. Pairs of customers sharing a VAT, KVK or IBAN number, an
+        email, or a name at one postcode, with what they share; never two
+        whose VAT or KVK numbers differ. keep is the one a merge keeps (the
+        one stored first); the shop may merge the other way round.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerDuplicateListResponse'
+
+  /customers/{id}/merge:
+    post:
+      operationId: mergeCustomers
+      summary: Merge a duplicate customer into this one
+      description: >
+        This customer keeps its fields and takes the duplicate's where it has
+        none; everything hanging on the duplicate moves onto it, and the
+        duplicate is deleted. Journal entries naming the duplicate are
+        posted again naming this one (reversed and posted anew; no account's
+        balance moves). 409 PARTY_MERGE_LOCKED when one of them is in a
+        closed year, a filed VAT period or before the books start, 409
+        PARTY_MERGE_MANUAL_BOOKINGS when an entry typed in names the
+        duplicate (merge the other way round); 422 PARTY_MERGE_SAME.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PartyMergeInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
     id:
@@ -591,6 +643,63 @@ components:
           items:
             $ref: '#/components/schemas/WhatsAppMessage'
         error: { nullable: true }
+
+    PartyReason:
+      type: string
+      enum: [vat, kvk, iban, email, name_postcode]
+      description: >
+        What the two share, as it compares (case, spaces and punctuation
+        aside). vat, kvk, iban and (for customers) email link a party a
+        source delivers to the one here without asking; name_postcode, and
+        a supplier's email, only propose.
+
+    PartySummary:
+      type: object
+      required: [id, name, email, phone, vat_number, kvk_number, iban, address, postcode, city, country, created_at, sources]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        phone: { type: string }
+        vat_number: { type: string }
+        kvk_number: { type: string }
+        iban: { type: string }
+        address: { type: string }
+        postcode: { type: string }
+        city: { type: string }
+        country: { type: string }
+        created_at: { type: string, format: date-time }
+        sources:
+          type: array
+          description: The sources that delivered it (woocommerce, bookkeeping_import, ...); none for one typed in or read from a document.
+          items: { type: string }
+
+    CustomerDuplicatePair:
+      type: object
+      required: [keep, drop, reasons, strong]
+      properties:
+        keep: { $ref: '#/components/schemas/PartySummary' }
+        drop: { $ref: '#/components/schemas/PartySummary' }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/PartyReason' }
+        strong:
+          type: boolean
+          description: They share a VAT, KVK or IBAN number (or, customers, an email); false when only a name at one postcode.
+
+    CustomerDuplicateListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/CustomerDuplicatePair' }
+        error: { nullable: true }
+
+    PartyMergeInput:
+      type: object
+      required: [duplicate_id]
+      properties:
+        duplicate_id: { type: string, description: the one to fold into this one and delete }
 
     EmptyResponse:
       type: object

@@ -32,6 +32,8 @@ vi.mock('../../customers/api', () => ({
   addContactPerson: vi.fn(),
   updateContactPerson: vi.fn(),
   removeContactPerson: vi.fn(),
+  listCustomerDuplicates: vi.fn(),
+  mergeCustomers: vi.fn(),
 }))
 
 vi.mock('../../oms/api', () => ({
@@ -67,6 +69,7 @@ beforeEach(() => {
   vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [], total: 0 })
   vi.mocked(customersApi.listCustomerWhatsAppMessages).mockResolvedValue([])
   vi.mocked(customersApi.listContactPersons).mockResolvedValue([])
+  vi.mocked(customersApi.listCustomerDuplicates).mockResolvedValue([])
 })
 
 describe('Customers list', () => {
@@ -74,6 +77,22 @@ describe('Customers list', () => {
     render(<MemoryRouter><Customers /></MemoryRouter>)
 
     expect(await screen.findByText('No customers yet')).toBeInTheDocument()
+  })
+
+  it('offers the possible duplicates and merges a pair after the confirm', async () => {
+    const p = (id: string, name: string) => ({ id, name, email: 'jane@example.com', phone: '', vat_number: '', kvk_number: '',
+      iban: '', address: '', postcode: '', city: '', country: '', created_at: '', sources: [] })
+    vi.mocked(customersApi.listCustomerDuplicates).mockResolvedValue([{ keep: p('customer-1', 'Jane Doe'), drop: p('customer-2', 'J. Doe'), reasons: ['email'], strong: true }])
+    vi.mocked(customersApi.mergeCustomers).mockResolvedValue(customer())
+
+    render(<MemoryRouter><Customers /></MemoryRouter>)
+
+    expect(await screen.findByText('Possible duplicates (1)')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+    await acceptConfirm()
+    await waitFor(() => expect(customersApi.mergeCustomers).toHaveBeenCalledWith('test-token', 'customer-1', 'customer-2'))
+    await waitFor(() => expect(customersApi.listCustomers).toHaveBeenCalledTimes(2))
   })
 
   it('lists customers', async () => {

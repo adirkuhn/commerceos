@@ -8,12 +8,16 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
+	appparties "github.com/adirkuhn/commerceos/application/parties"
 	suppliersapp "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 )
 
-type memRecs struct{ recs map[string]incoming.Recognition }
+type memRecs struct {
+	recs map[string]incoming.Recognition
+}
 
 func (m *memRecs) GetRecognition(_ context.Context, id string) (*incoming.Recognition, error) {
 	r, ok := m.recs[id]
@@ -154,6 +158,40 @@ func TestReading_SupplierFromWhatWasRead(t *testing.T) {
 	require.NotNil(t, got.SupplierID)
 	assert.Equal(t, "sup-new", *got.SupplierID)
 	assert.Equal(t, incoming.MarkRead, d.recs.recs[doc.ID].Marks[incoming.FieldSupplier])
+}
+
+// The supplier the reading names is here already (the bookkeeping import
+// brought it in, with the same VAT number): the draft gets that one, no
+// second supplier is made.
+func TestReading_SupplierFromWhatWasReadUsesTheOneHereAlready(t *testing.T) {
+	d := newReadingDeps()
+	doc, err := d.svc(t).Create(shopCtx(), incoming.PurchaseInvoice, "", []appincoming.Upload{{Name: "a.pdf", Data: pdf}})
+	require.NoError(t, err)
+	rec := d.recs.recs[doc.ID]
+	rec.Status = incoming.ReadDone
+	rec.Supplier = incoming.ReadSupplier{Name: "Beispiel GmbH", VATNumber: "nl 1234.5678.2b01"}
+	d.recs.recs[doc.ID] = rec
+	finder := appparties.Finder{Kind: parties.Supplier, Store: &partyStore{stored: []parties.Party{
+		{ID: "sup-here", Keys: parties.Keys{Name: "Beispiel", VATNumber: "NL123456782B01"}}}}}
+
+	got, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), doc.ID)
+
+	require.NoError(t, err)
+	assert.Empty(t, d.sups.made, "no second supplier")
+	require.NotNil(t, got.SupplierID)
+	assert.Equal(t, "sup-here", *got.SupplierID)
+}
+
+type partyStore struct{ stored []parties.Party }
+
+func (s *partyStore) ByKeys(context.Context, parties.Kind, []string, []string, []string, []string) ([]parties.Party, error) {
+	return s.stored, nil
+}
+func (s *partyStore) All(context.Context, parties.Kind) ([]parties.Party, error) {
+	return s.stored, nil
+}
+func (s *partyStore) Bookings(context.Context, parties.Kind, string) ([]parties.Booking, error) {
+	return nil, nil
 }
 
 func TestReading_NoSupplierWithoutAName(t *testing.T) {

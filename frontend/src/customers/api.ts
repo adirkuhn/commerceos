@@ -2,6 +2,7 @@ import type { ContactPerson, ContactPersonInput, Customer, CustomerInput, Shippi
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
+import type { DuplicatePair, PartySummary } from '../dedupe/types'
 
 function base(): string {
   return `${appEnv().VITE_API_BASE_URL}/customers`
@@ -45,6 +46,17 @@ export function updateCustomer(token: string, id: string, input: CustomerInput):
 
 export function deleteCustomer(token: string, id: string): Promise<null> {
   return saved('customer', id)(request<null>(`${base()}/${id}`, { method: 'DELETE' }, token))
+}
+
+// Customers that look stored twice, with what they share (read-only).
+export function listCustomerDuplicates(token: string): Promise<DuplicatePair<PartySummary>[]> {
+  return request<DuplicatePair<PartySummary>[]>(`${base()}/duplicates`, { method: 'GET' }, token)
+}
+
+// Folds the customer duplicateId into keepId, which it returns.
+export function mergeCustomers(token: string, keepId: string, duplicateId: string): Promise<Customer> {
+  return saved('customer', keepId)(request<Customer>(`${base()}/${keepId}/merge`,
+    { method: 'POST', body: JSON.stringify({ duplicate_id: duplicateId }) }, token))
 }
 
 export function listCustomerWhatsAppMessages(token: string, id: string): Promise<WhatsAppMessage[]> {

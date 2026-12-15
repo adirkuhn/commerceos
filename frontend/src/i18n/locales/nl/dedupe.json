@@ -1,0 +1,42 @@
+{
+  "title": "Mogelijke dubbelen",
+  "titleCount_one": "Mogelijke dubbelen ({{count}})",
+  "titleCount_other": "Mogelijke dubbelen ({{count}})",
+  "intro": "Deze lijken één keer dubbel opgeslagen. Er verandert niets tot je een paar samenvoegt.",
+  "show": "Tonen",
+  "hide": "Verbergen",
+  "keep": "Behouden",
+  "drop": "Samenvoegen in de ander",
+  "swap": "De ander behouden",
+  "merge": "Samenvoegen",
+  "weak": "Alleen naam en postcode komen overeen: controleer dit voor het samenvoegen.",
+  "filledFromOther": "overgenomen van de ander",
+  "confirmTitle": "Deze twee samenvoegen?",
+  "confirmText": "Alles van {{drop}} gaat naar {{keep}}, dat zijn eigen gegevens houdt en lege velden aanvult uit {{drop}}. Daarna wordt {{drop}} verwijderd. Dit kan niet ongedaan worden gemaakt.",
+  "failed": "De dubbelen konden niet worden geladen of samengevoegd.",
+  "reasons": {
+    "vat": "Zelfde btw-nummer",
+    "kvk": "Zelfde KvK-nummer",
+    "iban": "Zelfde IBAN",
+    "email": "Zelfde e-mail",
+    "name_postcode": "Zelfde naam en postcode"
+  },
+  "fields": {
+    "name": "Naam",
+    "email": "E-mail",
+    "phone": "Telefoon",
+    "vat": "Btw-nummer",
+    "kvk": "KvK-nummer",
+    "iban": "IBAN",
+    "address": "Adres",
+    "postcode": "Postcode",
+    "city": "Plaats",
+    "country": "Land",
+    "sources": "Afkomstig van",
+    "created": "Toegevoegd"
+  },
+  "sources": {
+    "woocommerce": "WooCommerce",
+    "bookkeeping_import": "Boekhoudimport"
+  }
+}

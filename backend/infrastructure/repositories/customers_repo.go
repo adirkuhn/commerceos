@@ -13,6 +13,7 @@ import (
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
@@ -261,7 +262,9 @@ func (r *CustomerRepo) FindByWooCustomerID(ctx context.Context, wooCustomerID in
 		return nil, err
 	}
 	var m customerModel
-	err = tx.Where("woo_customer_id = ?", wooCustomerID).First(&m).Error
+	// A web shop id a customer gained by a merge is kept as a source id.
+	err = tx.Where("woo_customer_id = ? OR customers.id IN (SELECT entity_id FROM external_refs WHERE entity = 'customer' AND source = ? AND connection_id = '' AND external_id = ?)",
+		wooCustomerID, parties.SourceWooCommerce, strconv.FormatInt(wooCustomerID, 10)).First(&m).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
@@ -403,6 +406,10 @@ func (r *CustomerRepo) Delete(ctx context.Context, id string) error {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return err
+	}
+	// The ids sources gave it go with it (no foreign key holds them).
+	if err := tx.Exec("DELETE FROM external_refs WHERE entity = 'customer' AND entity_id = ?", id).Error; err != nil {
+		return fmt.Errorf("customerRepo.Delete: %w", err)
 	}
 	if err := tx.Where("id = ?", id).Delete(&customerModel{}).Error; err != nil {
 		return fmt.Errorf("customerRepo.Delete: %w", err)

@@ -1,0 +1,42 @@
+{
+  "title": "Possible duplicates",
+  "titleCount_one": "Possible duplicates ({{count}})",
+  "titleCount_other": "Possible duplicates ({{count}})",
+  "intro": "These look like one stored twice. Nothing changes until you merge a pair.",
+  "show": "Show",
+  "hide": "Hide",
+  "keep": "Keep",
+  "drop": "Merge away",
+  "swap": "Keep the other",
+  "merge": "Merge",
+  "weak": "Only the name and postcode match: check before merging.",
+  "filledFromOther": "taken from the other",
+  "confirmTitle": "Merge these two?",
+  "confirmText": "Everything of {{drop}} moves to {{keep}}, which keeps its own details and fills its empty ones from {{drop}}. Then {{drop}} is deleted. This cannot be undone.",
+  "failed": "The duplicates could not be loaded or merged.",
+  "reasons": {
+    "vat": "Same VAT number",
+    "kvk": "Same KVK number",
+    "iban": "Same IBAN",
+    "email": "Same email",
+    "name_postcode": "Same name and postcode"
+  },
+  "fields": {
+    "name": "Name",
+    "email": "Email",
+    "phone": "Phone",
+    "vat": "VAT number",
+    "kvk": "KVK number",
+    "iban": "IBAN",
+    "address": "Address",
+    "postcode": "Postcode",
+    "city": "City",
+    "country": "Country",
+    "sources": "Came from",
+    "created": "Added"
+  },
+  "sources": {
+    "woocommerce": "WooCommerce",
+    "bookkeeping_import": "Bookkeeping import"
+  }
+}

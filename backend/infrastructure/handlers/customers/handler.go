@@ -12,6 +12,7 @@ import (
 
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	appparties "github.com/adirkuhn/commerceos/application/parties"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -43,6 +44,7 @@ type listCustomerWhatsAppMessagesUC interface {
 // ── Handler ───────────────────────────────────────────────────────────────────
 
 type Handler struct {
+	dedupe                       partyDedupe
 	listCustomers                listCustomersUC
 	createCustomer               createCustomerUC
 	updateCustomer               updateCustomerUC
@@ -95,7 +97,15 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		Remove:     appcustomers.NewRemoveShippingAddressUseCase(addresses).Execute,
 		SetDefault: appcustomers.NewSetDefaultShippingAddressUseCase(addresses).Execute,
 	})
+	h.WithDedupe(newPartyService(db, customerRepo, repositories.NewSupplierRepo(db), outboxRepo))
 	gencustomers.RegisterHandlers(rg, h)
+}
+
+// newPartyService lists and merges customers and suppliers stored twice.
+func newPartyService(db *gorm.DB, customers *repositories.CustomerRepo, suppliers *repositories.SupplierRepo,
+	outbox *repositories.OutboxRepository) *appparties.Service {
+	return appparties.NewService(appparties.Deps{DB: db, Store: repositories.NewPartyRepo(db), Customers: customers,
+		Suppliers: suppliers, Locks: repositories.NewPeriodsRepo(db), Outbox: outbox})
 }
 
 // ── Route handlers ───────────────────────────────────────────────────────────

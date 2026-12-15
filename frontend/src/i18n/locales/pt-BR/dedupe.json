@@ -1,0 +1,42 @@
+{
+  "title": "Possíveis duplicados",
+  "titleCount_one": "Possíveis duplicados ({{count}})",
+  "titleCount_other": "Possíveis duplicados ({{count}})",
+  "intro": "Parecem um mesmo registro salvo duas vezes. Nada muda até você mesclar um par.",
+  "show": "Mostrar",
+  "hide": "Ocultar",
+  "keep": "Manter",
+  "drop": "Mesclar no outro",
+  "swap": "Manter o outro",
+  "merge": "Mesclar",
+  "weak": "Só o nome e o CEP coincidem: confira antes de mesclar.",
+  "filledFromOther": "vindo do outro",
+  "confirmTitle": "Mesclar estes dois?",
+  "confirmText": "Tudo de {{drop}} passa para {{keep}}, que mantém os próprios dados e preenche os vazios com os de {{drop}}. Depois {{drop}} é excluído. Isso não pode ser desfeito.",
+  "failed": "Não foi possível carregar ou mesclar os duplicados.",
+  "reasons": {
+    "vat": "Mesmo número de IVA",
+    "kvk": "Mesmo número KVK",
+    "iban": "Mesmo IBAN",
+    "email": "Mesmo e-mail",
+    "name_postcode": "Mesmo nome e CEP"
+  },
+  "fields": {
+    "name": "Nome",
+    "email": "E-mail",
+    "phone": "Telefone",
+    "vat": "Número de IVA",
+    "kvk": "Número KVK",
+    "iban": "IBAN",
+    "address": "Endereço",
+    "postcode": "CEP",
+    "city": "Cidade",
+    "country": "País",
+    "sources": "Origem",
+    "created": "Adicionado"
+  },
+  "sources": {
+    "woocommerce": "WooCommerce",
+    "bookkeeping_import": "Importação contábil"
+  }
+}

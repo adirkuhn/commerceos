@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	appparties "github.com/adirkuhn/commerceos/application/parties"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +23,7 @@ import (
 	appwhatsapp "github.com/adirkuhn/commerceos/application/whatsapp"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/outbox"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	bolinfra "github.com/adirkuhn/commerceos/infrastructure/bol"
 	"github.com/adirkuhn/commerceos/infrastructure/carriers"
@@ -348,7 +350,7 @@ func Register(
 		salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, customerRepo,
 		allocateStockUC, appoms.NewUpdateSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, allocateStockUC, stockRecorderUC, outboxRepo), repositories.NewOutboxRepository(db),
 		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)),
-	)
+	).WithParties(appparties.Finder{Kind: parties.Customer, Store: repositories.NewPartyRepo(db)})
 
 	stockLevelUC := appinventory.NewGetSKUStockLevelUseCase(db, stockMovementRepo, repositories.NewBatchRepo(db), repositories.NewTenantSettingsRepo(db))
 	categoryLinkRepo := repositories.NewExternalCategoryLinkRepo(db)

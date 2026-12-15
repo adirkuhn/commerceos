@@ -63,6 +63,10 @@ type run struct {
 	// contacts read along with the documents of a batch, by id, so a
 	// document's contact needs no request of its own.
 	contacts map[mbimport.ID]mbimport.Contact
+	// known are the customers and suppliers here, by kind, read once per
+	// run and kept up to date with those the run adds: matching a contact
+	// needs no read of them all.
+	known map[string][]mbimport.Known
 	// shopCurrency is the shop's own currency, read once.
 	shopCurrency string
 	// orders are the shop's orders invoices' references name, by key
@@ -716,13 +720,10 @@ func (r *run) partyOf(ctx context.Context, source mbimport.ID, p mbimport.Party,
 		if held.Pending() {
 			return "", mbimport.ErrNeedsReview
 		}
+		delete(r.known, kind)
 		return carryOut(ctx, r.s.d.Targets, r.s.d.Store, r.in, r.admin(), *held)
 	}
-	known := r.s.d.Targets.Customers
-	if kind == linkSupplier {
-		known = r.s.d.Targets.Suppliers
-	}
-	list, err := known(ctx)
+	list, err := r.knownOf(ctx, kind)
 	if err != nil {
 		return "", err
 	}
@@ -744,7 +745,29 @@ func (r *run) partyOf(ctx context.Context, source mbimport.ID, p mbimport.Party,
 	if err != nil {
 		return "", err
 	}
+	r.known[kind] = append(r.known[kind], mbimport.Known{ID: id, Name: p.Name(), Email: p.Email, Phone: p.Phone,
+		VATNumber: p.VATNumber, KVKNumber: p.KVKNumber, IBAN: p.IBAN, PostalCode: p.PostalCode, City: p.City})
 	return id, r.linkParty(ctx, kind, source, id, false)
+}
+
+// knownOf are the customers or suppliers here, read on first use.
+func (r *run) knownOf(ctx context.Context, kind string) ([]mbimport.Known, error) {
+	if list, ok := r.known[kind]; ok {
+		return list, nil
+	}
+	read := r.s.d.Targets.Customers
+	if kind == linkSupplier {
+		read = r.s.d.Targets.Suppliers
+	}
+	list, err := read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if r.known == nil {
+		r.known = map[string][]mbimport.Known{}
+	}
+	r.known[kind] = list
+	return list, nil
 }
 
 // held is the contact's review as kind; nil when none.
