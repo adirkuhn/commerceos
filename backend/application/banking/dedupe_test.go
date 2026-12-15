@@ -236,3 +236,49 @@ func csvMapping() bankfile.CSVMapping {
 	amount, name, desc := 1, 2, 3
 	return bankfile.CSVMapping{Delimiter: ',', DateFormat: "yyyy-mm-dd", SkipRows: 1, Date: 0, Amount: &amount, Counterparty: &name, Description: &desc}
 }
+
+// A bookkeeping import run after the bank was read finds the rows the
+// bank brought (one to one: of two equal rows each finds one), and
+// adopting one adds nothing.
+func TestFindExisting_BookkeepingImportAfterTheBank(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connect(t, svc, fd)
+	acc := linkedMain(t, fd)
+	day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }
+	fd.bank.txs["ext-main"] = []bankfeed.Transaction{
+		{ExternalID: "b1", BookingDate: day(21), AmountMinor: 12500, Currency: "EUR", Description: "ACME Payment from Acme Pay"},
+		{ExternalID: "b2", BookingDate: day(22), AmountMinor: 450, Currency: "EUR", CounterpartyName: "Bakery"},
+		{ExternalID: "b3", BookingDate: day(22), AmountMinor: 450, Currency: "EUR", CounterpartyName: "Bakery"},
+	}
+	_, err := svc.SyncNow(adminCtx(), c.ID)
+	require.NoError(t, err)
+	require.Len(t, fd.repo.txs, 3)
+
+	in := []banking.Transaction{
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(20), AmountMinor: 12500, Description: "Payment from Acme Payments"},
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(22), AmountMinor: 450, CounterpartyName: "Bakery"},
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(22), AmountMinor: 450, CounterpartyName: "Bakery"},
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(28), AmountMinor: 450, CounterpartyName: "Bakery"},
+	}
+	matches, err := svc.FindExisting(adminCtx(), in)
+	require.NoError(t, err)
+	require.Len(t, matches, 3, "the row a week later is not the bank's")
+	seen := map[string]bool{}
+	for i, m := range matches {
+		assert.Equal(t, i, m.Index)
+		assert.False(t, seen[m.ID], "each bank row found once")
+		seen[m.ID] = true
+		assert.Equal(t, banking.SourceAPI, fd.repo.txs[m.ID].Source)
+	}
+
+	require.NoError(t, svc.Adopt(adminCtx(), matches[0].ID))
+	assert.Len(t, fd.repo.txs, 3, "nothing added")
+	assert.Equal(t, 1, countEvents(fd, events.BankTransactionAdopted.Subject))
+}
+
+func TestFindExisting_WithoutSourcesFindsNothing(t *testing.T) {
+	svc, _ := setup(t)
+	m, err := svc.FindExisting(shopCtx(), []banking.Transaction{{AmountMinor: 1}})
+	require.NoError(t, err)
+	assert.Empty(t, m)
+}

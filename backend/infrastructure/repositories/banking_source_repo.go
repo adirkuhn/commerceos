@@ -34,6 +34,10 @@ type bankTransactionSourceModel struct {
 
 func (bankTransactionSourceModel) TableName() string { return "bank_transaction_sources" }
 
+// importLinkTransaction is the kind of a bookkeeping import's link from
+// its bank transaction to the row here.
+const importLinkTransaction = "financial_mutation"
+
 // keyChunk bounds the keys of one lookup.
 const keyChunk = 1000
 
@@ -95,11 +99,17 @@ func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, source ba
 	if err != nil {
 		return nil, err
 	}
-	var rows []bankTransactionModel
-	if err := tx.Where(`account_id = ? AND booking_date BETWEEN ? AND ? AND source <> ? AND payout_of IS NULL
+	q := tx.Where(`account_id = ? AND booking_date BETWEEN ? AND ? AND source <> ? AND payout_of IS NULL
 			AND NOT EXISTS (SELECT 1 FROM bank_transaction_sources s WHERE s.transaction_id = bank_transactions.id AND s.source = ?)`,
-		accountID, from.Format(time.DateOnly), to.Format(time.DateOnly), string(source), string(source)).
-		Order("booking_date, created_at, id").Find(&rows).Error; err != nil {
+		accountID, from.Format(time.DateOnly), to.Format(time.DateOnly), string(source), string(source))
+	if source == banking.SourceManual {
+		// A bookkeeping import's rows are typed in; the key it gives a row
+		// it adopts is its own link to it.
+		q = q.Where(`NOT EXISTS (SELECT 1 FROM moneybird_import_links l
+			WHERE l.tenant_id = bank_transactions.tenant_id AND l.kind = ? AND l.target_id = bank_transactions.id::text)`, importLinkTransaction)
+	}
+	var rows []bankTransactionModel
+	if err := q.Order("booking_date, created_at, id").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.Unclaimed: %w", err)
 	}
 	return transactionsFromModels(rows), nil

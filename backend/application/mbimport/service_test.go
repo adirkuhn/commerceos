@@ -415,6 +415,30 @@ type targets struct {
 	sales       map[string]appmb.ExistingSale
 	saleLookups [][]string
 	saleLinks   []string
+	// bankRows are rows on the accounts from the bank, by the import's
+	// transaction they are; txLookups what each ExistingTransactions call
+	// was asked (id/account/date/amount), adopted the rows taken in so.
+	bankRows  map[mbimport.ID]string
+	txLookups [][]string
+	adopted   []string
+}
+
+func (t *targets) ExistingTransactions(_ context.Context, in []appmb.TransactionCandidate) (map[mbimport.ID]string, error) {
+	var asked []string
+	out := map[mbimport.ID]string{}
+	for _, c := range in {
+		asked = append(asked, fmt.Sprintf("%s/%s/%s/%d", c.SourceID, c.AccountID, c.Date.Format(time.DateOnly), c.AmountMinor))
+		if id, ok := t.bankRows[c.SourceID]; ok {
+			out[c.SourceID] = id
+		}
+	}
+	t.txLookups = append(t.txLookups, asked)
+	return out, nil
+}
+
+func (t *targets) AdoptTransaction(_ context.Context, id string) error {
+	t.adopted = append(t.adopted, id)
+	return nil
 }
 
 func (t *targets) ExistingSales(_ context.Context, admin string, in []appmb.SaleCandidate) (map[mbimport.ID]appmb.ExistingSale, error) {

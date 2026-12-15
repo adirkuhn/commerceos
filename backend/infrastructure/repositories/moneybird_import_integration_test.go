@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
@@ -32,7 +33,8 @@ import (
 
 // standInMoneybird answers the importer's requests for one administration
 // ("100") with placeholder records.
-func standInMoneybird(t *testing.T) *httptest.Server {
+// mutations, when given, are the bank transactions instead of the one.
+func standInMoneybird(t *testing.T, mutations ...string) *httptest.Server {
 	lists := map[string]string{
 		"/administrations.json": `[{"id": 100, "name": "Example Shop B.V.", "country": "NL", "currency": "EUR"}]`,
 		"/100/ledger_accounts.json": `[{"id": 1, "name": "Omzet diensten", "account_type": "revenue", "account_id": "8100"},
@@ -55,6 +57,9 @@ func standInMoneybird(t *testing.T) *httptest.Server {
 		"documents/receipts":  {},
 		"contacts":            {`{"id": 32, "firstname": "Jan", "lastname": "Voorbeeld", "email": "jan@example.com"}`},
 		"financial_mutations": {`{"id": 60, "financial_account_id": 50, "date": "2026-02-10", "amount": "10.0", "message": "MB-0001", "contra_account_name": "Example Shop B.V."}`},
+	}
+	if len(mutations) > 0 {
+		synced["financial_mutations"] = mutations
 	}
 	files := map[string]string{
 		"/100/sales_invoices/10/download_pdf":                         "%PDF-1.4 invoice",
@@ -99,6 +104,22 @@ func standInMoneybird(t *testing.T) *httptest.Server {
 // importShop is a shop with a chart, VAT codes and fixed asset accounts,
 // and an importer reading the stand-in Moneybird.
 func importShop(t *testing.T, srv *httptest.Server, now time.Time) (context.Context, *appmb.Service, *eventrecordtest.Outbox, func(string, ...any) int, func(string, ...any) string) {
+	s := newImportShop(t, srv, now)
+	return s.ctx, s.svc, s.outbox, s.count, s.value
+}
+
+// importTestShop is importShop with its database and tenant.
+type importTestShop struct {
+	ctx    context.Context
+	db     *gorm.DB
+	tid    string
+	svc    *appmb.Service
+	outbox *eventrecordtest.Outbox
+	count  func(string, ...any) int
+	value  func(string, ...any) string
+}
+
+func newImportShop(t *testing.T, srv *httptest.Server, now time.Time) importTestShop {
 	gdb := newIntegrationDB(t)
 	tid, base := newTestTenant()
 	ctx := tenant.WithRole(base, tenant.RoleCustomerOwner)
@@ -141,7 +162,7 @@ func importShop(t *testing.T, srv *httptest.Server, now time.Time) (context.Cont
 		}))
 		return v
 	}
-	return ctx, svc, outbox, count, value
+	return importTestShop{ctx: ctx, db: gdb, tid: tid, svc: svc, outbox: outbox, count: count, value: value}
 }
 
 func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {

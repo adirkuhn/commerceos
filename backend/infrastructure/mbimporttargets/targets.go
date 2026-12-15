@@ -99,7 +99,7 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 			WithDedupe(appincoming.Dedupe{Store: incomingRepo, Refs: repositories.NewPartyRepo(db), Merger: incomingRepo,
 				Bookings: incomingRepo, Locks: repositories.NewPeriodsRepo(db)}).
 			WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)),
-		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
+		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).WithSources(bankRepo),
 		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
 			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)),
 		assets: statementshandler.NewAssetService(db, outbox),
@@ -717,6 +717,44 @@ func (t *Targets) RecordTransaction(ctx context.Context, accountID string, in ap
 		return "", err
 	}
 	return tx.ID, nil
+}
+
+// ExistingTransactions are the rows on the accounts already, from a bank
+// connection or a statement file, that transactions of a batch are (see
+// appmb.Targets): the batch is matched an account at a time.
+func (t *Targets) ExistingTransactions(ctx context.Context, in []appmb.TransactionCandidate) (map[mbimport.ID]string, error) {
+	var order []string
+	byAccount := map[string][]int{}
+	for i, c := range in {
+		if _, ok := byAccount[c.AccountID]; !ok {
+			order = append(order, c.AccountID)
+		}
+		byAccount[c.AccountID] = append(byAccount[c.AccountID], i)
+	}
+	out := map[mbimport.ID]string{}
+	for _, account := range order {
+		idx := byAccount[account]
+		rows := make([]banking.Transaction, len(idx))
+		for j, i := range idx {
+			c := in[i]
+			rows[j] = banking.Transaction{AccountID: account, Source: banking.SourceManual, BookingDate: c.Date, AmountMinor: c.AmountMinor,
+				CounterpartyName: c.CounterpartyName, CounterpartyIBAN: c.CounterpartyIBAN, Description: c.Description}
+		}
+		matches, err := t.banking.FindExisting(ctx, rows)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range matches {
+			out[in[idx[m.Index]].SourceID] = m.ID
+		}
+	}
+	return out, nil
+}
+
+// AdoptTransaction records that a transaction of the import came in as the
+// row already on the account.
+func (t *Targets) AdoptTransaction(ctx context.Context, transactionID string) error {
+	return t.banking.Adopt(ctx, transactionID)
 }
 
 // TransactionMatched says the transaction is matched with anything.

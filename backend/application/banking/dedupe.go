@@ -57,6 +57,37 @@ func (f TransactionFinder) FindExisting(ctx context.Context, in []banking.Transa
 	return banking.MatchExisting(in, existing), nil
 }
 
+// FindExisting finds, for rows of one account a bookkeeping import is
+// about to add (as typed in), those the account already has from a bank
+// connection or a statement file and no import took in yet (see
+// TransactionFinder): one read for the rows.
+func (s *Service) FindExisting(ctx context.Context, in []banking.Transaction) ([]dedupe.Match, error) {
+	if s.sources == nil || len(in) == 0 {
+		return nil, nil
+	}
+	var out []dedupe.Match
+	err := s.run(ctx, "findBankTransactions", func(ctx context.Context) error {
+		var err error
+		out, err = s.finder.FindExisting(ctx, in)
+		return err
+	})
+	return out, err
+}
+
+// Adopt records that a bookkeeping import took a transaction in as the row
+// id the account already had (FindExisting) instead of adding one: the
+// import's own link points at it.
+func (s *Service) Adopt(ctx context.Context, id string) error {
+	return s.run(ctx, "adoptBankTransaction", func(ctx context.Context) error {
+		t, err := s.repo.GetTransaction(ctx, id)
+		if err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.BankTransactionAdopted, t.ID, eventrecord.Data{
+			"account_id": t.AccountID, "source": banking.AdoptedByBookkeepingImport})
+	})
+}
+
 // store writes what one statement or reading brought for an account:
 // rows the account has under the same key are skipped, rows it has from
 // another source are adopted, the rest are added (and returned).

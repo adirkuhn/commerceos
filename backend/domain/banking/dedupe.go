@@ -25,6 +25,10 @@ var (
 	ErrMergeBothMatched = errs.New("BANK_MERGE_BOTH_MATCHED", "both transactions are matched; undo the matches of one of them first")
 )
 
+// AdoptedByBookkeepingImport names a bookkeeping import as the source
+// that adopted a row (it keeps its own link to the row, not a key here).
+const AdoptedByBookkeepingImport = "bookkeeping_import"
+
 // MatchDays is how far apart two sources may date the same transaction.
 const MatchDays = 2
 

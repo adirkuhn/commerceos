@@ -75,6 +75,10 @@ type run struct {
 	// existingSales are the invoices stored already that the sales
 	// invoices of the batch are, by their id (withExistingSales).
 	existingSales map[mbimport.ID]ExistingSale
+	// existingTxs are the rows on the accounts already, from a bank
+	// connection or a statement file, that the bank transactions of the
+	// batch are, by their id (existingTransactions).
+	existingTxs map[mbimport.ID]string
 	// ledger are Moneybird's ledger accounts, read once when an asset
 	// needs them.
 	ledger []mbimport.LedgerAccount
@@ -208,7 +212,8 @@ func (r *run) step(ctx context.Context) error {
 	case mbimport.StepFinancialAccounts:
 		return r.listed(ctx, "financial_accounts", linkFinancial, stepOne{one: r.financialAccount})
 	case mbimport.StepFinancialMutations:
-		return r.synced(ctx, "financial_mutations", linkMutation, stepOne{one: r.mutation, mark: markMutation, again: r.matchAgain, allYears: true})
+		return r.synced(ctx, "financial_mutations", linkMutation, stepOne{one: r.mutation, before: r.existingTransactions,
+			mark: markMutation, again: r.matchAgain, allYears: true})
 	case mbimport.StepAssets:
 		return r.listed(ctx, "assets", linkAsset, stepOne{one: r.asset, mark: markAsset, again: r.assetAgain})
 	case mbimport.StepOriginals:
@@ -1334,7 +1339,7 @@ func (r *run) mutation(ctx context.Context, raw json.RawMessage) (string, error)
 		// Not a bank account here.
 		return "", err
 	}
-	tx, err := r.recordMutation(ctx, account, m)
+	tx, err := r.adoptOrRecord(ctx, account, m)
 	if err != nil {
 		return "", err
 	}
@@ -1475,19 +1480,19 @@ func abs(n int64) int64 {
 	return n
 }
 
-// recordMutation records a Moneybird bank transaction on account.
-func (r *run) recordMutation(ctx context.Context, account string, m mbimport.FinancialMutation) (string, error) {
+// transactionOf is a Moneybird bank transaction as the shop keeps it.
+func transactionOf(m mbimport.FinancialMutation) (Transaction, error) {
 	date, err := mbimport.Date(m.Date)
 	if err != nil {
-		return "", err
+		return Transaction{}, err
 	}
 	amount, err := mbimport.Minor(m.Amount)
 	if err != nil {
-		return "", err
+		return Transaction{}, err
 	}
-	return r.s.d.Targets.RecordTransaction(ctx, account, Transaction{Date: date, AmountMinor: amount,
+	return Transaction{Date: date, AmountMinor: amount,
 		CounterpartyName: mbimport.Text(m.ContraAccountName), CounterpartyIBAN: strings.ReplaceAll(mbimport.Text(m.ContraAccountNumber), " ", ""),
-		Description: mbimport.Text(m.Message)})
+		Description: mbimport.Text(m.Message)}, nil
 }
 
 // assetOf is the asset as the shop takes it in: Moneybird's accounts --
