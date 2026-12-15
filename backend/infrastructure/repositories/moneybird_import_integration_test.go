@@ -35,6 +35,26 @@ import (
 // ("100") with placeholder records.
 // mutations, when given, are the bank transactions instead of the one.
 func standInMoneybird(t *testing.T, mutations ...string) *httptest.Server {
+	var o standInBooksOptions
+	if len(mutations) > 0 {
+		o.Synced = map[string][]string{"financial_mutations": mutations}
+	}
+	return standInBooks(t, o)
+}
+
+// standInBooksOptions replace the stand-in books' records: Synced by kind
+// ("contacts", "sales_invoices", "documents/purchase_invoices",
+// "documents/receipts", "external_sales_invoices", "financial_mutations";
+// nil or empty slice leaves none), Lists and Files by request path.
+type standInBooksOptions struct {
+	Synced map[string][]string
+	Lists  map[string]string
+	Files  map[string]string
+}
+
+// standInBooks is the stand-in books with records replaced (see
+// standInBooksOptions).
+func standInBooks(t *testing.T, o standInBooksOptions) *httptest.Server {
 	lists := map[string]string{
 		"/administrations.json": `[{"id": 100, "name": "Example Shop B.V.", "country": "NL", "currency": "EUR"}]`,
 		"/100/ledger_accounts.json": `[{"id": 1, "name": "Omzet diensten", "account_type": "revenue", "account_id": "8100"},
@@ -58,12 +78,18 @@ func standInMoneybird(t *testing.T, mutations ...string) *httptest.Server {
 		"contacts":            {`{"id": 32, "firstname": "Jan", "lastname": "Voorbeeld", "email": "jan@example.com"}`},
 		"financial_mutations": {`{"id": 60, "financial_account_id": 50, "date": "2026-02-10", "amount": "10.0", "message": "MB-0001", "contra_account_name": "Example Shop B.V."}`},
 	}
-	if len(mutations) > 0 {
-		synced["financial_mutations"] = mutations
-	}
 	files := map[string]string{
 		"/100/sales_invoices/10/download_pdf":                         "%PDF-1.4 invoice",
 		"/100/documents/purchase_invoices/40/attachments/90/download": "%PDF-1.4 purchase",
+	}
+	for k, v := range o.Synced {
+		synced[k] = v
+	}
+	for k, v := range o.Lists {
+		lists[k] = v
+	}
+	for k, v := range o.Files {
+		files[k] = v
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer good-token" {
