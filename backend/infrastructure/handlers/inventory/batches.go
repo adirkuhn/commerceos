@@ -46,6 +46,17 @@ func (h *Handler) CreateBatch(c *gin.Context, skuId geninventory.SkuId) {
 	c.JSON(http.StatusCreated, geninventory.BatchResponse{Data: &resp})
 }
 
+// GetBatch answers GET /inventory/batches/{id}: one lot with the quantity
+// left in it, for its hover card and its short link.
+func (h *Handler) GetBatch(c *gin.Context, id geninventory.Id) {
+	batch, err := h.getBatch.Execute(c.Request.Context(), id)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	resp := toGenBatch(*batch)
+	c.JSON(http.StatusOK, geninventory.BatchResponse{Data: &resp})
+}
+
 func (h *Handler) UpdateBatch(c *gin.Context, id geninventory.Id) {
 	var req geninventory.UpdateBatchRequest
 	if err := c.ShouldBindJSON(&req); err != nil {

@@ -96,6 +96,9 @@ type listDiscardsUC interface {
 type getWarehouseUC interface {
 	Execute(ctx context.Context, id string) (*invDomain.Warehouse, error)
 }
+type getBatchUC interface {
+	Execute(ctx context.Context, id string) (*invDomain.Batch, error)
+}
 
 // ── Handler ───────────────────────────────────────────────────────────────────
 
@@ -127,6 +130,7 @@ type Handler struct {
 	discardBatch              discardBatchUC
 	listDiscards              listDiscardsUC
 	getWarehouse              getWarehouseUC
+	getBatch                  getBatchUC
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -157,6 +161,7 @@ func NewHandler(
 	discardBatch discardBatchUC,
 	listDiscards listDiscardsUC,
 	getWarehouse getWarehouseUC,
+	getBatch getBatchUC,
 ) *Handler {
 	return &Handler{
 		listWarehouses:      listWarehouses,
@@ -186,6 +191,7 @@ func NewHandler(
 		discardBatch:              discardBatch,
 		listDiscards:              listDiscards,
 		getWarehouse:              getWarehouse,
+		getBatch:                  getBatch,
 	}
 }
 
@@ -272,6 +278,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, fileSto
 		appinventory.NewDiscardBatchUseCase(db, batchRepo, markDamagedOrLost, fileStorage, outboxRepo),
 		appinventory.NewListDiscardsUseCase(db, discardRepo),
 		appinventory.NewGetWarehouseUseCase(db, warehouseRepo),
+		appinventory.NewGetBatchUseCase(db, batchRepo, movementRepo),
 	)
 	geninventory.RegisterHandlers(rg, h)
 }

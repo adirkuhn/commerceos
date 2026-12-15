@@ -30,10 +30,22 @@ func (s *stubGetWarehouse) Execute(_ context.Context, id string) (*invDomain.War
 	return s.out, s.err
 }
 
+type stubGetBatch struct {
+	out   *invDomain.Batch
+	err   error
+	gotID string
+}
+
+func (s *stubGetBatch) Execute(_ context.Context, id string) (*invDomain.Batch, error) {
+	s.gotID = id
+	return s.out, s.err
+}
+
 // recordStubs are the one-record reads (hover cards); every other use case
 // is a no-op stub.
 type recordStubs struct {
 	getWarehouse stubGetWarehouse
+	getBatch     stubGetBatch
 }
 
 func newRecordHandler(s *recordStubs) *inventoryhandler.Handler {
@@ -45,7 +57,7 @@ func newRecordHandler(s *recordStubs) *inventoryhandler.Handler {
 		&stubListPendingExpiredBatches{}, &stubWriteOffExpiredBatch{}, &stubExtendBatchExpiry{}, &stubDismissExpiredBatch{},
 		&stubListBatchMovements{},
 		&stubDiscardBatch{}, &stubListDiscards{},
-		&s.getWarehouse,
+		&s.getWarehouse, &s.getBatch,
 	)
 }
 
@@ -130,6 +142,62 @@ func TestGetWarehouseHandler_isOpenToEveryRole(t *testing.T) {
 		s := &recordStubs{getWarehouse: stubGetWarehouse{out: &invDomain.Warehouse{ID: "w-1"}}}
 
 		w := getRecord(newSecuredRecordRouter(s), warehousePath, recordBearer(t, role))
+
+		assert.Equal(t, http.StatusOK, w.Code, role)
+	}
+}
+
+const batchPath = "/api/v1/inventory/batches/b-1"
+
+func TestGetBatchHandler_returnsTheBatchWithWhatIsLeft(t *testing.T) {
+	at := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	expiry := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	s := &recordStubs{getBatch: stubGetBatch{out: &invDomain.Batch{
+		ID: "b-1", TenantID: "t-1", SKUID: "sku-1", WarehouseID: "w-1", LotNumber: "L-42", ExpiryDate: &expiry,
+		ReceivedAt: at, CreatedAt: at, UpdatedAt: at, Quantity: 7,
+	}}}
+
+	w := getRecord(newTestRouter(newRecordHandler(s)), batchPath, "")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "b-1", s.getBatch.gotID)
+	assert.JSONEq(t, `{"data":{"id":"b-1","tenant_id":"t-1","sku_id":"sku-1","warehouse_id":"w-1","lot_number":"L-42","expiry_date":"2027-03-01",
+		"received_at":"2026-12-01T09:00:00Z","created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z","quantity":7,"is_general_ledger":false}}`, w.Body.String())
+}
+
+func TestGetBatchHandler_unknownBatchIs404(t *testing.T) {
+	s := &recordStubs{getBatch: stubGetBatch{err: invDomain.ErrBatchNotFound}}
+
+	w := getRecord(newTestRouter(newRecordHandler(s)), batchPath, "")
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Contains(t, w.Body.String(), "BATCH_NOT_FOUND")
+}
+
+func TestGetBatchHandler_otherErrorsAre500(t *testing.T) {
+	s := &recordStubs{getBatch: stubGetBatch{err: errors.New("db down")}}
+
+	w := getRecord(newTestRouter(newRecordHandler(s)), batchPath, "")
+
+	assert.Equal(t, http.StatusInternalServerError, w.Code)
+	assert.NotContains(t, w.Body.String(), "db down")
+}
+
+func TestGetBatchHandler_needsAToken(t *testing.T) {
+	s := &recordStubs{getBatch: stubGetBatch{out: &invDomain.Batch{ID: "b-1"}}}
+
+	w := getRecord(newSecuredRecordRouter(s), batchPath, "")
+
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+	assert.Empty(t, s.getBatch.gotID)
+}
+
+// Like a SKU's batch list, any signed-in role may read one batch.
+func TestGetBatchHandler_isOpenToEveryRole(t *testing.T) {
+	for _, role := range []middleware.Role{middleware.RoleCustomerUser, middleware.RoleCustomerAdmin, middleware.RoleCustomerOwner} {
+		s := &recordStubs{getBatch: stubGetBatch{out: &invDomain.Batch{ID: "b-1"}}}
+
+		w := getRecord(newSecuredRecordRouter(s), batchPath, recordBearer(t, role))
 
 		assert.Equal(t, http.StatusOK, w.Code, role)
 	}
