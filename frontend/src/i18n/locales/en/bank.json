@@ -37,7 +37,12 @@
     "transactions_other": "{{count}} transactions",
     "inactive": "Inactive",
     "total": "Total in {{currency}}",
-    "notBooked": "Not yet on a ledger account: set up the chart of accounts first."
+    "notBooked": "Not yet on a ledger account: set up the chart of accounts first.",
+    "balanceHint": "Its ledger account's balance in the books, from the day the books start.",
+    "perStatement": "Per statement",
+    "unbooked": "not booked yet",
+    "inBooks": "In the books",
+    "inBooksHint": "Every payment and payout booked on this account"
   },
   "form": {
     "newTitle": "New account",
