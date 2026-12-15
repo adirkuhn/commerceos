@@ -163,13 +163,14 @@ func TestBankingMatch_RulesAndPayouts(t *testing.T) {
 
 		s, err := repo.GetAccount(ctx, stripe.ID)
 		require.NoError(t, err)
-		assert.Equal(t, int64(10000), s.BalanceMinor, "the provider holds what its orders brought in")
+		assert.Equal(t, int64(0), s.BalanceMinor, "orders are not booked: they do not make the balance")
 
 		require.NoError(t, repo.AddAllocation(ctx, &banking.Allocation{TenantID: tid, TransactionID: payout.ID, AmountMinor: 9700,
 			CounterAccountID: &stripe.ID, Via: banking.ViaManual}))
 		s, err = repo.GetAccount(ctx, stripe.ID)
 		require.NoError(t, err)
-		assert.Equal(t, int64(300), s.BalanceMinor, "less what it paid out")
+		assert.Equal(t, int64(-9700), s.BalanceMinor, "without a ledger account, less what it paid out")
+		assert.Equal(t, 1, s.Transactions, "the payout counts")
 
 		next := &banking.Transaction{TenantID: tid, AccountID: main.ID, BookingDate: day.AddDate(0, 0, 7), AmountMinor: 100, Source: banking.SourceManual}
 		require.NoError(t, repo.CreateTransaction(ctx, next))

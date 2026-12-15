@@ -16,6 +16,7 @@ export interface BankAccount {
   opening_date: string | null
   ledger_account_id: string | null
   balance_minor: number
+  statement_balance_minor: number | null
   transactions: number
   last_import_at: string | null
   created_at: string

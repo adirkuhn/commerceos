@@ -23,7 +23,8 @@ const linkedSQL = `(COALESCE((SELECT SUM(ip.amount_minor) FROM invoice_payments 
 const transactionColumns = "bank_transactions.*, " + linkedSQL + " AS linked_minor"
 
 // providerOrdersWhere picks the orders paid through the payment provider
-// of the financial account fa: money it holds until it pays it out.
+// of the financial account fa, to tell what a payout covers. Orders are
+// not booked, so they are no part of the account's balance.
 // Stripe and Revolut are known from the webhook that confirmed the
 // payment; a WooCommerce order paid online (not by bank transfer, cheque
 // or cash on delivery) went through the shop's Woo payment gateway.

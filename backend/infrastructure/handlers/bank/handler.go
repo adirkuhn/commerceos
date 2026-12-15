@@ -426,7 +426,7 @@ func toAccount(s banking.Summary) genbank.BankAccount {
 	return genbank.BankAccount{
 		Id: s.ID, Name: s.Name, Kind: genbank.AccountKind(s.Kind), Provider: genbank.Provider(s.Provider), Iban: s.IBAN,
 		Currency: s.Currency, Active: s.Active, OpeningBalanceMinor: s.OpeningBalanceMinor, OpeningDate: date(s.OpeningDate),
-		LedgerAccountId: s.LedgerAccountID, BalanceMinor: s.BalanceMinor, Transactions: s.Transactions, LastImportAt: s.LastImportAt,
+		LedgerAccountId: s.LedgerAccountID, BalanceMinor: s.BalanceMinor, StatementBalanceMinor: s.StatementBalanceMinor, Transactions: s.Transactions, LastImportAt: s.LastImportAt,
 		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
 	}
 }

@@ -137,3 +137,28 @@ func TestFromEntries_KeysFindTheSameRowsAgain(t *testing.T) {
 	moved := banking.FromEntries(a, []bankfile.Entry{{Date: day.AddDate(0, 0, 1), Amount: 2000, TransactionID: "REF-1"}}, now)
 	assert.Equal(t, first[3].DedupeKey, moved[0].DedupeKey, "the bank's reference decides")
 }
+
+func TestNewSummary_TheBooksGiveTheBalance(t *testing.T) {
+	ledger := "la-1"
+	booked := int64(78000)
+	a := banking.Account{ID: "acc", Kind: banking.KindPaymentProvider, LedgerAccountID: &ledger, OpeningBalanceMinor: 500}
+
+	s := banking.NewSummary(a, banking.Figures{LedgerMinor: &booked, StatementMinor: 0, SinceStartMinor: -9700, Statements: 0, Booked: 12}, nil)
+	assert.Equal(t, int64(78000), s.BalanceMinor, "the ledger balance, not the payouts")
+	assert.Nil(t, s.StatementBalanceMinor, "no statement: nothing to compare")
+	assert.Equal(t, 12, s.Transactions, "payments and payouts booked on it count")
+
+	s = banking.NewSummary(a, banking.Figures{LedgerMinor: &booked, StatementMinor: 80000, Statements: 3, Booked: 2}, nil)
+	assert.Equal(t, int64(78000), s.BalanceMinor)
+	require.NotNil(t, s.StatementBalanceMinor)
+	assert.Equal(t, int64(80500), *s.StatementBalanceMinor, "opening balance plus the statement")
+	assert.Equal(t, 5, s.Transactions)
+}
+
+func TestNewSummary_WithoutLedgerAccountTheTransactionsGiveIt(t *testing.T) {
+	a := banking.Account{ID: "acc", Kind: banking.KindBank, OpeningBalanceMinor: 1000}
+	s := banking.NewSummary(a, banking.Figures{StatementMinor: 4000, SinceStartMinor: 2500, Statements: 4, Booked: 1}, nil)
+	assert.Equal(t, int64(3500), s.BalanceMinor, "opening balance plus what moved since the start")
+	assert.Nil(t, s.StatementBalanceMinor, "the balance is the statement's already")
+	assert.Equal(t, 5, s.Transactions)
+}

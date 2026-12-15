@@ -6,6 +6,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { listAccounts } from './api'
+import { AccountBalance } from './AccountBalance'
 import { AccountForm } from './AccountForm'
 import { ImportDialog } from './ImportDialog'
 import type { AccountKind, BankAccount } from './types'
@@ -110,10 +111,7 @@ export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections
                     </span>
                   </div>
                   <div className="mt-3 flex items-end justify-between gap-2">
-                    <span>
-                      <span className="block text-2xs text-ink-4 caps-label">{t('accounts.balance')}</span>
-                      <Money minor={a.balance_minor} currency={a.currency} className={clsx('text-base font-semibold tabular-nums', a.balance_minor < 0 ? 'text-danger' : 'text-ink')} />
-                    </span>
+                    <AccountBalance account={a} />
                     <span className="text-right text-2xs text-ink-4">
                       <span className="block">{t('accounts.transactions', { count: a.transactions })}</span>
                       <span className="block">{t('accounts.lastImport')}: {a.last_import_at ? formatDateTime(a.last_import_at) : t('accounts.never')}</span>

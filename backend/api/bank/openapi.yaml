@@ -1110,7 +1110,7 @@ components:
           required: [name, kind, currency, active, provider, iban, opening_balance_minor, opening_date]
     BankAccount:
       type: object
-      required: [id, name, kind, provider, iban, currency, active, opening_balance_minor, opening_date, ledger_account_id, balance_minor, transactions, last_import_at, created_at, updated_at]
+      required: [id, name, kind, provider, iban, currency, active, opening_balance_minor, opening_date, ledger_account_id, balance_minor, statement_balance_minor, transactions, last_import_at, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
@@ -1122,8 +1122,9 @@ components:
         opening_balance_minor: { type: integer, format: int64 }
         opening_date: { type: string, format: date, nullable: true }
         ledger_account_id: { type: string, nullable: true, description: the liquid-assets account it is booked on; null until the chart is set up }
-        balance_minor: { type: integer, format: int64, description: opening balance plus all transactions }
-        transactions: { type: integer }
+        balance_minor: { type: integer, format: int64, description: "what the account holds: its ledger account's balance in the books from the day they start (opening balance entry included), so it equals the balance sheet; without a ledger account, the opening balance plus its transactions and transfers since its opening date and the books' start" }
+        statement_balance_minor: { type: integer, format: int64, nullable: true, description: "the opening balance plus its own transactions since its opening date, for an account booked on a ledger account that has transactions; null otherwise. Differs from balance_minor while part of the statement is not booked" }
+        transactions: { type: integer, description: "its own transactions, the payments booked straight on its ledger account and the transfers to it from other accounts (a provider's payouts)" }
         last_import_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
