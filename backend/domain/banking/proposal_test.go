@@ -99,9 +99,32 @@ func TestProposal_clearWinner(t *testing.T) {
 			want:  "a",
 		},
 		{
-			name:  "only amount, name and date: not clear",
+			// A card payment in a shop: no account number, no reference,
+			// only the shop's name, the amount and the day.
+			name:  "amount, name and a near date, the only such one",
+			tx:    banking.Transaction{AmountMinor: 12100, CounterpartyName: "Jan Voorbeeld 2186", BookingDate: day},
+			cands: []banking.Candidate{inv("a", "2026-0012", 12100, "Jan Voorbeeld", ""), inv("b", "2026-0013", 12100, "Piet Proef", "")},
+			want:  "a",
+		},
+		{
+			name:  "amount, name and a near date, twice: not clear",
 			tx:    banking.Transaction{AmountMinor: 12100, CounterpartyName: "Jan Voorbeeld", BookingDate: day},
+			cands: []banking.Candidate{inv("a", "2026-0012", 12100, "Jan Voorbeeld", ""), inv("b", "2026-0013", 12100, "Jan Voorbeeld", "")},
+		},
+		{
+			name:  "amount and name, but due weeks away: not clear",
+			tx:    banking.Transaction{AmountMinor: 12100, CounterpartyName: "Jan Voorbeeld", BookingDate: day.AddDate(0, 0, 20)},
 			cands: []banking.Candidate{inv("a", "2026-0012", 12100, "Jan Voorbeeld", "")},
+		},
+		{
+			name:  "amount, name and date, but the text names another: not clear",
+			tx:    banking.Transaction{AmountMinor: 12100, CounterpartyName: "Jan Voorbeeld", Description: "2026-0013", BookingDate: day},
+			cands: []banking.Candidate{inv("a", "2026-0012", 12100, "Jan Voorbeeld", ""), inv("b", "2026-0013", 5000, "", "")},
+		},
+		{
+			name:  "amount, name and date against the party's own account: not clear",
+			tx:    banking.Transaction{AmountMinor: 12100, CounterpartyName: "Jan Voorbeeld", CounterpartyIBAN: iban, BookingDate: day},
+			cands: []banking.Candidate{inv("a", "2026-0012", 12100, "Jan Voorbeeld", ""), inv("b", "2026-0013", 12100, "", iban)},
 		},
 		{
 			name:  "number without the amount: not clear",
