@@ -52,6 +52,7 @@ vi.mock('../../suppliers/api', () => ({
 
 vi.mock('../../inventory/api', () => ({
   listWarehouses: vi.fn(),
+  getWarehouse: vi.fn().mockRejectedValue(new Error('offline')),
   createWarehouse: vi.fn(),
   updateWarehouse: vi.fn(),
   deleteWarehouse: vi.fn(),
@@ -93,6 +94,7 @@ import * as pmsApi from '../../pms/api'
 import * as settingsApi from '../../settings/api'
 import * as integrationsApi from '../../integrations/api'
 import { acceptConfirm, dismissConfirm } from '../../test/confirm'
+import { expectHoverCard } from '../../test/hoverCard'
 import { formatMoney } from '../../format/money'
 
 function po(overrides: Partial<PurchaseOrder> = {}): PurchaseOrder {
@@ -205,6 +207,15 @@ describe('Purchase orders list', () => {
     expect(await screen.findByText('Acme Foods')).toBeInTheDocument()
     expect(screen.getByText('Main Warehouse')).toBeInTheDocument()
     expect(screen.getByText('draft', { selector: 'span' })).toBeInTheDocument()
+  })
+
+  it('shows the warehouse’s card on a purchase order row (the row opens the order)', async () => {
+    vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
+
+    renderAt(<Procurement />, '/procurement')
+
+    await expectHoverCard(await screen.findByText('Main Warehouse'), '/warehouses/warehouse-1')
+    expect(screen.queryByRole('link', { name: 'Main Warehouse' })).toBeNull()
   })
 
   it('shows each purchase order total on the main list', async () => {

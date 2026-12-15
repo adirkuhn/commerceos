@@ -20,6 +20,7 @@ import { BatchRowActionModal, NewBatchModal, PriceModal } from './BatchActionMod
 import { DamagedLostModal, SplitCaseModal, TransferModal } from './TransferStockModals'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 export function SKUStockPanel({ token, productId, sku, variantName, warehouses, onSKUUpdated, onStockChanged, onViewHistory, onViewBatchHistory }: {
   token: string; productId: string; sku: SKU; variantName?: string; warehouses: { id: string; name: string }[]
@@ -218,10 +219,10 @@ export function SKUStockPanel({ token, productId, sku, variantName, warehouses, 
                   {b.is_general_ledger
                     ? <span className="text-ink-2">{t('history.generalLedger')}</span>
                     : b.lot_number
-                      ? <span className="inline-block rounded-sm border border-line bg-surface px-1.5 py-px font-mono text-2xs text-ink-2">{b.lot_number}</span>
+                      ? <EntityHoverCard type="lot" id={b.id}><span className="inline-block rounded-sm border border-line bg-surface px-1.5 py-px font-mono text-2xs text-ink-2">{b.lot_number}</span></EntityHoverCard>
                       : <span className="text-ink-4">—</span>}
                 </td>
-                <td className="px-2.5 py-1.5 text-ink-3">{warehouses.find(w => w.id === b.warehouse_id)?.name ?? b.warehouse_id}</td>
+                <td className="px-2.5 py-1.5 text-ink-3"><EntityHoverCard type="warehouse" id={b.warehouse_id}>{warehouses.find(w => w.id === b.warehouse_id)?.name ?? b.warehouse_id}</EntityHoverCard></td>
                 <td className="px-2.5 py-1.5 font-semibold tabular-nums text-figure">{b.quantity}</td>
                 <td className="px-2.5 py-1.5">
                   {!b.is_general_ledger && <ExpiryStamp date={b.expiry_date} />}

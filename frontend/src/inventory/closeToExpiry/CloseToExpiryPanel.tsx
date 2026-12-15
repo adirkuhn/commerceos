@@ -161,8 +161,8 @@ function BatchRow({ batch: b, data, seen, acting, onMark, onUndo, onSale, onDisc
         <p className="text-sm font-medium text-ink truncate"><EntityLink type="sku" id={b.sku_id} className="hover:underline">{b.product_name}</EntityLink></p>
         <p className="text-xs text-ink-4 truncate">
           <span className="font-mono">{b.sku_code}</span>
-          {b.lot_number && <>, {t('closeToExpiry.lot', { lot: b.lot_number })}</>}
-          , {b.warehouse_name}, {formatDate(b.expiry_date)}
+          {b.lot_number && <>, <EntityLink type="lot" id={b.batch_id} className="hover:underline">{t('closeToExpiry.lot', { lot: b.lot_number })}</EntityLink></>}
+          , <EntityLink type="warehouse" id={b.warehouse_id} className="hover:underline">{b.warehouse_name}</EntityLink>, {formatDate(b.expiry_date)}
         </p>
         {seen && b.acknowledged_at && (
           <p className="text-2xs text-ink-4 mt-0.5">{t('closeToExpiry.seenOn', { date: formatDate(b.acknowledged_at) })}</p>
