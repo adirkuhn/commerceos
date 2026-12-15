@@ -20,6 +20,7 @@ import { ReadOnlyOrderItems } from './ReadOnlyOrderItems'
 import { OrderCustomerCard } from '../oms/OrderCards'
 import { PickItemRow } from './PickItemRow'
 import { apiErrorText } from '../api/apiErrorText'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // The picking module's list mode (Settings > Fulfillment): no scanning, no
 // session. Pickers open an order (?order=<id>, so refresh/Back work), fetch
@@ -92,7 +93,7 @@ export function PickingListMode({ token }: { token: string }) {
               {(lock || in_packing) && (
                 <span className="flex items-center gap-1 mt-1 text-2xs text-ink-4">
                   <Lock size={10} className="shrink-0" />
-                  <span className="truncate">{lock ? lockLabel(lock, nameFor(lock.user_id)) : t('queue.inPacking')}</span>
+                  <span className="truncate">{lock ? <EntityHoverCard type="user" id={lock.user_id}>{lockLabel(lock, nameFor(lock.user_id))}</EntityHoverCard> : t('queue.inPacking')}</span>
                 </span>
               )}
             </button>

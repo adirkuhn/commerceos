@@ -16,6 +16,7 @@ import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 import { CourierTag } from '../deliveries/couriers/CourierTag'
 import { OrderCustomerCard } from '../oms/OrderCards'
 import { QueueCourierBar, type QueueCouriers } from './QueueCourierBar'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 interface PackingOrderQueueProps {
   entries: QueueEntry[]
@@ -177,7 +178,7 @@ export function PackingOrderQueue({
                   {details}
                   <p className="flex items-center gap-1 text-2xs text-ink-3 mt-1">
                     <Lock size={10} className="shrink-0" />
-                    <span className="truncate">{lockLabel(lock, nameFor(lock.user_id))}</span>
+                    <span className="truncate"><EntityHoverCard type="user" id={lock.user_id}>{lockLabel(lock, nameFor(lock.user_id))}</EntityHoverCard></span>
                   </p>
                   {isAdmin && (
                     <button

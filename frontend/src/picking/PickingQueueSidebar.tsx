@@ -15,6 +15,7 @@ import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
 import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
 import { onAppointmentDay } from '../oms/queueView/queueView'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 interface PickingQueueSidebarProps {
   entries: QueueEntry[]
@@ -87,7 +88,7 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
               {(lock || in_packing) && (
                 <p className="flex items-center gap-1 mt-1 text-2xs text-ink-4">
                   <Lock size={10} className="shrink-0" />
-                  <span className="truncate">{lock ? lockLabel(lock, nameFor(lock.user_id)) : t('queue.inPacking')}</span>
+                  <span className="truncate">{lock ? <EntityHoverCard type="user" id={lock.user_id}>{lockLabel(lock, nameFor(lock.user_id))}</EntityHoverCard> : t('queue.inPacking')}</span>
                 </p>
               )}
             </button>

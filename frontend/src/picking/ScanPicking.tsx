@@ -128,7 +128,7 @@ export function ScanPicking() {
 
             {ps.heldByOther && (
               <PickingLockBanner
-                holderName={nameFor(ps.heldByOther)} lockedSince={session.session.locked_since}
+                holderId={ps.heldByOther} holderName={nameFor(ps.heldByOther)} lockedSince={session.session.locked_since}
                 canTakeOver={canTakeOverLocks(user?.role)} onTakeOver={ps.handleTakeOver}
               />
             )}

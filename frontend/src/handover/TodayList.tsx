@@ -4,6 +4,7 @@ import { Fragment } from 'react'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { EntityLink } from '../entities/EntityLink'
 import type { Handover } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 interface Props {
   handovers: Handover[]
@@ -25,7 +26,9 @@ export function TodayList({ handovers, nameFor, onPrint }: Props) {
           <li key={h.id} className="flex items-start gap-3 px-4 py-2.5 border-b border-line last:border-b-0" data-testid="handover-today">
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-ink tabular-nums">
-                {t('handover.todayLine', { time: dates.formatTime(h.created_at), count: h.items.length, name: nameFor(h.created_by) })}
+                <EntityHoverCard type="user" id={h.created_by}>
+                  {t('handover.todayLine', { time: dates.formatTime(h.created_at), count: h.items.length, name: nameFor(h.created_by) })}
+                </EntityHoverCard>
               </p>
               <p className="text-2xs text-ink-3 tabular-nums truncate">{h.items.map((it, i) => (
                 <Fragment key={it.shipment_id}>
