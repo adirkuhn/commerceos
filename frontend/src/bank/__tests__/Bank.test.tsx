@@ -48,6 +48,21 @@ describe('BankAccounts', () => {
     expect(onOpen).toHaveBeenCalledWith('acc-1')
   })
 
+  it('shows the statement beside the books when part of it is not booked', async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      bankAccount({ ledger_account_id: 'la-1', balance_minor: 125000, statement_balance_minor: 124550 }),
+      bankAccount({ id: 'acc-2', name: 'Savings', iban: '', ledger_account_id: 'la-2', balance_minor: 5000, statement_balance_minor: 5000 }),
+    ])
+    renderAt(<BankAccounts token="t" onOpen={vi.fn()} />, '/bank')
+
+    const main = (await screen.findByText('Main account')).closest('button')!
+    expect(within(main).getByText('€1,245.50')).toBeInTheDocument()
+    expect(within(main).getByText(/not booked/)).toHaveTextContent('-€4.50 not booked')
+    const savings = screen.getByText('Savings').closest('button')!
+    expect(within(savings).queryByText(/not booked/)).toBeNull()
+    expect(within(savings).queryByText(/Per statement/)).toBeNull()
+  })
+
   it('adds an account', async () => {
     vi.mocked(api.listAccounts).mockResolvedValue([])
     vi.mocked(api.createAccount).mockResolvedValue(bankAccount({ id: 'new' }))
@@ -98,6 +113,21 @@ describe('BankAccountPage', () => {
     expect(within(ask).getByText('Undo this import? Its 2 transactions are removed.')).toBeInTheDocument()
     await userEvent.click(within(ask).getByRole('button', { name: 'Undo import' }))
     await waitFor(() => expect(api.undoImport).toHaveBeenCalledWith('t', 'imp-1'))
+  })
+
+  it('links a booked account to its movements in the books', async () => {
+    const stripe = bankAccount({ id: 'acc-3', name: 'Stripe balance', kind: 'payment_provider', provider: 'stripe', iban: '',
+      ledger_account_id: 'la-3', balance_minor: 2400, transactions: 3 })
+    vi.mocked(api.getAccount).mockResolvedValue(stripe)
+    vi.mocked(api.listAccounts).mockResolvedValue([stripe])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+    renderAt(<BankAccountPage token="t" id="acc-3" onBack={vi.fn()} />, '/bank/acc-3')
+
+    const link = await screen.findByRole('link', { name: /In the books/ })
+    expect(link).toHaveAttribute('href', '/bookkeeping/accounts/la-3')
+    expect(screen.getByText('€24.00')).toBeInTheDocument()
+    expect(screen.queryByText(/not booked/)).toBeNull()
   })
 
   it('filters by direction and types in a cash payment', async () => {

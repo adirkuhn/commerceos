@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { ArrowLeft, Link2, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, BookOpen, Link2, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -10,6 +10,7 @@ import { SearchField } from '../pricelist/SearchField'
 import Pagination from '../components/common/Pagination'
 import { useConfirm } from '../components/common/useConfirm'
 import { deleteAccount, deleteTransaction, getAccount, listAccounts, listImports, listProposals, listTransactions, searchProposals, undoImport } from './api'
+import { AccountBalance } from './AccountBalance'
 import { AccountForm } from './AccountForm'
 import { BalanceCheckNote } from './BalanceCheckNote'
 import { DuplicatesPanel } from './DuplicatesPanel'
@@ -27,6 +28,10 @@ type Direction = typeof DIRECTIONS[number]
 const STATES = ['all', 'open', 'review', 'matched'] as const
 type StateFilter = typeof STATES[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
+
+// The ledger account's page in the books: every payment and payout
+// booked on the account, also those with no transaction of its own.
+const ledgerAccountPath = (id: string) => `/bookkeeping/accounts/${encodeURIComponent(id)}`
 
 // One account (/bank/<id>): its balance, its transactions newest first,
 // and its recent statement imports. Transactions typed in by hand can be
@@ -196,10 +201,14 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
           </div>
         )}
         {account && (
-          <div className="ml-4">
-            <span className="block text-2xs text-ink-4 caps-label">{t('accounts.balance')}</span>
-            <Money minor={account.balance_minor} currency={account.currency}
-              className={clsx('text-base font-semibold tabular-nums', account.balance_minor < 0 ? 'text-danger' : 'text-ink')} />
+          <div className="ml-4 flex items-end gap-3">
+            <AccountBalance account={account} />
+            {account.ledger_account_id && (
+              <Link to={ledgerAccountPath(account.ledger_account_id)} title={t('accounts.inBooksHint')}
+                className="flex items-center gap-1 text-2xs text-accent hover:underline">
+                <BookOpen size={12} aria-hidden /> {t('accounts.inBooks')}
+              </Link>
+            )}
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">

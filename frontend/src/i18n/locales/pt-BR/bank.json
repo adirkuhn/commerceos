@@ -37,7 +37,12 @@
     "transactions_other": "{{count}} transações",
     "inactive": "Inativa",
     "total": "Total em {{currency}}",
-    "notBooked": "Ainda sem conta contábil: configure primeiro o plano de contas."
+    "notBooked": "Ainda sem conta contábil: configure primeiro o plano de contas.",
+    "balanceHint": "O saldo da conta contábil nos livros, a partir da data de início da contabilidade.",
+    "perStatement": "Pelo extrato",
+    "unbooked": "ainda não lançado",
+    "inBooks": "Na contabilidade",
+    "inBooksHint": "Todos os pagamentos e repasses lançados nesta conta"
   },
   "form": {
     "newTitle": "Nova conta",

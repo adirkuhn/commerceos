@@ -37,7 +37,12 @@
     "transactions_other": "{{count}} transacties",
     "inactive": "Inactief",
     "total": "Totaal in {{currency}}",
-    "notBooked": "Nog niet op een grootboekrekening: richt eerst het rekeningschema in."
+    "notBooked": "Nog niet op een grootboekrekening: richt eerst het rekeningschema in.",
+    "balanceHint": "Het saldo van de grootboekrekening in de boekhouding, vanaf de startdatum van de boekhouding.",
+    "perStatement": "Volgens afschrift",
+    "unbooked": "nog niet geboekt",
+    "inBooks": "In de boekhouding",
+    "inBooksHint": "Alle betalingen en uitbetalingen die op deze rekening zijn geboekt"
   },
   "form": {
     "newTitle": "Nieuwe rekening",
