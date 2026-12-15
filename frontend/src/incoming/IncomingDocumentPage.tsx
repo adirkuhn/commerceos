@@ -20,6 +20,7 @@ import {
   addIncomingFile, bookIncoming, chooseReadLines, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
   supplierFromReading, supplierHints, updateIncoming,
 } from './api'
+import { IncomingDuplicates } from './IncomingDuplicates'
 import { FieldLabel, FieldRemarks, unsureRing } from './Remarks'
 import { IncomingReadingPanel } from './IncomingReadingPanel'
 import { IncomingLineChoice } from './IncomingLineChoice'
@@ -123,6 +124,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const [accounts, setAccounts] = useState<LedgerAccount[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [dups, setDups] = useState<IncomingDuplicate[]>([])
+  // dupsRead: bump to read the pairs to merge again (the reading changed the document).
+  const [dupsRead, setDupsRead] = useState(0)
   const [shownFile, setShownFile] = useState<string | null>(null)
   const [readingBusy, setReadingBusy] = useState(false)
   // The lines editor is open in place of the lines as they read; a draft
@@ -183,6 +186,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         setDoc(d)
         setForm(f => f ? mergeReading(f, before, formOf(d, i18n.language)) : formOf(d, i18n.language))
         listIncomingDuplicates(token, id).then(setDups).catch(() => {})
+        setDupsRead(n => n + 1)
       }).catch(() => {})
     }, READING_POLL_MS)
     return () => clearTimeout(timer)
@@ -365,6 +369,11 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
           ))}
         </div>
       )}
+      <IncomingDuplicates token={token} only={id} reload={dupsRead} onMerged={(keepId, dropId) => {
+        if (dropId === id) { onOpen(keepId); return }
+        getIncoming(token, id).then(show).catch(() => {})
+        listIncomingDuplicates(token, id).then(setDups).catch(() => {})
+      }} />
       {doc.reading && (
         <IncomingReadingPanel reading={doc.reading} hasSupplier={!!form.supplier_id} grossMinor={payable ? live?.gross_minor ?? null : null}
           currency={form.currency} draft={draft} busy={readingBusy} onMakeSupplier={() => { void makeSupplier() }} />

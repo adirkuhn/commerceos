@@ -9,7 +9,7 @@ vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' 
 vi.mock('../../fx/hooks/useShopCurrencies', () => ({ useShopCurrencies: () => ['EUR'] }))
 vi.mock('../api', () => ({
   getIncoming: vi.fn(), updateIncoming: vi.fn(), bookIncoming: vi.fn(), setIncomingExchangeRate: vi.fn(), reopenIncoming: vi.fn(), deleteIncoming: vi.fn(),
-  listIncomingDuplicates: vi.fn(), addIncomingFile: vi.fn(), deleteIncomingFile: vi.fn(), fetchIncomingFile: vi.fn(),
+  listIncomingDuplicates: vi.fn(), listIncomingDocumentDuplicates: vi.fn(async () => []), mergeIncomingDocuments: vi.fn(), fetchIncomingThumbnail: vi.fn(async () => null), addIncomingFile: vi.fn(), deleteIncomingFile: vi.fn(), fetchIncomingFile: vi.fn(),
   recordIncomingPayment: vi.fn(), deleteIncomingPayment: vi.fn(), readIncomingAgain: vi.fn(), supplierFromReading: vi.fn(), supplierHints: vi.fn(),
   listIncomingDeliveries: vi.fn(async () => []), setIncomingDelivery: vi.fn(), listIncoming: vi.fn(), createIncoming: vi.fn(), bulkIncoming: vi.fn(),
 }))

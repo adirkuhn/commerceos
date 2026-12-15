@@ -70,7 +70,8 @@
     "as": "Adicionar como",
     "uploading_one": "Adicionando {{count}} arquivo…",
     "uploading_other": "Adicionando {{count}} arquivos…",
-    "failed": "{{name}} não foi adicionado: {{error}}"
+    "failed": "{{name}} não foi adicionado: {{error}}",
+    "alreadyStored": "{{name}} já está guardado (o mesmo arquivo): não foi adicionado de novo."
   },
   "bulk": {
     "selectAll": "Selecionar todos os documentos",
@@ -270,5 +271,25 @@
     "from": "De",
     "subject": "Assunto",
     "received": "Recebido"
+  },
+  "dedupe": {
+    "kind": "Tipo",
+    "supplier": "Fornecedor",
+    "reference": "Número",
+    "date": "Data",
+    "amount": "Valor",
+    "paid": "Pago",
+    "payments_one": "{{count}} pagamento, {{amount}}",
+    "payments_other": "{{count}} pagamentos, {{amount}}",
+    "files": "Arquivos",
+    "sources": "Chegou por",
+    "added": "Adicionado",
+    "preview": "O arquivo do documento",
+    "source": {
+      "upload": "Upload",
+      "email": "E-mail",
+      "purchase_order": "Pedido de compra",
+      "bookkeeping_import": "Importação contábil"
+    }
   }
 }

@@ -20,7 +20,11 @@ var (
 	IncomingDocumentReopened = defineAction("incoming.document.reopened",
 		"A booked incoming document without payments went back to draft; entity_id is the document (data: kind).")
 	IncomingDocumentDeleted = defineAction("incoming.document.deleted",
-		"A draft incoming document was deleted with its files; entity_id is the document (data: kind).")
+		"A draft incoming document was deleted with its files, or a document was merged into another (incoming.document.merged); entity_id is the document (data: kind; merged_into when merged).")
+	IncomingDocumentMerged = defineAction("incoming.document.merged",
+		"Two documents that were one stored twice were merged by the shop: the other one's payments, bank match proposals, payment batch items, files (not one this one has already), purchase order receiving, mail, import links, source ids, custom field values and supplier memories moved onto this one, its empty fields were filled from the other, and the other was deleted (incoming.document.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the document kept (data: merged_id, payments, files, repost: the documents posted again as type:id).")
+	IncomingDocumentSourceLinked = defineAction("incoming.document.source_linked",
+		"A source delivered a document already stored (the same file mailed, uploaded or ordered again, or the same supplier and number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the document (data: source).")
 	IncomingPaymentRecorded = defineAction("incoming.payment.recorded",
 		"A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units).")
 	IncomingPaymentDeleted = defineAction("incoming.payment.deleted",
@@ -34,7 +38,7 @@ var (
 	IncomingDocumentReadLinesChosen = defineAction("incoming.document.read_lines_chosen",
 		"The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines).")
 	IncomingEmailAdded = defineAction("incoming.email.added",
-		"A mail's files were added as draft incoming documents; entity_id is the mail (data: documents). Never the sender, subject or file names.")
+		"A mail's files were added as draft incoming documents; entity_id is the mail (data: documents; linked, its files stored already, linked to the documents holding them -- incoming.document.source_linked). Never the sender, subject or file names.")
 	IncomingMailboxUpdated = defineAction("incoming.mailbox.updated",
 		"The shop's mailbox for incoming documents was set up or changed; entity_id is the tenant (data: enabled, security). Never the server, user or password.")
 	IncomingMailboxDeleted = defineAction("incoming.mailbox.deleted",

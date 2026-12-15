@@ -7,9 +7,11 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"log"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/events"
 	incomingDomain "github.com/adirkuhn/commerceos/domain/incoming"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -43,6 +45,19 @@ type UploadInvoiceUseCase struct {
 	// deliveries, when set, preselect the order's only delivery no
 	// invoice names yet.
 	deliveries incomingDomain.Deliveries
+	// existing and adopt, when set, link the receiving to the draft
+	// already holding the file (mailed or uploaded before) instead of
+	// starting a second one.
+	existing dedupe.Finder[incomingDomain.Candidate]
+	adopt    incomingDomain.ReceivingLinker
+}
+
+// WithDedupe makes an uploaded invoice that is a draft in Incoming
+// already (the same file, mailed or uploaded before) that draft's
+// receiving, rather than a second draft.
+func (uc *UploadInvoiceUseCase) WithDedupe(existing dedupe.Finder[incomingDomain.Candidate], adopt incomingDomain.ReceivingLinker) *UploadInvoiceUseCase {
+	uc.existing, uc.adopt = existing, adopt
+	return uc
 }
 
 // WithDeliveries preselects the delivery a new invoice is for when only
@@ -104,7 +119,9 @@ func (uc *UploadInvoiceUseCase) Execute(ctx context.Context, in UploadInvoiceInp
 	}
 
 	var job procurementDomain.ReceivingParsingJob
+	var removed []string
 	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		removed = nil
 		duplicates, err := uc.recRepo.FindDuplicateCandidates(ctx, contentHashHex, in.PurchaseOrderID, supplierID)
 		if err != nil {
 			return err
@@ -127,7 +144,7 @@ func (uc *UploadInvoiceUseCase) Execute(ctx context.Context, in UploadInvoiceInp
 		if err := uc.jobRepo.Create(ctx, &job); err != nil {
 			return err
 		}
-		if err := uc.linkIncoming(ctx, rec, supplierID, currency, now); err != nil {
+		if removed, err = uc.linkIncoming(ctx, rec, supplierID, currency, now); err != nil {
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.ReceivingRecordCreated, rec.ID, eventrecord.Data{
@@ -138,35 +155,83 @@ func (uc *UploadInvoiceUseCase) Execute(ctx context.Context, in UploadInvoiceInp
 	if err != nil {
 		return nil, fmt.Errorf("uploadInvoice: %w", err)
 	}
+	for _, u := range removed {
+		if err := uc.storage.Delete(ctx, u); err != nil {
+			log.Printf("uploadInvoice: delete a file the receiving holds now: %v", err)
+		}
+	}
 	return &job, nil
 }
 
 // linkIncoming starts the receiving's purchase invoice in Incoming, for
-// the supplier of the order, in the order's currency.
-func (uc *UploadInvoiceUseCase) linkIncoming(ctx context.Context, rec procurementDomain.ReceivingRecord, supplierID *string, currency string, now time.Time) error {
+// the supplier of the order, in the order's currency; or, when the file
+// is a draft there already, links that draft to the receiving. It returns
+// the stored files of that draft's copies of the file, to delete once
+// the transaction is done.
+func (uc *UploadInvoiceUseCase) linkIncoming(ctx context.Context, rec procurementDomain.ReceivingRecord, supplierID *string, currency string, now time.Time) ([]string, error) {
 	if uc.incoming == nil {
-		return nil
+		return nil, nil
 	}
 	if currency == "" {
 		currency = "EUR"
 	}
-	doc, err := incomingDomain.New(rec.TenantID, incomingDomain.PurchaseInvoice, currency, now)
-	if err != nil {
-		return err
-	}
-	doc.SupplierID, doc.ReceivingRecordID = supplierID, &rec.ID
+	var delivery *string
 	if uc.deliveries != nil {
 		all, err := uc.deliveries.ForOrder(ctx, rec.PurchaseOrderID)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		doc.DeliveryID = incomingDomain.OpenDelivery(all)
+		delivery = incomingDomain.OpenDelivery(all)
 	}
+	if id, err := uc.storedDraft(ctx, rec, supplierID); err != nil || id != "" {
+		if err != nil {
+			return nil, err
+		}
+		gone, err := uc.adopt.AdoptReceiving(ctx, id, rec.ID, supplierID, delivery, rec.ContentHash)
+		if err != nil {
+			return nil, err
+		}
+		urls := make([]string, len(gone))
+		for i, a := range gone {
+			urls[i] = a.URL
+		}
+		return urls, eventrecord.Record(ctx, uc.outbox, events.IncomingDocumentSourceLinked, id, eventrecord.Data{
+			"source": incomingDomain.SourcePurchaseOrder, "purchase_order_id": rec.PurchaseOrderID,
+		})
+	}
+	doc, err := incomingDomain.New(rec.TenantID, incomingDomain.PurchaseInvoice, currency, now)
+	if err != nil {
+		return nil, err
+	}
+	doc.SupplierID, doc.ReceivingRecordID, doc.DeliveryID = supplierID, &rec.ID, delivery
 	if err := uc.incoming.Create(ctx, doc); err != nil {
-		return err
+		return nil, err
 	}
-	return eventrecord.Record(ctx, uc.outbox, events.IncomingDocumentCreated, doc.ID, eventrecord.Data{
+	return nil, eventrecord.Record(ctx, uc.outbox, events.IncomingDocumentCreated, doc.ID, eventrecord.Data{
 		"kind": string(doc.Kind), "files": 1, "purchase_order_id": rec.PurchaseOrderID,
 		"delivery_preselected": doc.DeliveryID != nil,
 	})
+}
+
+// storedDraft is the draft purchase invoice in Incoming already holding
+// the receiving's file, of the order's supplier or none, and no receiving
+// of its own; "" when there is none. A booked one is left alone: linking
+// it would change its booking.
+func (uc *UploadInvoiceUseCase) storedDraft(ctx context.Context, rec procurementDomain.ReceivingRecord, supplierID *string) (string, error) {
+	if uc.existing == nil || uc.adopt == nil || rec.ContentHash == "" {
+		return "", nil
+	}
+	found, err := uc.existing.FindExisting(ctx, []incomingDomain.Candidate{{Kind: incomingDomain.PurchaseInvoice, SupplierID: supplierID,
+		Files: []string{rec.ContentHash}, Source: incomingDomain.SourcePurchaseOrder}})
+	if err != nil || len(found) == 0 {
+		return "", err
+	}
+	d, err := uc.incoming.Get(ctx, found[0].ID)
+	if err != nil {
+		return "", err
+	}
+	if d.Status != incomingDomain.Draft || d.Kind != incomingDomain.PurchaseInvoice || d.ReceivingRecordID != nil {
+		return "", nil
+	}
+	return d.ID, nil
 }

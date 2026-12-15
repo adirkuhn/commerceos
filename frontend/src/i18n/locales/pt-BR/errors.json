@@ -1080,5 +1080,14 @@
   "PARTY_UNKNOWN_KIND": "O tipo é cliente ou fornecedor.",
   "PARTY_MERGE_SAME": "Um cliente ou fornecedor não pode ser mesclado com ele mesmo.",
   "PARTY_MERGE_LOCKED": "O que seria removido tem lançamentos em um ano fechado, em um período de IVA declarado ou antes do início da contabilidade. Mantenha esse e mescle o outro nele.",
-  "PARTY_MERGE_MANUAL_BOOKINGS": "O que seria removido aparece em lançamentos manuais do diário. Mantenha esse e mescle o outro nele."
+  "PARTY_MERGE_MANUAL_BOOKINGS": "O que seria removido aparece em lançamentos manuais do diário. Mantenha esse e mescle o outro nele.",
+  "INCOMING_MERGE_SAME": "Um documento não pode ser mesclado com ele mesmo.",
+  "INCOMING_MERGE_LOCKED": "O documento a ser removido, ou um pagamento dele, está lançado em um ano fechado, em um período de IVA declarado ou antes do início da contabilidade. Mantenha esse e mescle o outro nele.",
+  "INCOMING_MERGE_PAYMENTS_ON_DRAFT": "O documento a ser removido tem pagamentos, e o que fica não é uma fatura, recibo ou nota de crédito lançada. Mantenha o outro.",
+  "INCOMING_MERGE_KINDS_DIFFER": "O documento a ser removido tem pagamentos. Eles não podem passar de uma nota de crédito para uma fatura ou recibo, nem o contrário.",
+  "INCOMING_MERGE_CURRENCIES_DIFFER": "O documento a ser removido tem pagamentos em outra moeda que a do documento que fica.",
+  "INCOMING_MERGE_OVERPAID": "Juntos, os pagamentos dos dois documentos pagam mais que o documento. Exclua primeiro o pagamento registrado duas vezes (ou desfaça a conciliação da transação bancária).",
+  "INCOMING_MERGE_TWO_ORDERS": "Os dois documentos são a fatura do recebimento de um pedido de compra; não podem ser mesclados.",
+  "INCOMING_MERGE_SAME_BATCH": "Os dois documentos estão no mesmo lote de pagamento a fornecedores. Tire um deles do lote primeiro.",
+  "INCOMING_MERGE_HAS_ASSETS": "Foram criados ativos imobilizados a partir das linhas do documento a ser removido. Mantenha esse e mescle o outro nele."
 }

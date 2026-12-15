@@ -78,6 +78,9 @@ func TestJournalPostingConsumer_postsWhatEachEventTouched(t *testing.T) {
 			[]string{"sales_invoice:i-1", "bank_transaction:t-1"}, nil},
 		{events.SupplierMerged.Subject, map[string]any{"merged_id": "s-2", "repost_all": true}, nil, []string{"all"}},
 		{events.SupplierMerged.Subject, map[string]any{"merged_id": "s-2"}, nil, nil},
+		{events.IncomingDocumentMerged.Subject, map[string]any{"merged_id": "d-2", "repost": []any{"incoming_document:d-2",
+			"incoming_document:d-1", "incoming_payment:p-1", "bank_transaction:t-1"}},
+			[]string{"incoming_document:d-2", "incoming_document:d-1", "incoming_payment:p-1", "bank_transaction:t-1"}, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.subject, func(t *testing.T) {

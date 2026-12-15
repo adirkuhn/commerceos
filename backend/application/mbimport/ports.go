@@ -106,6 +106,19 @@ type Purchase struct {
 	// Unbooked keeps the document to book by hand: Moneybird had not
 	// processed it yet, so its books left it out.
 	Unbooked bool
+	// TotalMinor is its total incl. VAT as the administration has it;
+	// nil when not known.
+	TotalMinor *int64
+}
+
+// LinkedPurchase is what taking a purchase in onto a document already
+// stored did.
+type LinkedPurchase struct {
+	// Booked: the document is booked (it was, or the purchase booked it).
+	Booked bool
+	// Payments: the document had payments already; the purchase's are
+	// not added, so it is never paid twice.
+	Payments bool
 }
 
 // Payment is money received or paid on a document.
@@ -211,6 +224,16 @@ type Targets interface {
 	// the documents in a mail, or none; the error says why a file can't be
 	// kept, kind what it is.
 	Unpack(name, contentType string, data []byte) (files []File, kind string, err error)
+	// ExistingPurchase is the document already stored, from any source,
+	// that the purchase (sourceID in administration admin) is: the same
+	// files, or the same supplier and reference with the same total
+	// (domain/incoming MatchExisting); "" for none.
+	ExistingPurchase(ctx context.Context, admin string, sourceID mbimport.ID, in Purchase) (string, error)
+	// LinkPurchase takes the purchase in onto that document instead of
+	// storing it again: a draft fills its empty fields (its lines when it
+	// has none) from it and is booked as the purchase was; a booked one
+	// stays as it is.
+	LinkPurchase(ctx context.Context, documentID string, in Purchase) (LinkedPurchase, error)
 	RecordPurchase(ctx context.Context, in Purchase) (string, error)
 	RecordPurchasePayment(ctx context.Context, documentID string, p Payment) error
 	// FinancialAccount finds the bank account with the IBAN, or adds it.

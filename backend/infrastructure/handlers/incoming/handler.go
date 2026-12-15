@@ -32,7 +32,9 @@ import (
 )
 
 type service interface {
-	Create(ctx context.Context, kind incoming.Kind, currency string, uploads []appincoming.Upload) (*incoming.Document, error)
+	Upload(ctx context.Context, kind incoming.Kind, currency string, uploads []appincoming.Upload) (*incoming.Document, bool, error)
+	SuspectedDuplicates(ctx context.Context) ([]incoming.Pair, error)
+	Merge(ctx context.Context, keepID, dropID string) (*incoming.Document, error)
 	Update(ctx context.Context, id string, in appincoming.UpdateInput) (*incoming.Document, error)
 	Book(ctx context.Context, id string) (*incoming.Document, error)
 	SetExchangeRate(ctx context.Context, id string, micros *int64) (*incoming.Document, error)
@@ -82,7 +84,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 		WithDeliveries(repositories.NewIncomingDeliveryRepo(db)).
 		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db))).
 		WithRates(repositories.NewExchangeRateRepo(db)).
-		WithThumbnails(repo, thumbnail.New(ocrSvc))
+		WithThumbnails(repo, thumbnail.New(ocrSvc)).
+		WithDedupe(Dedupe(db, repo))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -140,8 +143,21 @@ func (h *Handler) CreateIncomingDocument(c *gin.Context) {
 			uploads = append(uploads, u)
 		}
 	}
-	d, err := h.svc.Create(c.Request.Context(), kind, c.Request.FormValue("currency"), uploads)
-	h.answer(c, http.StatusCreated, d, err)
+	d, already, err := h.svc.Upload(c.Request.Context(), kind, c.Request.FormValue("currency"), uploads)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := h.toGen(*d)
+	if err := h.withReading(c.Request.Context(), &out); err != nil {
+		fail(c, err)
+		return
+	}
+	status := http.StatusCreated
+	if already {
+		status = http.StatusOK
+	}
+	c.JSON(status, genincoming.IncomingUploadResponse{Data: out, AlreadyStored: already})
 }
 
 func (h *Handler) AddIncomingAttachment(c *gin.Context, id string) {
