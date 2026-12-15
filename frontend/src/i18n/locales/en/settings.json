@@ -661,6 +661,17 @@
       "confirm": "Reset chart",
       "cancel": "Cancel",
       "failed": "Could not reset the chart of accounts"
+    },
+    "duplicates": {
+      "title": "Accounts that may be one account twice",
+      "titleCount_one": "{{count}} pair of accounts may be one account twice",
+      "titleCount_other": "{{count}} pairs of accounts may be one account twice",
+      "guidance": "Accounts are never merged: the books keep every entry where it was booked. If two accounts are one, book on one of them from now on, archive the other, and move a balance between them with a journal entry if you need to.",
+      "archived": "archived",
+      "reason": {
+        "same_name": "same name",
+        "same_taxonomy": "same RGS code"
+      }
     }
   },
   "tax": {

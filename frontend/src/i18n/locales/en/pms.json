@@ -595,5 +595,19 @@
     "showAll": "Only {{supplier}} · show all",
     "supplier": "Supplier",
     "title": "Cost history by supplier"
+  },
+  "duplicates": {
+    "name": "Name",
+    "sku": "SKU",
+    "barcode": "Barcode",
+    "channels": "Sold on",
+    "added": "Added",
+    "weak": "Only the name matches: check they are one product before merging.",
+    "pairSkus": "The SKUs of these products cannot be paired on their own. Open the duplicate product and merge it from there, pairing each SKU.",
+    "reason": {
+      "same_sku": "Same SKU",
+      "same_barcode": "Same barcode",
+      "same_name": "Same name"
+    }
   }
 }

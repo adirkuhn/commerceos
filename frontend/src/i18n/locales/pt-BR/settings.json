@@ -663,6 +663,18 @@
       "confirm": "Redefinir plano",
       "cancel": "Cancelar",
       "failed": "Não foi possível redefinir o plano de contas"
+    },
+    "duplicates": {
+      "title": "Contas que podem ser uma conta em dobro",
+      "titleCount_one": "{{count}} par de contas pode ser uma conta em dobro",
+      "titleCount_many": "{{count}} pares de contas podem ser uma conta em dobro",
+      "titleCount_other": "{{count}} pares de contas podem ser uma conta em dobro",
+      "guidance": "Contas nunca são unidas: a contabilidade mantém cada lançamento onde foi lançado. Se duas contas são uma só, lance em uma delas daqui em diante, arquive a outra e, se precisar, mova um saldo entre elas com um lançamento manual.",
+      "archived": "arquivada",
+      "reason": {
+        "same_name": "mesmo nome",
+        "same_taxonomy": "mesmo código RGS"
+      }
     }
   },
   "tax": {

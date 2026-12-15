@@ -315,7 +315,7 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage) {
 			pmsapp.NewCreateVariantUseCase(db, productRepo, variantRepo, outboxRepo),
 			pmsapp.NewCreateSKUUseCase(db, variantRepo, skuRepo, repositories.NewSKUPriceHistoryRepo(db), outboxRepo),
 			linkLineItemToSKUUC,
-		),
+		).WithDedupe(pmsapp.NewFindSKUUseCase(db, skuRepo)),
 		appprocurement.NewCreateSupplierAndAssignToPurchaseOrderUseCase(
 			db, supplierRepo, suppliersapp.NewCreateSupplierUseCase(db, supplierRepo, outboxRepo), poRepo, lineItemRepo, aliasRepo, outboxRepo,
 		),

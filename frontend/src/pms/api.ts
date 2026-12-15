@@ -11,9 +11,10 @@ import type {
   BarcodeAlias, CreateBarcodeAliasPayload,
   ScaleCodeAlias, CreateScaleCodeAliasPayload,
   PackWeightPortionsInput, PackWeightPortionsResult, LinkExistingWeightPackagesResult,
-  ProductMergeRequest, ProductMergePreview, ProductMergeResult,
+  ProductMergeRequest, ProductMergePreview, ProductMergeResult, ProductDuplicateSummary,
   APIResponse,
 } from './types'
+import type { DuplicatePair } from '../dedupe/types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
@@ -316,6 +317,12 @@ export function packWeightPortions(token: string, bulkSkuId: string, input: Pack
 }
 
 // ── Product merge ────────────────────────────────────────────────────────────
+
+// The products that look stored twice (the same SKU code or barcode, or
+// a weak match on the name); keep is the older one.
+export function listProductDuplicates(token: string): Promise<DuplicatePair<ProductDuplicateSummary>[]> {
+  return request<DuplicatePair<ProductDuplicateSummary>[]>(`${base()}/products/duplicates`, {}, token)
+}
 
 export function previewProductMerge(token: string, duplicateId: string, input: ProductMergeRequest): Promise<ProductMergePreview> {
   return request<ProductMergePreview>(`${base()}/products/${duplicateId}/merge-preview`, { method: 'POST', body: JSON.stringify(input) }, token)

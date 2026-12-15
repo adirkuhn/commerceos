@@ -34,6 +34,11 @@ var (
 	ErrMergeMappingIncomplete = fmt.Errorf("%w: every SKU of the duplicate must be matched to an existing SKU", ErrInvalidProductMerge)
 	ErrMergeSKUMappedTwice    = fmt.Errorf("%w: a duplicate SKU is matched more than once", ErrInvalidProductMerge)
 	ErrMergeSKUNotInProduct   = fmt.Errorf("%w: a matched SKU does not belong to its product", ErrInvalidProductMerge)
+	// ErrMergeChannelConflict: each product is listed on one channel
+	// connection under its own id there; folding one into the other would
+	// leave the kept product with two listings on it, and the channel's
+	// sync with two products for one.
+	ErrMergeChannelConflict = errs.New("PRODUCT_MERGE_CHANNEL_CONFLICT", "both products are listed on the same sales channel under different ids there; merging would break that channel's sync. Unlink the duplicate's listing (or remove it in the channel) first")
 	// ErrProductMergeForbidden: merging is irreversible -- tenant owners
 	// and admins only.
 	ErrProductMergeForbidden = errs.New("PRODUCT_MERGE_FORBIDDEN", "only an owner or admin can merge products")
@@ -128,4 +133,20 @@ func idSet(skus []SKU) map[string]bool {
 		set[s.ID] = true
 	}
 	return set
+}
+
+// CheckListings allows a merge as far as the products' channel listings
+// tell: the duplicate's listings (by connection) move onto the existing
+// product, so it must have none on any of those connections.
+func CheckListings(sourceConnections, targetConnections []string) error {
+	listed := make(map[string]bool, len(targetConnections))
+	for _, c := range targetConnections {
+		listed[c] = true
+	}
+	for _, c := range sourceConnections {
+		if listed[c] {
+			return ErrMergeChannelConflict
+		}
+	}
+	return nil
 }

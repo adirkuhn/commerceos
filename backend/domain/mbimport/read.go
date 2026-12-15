@@ -124,25 +124,52 @@ func LedgerType(accountType string) (ledger.Type, bool) {
 	return "", false
 }
 
-// MatchAccount finds the chart's account for a Moneybird one: the same RGS
-// code first, then the same account number, then the same name.
+// MatchAccount finds the chart's account for an imported one, so an
+// import never adds a second account for one already in the chart: the
+// same account number, unless the two name different RGS codes (the
+// number then means another account in the shop's chart scheme); else
+// the same RGS code (the same type first, the same number first); else
+// the same name of the same type. An archived account is matched too: it
+// is the same account. A type of the imported account that is not known
+// does not stop a match.
 func MatchAccount(chart []ledger.Account, a LedgerAccount) (string, bool) {
-	if a.Taxonomy != nil && a.Taxonomy.Code != "" {
+	t, typed := LedgerType(a.AccountType)
+	sameType := func(c ledger.Account) bool { return !typed || c.Type == t }
+	rgs := ""
+	if a.Taxonomy != nil {
+		rgs = strings.TrimSpace(a.Taxonomy.Code)
+	}
+	code := Text(a.AccountID)
+	if code != "" {
 		for _, c := range chart {
-			if strings.EqualFold(c.Taxonomy, a.Taxonomy.Code) {
+			if c.Code == code && (rgs == "" || c.Taxonomy == "" || strings.EqualFold(c.Taxonomy, rgs)) {
 				return c.ID, true
 			}
 		}
 	}
-	if code := Text(a.AccountID); code != "" {
+	if rgs != "" {
+		best, rank := "", -1
 		for _, c := range chart {
-			if c.Code == code {
-				return c.ID, true
+			if !strings.EqualFold(c.Taxonomy, rgs) {
+				continue
 			}
+			r := 0
+			if sameType(c) {
+				r += 2
+			}
+			if c.Code == code {
+				r++
+			}
+			if r > rank {
+				best, rank = c.ID, r
+			}
+		}
+		if best != "" {
+			return best, true
 		}
 	}
 	for _, c := range chart {
-		if strings.EqualFold(strings.TrimSpace(c.Name), strings.TrimSpace(a.Name)) {
+		if sameType(c) && strings.EqualFold(strings.TrimSpace(c.Name), strings.TrimSpace(a.Name)) {
 			return c.ID, true
 		}
 	}

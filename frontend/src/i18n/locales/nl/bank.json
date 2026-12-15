@@ -527,5 +527,36 @@
     "difference": "verschil:",
     "hint": "Een dubbele of ontbrekende transactie of een niet ingevuld beginsaldo kan de oorzaak zijn.",
     "failed": "De saldocontrole kon niet worden geladen."
+  },
+  "paymentDuplicates": {
+    "title": "Mogelijk dubbele betalingen",
+    "intro": "Documenten die meer betaald zijn dan ze kosten omdat een betaling twee keer is vastgelegd. Samenvoegen verwijdert de kopie; de betaling die aan de bank gekoppeld is blijft.",
+    "paidTwice": "Twee keer betaald?",
+    "pair": "{{drop}} lijkt een kopie van {{keep}}.",
+    "merge": "Samenvoegen",
+    "confirmTitle": "De dubbel vastgelegde betaling verwijderen?",
+    "confirmText": "De betaling van {{drop}} wordt verwijderd en de boeking ervan teruggedraaid; {{keep}} blijft. Dit kan niet ongedaan worden gemaakt.",
+    "failed": "De betalingen konden niet worden samengevoegd.",
+    "document": "Document",
+    "party": "Klant of leverancier",
+    "paidOn": "Betaald op",
+    "amount": "Bedrag",
+    "source": "Vastgelegd door",
+    "overpaid": "Te veel betaald",
+    "onAccount": "geboekt op een rekening",
+    "kind": {
+      "invoice": "Factuur",
+      "incoming": "Inkoop"
+    },
+    "sourceName": {
+      "manual": "met de hand",
+      "bank": "bank",
+      "order": "orderregel",
+      "bookkeeping_import": "boekhoudimport"
+    },
+    "reason": {
+      "bank_and_recorded": "Bank en vastgelegd",
+      "two_sources": "Twee bronnen"
+    }
   }
 }

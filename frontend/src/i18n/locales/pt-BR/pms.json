@@ -598,5 +598,19 @@
     "showAll": "Só {{supplier}} · mostrar todos",
     "supplier": "Fornecedor",
     "title": "Histórico de custo por fornecedor"
+  },
+  "duplicates": {
+    "name": "Nome",
+    "sku": "SKU",
+    "barcode": "Código de barras",
+    "channels": "Vendido em",
+    "added": "Adicionado",
+    "weak": "Só o nome coincide: confira se são um só produto antes de unir.",
+    "pairSkus": "Os SKUs destes produtos não podem ser pareados sozinhos. Abra o produto duplicado e una-o por lá, pareando cada SKU.",
+    "reason": {
+      "same_sku": "Mesmo SKU",
+      "same_barcode": "Mesmo código de barras",
+      "same_name": "Mesmo nome"
+    }
   }
 }

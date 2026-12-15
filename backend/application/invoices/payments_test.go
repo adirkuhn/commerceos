@@ -1,6 +1,7 @@
 package invoices_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -9,8 +10,10 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 )
 
 // issuedInvoice is an issued 30.25 invoice (2 x 12.50 at 21%) for cust-1.
@@ -294,4 +297,75 @@ func TestBookPaymentOn_aWaitingPaymentGoesOnTheAccount(t *testing.T) {
 	assert.ErrorIs(t, err, invoices.ErrPaymentBooked, "booked once")
 	err = d.service(t).BookPaymentOn(shopCtx(), inv.ID, "nope", "acc-loan")
 	assert.ErrorIs(t, err, invoices.ErrPaymentNotFound)
+}
+
+// payRefs keeps refs in memory (external_refs).
+type payRefs struct{ refs []dedupe.Ref }
+
+func (p *payRefs) Lookup(_ context.Context, entity, source, conn string, ids []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, r := range p.refs {
+		for _, id := range ids {
+			if r.Entity == entity && r.Source == source && r.ConnectionID == conn && r.ExternalID == id {
+				out[id] = r.EntityID
+			}
+		}
+	}
+	return out, nil
+}
+
+func (p *payRefs) Add(_ context.Context, refs []dedupe.Ref) error {
+	p.refs = append(p.refs, refs...)
+	return nil
+}
+
+func (p *payRefs) RefsOf(_ context.Context, entity string, ids []string) (map[string][]dedupe.Ref, error) {
+	out := map[string][]dedupe.Ref{}
+	for _, r := range p.refs {
+		for _, id := range ids {
+			if r.Entity == entity && r.EntityID == id {
+				out[id] = append(out[id], r)
+			}
+		}
+	}
+	return out, nil
+}
+
+func TestRecordPayment_aSourcesPaymentIsRecordedOnce(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	refs := &payRefs{}
+	_, err := d.service(t).WithPaymentRefs(refs).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today.AddDate(0, 0, -1), AmountMinor: 3025})
+	require.NoError(t, err)
+
+	order := &dedupe.Ref{Source: paydedupe.SourceOrder, ExternalID: "order-1"}
+	got, err := d.service(t).WithPaymentRefs(refs).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 3025, Source: order})
+	require.NoError(t, err)
+	require.Len(t, got.Payments, 1, "the payment typed in is the order's: linked, not recorded twice")
+	assert.Equal(t, events.InvoicePaymentSourceLinked.Subject, lastEvent(t, d).Subject)
+	require.Len(t, refs.refs, 1)
+	assert.Equal(t, got.Payments[0].ID, refs.refs[0].EntityID)
+
+	got, err = d.service(t).WithPaymentRefs(refs).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 3025, Source: order})
+	require.NoError(t, err)
+	assert.Len(t, got.Payments, 1, "the order's payment again: found by its id")
+}
+
+func TestRecordPayment_aSourcesNewPaymentKeepsItsID(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	refs := &payRefs{}
+	imp := &dedupe.Ref{Source: paydedupe.SourceBookkeepingImport, ConnectionID: "adm", ExternalID: "p-1"}
+	got, err := d.service(t).WithPaymentRefs(refs).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 1000, Source: imp})
+	require.NoError(t, err)
+	require.Len(t, got.Payments, 1)
+	require.Len(t, refs.refs, 1)
+	assert.Equal(t, dedupe.Ref{Entity: paydedupe.InvoiceEntity, EntityID: got.Payments[0].ID, Source: paydedupe.SourceBookkeepingImport,
+		ConnectionID: "adm", ExternalID: "p-1"}, refs.refs[0])
+
+	// A second part payment of the import, equal to the first, is its own.
+	got, err = d.service(t).WithPaymentRefs(refs).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 1000,
+		Source: &dedupe.Ref{Source: paydedupe.SourceBookkeepingImport, ConnectionID: "adm", ExternalID: "p-2"}})
+	require.NoError(t, err)
+	assert.Len(t, got.Payments, 2)
 }

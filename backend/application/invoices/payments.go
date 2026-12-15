@@ -6,9 +6,12 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	apppaydedupe "github.com/adirkuhn/commerceos/application/paydedupe"
 	"github.com/adirkuhn/commerceos/application/shopday"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -21,6 +24,46 @@ type PaymentInput struct {
 	// was booked on (paid from a loan, a difference written off); nil
 	// waits on the suspense account for its bank transaction.
 	LedgerAccountID *string
+	// Source is the source recording it (an import, an order rule) and
+	// the id it gave the payment; nil for one typed in. A payment from a
+	// source is recorded once: when the invoice has it already (from any
+	// source, see application/paydedupe Recorded) it is linked to that
+	// one instead.
+	Source *dedupe.Ref
+}
+
+// WithPaymentRefs keeps the ids sources gave payments, so a source's
+// payment the invoice has already is linked, not recorded twice.
+func (s *Service) WithPaymentRefs(r paydedupe.Refs) *Service {
+	s.payRefs = r
+	return s
+}
+
+// recorded is the invoice's payment the source's one is, if stored
+// already (see apppaydedupe.Recorded); a new link is recorded as an
+// event.
+func (s *Service) recorded(ctx context.Context, inv *invoices.Invoice, in PaymentInput) (bool, error) {
+	if in.Source == nil || s.payRefs == nil {
+		return false, nil
+	}
+	stored := make([]paydedupe.Payment, len(inv.Payments))
+	for i, p := range inv.Payments {
+		stored[i] = PaymentOf(p)
+	}
+	id, found, linked, err := apppaydedupe.Recorded(ctx, s.payRefs, paydedupe.OnInvoice, stored, *in.Source,
+		paydedupe.Candidate{PaidOn: in.PaidOn, AmountMinor: in.AmountMinor})
+	if err != nil || !linked {
+		return found, err
+	}
+	return true, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentSourceLinked, id, eventrecord.Data{
+		"invoice_id": inv.ID, "source": in.Source.Source,
+	})
+}
+
+// PaymentOf is an invoice's payment as payment dedupe compares it.
+func PaymentOf(p invoices.Payment) paydedupe.Payment {
+	return paydedupe.Payment{ID: p.ID, DocumentID: p.InvoiceID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor,
+		BankTransactionID: p.BankTransactionID, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt}
 }
 
 // RecordPayment records money received for (or paid back on) an issued
@@ -30,6 +73,10 @@ func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in Paymen
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, invoiceID)
 		if err != nil {
+			return err
+		}
+		if found, err := s.recorded(ctx, inv, in); err != nil || found {
+			out = inv
 			return err
 		}
 		today, err := shopday.Today(ctx, s.shop, s.now())
@@ -43,6 +90,11 @@ func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in Paymen
 		p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
 		if err := s.repo.AddPayment(ctx, &p); err != nil {
 			return err
+		}
+		if in.Source != nil && s.payRefs != nil {
+			if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnInvoice, p.ID, *in.Source); err != nil {
+				return err
+			}
 		}
 		if out, err = s.repo.Get(ctx, invoiceID); err != nil {
 			return err

@@ -614,3 +614,34 @@ func TestMatchRecorded_salesInvoiceAndRefusals(t *testing.T) {
 	assert.Equal(t, &tx.ID, d.inv.byID["inv-1"].Payments[0].BankTransactionID)
 	assert.Equal(t, "auto", d.inv.byID["inv-1"].Payments[0].BankLink)
 }
+
+func TestLink_matchesThePaymentRecordedAlreadyInsteadOfAddingOne(t *testing.T) {
+	svc, d := setupMatch(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	inv := d.issuedInvoice("inv-1", "2026-0001")
+	// Imported, dated two days before the bank booked it.
+	inv.Payments = []invoices.Payment{{ID: "imported", InvoiceID: "inv-1", PaidOn: now.AddDate(0, 0, -2), AmountMinor: 12100}}
+	tx := manualTx(t, svc, a.ID, 12100, "in full")
+
+	_, err = svc.Link(shopCtx(), tx.ID, bankingapp.LinkInput{InvoiceID: "inv-1", AmountMinor: 12100})
+	require.NoError(t, err)
+	require.Len(t, d.inv.byID["inv-1"].Payments, 1, "the invoice is not paid twice")
+	assert.Equal(t, &tx.ID, d.inv.byID["inv-1"].Payments[0].BankTransactionID)
+	assert.Contains(t, d.outbox.Subjects(), "invoices.payment.booked")
+	assert.Equal(t, banking.Matched, d.repo.txs[tx.ID].State())
+}
+
+func TestLink_aPaymentFurtherApartIsAnotherPayment(t *testing.T) {
+	svc, d := setupMatch(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	bill := d.bookedBill("doc-1", "F-1")
+	bill.Payments = []incoming.Payment{{ID: "typed", DocumentID: "doc-1", PaidOn: now.AddDate(0, 0, -3), AmountMinor: 3000}}
+	tx := manualTx(t, svc, a.ID, -3000, "part")
+
+	_, err = svc.Link(shopCtx(), tx.ID, bankingapp.LinkInput{IncomingID: "doc-1", AmountMinor: 3000})
+	require.NoError(t, err)
+	assert.Len(t, d.inc.byID["doc-1"].Payments, 2)
+	assert.Nil(t, d.inc.byID["doc-1"].Payments[0].BankTransactionID)
+}

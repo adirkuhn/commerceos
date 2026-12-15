@@ -431,6 +431,7 @@ type stubs struct {
 	correctCost            stubCorrectCost
 	previewProductMerge    stubPreviewProductMerge
 	mergeProducts          stubMergeProducts
+	productDuplicates      stubProductDuplicates
 	setTranslations        stubSetProductTranslations
 	setLowStockThreshold   stubSetProductLowStockThreshold
 	listPriceList          stubListPriceList
@@ -461,7 +462,7 @@ func newTestHandler(s *stubs) *pmshandler.Handler {
 		&s.listBarcodeAliases, &s.createBarcodeAlias, &s.deleteBarcodeAlias,
 		&s.listScaleCodeAliases, &s.createScaleCodeAlias, &s.deleteScaleCodeAlias,
 		&s.correctCost,
-		pmshandler.ProductMergeUseCases{Preview: &s.previewProductMerge, Merge: &s.mergeProducts},
+		pmshandler.ProductMergeUseCases{Preview: &s.previewProductMerge, Merge: &s.mergeProducts, Duplicates: &s.productDuplicates},
 		&s.setTranslations,
 		&s.setLowStockThreshold,
 		&s.listPriceList,

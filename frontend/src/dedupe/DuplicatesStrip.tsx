@@ -16,7 +16,7 @@ const button = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-l
 // Merge that keeps one and folds the other into it, after the shop
 // confirms. Nothing shows while there are none. Read-only until the shop
 // clicks Merge; the pair can be turned round to keep the other one.
-export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, weakLabel, preview, reload, onMerged }: {
+export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields, nameOf, linkTo, reasonLabel, weakLabel, preview, reload, onMerged, title, intro }: {
   load: () => Promise<DuplicatePair<T>[]>
   merge: (keepId: string, dropId: string) => Promise<unknown>
   fields: PairField<T>[]
@@ -32,6 +32,11 @@ export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields,
   // reload: bump to read the pairs again (after the list changed).
   reload?: number
   onMerged: () => void
+  // title and intro, when given, replace "Possible duplicates" and its
+  // line (a list of something other than records stored twice, such as
+  // payments recorded twice); the count follows the title.
+  title?: string
+  intro?: string
 }) {
   const { t } = useTranslation('dedupe')
   const { confirm, confirmDialog } = useConfirm()
@@ -74,12 +79,12 @@ export function DuplicatesStrip<T extends { id: string }>({ load, merge, fields,
   const pairKey = (p: DuplicatePair<T>) => [p.keep.id, p.drop.id].sort().join(':')
 
   return (
-    <section className="border-b border-line bg-warning/5 px-5 py-2 text-xs shrink-0" aria-label={t('title')}>
+    <section className="border-b border-line bg-warning/5 px-5 py-2 text-xs shrink-0" aria-label={title ?? t('title')}>
       {confirmDialog}
       <div className="flex flex-wrap items-center gap-2">
         <Copy size={13} className="text-warning" />
-        <span className="font-medium text-ink">{t('titleCount', { count: pairs.length })}</span>
-        <span className="text-ink-4">{t('intro')}</span>
+        <span className="font-medium text-ink">{title ? `${title} (${pairs.length})` : t('titleCount', { count: pairs.length })}</span>
+        <span className="text-ink-4">{intro ?? t('intro')}</span>
         {pairs.length > 0 && (
           <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="ml-auto text-accent hover:underline">
             {open ? t('hide') : t('show')}

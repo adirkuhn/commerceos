@@ -28,9 +28,10 @@ func newMergeUseCase(db *gorm.DB) *apppms.MergeProductsUseCase {
 		OnHand: appinventory.NewListBatchesUseCase(db, repositories.NewBatchRepo(db), repositories.NewStockMovementRepo(db), repositories.NewWarehouseRepo(db)),
 		SKUReassigners: []apppms.SKUReferenceReassigner{
 			repositories.NewInventorySKUReferences(), repositories.NewProcurementSKUReferences(), repositories.NewOrderSKUReferences(),
-			repositories.NewPromotionSKUReferences(), repositories.NewCatalogSKUReferences(),
+			repositories.NewPromotionSKUReferences(), repositories.NewCatalogSKUReferences(), repositories.NewDocumentSKUReferences(),
 		},
-		ProductReassigners: []apppms.ProductReferenceReassigner{repositories.NewCatalogProductReferences()},
+		ProductReassigners: []apppms.ProductReferenceReassigner{repositories.NewCatalogProductReferences(), repositories.NewDocumentProductReferences()},
+		ListingMover:       repositories.NewChannelListingMover(),
 		Ledger:             repositories.NewSKUCostPriceLedgerRepo(db),
 		CodeAliases:        repositories.NewMergeCodeAliases(repositories.NewBarcodeAliasRepo(db), repositories.NewScaleCodeAliasRepo(db)),
 		Records:            repositories.NewProductMergeRepo(),

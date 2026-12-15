@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PaymentDuplicates } from './PaymentDuplicates'
 import clsx from 'clsx'
 import { Banknote, CreditCard, Landmark, Link2, ListChecks, Plus, Send, Upload, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -82,6 +83,7 @@ export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections
           </button>
         </div>
       </div>
+      <PaymentDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} />
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger">{error}</p>}
       <div className="p-5 space-y-4">
         {accounts && list.length === 0 && <p className="text-xs text-ink-3">{t('accounts.empty')}</p>}

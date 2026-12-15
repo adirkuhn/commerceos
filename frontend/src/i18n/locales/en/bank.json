@@ -527,5 +527,36 @@
     "difference": "difference:",
     "hint": "A duplicate, a missing transaction or an opening balance not set can cause this.",
     "failed": "The balance check could not be loaded."
+  },
+  "paymentDuplicates": {
+    "title": "Possible duplicate payments",
+    "intro": "Documents paid more than they owe because one payment was recorded twice. Merging removes the copy; the one matched with the bank stays.",
+    "paidTwice": "Paid twice?",
+    "pair": "{{drop}} looks like a copy of {{keep}}.",
+    "merge": "Merge",
+    "confirmTitle": "Remove the payment recorded twice?",
+    "confirmText": "The payment of {{drop}} is removed and its entry in the books reversed; {{keep}} stays. This cannot be undone.",
+    "failed": "The payments could not be merged.",
+    "document": "Document",
+    "party": "Customer or supplier",
+    "paidOn": "Paid on",
+    "amount": "Amount",
+    "source": "Recorded by",
+    "overpaid": "Paid too much",
+    "onAccount": "booked on an account",
+    "kind": {
+      "invoice": "Invoice",
+      "incoming": "Purchase"
+    },
+    "sourceName": {
+      "manual": "by hand",
+      "bank": "bank",
+      "order": "order rule",
+      "bookkeeping_import": "bookkeeping import"
+    },
+    "reason": {
+      "bank_and_recorded": "Bank and recorded",
+      "two_sources": "Two sources"
+    }
   }
 }

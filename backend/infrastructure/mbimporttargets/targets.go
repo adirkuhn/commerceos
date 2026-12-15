@@ -29,6 +29,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/assets"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/fx"
@@ -36,6 +37,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/suppliers"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -95,7 +97,8 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 		incoming: appincoming.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), settings, files, outbox).
 			WithRates(repositories.NewExchangeRateRepo(db)).
 			WithDedupe(appincoming.Dedupe{Store: incomingRepo, Refs: repositories.NewPartyRepo(db), Merger: incomingRepo,
-				Bookings: incomingRepo, Locks: repositories.NewPeriodsRepo(db)}),
+				Bookings: incomingRepo, Locks: repositories.NewPeriodsRepo(db)}).
+			WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)),
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings),
 		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
 			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)),
@@ -442,7 +445,7 @@ func (t *Targets) AttachInvoiceOriginal(ctx context.Context, invoiceID string, p
 
 func (t *Targets) RecordInvoicePayment(ctx context.Context, id string, p appmb.Payment) error {
 	_, err := t.invoices.RecordPayment(ctx, id, appinvoices.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird",
-		LedgerAccountID: p.LedgerAccountID})
+		LedgerAccountID: p.LedgerAccountID, Source: paymentSource(p)})
 	return err
 }
 
@@ -654,8 +657,15 @@ func (t *Targets) KeepRate(ctx context.Context, currency string, date time.Time,
 
 func (t *Targets) RecordPurchasePayment(ctx context.Context, id string, p appmb.Payment) error {
 	_, err := t.incoming.RecordPayment(ctx, id, appincoming.PaymentInput{PaidOn: p.Date, AmountMinor: p.AmountMinor, Note: "Moneybird",
-		LedgerAccountID: p.LedgerAccountID})
+		LedgerAccountID: p.LedgerAccountID, Source: paymentSource(p)})
 	return err
+}
+
+// paymentSource is the import as the source of a payment: recorded once,
+// and linked to the same payment the document has from another source
+// (application/paydedupe).
+func paymentSource(p appmb.Payment) *dedupe.Ref {
+	return &dedupe.Ref{Source: paydedupe.SourceBookkeepingImport, ConnectionID: p.Administration, ExternalID: p.SourceID}
 }
 
 // BookPurchasePaymentOn books the document's payment of p's day and amount

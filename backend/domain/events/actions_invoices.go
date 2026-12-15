@@ -70,3 +70,12 @@ var (
 	InvoiceSourceLinked = defineAction("invoices.invoice.source_linked",
 		"A source delivered an invoice already stored (the same number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the invoice (data: source).")
 )
+
+// Payments recorded twice (application/paydedupe): by two sources, or by
+// a source and a bank match.
+var (
+	InvoicePaymentMerged = defineAction("invoices.payment.merged",
+		"The shop found a payment recorded twice on an invoice and removed the second (invoices.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: invoice_id, merged_id).")
+	InvoicePaymentSourceLinked = defineAction("invoices.payment.source_linked",
+		"A source (an import, an order rule) delivered a payment the invoice has already (the same amount, dated at most two days apart); it was linked to the stored one instead of being recorded twice. entity_id is the payment (data: invoice_id, source).")
+)

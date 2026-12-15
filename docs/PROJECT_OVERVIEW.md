@@ -62,6 +62,7 @@ Cron jobs (`domain/scheduler`): `expired_sale_prices`, `expired_batches`, `cost_
 - **Cost:** moving-average from receipts (landed cost), manual override, cost ledger, cost history, margin insight / margin report; cost frozen on sale lines.
 - Product history (name/status changes), duplicate product.
 - **Merge** duplicate → existing product (admins only, irreversible, one tx): maps each SKU, moves stock/batches/cost/orders/aliases, deletes duplicate. Products with history can't be deleted (409 → archive).
+- **Duplicates across sources**: Woo import and purchase-line "create product" link an existing SKU by SKU code (letters+digits, any case) or a valid-check-digit EAN/GTIN instead of creating one. "Possible duplicates" strip on the products list (same SKU / barcode strong, same name weak); merge also moves channel listings, invoice/quote lines, supplier costs, collections, currency prices; refused (409) when both are listed on one connection.
 - Events: `pms.product.changed`, `pms.product.deleted`, `pms.category.changed`, ProductMerged.
 
 ### Inventory / WMS (`inventory`)

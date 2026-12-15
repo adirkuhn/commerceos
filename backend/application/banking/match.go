@@ -9,6 +9,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -256,11 +257,24 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 	if inv.IsCreditNote() {
 		return banking.ErrTargetNotOpen
 	}
-	if err := sameWay(inv.Settlement(s.now().UTC()).Balance, dir); err != nil {
-		return err
-	}
 	a, err := s.repo.GetAccount(ctx, t.AccountID)
 	if err != nil {
+		return err
+	}
+	// The payment recorded already (by an import, typed in) that waits
+	// for this transaction: matched, not recorded twice.
+	if p, ok := waitingFor(inv.Payments, invoicePayment, t.BookingDate, dir*amount); ok {
+		if inv.Currency != a.Currency {
+			return banking.ErrCurrencyDiffers
+		}
+		p.BankTransactionID, p.BankLink = &t.ID, string(via)
+		if err := s.invoices.BookPayment(ctx, p); err != nil {
+			return err
+		}
+		return s.matchedWaiting(ctx, t, banking.TargetInvoice, inv.ID, via, dir*amount,
+			events.InvoicePaymentBooked, p.ID, eventrecord.Data{"invoice_id": inv.ID, "bank_transaction_id": t.ID})
+	}
+	if err := sameWay(inv.Settlement(s.now().UTC()).Balance, dir); err != nil {
 		return err
 	}
 	if inv.Currency != a.Currency {
@@ -292,6 +306,56 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 	})
 }
 
+func invoicePayment(p invoices.Payment) paydedupe.Payment {
+	return paydedupe.Payment{ID: p.ID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor}
+}
+
+func incomingPayment(p incoming.Payment) paydedupe.Payment {
+	return paydedupe.Payment{ID: p.ID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor}
+}
+
+// waitingFor is the document's payment of amount, dated at most
+// paydedupe.WindowDays from on (the nearest), that waits for its bank
+// transaction (neither matched nor booked on an account): the payment a
+// transaction pays, recorded before it came in.
+func waitingFor[P interface{ Waiting() bool }](payments []P, view func(P) paydedupe.Payment, on time.Time, amount int64) (P, bool) {
+	var waiting []P
+	var stored []paydedupe.Payment
+	for _, p := range payments {
+		if p.Waiting() {
+			waiting = append(waiting, p)
+			stored = append(stored, view(p))
+		}
+	}
+	m := paydedupe.MatchExisting(stored, []paydedupe.Candidate{{PaidOn: on, AmountMinor: amount}})
+	if len(m) == 0 {
+		var none P
+		return none, false
+	}
+	for i, p := range stored {
+		if p.ID == m[0].ID {
+			return waiting[i], true
+		}
+	}
+	var none P
+	return none, false
+}
+
+// matchedWaiting records a waiting payment matched with transaction t
+// (linked, with t's sign): the payment's booked event and t's matched.
+func (s *Service) matchedWaiting(ctx context.Context, t banking.Transaction, kind banking.Target, documentID string, via banking.Via,
+	linked int64, booked events.ActionType, paymentID string, data eventrecord.Data) error {
+	if err := s.dropProposals(ctx, t.ID, kind, documentID); err != nil {
+		return err
+	}
+	if err := eventrecord.Record(ctx, s.outbox, booked, paymentID, data); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{
+		"target": string(kind), "via": string(via), "amount_minor_units": linked,
+	})
+}
+
 // sameWay checks that a document's balance (what is owed to the shop, or
 // by it for an incoming document seen from the supplier) goes the way of
 // the money: dir +1 needs a positive balance, -1 a negative one.
@@ -318,6 +382,23 @@ func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, docume
 	d, err := s.incoming.Get(ctx, documentID)
 	if err != nil {
 		return err
+	}
+	// The payment recorded already (by an import, typed in) that waits
+	// for this transaction: matched, not recorded twice.
+	if p, ok := waitingFor(d.Payments, incomingPayment, t.BookingDate, -dir*amount); ok {
+		a, err := s.repo.GetAccount(ctx, t.AccountID)
+		if err != nil {
+			return err
+		}
+		if d.Currency != a.Currency {
+			return banking.ErrCurrencyDiffers
+		}
+		p.BankTransactionID, p.BankLink = &t.ID, string(via)
+		if err := s.incoming.BookPayment(ctx, p); err != nil {
+			return err
+		}
+		return s.matchedWaiting(ctx, t, banking.TargetIncoming, d.ID, via, dir*amount,
+			events.IncomingPaymentBooked, p.ID, eventrecord.Data{"document_id": d.ID, "bank_transaction_id": t.ID})
 	}
 	if err := sameWay(d.Settlement(s.now().UTC()).Balance, -dir); err != nil {
 		return err

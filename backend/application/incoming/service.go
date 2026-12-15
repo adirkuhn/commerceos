@@ -19,10 +19,13 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	apppaydedupe "github.com/adirkuhn/commerceos/application/paydedupe"
 	"github.com/adirkuhn/commerceos/application/shopday"
 	"github.com/adirkuhn/commerceos/domain/customfields"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -76,6 +79,44 @@ type PaymentInput struct {
 	// was booked on (paid from a lease or a loan, a difference written
 	// off); nil waits on the suspense account for its bank transaction.
 	LedgerAccountID *string
+	// Source is the source recording it (an import) and the id it gave
+	// the payment; nil for one typed in. A payment from a source is
+	// recorded once: when the document has it already (from any source,
+	// see application/paydedupe Recorded) it is linked to that one.
+	Source *dedupe.Ref
+}
+
+// WithPaymentRefs keeps the ids sources gave payments, so a source's
+// payment the document has already is linked, not recorded twice.
+func (s *Service) WithPaymentRefs(r paydedupe.Refs) *Service {
+	s.payRefs = r
+	return s
+}
+
+// recordedPayment is the document's payment the source's one is, if
+// stored already; a new link is recorded as an event.
+func (s *Service) recordedPayment(ctx context.Context, d *incoming.Document, in PaymentInput) (bool, error) {
+	if in.Source == nil || s.payRefs == nil {
+		return false, nil
+	}
+	stored := make([]paydedupe.Payment, len(d.Payments))
+	for i, p := range d.Payments {
+		stored[i] = PaymentOf(p)
+	}
+	id, found, linked, err := apppaydedupe.Recorded(ctx, s.payRefs, paydedupe.OnIncoming, stored, *in.Source,
+		paydedupe.Candidate{PaidOn: in.PaidOn, AmountMinor: in.AmountMinor})
+	if err != nil || !linked {
+		return found, err
+	}
+	return true, eventrecord.Record(ctx, s.outbox, events.IncomingPaymentSourceLinked, id, eventrecord.Data{
+		"document_id": d.ID, "source": in.Source.Source,
+	})
+}
+
+// PaymentOf is a document's payment as payment dedupe compares it.
+func PaymentOf(p incoming.Payment) paydedupe.Payment {
+	return paydedupe.Payment{ID: p.ID, DocumentID: p.DocumentID, PaidOn: p.PaidOn, AmountMinor: p.AmountMinor,
+		BankTransactionID: p.BankTransactionID, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt}
 }
 
 // Listed is a document of a list, with whether it may be a duplicate.
@@ -112,6 +153,9 @@ type Service struct {
 	// dedupe is nil when documents stored twice are neither looked for
 	// nor merged (see WithDedupe).
 	dedupe *Dedupe
+	// payRefs is nil when a source's payment is recorded without looking
+	// for it (see WithPaymentRefs).
+	payRefs paydedupe.Refs
 }
 
 // requiredFields checks, in the caller's transaction, that a record has
@@ -560,6 +604,10 @@ func (s *Service) RecordPayment(ctx context.Context, id string, in PaymentInput)
 		if err != nil {
 			return err
 		}
+		if found, err := s.recordedPayment(ctx, d, in); err != nil || found {
+			out = d
+			return err
+		}
 		today, err := shopday.Today(ctx, s.shop, s.now())
 		if err != nil {
 			return err
@@ -571,6 +619,11 @@ func (s *Service) RecordPayment(ctx context.Context, id string, in PaymentInput)
 		p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
 		if err := s.repo.AddPayment(ctx, &p); err != nil {
 			return err
+		}
+		if in.Source != nil && s.payRefs != nil {
+			if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnIncoming, p.ID, *in.Source); err != nil {
+				return err
+			}
 		}
 		if out, err = s.repo.Get(ctx, id); err != nil {
 			return err

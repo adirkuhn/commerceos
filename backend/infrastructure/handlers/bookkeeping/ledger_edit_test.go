@@ -50,6 +50,21 @@ func (s *stubEdit) Delete(_ context.Context, id string) error {
 	return s.err
 }
 
+func (s *stubEdit) Duplicates(context.Context) ([]ledger.DuplicatePair, error) {
+	return []ledger.DuplicatePair{{A: ledger.Account{ID: "a", Code: "4500", Name: "Office", Type: ledger.Expenses},
+		B: ledger.Account{ID: "b", Code: "4510", Name: "office", Type: ledger.Expenses}, Reasons: []string{ledger.DuplicateSameName}}}, s.err
+}
+
+func TestListLedgerAccountDuplicates(t *testing.T) {
+	w := serveLedger(editHandler(&stubEdit{}), http.MethodGet, "/api/v1/ledger-accounts/duplicates", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body genledger.LedgerAccountDuplicateListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data, 1)
+	assert.Equal(t, "4500", body.Data[0].A.Code)
+	assert.Equal(t, []genledger.LedgerAccountDuplicateReason{genledger.SameName}, body.Data[0].Reasons)
+}
+
 func editHandler(e *stubEdit, accounts ...ledger.Account) *bookkeepinghandler.LedgerHandler {
 	return bookkeepinghandler.NewLedgerHandler(stubGetChart{}, &stubSetUpChart{}, stubListAccounts{out: accounts}).WithEditing(e)
 }

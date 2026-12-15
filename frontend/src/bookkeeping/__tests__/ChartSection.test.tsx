@@ -7,7 +7,7 @@ import type { Chart, LedgerAccount } from '../types'
 
 const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: auth.role } }) }))
-vi.mock('../api', () => ({ getChart: vi.fn(), setUpChart: vi.fn(), listLedgerAccounts: vi.fn(), confirmChart: vi.fn(), resetChart: vi.fn() }))
+vi.mock('../api', () => ({ getChart: vi.fn(), setUpChart: vi.fn(), listLedgerAccounts: vi.fn(), listLedgerAccountDuplicates: vi.fn(async () => []), confirmChart: vi.fn(), resetChart: vi.fn() }))
 // The stock books section has tests of its own.
 vi.mock('../StockBooksSection', () => ({ StockBooksSection: () => null }))
 
