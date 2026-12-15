@@ -4,6 +4,7 @@ vi.mock('../../promotions/api', () => ({ getPromotion: vi.fn() }))
 vi.mock('../../collections/api', () => ({ getCollection: vi.fn() }))
 vi.mock('../../invoices/recurring/api', () => ({ getRecurring: vi.fn() }))
 vi.mock('../../fixedassets/api', () => ({ getAsset: vi.fn() }))
+vi.mock('../../journal/api', () => ({ getEntry: vi.fn() }))
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn() }))
 
 import * as promotions from '../../promotions/api'
@@ -11,6 +12,7 @@ import * as collections from '../../collections/api'
 import * as recurring from '../../invoices/recurring/api'
 import * as assets from '../../fixedassets/api'
 import * as settings from '../../settings/api'
+import * as journal from '../../journal/api'
 import { forgetSummaries, loadSummary } from '../summaries'
 import { FALLBACK_CURRENCY } from '../../journal/useBooks'
 
@@ -146,5 +148,33 @@ describe('fixed asset summary', () => {
     expect(s.status).toBe('disposed')
     expect(s.facts).toContainEqual({ label: 'disposedOn', kind: 'date', value: '2026-11-01' })
     expect(s.facts).toContainEqual({ label: 'cost', kind: 'money', minor: 1000000, currency: FALLBACK_CURRENCY })
+  })
+})
+
+describe('journal entry summary', () => {
+  const entry = { id: 'e-1', kind: 'auto', entry_date: '2026-03-31', description: 'Invoice 2026-0001', total_minor: 12100, reversed_by_entry_id: null }
+
+  it('names the entry with its kind, date and total in the shop’s currency', async () => {
+    vi.mocked(journal.getEntry).mockResolvedValue(entry as never)
+    vi.mocked(settings.getTenantSettings).mockResolvedValue({ default_currency: 'EUR' } as never)
+
+    const s = await loadSummary('t', 'journal-entry', 'e-1')
+
+    expect(journal.getEntry).toHaveBeenCalledWith('t', 'e-1')
+    expect(s).toEqual({
+      title: 'Invoice 2026-0001', status: undefined,
+      facts: [
+        { label: 'kind', kind: 'term', value: 'auto' },
+        { label: 'date', kind: 'date', value: '2026-03-31' },
+        { label: 'total', kind: 'money', minor: 12100, currency: 'EUR' },
+      ],
+    })
+  })
+
+  it('says it is reversed', async () => {
+    vi.mocked(journal.getEntry).mockResolvedValue({ ...entry, reversed_by_entry_id: 'e-2' } as never)
+    vi.mocked(settings.getTenantSettings).mockResolvedValue({ default_currency: 'EUR' } as never)
+
+    expect((await loadSummary('t', 'journal-entry', 'e-1')).status).toBe('reversed')
   })
 })

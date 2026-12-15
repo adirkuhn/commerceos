@@ -17,6 +17,7 @@ import type { RecurringUnit } from '../invoices/recurring/types'
 import { getAsset } from '../fixedassets/api'
 import { getTenantSettings } from '../settings/api'
 import { FALLBACK_CURRENCY } from '../journal/useBooks'
+import { getEntry } from '../journal/api'
 import { rateText } from '../deliveries/statement'
 import { formatMoney } from '../format/money'
 import { cached, forgetAll } from './entityCache'
@@ -208,6 +209,13 @@ const loaders: Record<EntityType, Loader> = {
       title: a.name, status: a.disposed_on ? 'disposed' : 'active',
       facts: [...date('purchased', a.purchase_date), ...money('cost', a.cost_minor, currency), ...money('bookValue', a.book_value_minor, currency),
         ...date('disposedOn', a.disposed_on)],
+    }
+  },
+  async 'journal-entry'(token, id) {
+    const [e, currency] = await Promise.all([getEntry(token, id), shopCurrency(token)])
+    return {
+      title: e.description, status: e.reversed_by_entry_id ? 'reversed' : undefined,
+      facts: [{ label: 'kind', kind: 'term', value: e.kind }, ...date('date', e.entry_date), ...money('total', e.total_minor, currency)],
     }
   },
   async company(token) {

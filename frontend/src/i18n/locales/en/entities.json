@@ -15,7 +15,8 @@
     "promotion": "Promotion",
     "collection": "Collection",
     "recurring-invoice": "Recurring invoice",
-    "fixed-asset": "Fixed asset"
+    "fixed-asset": "Fixed asset",
+    "journal-entry": "Journal entry"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -93,7 +94,8 @@
     "visible": "Visible",
     "hidden": "Hidden",
     "paused": "Paused",
-    "disposed": "Disposed"
+    "disposed": "Disposed",
+    "reversed": "Reversed"
   },
   "terms": {
     "person": "Person",
@@ -106,7 +108,11 @@
     "fixed_amount": "Amount off",
     "fixed_price": "Fixed price",
     "manual": "Manual",
-    "smart": "Automatic"
+    "smart": "Automatic",
+    "opening": "Opening balance",
+    "auto": "Automatic",
+    "reversal": "Reversal",
+    "closing": "Year-end closing"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",

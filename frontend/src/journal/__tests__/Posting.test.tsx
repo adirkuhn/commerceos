@@ -113,6 +113,13 @@ describe('JournalList catch-up', () => {
 })
 
 describe('BookedAs', () => {
+  it('shows the card of the entry a document is booked as', async () => {
+    vi.mocked(api.listEntries).mockResolvedValue({ data: [entry({ id: 'e-9', kind: 'auto' })], meta: { total: 1, page: 1, per_page: 20 } })
+    renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" />, '/invoices')
+    const booked = await screen.findByTestId('booked-as')
+    await expectHoverCard(within(booked).getByRole('link'), '/bookkeeping/entries/e-9')
+  })
+
   it('links the entry a document stands posted as', async () => {
     vi.mocked(api.listEntries).mockResolvedValue({ data: [
       entry({ id: 'old', kind: 'auto', reversed_by_entry_id: 'rev' }),

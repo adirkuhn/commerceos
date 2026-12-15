@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { getPeriodLock, listEntries } from './api'
+import { EntityLink } from '../entities/EntityLink'
 import type { JournalEntry, PostingSourceType } from './types'
 
 // "Booked as": the journal entry a document is posted as, linked to it.
@@ -57,9 +57,9 @@ export function BookedAs({ token, sourceType, sourceId, currency, date, version 
     <p className="flex items-center gap-1.5 text-xs text-ink-3" data-testid="booked-as">
       <BookOpen size={13} className="shrink-0" />
       <span>{t('bookedAs.label')}</span>
-      <Link to={`/bookkeeping/entries/${encodeURIComponent(current.id)}`} className="text-accent hover:underline">
+      <EntityLink type="journal-entry" id={current.id} className="text-accent hover:underline">
         {t('bookedAs.entry', { date: formatDate(current.entry_date) })}
-      </Link>
+      </EntityLink>
       <span className="tabular-nums text-ink-4"><Money minor={current.total_minor} currency={currency} static /></span>
       {current.corrects_vat_period && (
         <span className="text-warning" data-testid="booked-as-correction">

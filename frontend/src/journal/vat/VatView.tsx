@@ -9,7 +9,9 @@ import { useDateFormat } from '../../format/DateFormatProvider'
 import { backdrop, errorCodeText, input, overlay, panel, primary, secondary } from '../../bank/ui'
 import { BooksHeader } from '../BooksHeader'
 import { booksPath } from '../booksNav'
-import { sourcePath } from '../posting'
+import { sourceEntity } from '../posting'
+import { EntityHoverCard } from '../../entities/EntityHoverCard'
+import { entityPath } from '../../entities/entityTypes'
 import type { PostingSourceType } from '../types'
 import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, fileVatReturnsElsewhere, getIcp, getVatReturn, listBoxLines, listVatReturns } from './api'
 import { OssView } from './OssView'
@@ -390,14 +392,18 @@ function BoxLines({ lines, navigate }: { lines: VatBoxLine[]; navigate: (to: str
     <table className="w-full text-2xs">
       <tbody>
         {lines.map((l, i) => {
-          const doc = l.source_type && l.source_id ? sourcePath(l.source_type as PostingSourceType, l.source_id) : null
+          // The document the line was booked from, else its entry.
+          const record = (l.source_type && l.source_id ? sourceEntity(l.source_type as PostingSourceType, l.source_id) : null)
+            ?? { type: 'journal-entry' as const, id: l.entry_id }
           return (
             <tr key={`${l.entry_id}-${i}`}>
               <td className="py-1 pr-3 whitespace-nowrap text-ink-3">{formatDate(l.entry_date)}</td>
               <td className="py-1 pr-3">
-                <button type="button" className="text-accent hover:underline" onClick={() => navigate(doc ?? `/bookkeeping/entries/${encodeURIComponent(l.entry_id)}`)}>
-                  {l.description || t('vat.entry')}
-                </button>
+                <EntityHoverCard type={record.type} id={record.id}>
+                  <button type="button" className="text-accent hover:underline" onClick={() => navigate(entityPath(record.type, record.id))}>
+                    {l.description || t('vat.entry')}
+                  </button>
+                </EntityHoverCard>
               </td>
               <td className="py-1 pr-3 text-ink-3"><span className="font-mono">{l.account_code}</span> {l.account_name}</td>
               <td className="py-1 pr-3 text-ink-3">{l.vat_code_name}</td>
@@ -475,9 +481,11 @@ function IcpSection({ token, id, icp, navigate }: { token: string; id: string; i
           <ul className="text-2xs space-y-0.5">
             {icp.missing.map(m => (
               <li key={m.entry_id}>
-                <button type="button" className="text-accent hover:underline" onClick={() => navigate(`/bookkeeping/entries/${encodeURIComponent(m.entry_id)}`)}>
-                  {m.description || t('vat.entry')}
-                </button>{' '}
+                <EntityHoverCard type="journal-entry" id={m.entry_id}>
+                  <button type="button" className="text-accent hover:underline" onClick={() => navigate(entityPath('journal-entry', m.entry_id))}>
+                    {m.description || t('vat.entry')}
+                  </button>
+                </EntityHoverCard>{' '}
                 <Money minor={m.amount_minor} currency="EUR" />
               </li>
             ))}

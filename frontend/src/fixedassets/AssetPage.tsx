@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { EntityLink } from '../entities/EntityLink'
 import { ArrowLeft } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
@@ -166,7 +167,7 @@ function Schedule({ asset, currency }: { asset: FixedAssetDetail; currency: stri
               <td className="px-3 py-1 text-right tabular-nums"><Money minor={m.accumulated_minor} currency={currency} /></td>
               <td className="px-3 py-1">
                 {m.entry_id ? (
-                  <Link to={`/bookkeeping/entries/${encodeURIComponent(m.entry_id)}`} className="text-accent hover:underline">{t('assets.schedule.posted')}</Link>
+                  <EntityLink type="journal-entry" id={m.entry_id} className="text-accent hover:underline">{t('assets.schedule.posted')}</EntityLink>
                 ) : m.written ? t('assets.schedule.due') : t('assets.schedule.planned')}
               </td>
             </tr>

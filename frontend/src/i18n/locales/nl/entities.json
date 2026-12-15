@@ -15,7 +15,8 @@
     "promotion": "Actie",
     "collection": "Collectie",
     "recurring-invoice": "Terugkerende factuur",
-    "fixed-asset": "Vast activum"
+    "fixed-asset": "Vast activum",
+    "journal-entry": "Journaalpost"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -93,7 +94,8 @@
     "visible": "Zichtbaar",
     "hidden": "Verborgen",
     "paused": "Gepauzeerd",
-    "disposed": "Afgestoten"
+    "disposed": "Afgestoten",
+    "reversed": "Tegengeboekt"
   },
   "terms": {
     "person": "Persoon",
@@ -106,7 +108,11 @@
     "fixed_amount": "Bedrag korting",
     "fixed_price": "Vaste prijs",
     "manual": "Handmatig",
-    "smart": "Automatisch"
+    "smart": "Automatisch",
+    "opening": "Beginbalans",
+    "auto": "Automatisch",
+    "reversal": "Tegenboeking",
+    "closing": "Jaarafsluiting"
   },
   "loading": "Laden…",
   "failed": "De gegevens konden niet worden geladen.",

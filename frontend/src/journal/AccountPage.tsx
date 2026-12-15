@@ -10,6 +10,7 @@ import { input } from '../bank/ui'
 import { accountLabel } from './AccountSelect'
 import { accountLines } from './api'
 import type { AccountLines, Period } from './types'
+import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 const PER_PAGE = 100
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
@@ -86,7 +87,9 @@ export function AccountPage({ token, id, accounts, currency, initial, onBack, on
               {data.lines.map((l, i) => (
                 <tr key={`${l.entry_id}-${i}`} onClick={() => onEntry(l.entry_id)} className="border-b border-line/60 hover:bg-hover/50 cursor-pointer">
                   <td className="px-3 py-2 whitespace-nowrap text-ink-2">{formatDate(l.entry_date)}</td>
-                  <td className="px-3 py-2 text-ink">{l.entry_description || t(`kind.${l.entry_kind}`)}</td>
+                  <td className="px-3 py-2 text-ink">
+                    <EntityHoverCard type="journal-entry" id={l.entry_id}>{l.entry_description || t(`kind.${l.entry_kind}`)}</EntityHoverCard>
+                  </td>
                   <td className="px-3 py-2 hidden md:table-cell text-ink-3">{l.description}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{l.debit_minor > 0 && <Money minor={l.debit_minor} currency={currency} static />}</td>
                   <td className="px-3 py-2 text-right tabular-nums">{l.credit_minor > 0 && <Money minor={l.credit_minor} currency={currency} static />}</td>

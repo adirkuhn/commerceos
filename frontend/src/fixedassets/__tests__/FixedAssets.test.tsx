@@ -18,6 +18,11 @@ import { AssetPage } from '../AssetPage'
 import { draftFrom } from '../../pages/Assets'
 import { sourcePath } from '../../journal/posting'
 import { makeAssetPath } from '../../incoming/IncomingDocumentPage'
+import { expectHoverCard } from '../../test/hoverCard'
+
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
+vi.mock('../../journal/api', async importOriginal => ({ ...(await importOriginal<object>()), getEntry: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
 
 const accounts: LedgerAccount[] = [
   { id: 'cost', code: '0200', name: 'Fixed assets', type: 'fixed_assets', taxonomy: '', role: 'fixed_assets', archived: false },
@@ -97,6 +102,7 @@ describe('AssetPage', () => {
     const schedule = await screen.findByTestId('asset-schedule')
     expect(within(schedule).getByRole('link', { name: 'Posted' })).toHaveAttribute('href', '/bookkeeping/entries/entry-1')
     expect(within(schedule).getByText('Planned')).toBeInTheDocument()
+    await expectHoverCard(within(schedule).getByRole('link', { name: 'Posted' }), '/bookkeeping/entries/entry-1')
 
     await userEvent.click(screen.getByRole('button', { name: 'Sold or scrapped' }))
     const dialog = screen.getByRole('form', { name: 'Asset sold or scrapped' })

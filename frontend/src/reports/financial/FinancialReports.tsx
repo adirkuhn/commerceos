@@ -217,14 +217,8 @@ function RevenueCostsReport({ token, currency }: { token: string; currency: stri
 // A party's own record, by the side it is on.
 const PARTY_ENTITY: Record<PartySide, EntityType> = { customers: 'customer', suppliers: 'supplier' }
 
-const docPath = (type: string, id: string): string | null => {
-  switch (type) {
-    case INVOICE_DOC: return entityPath('invoice', id)
-    case 'incoming_document': return `/incoming/${encodeURIComponent(id)}`
-    case 'journal_entry': return `/bookkeeping/entries/${encodeURIComponent(id)}`
-  }
-  return null
-}
+// The record each kind of document a party total lists is.
+const DOC_ENTITY: Record<string, EntityType> = { [INVOICE_DOC]: 'invoice', incoming_document: 'incoming', journal_entry: 'journal-entry' }
 
 // PartyTotalsPage: revenue per customer or costs per supplier, largest
 // first, each with the documents it came from.
@@ -291,13 +285,13 @@ function PartyTotalsReport({ token, currency }: { token: string; currency: strin
                     <td className="px-3 py-2 text-right tabular-nums font-medium"><Money minor={p.amount} currency={currency} /></td>
                   </tr>
                   {expanded && p.documents.map(d => {
-                    const to = docPath(d.type, d.id)
+                    const docType = DOC_ENTITY[d.type]
                     return (
                       <tr key={`${d.type}-${d.id}`} className="border-b border-line/30 bg-sunken/40">
                         <td className="pl-9 pr-3 py-1.5">
-                          {to ? (
-                            <EntityHoverCard type="invoice" id={d.type === INVOICE_DOC ? d.id : null}>
-                              <button type="button" onClick={() => navigate(to)} className="text-accent hover:underline">{t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}</button>
+                          {docType ? (
+                            <EntityHoverCard type={docType} id={d.id}>
+                              <button type="button" onClick={() => navigate(entityPath(docType, d.id))} className="text-accent hover:underline">{t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}</button>
                             </EntityHoverCard>
                           ) : t(`fin.parties.doc.${d.type}`, { defaultValue: d.type })}
                           <span className="ml-2 text-2xs text-ink-4">{formatDate(d.date)}</span>

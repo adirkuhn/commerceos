@@ -10,6 +10,10 @@ vi.mock('../../../journal/reports/api', () => ({
   getCashFlow: vi.fn(), exportCashFlow: vi.fn(), getRevenueAndCosts: vi.fn(), exportRevenueAndCosts: vi.fn(),
   getPartyTotals: vi.fn(), exportPartyTotals: vi.fn(), getVatByCode: vi.fn(), exportVatByCode: vi.fn(),
 }))
+vi.mock('../../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ default_currency: 'EUR' })) }))
+vi.mock('../../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
+vi.mock('../../../journal/api', () => ({ getEntry: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../../invoices/api', () => ({ getInvoice: vi.fn(() => new Promise(() => {})) }))
 vi.mock('../../../customers/api', () => ({ getCustomer: vi.fn().mockRejectedValue(new Error('offline')) }))
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: 'customer_owner' } }) }))
 const books = { accounts: [{ id: 'a' }] as unknown[] | null, currency: 'EUR', error: '' }
@@ -39,7 +43,8 @@ const trend: RevenueAndCosts = {
 const parties: PartyTotals = {
   side: 'customers', range: { from: '2026-01-01', to: '2026-12-31' }, total: 30000,
   parties: [
-    { party_id: 'c1', name: 'Example Shop B.V.', amount: 20000, documents: [{ type: 'invoice', id: 'inv-1', date: '2026-01-05', amount: 20000 }] },
+    { party_id: 'c1', name: 'Example Shop B.V.', amount: 20000, documents: [{ type: 'invoice', id: 'inv-1', date: '2026-01-05', amount: 20000 },
+      { type: 'journal_entry', id: 'e-1', date: '2026-01-06', amount: 0 }] },
     { party_id: 'c2', name: '', amount: 10000, documents: [] },
   ],
 }
@@ -116,6 +121,8 @@ describe('PartyTotalsPage', () => {
     await expectHoverCard(screen.getByText('Example Shop B.V.'), '/customers/c1')
 
     await userEvent.click(screen.getByRole('button', { name: /Example Shop B.V./ }))
+    await expectHoverCard(screen.getByRole('button', { name: 'Invoice' }), '/invoices/inv-1')
+    await expectHoverCard(screen.getByRole('button', { name: 'Journal entry' }), '/bookkeeping/entries/e-1')
     await userEvent.click(screen.getByRole('button', { name: 'Invoice' }))
     expect(router.state.location.pathname).toBe('/invoices/inv-1')
   })

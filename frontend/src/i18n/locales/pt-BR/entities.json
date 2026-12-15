@@ -15,7 +15,8 @@
     "promotion": "Promoção",
     "collection": "Coleção",
     "recurring-invoice": "Fatura recorrente",
-    "fixed-asset": "Ativo imobilizado"
+    "fixed-asset": "Ativo imobilizado",
+    "journal-entry": "Lançamento contábil"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -93,7 +94,8 @@
     "visible": "Visível",
     "hidden": "Oculta",
     "paused": "Pausada",
-    "disposed": "Baixado"
+    "disposed": "Baixado",
+    "reversed": "Estornado"
   },
   "terms": {
     "person": "Pessoa",
@@ -106,7 +108,11 @@
     "fixed_amount": "Valor de desconto",
     "fixed_price": "Preço fixo",
     "manual": "Manual",
-    "smart": "Automática"
+    "smart": "Automática",
+    "opening": "Saldo inicial",
+    "auto": "Automático",
+    "reversal": "Estorno",
+    "closing": "Encerramento do ano"
   },
   "loading": "Carregando…",
   "failed": "Não foi possível carregar os detalhes.",

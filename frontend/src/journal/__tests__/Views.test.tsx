@@ -92,6 +92,12 @@ describe('EntryPage', () => {
     expect(props.onOpen).toHaveBeenCalledWith('rev')
   })
 
+  it('shows the cards of the entry it reverses and of its reversal', async () => {
+    show(entry({ reverses_entry_id: 'e0', reversed_by_entry_id: 'rev' }))
+    await expectHoverCard(await screen.findByRole('button', { name: 'Open the reversal' }), '/bookkeeping/entries/rev')
+    await expectHoverCard(screen.getByRole('button', { name: 'Open the reversed entry' }), '/bookkeeping/entries/e0')
+  })
+
   it('says a late document in a filed VAT period is booked as a correction of that return', async () => {
     show(entry({ kind: 'auto', entry_date: '2026-04-01', document_date: '2026-03-20',
       corrects_vat_period: { id: 'vp1', start_date: '2026-01-01', end_date: '2026-03-31' },
@@ -179,6 +185,7 @@ describe('AccountPage', () => {
     expect(screen.getByText('Opening balance')).toBeInTheDocument()
     await userEvent.click(row)
     expect(onEntry).toHaveBeenCalledWith('e1')
+    await expectHoverCard(within(row).getByText('Cash sale'), '/bookkeeping/entries/e1')
   })
 })
 

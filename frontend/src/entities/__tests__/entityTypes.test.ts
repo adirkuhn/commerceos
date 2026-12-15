@@ -39,3 +39,10 @@ describe('fixed asset', () => {
     expect(ENTITY_MODULE['fixed-asset']).toBe('financial')
   })
 })
+
+describe('journal entry', () => {
+  it('opens on the entry’s own page in the books, while financial is on', () => {
+    expect(entityPath('journal-entry', 'e 1')).toBe('/bookkeeping/entries/e%201')
+    expect(ENTITY_MODULE['journal-entry']).toBe('financial')
+  })
+})
