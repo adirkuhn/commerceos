@@ -495,6 +495,8 @@ func main() {
 		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
 		WithProposals(bankRepo).
 		WithFeeds(bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), bankConns, bankConns, notifyUC).
+		WithSources(bankRepo).
+		WithBalances(bankRepo).
 		Syncer()
 
 	// The journal: documents post as their events arrive, and once a day

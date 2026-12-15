@@ -317,6 +317,8 @@ export interface BankImport {
   file_name: string
   added: number
   skipped: number
+  /** Rows the account already had from another source: they took this import's key instead of being added. */
+  adopted: number
   created_at: string
 }
 
@@ -357,7 +359,44 @@ export type BankConnectionProvider = 'enablebanking' | 'revolut'
 export type BankConnectionStatus = 'pending' | 'choose_accounts' | 'no_accounts' | 'linked' | 'failing' | 'expired'
 
 /** An account the bank gave access to, waiting for the shop to choose whether to read it. */
-export interface BankConnectionOffer { external_id: string; name: string; iban: string; currency: string }
+export interface BankConnectionOffer {
+  external_id: string
+  name: string
+  iban: string
+  currency: string
+  /** The shop's account with this IBAN, when it already holds transactions. */
+  existing: BankOfferExisting | null
+}
+
+/** What the account an offer would be read into already holds. */
+export interface BankOfferExisting {
+  account_id: string
+  account_name: string
+  transactions: number
+  first_booking: string
+  last_booking: string
+  /** The part of a first reading's period the account already has; null when none. */
+  overlap_from: string | null
+  overlap_to: string | null
+  /** The day after the last transaction: where a reading starts when told to skip what is there. */
+  start_after: string
+}
+
+/** What one reading of a connection brought in. */
+export interface BankSyncResult { added: number; skipped: number; adopted: number }
+
+/** Two rows that look like one transaction stored twice; keep is the row a merge keeps. */
+export interface BankDuplicatePair { keep: BankTransaction; drop: BankTransaction }
+
+/** The bank's reported balance against the account's own on the same day. */
+export interface BankBalanceCheck {
+  reported_minor: number
+  reported_on: string
+  /** Opening balance plus the transactions booked up to reported_on. */
+  own_minor: number
+  /** own_minor minus reported_minor. */
+  difference_minor: number
+}
 
 export interface BankConnection {
   id: string
@@ -372,7 +411,7 @@ export interface BankConnection {
   next_attempt_at: string | null
   /** PEM public key a Revolut connection's requests are signed with; empty when unsigned. */
   signing_public_key: string
-  accounts: { account_id: string; synced_at: string | null }[]
+  accounts: { account_id: string; synced_at: string | null; sync_from: string | null }[]
   offers: BankConnectionOffer[]
   created_at: string
 }

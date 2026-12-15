@@ -91,6 +91,7 @@
     "count_other": "{{count}} transações",
     "imports": "Importações recentes",
     "importLine": "{{format}}: {{added}} adicionadas, {{skipped}} já existiam",
+    "importLineAdopted": "{{format}}: {{added}} adicionadas, {{skipped}} já existentes, {{adopted}} vinculadas a linhas de outra origem",
     "editTx": "Editar",
     "deleteTx": "Excluir",
     "confirmDeleteTx": "Excluir esta transação?",
@@ -154,6 +155,7 @@
     "saveAndImport": "Salvar colunas e importar",
     "done": "Pronto",
     "result": "{{account}}: {{added}} adicionadas, {{skipped}} já existiam",
+    "resultAdopted": "{{account}}: {{added}} adicionadas, {{skipped}} já existentes, {{adopted}} vinculadas a linhas de outra origem",
     "close": "Fechar",
     "failed": "Não foi possível importar o arquivo."
   },
@@ -404,6 +406,7 @@
     "reconnect": "Conectar novamente",
     "disconnect": "Desconectar",
     "synced": "{{added}} transações novas, {{skipped}} já existiam.",
+    "syncedAdopted": "{{added}} transações novas, {{skipped}} já existentes, {{adopted}} vinculadas a linhas de outra origem.",
     "validUntil": "Acesso até {{date}}",
     "lastSync": "Última busca {{when}}",
     "neverSynced": "Ainda não buscado",
@@ -431,7 +434,11 @@
       "submit": "Buscar as contas marcadas",
       "none": "Não buscar nenhuma",
       "done_one": "{{count}} conta será buscada.",
-      "done_other": "{{count}} contas serão buscadas."
+      "done_other": "{{count}} contas serão buscadas.",
+      "existing": "Já em {{account}}: {{count}} transações de {{first}} a {{last}}.",
+      "overlap": "Uma primeira leitura volta até {{from}}, então de {{from}} a {{to}} há sobreposição.",
+      "startAfter": "Começar a leitura no dia seguinte à última transação já existente",
+      "startAfterHint": "De qualquer forma, transações que já existem são reconhecidas e não são adicionadas duas vezes."
     },
     "makeSigningKey": "Criar primeiro uma chave de assinatura",
     "signingHint": "O Revolut pede uma chave de assinatura ao criar a chave de API? Crie uma aqui primeiro.",
@@ -500,5 +507,25 @@
     "draftsPermissions": "No API Console do Revolut, dê à chave de API Payment drafts: Read e Write e Counterparties: Read e Write, além de Accounts e Transactions: Read.",
     "draftsSave": "Salvar pagamentos Revolut",
     "draftsSaving": "Salvando…"
+  },
+  "duplicates": {
+    "title": "Possíveis duplicatas",
+    "intro": "Estas linhas parecem uma transação gravada duas vezes, a partir de duas origens.",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "keep": "Manter",
+    "drop": "Remover",
+    "merge": "Mesclar",
+    "confirmTitle": "Mesclar estas duas transações?",
+    "confirmText": "A linha marcada como Remover é excluída. Suas conciliações, vínculos de importação e referência bancária passam para a linha mantida, e seu lançamento contábil é estornado.",
+    "failed": "Não foi possível carregar ou mesclar as duplicatas."
+  },
+  "balanceCheck": {
+    "title": "O saldo difere do banco.",
+    "bank": "O banco informou em {{date}}:",
+    "own": "aqui:",
+    "difference": "diferença:",
+    "hint": "Uma duplicata, uma transação faltando ou um saldo inicial não informado pode causar isso.",
+    "failed": "Não foi possível carregar a verificação de saldo."
   }
 }

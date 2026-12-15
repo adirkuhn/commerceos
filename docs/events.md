@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-430 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+432 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -86,7 +86,7 @@ Payload (`events.EntityAction`):
 | `bank.connection.created` | action | A live bank connection was started; entity_id is the connection (data: provider). | envelope |
 | `bank.connection.deleted` | action | A live bank connection was removed; entity_id is the connection (data: provider; reason abandoned when the hourly job cleared a consent never given or ended). | envelope |
 | `bank.connection.signing_key_changed` | action | A Revolut connection's requests are signed with a new key, or no longer signed; entity_id is the connection (data: change set\|removed). Never the key. | envelope |
-| `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code). | envelope |
+| `bank.connection.synced` | action | A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, adopted, error_code). | envelope |
 | `bank.connection_settings.updated` | action | A shop's live bank connection settings were changed; entity_id is the tenant (data: enabled, enable_banking, change: settings, key_set, key_removed or revolut_drafts). Never the application id or the key. | envelope |
 | `bank.csv_mapping.updated` | action | How an account's own CSV exports read was set; entity_id is the account (data: format). | envelope |
 | `bank.import.deleted` | action | An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed). | envelope |
@@ -102,10 +102,12 @@ Payload (`events.EntityAction`):
 | `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |
 | `bank.rule.deleted` | action | A matching rule was deleted; entity_id is the rule. | envelope |
 | `bank.rule.updated` | action | A matching rule was changed; entity_id is the rule (data: auto, active). | envelope |
-| `bank.statement.imported` | action | A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped). | envelope |
+| `bank.statement.imported` | action | A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped, adopted). | envelope |
+| `bank.transaction.adopted` | action | A statement file or a live connection delivered a transaction the account already had from another source (a bookkeeping import, a hand-typed row, another feed): the stored row took the source's key instead of a second row being added; entity_id is the transaction (data: account_id, source file\|api, import_id). | envelope |
 | `bank.transaction.created` | action | A transaction was typed in by hand; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
-| `bank.transaction.deleted` | action | A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id). | envelope |
+| `bank.transaction.deleted` | action | A transaction typed in by hand was deleted, or a duplicate row was merged into another (data merged_into); entity_id is the transaction (data: account_id). | envelope |
 | `bank.transaction.matched` | action | (Part of) a transaction was matched with a sales invoice, an incoming document, a category or another account; entity_id is the transaction (data: target, via, amount_minor_units). | envelope |
+| `bank.transaction.merged` | action | Two rows that were one transaction stored twice were merged: the other row's payments, allocations, import links and source keys moved onto this one and the other row was deleted (bank.transaction.deleted); entity_id is the transaction kept (data: account_id, merged_id). | envelope |
 | `bank.transaction.unmatched` | action | A match of a transaction was undone; entity_id is the transaction (data: target, amount_minor_units). | envelope |
 | `bank.transaction.updated` | action | A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date). | envelope |
 

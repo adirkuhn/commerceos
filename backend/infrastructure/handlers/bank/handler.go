@@ -15,8 +15,8 @@ import (
 
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	appbanking "github.com/adirkuhn/commerceos/application/banking"
-	notificationsapp "github.com/adirkuhn/commerceos/application/notifications"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	notificationsapp "github.com/adirkuhn/commerceos/application/notifications"
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/errs"
@@ -43,6 +43,9 @@ type service interface {
 	UndoImport(ctx context.Context, id string) error
 	Mapping(ctx context.Context, accountID string) (*bankfile.CSVMapping, error)
 	SaveMapping(ctx context.Context, accountID string, m bankfile.CSVMapping) error
+	Duplicates(ctx context.Context, accountID string) ([]banking.DuplicatePair, error)
+	Merge(ctx context.Context, keepID, duplicateID string) (*banking.Transaction, error)
+	BalanceCheck(ctx context.Context, accountID string) (*banking.BalanceCheck, error)
 }
 
 // maxForm bounds one upload: the file and a little more.
@@ -80,7 +83,9 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
 		WithProposals(repo).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
-		WithFeeds(feeds, conns, conns, notifier)
+		WithFeeds(feeds, conns, conns, notifier).
+		WithSources(repo).
+		WithBalances(repo)
 	genbank.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -90,7 +95,7 @@ var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, bank
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
 	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
-	banking.ErrBatchRevolutDraft, banking.ErrProposalStale}
+	banking.ErrBatchRevolutDraft, banking.ErrProposalStale, banking.ErrMergeBothMatched}
 
 func fail(c *gin.Context, err error) {
 	is := func(list []error) bool {
@@ -183,7 +188,7 @@ func (h *Handler) imports(c *gin.Context, status int, list []banking.Import, err
 	out := make([]genbank.BankImport, len(list))
 	for i, imp := range list {
 		out[i] = genbank.BankImport{Id: imp.ID, AccountId: imp.AccountID, Format: genbank.ImportFormat(imp.Format),
-			FileName: imp.FileName, Added: imp.Added, Skipped: imp.Skipped, CreatedAt: imp.CreatedAt}
+			FileName: imp.FileName, Added: imp.Added, Skipped: imp.Skipped, Adopted: imp.Adopted, CreatedAt: imp.CreatedAt}
 	}
 	c.JSON(status, genbank.BankImportListResponse{Data: out})
 }
@@ -308,6 +313,52 @@ func (h *Handler) transaction(c *gin.Context, status int, t *banking.Transaction
 		return
 	}
 	c.JSON(status, genbank.BankTransactionResponse{Data: toTransaction(*t, a.Currency)})
+}
+
+func (h *Handler) ListBankDuplicates(c *gin.Context, id string) {
+	ctx := c.Request.Context()
+	list, err := h.svc.Duplicates(ctx, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	a, err := h.svc.GetAccount(ctx, id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := make([]genbank.BankDuplicatePair, len(list))
+	for i, p := range list {
+		out[i] = genbank.BankDuplicatePair{Keep: toTransaction(p.Keep, a.Currency), Drop: toTransaction(p.Drop, a.Currency)}
+	}
+	c.JSON(http.StatusOK, genbank.BankDuplicateListResponse{Data: out})
+}
+
+func (h *Handler) MergeBankTransactions(c *gin.Context, id string) {
+	var body genbank.BankMergeInput
+	if !bind(c, &body) {
+		return
+	}
+	if body.DuplicateId == "" {
+		middleware.Fail(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "duplicate_id is required")
+		return
+	}
+	t, err := h.svc.Merge(c.Request.Context(), id, body.DuplicateId)
+	h.transaction(c, http.StatusOK, t, err)
+}
+
+func (h *Handler) GetBankBalanceCheck(c *gin.Context, id string) {
+	chk, err := h.svc.BalanceCheck(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	var out genbank.BankBalanceCheckResponse
+	if chk != nil {
+		out.Data = &genbank.BankBalanceCheck{ReportedMinor: chk.Reported.AmountMinor, ReportedOn: openapi_types.Date{Time: chk.Reported.On},
+			OwnMinor: chk.OwnMinor, DifferenceMinor: chk.Difference}
+	}
+	c.JSON(http.StatusOK, out)
 }
 
 func (h *Handler) ImportBankStatement(c *gin.Context) {

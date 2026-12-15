@@ -22,7 +22,7 @@ function connection(over: Partial<BankConnection> = {}): BankConnection {
   return {
     id: 'conn-1', provider: 'enablebanking', bank_name: 'Example Bank', country: 'NL', status: 'linked',
     valid_until: '2027-06-01T10:00:00Z', last_synced_at: '2026-12-03T06:00:00Z', last_error_code: '', next_attempt_at: null, signing_public_key: '',
-    accounts: [{ account_id: 'acc-1', synced_at: '2026-12-03T06:00:00Z' }], offers: [], created_at: '2026-12-01T10:00:00Z',
+    accounts: [{ account_id: 'acc-1', synced_at: '2026-12-03T06:00:00Z', sync_from: null }], offers: [], created_at: '2026-12-01T10:00:00Z',
     ...over,
   }
 }
@@ -44,8 +44,8 @@ afterEach(() => vi.unstubAllGlobals())
 describe('BankConnections', () => {
   it('lets the shop choose which of the offered accounts are read', async () => {
     const offered = connection({ status: 'choose_accounts', accounts: [], last_synced_at: null, offers: [
-      { external_id: 'ext-1', name: 'Current account', iban: 'NL91ABNA0417164300', currency: 'EUR' },
-      { external_id: 'ext-2', name: '', iban: '', currency: 'USD' },
+      { external_id: 'ext-1', name: 'Current account', iban: 'NL91ABNA0417164300', currency: 'EUR', existing: null },
+      { external_id: 'ext-2', name: '', iban: '', currency: 'USD', existing: null },
     ] })
     vi.mocked(api.listConnections).mockResolvedValue({ availability: ON, connections: [offered] })
     vi.mocked(api.chooseConnectionAccounts).mockResolvedValue(connection())
@@ -58,7 +58,27 @@ describe('BankConnections', () => {
     expect(screen.queryByRole('button', { name: 'Fetch now' })).not.toBeInTheDocument()
     await userEvent.click(first)
     await userEvent.click(screen.getByRole('button', { name: 'Fetch the ticked accounts' }))
-    await waitFor(() => expect(api.chooseConnectionAccounts).toHaveBeenCalledWith('t', 'conn-1', ['ext-1']))
+    await waitFor(() => expect(api.chooseConnectionAccounts).toHaveBeenCalledWith('t', 'conn-1', ['ext-1'], false))
+  })
+
+  it('shows what an account already holds and starts after it by default', async () => {
+    const offered = connection({ status: 'choose_accounts', accounts: [], last_synced_at: null, offers: [
+      { external_id: 'ext-1', name: 'Current account', iban: 'NL91ABNA0417164300', currency: 'EUR', existing: {
+        account_id: 'acc-1', account_name: 'Main account', transactions: 40, first_booking: '2026-01-02', last_booking: '2026-11-10',
+        overlap_from: '2026-09-05', overlap_to: '2026-11-10', start_after: '2026-11-11' } },
+    ] })
+    vi.mocked(api.listConnections).mockResolvedValue({ availability: ON, connections: [offered] })
+    vi.mocked(api.chooseConnectionAccounts).mockResolvedValue(connection())
+    renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
+
+    expect(await screen.findByTestId('offer-overlap')).toHaveTextContent(/Already in Main account: 40 transactions/)
+    expect(screen.getByTestId('offer-overlap')).toHaveTextContent(/overlaps/)
+    expect(screen.queryByRole('checkbox', { name: /day after the last transaction/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Current account/ }))
+    const startAfter = screen.getByRole('checkbox', { name: /day after the last transaction/ })
+    expect(startAfter).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: 'Fetch the ticked accounts' }))
+    await waitFor(() => expect(api.chooseConnectionAccounts).toHaveBeenCalledWith('t', 'conn-1', ['ext-1'], true))
   })
 
   it('only says connections are off when the shop has them off, with the way to the settings', async () => {
@@ -111,7 +131,7 @@ describe('BankConnections', () => {
 
   it('shows a connection with its accounts, fetches now and disconnects', async () => {
     vi.mocked(api.listConnections).mockResolvedValue({ availability: ON, connections: [connection()] })
-    vi.mocked(api.syncConnection).mockResolvedValue({ added: 3, skipped: 1 })
+    vi.mocked(api.syncConnection).mockResolvedValue({ added: 3, skipped: 1, adopted: 0 })
     vi.mocked(api.deleteConnection).mockResolvedValue()
     renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
 
@@ -214,7 +234,7 @@ describe('BankConnections with Revolut', () => {
     vi.mocked(api.listConnections).mockResolvedValue({
       availability: ON, connections: [revolut({ status: 'failing', last_error_code: code, next_attempt_at: '2026-12-04T11:00:00Z' })],
     })
-    vi.mocked(api.syncConnection).mockResolvedValue({ added: 1, skipped: 0 })
+    vi.mocked(api.syncConnection).mockResolvedValue({ added: 1, skipped: 0, adopted: 0 })
     renderAt(<BankConnections token="t" onBack={vi.fn()} />, '/bank/connections')
 
     const row = await screen.findByTestId('bank-connection')
@@ -226,7 +246,7 @@ describe('BankConnections with Revolut', () => {
 
 describe('ConsentCallback', () => {
   it('finishes the consent once and reports the accounts', async () => {
-    vi.mocked(api.completeConsent).mockResolvedValue(connection({ accounts: [{ account_id: 'a', synced_at: null }, { account_id: 'b', synced_at: null }] }))
+    vi.mocked(api.completeConsent).mockResolvedValue(connection({ accounts: [{ account_id: 'a', synced_at: null, sync_from: null }, { account_id: 'b', synced_at: null, sync_from: null }] }))
     const onDone = vi.fn()
     renderAt(<ConsentCallback token="t" search="?state=s1&code=c1" onDone={onDone} />, '/bank/connections/callback')
 
@@ -237,7 +257,7 @@ describe('ConsentCallback', () => {
 
   it('asks to choose the accounts the bank gave access to', async () => {
     vi.mocked(api.completeConsent).mockResolvedValue(connection({ status: 'choose_accounts', accounts: [],
-      offers: [{ external_id: 'e1', name: 'Main', iban: '', currency: 'EUR' }, { external_id: 'e2', name: 'Savings', iban: '', currency: 'EUR' }] }))
+      offers: [{ external_id: 'e1', name: 'Main', iban: '', currency: 'EUR', existing: null }, { external_id: 'e2', name: 'Savings', iban: '', currency: 'EUR', existing: null }] }))
     const onDone = vi.fn()
     renderAt(<ConsentCallback token="t" search="?state=s1&code=c1" onDone={onDone} />, '/bank/connections/callback')
 

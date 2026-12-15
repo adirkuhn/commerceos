@@ -53,10 +53,14 @@ type memRepo struct {
 	mappings map[string]bankfile.CSVMapping
 	linked   int
 	seq      int
+	sources  map[string]memSource
+	merged   [][2]string
+	reported map[string]banking.ReportedBalance
 }
 
 func newMemRepo() *memRepo {
-	return &memRepo{accounts: map[string]banking.Account{}, txs: map[string]banking.Transaction{}, mappings: map[string]bankfile.CSVMapping{}}
+	return &memRepo{accounts: map[string]banking.Account{}, txs: map[string]banking.Transaction{}, mappings: map[string]bankfile.CSVMapping{},
+		sources: map[string]memSource{}, reported: map[string]banking.ReportedBalance{}}
 }
 
 func (m *memRepo) next(p string) string { m.seq++; return fmt.Sprintf("%s-%d", p, m.seq) }
@@ -154,7 +158,7 @@ func (m *memRepo) DeleteTransaction(_ context.Context, id string) error {
 	return nil
 }
 
-func (m *memRepo) AddImported(_ context.Context, imp *banking.Import, ts []banking.Transaction) ([]banking.Transaction, error) {
+func (m *memRepo) AddImported(_ context.Context, imp *banking.Import, ts []banking.Transaction, adopt []banking.Adoption) ([]banking.Transaction, error) {
 	imp.ID = m.next("imp")
 	keys := map[string]bool{}
 	for _, t := range m.txs {
@@ -169,9 +173,121 @@ func (m *memRepo) AddImported(_ context.Context, imp *banking.Import, ts []banki
 		m.txs[t.ID] = t
 		added = append(added, t)
 	}
-	imp.Added, imp.Skipped = len(added), len(ts)-len(added)
+	for _, a := range adopt {
+		m.sources[a.Incoming.AccountID+a.Incoming.DedupeKey] = memSource{tx: a.TransactionID, source: a.Incoming.Source}
+		if t := m.txs[a.TransactionID]; t.BankReference == "" {
+			t.BankReference = a.Incoming.BankReference
+			m.txs[a.TransactionID] = t
+		}
+	}
+	imp.Added, imp.Adopted = len(added), len(adopt)
+	imp.Skipped += len(ts) - len(added)
 	m.imports = append(m.imports, *imp)
 	return added, nil
+}
+
+// memSource is a key a source gave a row it adopted.
+type memSource struct {
+	tx     string
+	source banking.Source
+}
+
+func (m *memRepo) KnownKeys(_ context.Context, accountID string, keys []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	for _, k := range keys {
+		if _, ok := m.sources[accountID+k]; ok {
+			out[k] = true
+		}
+		for _, t := range m.txs {
+			if t.AccountID == accountID && t.DedupeKey == k && k != "" {
+				out[k] = true
+			}
+		}
+	}
+	return out, nil
+}
+
+func (m *memRepo) Unclaimed(_ context.Context, accountID string, source banking.Source, from, to time.Time) ([]banking.Transaction, error) {
+	var out []banking.Transaction
+	for _, t := range m.txs {
+		if t.AccountID != accountID || t.Source == source || t.PayoutOf != nil || t.BookingDate.Before(from) || t.BookingDate.After(to) {
+			continue
+		}
+		claimed := false
+		for _, s := range m.sources {
+			if s.tx == t.ID && s.source == source {
+				claimed = true
+			}
+		}
+		if !claimed {
+			out = append(out, t)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *memRepo) SuspectRows(_ context.Context, accountID string) ([]banking.Transaction, error) {
+	var out []banking.Transaction
+	for _, t := range m.txs {
+		if t.AccountID == accountID {
+			out = append(out, t)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
+}
+
+func (m *memRepo) Merge(_ context.Context, keep, drop banking.Transaction) error {
+	m.merged = append(m.merged, [2]string{keep.ID, drop.ID})
+	k := m.txs[keep.ID]
+	k.LinkedMinor += drop.LinkedMinor
+	m.txs[keep.ID] = k
+	delete(m.txs, drop.ID)
+	if drop.DedupeKey != "" {
+		m.sources[drop.AccountID+drop.DedupeKey] = memSource{tx: keep.ID, source: drop.Source}
+	}
+	return nil
+}
+
+func (m *memRepo) Span(_ context.Context, accountID string) (banking.Span, error) {
+	var s banking.Span
+	for _, t := range m.txs {
+		if t.AccountID != accountID {
+			continue
+		}
+		d := t.BookingDate
+		if s.First == nil || d.Before(*s.First) {
+			s.First = &d
+		}
+		if s.Last == nil || d.After(*s.Last) {
+			s.Last = &d
+		}
+		s.Count++
+	}
+	return s, nil
+}
+
+func (m *memRepo) SaveReportedBalance(_ context.Context, accountID string, b banking.ReportedBalance) error {
+	m.reported[accountID] = b
+	return nil
+}
+
+func (m *memRepo) ReportedBalance(_ context.Context, accountID string) (*banking.ReportedBalance, error) {
+	if b, ok := m.reported[accountID]; ok {
+		return &b, nil
+	}
+	return nil, nil
+}
+
+func (m *memRepo) StatementBalance(_ context.Context, accountID string, on time.Time) (int64, error) {
+	sum := m.accounts[accountID].OpeningBalanceMinor
+	for _, t := range m.txs {
+		if t.AccountID == accountID && !t.BookingDate.After(on) {
+			sum += t.AmountMinor
+		}
+	}
+	return sum, nil
 }
 
 func (m *memRepo) ListImports(_ context.Context, accountID string, _ int) ([]banking.Import, error) {
@@ -226,7 +342,7 @@ type deps struct {
 
 func setup(t *testing.T) (*bankingapp.Service, deps) {
 	d := deps{repo: newMemRepo(), outbox: &eventrecordtest.Outbox{}}
-	return bankingapp.NewService(mockDB(t), d.repo, d.outbox).WithClock(func() time.Time { return now }), d
+	return bankingapp.NewService(mockDB(t), d.repo, d.outbox).WithClock(func() time.Time { return now }).WithSources(d.repo).WithBalances(d.repo), d
 }
 
 func mainAccount() banking.AccountInput {

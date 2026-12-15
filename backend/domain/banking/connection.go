@@ -95,6 +95,37 @@ type LinkedAccount struct {
 	ExternalID string
 	// SyncedAt is when the account was last read; nil before the first.
 	SyncedAt *time.Time
+	// StartFrom is the first booking day read, when the shop chose to
+	// start after what the account already held; nil reads as far back
+	// as a first reading goes.
+	StartFrom *time.Time
+}
+
+// ExistingAccount is, on an offer, the shop's account the bank account
+// would be read into, when it already holds transactions.
+type ExistingAccount struct {
+	AccountID   string
+	AccountName string
+	Span        Span
+	// Overlap is the part of a first reading's period the account already
+	// has transactions in; nil when none.
+	Overlap *Period
+	// StartAfter is the day after the account's last transaction: where a
+	// reading starts when the shop chooses to skip what it already has.
+	StartAfter time.Time
+}
+
+// FirstSyncFrom is the first booking day a first reading goes back to.
+func FirstSyncFrom(now time.Time) time.Time { return dateOf(now.AddDate(0, 0, -firstSyncDays)) }
+
+// Existing describes the account an offer would be read into; nil when
+// that account holds no transactions.
+func Existing(a Account, span Span, now time.Time) *ExistingAccount {
+	if span.Count == 0 || span.Last == nil {
+		return nil
+	}
+	return &ExistingAccount{AccountID: a.ID, AccountName: a.Name, Span: span,
+		Overlap: span.Overlap(FirstSyncFrom(now), now), StartAfter: span.Last.AddDate(0, 0, 1)}
 }
 
 // OfferedAccount is an account the bank gave access to, waiting for the
@@ -104,6 +135,9 @@ type OfferedAccount struct {
 	Name       string
 	IBAN       string
 	Currency   string
+	// Existing is filled when offers are listed: the shop's account with
+	// the offer's IBAN, when it already holds transactions.
+	Existing *ExistingAccount
 }
 
 // Connection is a live link to a bank: a consent given at the bank, or an
@@ -368,11 +402,51 @@ func (c Connection) NeedsExpiryWarning(now time.Time) bool {
 func (c *Connection) WarnedExpiry(now time.Time) { c.ExpiryWarnedAt = &now }
 
 // SyncFrom is the first booking day to read an account from.
+// A start the shop chose bounds it: what came before is already there.
 func SyncFrom(a LinkedAccount, now time.Time) time.Time {
-	if a.SyncedAt == nil {
-		return dateOf(now.AddDate(0, 0, -firstSyncDays))
+	from := FirstSyncFrom(now)
+	if a.SyncedAt != nil {
+		from = dateOf(a.SyncedAt.AddDate(0, 0, -overlapDays))
 	}
-	return dateOf(a.SyncedAt.AddDate(0, 0, -overlapDays))
+	if a.StartFrom != nil && a.StartFrom.After(from) {
+		from = dateOf(*a.StartFrom)
+	}
+	return from
+}
+
+// ReportedBalance is an account's booked balance as its bank last
+// reported it through a live connection.
+type ReportedBalance struct {
+	AmountMinor int64
+	On          time.Time
+}
+
+// BalanceCheck compares the bank's reported balance with the account's
+// own: its opening balance plus its transactions booked up to the same
+// day. A difference points at a duplicate or a missing transaction (or an
+// opening balance not set).
+type BalanceCheck struct {
+	Reported   ReportedBalance
+	OwnMinor   int64
+	Difference int64
+}
+
+// NewBalanceCheck works the difference out: own minus reported.
+func NewBalanceCheck(reported ReportedBalance, own int64) BalanceCheck {
+	return BalanceCheck{Reported: reported, OwnMinor: own, Difference: own - reported.AmountMinor}
+}
+
+// BalanceRepository keeps what a bank reports an account's balance is,
+// and works out the account's own balance on a day.
+type BalanceRepository interface {
+	// SaveReportedBalance records the balance on the account's link to its
+	// connection.
+	SaveReportedBalance(ctx context.Context, accountID string, b ReportedBalance) error
+	// ReportedBalance is nil when no connection reported one.
+	ReportedBalance(ctx context.Context, accountID string) (*ReportedBalance, error)
+	// StatementBalance is the opening balance plus the transactions booked
+	// up to and including on.
+	StatementBalance(ctx context.Context, accountID string, on time.Time) (int64, error)
 }
 
 // FromFeed turns what a live connection read into the account's

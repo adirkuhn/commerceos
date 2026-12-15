@@ -11,7 +11,7 @@ var (
 	BankAccountDeleted = defineAction("bank.account.deleted",
 		"A financial account without transactions was deleted; entity_id is the account (data: kind).")
 	BankStatementImported = defineAction("bank.statement.imported",
-		"A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped).")
+		"A statement file was read into an account; entity_id is the import (data: account_id, format, added, skipped, adopted).")
 	BankImportDeleted = defineAction("bank.import.deleted",
 		"An import was undone: its transactions were removed; entity_id is the import (data: account_id, removed).")
 	BankTransactionCreated = defineAction("bank.transaction.created",
@@ -19,7 +19,11 @@ var (
 	BankTransactionUpdated = defineAction("bank.transaction.updated",
 		"A transaction typed in by hand was changed; entity_id is the transaction (data: account_id, amount_minor_units, booking_date).")
 	BankTransactionDeleted = defineAction("bank.transaction.deleted",
-		"A transaction typed in by hand was deleted; entity_id is the transaction (data: account_id).")
+		"A transaction typed in by hand was deleted, or a duplicate row was merged into another (data merged_into); entity_id is the transaction (data: account_id).")
+	BankTransactionAdopted = defineAction("bank.transaction.adopted",
+		"A statement file or a live connection delivered a transaction the account already had from another source (a bookkeeping import, a hand-typed row, another feed): the stored row took the source's key instead of a second row being added; entity_id is the transaction (data: account_id, source file|api, import_id).")
+	BankTransactionMerged = defineAction("bank.transaction.merged",
+		"Two rows that were one transaction stored twice were merged: the other row's payments, allocations, import links and source keys moved onto this one and the other row was deleted (bank.transaction.deleted); entity_id is the transaction kept (data: account_id, merged_id).")
 	BankCSVMappingUpdated = defineAction("bank.csv_mapping.updated",
 		"How an account's own CSV exports read was set; entity_id is the account (data: format).")
 	BankTransactionMatched = defineAction("bank.transaction.matched",
@@ -53,7 +57,7 @@ var (
 	BankConnectionAccountUnlinked = defineAction("bank.connection.account_unlinked",
 		"An account is no longer read through a live connection; entity_id is the connection (data: account_id).")
 	BankConnectionSynced = defineAction("bank.connection.synced",
-		"A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, error_code).")
+		"A live bank connection was read; entity_id is the connection (data: provider, ok, added, skipped, adopted, error_code).")
 	BankConnectionSigningKeyChanged = defineAction("bank.connection.signing_key_changed",
 		"A Revolut connection's requests are signed with a new key, or no longer signed; entity_id is the connection (data: change set|removed). Never the key.")
 	BankConnectionSettingsUpdated = defineAction("bank.connection_settings.updated",

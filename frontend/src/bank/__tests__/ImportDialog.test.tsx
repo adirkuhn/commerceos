@@ -16,7 +16,7 @@ const accounts = [bankAccount(), bankAccount({ id: 'acc-2', name: 'Till', kind: 
 describe('ImportDialog', () => {
   it('imports a known format into the account the file names', async () => {
     vi.mocked(api.previewStatement).mockResolvedValue({ format: 'camt', delimiter: '', rows: [], mapped: false })
-    vi.mocked(api.importStatement).mockResolvedValue([{ id: 'imp-1', account_id: 'acc-1', format: 'camt', file_name: 's.xml', added: 3, skipped: 1, created_at: '' }])
+    vi.mocked(api.importStatement).mockResolvedValue([{ id: 'imp-1', account_id: 'acc-1', format: 'camt', file_name: 's.xml', added: 3, skipped: 1, adopted: 0, created_at: '' }])
     const onImported = vi.fn()
     renderAt(<ImportDialog token="t" accounts={accounts} onImported={onImported} onClose={vi.fn()} />, '/bank')
 
@@ -34,7 +34,7 @@ describe('ImportDialog', () => {
     vi.mocked(api.previewStatement).mockResolvedValue({ format: 'csv', delimiter: 'semicolon', mapped: false,
       rows: [['Datum', 'Omschrijving', 'Bedrag'], ['01-11-2026', 'Coffee', '-3,00']] })
     vi.mocked(api.saveMapping).mockImplementation(async (_t, _a, m) => m)
-    vi.mocked(api.importStatement).mockResolvedValue([{ id: 'imp-1', account_id: 'acc-2', format: 'csv', file_name: 'x.csv', added: 1, skipped: 0, created_at: '' }])
+    vi.mocked(api.importStatement).mockResolvedValue([{ id: 'imp-1', account_id: 'acc-2', format: 'csv', file_name: 'x.csv', added: 1, skipped: 0, adopted: 0, created_at: '' }])
     renderAt(<ImportDialog token="t" accounts={accounts} accountId="acc-2" onImported={vi.fn()} onClose={vi.fn()} />, '/bank/acc-2')
 
     const file = new File(['x'], 'x.csv', { type: 'text/csv' })
