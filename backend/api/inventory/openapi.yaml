@@ -37,6 +37,20 @@ paths:
           $ref: '#/components/responses/Error'
 
   /inventory/warehouses/{id}:
+    get:
+      operationId: getWarehouse
+      summary: One warehouse (hover cards)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WarehouseResponse'
+        '404':
+          $ref: '#/components/responses/Error'
     patch:
       operationId: updateWarehouse
       summary: Rename a warehouse

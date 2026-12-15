@@ -25,6 +25,17 @@ func (h *Handler) ListWarehouses(c *gin.Context) {
 	c.JSON(http.StatusOK, geninventory.WarehouseListResponse{Data: &resp})
 }
 
+// GetWarehouse answers GET /inventory/warehouses/{id}: one warehouse, for
+// its hover card.
+func (h *Handler) GetWarehouse(c *gin.Context, id geninventory.Id) {
+	warehouse, err := h.getWarehouse.Execute(c.Request.Context(), id)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	resp := toGenWarehouse(*warehouse)
+	c.JSON(http.StatusOK, geninventory.WarehouseResponse{Data: &resp})
+}
+
 func (h *Handler) CreateWarehouse(c *gin.Context) {
 	var req geninventory.CreateWarehouseRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
