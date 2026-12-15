@@ -52,6 +52,19 @@ export async function fetchIncomingFile(token: string, id: string, attachmentId:
   return res.blob()
 }
 
+/** A small JPEG of the document's file (a PDF's first page or an image),
+ * for its hover card; null when it has none (no such file, or it cannot be
+ * made right now). */
+export async function fetchIncomingThumbnail(token: string, id: string): Promise<Blob | null> {
+  const res = await fetch(`${one(id)}/thumbnail`, { headers: { Authorization: `Bearer ${token}` } })
+  if (res.status === 404 || res.status === 503) return null
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  return res.blob()
+}
+
 /** Reads a draft's file again in the background; the user's own changes stay. */
 export function readIncomingAgain(token: string, id: string): Promise<IncomingReading> {
   return codedRequest<IncomingReading>('POST', `${one(id)}/read`, token)

@@ -10,6 +10,7 @@
     "company": "Your company",
     "courier": "Courier",
     "payout": "Courier payment",
+    "incoming": "Incoming document",
     "sku": "SKU"
   },
   "facts": {
@@ -69,13 +70,20 @@
     "received": "Received",
     "needs_review": "Needs review",
     "to_pay": "To pay",
-    "voided": "Voided"
+    "voided": "Voided",
+    "partly_paid": "Partly paid",
+    "overpaid": "Overpaid"
   },
   "terms": {
     "person": "Person",
-    "company": "Company"
+    "company": "Company",
+    "purchase_invoice": "Purchase invoice",
+    "receipt": "Receipt",
+    "credit_note": "Credit note",
+    "general": "General document"
   },
   "loading": "Loading…",
   "failed": "Could not load the details.",
-  "open": "Open {{type}}"
+  "open": "Open {{type}}",
+  "preview": "Picture of the document"
 }

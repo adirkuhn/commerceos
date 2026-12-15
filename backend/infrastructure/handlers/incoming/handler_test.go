@@ -38,6 +38,9 @@ type fakeSvc struct {
 	// choice is the reading's line choice; choseReading what was chosen.
 	choice       *incoming.LineChoice
 	choseReading *bool
+	// thumb is the thumbnail answered; thumbErr fails it.
+	thumb    *appincoming.File
+	thumbErr error
 }
 
 func (f *fakeSvc) doc(id string) (*incoming.Document, error) {
@@ -109,6 +112,16 @@ func (f *fakeSvc) Attachment(context.Context, string, string) (*appincoming.File
 		return nil, incoming.ErrAttachmentNotFound
 	}
 	return f.file, nil
+}
+
+func (f *fakeSvc) Thumbnail(_ context.Context, id string) (*appincoming.File, error) {
+	if _, err := f.doc(id); err != nil {
+		return nil, err
+	}
+	if f.thumbErr != nil {
+		return nil, f.thumbErr
+	}
+	return f.thumb, nil
 }
 
 func newFake() *fakeSvc {
@@ -269,6 +282,42 @@ func TestAttachment_InlineOnlyForShownTypes(t *testing.T) {
 	w = do(router(svc), http.MethodGet, "/api/v1/incoming-documents/d1/attachments/a1", nil)
 	assert.Equal(t, "application/octet-stream", w.Header().Get("Content-Type"))
 	assert.Contains(t, w.Header().Get("Content-Disposition"), "attachment")
+}
+
+func TestThumbnail_IsAPrivateJPEG(t *testing.T) {
+	svc := newFake()
+	svc.thumb = &appincoming.File{Name: "thumbnail.jpg", ContentType: "image/jpeg", Data: []byte("\xff\xd8\xff jpeg")}
+
+	w := do(router(svc), http.MethodGet, "/api/v1/incoming-documents/d1/thumbnail", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "image/jpeg", w.Header().Get("Content-Type"))
+	assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+	assert.Contains(t, w.Header().Get("Cache-Control"), "private")
+	assert.Equal(t, svc.thumb.Data, w.Body.Bytes())
+}
+
+func TestThumbnail_Refusals(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		id   string
+		err  error
+		code int
+	}{
+		{"unknown document", "nope", nil, http.StatusNotFound},
+		{"no file to picture", "d1", incoming.ErrNoThumbnail, http.StatusNotFound},
+		{"renderer down", "d1", incoming.ErrThumbnailUnavailable, http.StatusServiceUnavailable},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			svc := newFake()
+			svc.thumbErr = c.err
+
+			w := do(router(svc), http.MethodGet, "/api/v1/incoming-documents/"+c.id+"/thumbnail", nil)
+
+			assert.Equal(t, c.code, w.Code)
+			assert.Contains(t, w.Header().Get("Content-Type"), "application/json")
+		})
+	}
 }
 
 func TestDuplicates(t *testing.T) {
