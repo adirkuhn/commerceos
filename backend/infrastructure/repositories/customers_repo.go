@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -245,6 +246,10 @@ func (r *CustomerRepo) FindByID(ctx context.Context, id string) (*customersDomai
 	tx, err := r.reads(ctx)
 	if err != nil {
 		return nil, err
+	}
+	// A malformed id names no customer (Postgres would refuse it as a uuid).
+	if _, err := uuid.Parse(id); err != nil {
+		return nil, customersDomain.ErrCustomerNotFound
 	}
 	var m customerModel
 	if err := tx.Where("id = ?", id).First(&m).Error; err != nil {

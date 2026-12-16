@@ -179,6 +179,19 @@ func TestCustomerRepo_Integration_FindByIDNotFound(t *testing.T) {
 	require.ErrorIs(t, err, customersDomain.ErrCustomerNotFound)
 }
 
+// A malformed id names no customer: not found, not a Postgres uuid error.
+func TestCustomerRepo_Integration_FindByIDMalformedIsNotFound(t *testing.T) {
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	customerRepo := repositories.NewCustomerRepo(db)
+
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		_, err := customerRepo.FindByID(ctx, "c1")
+		return err
+	})
+	require.ErrorIs(t, err, customersDomain.ErrCustomerNotFound)
+}
+
 func TestCustomerRepo_Integration_FindByWooCustomerID(t *testing.T) {
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()

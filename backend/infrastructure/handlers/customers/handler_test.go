@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -251,6 +252,21 @@ func TestGetCustomer_notFound(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, doRequest(r, "GET", "/api/v1/customers/missing", nil).Code)
 }
+
+// A malformed id is a customer that is not there: the repository answers
+// not found before Postgres can refuse the id as a uuid.
+func TestGetCustomer_malformedIDIsNotFound(t *testing.T) {
+	get := &stubGetCustomer{err: fmt.Errorf("getCustomer: %w", customersDomain.ErrCustomerNotFound)}
+	h := customerhandler.NewHandler(&stubListCustomers{}, &stubCreateCustomer{}, &stubUpdateCustomer{}, &stubDeleteCustomer{}, &stubListCustomerWhatsAppMessages{}, get)
+	r := gin.New()
+	gencustomers.RegisterHandlers(r.Group("/api/v1"), h)
+
+	w := doRequest(r, "GET", "/api/v1/customers/c1", nil)
+
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	assert.Contains(t, w.Body.String(), "CUSTOMER_NOT_FOUND")
+}
+
 func ptr(s string) *string { return &s }
 
 func TestUpdateCustomer_shipToBillingAndShippingPassThrough(t *testing.T) {

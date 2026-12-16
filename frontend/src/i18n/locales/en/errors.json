@@ -719,6 +719,7 @@
   "BANK_ACCOUNT_INVALID_CURRENCY": "Enter a three-letter currency code, such as EUR.",
   "BANK_ACCOUNT_CURRENCY_LOCKED": "The kind and currency cannot change once the account has transactions.",
   "BANK_ACCOUNT_HAS_TRANSACTIONS": "This account has transactions, so it cannot be deleted. Make it inactive instead.",
+  "BANK_ACCOUNT_HAS_BOOKINGS": "This account has bookings in the ledger, so it cannot be deleted. Make it inactive instead.",
   "BANK_ACCOUNT_INACTIVE": "This account is inactive.",
   "BANK_TRANSACTION_AMOUNT_ZERO": "Enter an amount other than zero.",
   "BANK_TRANSACTION_DATE_REQUIRED": "Enter the date.",
