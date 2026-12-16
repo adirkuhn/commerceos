@@ -34,6 +34,8 @@ async function standIn(page: Page) {
       status: filed ? 'filed' : 'due',
       boxes: q1 ? boxes(210, 43) : boxes(420, 0),
       ...(filed ? { filed_at: '2026-04-20T09:00:00Z' } : {}),
+      // The list only flags the change; the correction is on the return's own page.
+      changed_since_filed: q1 && !state.corrected,
       ...(q1 && !state.corrected ? { correction: { boxes: boxes(2100, 0), entries: 2, needs_suppletie: true } } : {}),
       now: q1 ? boxes(210, 43) : boxes(420, 0), can_file: !filed, corrections: q1 && state.corrected
         ? [{ id: 'c1', filed_at: '2026-07-02T09:00:00Z', boxes: boxes(2100, 0) }] : [],
@@ -86,7 +88,7 @@ test.describe('vat returns', () => {
     const state = await standIn(page)
     await page.goto('/bookkeeping/vat')
     await expect(page.getByRole('heading', { level: 1, name: 'VAT returns' })).toBeVisible()
-    await expect(page.getByText('Supplementary return needed')).toBeVisible()
+    await expect(page.getByText('Changed since filing')).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/vat-returns.png', fullPage: true })
 
     await page.getByRole('table').getByRole('row').nth(1).click()
@@ -100,6 +102,7 @@ test.describe('vat returns', () => {
 
     await page.goto(`/bookkeeping/vat/${Q1}`)
     await expect(page.getByText(/2 bookings dated in later, open periods/)).toBeVisible()
+    await expect(page.getByText(/file a supplementary return \(suppletie\)/)).toBeVisible()
     await expect(page.getByRole('region', { name: 'EU sales listing (ICP)' }).getByText('DE123456789')).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/vat-return.png', fullPage: true })
     await page.getByRole('button', { name: 'Mark correction as filed' }).click()
