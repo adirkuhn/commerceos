@@ -95,6 +95,19 @@ type Line struct {
 // Amount is quantity x unit price, rounded half away from zero.
 func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceMinor, 1000) }
 
+// ZeroRatedLines counts the lines that charge an amount at 0% VAT or
+// without a VAT code. A line of no amount (a text line, a free item) has
+// no VAT either way and is not counted.
+func (inv Invoice) ZeroRatedLines() int {
+	n := 0
+	for _, l := range inv.Lines {
+		if l.Amount() != 0 && (l.VATCodeID == nil || l.VATRateBasisPoints == 0) {
+			n++
+		}
+	}
+	return n
+}
+
 // Invoice is a sales invoice.
 type Invoice struct {
 	ID       string

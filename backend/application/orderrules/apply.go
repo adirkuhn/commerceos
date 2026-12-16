@@ -120,6 +120,12 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 		a.failed(ctx, rule, order, "", stepCreate, err)
 		return nil
 	}
+	// A 0% line from a channel is nearly always its missing tax setting,
+	// not a zero-rated sale: once issued, only a credit note undoes it.
+	if n := inv.ZeroRatedLines(); rule.Action == workflows.RuleIssue && n > 0 {
+		a.held(ctx, rule, order, inv.ID, n)
+		return nil
+	}
 	paid := false
 	if rule.Action == workflows.RuleIssue {
 		issued, err := a.d.Invoices.Issue(ctx, inv.ID)
@@ -259,6 +265,24 @@ func (a *Applier) failed(ctx context.Context, rule workflows.OrderRule, order *o
 	if _, err := a.d.Notifier.Execute(ctx, appnotifications.CreateNotificationInput{Type: notificationsDomain.TypeOrderRuleFailed,
 		Params: map[string]any{"number": order.Number, "rule": rule.Name, "error": message}, Link: link}); err != nil {
 		log.Printf("order %s: notify rule failure: %v", order.ID, err)
+	}
+}
+
+// held tells the shop and the order's activity that the rule kept the
+// invoice as a draft for lines at 0% VAT: not issued, settled or emailed.
+// Issued by hand once its VAT is right, it goes the normal way; the rule
+// does not run again.
+func (a *Applier) held(ctx context.Context, rule workflows.OrderRule, order *oms.SalesOrder, invoiceID string, lines int) {
+	a.record(ctx, order.ID, oms.ActivityTypeInvoiceRuleHeld,
+		fmt.Sprintf("Rule %s kept the invoice as draft: %d line(s) at 0%% VAT", rule.Name, lines),
+		map[string]any{"rule_name": rule.Name, "invoice_id": invoiceID, "lines": lines},
+		events.OrderRuleHeld, eventrecord.Data{"rule_id": rule.ID, "invoice_id": invoiceID, "lines": lines})
+	if a.d.Notifier == nil {
+		return
+	}
+	if _, err := a.d.Notifier.Execute(ctx, appnotifications.CreateNotificationInput{Type: notificationsDomain.TypeOrderRuleHeld,
+		Params: map[string]any{"number": order.Number, "rule": rule.Name, "lines": lines}, Link: "/invoices/" + invoiceID}); err != nil {
+		log.Printf("order %s: notify rule held: %v", order.ID, err)
 	}
 }
 

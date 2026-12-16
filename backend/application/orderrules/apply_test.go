@@ -103,6 +103,8 @@ type fakeInvoices struct {
 	terms      appinvoices.OrderTerms
 	issued     []string
 	paid       []payment
+	// lines are the lines the invoice it makes has.
+	lines []invoices.Line
 }
 
 type payment struct {
@@ -125,7 +127,7 @@ func (f *fakeInvoices) FromOrderUnder(_ context.Context, id string, terms appinv
 		return nil, invoices.ErrOrderAlreadyInvoiced
 	}
 	f.workflowID, f.terms = *terms.WorkflowID, terms
-	inv := &invoices.Invoice{ID: "inv-" + id, Status: invoices.Draft, SalesOrderID: &id}
+	inv := &invoices.Invoice{ID: "inv-" + id, Status: invoices.Draft, SalesOrderID: &id, Lines: f.lines}
 	f.byOrder[id] = inv
 	return inv, nil
 }
@@ -446,3 +448,66 @@ func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t
 }
 
 func str(s string) *string { return &s }
+
+// zeroRated is an invoice's lines: one at 9%, and a priced one at 0%.
+func zeroRated() []invoices.Line {
+	low, zero := "sales-low", "sales-zero"
+	return []invoices.Line{
+		{QuantityMilli: 1000, UnitPriceMinor: 299, VATCodeID: &low, VATRateBasisPoints: 900},
+		{QuantityMilli: 1000, UnitPriceMinor: 100, VATCodeID: &zero},
+	}
+}
+
+func TestApply_AnInvoiceWithA0PercentLineStaysADraft(t *testing.T) {
+	w := posWorld()
+	w.rules[0].SendEmail = true
+	w.inv.lines = zeroRated()
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Empty(t, w.inv.issued, "not issued")
+	assert.Empty(t, w.inv.paid, "not settled")
+	assert.Empty(t, w.mail.sent, "not emailed")
+	assert.Equal(t, invoices.Draft, w.inv.byOrder["o-1"].Status)
+	require.Len(t, w.acts.list, 1)
+	assert.Equal(t, oms.ActivityTypeInvoiceRuleHeld, w.acts.list[0].ActivityType)
+	assert.Equal(t, "Rule POS kept the invoice as draft: 1 line(s) at 0% VAT", w.acts.list[0].Summary)
+	assert.JSONEq(t, `{"rule_name":"POS","invoice_id":"inv-o-1","lines":1}`, string(w.acts.list[0].Metadata))
+	require.Len(t, w.notes.got, 1, "the shop is told, as when a rule fails")
+	assert.Equal(t, notificationsDomain.TypeOrderRuleHeld, w.notes.got[0].Type)
+	assert.Equal(t, "/invoices/inv-o-1", w.notes.got[0].Link)
+	assert.Equal(t, map[string]any{"number": "POS-1", "rule": "POS", "lines": 1}, w.notes.got[0].Params)
+	e, err := w.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "invoices.order_rule.held", e.Subject)
+
+	// The same event again makes no second invoice and tells nothing more.
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Len(t, w.acts.list, 1)
+	assert.Len(t, w.notes.got, 1)
+	assert.Empty(t, w.inv.issued)
+}
+
+func TestApply_ADraftRuleKeepsItsDraftWhateverTheVAT(t *testing.T) {
+	w := posWorld()
+	w.rules[0].Action = workflows.RuleDraft
+	w.inv.lines = zeroRated()
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	require.Len(t, w.acts.list, 1)
+	assert.Equal(t, oms.ActivityTypeInvoiceByRule, w.acts.list[0].ActivityType, "as before")
+	assert.Empty(t, w.notes.got)
+}
+
+func TestApply_AllLinesTaxedIssuesAndSettles(t *testing.T) {
+	w := posWorld()
+	low := "sales-low"
+	w.inv.lines = []invoices.Line{{QuantityMilli: 1000, UnitPriceMinor: 798, VATCodeID: &low, VATRateBasisPoints: 900}}
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+	require.Len(t, w.inv.paid, 1)
+	assert.Empty(t, w.notes.got)
+}

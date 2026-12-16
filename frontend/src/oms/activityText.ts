@@ -19,6 +19,7 @@ export function activityText(t: TFunction<'orders'>, a: { activity_type: string;
     case 'myparcel_error': return t('activity.orderExportFailed')
     case 'invoice_by_rule': return t('activity.invoiceByRule', { rule: metaText(a.metadata, 'rule_name') })
     case 'invoice_rule_failed': return t('activity.invoiceRuleFailed', { rule: metaText(a.metadata, 'rule_name'), error: metaText(a.metadata, 'error') })
+    case 'invoice_rule_held': return t('activity.invoiceRuleHeld', { rule: metaText(a.metadata, 'rule_name'), lines: metaNumber(a.metadata, 'lines') })
     case 'untaxed_lines_taxed': return t('activity.untaxedLinesTaxed', { lines: metaNumber(a.metadata, 'lines') })
     default: return a.summary
   }

@@ -16,6 +16,12 @@ describe('activityText', () => {
     expect(activityText(t('en'), { activity_type: 'marked_picked', summary: 'x' })).toBe('Marked as picked')
   })
 
+  it('says a rule kept the invoice as draft for lines at 0% VAT', () => {
+    expect(activityText(t('en'), { activity_type: 'invoice_rule_held', summary: 'x', metadata: { rule_name: 'POS', lines: 2 } }))
+      .toBe('Rule “POS” kept the invoice as draft: 2 line(s) at 0% VAT')
+    expect(activityText(t('nl'), { activity_type: 'invoice_rule_held', summary: 'x', metadata: { rule_name: 'POS', lines: 2 } })).toContain('0% btw')
+  })
+
   it('says the till charged no VAT on lines that were taxed', () => {
     expect(activityText(t('en'), { activity_type: 'untaxed_lines_taxed', summary: 'x', metadata: { lines: 2 } }))
       .toBe("The till charged no VAT on 2 line(s): taxed at the product's VAT code, else the shop's default. Check the till's tax settings.")
