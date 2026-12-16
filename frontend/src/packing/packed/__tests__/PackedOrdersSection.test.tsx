@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { renderAt } from '../../../test/renderAt'
 import { PackedOrdersSection } from '../PackedOrdersSection'
 import type { PackedOrder, PackedOrders, SalesOrder } from '../../../oms/types'
@@ -102,13 +102,23 @@ describe('PackedOrdersSection', () => {
     expect(router.state.location.search).toBe('?queue=packed')
   })
 
+  // On the test's own clock: waiting the real 300 ms under a busy CI
+  // runner sometimes outlasted waitFor's second.
   it('searches after typing stops', async () => {
-    const { router } = renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed')
+    vi.useFakeTimers()
+    try {
+      const { router } = renderAt(<PackedOrdersSection token="tok" queueView={queueView} nameFor={nameFor} />, '/packing', '/packing?queue=packed')
 
-    fireEvent.change(screen.getByLabelText('Order or customer'), { target: { value: ' ana ' } })
+      fireEvent.change(screen.getByLabelText('Order or customer'), { target: { value: ' ana ' } })
+      await act(async () => { vi.advanceTimersByTime(299) })
+      expect(router.state.location.search, 'still typing').toBe('?queue=packed')
 
-    await waitFor(() => expect(router.state.location.search).toBe('?queue=packed&q=ana'))
-    expect(state.got?.q).toBe('ana')
+      await act(async () => { vi.advanceTimersByTime(1) })
+      expect(router.state.location.search).toBe('?queue=packed&q=ana')
+      expect(state.got?.q).toBe('ana')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('opens a packed order from the list and keeps it in the URL', () => {
