@@ -211,6 +211,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
 
               {/* Sidebar column */}
               <ProductSidebar
+                productId={savedProductId ?? null}
                 status={fields.status} onStatusChange={s => setField('status', s)}
                 categoryId={fields.categoryId} onCategoryChange={id => setField('categoryId', id)}
                 categories={categories} onAddCategory={handleAddCategory}

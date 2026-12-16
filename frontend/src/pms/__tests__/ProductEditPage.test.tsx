@@ -54,6 +54,8 @@ vi.mock('../../settings/api', () => ({
 }))
 
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(() => Promise.resolve([])) }))
+// The sidebar's collections list is covered by ProductCollections.test.tsx.
+vi.mock('../../collections/api', () => ({ listProductCollections: vi.fn(() => Promise.resolve([])), getCollection: vi.fn() }))
 
 // The Bol tab's own UI is covered by ProductBolTab.test.tsx -- here only
 // the page's onSaveBarcode wiring matters.
