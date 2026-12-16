@@ -25,7 +25,9 @@ func TestDuplicates(t *testing.T) {
 		*d, // itself
 		other("file", func(o *incoming.Document) { o.SupplierID = nil; o.Attachments = []incoming.Attachment{{SHA256: "abc"}} }),
 		other("ref", func(o *incoming.Document) { o.Reference = "inv 17" }),
-		other("amount", func(o *incoming.Document) { o.DocumentDate = &week; o.Lines[0].UnitPriceMinor = 1000 }),
+		other("amount", func(o *incoming.Document) { o.Reference = ""; o.DocumentDate = &week; o.Lines[0].UnitPriceMinor = 1000 }),
+		// Both numbered, the numbers differ: two documents of one total.
+		other("numbered", func(o *incoming.Document) { o.Lines[0].UnitPriceMinor = 1000 }),
 		other("late", func(o *incoming.Document) { o.DocumentDate = &eight; o.Lines[0].UnitPriceMinor = 1000 }),
 		other("supplier", func(o *incoming.Document) { o.SupplierID = str("sup-2"); o.Reference = "INV-17" }),
 		other("short", func(o *incoming.Document) { o.Reference = "INV-18" }),

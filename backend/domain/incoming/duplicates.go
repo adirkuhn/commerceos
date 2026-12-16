@@ -14,7 +14,8 @@ const (
 	SameFile Reason = "same_file"
 	// SameReference: same supplier, nearly the same reference.
 	SameReference Reason = "same_reference"
-	// SameAmount: same supplier and total, dated within a week.
+	// SameAmount: same supplier and total, dated within a week, unless
+	// both have a reference and the references differ.
 	SameAmount Reason = "same_amount"
 )
 
@@ -54,11 +55,18 @@ func reasons(d, c Document) []Reason {
 	if similarReference(d.Reference, c.Reference) {
 		out = append(out, SameReference)
 	}
-	if d.Kind.Payable() && c.Kind.Payable() && len(d.Lines) > 0 && len(c.Lines) > 0 &&
+	if d.Kind.Payable() && c.Kind.Payable() && len(d.Lines) > 0 && len(c.Lines) > 0 && !numberedApart(d.Reference, c.Reference) &&
 		d.Currency == c.Currency && d.Owed() == c.Owed() && datedClose(d.DocumentDate, c.DocumentDate) {
 		out = append(out, SameAmount)
 	}
 	return out
+}
+
+// numberedApart says two documents are two because both have a reference
+// and the references differ.
+func numberedApart(a, b string) bool {
+	ka, kb := refKey(a), refKey(b)
+	return ka != "" && kb != "" && ka != kb
 }
 
 func sharesFile(d, c Document) bool {

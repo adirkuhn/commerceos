@@ -370,11 +370,10 @@
     "issued": "Issued here",
     "external": "Recorded from elsewhere",
     "creditNote": "Credit note",
-    "weak": "Only the customer, total and date match: check before merging.",
+    "weak": "The number or order matches but the totals differ: check before merging.",
     "reason": {
       "same_number": "Same number",
-      "same_order": "Same order",
-      "same_amount": "Same customer, total and week"
+      "same_order": "Same order"
     },
     "source": {
       "manual": "Made here",
