@@ -662,7 +662,8 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 	return out, nil
 }
 
-// FromOrder makes a draft from a sales order: its customer and a line per
+// FromOrder makes a draft from a sales order: its customer, addressed as
+// the order's billing details say (billToOfCustomersOrder), and a line per
 // order line, shipping and fees included, each under its own VAT code
 // (else the nearest to the rate it was taxed at) -- including VAT when the
 // order's goods were stored with it (pricesIncludeTax), else excluding
@@ -710,6 +711,12 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
 			walkIn = terms.WalkIn && in.BillTo.Name == ""
+		} else {
+			customer, err := s.customers.FindByID(ctx, *order.CustomerID)
+			if err != nil {
+				return err
+			}
+			in.BillTo = billToOfCustomersOrder(*order, *customer)
 		}
 		in.PricesIncludeTax = pricesIncludeTax(items)
 		var labelled []labelledLine
@@ -894,6 +901,31 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 	return &invoices.BillTo{
 		Name: name, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode, City: b.City,
 		Country: b.Country, Email: b.Email,
+	}
+}
+
+// billToOfCustomersOrder addresses an invoice made from a customer's order
+// as the buyer filled in that order; the customer fills only what the
+// order left empty. The name is the first of: the order's billing company,
+// the customer's company name, the order's billing name, the customer's
+// display name. Under a company name the order's billing name goes in
+// attention, unless the customer has an invoicing attention of its own.
+// The VAT number is the customer's: orders carry none.
+func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoices.BillTo {
+	t := strings.TrimSpace
+	ob, cb := o.Billing, c.Billing
+	person := t(t(ob.FirstName) + " " + t(ob.LastName))
+	company := firstOf(t(ob.Company), t(c.CompanyName))
+	name := firstOf(company, person, c.DisplayName())
+	attention := t(c.Invoicing.Attention)
+	if attention == "" && company != "" {
+		attention = person
+	}
+	return &invoices.BillTo{
+		Name: name, Attention: attention,
+		Address1: firstOf(t(ob.Address1), cb.Address1), Address2: firstOf(t(ob.Address2), cb.Address2),
+		Postcode: firstOf(t(ob.Postcode), cb.Postcode), City: firstOf(t(ob.City), cb.City), Country: firstOf(t(ob.Country), cb.Country),
+		Email: firstOf(t(ob.Email), cb.Email, c.Email), VATNumber: c.VATNumber,
 	}
 }
 

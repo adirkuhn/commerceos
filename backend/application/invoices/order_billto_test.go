@@ -1,0 +1,100 @@
+package invoices_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
+)
+
+// An invoice made from an order is addressed as the buyer filled in that
+// order (#90); the customer record fills only what the order left empty.
+
+// privateBuyer is a webshop customer typed private, without a company name.
+func privateBuyer(d deps) {
+	d.customers["cust-1"] = customersDomain.Customer{
+		ID: "cust-1", Type: customersDomain.TypePrivate, FirstName: "Anna", LastName: "Bakker", Email: "anna@example.com",
+		Billing: customersDomain.Address{Address1: "Oude Gracht 2", Postcode: "3511 AA", City: "Utrecht", Country: "NL", Email: "anna.billing@example.com"},
+	}
+}
+
+func TestFromOrder_TheOrdersBillingCompanyWithThePersonInAttention(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	d.orders.order.Billing = oms.Address{FirstName: "Anna", LastName: "Bakker", Company: "Example Supplies B.V.",
+		Address1: "Industrieweg 10", Address2: "Unit 4", Postcode: "1000 AB", City: "Amsterdam", Country: "NL", Email: "orders@example.com"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Attention: "Anna Bakker", Address1: "Industrieweg 10", Address2: "Unit 4",
+		Postcode: "1000 AB", City: "Amsterdam", Country: "NL", Email: "orders@example.com"}, inv.BillTo)
+	assert.Equal(t, "cust-1", *inv.CustomerID, "still the customer's invoice")
+}
+
+func TestFromOrder_WithoutACompanyThePersonsNameAsToday(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	d.orders.order.Billing = oms.Address{FirstName: "Anna", LastName: "Bakker", Address1: "Kade 5", Postcode: "3512 BB", City: "Utrecht", Country: "NL"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Anna Bakker", inv.BillTo.Name)
+	assert.Empty(t, inv.BillTo.Attention, "no one to put to the attention of a person")
+	assert.Equal(t, "Kade 5", inv.BillTo.Address1)
+	assert.Equal(t, "anna.billing@example.com", inv.BillTo.Email, "the order has none: the customer's billing email")
+}
+
+func TestFromOrder_ACompanyCustomerKeepsItsNameAndVATNumber(t *testing.T) {
+	d := orderDeps() // cust-1: company Example Shop B.V., its VAT number, attention Accounts
+	d.orders.order.Billing = oms.Address{FirstName: "Jan", LastName: "Voorbeeld", Address1: "Kerkstraat 3", City: "Utrecht"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Example Shop B.V.", inv.BillTo.Name, "the order has no company: the customer's")
+	assert.Equal(t, "NL123456782B01", inv.BillTo.VATNumber)
+	assert.Equal(t, "Accounts", inv.BillTo.Attention, "the customer's own invoicing attention comes first")
+	assert.Equal(t, "Kerkstraat 3", inv.BillTo.Address1, "the order's address")
+}
+
+func TestFromOrder_TheCustomerFillsWhatTheOrderLeftEmpty(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", City: "Amsterdam"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Attention: "Accounts", Address1: "Hoofdstraat 1", Postcode: "1234 AB",
+		City: "Amsterdam", Country: "NL", Email: "billing@example.com", VATNumber: "NL123456782B01"}, inv.BillTo,
+		"each field the order left empty comes from the customer's billing")
+}
+
+func TestFromOrder_AnOrderWithoutBillingIsAddressedAsTheCustomer(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.BillTo{Name: "Anna Bakker", Address1: "Oude Gracht 2", Postcode: "3511 AA", City: "Utrecht", Country: "NL",
+		Email: "anna.billing@example.com"}, inv.BillTo)
+}
+
+func TestFromOrderUnder_ARulesInvoiceIsAddressedTheSameWay(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	d.orders.order.Billing = oms.Address{FirstName: "Anna", LastName: "Bakker", Company: "Example Supplies B.V."}
+
+	inv, err := d.service(t).FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{WalkIn: true, WalkInName: "Kassaverkoop"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Example Supplies B.V.", inv.BillTo.Name)
+	assert.Equal(t, "Anna Bakker", inv.BillTo.Attention)
+}
