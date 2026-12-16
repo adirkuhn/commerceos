@@ -77,7 +77,9 @@ test.describe('a fresh shop keeps its books for a year', () => {
     await test.step('1. set up the chart of accounts from the Dutch standard chart', async () => {
       await page.goto('/settings/chart')
       await page.getByRole('button', { name: 'Set up chart of accounts' }).click()
-      await expect(page.getByRole('button', { name: 'Set up chart of accounts' })).toHaveCount(0)
+      // A new chart is held: nothing is posted until bookkeeping is started.
+      await page.getByRole('button', { name: 'Start bookkeeping' }).click()
+      await expect(page.getByTestId('chart-held')).toHaveCount(0)
       await expect(page.getByRole('columnheader', { name: 'Number' }).first()).toBeVisible()
     })
 
@@ -241,7 +243,9 @@ test.describe('a fresh shop keeps its books for a year', () => {
 
     await test.step('10. the reports agree', async () => {
       await page.goto('/bookkeeping/reports')
-      await expect(page.getByText('Assets equal equity and liabilities.')).toBeVisible()
+      // The balance sheet only says something when it does not balance.
+      await expect(page.getByTestId('report-total-debit')).toBeVisible()
+      await expect(page.getByText('Assets and liabilities differ: check the trial balance.')).toHaveCount(0)
       type Box = { box: string; turnover: number; vat: number }
       type Return = { period: { start_date: string }; status: string; boxes: { boxes: Box[]; owed: number; reclaim: number; payable: number } }
       type TB = { rows: { debit_minor: number; credit_minor: number; closing_minor: number; type: string }[] }
@@ -297,8 +301,11 @@ test.describe('a fresh shop keeps its books for a year', () => {
         await expect(page.getByTestId('booked-as-correction')).toContainText('a correction of the filed VAT return', { timeout: 3_000 })
       }).toPass({ timeout: 30_000 })
       type Box = { box: string; turnover: number; vat: number }
-      type Return = { period: { start_date: string }; boxes: { boxes: Box[] }; correction?: { entries: number; boxes: { boxes: Box[] } } }
-      const q4 = (await call<Return[]>('/vat-returns')).find(r => r.period.start_date.startsWith('2025'))!
+      type Return = { period: { id: string; start_date: string }; boxes: { boxes: Box[] }; changed_since_filed: boolean; correction?: { entries: number; boxes: { boxes: Box[] } } }
+      // The list only flags the change; the correction is on the period's own return.
+      const listed = (await call<Return[]>('/vat-returns')).find(r => r.period.start_date.startsWith('2025'))!
+      expect(listed.changed_since_filed).toBe(true)
+      const q4 = await call<Return>(`/vat-returns/${listed.period.id}`)
       expect(q4.boxes.boxes.find(b => b.box === '1a')!.vat, 'the filed return stays as filed').toBe(21)
       expect(q4.correction?.entries).toBe(1)
       expect(q4.correction!.boxes.boxes.find(b => b.box === '1a')).toMatchObject({ turnover: 50, vat: 10 })
