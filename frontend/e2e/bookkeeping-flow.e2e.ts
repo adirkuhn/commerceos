@@ -77,7 +77,9 @@ test.describe('a fresh shop keeps its books for a year', () => {
     await test.step('1. set up the chart of accounts from the Dutch standard chart', async () => {
       await page.goto('/settings/chart')
       await page.getByRole('button', { name: 'Set up chart of accounts' }).click()
-      await expect(page.getByRole('button', { name: 'Set up chart of accounts' })).toHaveCount(0)
+      // A new chart is held: nothing is posted until bookkeeping is started.
+      await page.getByRole('button', { name: 'Start bookkeeping' }).click()
+      await expect(page.getByTestId('chart-held')).toHaveCount(0)
       await expect(page.getByRole('columnheader', { name: 'Number' }).first()).toBeVisible()
     })
 
