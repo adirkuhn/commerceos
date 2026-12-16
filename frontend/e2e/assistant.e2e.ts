@@ -1,9 +1,17 @@
-import { test, expect } from './fixtures'
+import { test, expect, api, keepModules } from './fixtures'
 
 // The admin AI assistant (chat) against the real stack: a chat is queued,
 // its own page opens at once and survives a refresh, and cancelling it
 // stops it. The local stack has no AI provider connected, so the request stays
 // queued (no_provider) -- exactly the "keep it in the queue" behaviour.
+// The assistant is a module of its own, off until a shop turns it on.
+let restoreModules: () => Promise<void> = async () => {}
+test.beforeEach(async ({ request, token }) => {
+  restoreModules = await keepModules(request)
+  await api(request, token, '/settings/modules/assistant', { method: 'PUT', body: { enabled: true } })
+})
+test.afterEach(async () => { await restoreModules() })
+
 test('assistant: ask, land on the queued request, refresh, cancel', async ({ page }) => {
   const question = `e2e ${Date.now()}: what is the default tax setting?`
 

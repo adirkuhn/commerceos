@@ -86,6 +86,12 @@ test.describe('invoice lines', () => {
   test('changing a line\'s VAT changes the totals', async ({ page, request, token }) => {
     const { high, low } = await salesCodes(request, token)
     test.skip(!high || !low, 'needs 21% and 9% sales VAT codes')
+    // Without bookkeeping (no chart): a shop that set its chart up once keeps
+    // it, so its accounts are answered as none here.
+    await page.route(url => url.origin === API_ORIGIN && url.pathname.endsWith('/ledger-accounts'), route => route.fulfill({
+      status: 200, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ data: [], error: null }),
+    }))
 
     await page.goto('/invoices/new')
     await page.getByLabel('Name', { exact: true }).fill('Jan Voorbeeld (e2e line)')

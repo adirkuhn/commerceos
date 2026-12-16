@@ -110,7 +110,7 @@ export async function api<T>(
 // deletes it again; a product with stock history can't be deleted (the shop
 // archives it instead), so a failed delete is left alone.
 export interface E2EStock { warehouseId: string; quantity: number; lot?: string; expiry?: string }
-export interface E2EProduct { productId: string; skuId: string; batchId: string | null; remove: () => Promise<void> }
+export interface E2EProduct { productId: string; skuId: string; skuCode: string; batchId: string | null; remove: () => Promise<void> }
 export async function makeProduct(request: APIRequestContext, token: string, name: string, stock?: E2EStock): Promise<E2EProduct> {
   const product = await api<{ id: string }>(request, token, '/pms/products', { method: 'POST', body: { name, status: 'active' } })
   const variant = await api<{ id: string }>(request, token, `/pms/products/${product.id}/variants`, { method: 'POST', body: { name: 'Default' } })
@@ -131,6 +131,7 @@ export async function makeProduct(request: APIRequestContext, token: string, nam
   return {
     productId: product.id,
     skuId: sku.id,
+    skuCode: code,
     batchId,
     remove: () => api(request, token, `/pms/products/${product.id}`, { method: 'DELETE' }).then(() => undefined, () => undefined),
   }
