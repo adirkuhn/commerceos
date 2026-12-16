@@ -54,13 +54,18 @@ func TestWorkflowRepo_Integration(t *testing.T) {
 		assert.ErrorIs(t, err, workflows.ErrNotFound)
 
 		require.NoError(t, wholesale.Revise(workflows.Input{Name: "Wholesale B2B", PaymentTermDays: 45,
-			PaymentTexts: map[string]string{"pt-BR": "Pague {amount}.", "en": "Pay {unpaid}."}}, now.Add(time.Minute)))
+			PaymentTexts:     map[string]string{"pt-BR": "Pague {amount}.", "en": "Pay {unpaid}."},
+			PaidPaymentTexts: map[string]string{"nl": "Al betaald."}, PaidEmailSubjects: map[string]string{"en": "Paid {invoice_number}"},
+			PaidEmailBodies: map[string]string{"pt-BR": "Fatura paga."}}, now.Add(time.Minute)))
 		require.NoError(t, repo.Update(ctx, wholesale))
 		got, err := repo.Get(ctx, wholesale.ID)
 		require.NoError(t, err)
 		assert.Equal(t, "Wholesale B2B", got.Name)
 		assert.Equal(t, 45, got.PaymentTermDays)
 		assert.Equal(t, map[string]string{"pt-BR": "Pague {amount}.", "en": "Pay {unpaid}."}, got.PaymentTexts, "nl dropped")
+		assert.Equal(t, map[string]string{"nl": "Al betaald."}, got.PaidPaymentTexts, "paid texts kept")
+		assert.Equal(t, map[string]string{"en": "Paid {invoice_number}"}, got.PaidEmailSubjects)
+		assert.Equal(t, map[string]string{"pt-BR": "Fatura paga."}, got.PaidEmailBodies)
 
 		require.NoError(t, repo.SetDefault(ctx, wholesale.ID))
 		list, err = repo.List(ctx)

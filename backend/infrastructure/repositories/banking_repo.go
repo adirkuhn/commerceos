@@ -301,6 +301,27 @@ func (r *BankingRepo) DeleteAccount(ctx context.Context, id string) error {
 	return nil
 }
 
+// HasBookings tells whether journal lines are booked on the ledger account
+// made for the account -- the one DeleteAccount removes (no role), whose
+// lines would block that delete. The chart's own bank or cash account
+// stays, so lines there do not count.
+func (r *BankingRepo) HasBookings(ctx context.Context, id string) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	var booked bool
+	err = tx.Raw(`SELECT EXISTS (
+		SELECT 1 FROM financial_accounts fa
+		JOIN ledger_accounts la ON la.id = fa.ledger_account_id AND la.role = ''
+		JOIN journal_lines jl ON jl.ledger_account_id = la.id
+		WHERE fa.id = ?)`, id).Scan(&booked).Error
+	if err != nil {
+		return false, fmt.Errorf("bankingRepo.HasBookings: %w", err)
+	}
+	return booked, nil
+}
+
 // Code ranges for the liquid-assets accounts made for financial accounts:
 // cash under 1000, everything else under 1100 (the chart's own cash and
 // bank accounts).

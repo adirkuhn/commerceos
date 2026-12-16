@@ -91,7 +91,7 @@ func toSend(s invoices.Send) geninvoices.InvoiceSend {
 	out := geninvoices.InvoiceSend{Id: s.ID, Method: geninvoices.InvoiceSendMethod(s.Method), AttachUbl: s.AttachUBL,
 		ScheduledFor: s.ScheduledFor, SentAt: s.SentAt, FailedAt: s.FailedAt, CancelledAt: s.CancelledAt, Waiting: s.Waiting(),
 		State: geninvoices.InvoiceSendState(s.State(time.Now())), CreatedAt: s.CreatedAt}
-	if s.Waiting() {
+	if len(s.Recipients) > 0 {
 		to := append([]string(nil), s.Recipients...)
 		out.Recipients = &to
 	}

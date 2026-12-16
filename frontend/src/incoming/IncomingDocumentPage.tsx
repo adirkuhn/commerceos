@@ -373,7 +373,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         if (dropId === id) { onOpen(keepId); return }
         getIncoming(token, id).then(show).catch(() => {})
         listIncomingDuplicates(token, id).then(setDups).catch(() => {})
-      }} />
+      }} onNotDuplicate={() => { listIncomingDuplicates(token, id).then(setDups).catch(() => {}) }} />
       {doc.reading && (
         <IncomingReadingPanel reading={doc.reading} hasSupplier={!!form.supplier_id} grossMinor={payable ? live?.gross_minor ?? null : null}
           currency={form.currency} draft={draft} busy={readingBusy} onMakeSupplier={() => { void makeSupplier() }} />

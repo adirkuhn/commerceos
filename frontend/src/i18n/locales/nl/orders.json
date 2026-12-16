@@ -11,7 +11,9 @@
     "shipmentCreated": "Zending aangemaakt via {{provider}}",
     "shipmentFailed": "Zending aanmaken bij {{provider}} mislukt",
     "invoiceByRule": "Factuur gemaakt door regel “{{rule}}”",
-    "invoiceRuleFailed": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
+    "invoiceRuleFailed": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}",
+    "invoiceRuleHeld": "Regel “{{rule}}” heeft de factuur als concept bewaard: {{lines}} regel(s) met 0% btw",
+    "untaxedLinesTaxed": "De kassa rekende geen btw op {{lines}} regel(s): belast tegen de btw-code van het product, anders de standaardcode van de winkel. Controleer de btw-instellingen van de kassa."
   },
   "backToOrders": "Terug naar orders",
   "bolConfirmation": {

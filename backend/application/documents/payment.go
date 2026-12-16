@@ -80,8 +80,9 @@ func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, 
 }
 
 // PaymentText is an issued invoice's payment text as printed, filled in
-// from its workflow: what the invoice keeps when it is issued.
-func (s *Service) PaymentText(ctx context.Context, inv invoices.Invoice) (string, error) {
+// from its workflow: what the invoice keeps when it is issued. paid picks
+// the workflow's text for an invoice with nothing left to pay.
+func (s *Service) PaymentText(ctx context.Context, inv invoices.Invoice, paid bool) (string, error) {
 	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
 		return "", fmt.Errorf("paymentText: %w", err)
@@ -90,7 +91,7 @@ func (s *Service) PaymentText(ctx context.Context, inv invoices.Invoice) (string
 	if err != nil {
 		return "", fmt.Errorf("paymentText: %w", err)
 	}
-	if _, err := s.withPaymentText(ctx, &d, inv, w); err != nil {
+	if _, err := s.fillPaymentText(ctx, &d, inv, w, paid); err != nil {
 		return "", fmt.Errorf("paymentText: %w", err)
 	}
 	return d.PaymentText, nil
@@ -131,6 +132,11 @@ func (s *Service) workflow(ctx context.Context, id *string) (workflows.Workflow,
 // would get if issued today (or on its chosen date) and the number its
 // workflow's series gives next, with that number's payment reference.
 func (s *Service) withPaymentText(ctx context.Context, d *documents.Document, inv invoices.Invoice, w workflows.Workflow) (documents.Document, error) {
+	return s.fillPaymentText(ctx, d, inv, w, false)
+}
+
+// fillPaymentText is withPaymentText from w's paid text when paid.
+func (s *Service) fillPaymentText(ctx context.Context, d *documents.Document, inv invoices.Invoice, w workflows.Workflow, paid bool) (documents.Document, error) {
 	values := *d
 	if !d.Payable {
 		return values, nil
@@ -159,7 +165,7 @@ func (s *Service) withPaymentText(ctx context.Context, d *documents.Document, in
 		values.Number = n
 		values.PaymentReference = invoices.Invoice{Number: n}.PaymentReference()
 	}
-	d.PaymentText = documents.FillPaymentText(values, w.PaymentText(d.Language))
+	d.PaymentText = documents.FillPaymentText(values, w.PaymentTextFor(d.Language, paid))
 	return values, nil
 }
 

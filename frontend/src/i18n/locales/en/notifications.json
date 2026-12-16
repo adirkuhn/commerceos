@@ -117,6 +117,10 @@
         "failed": {
           "title": "Invoice for order {{number}} not finished",
           "message": "Rule “{{rule}}” could not finish the invoice: {{error}}"
+        },
+        "held": {
+          "title": "Invoice for order {{number}} kept as draft",
+          "message": "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT. Check their VAT and issue it."
         }
       }
     },

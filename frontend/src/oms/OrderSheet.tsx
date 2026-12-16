@@ -7,6 +7,7 @@ import { MetaRow, Sheet, SheetCaption, SheetHead, SheetTotals, TotalRow } from '
 import { channelLabel } from '../dashboard/widgets'
 import { PaymentStatusBadge } from './PaymentStatusBadge'
 import { SalesOrderLinesTable } from './lines/SalesOrderLinesTable'
+import { useVatRates } from '../bookkeeping/useVatRates'
 import { linesIncludeTax } from './lines/lineMoney'
 import { addressesEqual } from './salesOrderDisplay'
 import type { SalesOrder, SalesOrderLineChange, SalesOrderLineItem } from './types'
@@ -34,6 +35,7 @@ export function OrderSheet({ token, order, lines, changesByLine, onChangeCustome
   // An order entered with prices including VAT totals that way too: the
   // total with VAT, then the VAT in it.
   const inclusive = linesIncludeTax(lines)
+  const rates = useVatRates(token)
 
   return (
     <Sheet label={t('documents:kind.order')}>
@@ -59,7 +61,7 @@ export function OrderSheet({ token, order, lines, changesByLine, onChangeCustome
         </>}
       />
       <div className="space-y-2">
-        <SalesOrderLinesTable lines={lines} changesByLine={changesByLine} currency={currency} />
+        <SalesOrderLinesTable lines={lines} changesByLine={changesByLine} currency={currency} rates={rates} />
         {children}
       </div>
       <SheetTotals>

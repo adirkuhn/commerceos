@@ -66,7 +66,9 @@
     "label": "Workflow",
     "followDefault": "Standaard ({{name}})",
     "editIn": "Bewerken in workflow {{name}}",
-    "help": "Bepaalt de betaaltermijn en de betaaltekst."
+    "help": "Bepaalt de betaaltermijn en de betaaltekst.",
+    "issuedHelp": "Verandert de e-mails en herinneringen vanaf nu. Het nummer en de tekst op de factuur blijven zoals uitgegeven.",
+    "issuedFailed": "De workflow kon niet worden gewijzigd."
   },
   "reminders": {
     "title": "Betalingsherinneringen",
@@ -96,7 +98,9 @@
     "subject": "Onderwerp",
     "text": "Bericht",
     "sample": "Zoals een factuur van jou hem zou krijgen",
-    "insert": "Invoegen in de factuurmail"
+    "insert": "Invoegen in de factuurmail",
+    "paidEmail": "E-mail voor een betaalde factuur",
+    "paidHelp": "Gebruikt als een factuur zonder openstaand bedrag wordt gemaild: door jou, gepland, door een orderregel of een periodieke factuur. Je kunt hem in het verzendformulier nog aanpassen."
   },
   "quotes": {
     "title": "Offertes",
@@ -153,5 +157,12 @@
     "saved": "Opgeslagen.",
     "loadFailed": "De instellingen konden niet worden geladen.",
     "saveFailed": "De instellingen konden niet worden opgeslagen."
+  },
+  "paidPaymentTextIn": "Betaaltekst voor betaalde facturen in het {{language}}",
+  "paidPaymentTextHelp": "Staat onder een factuur die bij het uitgeven al helemaal betaald is, zoals een kassaverkoop of een order die een orderregel afrekent.",
+  "paidState": {
+    "label": "Facturen die zijn",
+    "unpaid": "Open",
+    "paid": "Betaald"
   }
 }

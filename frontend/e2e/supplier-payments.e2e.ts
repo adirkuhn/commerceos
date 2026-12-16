@@ -1,4 +1,4 @@
-import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
+import { test, expect, api, mintToken, API_BASE_URL, removeBankAccount } from './fixtures'
 
 // Financial > Bank > Supplier payments: two booked purchase invoices of a
 // placeholder supplier are paid in one payment batch, its SEPA file is
@@ -63,7 +63,7 @@ test.describe('supplier payments', () => {
       for (const i of await api<Import[]>(request, token, `/bank-accounts/${a.id}/imports`, { method: 'GET' })) {
         if (i.added > 0) await api(request, token, `/bank-imports/${i.id}`, { method: 'DELETE' })
       }
-      await api(request, token, `/bank-accounts/${a.id}`, { method: 'DELETE' })
+      await removeBankAccount(request, token, a.id)
     }
     for (const d of await api<Doc[]>(request, token, `/incoming-documents?q=${encodeURIComponent(REF)}`, { method: 'GET' })) {
       if (!d.reference.startsWith(REF)) continue

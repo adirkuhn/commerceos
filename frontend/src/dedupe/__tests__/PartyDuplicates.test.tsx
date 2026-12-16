@@ -51,11 +51,47 @@ describe('PartyDuplicates', () => {
     expect(within(row).queryByText('KVK number')).toBeNull()
   })
 
+  it('says above each column whether it is kept or merged away, the suggested one kept first', async () => {
+    renderStrip(vi.fn().mockResolvedValue([pair]))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    const [, left, right] = within(screen.getByTestId('duplicate-pair')).getAllByRole('columnheader')
+
+    expect(within(left).getByRole('radio', { name: 'Keep this one' })).toBeChecked()
+    expect(left).toHaveTextContent('Keep')
+    expect(within(left).getByRole('link')).toHaveTextContent('Bakkerij Zonnig')
+    expect(within(right).getByRole('radio', { name: 'Keep this one' })).not.toBeChecked()
+    expect(right).toHaveTextContent('Merge away')
+    expect(right).toHaveTextContent('moved to the kept one, then deleted')
+  })
+
+  it('keeps the column picked, without moving the columns', async () => {
+    renderStrip(vi.fn().mockResolvedValue([pair]))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    const row = screen.getByTestId('duplicate-pair')
+    const [, , right] = within(row).getAllByRole('columnheader')
+
+    await userEvent.click(within(right).getByRole('radio', { name: 'Keep this one' }))
+
+    const [, left2, right2] = within(row).getAllByRole('columnheader')
+    expect(within(left2).getByRole('link')).toHaveTextContent('Bakkerij Zonnig')
+    expect(within(right2).getByRole('link')).toHaveTextContent('Bakkerij Zonnig BV')
+    expect(within(right2).getByRole('radio', { name: 'Keep this one' })).toBeChecked()
+    expect(left2).toHaveTextContent('Merge away')
+    expect(within(row).getByText('Phone').closest('tr')).toHaveAttribute('data-state', 'keepOnly')
+  })
+
+  it('has no Not a duplicate button where the list cannot keep pairs apart', async () => {
+    renderStrip(vi.fn().mockResolvedValue([pair]))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    expect(screen.queryByRole('button', { name: 'Not a duplicate' })).toBeNull()
+  })
+
   it('merges only after the confirm, keeping the one chosen', async () => {
     const load = vi.fn().mockResolvedValue([pair])
     const { merge, onMerged } = renderStrip(load)
     await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Keep the other' }))
+    const [, , right] = within(screen.getByTestId('duplicate-pair')).getAllByRole('columnheader')
+    await userEvent.click(within(right).getByRole('radio', { name: 'Keep this one' }))
     await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
     expect(merge).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('alertdialog')

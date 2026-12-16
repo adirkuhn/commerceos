@@ -31,6 +31,7 @@ test('an own-delivery order gets its own label, no carrier label, and shows the 
     body: {
       number: `E2E-OWN-${run}`, status: 'processing', warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
       shipping_method: method, shipping_method_title: 'Own van',
+      shipping: { first_name: 'E2E', last_name: 'Own', address_1: 'Damrak 1', postcode: '1012 LG', city: 'Amsterdam', country: 'NL' },
       line_items: [{ sku_id: sku!.id, name: 'E2E frozen box', quantity: 1, price_minor_units: 100 }],
     },
   })
@@ -53,6 +54,9 @@ test('an own-delivery order gets its own label, no carrier label, and shows the 
     await page.goto(`/sales-orders/${order.sales_order.id}`)
     await expect(page.getByTestId('local-delivery-card')).toContainText('You deliver this order yourself')
     await page.getByRole('button', { name: 'Create label' }).click()
+    // Staff confirm the address (and how many packages) before it prints.
+    const label = page.getByRole('dialog', { name: 'Own delivery label' })
+    await label.getByRole('button', { name: 'Print label' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('button', { name: /Print label|Retry print/ })).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/own-delivery-order.png', fullPage: true })
@@ -61,7 +65,7 @@ test('an own-delivery order gets its own label, no carrier label, and shows the 
     const res = await request.fetch(`${API_BASE_URL}/shipping/shipments`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      data: { sales_order_id: order.sales_order.id, connection_id: '00000000-0000-0000-0000-000000000000', carrier: 1, recipient: { person: 'E2E', city: 'Amsterdam', cc: 'NL' } },
+      data: { sales_order_id: order.sales_order.id, connection_id: '00000000-0000-0000-0000-000000000000', carrier: 1, recipient: { person: 'E2E', street: 'Damrak', city: 'Amsterdam', cc: 'NL' } },
     })
     expect(res.status()).toBe(422)
     expect((await res.json()).error.code).toBe('OWN_DELIVERY_NO_CARRIER_LABEL')

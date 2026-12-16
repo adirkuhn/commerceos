@@ -35,6 +35,7 @@ type service interface {
 	Upload(ctx context.Context, kind incoming.Kind, currency string, uploads []appincoming.Upload) (*incoming.Document, bool, error)
 	SuspectedDuplicates(ctx context.Context) ([]incoming.Pair, error)
 	Merge(ctx context.Context, keepID, dropID string) (*incoming.Document, error)
+	MarkNotDuplicate(ctx context.Context, id, otherID string) error
 	Update(ctx context.Context, id string, in appincoming.UpdateInput) (*incoming.Document, error)
 	Book(ctx context.Context, id string) (*incoming.Document, error)
 	SetExchangeRate(ctx context.Context, id string, micros *int64) (*incoming.Document, error)

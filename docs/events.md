@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-443 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+446 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -278,6 +278,7 @@ Payload (`events.EntityAction`):
 | `incoming.document.deleted` | action | A draft incoming document was deleted with its files, or a document was merged into another (incoming.document.merged); entity_id is the document (data: kind; merged_into when merged). | envelope |
 | `incoming.document.delivery_set` | action | A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again). | envelope |
 | `incoming.document.exchange_rate_set` | action | An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in). | envelope |
+| `incoming.document.marked_not_duplicate` | action | The shop said two documents suspected of being one stored twice are two different documents (Not a duplicate): both are kept and the pair is no longer suspected. entity_id is one document (data: other_id, the other). | envelope |
 | `incoming.document.merged` | action | Two documents that were one stored twice were merged by the shop: the other one's payments, bank match proposals, payment batch items, files (not one this one has already), purchase order receiving, mail, import links, source ids, custom field values and supplier memories moved onto this one, its empty fields were filled from the other, and the other was deleted (incoming.document.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the document kept (data: merged_id, payments, files, repost: the documents posted again as type:id). | envelope |
 | `incoming.document.read` | action | An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled). | envelope |
 | `incoming.document.read_lines_chosen` | action | The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines). | envelope |
@@ -354,8 +355,10 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
 | `invoices.invoice.source_linked` | action | A source delivered an invoice already stored (the same number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the invoice (data: source). | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
+| `invoices.invoice.workflow_changed` | action | An issued invoice or credit note was moved to another workflow: its emails, reminders and sender identity follow that one from now on; its number, dates and payment text stay as issued (changes: workflow_id, sender_identity_id). | envelope |
 | `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed. | envelope |
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |
+| `invoices.order_rule.held` | action | A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many). | envelope |
 | `invoices.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a loan, a write-off); entity_id is the payment. data: invoice_id; bank_transaction_id or ledger_account_id. | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
 | `invoices.payment.merged` | action | The shop found a payment recorded twice on an invoice and removed the second (invoices.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: invoice_id, merged_id). | envelope |

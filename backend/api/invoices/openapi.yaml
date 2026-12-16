@@ -187,7 +187,12 @@ paths:
       operationId: invoiceSalesOrder
       summary: Make a draft invoice from a sales order (once per order)
       description: >
-        Takes the order's customer (or its billing address), a line per
+        Takes the order's customer, addressed as the order's billing
+        details say (its billing company, else the customer's company name,
+        else the billing name, with the billing name in attention under a
+        company; the order's billing address as a whole when it has any
+        address line, else the customer's, never mixed; the order's email,
+        else the customer's; the customer's VAT number), a line per
         order line excluding VAT at the nearest sales VAT code, and lines
         for shipping and the fee. 409 INVOICE_ORDER_ALREADY_INVOICED when
         the order has an invoice.
@@ -492,6 +497,41 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/workflow:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceWorkflow
+      summary: Move an issued invoice or credit note to another workflow (its emails, reminders and sender from now on)
+      description: >-
+        Only what the workflow decides after issue follows the new one: the
+        email the invoice is sent (and resent) with, its reminders, and the
+        sender identity it goes out as (the new workflow's). A planned
+        email still in the old workflow's own words (unpaid or paid) takes
+        the new workflow's; one the shop wrote itself goes as written. The number,
+        issue and due date, payment term, the payment text on the invoice
+        and the amounts stay as issued. A draft changes
+        its workflow with PUT /invoices/{id}, together with its payment term
+        (409 here).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workflow_id]
+              properties:
+                workflow_id: { type: string, nullable: true, description: null follows the shop's default workflow. }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/exchange-rate:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -749,9 +789,8 @@ paths:
       summary: Invoices that look stored twice, in pairs, with why (read-only)
       description: >-
         Pairs of the shop's invoices that may be one stored twice: the same number (letters and digits, case aside);
-        an invoice without an order whose reference names an order another invoice invoices; or the same customer,
-        currency and total dated within a week (a customer and amount shared by more than 3 invoices that week pairs
-        none). Never an invoice and a credit note, two orders' invoices, or two of one recurring invoice. keep is the
+        or an invoice without an order whose reference names an order another invoice invoices. A total and a date
+        alone never pair two invoices. Never an invoice and a credit note, two orders' invoices, or two of one recurring invoice. keep is the
         one a merge keeps by default: one issued here (it is never removed), else an issued one, else the one with
         payments, then sends, else the one stored first. strong pairs (the same number or order with the same total
         in the same currency) come first. Nothing is merged without POST .../merge.
@@ -813,7 +852,7 @@ components:
         duplicate_id: { type: string, description: the invoice to fold into this one and delete }
     InvoiceDuplicateReason:
       type: string
-      enum: [same_number, same_order, same_amount]
+      enum: [same_number, same_order]
     InvoiceDuplicateSource:
       type: string
       enum: [manual, order, recurring, external, bookkeeping_import]
@@ -1322,7 +1361,7 @@ components:
         recipients:
           type: array
           items: { type: string }
-          description: Kept only while a planned email waits.
+          description: Whom the email goes or went to; absent for a send marked by hand, a cancelled email, and emails sent before December 2026.
         created_at: { type: string, format: date-time }
     InvoiceSendResponse:
       type: object

@@ -117,6 +117,10 @@
         "failed": {
           "title": "Factuur voor order {{number}} niet afgerond",
           "message": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"
+        },
+        "held": {
+          "title": "Factuur voor order {{number}} als concept bewaard",
+          "message": "Regel “{{rule}}” heeft de factuur als concept bewaard: {{lines}} regel(s) met 0% btw. Controleer de btw ervan en verstuur de factuur."
         }
       }
     },

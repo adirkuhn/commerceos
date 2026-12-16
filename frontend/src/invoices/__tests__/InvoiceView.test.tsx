@@ -17,11 +17,13 @@ vi.mock('../recurring/api', () => ({ getRecurring: vi.fn() }))
 vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300' })) }))
 vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(async () => ({ id: 'cust-1', billing: {} })) }))
-vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvoiceReminder: vi.fn(), recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoiceUbl: vi.fn(), listInvoiceSends: vi.fn(async () => []), cancelInvoiceSend: vi.fn(),
+vi.mock('../api', () => ({ listInvoiceReminders: vi.fn(async () => []), sendInvoiceReminder: vi.fn(), recordPayment: vi.fn(), deletePayment: vi.fn(), creditInvoice: vi.fn(), invoicePdf: vi.fn(), setInvoiceWorkflow: vi.fn(), sendInvoice: vi.fn(), externalOriginal: vi.fn(), invoiceUbl: vi.fn(), listInvoiceSends: vi.fn(async () => []), cancelInvoiceSend: vi.fn(),
   invoiceEmail: vi.fn(async () => ({ to: ['jan@example.com'], subject: 'Factuur {invoice_number}', body: 'Hallo {customer}, graag {amount}.', language: 'nl',
     values: { invoice_number: '2026-0001', customer: 'Jan Voorbeeld', amount: '€ 27,25' }, workflow_id: '', workflow_name: 'Standard' })), invoicePayment: vi.fn(async () => ({ text: 'Please pay €30.25 by 11-12-2026, mentioning RF31 2026 0001.', reference: 'RF3120260001', workflow_id: 'wf-1', workflow_name: 'Standard' })) }))
 vi.mock('../../bank/PaymentDuplicates', () => ({ PaidTwice: () => null }))
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+vi.mock('../../workflows/api', async importOriginal => ({ ...await importOriginal<object>(), listWorkflows: vi.fn(async () => [
+  { id: 'wf-1', name: 'Standard', is_default: true }, { id: 'wf-2', name: 'Trade', is_default: false }]) }))
 vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })) }))
 import * as api from '../api'
@@ -118,6 +120,33 @@ describe('InvoiceView', () => {
     expect(await within(sheet).findByTestId('payment-text')).toHaveTextContent('mentioning RF31 2026 0001.')
     expect(within(sheet).getByRole('link', { name: 'Edit in workflow Standard' })).toHaveAttribute('href', '/settings/workflows/wf-1')
     expect(api.invoicePayment).toHaveBeenCalledWith('t', issued().id)
+  })
+
+  it('moves an issued invoice to another workflow, saying what that changes', async () => {
+    const p = props()
+    vi.mocked(api.setInvoiceWorkflow).mockResolvedValue({ ...issued(), workflow_id: 'wf-2' })
+    renderAt(<InvoiceView {...p} invoice={issued()} />, '/invoices/inv-1')
+
+    const card = within(screen.getByRole('region', { name: 'Workflow' }))
+    expect(card.getByText('Changes the emails and reminders from now on. The number and the text on the invoice stay as issued.')).toBeInTheDocument()
+    const pick = card.getByLabelText('Workflow')
+    await card.findByRole('option', { name: 'Trade' })
+    await userEvent.selectOptions(pick, 'wf-2')
+
+    expect(api.setInvoiceWorkflow).toHaveBeenCalledWith('t', 'inv-1', 'wf-2')
+    await waitFor(() => expect(p.onChange).toHaveBeenCalledWith(expect.objectContaining({ workflow_id: 'wf-2' })))
+  })
+
+  it('says why the workflow could not change', async () => {
+    vi.mocked(api.setInvoiceWorkflow).mockRejectedValue(new CodedApiError('WORKFLOW_NOT_FOUND', 'gone'))
+    renderAt(<InvoiceView {...props()} invoice={{ ...issued(), workflow_id: 'wf-2' }} />, '/invoices/inv-1')
+
+    const card = within(screen.getByRole('region', { name: 'Workflow' }))
+    await card.findByRole('option', { name: 'Trade' })
+    await userEvent.selectOptions(card.getByLabelText('Workflow'), '')
+
+    expect(api.setInvoiceWorkflow).toHaveBeenCalledWith('t', 'inv-1', null)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
 
   it('shows an issued invoice as sent, without editing its lines', () => {

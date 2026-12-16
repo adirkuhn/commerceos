@@ -2,6 +2,7 @@ package channels
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"log"
@@ -100,6 +101,13 @@ func (uc *SyncStockToChannelsUseCase) run(ctx context.Context, skuID string, for
 		listings, err = uc.listingRepo.ListByProduct(ctx, productID)
 		return err
 	})
+	// A SKU (or its variant) deleted before this event was handled has no
+	// listing left to push stock to. Returning the not-found error would
+	// make the consumer retry it five times and then dead-letter it.
+	if isDeletedSKU(err) {
+		log.Printf("syncStockToChannels: SKU %s no longer exists -- nothing to sync", skuID)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("syncStockToChannels: %w", err)
 	}
@@ -319,4 +327,10 @@ func (uc *SyncStockToChannelsUseCase) pushToWoo(ctx context.Context, listing cha
 		return fmt.Errorf("%w: %w", integrationsDomain.ErrWooRequestFailed, err)
 	}
 	return nil
+}
+
+// isDeletedSKU reports whether a stock-sync lookup failed only because the
+// SKU or its variant is gone -- nothing to sync, not a failure to retry.
+func isDeletedSKU(err error) bool {
+	return errors.Is(err, pmsDomain.ErrSKUNotFound) || errors.Is(err, pmsDomain.ErrVariantNotFound)
 }

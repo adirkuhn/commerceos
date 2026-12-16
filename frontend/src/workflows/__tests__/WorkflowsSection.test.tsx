@@ -24,6 +24,9 @@ import { WorkflowsSection } from '../WorkflowsSection'
 const standardTexts = { en: 'Please pay {amount} by {due_date}.', nl: 'Graag {amount} betalen voor {due_date}.', 'pt-BR': 'Pague {amount}.' }
 const standardSubjects = { en: 'Reminder {invoice_number}', nl: 'Herinnering {invoice_number}', 'pt-BR': 'Lembrete {invoice_number}' }
 const standardReminderTexts = { en: 'Still {unpaid}.', nl: 'Nog {unpaid}.', 'pt-BR': 'Ainda {unpaid}.' }
+const standardPaidTexts = { en: 'Already paid.', nl: 'Al betaald.', 'pt-BR': 'Já pago.' }
+const standardPaidSubjects = { en: 'Invoice {invoice_number} (paid)', nl: 'Factuur {invoice_number} (betaald)', 'pt-BR': 'Fatura {invoice_number} (paga)' }
+const standardPaidEmailTexts = { en: 'Paid, thanks.', nl: 'Betaald, dank je.', 'pt-BR': 'Paga, obrigado.' }
 const workflow = (id: string, name: string, over: Partial<Workflow> = {}): Workflow => ({
   id, name, payment_term_days: 14, number_format: '{year}-{number:4}', payment_texts: {}, standard_payment_texts: standardTexts,
   reminders: { on: false, first_after_days: 7, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: {},
@@ -110,7 +113,7 @@ describe('WorkflowsSection', () => {
     await waitFor(() => expect(api.createWorkflow).toHaveBeenCalledWith('tok', {
       name: 'Wholesale', payment_term_days: 45, number_format: '{year}-{number:4}', payment_texts: { nl: 'Betaal binnen 45 dagen, kenmerk {payment_reference}' },
       reminders: { on: false, first_after_days: 7, repeat_days: 14, max: 3 }, reminder_subjects: {}, reminder_texts: {},
-      email_subjects: {}, email_texts: {},
+      email_subjects: {}, email_texts: {}, paid_payment_texts: {}, paid_email_subjects: {}, paid_email_texts: {},
       quotes: { signing: false, link_days: 30, shop_signs_first: false, auto_order: false, order_warehouse_id: null },
       quote_email_subjects: {}, quote_email_texts: {},
     }))
@@ -184,6 +187,41 @@ describe('WorkflowsSection', () => {
 
     await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({
       email_subjects: { nl: 'Factuur {invoice_number}' }, email_texts: {},
+    })))
+  })
+
+  it('has its own texts for paid invoices: payment text and email', async () => {
+    vi.mocked(api.listWorkflows).mockResolvedValue([
+      workflow('wf-1', 'Standard', { is_default: true, standard_paid_payment_texts: standardPaidTexts,
+        standard_paid_email_subjects: standardPaidSubjects, standard_paid_email_texts: standardPaidEmailTexts }),
+      workflow('wf-2', 'Trade', { paid_payment_texts: { en: 'Paid already.' } }),
+    ])
+    vi.mocked(api.updateWorkflow).mockResolvedValue(workflow('wf-2', 'Trade'))
+    renderAt('/settings/workflows/wf-2')
+
+    const payment = within(await screen.findByRole('region', { name: 'Payment text' }))
+    expect(screen.getByLabelText('Payment text in English')).toHaveValue(standardTexts.en)
+    await userEvent.click(payment.getByRole('tab', { name: 'Paid' }))
+    const paidText = screen.getByLabelText('Paid payment text in English')
+    expect(paidText).toHaveValue('Paid already.')
+    await userEvent.click(payment.getByRole('tab', { name: 'Dutch' }))
+    expect(screen.getByLabelText('Paid payment text in Dutch')).toHaveValue(standardPaidTexts.nl)
+    await userEvent.clear(screen.getByLabelText('Paid payment text in Dutch'))
+    await userEvent.type(screen.getByLabelText('Paid payment text in Dutch'), 'Betaald, dank je.')
+
+    const email = within(screen.getByRole('region', { name: 'Invoice email' }))
+    await userEvent.click(email.getByRole('tab', { name: 'Paid' }))
+    await userEvent.click(email.getByRole('tab', { name: 'Dutch' }))
+    const subject = email.getByLabelText('Subject')
+    expect(subject).toHaveValue(standardPaidSubjects.nl)
+    await userEvent.clear(subject)
+    await userEvent.type(subject, 'Betaalde factuur')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.updateWorkflow).toHaveBeenCalledWith('tok', 'wf-2', expect.objectContaining({
+      payment_texts: {}, paid_payment_texts: { en: 'Paid already.', nl: 'Betaald, dank je.' },
+      email_subjects: {}, email_texts: {}, paid_email_subjects: { nl: 'Betaalde factuur' }, paid_email_texts: {},
     })))
   })
 

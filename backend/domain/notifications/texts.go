@@ -14,7 +14,7 @@ var Types = []Type{
 	TypeChannelSyncFailing, TypeChannelSyncRecovered,
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
 	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
-	TypeOrderRuleFailed,
+	TypeOrderRuleFailed, TypeOrderRuleHeld,
 	TypeIncomingEmailFailing,
 	TypeBankConnectionFailing, TypeBankConsentExpiring,
 }
@@ -229,6 +229,11 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.English:    {Title: "Invoice for order {{number}} not finished", Message: "Rule “{{rule}}” could not finish the invoice: {{error}}"},
 		locale.Portuguese: {Title: "Fatura do pedido {{number}} não concluída", Message: "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"},
 		locale.Dutch:      {Title: "Factuur voor order {{number}} niet afgerond", Message: "Regel “{{rule}}” kon de factuur niet afronden: {{error}}"},
+	},
+	TypeOrderRuleHeld: {
+		locale.English:    {Title: "Invoice for order {{number}} kept as draft", Message: "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT. Check their VAT and issue it."},
+		locale.Portuguese: {Title: "Fatura do pedido {{number}} mantida como rascunho", Message: "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA. Confira o IVA delas e emita a fatura."},
+		locale.Dutch:      {Title: "Factuur voor order {{number}} als concept bewaard", Message: "Regel “{{rule}}” heeft de factuur als concept bewaard: {{lines}} regel(s) met 0% btw. Controleer de btw ervan en verstuur de factuur."},
 	},
 	TypeIncomingEmailFailing: {
 		locale.English:    {Title: "Mailbox for documents not read", Message: "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."},

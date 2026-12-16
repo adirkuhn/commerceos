@@ -108,10 +108,15 @@ func TestPaymentText_fillsInTheIssuedInvoice(t *testing.T) {
 		Lines: []invoices.Line{{Description: "Koffie", QuantityMilli: 1000, UnitPriceMinor: 1000, VATRateBasisPoints: 2100}}}
 	f := withWorkflows(t, stubWorkflows{trade}, stubInvoices{})
 
-	got, err := f.svc.PaymentText(context.Background(), inv)
+	got, err := f.svc.PaymentText(context.Background(), inv, false)
 
 	require.NoError(t, err)
 	assert.Equal(t, "Betaal € 12,10 voor 27-12-2026 met kenmerk RF09 2026 0009.", got)
+
+	paid, err := f.svc.PaymentText(context.Background(), inv, true)
+
+	require.NoError(t, err)
+	assert.Equal(t, workflows.StandardPaidPaymentText("nl"), paid, "the paid text: trade has none of its own")
 }
 
 func TestInvoicePayment_issuedIsFinal(t *testing.T) {

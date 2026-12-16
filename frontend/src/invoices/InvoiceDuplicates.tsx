@@ -60,7 +60,6 @@ export function InvoiceDuplicates({ token, only, reload, onMerged }: {
     switch (r) {
       case 'same_number': return t('dedupe.reason.same_number')
       case 'same_order': return t('dedupe.reason.same_order')
-      case 'same_amount': return t('dedupe.reason.same_amount')
       default: return r
     }
   }, [t])

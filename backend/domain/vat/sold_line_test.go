@@ -133,3 +133,46 @@ func TestCharges_tolerance(t *testing.T) {
 	assert.False(t, vat.Charges(2100, 100000, 21002, 1))
 	assert.True(t, vat.Charges(900, 440, 50, 10), "ten units each rounded")
 }
+
+func TestSalesCodes_UntaxedLine(t *testing.T) {
+	sc := vat.NewSalesCodes(shopCodes())
+	pick := func(l vat.SoldLine) (string, int) {
+		t.Helper()
+		c, ok := sc.ForUntaxed(l)
+		require.True(t, ok)
+		return c.ID, c.RateBasisPoints
+	}
+	l := vat.SoldLine{Net: 299, Quantity: 1, TaxKnown: true}
+	require.True(t, l.Untaxed())
+
+	l.ProductCodeID = ptr("sales_low")
+	id, rate := pick(l)
+	assert.Equal(t, "sales_low", id, "the product's code")
+	assert.Equal(t, 900, rate)
+
+	l.ProductCodeID = ptr("sales_zero")
+	id, _ = pick(l)
+	assert.Equal(t, "sales_zero", id, "a product coded 0% keeps it")
+
+	l.ProductCodeID = nil
+	id, _ = pick(l)
+	assert.Equal(t, "sales_low", id, "no product code: the shop's default")
+
+	for name, other := range map[string]vat.SoldLine{
+		"charged VAT":    {Net: 274, Tax: 25, Quantity: 1, TaxKnown: true},
+		"nothing priced": {Quantity: 1, TaxKnown: true},
+		"a refund":       {Net: -299, Quantity: 1, TaxKnown: true},
+		"tax not known":  {Net: 299, Quantity: 1},
+	} {
+		assert.False(t, other.Untaxed(), name)
+	}
+}
+
+func TestSalesCodes_UntaxedLine_noDefault(t *testing.T) {
+	cs := codes()
+	for i := range cs {
+		cs[i].IsDefault = false
+	}
+	_, ok := vat.NewSalesCodes(cs).ForUntaxed(vat.SoldLine{Net: 299, Quantity: 1, TaxKnown: true})
+	assert.False(t, ok)
+}

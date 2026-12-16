@@ -37,9 +37,10 @@ type workflowLister interface {
 	List(ctx context.Context) ([]workflows.Workflow, error)
 }
 
-// paymentTexter fills in an issued invoice's payment text, as printed.
+// paymentTexter fills in an issued invoice's payment text, as printed:
+// its workflow's paid text when paid (nothing left to pay).
 type paymentTexter interface {
-	PaymentText(ctx context.Context, inv invoices.Invoice) (string, error)
+	PaymentText(ctx context.Context, inv invoices.Invoice, paid bool) (string, error)
 }
 
 // orderSource reads a sales order and its lines.
@@ -242,6 +243,17 @@ func (s *Service) shopNow(ctx context.Context) (time.Time, error) {
 // Issue numbers, dates and fixes a complete draft. The number is taken
 // only once the draft is known to be complete, so the series has no gaps.
 func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, error) {
+	return s.issueDraft(ctx, id, false)
+}
+
+// IssuePaid is Issue for an invoice its caller is about to record paid
+// in full (an order rule settling a paid order): it keeps the paid
+// payment text.
+func (s *Service) IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error) {
+	return s.issueDraft(ctx, id, true)
+}
+
+func (s *Service) issueDraft(ctx context.Context, id string, paid bool) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, id)
@@ -272,7 +284,7 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 			}
 			series = original.WorkflowID
 		}
-		if err := s.issue(ctx, inv, series, today); err != nil {
+		if err := s.issue(ctx, inv, series, today, paid); err != nil {
 			return err
 		}
 		if err := s.repo.Update(ctx, inv); err != nil {
@@ -289,8 +301,9 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 }
 
 // issue numbers a complete draft in the series of the workflow series
-// names (nil: the default's), and keeps its payment text as issued.
-func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *string, today time.Time) error {
+// names (nil: the default's), and keeps its payment text as issued: the
+// paid one when it is (about to be, paid) paid in full.
+func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *string, today time.Time, paid bool) error {
 	probe := *inv
 	if err := probe.Issue("probe", today); err != nil {
 		return err
@@ -313,7 +326,8 @@ func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *stri
 		return err
 	}
 	if s.texts != nil && !inv.IsCreditNote() {
-		text, err := s.texts.PaymentText(ctx, *inv)
+		paid = paid || inv.Settlement(today).Balance <= 0
+		text, err := s.texts.PaymentText(ctx, *inv, paid)
 		if err != nil {
 			return err
 		}
@@ -350,6 +364,79 @@ func (s *Service) SetLayout(ctx context.Context, id string, layoutID *string) (*
 		return nil, fmt.Errorf("setInvoiceLayout: %w", err)
 	}
 	return &out, nil
+}
+
+// SetWorkflow moves an issued invoice (or credit note) to another
+// workflow; nil is the shop's default. Only what the workflow decides
+// after issue follows it -- the email it is sent with, its reminders and
+// the sender identity it goes out as (the new workflow's). Its number,
+// dates, term, payment text and amounts stay as issued. A
+// draft changes its workflow in the editor, with its payment term.
+func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		switch {
+		case inv.External:
+			return invoices.ErrExternalNotHere
+		case inv.Status != invoices.Issued:
+			return invoices.ErrNotIssued
+		}
+		w, err := s.workflow(ctx, workflowID)
+		if err != nil {
+			return err
+		}
+		if err := s.retextPlanned(ctx, *inv, w); err != nil {
+			return err
+		}
+		before, beforeSender := inv.WorkflowID, inv.SenderIdentityID
+		inv.WorkflowID, inv.SenderIdentityID = workflowID, w.SenderIdentityID
+		inv.UpdatedAt = s.now().UTC()
+		if err := s.repo.Update(ctx, inv); err != nil {
+			return err
+		}
+		out = *inv
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceWorkflowChanged, inv.ID, eventrecord.NewChanges().
+			Set("workflow_id", before, workflowID).Set("sender_identity_id", beforeSender, w.SenderIdentityID))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("setInvoiceWorkflow: %w", err)
+	}
+	return &out, nil
+}
+
+// retextPlanned gives inv's planned emails that still say what its
+// workflow says (unpaid or paid) the words of w, the workflow it moves to.
+// An email the shop wrote itself goes as written. When the old workflow is
+// gone there is nothing to recognise.
+func (s *Service) retextPlanned(ctx context.Context, inv invoices.Invoice, w workflows.Workflow) error {
+	if s.sends == nil {
+		return nil
+	}
+	old, err := s.workflow(ctx, inv.WorkflowID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	text := func(w workflows.Workflow, paid bool) invoices.EmailText {
+		subject, body := w.EmailFor(inv.Language, paid)
+		return invoices.EmailText{Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body)}
+	}
+	for _, paid := range []bool{false, true} {
+		from, to := text(old, paid), text(w, paid)
+		if from == to {
+			continue
+		}
+		if err := s.sends.RetextWaiting(ctx, inv.ID, from, to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) DeleteDraft(ctx context.Context, id string) error {
@@ -609,7 +696,8 @@ func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
 	return out, nil
 }
 
-// FromOrder makes a draft from a sales order: its customer and a line per
+// FromOrder makes a draft from a sales order: its customer, addressed as
+// the order's billing details say (billToOfCustomersOrder), and a line per
 // order line, shipping and fees included, each under its own VAT code
 // (else the nearest to the rate it was taxed at) -- including VAT when the
 // order's goods were stored with it (pricesIncludeTax), else excluding
@@ -657,6 +745,12 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 		if order.CustomerID == nil {
 			in.BillTo = billToOfOrder(*order)
 			walkIn = terms.WalkIn && in.BillTo.Name == ""
+		} else {
+			customer, err := s.customers.FindByID(ctx, *order.CustomerID)
+			if err != nil {
+				return err
+			}
+			in.BillTo = billToOfCustomersOrder(*order, *customer)
 		}
 		in.PricesIncludeTax = pricesIncludeTax(items)
 		var labelled []labelledLine
@@ -842,6 +936,36 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 		Name: name, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode, City: b.City,
 		Country: b.Country, Email: b.Email,
 	}
+}
+
+// billToOfCustomersOrder addresses an invoice made from a customer's order
+// as the buyer filled in that order; the customer fills only what the
+// order left empty. The name is the first of: the order's billing company,
+// the customer's company name, the order's billing name, the customer's
+// display name. Under a company name the order's billing name goes in
+// attention, unless the customer has an invoicing attention of its own.
+// The address is the order's as a whole, else the customer's: never
+// mixed. The email is the order's, else the customer's. The VAT number
+// is the customer's: orders carry none.
+func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoices.BillTo {
+	t := strings.TrimSpace
+	ob, cb := o.Billing, c.Billing
+	person := t(t(ob.FirstName) + " " + t(ob.LastName))
+	company := firstOf(t(ob.Company), t(c.CompanyName))
+	name := firstOf(company, person, c.DisplayName())
+	attention := t(c.Invoicing.Attention)
+	if attention == "" && company != "" {
+		attention = person
+	}
+	bill := &invoices.BillTo{Name: name, Attention: attention, Email: firstOf(t(ob.Email), cb.Email, c.Email), VATNumber: c.VATNumber}
+	// An address is never mixed: the order's as a whole when it has any
+	// of its lines (a country alone is none), else the customer's.
+	addr := customersDomain.Address{Address1: cb.Address1, Address2: cb.Address2, Postcode: cb.Postcode, City: cb.City, Country: cb.Country}
+	if t(ob.Address1) != "" || t(ob.Address2) != "" || t(ob.Postcode) != "" || t(ob.City) != "" {
+		addr = customersDomain.Address{Address1: ob.Address1, Address2: ob.Address2, Postcode: ob.Postcode, City: ob.City, Country: ob.Country}
+	}
+	bill.Address1, bill.Address2, bill.Postcode, bill.City, bill.Country = addr.Address1, addr.Address2, addr.Postcode, addr.City, addr.Country
+	return bill
 }
 
 func trimBillTo(b invoices.BillTo) invoices.BillTo {

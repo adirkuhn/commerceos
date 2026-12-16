@@ -205,6 +205,9 @@ func main() {
 	r.Use(gin.Recovery())
 	r.Use(middleware.CORS(cfg.FrontendBaseURL))
 	r.Use(middleware.ErrorHandler())
+	// An id path parameter that is not a uuid names no record: 404 here,
+	// instead of a 500 from Postgres refusing it in whichever repository.
+	r.Use(middleware.RejectMalformedIDs())
 
 	v1 := r.Group("/api/v1")
 	// Routes of a module the shop turned off answer 404 (RequireModule).

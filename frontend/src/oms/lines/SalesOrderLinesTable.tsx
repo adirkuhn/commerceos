@@ -11,12 +11,18 @@ interface SalesOrderLinesTableProps {
   lines: SalesOrderLineItem[]
   changesByLine: Map<string, SalesOrderLineChange[]>
   currency: string
+  // The shop's VAT codes' rates (basis points) by id, to show each line's.
+  rates?: Map<string, number>
 }
 
-// The VAT rate a line was charged at, worked out from its money (lines
-// keep amounts, not the rate) to the nearest half percent; null without
-// an amount to work it out from.
-export function lineRate(exclTax: number, tax: number): number | null {
+// The VAT rate of a line: its VAT code's rate (rates, by code id), else --
+// a line without a code, or before the codes are in -- the rate worked
+// out from its money to the nearest half percent, which rounding on small
+// amounts can put off (€0.18 VAT in €2.00 at 9% works out to 10%); null
+// without an amount to work it out from.
+export function lineRate(exclTax: number, tax: number, vatCodeId?: string | null, rates?: Map<string, number>): number | null {
+  const coded = vatCodeId ? rates?.get(vatCodeId) : undefined
+  if (coded !== undefined) return coded
   if (exclTax === 0) return null
   return Math.round((tax / exclTax) * 200) * 50
 }
@@ -25,7 +31,7 @@ export function lineRate(exclTax: number, tax: number): number | null {
 // price and amount, and the VAT rate -- with what picking and packing
 // changed under each line. Prices show as the order was entered: with VAT
 // when its prices include VAT, else without.
-export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOrderLinesTableProps) {
+export function SalesOrderLinesTable({ lines, changesByLine, currency, rates }: SalesOrderLinesTableProps) {
   const { t, i18n } = useTranslation(['orders', 'common', 'documents'])
   const th = 'text-right pb-2 pl-2 text-2xs font-semibold text-ink'
   const inclusive = linesIncludeTax(lines)
@@ -44,7 +50,7 @@ export function SalesOrderLinesTable({ lines, changesByLine, currency }: SalesOr
         <tbody className="divide-y divide-line/60">
           {lines.map(li => {
             const money = lineMoney(li)
-            const rate = lineRate(money.exclTax, money.tax)
+            const rate = lineRate(money.exclTax, money.tax, li.vat_code_id, rates)
             const amount = inclusive ? money.inclTax : money.exclTax
             return (
               <tr key={li.id}>

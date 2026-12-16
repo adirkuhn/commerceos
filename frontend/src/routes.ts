@@ -20,7 +20,7 @@ import MessageCenter from './pages/MessageCenter'
 import Newsletter from './pages/Newsletter'
 import Inventory from './pages/Inventory'
 import Warehouses from './pages/Warehouses'
-import Orders from './pages/Orders'
+import OldOrdersRedirect, { OLD_ORDERS_PATH } from './pages/OldOrdersRedirect'
 import Picking from './pages/Picking'
 import Packing from './pages/Packing'
 import Handover from './pages/Handover'
@@ -106,7 +106,6 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'newsletter', path: '/newsletter', Component: Newsletter },
   { nav: 'inventory', path: '/inventory', Component: Inventory },
   { nav: 'warehouses', path: '/warehouses', Component: Warehouses },
-  { nav: 'orders', path: '/orders', Component: Orders },
   { nav: 'picking', path: '/picking', Component: Picking },
   { nav: 'packing', path: '/packing', Component: Packing },
   { nav: 'handover', path: '/handover', Component: Handover },
@@ -154,6 +153,7 @@ export const REDIRECT_ROUTES: PageRoute[] = [
   { nav: 'bank', path: `${BANK_TRANSACTION_PATH}/*`, Component: BankTransactionRedirect },
   { nav: 'inventory', path: `${LOT_PATH}/*`, Component: LotRedirect },
   { nav: 'sales-orders', path: `${SHIPMENT_PATH}/*`, Component: ShipmentRedirect },
+  { nav: 'sales-orders', path: `${OLD_ORDERS_PATH}/*`, Component: OldOrdersRedirect },
 ]
 
 const NAV_TO_PATH = Object.fromEntries(

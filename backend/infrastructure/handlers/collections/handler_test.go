@@ -33,6 +33,7 @@ type stub struct {
 	err      error
 	gotDraft collections.Draft
 	gotIDs   []string
+	gotProd  string
 }
 
 func (s *stub) sample() collections.Collection {
@@ -75,6 +76,12 @@ type setF func(context.Context, string, []string) error
 
 func (f setF) Execute(ctx context.Context, id string, ids []string) error { return f(ctx, id, ids) }
 
+type productCollectionsF func(context.Context, string) ([]collections.Collection, error)
+
+func (f productCollectionsF) Execute(ctx context.Context, id string) ([]collections.Collection, error) {
+	return f(ctx, id)
+}
+
 func router(s *stub) *gin.Engine {
 	uc := handler.UseCases{
 		List: listF(func(context.Context, bool, int, int) ([]collections.Collection, int64, error) {
@@ -95,6 +102,10 @@ func router(s *stub) *gin.Engine {
 		}),
 		Delete:      deleteF(func(context.Context, string) error { return s.err }),
 		SetProducts: setF(func(_ context.Context, _ string, ids []string) error { s.gotIDs = ids; return s.err }),
+		ProductCollections: productCollectionsF(func(_ context.Context, id string) ([]collections.Collection, error) {
+			s.gotProd = id
+			return []collections.Collection{s.sample()}, s.err
+		}),
 	}
 	r := gin.New()
 	g := r.Group("/api/v1")

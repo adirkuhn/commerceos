@@ -1,4 +1,4 @@
-import { test, expect, api, keepModules } from './fixtures'
+import { test, expect, api, keepModules, makeProduct } from './fixtures'
 
 // The picking/packing queues' Regular / Frozen split against the real
 // backend: an order going by an own-delivery shipping method (mapped to the
@@ -23,13 +23,14 @@ test('an own-delivery order moves from the regular queue to the frozen one', asy
   const mapping = await api<Id>(request, token, '/shipping/method-mappings', {
     method: 'POST', body: { shipping_method: method, carrier: 'own', providers: ['internal'] },
   })
+  const product = await makeProduct(request, token, `E2E ice cream ${run}`)
   const number = `E2E-FRZ-${run}`
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',
     body: {
       number, status: 'processing', warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
       shipping_method: method, shipping_method_title: 'E2E frozen delivery',
-      line_items: [{ name: 'E2E ice cream', quantity: 1, price_minor_units: 500 }],
+      line_items: [{ sku_id: product.skuId, name: 'E2E ice cream', quantity: 1, price_minor_units: 500 }],
     },
   })
   try {
@@ -68,6 +69,7 @@ test('an own-delivery order moves from the regular queue to the frozen one', asy
   } finally {
     await api(request, token, `/sales-orders/${order.sales_order.id}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/shipping/method-mappings/${mapping.id}`, { method: 'DELETE' }).catch(() => undefined)
+    await product.remove()
     await restoreModules()
   }
 })

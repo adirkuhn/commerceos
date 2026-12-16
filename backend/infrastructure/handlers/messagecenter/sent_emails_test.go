@@ -83,6 +83,30 @@ func TestListSentEmailsHandler_passesFiltersAndReturnsThePage(t *testing.T) {
 	}, body.Data.Items[0])
 }
 
+func TestListSentEmailsHandler_anInvoiceEmail(t *testing.T) {
+	list := &stubListSent{out: &appmc.SentEmailPage{Total: 1, Page: 1, PerPage: 50, Items: []mcDomain.SentEmail{{
+		ID: "s1", Source: mcDomain.SentEmailSourceInvoice, Recipient: "billing@example.com, jan@example.com", Subject: "Factuur 2026-0001",
+		Status: mcDomain.SentEmailScheduled, InvoiceID: "inv-1", InvoiceNumber: "2026-0001", CreditNote: true, CreatedAt: sentAt,
+	}}}}
+
+	w := doRequest(newTestRouter(sentHandler(list, nil, nil)), http.MethodGet, "/api/v1/sent-emails?source=invoice&status=scheduled", "")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, mcDomain.SentEmailSourceInvoice, list.got.Source)
+	assert.Equal(t, mcDomain.SentEmailScheduled, list.got.Status)
+	var body struct {
+		Data genmc.SentEmailList `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data.Items, 1)
+	got := body.Data.Items[0]
+	assert.Equal(t, genmc.Invoice, got.Source)
+	assert.Equal(t, genmc.Scheduled, got.Status)
+	assert.Equal(t, "inv-1", got.InvoiceId)
+	assert.Equal(t, "2026-0001", got.InvoiceNumber)
+	assert.True(t, got.CreditNote)
+}
+
 func TestListSentEmailsHandler_badFilterIs422(t *testing.T) {
 	list := &stubListSent{err: fmt.Errorf("listSentEmails: %w", mcDomain.ErrSentEmailFilter)}
 	w := doRequest(newTestRouter(sentHandler(list, nil, nil)), http.MethodGet, "/api/v1/sent-emails", "")
@@ -100,6 +124,15 @@ func TestGetSentEmailHandler(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	assert.Equal(t, "<p>Hi</p>", body.Data.HtmlBody)
+
+	invoiceEmail := &stubGetSent{out: &mcDomain.SentEmail{ID: "s1", Source: mcDomain.SentEmailSourceInvoice, HTMLBody: "<p>Hallo</p>",
+		Status: mcDomain.SentEmailSent, InvoiceID: "inv-1", InvoiceNumber: "2026-0001", CreatedAt: sentAt}}
+	w = doRequest(newTestRouter(sentHandler(nil, invoiceEmail, nil)), http.MethodGet, "/api/v1/sent-emails/s1", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "inv-1", body.Data.InvoiceId)
+	assert.Equal(t, "2026-0001", body.Data.InvoiceNumber)
+	assert.False(t, body.Data.CreditNote)
 
 	missing := &stubGetSent{err: fmt.Errorf("getSentEmail: %w", mcDomain.ErrSentEmailNotFound)}
 	w = doRequest(newTestRouter(sentHandler(nil, missing, nil)), http.MethodGet, "/api/v1/sent-emails/x", "")

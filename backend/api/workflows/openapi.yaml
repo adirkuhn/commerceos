@@ -414,6 +414,21 @@ components:
         reminder_texts: { allOf: [{ $ref: '#/components/schemas/ReminderTexts' }], nullable: true }
         email_subjects: { allOf: [{ $ref: '#/components/schemas/EmailTexts' }], nullable: true }
         email_texts: { allOf: [{ $ref: '#/components/schemas/EmailTexts' }], nullable: true }
+        paid_payment_texts:
+          nullable: true
+          description: >-
+            The payment text printed under an invoice that has nothing left
+            to pay when it is issued (paid at the till, or by an order rule
+            that settles it). Same values as payment_texts.
+          allOf: [{ $ref: '#/components/schemas/PaymentTexts' }]
+        paid_email_subjects:
+          nullable: true
+          description: The email subject of an invoice emailed when nothing is left to pay.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        paid_email_texts:
+          nullable: true
+          description: The email message of an invoice emailed when nothing is left to pay.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
         quotes:
           nullable: true
           description: "null: quotes are not answered online."
@@ -426,7 +441,8 @@ components:
       allOf:
         - $ref: '#/components/schemas/WorkflowInput'
         - type: object
-          required: [name, payment_term_days, payment_texts, number_format, reminders, reminder_subjects, reminder_texts, email_subjects, email_texts, quotes, quote_email_subjects, quote_email_texts]
+          required: [name, payment_term_days, payment_texts, number_format, reminders, reminder_subjects, reminder_texts, email_subjects, email_texts,
+            paid_payment_texts, paid_email_subjects, paid_email_texts, quotes, quote_email_subjects, quote_email_texts]
     SenderIdentityPick:
       type: object
       required: [sender_identity_id]
@@ -437,6 +453,7 @@ components:
       type: object
       required: [id, name, payment_term_days, number_format, payment_texts, standard_payment_texts, reminders, reminder_subjects, reminder_texts,
         standard_reminder_subjects, standard_reminder_texts, email_subjects, email_texts, standard_email_subjects, standard_email_texts,
+        paid_payment_texts, paid_email_subjects, paid_email_texts, standard_paid_payment_texts, standard_paid_email_subjects, standard_paid_email_texts,
         quotes, quote_email_subjects, quote_email_texts, standard_quote_email_subjects, standard_quote_email_texts,
         is_default, sender_identity_id, created_at, updated_at]
       properties:
@@ -465,6 +482,24 @@ components:
           allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
         standard_email_texts:
           description: What a language without an email message of its own sends.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        paid_payment_texts:
+          description: The payment text printed under an invoice with nothing left to pay when issued.
+          allOf: [{ $ref: '#/components/schemas/PaymentTexts' }]
+        paid_email_subjects:
+          description: The email subject of an invoice emailed with nothing left to pay.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        paid_email_texts:
+          description: The email message of an invoice emailed with nothing left to pay.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        standard_paid_payment_texts:
+          description: What a language without a paid payment text of its own prints.
+          allOf: [{ $ref: '#/components/schemas/PaymentTexts' }]
+        standard_paid_email_subjects:
+          description: What a language without a paid email subject of its own sends.
+          allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
+        standard_paid_email_texts:
+          description: What a language without a paid email message of its own sends.
           allOf: [{ $ref: '#/components/schemas/EmailTexts' }]
         quotes: { $ref: '#/components/schemas/QuoteSettings' }
         quote_email_subjects: { $ref: '#/components/schemas/QuoteEmailTexts' }

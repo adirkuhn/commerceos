@@ -7,6 +7,7 @@ import type { SalesOrder } from '../types'
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', address: {} })) }))
 vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../../customers/api', () => ({ getCustomer: vi.fn(async () => ({ id: 'c-1', display_name: 'Beispiel GmbH', email: 'info@example.com' })) }))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => []) }))
 
 import { OrderSheet } from '../OrderSheet'
 

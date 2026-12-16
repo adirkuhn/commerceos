@@ -118,6 +118,36 @@ var (
 	}
 )
 
+// The paid texts: what a workflow prints under, and emails with, an
+// invoice that has nothing left to pay, when it has none of its own.
+var (
+	standardPaidPaymentTexts = map[string]string{
+		"en":    "This invoice has already been paid. Thank you!",
+		"nl":    "Deze factuur is al betaald. Dank je wel!",
+		"pt-BR": "Esta fatura já foi paga. Obrigado!",
+	}
+	standardPaidEmailSubjects = map[string]string{
+		"en":    "Invoice {invoice_number} from {company} (paid)",
+		"nl":    "Factuur {invoice_number} van {company} (betaald)",
+		"pt-BR": "Fatura {invoice_number} de {company} (paga)",
+	}
+	standardPaidEmailBodies = map[string]string{
+		"en": "Hello,\n\nAttached is invoice {invoice_number} of {invoice_date} for {amount}. " +
+			"It has already been paid, so there is nothing left to do. Thank you!\n\nKind regards,\n{company}",
+		"nl": "Hallo,\n\nIn de bijlage vind je factuur {invoice_number} van {invoice_date} voor {amount}. " +
+			"Deze is al betaald, je hoeft dus niets meer te doen. Dank je wel!\n\nMet vriendelijke groet,\n{company}",
+		"pt-BR": "Olá,\n\nSegue em anexo a fatura {invoice_number} de {invoice_date} no valor de {amount}. " +
+			"Ela já foi paga, então não há mais nada a fazer. Obrigado!\n\nAtenciosamente,\n{company}",
+	}
+)
+
+// StandardPaidPaymentText, StandardPaidEmailSubject and
+// StandardPaidEmailBody are the paid texts of a workflow with none of its
+// own in lang; English for an unknown language.
+func StandardPaidPaymentText(lang string) string  { return inLanguage(standardPaidPaymentTexts, lang) }
+func StandardPaidEmailSubject(lang string) string { return inLanguage(standardPaidEmailSubjects, lang) }
+func StandardPaidEmailBody(lang string) string    { return inLanguage(standardPaidEmailBodies, lang) }
+
 // StandardEmailSubject is the subject an invoice is emailed with in lang
 // from a workflow with none of its own; English for an unknown language.
 func StandardEmailSubject(lang string) string { return inLanguage(standardEmailSubjects, lang) }
@@ -168,6 +198,12 @@ type Workflow struct {
 	// with, by language; a language left out sends the standard one.
 	EmailSubjects map[string]string
 	EmailBodies   map[string]string
+	// PaidPaymentTexts, PaidEmailSubjects and PaidEmailBodies are the same
+	// texts for an invoice with nothing left to pay (PaymentTextFor,
+	// EmailFor); a language left out uses the standard paid text.
+	PaidPaymentTexts  map[string]string
+	PaidEmailSubjects map[string]string
+	PaidEmailBodies   map[string]string
 	// Quotes is how its quotes are answered online, and
 	// QuoteEmailSubjects and QuoteEmailBodies the email they are sent
 	// with for that, by language.
@@ -198,6 +234,10 @@ type Input struct {
 	ReminderBodies   map[string]string
 	EmailSubjects    map[string]string
 	EmailBodies      map[string]string
+	// The texts for paid invoices.
+	PaidPaymentTexts  map[string]string
+	PaidEmailSubjects map[string]string
+	PaidEmailBodies   map[string]string
 	// Quotes nil is StandardQuoteSettings.
 	Quotes             *QuoteSettings
 	QuoteEmailSubjects map[string]string
@@ -210,6 +250,7 @@ func Standard(tenantID string) Workflow {
 	return Workflow{TenantID: tenantID, Name: "Standard", PaymentTermDays: StandardPaymentTermDays, NumberFormat: StandardNumberFormat, IsDefault: true,
 		PaymentTexts: map[string]string{}, Reminders: StandardReminders, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{},
 		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{},
+		PaidPaymentTexts: map[string]string{}, PaidEmailSubjects: map[string]string{}, PaidEmailBodies: map[string]string{},
 		Quotes: StandardQuoteSettings, QuoteEmailSubjects: map[string]string{}, QuoteEmailBodies: map[string]string{}}
 }
 
@@ -267,6 +308,18 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	paidTexts, err := cleanTexts(in.PaidPaymentTexts, maxText, ErrTextTooLong, Unknown)
+	if err != nil {
+		return err
+	}
+	paidSubjects, err := cleanSubjects(in.PaidEmailSubjects, Unknown)
+	if err != nil {
+		return err
+	}
+	paidBodies, err := cleanTexts(in.PaidEmailBodies, maxText, ErrTextTooLong, Unknown)
+	if err != nil {
+		return err
+	}
 	quoteSettings := StandardQuoteSettings
 	if in.Quotes != nil {
 		quoteSettings = *in.Quotes
@@ -286,6 +339,7 @@ func (w *Workflow) Revise(in Input, now time.Time) error {
 	w.Name, w.PaymentTermDays, w.NumberFormat, w.PaymentTexts, w.UpdatedAt = name, in.PaymentTermDays, format, texts, now
 	w.Reminders, w.ReminderSubjects, w.ReminderBodies = reminders, subjects, bodies
 	w.EmailSubjects, w.EmailBodies = emailSubjects, emailBodies
+	w.PaidPaymentTexts, w.PaidEmailSubjects, w.PaidEmailBodies = paidTexts, paidSubjects, paidBodies
 	return nil
 }
 
@@ -395,6 +449,32 @@ func (w Workflow) EmailBody(lang string) string {
 		return t
 	}
 	return StandardEmailBody(lang)
+}
+
+// PaymentTextFor is the payment text printed under an invoice in lang:
+// the paid one when nothing is left to pay, else the one asking to pay.
+func (w Workflow) PaymentTextFor(lang string, paid bool) string {
+	if !paid {
+		return w.PaymentText(lang)
+	}
+	return ownElse(w.PaidPaymentTexts, lang, StandardPaidPaymentText)
+}
+
+// EmailFor is the subject and message an invoice is emailed with in
+// lang: the paid ones when nothing is left to pay. Every way an invoice
+// is emailed picks its texts here.
+func (w Workflow) EmailFor(lang string, paid bool) (subject, body string) {
+	if !paid {
+		return w.EmailSubject(lang), w.EmailBody(lang)
+	}
+	return ownElse(w.PaidEmailSubjects, lang, StandardPaidEmailSubject), ownElse(w.PaidEmailBodies, lang, StandardPaidEmailBody)
+}
+
+func ownElse(own map[string]string, lang string, standard func(string) string) string {
+	if t := own[lang]; t != "" {
+		return t
+	}
+	return standard(lang)
 }
 
 func isLanguage(lang string) bool {

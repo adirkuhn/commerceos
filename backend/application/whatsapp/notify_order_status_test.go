@@ -99,3 +99,23 @@ func TestNotifyOrderStatusUseCase_noWhatsAppChannelConfigured_sendsNothing(t *te
 	require.NoError(t, err)
 	assert.Empty(t, client.sentTo)
 }
+
+// TestNotifyOrderStatusUseCase_deletedOrder_isNothingToNotify proves a status
+// event for an order deleted before the consumer ran finishes cleanly
+// instead of being retried five times and then dead-lettered.
+func TestNotifyOrderStatusUseCase_deletedOrder_isNothingToNotify(t *testing.T) {
+	client := &fakeEvolutionAPIClient{}
+	uc := appwhatsapp.NewNotifyOrderStatusUseCase(
+		newMockGormDB(t, 1),
+		&fakeSalesOrderRepo{},
+		&fakeCustomerRepo{},
+		&fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
+		&fakeEvolutionAPIClientFactory{client: client},
+		testEncryptionSecret,
+	)
+
+	err := uc.Execute(context.Background(), "deleted-order")
+
+	require.NoError(t, err)
+	assert.Empty(t, client.sentTo)
+}

@@ -19,7 +19,7 @@ func emailRequest() invoices.SendRequest {
 		Subject: " Invoice {invoice_number} ", Body: "Hello", AttachUBL: true}
 }
 
-func TestNewSend_EmailNowIsClaimedAndKeepsNoEmail(t *testing.T) {
+func TestNewSend_EmailNowIsClaimedAndKeepsItsEmail(t *testing.T) {
 	s, err := invoices.NewSend("inv-1", emailRequest(), "user-1", sendNow)
 
 	require.NoError(t, err)
@@ -29,13 +29,24 @@ func TestNewSend_EmailNowIsClaimedAndKeepsNoEmail(t *testing.T) {
 	require.NotNil(t, s.ClaimedAt)
 	assert.Equal(t, sendstate.Sending, s.State(sendNow))
 	assert.False(t, s.Waiting())
-	assert.Empty(t, s.Recipients, "an email sent at once is not kept")
-	assert.Empty(t, s.Subject)
-	assert.Empty(t, s.Body)
+	assert.Equal(t, []string{"billing@example.com", "jan@example.com"}, s.Recipients, "the email is its own record")
+	assert.Equal(t, "Invoice {invoice_number}", s.Subject)
+	assert.Equal(t, "Hello", s.Body)
 
 	s.MarkSent(sendNow.Add(time.Second))
 	assert.Equal(t, sendstate.Sent, s.State(sendNow))
 	assert.Equal(t, sendNow.Add(time.Second), *s.SentAt)
+	assert.Equal(t, []string{"billing@example.com", "jan@example.com"}, s.Recipients, "kept once sent")
+}
+
+func TestSend_AsSentKeepsTheFilledInText(t *testing.T) {
+	s, err := invoices.NewSend("inv-1", emailRequest(), "user-1", sendNow)
+	require.NoError(t, err)
+
+	s.AsSent("Invoice 2026-0001", "Hello Example Supplies B.V.")
+
+	assert.Equal(t, "Invoice 2026-0001", s.Subject)
+	assert.Equal(t, "Hello Example Supplies B.V.", s.Body)
 }
 
 func TestNewSend_EmailNowCanFail(t *testing.T) {
@@ -86,7 +97,7 @@ func TestSend_ClaimPlanned(t *testing.T) {
 	assert.ErrorIs(t, s.Cancel(at), invoices.ErrSendNotWaiting, "a claimed email cannot be cancelled")
 
 	s.MarkFailed(at)
-	assert.Empty(t, s.Recipients, "a failed email is not kept")
+	assert.Equal(t, []string{"billing@example.com", "jan@example.com"}, s.Recipients, "a failed email is kept")
 }
 
 func TestNewSend_LaterKeepsTheEmailUntilSent(t *testing.T) {
@@ -108,8 +119,8 @@ func TestNewSend_LaterKeepsTheEmailUntilSent(t *testing.T) {
 	s.MarkSent(at)
 	assert.False(t, s.Waiting())
 	assert.Equal(t, at, *s.SentAt)
-	assert.Empty(t, s.Recipients, "once sent the email is not kept")
-	assert.Empty(t, s.Body)
+	assert.Equal(t, []string{"billing@example.com", "jan@example.com"}, s.Recipients, "kept once sent")
+	assert.Equal(t, "Hello", s.Body)
 }
 
 func TestNewSend_ManualIsRecordedAsSent(t *testing.T) {

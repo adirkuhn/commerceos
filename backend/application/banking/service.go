@@ -211,6 +211,13 @@ func (s *Service) DeleteAccount(ctx context.Context, id string) error {
 		if cur.Transactions > 0 {
 			return banking.ErrHasTransactions
 		}
+		booked, err := s.repo.HasBookings(ctx, id)
+		if err != nil {
+			return err
+		}
+		if booked {
+			return banking.ErrHasBookings
+		}
 		if err := s.repo.DeleteAccount(ctx, id); err != nil {
 			return err
 		}

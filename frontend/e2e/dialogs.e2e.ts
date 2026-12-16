@@ -8,7 +8,8 @@ test.describe('dialogs', () => {
     const name = `E2E supplier ${Date.now()}`
     const supplier = await api<Supplier>(request, token, '/suppliers', { method: 'POST', body: { name, status: 'active' } })
     try {
-      await page.goto('/suppliers')
+      // Searched: a shop with many suppliers lists it on a later page.
+      await page.goto(`/suppliers?q=${encodeURIComponent(name)}`)
       const row = page.getByRole('row', { name: new RegExp(name) })
       await expect(row).toBeVisible()
 

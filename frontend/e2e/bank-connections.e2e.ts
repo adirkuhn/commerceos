@@ -64,7 +64,7 @@ test.describe('bank connections', () => {
       await page.getByRole('checkbox', { name: 'Fetch transactions from banks' }).check()
       await page.getByLabel('Application ID').fill(APP_ID)
       await page.getByLabel('Clear away unfinished or ended bank logins after (days)').fill('14')
-      await page.getByRole('button', { name: 'Save' }).click()
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(page.getByRole('status')).toHaveText('Saved.')
       expect((await api<Settings>(request, token, '/bank-connection-settings', { method: 'GET' })).cleanup_after_days).toBe(14)
 
@@ -92,7 +92,7 @@ test.describe('bank connections', () => {
       await expect(page.getByText('No private key uploaded yet.')).toBeVisible()
       await page.getByRole('checkbox', { name: 'Fetch transactions from banks' }).uncheck()
       await page.getByLabel('Application ID').fill('')
-      await page.getByRole('button', { name: 'Save' }).click()
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(page.getByRole('status')).toHaveText('Saved.')
       await refuseKey()
     } finally {
@@ -160,11 +160,11 @@ test.describe('bank connections', () => {
     await eb.getByRole('checkbox', { name: /Current account/ }).check()
     await eb.getByRole('button', { name: 'Fetch the ticked accounts' }).click()
     await expect(page.getByText('1 account will be fetched.')).toBeVisible()
-    expect(chosen).toEqual({ external_ids: ['ext-1'] })
+    expect(chosen).toEqual({ external_ids: ['ext-1'], start_after_existing: false })
     await expect(eb.getByText('Connected')).toBeVisible()
 
     await page.getByRole('button', { name: 'Paste an API key' }).click()
-    await page.getByLabel('Read-only API key').fill('read-only-e2e')
+    await page.getByLabel('API key', { exact: true }).fill('read-only-e2e')
     await page.getByRole('button', { name: 'Connect', exact: true }).click()
     await expect(page.getByText('Connected.')).toBeVisible()
     await expect(page.getByTestId('bank-connection').filter({ hasText: 'Revolut Business' })).toBeVisible()

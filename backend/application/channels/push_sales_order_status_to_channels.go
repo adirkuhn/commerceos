@@ -2,6 +2,7 @@ package channels
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
@@ -30,15 +31,15 @@ import (
 // lands there. AwaitingPayment, CommerceOS's own status, goes out as
 // Woo's on-hold too: its stock is taken and the payment is still to come.
 var wooStatusBySalesOrderStatus = map[omsDomain.SalesOrderStatus]string{
-	omsDomain.SalesOrderStatusPending:    "pending",
-	omsDomain.SalesOrderStatusProcessing: "processing",
-	omsDomain.SalesOrderStatusOnHold:     "on-hold",
+	omsDomain.SalesOrderStatusPending:         "pending",
+	omsDomain.SalesOrderStatusProcessing:      "processing",
+	omsDomain.SalesOrderStatusOnHold:          "on-hold",
 	omsDomain.SalesOrderStatusAwaitingPayment: "on-hold",
-	omsDomain.SalesOrderStatusShipped:    "on-hold",
-	omsDomain.SalesOrderStatusCompleted:  "completed",
-	omsDomain.SalesOrderStatusCancelled:  "cancelled",
-	omsDomain.SalesOrderStatusRefunded:   "refunded",
-	omsDomain.SalesOrderStatusFailed:     "failed",
+	omsDomain.SalesOrderStatusShipped:         "on-hold",
+	omsDomain.SalesOrderStatusCompleted:       "completed",
+	omsDomain.SalesOrderStatusCancelled:       "cancelled",
+	omsDomain.SalesOrderStatusRefunded:        "refunded",
+	omsDomain.SalesOrderStatusFailed:          "failed",
 }
 
 // PushSalesOrderStatusToChannelsUseCase is the consumer-facing half of
@@ -100,6 +101,12 @@ func (uc *PushSalesOrderStatusToChannelsUseCase) Execute(ctx context.Context, sa
 		origin = *from
 		return nil
 	})
+	// An order deleted before this event was handled has no status left to
+	// push; an error here would be retried five times and dead-lettered.
+	if errors.Is(err, omsDomain.ErrSalesOrderNotFound) {
+		log.Printf("pushSalesOrderStatusToChannels: order %s no longer exists -- nothing to push", salesOrderID)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("pushSalesOrderStatusToChannels: %w", err)
 	}

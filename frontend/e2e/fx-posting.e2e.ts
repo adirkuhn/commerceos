@@ -43,7 +43,9 @@ test.describe('documents in another currency', () => {
     }
     await page.goto('/settings/chart')
     await page.getByRole('button', { name: 'Set up chart of accounts' }).click()
-    await expect(page.getByRole('button', { name: 'Set up chart of accounts' })).toHaveCount(0)
+    // A new chart is held: nothing is posted until bookkeeping is started.
+    await page.getByRole('button', { name: 'Start bookkeeping' }).click()
+    await expect(page.getByTestId('chart-held')).toHaveCount(0)
     const accounts = await call<Account[]>('/ledger-accounts')
     const role = (r: string) => accounts.find(a => a.role === r)!.id
     expect(accounts.some(a => a.role === 'exchange_result'), 'a new chart has an exchange result account').toBe(true)

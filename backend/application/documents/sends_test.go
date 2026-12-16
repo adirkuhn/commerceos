@@ -93,7 +93,7 @@ func (einvoicer) Write(inv invoices.Invoice, _ settings.CompanyProfile, _ []vat.
 }
 
 func TestInvoiceEmail_theWorkflowsEmailAndTheBillingAddress(t *testing.T) {
-	f := setup(t)
+	f := setup(t, owing)
 
 	got, err := f.svc.InvoiceEmail(context.Background(), "inv-1")
 
@@ -106,6 +106,72 @@ func TestInvoiceEmail_theWorkflowsEmailAndTheBillingAddress(t *testing.T) {
 
 	_, err = f.svc.InvoiceEmail(context.Background(), "inv-dft")
 	assert.ErrorIs(t, err, invoices.ErrNotIssued)
+}
+
+// owing gives inv-1 a line, so it has money left to pay.
+func owing(d *appdocuments.Deps) {
+	inv := *d.Invoices.(stubInvoices)["inv-1"]
+	inv.Lines = []invoices.Line{{Description: "Koffie", QuantityMilli: 1000, UnitPriceMinor: 1000, VATRateBasisPoints: 2100}}
+	d.Invoices.(stubInvoices)["inv-1"] = &inv
+}
+
+// paidAndOpen are inv-paid, paid in full, and inv-open, with money still
+// to pay, following the trade workflow.
+func paidAndOpen(d *appdocuments.Deps) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	line := []invoices.Line{{Description: "Koffie", QuantityMilli: 1000, UnitPriceMinor: 1000, VATRateBasisPoints: 2100}}
+	for id, paid := range map[string]int64{"inv-paid": 1210, "inv-open": 500} {
+		d.Invoices.(stubInvoices)[id] = &invoices.Invoice{ID: id, Number: "2026-0002", Status: invoices.Issued, Language: "nl", IssueDate: &day,
+			DueDate: &day, Currency: "EUR", WorkflowID: &trade.ID, Lines: line, BillTo: invoices.BillTo{Name: "Jan Voorbeeld", Email: "billing@example.com"},
+			Payments: []invoices.Payment{{AmountMinor: paid}}}
+	}
+	d.Workflows = stubWorkflows{trade}
+}
+
+func TestInvoiceEmail_paidTextsWhenNothingIsLeftToPay(t *testing.T) {
+	f := setup(t, paidAndOpen)
+
+	paid, err := f.svc.InvoiceEmail(context.Background(), "inv-paid")
+	require.NoError(t, err)
+	open, err := f.svc.InvoiceEmail(context.Background(), "inv-open")
+	require.NoError(t, err)
+
+	assert.Equal(t, workflows.StandardPaidEmailSubject("nl"), paid.Subject)
+	assert.Equal(t, workflows.StandardPaidEmailBody("nl"), paid.Body)
+	subject, body := trade.EmailFor("nl", false)
+	assert.Equal(t, subject, open.Subject)
+	assert.Equal(t, body, open.Body)
+}
+
+func TestSendInvoiceByItself_aPaidInvoiceGoesWithThePaidTexts(t *testing.T) {
+	f := setup(t, paidAndOpen)
+
+	require.NoError(t, f.svc.SendInvoiceByItself(context.Background(), "inv-paid"))
+
+	require.Len(t, f.mail.sent, 1)
+	assert.Contains(t, f.mail.sent[0].Subject, "Factuur 2026-0002")
+	assert.Contains(t, f.mail.sent[0].Subject, "(betaald)")
+}
+
+func TestSendPlanned_unchangedTextFollowsWhetherItIsPaidWhenItGoes(t *testing.T) {
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	f := setup(t, paidAndOpen, func(d *appdocuments.Deps) { d.Now = func() time.Time { return now } })
+	at := now.Add(time.Hour)
+	subject, body := trade.EmailFor("nl", false)
+	asOffered, err := f.svc.SendIssued(context.Background(), "inv-paid", invoices.SendRequest{Method: invoices.SendEmail,
+		Recipients: []string{"a@example.com"}, Subject: subject, Body: body, ScheduledFor: &at})
+	require.NoError(t, err)
+	edited, err := f.svc.SendIssued(context.Background(), "inv-paid", invoices.SendRequest{Method: invoices.SendEmail,
+		Recipients: []string{"a@example.com"}, Subject: "Mijn eigen onderwerp", Body: body, ScheduledFor: &at})
+	require.NoError(t, err)
+	now = at
+
+	require.NoError(t, f.svc.SendPlanned(context.Background(), "inv-paid", asOffered.ID))
+	require.NoError(t, f.svc.SendPlanned(context.Background(), "inv-paid", edited.ID))
+
+	require.Len(t, f.mail.sent, 2)
+	assert.Contains(t, f.mail.sent[0].Subject, "(betaald)", "paid since it was planned: the paid text")
+	assert.Equal(t, "Mijn eigen onderwerp", f.mail.sent[1].Subject, "a text the shop wrote goes as written")
 }
 
 func TestSendIssued_emailsEachAddressFilledInWithPDFAndUBL(t *testing.T) {
@@ -126,8 +192,11 @@ func TestSendIssued_emailsEachAddressFilledInWithPDFAndUBL(t *testing.T) {
 	assert.Equal(t, "invoice-2026-0001.xml", m.Attachments[1].Filename)
 	assert.Equal(t, "application/xml", m.Attachments[1].ContentType)
 	require.NotNil(t, snd.SentAt)
-	require.Len(t, f.sends.created, 1)
-	assert.Empty(t, f.sends.created[0].Recipients, "who it went to is not kept")
+	require.Len(t, f.sends.finished, 1)
+	kept := f.sends.finished[0]
+	assert.Equal(t, []string{"a@example.com", "b@example.com"}, kept.Recipients, "who it went to is kept")
+	assert.Equal(t, "Factuur 2026-0001", kept.Subject, "as it went out")
+	assert.Equal(t, "Graag € 0,00.", kept.Body)
 }
 
 func TestSendIssued_keptBeforeTheEmailGoes(t *testing.T) {
@@ -182,6 +251,7 @@ func TestSendIssued_aFailedEmailIsKeptAsFailed(t *testing.T) {
 	require.Len(t, f.sends.finished, 1)
 	assert.NotNil(t, f.sends.finished[0].FailedAt)
 	assert.Nil(t, f.sends.finished[0].SentAt)
+	assert.Equal(t, []string{"a@example.com"}, f.sends.finished[0].Recipients, "a failed email is kept")
 }
 
 func TestSendPlanned_aClaimedEmailCannotBeCancelled(t *testing.T) {
@@ -223,7 +293,9 @@ func TestSendIssued_laterSendsNothingNow(t *testing.T) {
 	assert.Equal(t, "Factuur 2026-0001", f.mail.sent[0].Subject)
 	require.Len(t, f.sends.finished, 1)
 	assert.NotNil(t, f.sends.finished[0].SentAt)
-	assert.Empty(t, f.sends.finished[0].Recipients)
+	assert.Equal(t, []string{"a@example.com"}, f.sends.finished[0].Recipients)
+	assert.Equal(t, "Factuur 2026-0001", f.sends.finished[0].Subject, "kept as it went out")
+	assert.Equal(t, "Hallo", f.sends.finished[0].Body)
 
 	require.NoError(t, f.svc.SendPlanned(context.Background(), "inv-1", snd.ID))
 	assert.Len(t, f.mail.sent, 1, "sent once")
@@ -276,4 +348,34 @@ func TestInvoiceUBL_withItsPDF(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "invoice-2026-0001.xml", file.Name)
 	assert.Equal(t, []byte("<Invoice>%PDF-test"), file.Data)
+}
+
+// The issue's own story: issued unpaid, then paid, then moved to another
+// workflow -- the send form is filled in for what the invoice is now.
+func TestInvoiceEmail_followsTheInvoiceAsItIsNow(t *testing.T) {
+	other := workflows.Workflow{ID: "wf-other", Name: "Other", PaymentTermDays: 14, NumberFormat: workflows.StandardNumberFormat,
+		EmailSubjects: map[string]string{"nl": "Andere factuur {invoice_number}"}, EmailBodies: map[string]string{},
+		PaidEmailSubjects: map[string]string{"nl": "Andere factuur {invoice_number}, betaald"}, PaidEmailBodies: map[string]string{}}
+	var all stubInvoices
+	f := setup(t, paidAndOpen, func(d *appdocuments.Deps) { d.Workflows, all = stubWorkflows{trade, other}, d.Invoices.(stubInvoices) })
+	email := func() string {
+		t.Helper()
+		e, err := f.svc.InvoiceEmail(context.Background(), "inv-open")
+		require.NoError(t, err)
+		return e.Subject
+	}
+	inv := all["inv-open"]
+
+	unpaid, _ := trade.EmailFor("nl", false)
+	assert.Equal(t, unpaid, email(), "issued and still to pay")
+
+	inv.Payments = append(inv.Payments, invoices.Payment{AmountMinor: 710})
+	paid, _ := trade.EmailFor("nl", true)
+	assert.Equal(t, paid, email(), "paid in full since")
+
+	inv.WorkflowID = &other.ID
+	assert.Equal(t, "Andere factuur {invoice_number}, betaald", email(), "moved to another workflow: its paid text")
+
+	inv.Payments = inv.Payments[:1]
+	assert.Equal(t, "Andere factuur {invoice_number}", email(), "and its text asking to pay")
 }

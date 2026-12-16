@@ -31,7 +31,6 @@ const PAGE_MODULE: Partial<Record<NavItem, ModuleId>> = {
   bank: 'financial',
   bookkeeping: 'financial',
   assets: 'financial',
-  orders: 'sales',
   products: 'catalog',
   'price-list': 'catalog',
   collections: 'catalog',

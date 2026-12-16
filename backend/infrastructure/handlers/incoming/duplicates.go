@@ -9,6 +9,7 @@ import (
 
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -18,7 +19,7 @@ import (
 // twice; repo is the document store.
 func Dedupe(db *gorm.DB, repo *repositories.IncomingDocumentRepo) appincoming.Dedupe {
 	return appincoming.Dedupe{Store: repo, Refs: repositories.NewPartyRepo(db), Merger: repo, Bookings: repo,
-		Locks: repositories.NewPeriodsRepo(db)}
+		Locks: repositories.NewPeriodsRepo(db), NotDuplicates: repositories.NewNotDuplicateRepo()}
 }
 
 // mergeRefusals are a merge's refusals the shop can resolve (409).
@@ -83,4 +84,22 @@ func (h *Handler) MergeIncomingDocuments(c *gin.Context, id string) {
 		return
 	}
 	h.answer(c, http.StatusOK, d, err)
+}
+
+// MarkIncomingNotDuplicate keeps a suspected pair as two documents.
+func (h *Handler) MarkIncomingNotDuplicate(c *gin.Context, id string) {
+	var body genincoming.NotDuplicateInput
+	if err := c.ShouldBindJSON(&body); err != nil || body.OtherId == "" {
+		middleware.Fail(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "other_id is required")
+		return
+	}
+	if err := h.svc.MarkNotDuplicate(c.Request.Context(), id, body.OtherId); err != nil {
+		if errors.Is(err, dedupe.ErrNotDuplicateSame) {
+			middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+			return
+		}
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }

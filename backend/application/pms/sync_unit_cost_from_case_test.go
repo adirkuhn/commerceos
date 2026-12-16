@@ -272,3 +272,15 @@ func TestSyncUnitCostFromCase_SyncProductPropagatesListError(t *testing.T) {
 
 	require.Error(t, f.uc.SyncProduct(context.Background(), "p-box"))
 }
+
+// A cost event for a SKU deleted before the consumer ran has nothing to
+// sync: it finishes cleanly instead of being retried five times and then
+// dead-lettered.
+func TestSyncUnitCostFromCase_deletedSKU_isNothingToSync(t *testing.T) {
+	f := newCaseCostFixture(t)
+
+	require.NoError(t, f.uc.SyncFromCase(context.Background(), "deleted-sku"))
+
+	assert.Empty(t, f.skus.updates)
+	assert.Empty(t, f.skus.inventory)
+}

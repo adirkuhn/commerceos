@@ -69,6 +69,21 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /pms/products/{id}/collections:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listProductCollections
+      summary: The collections a product is in, visible or not, by name
+      description: >
+        Manual collections that hand-picked the product and smart
+        collections whose rules it matches (evaluated as the storefront
+        does: active products only). The path sits under the product, like
+        the other product reads; the collections module answers it.
+      responses:
+        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/ProductCollectionListResponse' } } } }
+        '404': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -190,3 +205,18 @@ components:
       additionalProperties: false
       properties:
         product_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid } }
+
+    ProductCollection:
+      type: object
+      description: A short line for a collection a product is in.
+      required: [id, name, type, published]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/CollectionType' }
+        published: { type: boolean, description: Shown on the storefront. }
+    ProductCollectionListResponse:
+      type: object
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/ProductCollection' } }
+        error: { nullable: true }

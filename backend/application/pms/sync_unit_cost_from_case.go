@@ -2,7 +2,9 @@ package pms
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -78,6 +80,13 @@ func (uc *SyncUnitCostFromCaseUseCase) SyncFromCase(ctx context.Context, skuID s
 		}
 		return uc.sync(ctx, *sku)
 	})
+	// A SKU (the case or its unit) deleted before this event was handled
+	// leaves no cost to sync; an error here would be retried five times and
+	// dead-lettered.
+	if errors.Is(err, pmsDomain.ErrSKUNotFound) {
+		log.Printf("syncUnitCostFromCase: SKU %s or its unit no longer exists -- nothing to sync", skuID)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("syncUnitCostFromCase: %w", err)
 	}

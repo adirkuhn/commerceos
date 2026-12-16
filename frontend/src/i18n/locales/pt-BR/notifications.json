@@ -117,6 +117,10 @@
         "failed": {
           "title": "Fatura do pedido {{number}} não concluída",
           "message": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
+        },
+        "held": {
+          "title": "Fatura do pedido {{number}} mantida como rascunho",
+          "message": "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA. Confira o IVA delas e emita a fatura."
         }
       }
     },

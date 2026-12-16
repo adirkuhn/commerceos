@@ -66,7 +66,9 @@
     "label": "Workflow",
     "followDefault": "Default ({{name}})",
     "editIn": "Edit in workflow {{name}}",
-    "help": "Sets the payment term and the payment text."
+    "help": "Sets the payment term and the payment text.",
+    "issuedHelp": "Changes the emails and reminders from now on. The number and the text on the invoice stay as issued.",
+    "issuedFailed": "The workflow could not be changed."
   },
   "reminders": {
     "title": "Payment reminders",
@@ -96,7 +98,9 @@
     "subject": "Subject",
     "text": "Message",
     "sample": "As an invoice of yours would get it",
-    "insert": "Insert in the invoice email"
+    "insert": "Insert in the invoice email",
+    "paidEmail": "Email for a paid invoice",
+    "paidHelp": "Used when an invoice with nothing left to pay is emailed, by you, on a schedule, by an order rule or a recurring invoice. You can still change it in the send form."
   },
   "quotes": {
     "title": "Quotes",
@@ -153,5 +157,12 @@
     "saved": "Saved.",
     "loadFailed": "The settings could not be loaded.",
     "saveFailed": "The settings could not be saved."
+  },
+  "paidPaymentTextIn": "Paid payment text in {{language}}",
+  "paidPaymentTextHelp": "Printed under an invoice that is already paid in full when it is issued, such as a till sale or an order settled by an order rule.",
+  "paidState": {
+    "label": "Invoices that are",
+    "unpaid": "Unpaid",
+    "paid": "Paid"
   }
 }

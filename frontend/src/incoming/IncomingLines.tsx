@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Armchair, Plus, Trash2 } from 'lucide-react'
 import type { LedgerAccount, VatCode } from '../bookkeeping/types'
@@ -33,6 +33,15 @@ export function lineDraftFrom(l: { id: string; description: string; quantity_mil
   }
 }
 
+// What a line can hand on to the lines under it.
+export type ApplyField = 'vat_code_id' | 'ledger_account_id'
+
+// The lines with field of the line at index given to every line below it.
+export function applyBelow(lines: LineDraft[], index: number, field: ApplyField): LineDraft[] {
+  const value = lines[index]?.[field] ?? null
+  return lines.map((l, i) => i > index ? { ...l, [field]: value } : l)
+}
+
 // The lines of a purchase invoice or receipt: what was bought, at what
 // price, with its purchase VAT rate and the cost category it is booked to.
 export function IncomingLines({ lines, origins = [], unsure = false, onChange, codes, accounts, currency, readOnly, onMakeAsset }: {
@@ -51,6 +60,22 @@ export function IncomingLines({ lines, origins = [], unsure = false, onChange, c
 }) {
   const { t } = useTranslation('incoming')
   const set = (i: number, patch: Partial<LineDraft>) => onChange(lines.map((l, j) => j === i ? { ...l, ...patch } : l))
+  // A VAT rate or category just picked on a line, by line key: offered
+  // to the lines below until handed on.
+  const [picked, setPicked] = useState<Record<string, ApplyField>>({})
+  const pick = (i: number, field: ApplyField, value: string | null) => {
+    setPicked(p => ({ ...p, [lines[i].key]: field }))
+    set(i, { [field]: value })
+  }
+  const apply = (i: number, field: ApplyField) => {
+    setPicked(p => { const n = { ...p }; delete n[lines[i].key]; return n })
+    onChange(applyBelow(lines, i, field))
+  }
+  const applyLink = (i: number, field: ApplyField) => !readOnly && i < lines.length - 1 && picked[lines[i].key] === field && (
+    <button type="button" onClick={() => apply(i, field)}
+      aria-label={t(field === 'vat_code_id' ? 'lines.applyVatBelow' : 'lines.applyCategoryBelow', { n: i + 1 })}
+      className="shrink-0 text-left text-2xs text-accent hover:underline">{t('lines.applyBelow')}</button>
+  )
   const categories: { id: string; label: string; hint?: string; archived?: boolean }[] = [
     { id: '', label: t('lines.noCategory') },
     ...accounts.map(a => ({ id: a.id, label: categoryLabel(a), hint: categoryHint(a), archived: a.archived })),
@@ -113,10 +138,11 @@ export function IncomingLines({ lines, origins = [], unsure = false, onChange, c
                   <div className="flex min-w-0 items-center gap-1">
                     {readOnly
                       ? <span className="truncate px-2 text-ink-3">{codes.find(c => c.id === l.vat_code_id)?.name ?? '—'}</span>
-                      : <LineVatPicker codes={codes} value={l.vat_code_id} onChange={id => set(i, { vat_code_id: id })} label={`${t('lines.vat')} ${i + 1}`}
+                      : <LineVatPicker codes={codes} value={l.vat_code_id} onChange={id => pick(i, 'vat_code_id', id)} label={`${t('lines.vat')} ${i + 1}`}
                           className="w-full rounded-md border border-line bg-raised px-2 py-1 text-xs" />}
                     {origin && <LineMemoryRemark from={origin.vat} documentId={origin.document_id} />}
                   </div>
+                  {applyLink(i, 'vat_code_id')}
                 </td>
                 <td className="py-1 text-right tabular-nums whitespace-nowrap overflow-hidden text-ellipsis text-ink-2">
                   {qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : '—'}
@@ -139,10 +165,11 @@ export function IncomingLines({ lines, origins = [], unsure = false, onChange, c
                       <span aria-hidden className="shrink-0">{t('lines.category')}</span>
                       {readOnly
                         ? <span className="truncate text-ink-3">{categories.find(c => c.id === (l.ledger_account_id ?? ''))?.label}</span>
-                        : <div className="min-w-0 max-w-[60%]"><SearchSelect value={l.ledger_account_id ?? ''} options={categoriesFor(l.ledger_account_id)} onChange={id => set(i, { ledger_account_id: id || null })}
+                        : <div className="min-w-0 max-w-[60%]"><SearchSelect value={l.ledger_account_id ?? ''} options={categoriesFor(l.ledger_account_id)} onChange={id => pick(i, 'ledger_account_id', id || null)}
                             label={`${t('lines.category')} ${i + 1}`} searchLabel={t('lines.findCategory')} noMatches={t('doc.noMatches')}
                             className="rounded px-1 py-0.5 text-2xs text-ink-3 hover:bg-hover" /></div>}
                       {origin && <LineMemoryRemark from={origin.category} documentId={origin.document_id} />}
+                      {applyLink(i, 'ledger_account_id')}
                       {hint && <span className="min-w-0 truncate text-ink-4" title={hint} data-testid="incoming-category-hint">· {hint}</span>}
                     </div>
                   </td>

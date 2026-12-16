@@ -9,8 +9,10 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/application/orderrules"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
@@ -29,6 +31,84 @@ import (
 // paid invoice whose total is the till's, its payment booked on the
 // Revolut account rather than waiting on suspense (issue #35).
 func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
+	sale := tillSaleUnderRule(t, "sales_low")
+	ctx, svc, orderID, ledger, now := sale.ctx, sale.svc, sale.orderID, sale.ledger, sale.now
+
+	require.NoError(t, sale.applier.Apply(ctx, orderID))
+	assert.Equal(t, omsDomain.ActivityTypeInvoiceByRule, sale.activity(t).ActivityType)
+
+	inv, err := svc.FindBySalesOrder(ctx, orderID)
+	require.NoError(t, err)
+	inv, err = svc.Get(ctx, inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Issued, inv.Status, "issued, not left a draft")
+	assert.NotEmpty(t, inv.Number)
+	assert.Equal(t, "Kassaverkoop", inv.BillTo.Name)
+	assert.True(t, inv.PricesIncludeTax)
+	totals := inv.Totals()
+	assert.Equal(t, int64(798), totals.Gross, "the till's total, not a cent off")
+	require.Len(t, totals.ByRate, 1)
+	assert.Equal(t, 900, totals.ByRate[0].RateBasisPoints)
+	assert.Equal(t, int64(66), totals.ByRate[0].VAT, "9% of 7.98 including VAT")
+
+	require.Len(t, inv.Payments, 1)
+	p := inv.Payments[0]
+	assert.Equal(t, int64(798), p.AmountMinor)
+	require.NotNil(t, p.LedgerAccountID)
+	assert.Equal(t, ledger, *p.LedgerAccountID, "booked on the Revolut account")
+	assert.False(t, p.Waiting(), "nothing waits on suspense")
+	assert.Equal(t, int64(0), inv.Settlement(now).Balance, "paid in full")
+}
+
+// A till sale with a priced line at 0% VAT: the rule that issues keeps
+// the invoice as a draft, records no payment and says why (issue #68).
+func TestOrderRule_Integration_ATillSaleWithA0PercentLineStaysADraft(t *testing.T) {
+	sale := tillSaleUnderRule(t, "sales_zero")
+	ctx, svc, orderID := sale.ctx, sale.svc, sale.orderID
+
+	require.NoError(t, sale.applier.Apply(ctx, orderID))
+	a := sale.activity(t)
+	assert.Equal(t, omsDomain.ActivityTypeInvoiceRuleHeld, a.ActivityType, a.Summary)
+
+	inv, err := svc.FindBySalesOrder(ctx, orderID)
+	require.NoError(t, err)
+	inv, err = svc.Get(ctx, inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Draft, inv.Status)
+	assert.Empty(t, inv.Number)
+	assert.Empty(t, inv.Payments)
+
+	// Applied again (the event delivered twice): still one invoice.
+	require.NoError(t, sale.applier.Apply(ctx, orderID))
+	again, err := svc.FindBySalesOrder(ctx, orderID)
+	require.NoError(t, err)
+	assert.Equal(t, inv.ID, again.ID)
+}
+
+type tillSale struct {
+	ctx             context.Context
+	db              *gorm.DB
+	svc             *appinvoices.Service
+	applier         *orderrules.Applier
+	orderID, ledger string
+	now             time.Time
+}
+
+// activity is the one activity the order has.
+func (s tillSale) activity(t *testing.T) struct{ ActivityType, Summary string } {
+	t.Helper()
+	var rows []struct{ ActivityType, Summary string }
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		return tx(ctx).Raw(`SELECT activity_type, summary || metadata::text AS summary FROM sales_order_activities WHERE sales_order_id = ?`, s.orderID).Scan(&rows).Error
+	}))
+	require.Len(t, rows, 1)
+	return rows[0]
+}
+
+// tillSaleUnderRule is a paid till sale of three lines including VAT, the
+// third (an open item of 1.00) coded openItemCode, under a rule that
+// issues and settles Revolut sales.
+func tillSaleUnderRule(t *testing.T, openItemCode string) tillSale {
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -68,14 +148,14 @@ func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
 		require.NoError(t, rules.SaveRuleSettings(ctx, settings))
 
 		order := omsDomain.SalesOrder{TenantID: tid, Number: "POS-1", WarehouseID: warehouseID, CurrencyCode: "EUR",
-			Status: omsDomain.SalesOrderStatusCompleted, PaymentMethod: "Revolut", TaxTotalMinorUnits: 59, TotalMinorUnits: 798,
+			Status: omsDomain.SalesOrderStatusCompleted, PaymentMethod: "Revolut", TaxTotalMinorUnits: 59 + taxIn(openItemCode), TotalMinorUnits: 798,
 			DatePaid: &now, OccurredAt: now, CreatedAt: now, UpdatedAt: now}
 		require.NoError(t, orders.Create(ctx, &order))
 		orderID = order.ID
 		for _, li := range []omsDomain.SalesOrderLineItem{
 			{Name: "Croissant", Quantity: 1, PriceMinorUnits: 449, TotalMinorUnits: 449, TotalTaxMinorUnits: 38, VATCodeID: codeRef(codeOf, "sales_low")},
 			{Name: "Coffee", Quantity: 1, PriceMinorUnits: 249, TotalMinorUnits: 249, TotalTaxMinorUnits: 21, VATCodeID: codeRef(codeOf, "sales_low")},
-			{Name: "Open item", Quantity: 1, PriceMinorUnits: 100, TotalMinorUnits: 100, VATCodeID: codeRef(codeOf, "sales_zero")},
+			{Name: "Open item", Quantity: 1, PriceMinorUnits: 100, TotalMinorUnits: 100, TotalTaxMinorUnits: taxIn(openItemCode), VATCodeID: codeRef(codeOf, openItemCode)},
 		} {
 			li.TenantID, li.SalesOrderID, li.TotalIncludesTax, li.CreatedAt = tid, order.ID, true, now
 			require.NoError(t, lines.Create(ctx, &li))
@@ -88,37 +168,15 @@ func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
 	applier := orderrules.NewApplier(orderrules.Deps{DB: db, Rules: rules, Settings: rules, Orders: orders,
 		Origins: appintegrations.NewSalesOrderOrigins(origins), Activities: repositories.NewSalesOrderActivityRepo(db),
 		Invoices: svc, Outbox: outbox})
+	return tillSale{ctx: ctx, db: db, svc: svc, applier: applier, orderID: orderID, ledger: ledger, now: now}
+}
 
-	require.NoError(t, applier.Apply(ctx, orderID))
-	var activity struct{ ActivityType, Summary string }
-	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
-		return tx(ctx).Raw(`SELECT activity_type, summary || metadata::text AS summary FROM sales_order_activities WHERE sales_order_id = ?`, orderID).Scan(&activity).Error
-	}))
-	assert.Equal(t, omsDomain.ActivityTypeInvoiceByRule, activity.ActivityType, activity.Summary)
-
-	inv, err := svc.FindBySalesOrder(ctx, orderID)
-	require.NoError(t, err)
-	inv, err = svc.Get(ctx, inv.ID)
-	require.NoError(t, err)
-	assert.Equal(t, invoices.Issued, inv.Status, "issued, not left a draft")
-	assert.NotEmpty(t, inv.Number)
-	assert.Equal(t, "Kassaverkoop", inv.BillTo.Name)
-	assert.True(t, inv.PricesIncludeTax)
-	totals := inv.Totals()
-	assert.Equal(t, int64(798), totals.Gross, "the till's total, not a cent off")
-	require.Len(t, totals.ByRate, 2)
-	assert.Equal(t, 900, totals.ByRate[0].RateBasisPoints)
-	assert.Equal(t, int64(58), totals.ByRate[0].VAT, "9% of 6.98 including VAT")
-	assert.Equal(t, int64(0), totals.ByRate[1].VAT)
-
-	require.Len(t, inv.Payments, 1)
-	p := inv.Payments[0]
-	assert.Equal(t, int64(798), p.AmountMinor)
-	require.NotNil(t, p.LedgerAccountID)
-	assert.Equal(t, ledger, *p.LedgerAccountID, "booked on the Revolut account")
-	assert.False(t, p.Waiting(), "nothing waits on suspense")
-	assert.Equal(t, int64(0), inv.Settlement(now).Balance, "paid in full")
-
+// taxIn is the VAT in the open item's 1.00 at its code.
+func taxIn(code string) int64 {
+	if code == "sales_low" {
+		return 8
+	}
+	return 0
 }
 
 func codeRef(codes map[string]string, key string) *string {

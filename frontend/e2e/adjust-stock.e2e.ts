@@ -1,21 +1,22 @@
-import { test, expect, api } from './fixtures'
+import { test, expect, makeProduct, firstWarehouse, type E2EProduct } from './fixtures'
+import type { APIRequestContext } from '@playwright/test'
 
-// The SKU stock page: pick a place, add one, take it back off. Net zero on
-// the shared test data. Screenshots of the page per look and appearance.
-interface ProductRow { id: string; name: string }
-interface ProductDetail { variants: { skus?: { id: string }[] }[] }
+// The SKU stock page: pick a place, add one, take it back off. Each test
+// makes its own product with a few units in stock. Screenshots of the page
+// per look and appearance.
+const made: E2EProduct[] = []
+test.afterEach(async () => { for (const p of made.splice(0)) await p.remove() })
 
-async function carneSecaSku(request: Parameters<typeof api>[0], token: string) {
-  const products = await api<ProductRow[]>(request, token, '/pms/products?search=Carne%20Seca&per_page=5', { method: 'GET' })
-  const product = products[0]
-  if (!product) throw new Error('fixture product "Carne Seca" missing')
-  const detail = await api<ProductDetail>(request, token, `/pms/products/${product.id}`, { method: 'GET' })
-  const sku = detail.variants.flatMap(v => v.skus ?? [])[0]
-  return { productId: product.id, skuId: sku.id }
+async function stockedSku(request: APIRequestContext, token: string) {
+  const warehouse = await firstWarehouse(request, token)
+  test.skip(!warehouse, 'tenant needs a warehouse')
+  const product = await makeProduct(request, token, `E2E Carne Seca ${Date.now().toString(36)}`, { warehouseId: warehouse!.id, quantity: 5 })
+  made.push(product)
+  return product
 }
 
 test('adds one unit and removes it again from the stock page', async ({ page, request, token }) => {
-  const { productId, skuId } = await carneSecaSku(request, token)
+  const { productId, skuId } = await stockedSku(request, token)
   await page.goto(`/inventory/products/${productId}/skus/${skuId}/stock`)
   await expect(page.getByRole('heading', { name: 'Adjust stock' })).toBeVisible()
 
@@ -42,7 +43,7 @@ for (const [look, appearance] of [['wallet', 'light'], ['wallet', 'dark'], ['gra
   test.describe(`stock page, ${look} ${appearance}`, () => {
     test.use({ look, appearance })
     test('screenshot', async ({ page, request, token }) => {
-      const { productId, skuId } = await carneSecaSku(request, token)
+      const { productId, skuId } = await stockedSku(request, token)
       await page.goto(`/inventory/products/${productId}/skus/${skuId}/stock`)
       await expect(page.getByRole('heading', { name: 'Adjust stock' })).toBeVisible()
       await page.getByLabel('Quantity').fill('2')
@@ -53,7 +54,7 @@ for (const [look, appearance] of [['wallet', 'light'], ['wallet', 'dark'], ['gra
 }
 
 test('the modal opens the full page', async ({ page, request, token }) => {
-  const { productId, skuId } = await carneSecaSku(request, token)
+  const { productId, skuId } = await stockedSku(request, token)
   await page.goto(`/inventory/products/${productId}/skus/${skuId}/adjust?open=${productId}`)
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()

@@ -1,4 +1,4 @@
-import { test, expect, api, keepModules, API_BASE_URL } from './fixtures'
+import { test, expect, api, keepModules, makeProduct, API_BASE_URL } from './fixtures'
 
 // Couriers on the packing Frozen tab and the delivery day against the real
 // backend (migration 909): a frozen order shows "No courier", "Assign
@@ -16,11 +16,12 @@ const run = Date.now().toString(36)
 test('a frozen order is given to a courier from the packing queue', async ({ page, request, token }) => {
   const [warehouse] = await api<Warehouse[]>(request, token, '/inventory/warehouses', { method: 'GET' })
   test.skip(!warehouse, 'tenant needs a warehouse')
-  const routing = await api<{ connected: boolean }>(request, token, '/deliveries/routing', { method: 'GET' })
 
   const restoreModules = await keepModules(request)
   await api(request, token, '/settings/modules/shipping', { method: 'PUT', body: { enabled: true } })
   await api(request, token, '/settings/modules/deliveries', { method: 'PUT', body: { enabled: true } })
+  // Read once the module is on: its routes answer MODULE_OFF while it is off.
+  const routing = await api<{ connected: boolean }>(request, token, '/deliveries/routing', { method: 'GET' })
 
   const method = `e2e_route_${run}`
   const mapping = await api<Id>(request, token, '/shipping/method-mappings', {
@@ -34,13 +35,14 @@ test('a frozen order is given to a courier from the packing queue', async ({ pag
       default_rate: { fixed_minor: 300, per_km_minor: 0 }, method_rates: [], active: true,
     },
   })
+  const product = await makeProduct(request, token, `E2E ice cream ${run}`)
   const number = `E2E-RTE-${run}`
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',
     body: {
       number, status: 'processing', warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
       shipping_method: method, shipping_method_title: 'E2E route delivery',
-      line_items: [{ name: 'E2E ice cream', quantity: 1, price_minor_units: 500 }],
+      line_items: [{ sku_id: product.skuId, name: 'E2E ice cream', quantity: 1, price_minor_units: 500 }],
     },
   })
   const orderId = order.sales_order.id
@@ -65,7 +67,19 @@ test('a frozen order is given to a courier from the packing queue', async ({ pag
     await expect(row).toContainText(`Courier: ${courierName}`)
 
     // The delivery day filters on the courier in the URL and offers the route planner.
-    await page.goto('/deliveries?date=2026-12-12')
+    // Only a booking from the shop puts an order on a day (no API sets one), so
+    // the day answers with this order as its one stop.
+    const day = '2026-12-12'
+    const headers = { 'content-type': 'application/json', 'access-control-allow-origin': '*' }
+    const stop = {
+      sales_order_id: orderId, number, status: 'processing', slot_start: '', slot_end: '', presence_confirmed_at: null,
+      recipient: { name: 'E2E Route', company: '', address_1: 'Teststraat 1', address_2: '', postcode: '1012 LG', city: 'Amsterdam', country: 'NL', phone: '', email: '' },
+      customer_note: '', has_cold_chain: true,
+      lines: [{ name: 'E2E ice cream', sku_id: product.skuId, sku_code: '', quantity: 1, cold_chain: true }],
+    }
+    await page.route(url => url.origin === new URL(API_BASE_URL).origin && url.pathname.endsWith(`/deliveries/days/${day}`), route =>
+      route.fulfill({ status: 200, headers, body: JSON.stringify({ data: { date: day, stops: [stop] }, error: null }) }))
+    await page.goto(`/deliveries?date=${day}`)
     await page.getByLabel('Courier').selectOption({ label: courierName })
     await expect(page).toHaveURL(new RegExp(`courier=${courier.id}`))
     await page.reload()
@@ -94,6 +108,7 @@ test('a frozen order is given to a courier from the packing queue', async ({ pag
     await api(request, token, `/sales-orders/${orderId}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/deliveries/couriers/${courier.id}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/shipping/method-mappings/${mapping.id}`, { method: 'DELETE' }).catch(() => undefined)
+    await product.remove()
     await restoreModules()
   }
 })

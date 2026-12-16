@@ -211,6 +211,15 @@ func bind(c *gin.Context) (workflows.Input, bool) {
 	if s := req.EmailTexts; s != nil {
 		in.EmailBodies = fromTexts(s.En, s.Nl, s.PtBR)
 	}
+	if s := req.PaidPaymentTexts; s != nil {
+		in.PaidPaymentTexts = fromTexts(s.En, s.Nl, s.PtBR)
+	}
+	if s := req.PaidEmailSubjects; s != nil {
+		in.PaidEmailSubjects = fromTexts(s.En, s.Nl, s.PtBR)
+	}
+	if s := req.PaidEmailTexts; s != nil {
+		in.PaidEmailBodies = fromTexts(s.En, s.Nl, s.PtBR)
+	}
 	if q := req.Quotes; q != nil {
 		in.Quotes = &workflows.QuoteSettings{Signing: q.Signing, LinkDays: q.LinkDays, ShopSignsFirst: q.ShopSignsFirst,
 			AutoOrder: q.AutoOrder, OrderWarehouseID: q.OrderWarehouseId}
@@ -297,6 +306,10 @@ func toGen(w workflows.Workflow) genworkflows.Workflow {
 		EmailSubjects:            toEmailTexts(w.EmailSubjects), EmailTexts: toEmailTexts(w.EmailBodies),
 		StandardEmailSubjects: toEmailTexts(standardTexts(workflows.StandardEmailSubject)),
 		StandardEmailTexts:    toEmailTexts(standardTexts(workflows.StandardEmailBody)),
+		PaidPaymentTexts:      toTexts(w.PaidPaymentTexts), PaidEmailSubjects: toEmailTexts(w.PaidEmailSubjects), PaidEmailTexts: toEmailTexts(w.PaidEmailBodies),
+		StandardPaidPaymentTexts:  toTexts(standardTexts(workflows.StandardPaidPaymentText)),
+		StandardPaidEmailSubjects: toEmailTexts(standardTexts(workflows.StandardPaidEmailSubject)),
+		StandardPaidEmailTexts:    toEmailTexts(standardTexts(workflows.StandardPaidEmailBody)),
 		Quotes: genworkflows.QuoteSettings{Signing: q.Signing, LinkDays: q.LinkDays, ShopSignsFirst: q.ShopSignsFirst,
 			AutoOrder: q.AutoOrder, OrderWarehouseId: q.OrderWarehouseID},
 		QuoteEmailSubjects: toQuoteEmailTexts(w.QuoteEmailSubjects), QuoteEmailTexts: toQuoteEmailTexts(w.QuoteEmailBodies),

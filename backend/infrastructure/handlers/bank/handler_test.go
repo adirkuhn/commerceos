@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -34,6 +35,7 @@ type fakeSvc struct {
 	importedTo string
 	mapping    *bankfile.CSVMapping
 	err        error
+	deleteErr  error
 	feedsOn    bool
 	appID      string
 	keyPEM     string
@@ -42,7 +44,7 @@ type fakeSvc struct {
 
 func newFake() *fakeSvc {
 	return &fakeSvc{
-		cleanup: 30,
+		cleanup:  30,
 		accounts: map[string]banking.Summary{"acc-1": {Account: banking.Account{ID: "acc-1", Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true}, BalanceMinor: 1250, StatementBalanceMinor: ptrInt64(1700), Transactions: 2}},
 		txs: map[string]banking.Transaction{
 			"tx-1": {ID: "tx-1", AccountID: "acc-1", BookingDate: day, AmountMinor: -450, Description: "coffee", Source: banking.SourceManual},
@@ -74,6 +76,9 @@ func (f *fakeSvc) UpdateAccount(_ context.Context, id string, _ banking.AccountI
 	return nil, banking.ErrCurrencyLocked
 }
 func (f *fakeSvc) DeleteAccount(_ context.Context, id string) error {
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
 	return banking.ErrHasTransactions
 }
 func (f *fakeSvc) ListTransactions(_ context.Context, fl banking.Filter) ([]banking.Transaction, int, error) {
@@ -183,6 +188,16 @@ func TestAccounts(t *testing.T) {
 	assert.Equal(t, http.StatusConflict, do(t, r, http.MethodPut, "/api/v1/bank-accounts/acc-1", `{"name":"x","kind":"bank","currency":"USD","active":true}`).Code)
 	assert.Equal(t, http.StatusConflict, do(t, r, http.MethodDelete, "/api/v1/bank-accounts/acc-1", "").Code)
 	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodGet, "/api/v1/bank-accounts/nope", "").Code)
+}
+
+func TestDeleteBankAccount_WithBookingsIsConflict(t *testing.T) {
+	f := newFake()
+	f.deleteErr = fmt.Errorf("deleteBankAccount: %w", banking.ErrHasBookings)
+
+	w := do(t, router(f), http.MethodDelete, "/api/v1/bank-accounts/acc-1", "")
+
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, w.Body.String(), "BANK_ACCOUNT_HAS_BOOKINGS")
 }
 
 func TestTransactions(t *testing.T) {

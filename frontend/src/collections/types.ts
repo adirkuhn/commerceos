@@ -48,3 +48,12 @@ export interface Collection extends Required<Omit<CollectionInput, 'match' | 'ru
   created_at: string
   updated_at: string
 }
+
+/** A short line for a collection a product is in. */
+export interface ProductCollection {
+  id: string
+  name: string
+  type: CollectionType
+  /** Shown on the storefront. */
+  published: boolean
+}

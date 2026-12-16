@@ -1,4 +1,4 @@
-import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
+import { test, expect, api, mintToken, API_BASE_URL, removeBankAccount } from './fixtures'
 
 // Financial > Bank, matching: two invoices made elsewhere are recorded
 // (external invoices, so the shop's own number series is not touched), a
@@ -53,7 +53,7 @@ test.describe('bank matching', () => {
       for (const i of await api<Import[]>(request, token, `/bank-accounts/${a.id}/imports`, { method: 'GET' })) {
         if (i.added > 0) await api(request, token, `/bank-imports/${i.id}`, { method: 'DELETE' })
       }
-      await api(request, token, `/bank-accounts/${a.id}`, { method: 'DELETE' })
+      await removeBankAccount(request, token, a.id)
     }
     const externals = await api<Invoice[]>(request, token, `/invoices?external=true&q=${encodeURIComponent('(e2e bank)')}`, { method: 'GET' })
     for (const inv of externals.filter(i => i.bill_to.name === CUSTOMER)) {

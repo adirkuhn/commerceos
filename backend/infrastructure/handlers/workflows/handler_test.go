@@ -102,6 +102,7 @@ func trade() *workflows.Workflow {
 		Reminders:        workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 5, RepeatDays: 10, Max: 2}},
 		ReminderSubjects: map[string]string{"nl": "Herinnering {invoice_number}"}, ReminderBodies: map[string]string{"en": "Still {unpaid}."},
 		EmailSubjects: map[string]string{"en": "Invoice {invoice_number}"}, EmailBodies: map[string]string{},
+		PaidPaymentTexts: map[string]string{"nl": "Al betaald."}, PaidEmailSubjects: map[string]string{}, PaidEmailBodies: map[string]string{"en": "Paid, thanks."},
 		Quotes: workflows.StandardQuoteSettings, QuoteEmailSubjects: map[string]string{"nl": "Offerte {quote_number}"}, QuoteEmailBodies: map[string]string{},
 		CreatedAt: stamp, UpdatedAt: stamp}
 }
@@ -121,11 +122,14 @@ func TestCreateWorkflow(t *testing.T) {
 		"reminder_subjects":{"nl":"Herinnering {invoice_number}"},"reminder_texts":{"en":"Still {unpaid}."},
 		"standard_reminder_subjects":%s,"standard_reminder_texts":%s,
 		"email_subjects":{"en":"Invoice {invoice_number}"},"email_texts":{},"standard_email_subjects":%s,"standard_email_texts":%s,"is_default":false,"sender_identity_id":null,
+		"paid_payment_texts":{"nl":"Al betaald."},"paid_email_subjects":{},"paid_email_texts":{"en":"Paid, thanks."},
+		"standard_paid_payment_texts":%s,"standard_paid_email_subjects":%s,"standard_paid_email_texts":%s,
 		"quotes":{"signing":false,"link_days":30,"shop_signs_first":false,"auto_order":false,"order_warehouse_id":null},
 		"quote_email_subjects":{"nl":"Offerte {quote_number}"},"quote_email_texts":{},"standard_quote_email_subjects":%s,"standard_quote_email_texts":%s,
 		"created_at":"2026-12-01T09:00:00Z","updated_at":"2026-12-01T09:00:00Z"}}`,
 		std(workflows.StandardPaymentText), std(workflows.StandardReminderSubject), std(workflows.StandardReminderBody),
 		std(workflows.StandardEmailSubject), std(workflows.StandardEmailBody),
+		std(workflows.StandardPaidPaymentText), std(workflows.StandardPaidEmailSubject), std(workflows.StandardPaidEmailBody),
 		std(workflows.Standard("").QuoteEmailSubject), std(workflows.Standard("").QuoteEmailBody)), w.Body.String())
 }
 
@@ -146,6 +150,18 @@ func TestCreateWorkflow_withQuotes(t *testing.T) {
 		"the contract bounds the link's days")
 	s.err = workflows.ErrQuoteOrderWarehouse
 	assert.Equal(t, http.StatusUnprocessableEntity, serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
+}
+
+func TestCreateWorkflow_withPaidTexts(t *testing.T) {
+	s := &stub{out: trade()}
+
+	w := serve(t, s, http.MethodPost, "/api/v1/invoice-workflows", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"Trade","payment_term_days":30,"payment_texts":{},
+		"paid_payment_texts":{"nl":"Al betaald."},"paid_email_subjects":{"en":"Paid invoice {invoice_number}"},"paid_email_texts":{"pt-BR":"Fatura paga."}}`)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, map[string]string{"nl": "Al betaald."}, s.gotInput.PaidPaymentTexts)
+	assert.Equal(t, map[string]string{"en": "Paid invoice {invoice_number}"}, s.gotInput.PaidEmailSubjects)
+	assert.Equal(t, map[string]string{"pt-BR": "Fatura paga."}, s.gotInput.PaidEmailBodies)
 }
 
 func TestCreateWorkflow_withReminders(t *testing.T) {
@@ -174,7 +190,9 @@ func TestWorkflowRoutes(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows", "").Code)
 	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodGet, "/api/v1/invoice-workflows/wf-1", "").Code)
-	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
+	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"paid_payment_texts":null,"paid_email_subjects":null,"paid_email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{}}`).Code)
+	assert.Equal(t, http.StatusBadRequest, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1", `{"number_format":null,"reminders":null,"reminder_subjects":null,"reminder_texts":null,"email_subjects":null,"email_texts":null,"quotes":null,"quote_email_subjects":null,"quote_email_texts":null,"name":"T","payment_term_days":1,"payment_texts":{}}`).Code,
+		"a PUT sends the whole record, the paid texts too")
 	assert.Equal(t, http.StatusOK, serve(t, s, http.MethodPut, "/api/v1/invoice-workflows/wf-1/default", "").Code)
 	assert.Equal(t, "wf-1", s.gotID)
 	assert.Equal(t, http.StatusNoContent, serve(t, s, http.MethodDelete, "/api/v1/invoice-workflows/wf-1", "").Code)

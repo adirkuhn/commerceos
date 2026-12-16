@@ -6,7 +6,6 @@ package documents
 import (
 	"context"
 	"fmt"
-	"html"
 	"net/mail"
 	"strings"
 	"time"
@@ -617,11 +616,5 @@ func checkSend(in SendInput) (messaging.Message, error) {
 	case utf8.RuneCountInString(in.Message) > maxMessage:
 		return messaging.Message{}, ErrMessageTooLong
 	}
-	var body strings.Builder
-	for _, para := range strings.Split(strings.ReplaceAll(strings.TrimSpace(in.Message), "\r\n", "\n"), "\n\n") {
-		if para = strings.TrimSpace(para); para != "" {
-			body.WriteString("<p>" + strings.ReplaceAll(html.EscapeString(para), "\n", "<br>") + "</p>")
-		}
-	}
-	return messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: strings.TrimSpace(in.Subject), HTMLBody: body.String()}, nil
+	return messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: strings.TrimSpace(in.Subject), HTMLBody: messaging.TextHTML(in.Message)}, nil
 }

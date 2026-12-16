@@ -95,24 +95,34 @@ func TestInvoiceSendRepo_Integration(t *testing.T) {
 		require.NoError(t, err)
 		assert.Nil(t, again, "taken once")
 		planned = claimed
+		planned.AsSent("Factuur 2026-0001", "Hallo, Example Supplies B.V.")
 		planned.MarkSent(at)
 		require.NoError(t, repo.Update(ctx, planned))
 		got, err := repo.Get(ctx, invA, planned.ID)
 		require.NoError(t, err)
-		assert.Empty(t, got.Recipients, "the email is forgotten once sent")
-		assert.Empty(t, got.Subject)
+		assert.Equal(t, []string{"a@example.com", "b.c+tag@example.com"}, got.Recipients, "the email is kept once sent")
+		assert.Equal(t, "Factuur 2026-0001", got.Subject, "as it went out")
+		assert.Equal(t, "Hallo, Example Supplies B.V.", got.Body)
 		assert.Equal(t, at, *got.SentAt)
 		inv, err := invRepo.Get(ctx, invA)
 		require.NoError(t, err)
 		assert.Equal(t, at, *inv.SentAt, "the latest send")
 		return nil
 	})
-	assert.Error(t, run(a.ctx, func(ctx context.Context) error {
-		return db.WithContext(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, recipients, sent_at) VALUES (?, ?, 'email', '{x@example.com}', now())`,
+	assert.NoError(t, run(a.ctx, func(ctx context.Context) error {
+		return inTx(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, recipients, subject, body, sent_at) VALUES (?, ?, 'email', '{x@example.com}', 'Factuur', '', now())`,
 			a.id, invA).Error
-	}), "a sent email keeps no addresses")
+	}), "a sent email keeps its addresses")
 	assert.Error(t, run(a.ctx, func(ctx context.Context) error {
-		return db.WithContext(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, scheduled_for) VALUES (?, ?, 'manual', now())`,
+		return inTx(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, recipients, sent_at) VALUES (?, ?, 'manual', '{x@example.com}', now())`,
+			a.id, invA).Error
+	}), "marking as sent keeps no addresses")
+	assert.Error(t, run(a.ctx, func(ctx context.Context) error {
+		return inTx(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, recipients, scheduled_for, cancelled_at) VALUES (?, ?, 'email', '{x@example.com}', now(), now())`,
+			a.id, invA).Error
+	}), "a cancelled email keeps no addresses")
+	assert.Error(t, run(a.ctx, func(ctx context.Context) error {
+		return inTx(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, scheduled_for) VALUES (?, ?, 'manual', now())`,
 			a.id, invA).Error
 	}), "marking as sent is not planned")
 }
@@ -234,7 +244,7 @@ func TestInvoiceSendRepo_Integration_sendsOnce(t *testing.T) {
 		})
 	})
 
-	t.Run("a failed email ends once and keeps nothing", func(t *testing.T) {
+	t.Run("a failed email ends once and keeps its email", func(t *testing.T) {
 		at := now.Add(2 * time.Minute)
 		planned := send(invA, "", &at)
 		a.db(func(ctx context.Context) error {
@@ -248,7 +258,7 @@ func TestInvoiceSendRepo_Integration_sendsOnce(t *testing.T) {
 			got, err := repo.Get(ctx, invA, planned.ID)
 			require.NoError(t, err)
 			assert.NotNil(t, got.FailedAt)
-			assert.Empty(t, got.Recipients, "a failed email is not kept")
+			assert.Equal(t, planned.Recipients, got.Recipients, "a failed email is kept")
 			claimed.MarkSent(at)
 			assert.ErrorIs(t, repo.Update(ctx, claimed), invoices.ErrSendNotWaiting, "ended once")
 			return nil
@@ -265,11 +275,11 @@ func TestInvoiceSendRepo_Integration_sendsOnce(t *testing.T) {
 	})
 
 	assert.Error(t, run(a.ctx, func(ctx context.Context) error {
-		return db.WithContext(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, claimed_at) VALUES (?, ?, 'manual', now())`,
+		return inTx(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, claimed_at) VALUES (?, ?, 'manual', now())`,
 			a.id, invA).Error
 	}), "only an email is taken for sending")
 	assert.Error(t, run(a.ctx, func(ctx context.Context) error {
-		return db.WithContext(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, failed_at, scheduled_for, recipients) VALUES (?, ?, 'email', now(), now(), '{x@example.com}')`,
+		return inTx(ctx).Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, failed_at, scheduled_for, recipients) VALUES (?, ?, 'email', now(), now(), '{x@example.com}')`,
 			a.id, invA).Error
 	}), "only a taken email fails")
 }
@@ -329,4 +339,63 @@ func TestMigration308_Integration_sendOnce(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM invoice_sends WHERE invoice_id = ?`, inv).Scan(&left).Error)
 	assert.Equal(t, 1, left, "the send that never ended goes; the sent one stays")
 	require.NoError(t, goose.Up(sqlDB, migrationsDir))
+}
+
+func TestInvoiceSendRepo_Integration_retextWaiting(t *testing.T) {
+	_, dsn := newIntegrationDBAndDSN(t)
+	db := newAppRoleDB(t, dsn)
+	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
+		return tenant.WithTenant(ctx, db, fn)
+	}
+	invRepo, vatRepo, repo := repositories.NewInvoiceRepo(db), repositories.NewVATCodeRepo(db), repositories.NewInvoiceSendRepo(db)
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.UTC)
+	a, b := newReminderShop(t, run), newReminderShop(t, run)
+	inv := a.invoice(invRepo, vatRepo, "A-1", now.AddDate(0, 0, 14), nil)
+	other := a.invoice(invRepo, vatRepo, "A-2", now.AddDate(0, 0, 14), nil)
+	invB := b.invoice(invRepo, vatRepo, "B-1", now.AddDate(0, 0, 14), nil)
+	from := invoices.EmailText{Subject: "Invoice {invoice_number}", Body: "Please pay."}
+	to := invoices.EmailText{Subject: "Shop invoice {invoice_number}", Body: "Please pay the shop."}
+	at := now.Add(time.Hour)
+	plan := func(ctx context.Context, shop, invoiceID, subject, body string) *invoices.Send {
+		snd, err := invoices.NewSend(invoiceID, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"a@example.com"},
+			Subject: subject, Body: body, ScheduledFor: &at}, "user-1", now)
+		require.NoError(t, err)
+		snd.TenantID = shop
+		mustCreateSend(t, ctx, repo, snd)
+		return snd
+	}
+	var waiting, edited, claimed, otherInvoice, sent *invoices.Send
+	a.db(func(ctx context.Context) error {
+		waiting = plan(ctx, a.id, inv, from.Subject, from.Body)
+		edited = plan(ctx, a.id, inv, from.Subject, "Please pay, as agreed on the phone.")
+		claimed = plan(ctx, a.id, inv, from.Subject, from.Body)
+		otherInvoice = plan(ctx, a.id, other, from.Subject, from.Body)
+		sent = plan(ctx, a.id, inv, from.Subject, from.Body)
+		_, err := repo.Claim(ctx, inv, claimed.ID, at)
+		require.NoError(t, err)
+		got, err := repo.Claim(ctx, inv, sent.ID, at)
+		require.NoError(t, err)
+		got.MarkSent(at)
+		require.NoError(t, repo.Update(ctx, got))
+		return nil
+	})
+	b.db(func(ctx context.Context) error {
+		plan(ctx, b.id, invB, from.Subject, from.Body)
+		return nil
+	})
+
+	a.db(func(ctx context.Context) error {
+		require.NoError(t, repo.RetextWaiting(ctx, inv, from, to))
+		text := func(s *invoices.Send) invoices.EmailText {
+			got, err := repo.Get(ctx, s.InvoiceID, s.ID)
+			require.NoError(t, err)
+			return invoices.EmailText{Subject: got.Subject, Body: got.Body}
+		}
+		assert.Equal(t, to, text(waiting), "the planned email in the old words takes the new ones")
+		assert.Equal(t, "Please pay, as agreed on the phone.", text(edited).Body, "one the shop wrote goes as written")
+		assert.Equal(t, from, text(claimed), "one already being sent is left alone")
+		assert.Equal(t, from, text(sent), "and one sent")
+		assert.Equal(t, from, text(otherInvoice), "another invoice's emails too")
+		return nil
+	})
 }

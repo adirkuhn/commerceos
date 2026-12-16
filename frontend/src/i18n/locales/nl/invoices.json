@@ -370,11 +370,10 @@
     "issued": "Hier uitgegeven",
     "external": "Van elders vastgelegd",
     "creditNote": "Creditfactuur",
-    "weak": "Alleen klant, totaal en datum komen overeen: controleer voor het samenvoegen.",
+    "weak": "Nummer of order klopt, maar de totalen verschillen: controleer voor het samenvoegen.",
     "reason": {
       "same_number": "Zelfde nummer",
-      "same_order": "Zelfde order",
-      "same_amount": "Zelfde klant, totaal en week"
+      "same_order": "Zelfde order"
     },
     "source": {
       "manual": "Hier gemaakt",

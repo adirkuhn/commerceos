@@ -61,9 +61,10 @@ type SendRequest struct {
 	IdempotencyKey string
 }
 
-// Send is an invoice going (or gone) to its customer. Its email
-// (Recipients, Subject, Body) is kept only while it waits for its time;
-// what was sent is the invoice's own, so nothing else is copied.
+// Send is an invoice going (or gone) to its customer. An email send
+// keeps whom it went to and its text (Recipients, Subject, Body; filled
+// in once it went) as the one record of that email; a cancelled one
+// forgets them. The PDF it carried is the invoice's own, not copied.
 type Send struct {
 	ID           string
 	TenantID     string
@@ -109,9 +110,18 @@ type SendRepository interface {
 	// Update stores how a send ended (sent, failed or cancelled), only
 	// from a state it can end from; ErrSendNotWaiting otherwise.
 	Update(ctx context.Context, s *Send) error
+	// RetextWaiting gives the invoice's planned emails still waiting (not
+	// yet claimed) whose subject and body are exactly from the text to.
+	RetextWaiting(ctx context.Context, invoiceID string, from, to EmailText) error
 	// Due lists, across every shop (ctx bypasses RLS), the planned emails
 	// waiting whose time is at or before now.
 	Due(ctx context.Context, now time.Time) ([]SendDue, error)
+}
+
+// EmailText is an email's subject and body, as a planned send keeps them
+// (values in braces, trimmed).
+type EmailText struct {
+	Subject, Body string
 }
 
 // NewSend checks a request to send invoice invoiceID. Sent at once (or
@@ -150,7 +160,7 @@ func NewSend(invoiceID string, in SendRequest, by string, now time.Time) (*Send,
 			return s, nil
 		}
 		// Going now: taken before the email goes, sent once it went.
-		s.ClaimedAt = &now
+		s.ClaimedAt, s.Recipients, s.Subject, s.Body = &now, to, subject, strings.TrimSpace(in.Body)
 		return s, nil
 	default:
 		return nil, ErrSendMethod
@@ -216,19 +226,16 @@ func (s Send) DueAt(now time.Time) bool {
 	return s.Waiting() && !s.ScheduledFor.After(now)
 }
 
-// MarkSent records that the email went out at now; its email is no
-// longer kept.
-func (s *Send) MarkSent(now time.Time) {
-	s.SentAt = &now
-	s.forget()
-}
+// AsSent keeps the subject and message as they went out, their
+// placeholders filled in: the send is the one record of its email.
+func (s *Send) AsSent(subject, body string) { s.Subject, s.Body = subject, body }
 
-// MarkFailed records that the email could not go out; it is not kept
-// and not tried again by itself.
-func (s *Send) MarkFailed(now time.Time) {
-	s.FailedAt = &now
-	s.forget()
-}
+// MarkSent records that the email went out at now; its email is kept.
+func (s *Send) MarkSent(now time.Time) { s.SentAt = &now }
+
+// MarkFailed records that the email could not go out; it is kept and
+// not tried again by itself.
+func (s *Send) MarkFailed(now time.Time) { s.FailedAt = &now }
 
 // Cancel stops a waiting email from going out.
 func (s *Send) Cancel(now time.Time) error {
@@ -240,6 +247,7 @@ func (s *Send) Cancel(now time.Time) error {
 	return nil
 }
 
+// forget drops a cancelled email's text: it never went.
 func (s *Send) forget() { s.Recipients, s.Subject, s.Body = nil, "", "" }
 
 // CanSend reports whether the invoice can be sent from here: issued, and

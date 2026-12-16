@@ -1,4 +1,4 @@
-import { test, expect, api, keepModules } from './fixtures'
+import { test, expect, api, keepModules, makeProduct } from './fixtures'
 
 // Courier pay against the real backend (migrations 904, 911): a courier is
 // added with a per-km rate for one shipping method, an order is given to it,
@@ -6,8 +6,6 @@ import { test, expect, api, keepModules } from './fixtures'
 // (to pay), the order moves to Completed, the payment gets its own page, is
 // marked paid with the courier's invoice number and a proof, and is voided.
 interface Warehouse { id: string }
-interface Product { id: string }
-interface ProductDetail { variants: { skus?: { id: string; sku_code: string }[] }[] }
 interface SalesOrderDetail { sales_order: { id: string; status: string } }
 interface Courier { id: string; name: string }
 
@@ -17,10 +15,8 @@ const name = `E2E Courier ${run}`
 
 test('a courier is paid for its deliveries in a period', async ({ page, request, token }) => {
   const [warehouse] = await api<Warehouse[]>(request, token, '/inventory/warehouses', { method: 'GET' })
-  const [product] = await api<Product[]>(request, token, '/pms/products?per_page=5', { method: 'GET' })
-  const sku = product && (await api<ProductDetail>(request, token, `/pms/products/${product.id}`, { method: 'GET' }))
-    .variants.flatMap(v => v.skus ?? []).find(s => s.sku_code)
-  test.skip(!warehouse || !sku, 'tenant needs a warehouse and a product with a SKU')
+  test.skip(!warehouse, 'tenant needs a warehouse')
+  const product = await makeProduct(request, token, `E2E parcel ${run}`)
 
   const restoreModules = await keepModules(request)
   await api(request, token, '/settings/modules/shipping', { method: 'PUT', body: { enabled: true } })
@@ -30,7 +26,7 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
     body: {
       number: `E2E-COURIER-${run}`, status: 'processing', warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
       shipping_method: method, shipping_method_title: 'Courier van',
-      line_items: [{ sku_id: sku!.id, name: 'E2E parcel', quantity: 1, price_minor_units: 100 }],
+      line_items: [{ sku_id: product.skuId, name: 'E2E parcel', quantity: 1, price_minor_units: 100 }],
     },
   })
   const orderId = order.sales_order.id
@@ -118,6 +114,7 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
     }
     await api(request, token, `/sales-orders/${orderId}`, { method: 'DELETE' }).catch(() => undefined)
     if (courierId) await api<Courier>(request, token, `/deliveries/couriers/${courierId}`, { method: 'DELETE' }).catch(() => undefined)
+    await product.remove()
     await restoreModules()
   }
 })
