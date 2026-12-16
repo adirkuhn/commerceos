@@ -16,7 +16,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/paydedupe"
-	"github.com/adirkuhn/commerceos/domain/workflows"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -25,10 +25,10 @@ import (
 // settles -- both through SettleFromOrder.
 
 type (
-	// paymentBookings is where orders paid by a method are booked
-	// (domain/workflows, the order rules' settings).
+	// paymentBookings is where orders of a channel paid by a method are
+	// booked (domain/paymentmethods, the shop's payment methods).
 	paymentBookings interface {
-		PaymentBookingFor(ctx context.Context, method string) (*workflows.PaymentBooking, error)
+		BookingFor(ctx context.Context, channel, code string) (paymentmethods.Booking, error)
 	}
 	// orderOrigins is where an order came from (application/integrations).
 	orderOrigins interface {
@@ -39,7 +39,8 @@ type (
 // OrderPayments is what recording an order's payment on its invoice needs.
 type OrderPayments struct {
 	Bookings paymentBookings
-	// Origins names the channel in the payment's note; nil leaves it out.
+	// Origins is the order's channel: the payment method is its, and the
+	// payment's note names it. Nil: no channel, so no method is set.
 	Origins orderOrigins
 	// Locks keeps the payment out of a closed year or filed VAT period;
 	// nil is no lock.
@@ -91,7 +92,8 @@ type OrderPayment struct {
 }
 
 // notPaidAtCheckout are the methods an order is paid by after it is
-// placed (a transfer, on delivery): never settled from the order.
+// placed (a transfer, on delivery): not settled from the order while the
+// shop set nothing for them (its payment methods decide once it did).
 var notPaidAtCheckout = []string{"bacs", "cod", "cheque"}
 
 // OrderPayment is the payment of an issued invoice's order, or why there
@@ -144,17 +146,23 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 	case len(inv.Payments) > 0:
 		out.State = OrderPaymentRecorded
 		return out, nil
-	case order.PaymentStatus() != oms.PaymentStatusPaid || order.TotalMinorUnits <= 0 || notPaidAtCheckoutMethod(out.Method):
+	case order.PaymentStatus() != oms.PaymentStatusPaid || order.TotalMinorUnits <= 0:
 		out.State = OrderPaymentNotPaid
 		return out, nil
 	}
-	booking, err := s.orderPayments.Bookings.PaymentBookingFor(ctx, out.Method)
+	booking, err := s.orderPayments.Bookings.BookingFor(ctx, out.Channel, out.Method)
 	switch {
-	case errors.Is(err, workflows.ErrRuleNoPaymentAccount):
+	case errors.Is(err, paymentmethods.ErrNoAccount) && notPaidAtCheckoutMethod(out.Method):
+		out.State = OrderPaymentNotPaid
+		return out, nil
+	case errors.Is(err, paymentmethods.ErrNoAccount):
 		out.State = OrderPaymentNoAccount
 		return out, nil
 	case err != nil:
 		return OrderPayment{}, err
+	case booking.NotPaidAtCheckout:
+		out.State = OrderPaymentNotPaid
+		return out, nil
 	case booking.LedgerAccountID == nil:
 		out.State = OrderPaymentNotBooked
 		return out, nil
@@ -248,9 +256,9 @@ func (s *Service) SettleFromOrder(ctx context.Context, invoiceID string) (*invoi
 	case OrderPaymentNone, OrderPaymentNotPaid:
 		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", invoices.ErrOrderNotPaid)
 	case OrderPaymentNoAccount:
-		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", workflows.ErrRuleNoPaymentAccount)
+		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", paymentmethods.ErrNoAccount)
 	case OrderPaymentNotBooked:
-		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", workflows.ErrRulePaymentAccountNotBooked)
+		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", paymentmethods.ErrAccountNotBooked)
 	case OrderPaymentDiffers:
 		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", invoices.ErrOrderPaymentDiffers)
 	}

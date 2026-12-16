@@ -21,8 +21,8 @@ import (
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
-	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
@@ -30,6 +30,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
@@ -134,7 +135,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithOrderLinks(repo).
 		WithDedupe(Dedupe(db)).
 		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)).
-		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewOrderRuleRepo(db),
+		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
 			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
 }
 
@@ -569,7 +570,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
 		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType), errors.Is(err, invoices.ErrNoReminderEmail),
-		errors.Is(err, workflows.ErrNotFound), errors.Is(err, workflows.ErrRuleNoPaymentAccount), errors.Is(err, workflows.ErrRulePaymentAccountNotBooked),
+		errors.Is(err, workflows.ErrNotFound), errors.Is(err, paymentmethods.ErrNoAccount), errors.Is(err, paymentmethods.ErrAccountNotBooked),
 		errors.Is(err, invoices.ErrOrderPaymentDiffers),
 		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
 		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),

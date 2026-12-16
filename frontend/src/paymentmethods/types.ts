@@ -1,0 +1,41 @@
+// The shop's payment methods (backend/api/paymentmethods/openapi.yaml).
+
+export type PaymentChannel = 'pos' | 'manual' | 'woocommerce' | 'bol' | 'whatsapp' | 'internal'
+
+export type PaymentMethodKind = '' | 'card_online' | 'cash' | 'bank_transfer' | 'pay_later' | 'voucher'
+
+export interface PaymentMethodInput {
+  channel: PaymentChannel
+  code: string
+  name: string
+  kind: PaymentMethodKind
+  account_id: string | null
+  not_paid_at_checkout: boolean
+}
+
+export interface PaymentMethodSuggestion {
+  account_id: string | null
+  not_paid_at_checkout: boolean
+}
+
+export interface PaymentMethod extends PaymentMethodInput {
+  title: string
+  order_count: number
+  last_seen_at: string | null
+  saved: boolean
+  suggestion: PaymentMethodSuggestion | null
+}
+
+export interface PaymentAccount {
+  id: string
+  name: string
+  kind: 'bank' | 'cash' | 'card' | 'payment_provider'
+  provider: '' | 'stripe' | 'revolut' | 'woo' | 'other'
+  active: boolean
+  ledger_code: string | null
+}
+
+export interface PaymentMethods {
+  methods: PaymentMethod[]
+  accounts: PaymentAccount[]
+}

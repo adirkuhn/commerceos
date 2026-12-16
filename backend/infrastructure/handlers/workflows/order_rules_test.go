@@ -23,20 +23,19 @@ import (
 
 type ruleStub struct {
 	stub
-	gotRule     workflows.RuleInput
-	rule        *workflows.OrderRule
-	ruleErr     error
-	settings    workflows.RuleSettings
-	gotWalkIn   string
-	gotAccounts []workflows.PaymentAccount
+	gotRule   workflows.RuleInput
+	rule      *workflows.OrderRule
+	ruleErr   error
+	settings  workflows.RuleSettings
+	gotWalkIn string
 }
 
 func (s *ruleStub) RuleSettings(context.Context) (workflows.RuleSettings, error) {
 	return s.settings, s.ruleErr
 }
-func (s *ruleStub) SaveRuleSettings(_ context.Context, walkIn string, accounts []workflows.PaymentAccount) (workflows.RuleSettings, error) {
-	s.gotWalkIn, s.gotAccounts = walkIn, accounts
-	return workflows.RuleSettings{WalkInName: walkIn, PaymentAccounts: accounts}, s.ruleErr
+func (s *ruleStub) SaveRuleSettings(_ context.Context, walkIn string) (workflows.RuleSettings, error) {
+	s.gotWalkIn = walkIn
+	return workflows.RuleSettings{WalkInName: walkIn}, s.ruleErr
 }
 
 func (s *ruleStub) Rules(_ context.Context, id string) ([]workflows.OrderRule, error) {
@@ -136,26 +135,24 @@ func TestListDeleteAndOptions(t *testing.T) {
 }
 
 func TestOrderRuleSettings(t *testing.T) {
-	s := &ruleStub{settings: workflows.RuleSettings{WalkInName: "Kassaverkoop", PaymentAccounts: []workflows.PaymentAccount{{PaymentMethod: "Revolut", AccountID: "fa-1"}}}}
+	s := &ruleStub{settings: workflows.RuleSettings{WalkInName: "Kassaverkoop"}}
 
 	w := serveRules(t, s, http.MethodGet, "/api/v1/order-invoice-rule-settings", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"data":{"walk_in_name":"Kassaverkoop","payment_accounts":[{"payment_method":"Revolut","account_id":"fa-1"}]}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"walk_in_name":"Kassaverkoop"}}`, w.Body.String())
 
 	w = serveRules(t, s, http.MethodPut, "/api/v1/order-invoice-rule-settings",
-		`{"walk_in_name":"","payment_accounts":[{"payment_method":"cash","account_id":"fa-2"}]}`)
+		`{"walk_in_name":" Till sale "}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, "", s.gotWalkIn)
-	assert.Equal(t, []workflows.PaymentAccount{{PaymentMethod: "cash", AccountID: "fa-2"}}, s.gotAccounts)
+	assert.Equal(t, " Till sale ", s.gotWalkIn)
 
-	w = serveRules(t, s, http.MethodPut, "/api/v1/order-invoice-rule-settings", `{"walk_in_name":""}`)
+	w = serveRules(t, s, http.MethodPut, "/api/v1/order-invoice-rule-settings", `{}`)
 	assert.Equal(t, http.StatusBadRequest, w.Code, "a PUT sends every field")
 }
 
 func TestOrderRuleSettings_Errors(t *testing.T) {
-	for _, err := range []error{workflows.ErrRuleWalkInNameInvalid, workflows.ErrRuleBadPayment, workflows.ErrRulePaymentAccountRequired,
-		workflows.ErrRulePaymentMethodTwice, workflows.ErrRulePaymentAccountNotFound} {
-		w := serveRules(t, &ruleStub{ruleErr: err}, http.MethodPut, "/api/v1/order-invoice-rule-settings", `{"walk_in_name":"","payment_accounts":[]}`)
+	for _, err := range []error{workflows.ErrRuleWalkInNameInvalid} {
+		w := serveRules(t, &ruleStub{ruleErr: err}, http.MethodPut, "/api/v1/order-invoice-rule-settings", `{"walk_in_name":""}`)
 		assert.Equal(t, http.StatusUnprocessableEntity, w.Code, err.Error())
 		code, _, _ := errs.CodeOf(err)
 		assert.Contains(t, w.Body.String(), code)

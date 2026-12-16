@@ -1,0 +1,57 @@
+{
+  "help": "Each code your orders carry, per channel: what you call it, what kind of payment it is, and where its money goes. Recording an order's payment books it on that account. Changes save at once.",
+  "readOnly": "Only owners and admins can change payment methods.",
+  "loading": "Loading payment methods…",
+  "loadFailed": "Could not load the payment methods.",
+  "saveFailed": "Could not save. Try again.",
+  "empty": "No payment methods yet. They show here once your first orders come in.",
+  "allMapped": "Every payment method has a place for its money.",
+  "needsMapping": {
+    "title": "Needs mapping",
+    "help": "Pick where the money of these goes.",
+    "applyAll_one": "Apply {{count}} suggestion",
+    "applyAll_other": "Apply all {{count}} suggestions"
+  },
+  "notPaid": {
+    "title": "Not paid at checkout",
+    "help": "Paid later, outside the order: bank transfer, cash on delivery."
+  },
+  "ledgerCode": "Ledger {{code}}",
+  "notBooked": "Not in the bookkeeping yet",
+  "channel": {
+    "pos": "Till",
+    "manual": "By hand",
+    "woocommerce": "Webshop",
+    "bol": "bol",
+    "whatsapp": "WhatsApp",
+    "internal": "Shop"
+  },
+  "kinds": {
+    "none": "Kind…",
+    "card_online": "Card / online",
+    "cash": "Cash",
+    "bank_transfer": "Bank transfer",
+    "pay_later": "Pay later",
+    "voucher": "Voucher"
+  },
+  "orders_one": "{{count}} order",
+  "orders_other": "{{count}} orders",
+  "lastSeen": "last {{date}}",
+  "select": "Select {{name}}",
+  "name": "Name for {{code}}",
+  "kind": "Kind of {{name}}",
+  "destination": "Where the money of {{name}} goes",
+  "choose": "Choose…",
+  "suggestion": "Suggested: {{target}}",
+  "saved_one": "Saved.",
+  "saved_other": "{{count}} saved.",
+  "undo": "Undo",
+  "bulk": {
+    "label": "Selected payment methods",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "moveTo": "Move to…",
+    "setKind": "Set kind…",
+    "clear": "Clear"
+  }
+}

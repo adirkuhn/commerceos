@@ -24,7 +24,7 @@ type ruleService interface {
 	DeleteRule(ctx context.Context, id string) error
 	Options(ctx context.Context) (appworkflows.RuleOptions, error)
 	RuleSettings(ctx context.Context) (workflows.RuleSettings, error)
-	SaveRuleSettings(ctx context.Context, walkInName string, accounts []workflows.PaymentAccount) (workflows.RuleSettings, error)
+	SaveRuleSettings(ctx context.Context, walkInName string) (workflows.RuleSettings, error)
 }
 
 func (h *Handler) ListOrderRules(c *gin.Context, id string) {
@@ -97,11 +97,7 @@ func (h *Handler) UpdateOrderRuleSettings(c *gin.Context) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	accounts := make([]workflows.PaymentAccount, len(req.PaymentAccounts))
-	for i, a := range req.PaymentAccounts {
-		accounts[i] = workflows.PaymentAccount{PaymentMethod: a.PaymentMethod, AccountID: a.AccountId}
-	}
-	s, err := h.rules.SaveRuleSettings(c.Request.Context(), req.WalkInName, accounts)
+	s, err := h.rules.SaveRuleSettings(c.Request.Context(), req.WalkInName)
 	h.answerRuleSettings(c, s, err)
 }
 
@@ -110,10 +106,7 @@ func (h *Handler) answerRuleSettings(c *gin.Context, s workflows.RuleSettings, e
 		failRule(c, err)
 		return
 	}
-	data := genworkflows.OrderRuleSettings{WalkInName: s.WalkInName, PaymentAccounts: make([]genworkflows.OrderRulePaymentAccount, len(s.PaymentAccounts))}
-	for i, a := range s.PaymentAccounts {
-		data.PaymentAccounts[i] = genworkflows.OrderRulePaymentAccount{PaymentMethod: a.PaymentMethod, AccountId: a.AccountID}
-	}
+	data := genworkflows.OrderRuleSettings{WalkInName: s.WalkInName}
 	c.JSON(http.StatusOK, genworkflows.OrderRuleSettingsResponse{Data: &data})
 }
 
@@ -167,8 +160,7 @@ func failRule(c *gin.Context, err error) {
 	case errors.Is(err, workflows.ErrRuleNameRequired), errors.Is(err, workflows.ErrRuleNameTooLong), errors.Is(err, workflows.ErrRuleUnknownSource),
 		errors.Is(err, workflows.ErrRuleInvalidStatus), errors.Is(err, workflows.ErrRuleInvalidAction), errors.Is(err, workflows.ErrRuleEmailNeedsIssue),
 		errors.Is(err, workflows.ErrRuleBadPayment), errors.Is(err, workflows.ErrRuleSettleNeedsIssue),
-		errors.Is(err, workflows.ErrRuleWalkInNameInvalid), errors.Is(err, workflows.ErrRulePaymentAccountRequired),
-		errors.Is(err, workflows.ErrRulePaymentMethodTwice), errors.Is(err, workflows.ErrRulePaymentAccountNotFound):
+		errors.Is(err, workflows.ErrRuleWalkInNameInvalid):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		fail(c, err)

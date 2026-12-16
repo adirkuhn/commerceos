@@ -1,0 +1,57 @@
+{
+  "help": "Elke code die je bestellingen meekrijgen, per kanaal: hoe je hem noemt, wat voor betaling het is en waar het geld heen gaat. Het vastleggen van de betaling van een bestelling boekt die op die rekening. Wijzigingen worden meteen bewaard.",
+  "readOnly": "Alleen eigenaren en beheerders kunnen betaalmethoden wijzigen.",
+  "loading": "Betaalmethoden laden…",
+  "loadFailed": "Kon de betaalmethoden niet laden.",
+  "saveFailed": "Kon niet bewaren. Probeer het opnieuw.",
+  "empty": "Nog geen betaalmethoden. Ze verschijnen hier zodra je eerste bestellingen binnenkomen.",
+  "allMapped": "Elke betaalmethode heeft een plek voor het geld.",
+  "needsMapping": {
+    "title": "Nog in te delen",
+    "help": "Kies waar het geld hiervan heen gaat.",
+    "applyAll_one": "{{count}} suggestie toepassen",
+    "applyAll_other": "Alle {{count}} suggesties toepassen"
+  },
+  "notPaid": {
+    "title": "Niet betaald bij afrekenen",
+    "help": "Later betaald, buiten de bestelling om: overboeking, rembours."
+  },
+  "ledgerCode": "Grootboek {{code}}",
+  "notBooked": "Nog niet in de boekhouding",
+  "channel": {
+    "pos": "Kassa",
+    "manual": "Met de hand",
+    "woocommerce": "Webshop",
+    "bol": "bol",
+    "whatsapp": "WhatsApp",
+    "internal": "Winkel"
+  },
+  "kinds": {
+    "none": "Soort…",
+    "card_online": "Kaart / online",
+    "cash": "Contant",
+    "bank_transfer": "Overboeking",
+    "pay_later": "Later betalen",
+    "voucher": "Tegoedbon"
+  },
+  "orders_one": "{{count}} bestelling",
+  "orders_other": "{{count}} bestellingen",
+  "lastSeen": "laatst {{date}}",
+  "select": "{{name}} selecteren",
+  "name": "Naam voor {{code}}",
+  "kind": "Soort van {{name}}",
+  "destination": "Waar het geld van {{name}} heen gaat",
+  "choose": "Kiezen…",
+  "suggestion": "Suggestie: {{target}}",
+  "saved_one": "Bewaard.",
+  "saved_other": "{{count}} bewaard.",
+  "undo": "Ongedaan maken",
+  "bulk": {
+    "label": "Geselecteerde betaalmethoden",
+    "selected_one": "{{count}} geselecteerd",
+    "selected_other": "{{count}} geselecteerd",
+    "moveTo": "Verplaatsen naar…",
+    "setKind": "Soort instellen…",
+    "clear": "Wissen"
+  }
+}

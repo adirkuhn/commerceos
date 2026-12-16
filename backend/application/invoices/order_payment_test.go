@@ -13,20 +13,21 @@ import (
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/periods"
-	"github.com/adirkuhn/commerceos/domain/workflows"
 )
 
 // An invoice made from a paid order records the order's payment when it is
 // issued (#91): by hand always, by a rule when it settles. Same code.
 
-type fakeBookings map[string]*workflows.PaymentBooking
+// fakeBookings are the shop's payment methods by channel:code.
+type fakeBookings map[string]*paymentmethods.Booking
 
-func (f fakeBookings) PaymentBookingFor(_ context.Context, method string) (*workflows.PaymentBooking, error) {
-	if b, ok := f[strings.ToLower(method)]; ok {
-		return b, nil
+func (f fakeBookings) BookingFor(_ context.Context, channel, code string) (paymentmethods.Booking, error) {
+	if b, ok := f[channel+":"+strings.ToLower(code)]; ok {
+		return *b, nil
 	}
-	return nil, workflows.ErrRuleNoPaymentAccount
+	return paymentmethods.Booking{}, paymentmethods.ErrNoAccount
 }
 
 type fakeOrigins map[string]integrationsDomain.Origin
@@ -63,7 +64,7 @@ func paidWebshopOrder() *settleSetup {
 	d.orders.order.OccurredAt = time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
 	revolut := "ledger-1003020"
 	return &settleSetup{d: d, texts: &fixedTexts{},
-		bookings: fakeBookings{"revolut_cc": {AccountID: "fa-revolut", LedgerAccountID: &revolut}, "card": {AccountID: "fa-revolut", LedgerAccountID: &revolut}},
+		bookings: fakeBookings{"woocommerce:revolut_cc": {AccountID: "fa-revolut", LedgerAccountID: &revolut}, "pos:card": {AccountID: "fa-revolut", LedgerAccountID: &revolut}},
 		origins:  fakeOrigins{"order-1": integrationsDomain.OriginWooCommerce}}
 }
 
@@ -124,6 +125,47 @@ func TestIssueByHand_aTillSaleIsNotedAsOne(t *testing.T) {
 	assert.Equal(t, "Till Card, order CO-1042", inv.Payments[0].Note)
 }
 
+func TestIssueByHand_aMethodIsTheChannels(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.PaymentMethod = "Card"
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments, "the till's card is not the webshop's")
+	assert.Equal(t, appinvoices.OrderPaymentNoAccount, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestIssueByHand_aMethodNotPaidAtCheckoutStaysOpen(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.PaymentMethod = "invoice_later"
+	s.bookings["woocommerce:invoice_later"] = &paymentmethods.Booking{NotPaidAtCheckout: true}
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments)
+	assert.Equal(t, appinvoices.OrderPaymentNotPaid, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestIssueByHand_aTransferTheShopSetToAnAccountIsRecorded(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.PaymentMethod = "bacs"
+	s.bookings["woocommerce:bacs"] = s.bookings["woocommerce:revolut_cc"]
+
+	_, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1, "the shop's payment methods decide")
+}
+
+func TestIssueByHand_aTransferNotSetStaysOpen(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.PaymentMethod = "BACS"
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments)
+	assert.Equal(t, appinvoices.OrderPaymentNotPaid, orderPayment(t, svc, inv.ID).State, "not a method without an account")
+}
+
 func TestIssueByHand_anUnpaidOrderStaysOpen(t *testing.T) {
 	s := paidWebshopOrder()
 	s.d.orders.order.Status, s.d.orders.order.PaymentMethod, s.d.orders.order.DatePaid = oms.SalesOrderStatusOnHold, "bacs", nil
@@ -152,7 +194,7 @@ func TestIssueByHand_aMethodNotPaidAtCheckoutNeverSettles(t *testing.T) {
 
 func TestIssueByHand_aMethodWithoutAnAccountStaysOpenWithANotice(t *testing.T) {
 	s := paidWebshopOrder()
-	delete(s.bookings, "revolut_cc")
+	delete(s.bookings, "woocommerce:revolut_cc")
 
 	svc, inv := s.issuedByHand(t)
 
@@ -163,7 +205,7 @@ func TestIssueByHand_aMethodWithoutAnAccountStaysOpenWithANotice(t *testing.T) {
 	assert.Equal(t, "revolut_cc", p.Method)
 	assert.Equal(t, "woocommerce", p.Channel)
 
-	s.bookings["revolut_cc"] = paidWebshopOrder().bookings["revolut_cc"]
+	s.bookings["woocommerce:revolut_cc"] = paidWebshopOrder().bookings["woocommerce:revolut_cc"]
 	paid, err := svc.SettleFromOrder(shopCtx(), inv.ID)
 	require.NoError(t, err, "once the method has an account, recorded from the invoice")
 	require.Len(t, paid.Payments, 1)
@@ -172,7 +214,7 @@ func TestIssueByHand_aMethodWithoutAnAccountStaysOpenWithANotice(t *testing.T) {
 
 func TestIssueByHand_anAccountNotInTheBooksYet(t *testing.T) {
 	s := paidWebshopOrder()
-	s.bookings["revolut_cc"] = &workflows.PaymentBooking{AccountID: "fa-revolut"}
+	s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{AccountID: "fa-revolut"}
 
 	svc, inv := s.issuedByHand(t)
 
@@ -239,11 +281,11 @@ func TestSettleFromOrder_neverTwice(t *testing.T) {
 
 func TestSettleFromOrder_aPaymentRecordedByHandFirstIsLeftAlone(t *testing.T) {
 	s := paidWebshopOrder()
-	delete(s.bookings, "revolut_cc")
+	delete(s.bookings, "woocommerce:revolut_cc")
 	svc, inv := s.issuedByHand(t)
 	_, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 1000})
 	require.NoError(t, err)
-	s.bookings["revolut_cc"] = paidWebshopOrder().bookings["revolut_cc"]
+	s.bookings["woocommerce:revolut_cc"] = paidWebshopOrder().bookings["woocommerce:revolut_cc"]
 
 	again, err := svc.SettleFromOrder(shopCtx(), inv.ID)
 
@@ -285,7 +327,7 @@ func TestSettleFromOrder_aRuleRecordsTheSameWay(t *testing.T) {
 
 func TestSettleFromOrder_errorsARuleReportsAsItsFailedStep(t *testing.T) {
 	s := paidWebshopOrder()
-	delete(s.bookings, "revolut_cc")
+	delete(s.bookings, "woocommerce:revolut_cc")
 	svc := s.service(t)
 	draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
 	require.NoError(t, err)
@@ -293,9 +335,9 @@ func TestSettleFromOrder_errorsARuleReportsAsItsFailedStep(t *testing.T) {
 	require.NoError(t, err)
 
 	_, err = svc.SettleFromOrder(shopCtx(), draft.ID)
-	assert.ErrorIs(t, err, workflows.ErrRuleNoPaymentAccount)
+	assert.ErrorIs(t, err, paymentmethods.ErrNoAccount)
 
-	s.bookings["revolut_cc"] = &workflows.PaymentBooking{AccountID: "fa-revolut"}
+	s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{AccountID: "fa-revolut"}
 	_, err = svc.SettleFromOrder(shopCtx(), draft.ID)
-	assert.ErrorIs(t, err, workflows.ErrRulePaymentAccountNotBooked)
+	assert.ErrorIs(t, err, paymentmethods.ErrAccountNotBooked)
 }

@@ -262,11 +262,9 @@ paths:
       summary: Replace the shop's settings for every order -> invoice rule
       description: >-
         The name an invoice for a sale without a customer or billing name
-        is addressed to, and the financial account each payment method is
-        paid into, where a settling rule books the payment. 422
-        ORDER_RULE_WALK_IN_NAME_INVALID, ORDER_RULE_INVALID_PAYMENT_METHOD,
-        ORDER_RULE_PAYMENT_ACCOUNT_REQUIRED, ORDER_RULE_PAYMENT_METHOD_TWICE,
-        ORDER_RULE_PAYMENT_ACCOUNT_NOT_FOUND.
+        is addressed to. The account each payment method is paid into is
+        the shop's payment methods' (/payment-methods). 422
+        ORDER_RULE_WALK_IN_NAME_INVALID.
       requestBody:
         required: true
         content:
@@ -589,7 +587,7 @@ components:
           description: >-
             Record the payment of a paid order on the issued invoice -- its
             total, on the issue date -- booked on the financial account set
-            for its payment method (OrderRuleSettings); only with action issue.
+            for its payment method (/payment-methods); only with action issue.
     OrderRule:
       allOf:
         - $ref: '#/components/schemas/OrderRuleInput'
@@ -634,15 +632,9 @@ components:
         payment_methods:
           type: array
           items: { $ref: '#/components/schemas/OrderRulePaymentMethod' }
-    OrderRulePaymentAccount:
-      type: object
-      required: [payment_method, account_id]
-      properties:
-        payment_method: { type: string, maxLength: 100, description: 'As orders store it; any case.' }
-        account_id: { type: string, description: The financial account (bank account) it is paid into. }
     OrderRuleSettings:
       type: object
-      required: [walk_in_name, payment_accounts]
+      required: [walk_in_name]
       properties:
         walk_in_name:
           type: string
@@ -651,9 +643,6 @@ components:
             Who a rule's invoice for a sale without a customer or billing
             name is addressed to; empty is the standard name in the
             invoice's language.
-        payment_accounts:
-          type: array
-          items: { $ref: '#/components/schemas/OrderRulePaymentAccount' }
     OrderRuleSettingsResponse:
       type: object
       properties:

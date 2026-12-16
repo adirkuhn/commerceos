@@ -2,14 +2,14 @@ import { useId, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpen, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks, TextCursorInput, ArrowLeftRight } from 'lucide-react'
+import { BookOpen, CreditCard, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks, TextCursorInput, ArrowLeftRight } from 'lucide-react'
 import { groupSections, matchSections, SECTION_IDS, type SectionId, type SectionText } from './sections'
 
 type SettingsT = TFunction<['settings', 'common']>
 
 const ICONS: Record<SectionId, React.ElementType> = {
   setup: ListChecks, company: Building2, senders: BadgeCheck, modules: Blocks, appearance: Palette, integrations: Plug, inventory: Package, fulfillment: PackageCheck,
-  shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, chart: BookOpen, bookkeeping: Calculator,
+  shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, 'payment-methods': CreditCard, chart: BookOpen, bookkeeping: Calculator,
   'email-in': Mail, 'bank-connections': Landmark, 'exchange-rates': ArrowLeftRight, lookups: SearchCheck, 'custom-fields': TextCursorInput, 'moneybird-import': Download, pricing: TrendingUp, automation: Zap,
   security: Shield, notifications: Bell,
 }
@@ -29,6 +29,7 @@ function sectionText(t: SettingsT, id: SectionId): SectionText {
     case 'localization': return { id, label: t('sections.localization'), description: t('sections.localizationText'), keywords: t('sections.localizationKeywords') }
     case 'vat-codes': return { id, label: t('sections.vatCodes'), description: t('sections.vatCodesText'), keywords: t('sections.vatCodesKeywords') }
     case 'layouts': return { id, label: t('sections.layouts'), description: t('sections.layoutsText'), keywords: t('sections.layoutsKeywords') }
+    case 'payment-methods': return { id, label: t('sections.paymentMethods'), description: t('sections.paymentMethodsText'), keywords: t('sections.paymentMethodsKeywords') }
     case 'workflows': return { id, label: t('sections.workflows'), description: t('sections.workflowsText'), keywords: t('sections.workflowsKeywords') }
     case 'chart': return { id, label: t('sections.chart'), description: t('sections.chartText'), keywords: t('sections.chartKeywords') }
     case 'bookkeeping': return { id, label: t('sections.bookkeeping'), description: t('sections.bookkeepingText'), keywords: t('sections.bookkeepingKeywords') }

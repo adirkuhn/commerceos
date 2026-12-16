@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CodedApiError } from '../../api/codedApiError'
+import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethods } from '../types'
+
+const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
+vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: auth.role } }) }))
+vi.mock('../api', () => ({ listPaymentMethods: vi.fn(), updatePaymentMethods: vi.fn() }))
+import * as api from '../api'
+import { PaymentMethodsSection } from '../PaymentMethodsSection'
+
+const accounts: PaymentAccount[] = [
+  { id: 'fa-revolut', name: 'Revolut merchant', kind: 'payment_provider', provider: 'revolut', active: true, ledger_code: '1110' },
+  { id: 'fa-stripe', name: 'Stripe', kind: 'payment_provider', provider: 'stripe', active: true, ledger_code: null },
+]
+const method = (over: Partial<PaymentMethod>): PaymentMethod => ({
+  channel: 'woocommerce', code: 'x', name: '', kind: '', account_id: null, not_paid_at_checkout: false,
+  title: '', order_count: 1, last_seen_at: '2026-12-07T10:00:00Z', saved: false, suggestion: null, ...over,
+})
+const card = method({ channel: 'pos', code: 'Card', name: 'Card terminal', kind: 'card_online', account_id: 'fa-revolut', order_count: 12, saved: true })
+const stripe = method({ code: 'stripe_cc', title: 'Credit card', order_count: 3, suggestion: { account_id: 'fa-stripe', not_paid_at_checkout: false } })
+const bacs = method({ code: 'bacs', title: 'Bank transfer', suggestion: { account_id: null, not_paid_at_checkout: true } })
+const voucher = method({ channel: 'pos', code: 'voucher', title: 'Gift card' })
+const shop = (methods: PaymentMethod[]): PaymentMethods => ({ methods, accounts })
+
+// The API answers a save with every method, those sent changed.
+function answerSaves() {
+  let current = shop([card, stripe, bacs, voucher])
+  vi.mocked(api.listPaymentMethods).mockResolvedValue(current)
+  vi.mocked(api.updatePaymentMethods).mockImplementation(async (_t, sent: PaymentMethodInput[]) => {
+    current = shop(current.methods.map(m => {
+      const s = sent.find(x => x.channel === m.channel && x.code.toLowerCase() === m.code.toLowerCase())
+      return s ? { ...m, ...s, saved: true, suggestion: s.account_id || s.not_paid_at_checkout ? null : m.suggestion } : m
+    }))
+    return current
+  })
+}
+
+function show() {
+  render(<MemoryRouter><PaymentMethodsSection /></MemoryRouter>)
+}
+
+const group = (name: string) => screen.getByRole('region', { name })
+
+describe('PaymentMethodsSection', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    auth.role = 'customer_owner'
+  })
+
+  it('shows what still needs mapping on top, then each account with its ledger code', async () => {
+    answerSaves()
+    show()
+
+    const needs = await screen.findByRole('region', { name: 'Needs mapping' })
+    expect(within(needs).getAllByRole('listitem')).toHaveLength(3)
+    expect(within(needs).getByText('stripe_cc')).toBeInTheDocument()
+    expect(within(needs).getByRole('button', { name: 'Suggested: Stripe' })).toBeInTheDocument()
+    expect(within(needs).getByRole('button', { name: 'Suggested: Not paid at checkout' })).toBeInTheDocument()
+
+    const revolut = group('Revolut merchant')
+    expect(within(revolut).getByText('Ledger 1110')).toBeInTheDocument()
+    expect(within(revolut).getByDisplayValue('Card terminal')).toBeInTheDocument()
+    expect(within(revolut).getByText('Till')).toBeInTheDocument()
+    expect(within(revolut).getByText('12 orders')).toBeInTheDocument()
+  })
+
+  it('sets where a method goes, and undoes it', async () => {
+    answerSaves()
+    show()
+    await screen.findByRole('region', { name: 'Needs mapping' })
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Where the money of Gift card goes' }), 'fa-stripe')
+
+    expect(api.updatePaymentMethods).toHaveBeenLastCalledWith('t', [
+      { channel: 'pos', code: 'voucher', name: '', kind: '', account_id: 'fa-stripe', not_paid_at_checkout: false }])
+    expect(await within(group('Stripe')).findByText('voucher')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Saved.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(api.updatePaymentMethods).toHaveBeenLastCalledWith('t', [
+      { channel: 'pos', code: 'voucher', name: '', kind: '', account_id: null, not_paid_at_checkout: false }])
+    await waitFor(() => expect(within(group('Needs mapping')).getByText('voucher')).toBeInTheDocument())
+  })
+
+  it('applies every suggestion at once', async () => {
+    answerSaves()
+    show()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Apply all 2 suggestions' }))
+
+    expect(api.updatePaymentMethods).toHaveBeenCalledWith('t', [
+      { channel: 'woocommerce', code: 'stripe_cc', name: '', kind: '', account_id: 'fa-stripe', not_paid_at_checkout: false },
+      { channel: 'woocommerce', code: 'bacs', name: '', kind: '', account_id: null, not_paid_at_checkout: true },
+    ])
+    expect(await within(group('Not paid at checkout')).findByText('bacs')).toBeInTheDocument()
+  })
+
+  it('names a method when leaving its field', async () => {
+    answerSaves()
+    show()
+    const name = await screen.findByRole('textbox', { name: 'Name for stripe_cc' })
+    expect(name).toHaveAttribute('placeholder', 'Credit card')
+
+    await userEvent.type(name, ' Stripe cards {enter}')
+
+    expect(api.updatePaymentMethods).toHaveBeenCalledWith('t', [expect.objectContaining({ code: 'stripe_cc', name: 'Stripe cards' })])
+  })
+
+  it('moves and sets the kind of the selected methods together', async () => {
+    answerSaves()
+    show()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Gift card' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select Credit card' }))
+
+    const bar = screen.getByRole('region', { name: 'Selected payment methods' })
+    expect(within(bar).getByText('2 selected')).toBeInTheDocument()
+    await userEvent.selectOptions(within(bar).getByRole('combobox', { name: 'Set kind…' }), 'voucher')
+
+    expect(api.updatePaymentMethods).toHaveBeenCalledWith('t', [
+      expect.objectContaining({ code: 'stripe_cc', kind: 'voucher' }), expect.objectContaining({ code: 'voucher', kind: 'voucher' })])
+    expect(screen.queryByRole('region', { name: 'Selected payment methods' })).not.toBeInTheDocument()
+  })
+
+  it('says so when every method is mapped, and when there are none yet', async () => {
+    vi.mocked(api.listPaymentMethods).mockResolvedValue(shop([card]))
+    show()
+    expect(await screen.findByText('Every payment method has a place for its money.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Needs mapping' })).not.toBeInTheDocument()
+  })
+
+  it('shows the empty state for a new shop', async () => {
+    vi.mocked(api.listPaymentMethods).mockResolvedValue(shop([]))
+    show()
+    expect(await screen.findByText(/No payment methods yet/)).toBeInTheDocument()
+  })
+
+  it('lets others read without changing', async () => {
+    auth.role = 'customer_staff'
+    answerSaves()
+    show()
+    expect(await screen.findByText('Only owners and admins can change payment methods.')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Suggested/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Where the money of Card terminal goes' })).toBeDisabled()
+  })
+
+  it('shows why a save failed', async () => {
+    answerSaves()
+    vi.mocked(api.updatePaymentMethods).mockRejectedValue(new CodedApiError('PAYMENT_METHOD_ACCOUNT_NOT_FOUND', 'gone'))
+    show()
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Where the money of Gift card goes' }), 'fa-stripe')
+    expect(await screen.findByRole('alert')).toHaveTextContent('That account no longer exists. Reload and pick another.')
+  })
+})

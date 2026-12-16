@@ -12,3 +12,7 @@ var (
 	ReviewDeleted = defineAction("reviews.review.deleted",
 		"A product review was removed by moderation.")
 )
+
+// Payment methods (backend/application/paymentmethods).
+var PaymentMethodsUpdated = defineAction("settings.payment_methods.updated",
+	"The shop set payment methods: their name, kind, or where their money goes; entity_id is the tenant. data: changed (channel:code of each).")

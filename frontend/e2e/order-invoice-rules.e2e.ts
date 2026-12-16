@@ -91,11 +91,10 @@ test.describe('order -> invoice rules', () => {
     await expect(page.getByText(`Invoice made by rule “${RULE}”`)).toBeVisible()
   })
 
-  // The settings every rule shares: the name walk-in sales are billed to and
-  // the account each payment method is paid into. What the shop had is put
-  // back afterwards.
+  // The settings every rule shares: the name walk-in sales are billed to.
+  // What the shop had is put back afterwards.
   test('the settings for every rule are saved from the workflow page', async ({ page, request, token }) => {
-    type Settings = { walk_in_name: string; payment_accounts: { payment_method: string; account_id: string }[] }
+    type Settings = { walk_in_name: string }
     const before = await api<Settings>(request, token, '/order-invoice-rule-settings', { method: 'GET' })
     try {
       const flows = await api<Workflow[]>(request, token, '/invoice-workflows', { method: 'GET' })
@@ -108,7 +107,6 @@ test.describe('order -> invoice rules', () => {
 
       const after = await api<Settings>(request, token, '/order-invoice-rule-settings', { method: 'GET' })
       expect(after.walk_in_name).toBe('Till sale (e2e)')
-      expect(after.payment_accounts).toEqual(before.payment_accounts)
     } finally {
       await api(request, mintToken(), '/order-invoice-rule-settings', { method: 'PUT', body: before })
     }

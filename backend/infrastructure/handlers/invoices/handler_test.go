@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
@@ -451,7 +452,7 @@ func TestInvoiceOrderPayment(t *testing.T) {
 	assert.Equal(t, "settle", s.calls[len(s.calls)-1])
 
 	for err, code := range map[error]int{
-		workflows.ErrRuleNoPaymentAccount: http.StatusUnprocessableEntity, workflows.ErrRulePaymentAccountNotBooked: http.StatusUnprocessableEntity,
+		paymentmethods.ErrNoAccount: http.StatusUnprocessableEntity, paymentmethods.ErrAccountNotBooked: http.StatusUnprocessableEntity,
 		invoices.ErrOrderPaymentDiffers: http.StatusUnprocessableEntity, invoices.ErrOrderNotPaid: http.StatusConflict,
 	} {
 		w := serve(&stubService{err: fmt.Errorf("settleInvoiceFromOrder: %w", err)}, http.MethodPost, "/api/v1/invoices/inv-1/order-payment", nil)

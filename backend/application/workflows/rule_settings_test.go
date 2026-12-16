@@ -2,6 +2,7 @@ package workflows_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,15 +28,12 @@ func (r *stubRuleSettings) SaveRuleSettings(_ context.Context, s workflows.RuleS
 	r.s = s
 	return nil
 }
-func (r *stubRuleSettings) PaymentBookingFor(context.Context, string) (*workflows.PaymentBooking, error) {
-	return nil, workflows.ErrRuleNoPaymentAccount
-}
 
 func TestRuleSettings_SaveAndRead(t *testing.T) {
-	store, outbox := &stubRuleSettings{s: workflows.RuleSettings{PaymentAccounts: []workflows.PaymentAccount{}}}, &eventrecordtest.Outbox{}
+	store, outbox := &stubRuleSettings{}, &eventrecordtest.Outbox{}
 	svc := appworkflows.NewService(mockDB(t, 4), newRepo(), outbox).WithRuleSettings(store)
 
-	saved, err := svc.SaveRuleSettings(ctx(), " Kassaverkoop ", []workflows.PaymentAccount{{PaymentMethod: "Revolut", AccountID: "fa-1"}})
+	saved, err := svc.SaveRuleSettings(ctx(), " Kassaverkoop ")
 
 	require.NoError(t, err)
 	assert.Equal(t, "Kassaverkoop", saved.WalkInName)
@@ -51,10 +49,10 @@ func TestRuleSettings_Refused(t *testing.T) {
 	store := &stubRuleSettings{}
 	svc := appworkflows.NewService(mockDB(t, 4), newRepo(), &eventrecordtest.Outbox{}).WithRuleSettings(store)
 
-	_, err := svc.SaveRuleSettings(ctx(), "", []workflows.PaymentAccount{{PaymentMethod: "cash", AccountID: ""}})
-	assert.ErrorIs(t, err, workflows.ErrRulePaymentAccountRequired)
+	_, err := svc.SaveRuleSettings(ctx(), "a\nb")
+	assert.ErrorIs(t, err, workflows.ErrRuleWalkInNameInvalid)
 
-	store.saveErr = workflows.ErrRulePaymentAccountNotFound
-	_, err = svc.SaveRuleSettings(ctx(), "", []workflows.PaymentAccount{{PaymentMethod: "cash", AccountID: "gone"}})
-	assert.ErrorIs(t, err, workflows.ErrRulePaymentAccountNotFound)
+	store.saveErr = errors.New("database gone")
+	_, err = svc.SaveRuleSettings(ctx(), "")
+	assert.ErrorIs(t, err, store.saveErr)
 }

@@ -52,6 +52,7 @@ import (
 	genscanning "github.com/adirkuhn/commerceos/api/scanning"
 	genscheduler "github.com/adirkuhn/commerceos/api/scheduler"
 	gensearch "github.com/adirkuhn/commerceos/api/search"
+	genpaymentmethods "github.com/adirkuhn/commerceos/api/paymentmethods"
 	gensenders "github.com/adirkuhn/commerceos/api/senders"
 	gensettings "github.com/adirkuhn/commerceos/api/settings"
 	gensetup "github.com/adirkuhn/commerceos/api/setup"
@@ -120,6 +121,7 @@ import (
 	scanninghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/scanning"
 	schedulerhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/scheduler"
 	searchhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/search"
+	paymentmethodshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/paymentmethods"
 	sendershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/senders"
 	settingshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/settings"
 	setuphandler "github.com/adirkuhn/commerceos/infrastructure/handlers/setup"
@@ -624,6 +626,18 @@ func main() {
 	sendersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(sendersSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	sendersGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	sendershandler.Register(sendersGroup, db, outboxRepo)
+
+	// Payment methods: what each code a shop's orders carry is called and
+	// where its money goes; a setting, not gated. Anyone reads them;
+	// owners and admins change them.
+	paymentMethodsSpec, err := genpaymentmethods.GetSpec()
+	if err != nil {
+		log.Fatalf("paymentmethods: load openapi spec: %v", err)
+	}
+	paymentMethodsGroup := v1.Group("")
+	paymentMethodsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(paymentMethodsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	paymentMethodsGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
+	paymentmethodshandler.Register(paymentMethodsGroup, db, outboxRepo)
 
 	// Custom fields: a shop's own extra fields on its records; a setting,
 	// not gated as a whole. Owners and admins keep the fields (checked per
