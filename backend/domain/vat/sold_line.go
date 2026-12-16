@@ -162,3 +162,21 @@ func Charges(rate int, net, tax, quantity int64) bool {
 	}
 	return offBy(rate, net, tax) <= roundingPerUnit*quantity
 }
+
+// Untaxed says the channel priced the line but charged no VAT on it.
+func (l SoldLine) Untaxed() bool { return l.TaxKnown && l.Tax == 0 && l.Net > 0 }
+
+// ForUntaxed is the code of an Untaxed line from a channel that always
+// owes VAT (a till in the shop): the product's own code, whatever its
+// rate (a product coded 0% or exempt is a choice made on it), else the
+// shop's default. A 0% charge there means the channel lacks the product's
+// tax setting, not a zero-rated sale. ok is false when neither is known.
+func (s SalesCodes) ForUntaxed(l SoldLine) (Code, bool) {
+	if c, ok := s.known(l.ProductCodeID); ok {
+		return c, true
+	}
+	if s.def != nil {
+		return *s.def, true
+	}
+	return Code{}, false
+}

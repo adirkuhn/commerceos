@@ -49,14 +49,79 @@ func TestReceivePOSSalesOrder_lineGetsTheCodeOfTheRateCharged(t *testing.T) {
 		// €0.44 + 9% sold at €0.49: the POS shows €0.05 tax, 11.4%.
 		appoms.ReceivePOSSalesOrderLineItemInput{Name: "Bread roll", Quantity: 1, PriceMinorUnits: 49, TotalMinorUnits: 49, TotalTaxMinorUnits: 5},
 		appoms.ReceivePOSSalesOrderLineItemInput{Name: "Wine", Quantity: 1, PriceMinorUnits: 1210, TotalMinorUnits: 1210, TotalTaxMinorUnits: 210},
-		appoms.ReceivePOSSalesOrderLineItemInput{Name: "Stamp", Quantity: 1, PriceMinorUnits: 100, TotalMinorUnits: 100},
 	)
 
-	require.Len(t, lines.created, 3)
+	require.Len(t, lines.created, 2)
 	require.NotNil(t, lines.created[0].VATCodeID)
 	assert.Equal(t, "sales-low", *lines.created[0].VATCodeID)
 	assert.Equal(t, "sales-high", *lines.created[1].VATCodeID)
-	assert.Equal(t, "sales-zero", *lines.created[2].VATCodeID)
+}
+
+// receiveUntaxedPOSSale receives one till sale whose lines carry no VAT,
+// with the SKUs given, and returns the saved order, lines and activities.
+func receiveUntaxedPOSSale(t *testing.T, skus map[string]*pmsDomain.SKU, lines ...appoms.ReceivePOSSalesOrderLineItemInput) (omsDomain.SalesOrder, []omsDomain.SalesOrderLineItem, []omsDomain.SalesOrderActivity) {
+	t.Helper()
+	orders, lineItemRepo, activities := &stubSalesOrderRepo{}, &stubSalesOrderLineItemRepo{}, &stubSalesOrderActivityRepo{}
+	codes := apptax.NewSalesLineCodes(&stubVATCodes{codes: dutchSalesCodes()}, nil, &stubVATProblems{})
+	uc := appoms.NewReceivePOSSalesOrderUseCase(newMockGormDBN(t, 1), orders, &stubOrigins{}, lineItemRepo,
+		&stubSalesOrderLineItemStockMovementRepo{}, &stubSalesOrderPaymentRepo{}, &stubSKURepo{byID: skus}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, codes).
+		WithActivities(activities)
+	var total int64
+	for _, l := range lines {
+		total += l.TotalMinorUnits
+	}
+	_, err := uc.Execute(context.Background(), appoms.ReceivePOSSalesOrderInput{
+		ExternalOrderID: "pos-1", WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(),
+		// pending: no stock moves, so the SKUs need no movements.
+		Status: "pending", TotalMinorUnits: total, LineItems: lines,
+	})
+	require.NoError(t, err)
+	require.Len(t, orders.created, 1)
+	return orders.created[0], lineItemRepo.created, activities.created
+}
+
+func TestReceivePOSSalesOrder_untaxedLineTakesTheProductsCode(t *testing.T) {
+	low := "sales-low"
+	order, lines, activities := receiveUntaxedPOSSale(t, map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1", VATCodeID: &low}},
+		appoms.ReceivePOSSalesOrderLineItemInput{SKUID: strPtr("sku-1"), Name: "Tea", Quantity: 1, PriceMinorUnits: 299, SubtotalMinorUnits: 299, TotalMinorUnits: 299})
+
+	require.Len(t, lines, 1)
+	assert.Equal(t, "sales-low", *lines[0].VATCodeID)
+	assert.Equal(t, int64(299), lines[0].TotalMinorUnits, "what was paid stands")
+	assert.Equal(t, int64(25), lines[0].TotalTaxMinorUnits, "9% taken out of €2.99")
+	assert.Equal(t, int64(25), order.TaxTotalMinorUnits)
+	assert.Equal(t, int64(299), order.TotalMinorUnits)
+	require.Len(t, activities, 1, "the shop sees the till charged no VAT")
+	assert.Equal(t, omsDomain.ActivityTypeUntaxedLinesTaxed, activities[0].ActivityType)
+	assert.Equal(t, omsDomain.SystemUserID, activities[0].UserID)
+	assert.JSONEq(t, `{"lines":1}`, string(activities[0].Metadata))
+}
+
+func TestReceivePOSSalesOrder_untaxedLineWithoutProductCodeTakesTheDefault(t *testing.T) {
+	order, lines, activities := receiveUntaxedPOSSale(t, map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1"}},
+		appoms.ReceivePOSSalesOrderLineItemInput{SKUID: strPtr("sku-1"), Name: "Tea", Quantity: 1, PriceMinorUnits: 299, SubtotalMinorUnits: 299, TotalMinorUnits: 299},
+		appoms.ReceivePOSSalesOrderLineItemInput{Name: "Bag", Quantity: 1, PriceMinorUnits: 50, SubtotalMinorUnits: 50, TotalMinorUnits: 50})
+
+	require.Len(t, lines, 2)
+	for _, l := range lines {
+		assert.Equal(t, "sales-low", *l.VATCodeID, l.Name+": the shop's default")
+	}
+	assert.Equal(t, int64(25), lines[0].TotalTaxMinorUnits)
+	assert.Equal(t, int64(4), lines[1].TotalTaxMinorUnits, "9% taken out of €0.50")
+	assert.Equal(t, int64(29), order.TaxTotalMinorUnits)
+	require.Len(t, activities, 1)
+	assert.JSONEq(t, `{"lines":2}`, string(activities[0].Metadata))
+}
+
+func TestReceivePOSSalesOrder_untaxedLineOfAZeroRatedProductStaysZero(t *testing.T) {
+	zero := "sales-zero"
+	order, lines, activities := receiveUntaxedPOSSale(t, map[string]*pmsDomain.SKU{"sku-1": {ID: "sku-1", VATCodeID: &zero}},
+		appoms.ReceivePOSSalesOrderLineItemInput{SKUID: strPtr("sku-1"), Name: "Stamp", Quantity: 1, PriceMinorUnits: 100, SubtotalMinorUnits: 100, TotalMinorUnits: 100})
+
+	assert.Equal(t, "sales-zero", *lines[0].VATCodeID, "coded 0% on the product: a choice")
+	assert.Zero(t, lines[0].TotalTaxMinorUnits)
+	assert.Zero(t, order.TaxTotalMinorUnits)
+	assert.Empty(t, activities, "nothing to tell")
 }
 
 func TestReceivePOSSalesOrder_zeroLineGetsTheProductsCodeElseTheDefault(t *testing.T) {

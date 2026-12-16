@@ -54,6 +54,12 @@ const (
 	ActivityTypeInvoiceRuleHeld   = "invoice_rule_held"
 )
 
+// ActivityTypeUntaxedLinesTaxed is logged when a till sent priced lines
+// without VAT and they were taxed at their product's code, else the
+// shop's default (the till lacks the products' tax setting). Metadata
+// carries lines, how many.
+const ActivityTypeUntaxedLinesTaxed = "untaxed_lines_taxed"
+
 // SystemUserID is the user of an activity nobody did by hand -- one the
 // shop's own automation recorded.
 const SystemUserID = "00000000-0000-0000-0000-000000000000"
