@@ -559,13 +559,17 @@ func (s *Service) List(ctx context.Context, f incoming.Filter, state incoming.Pa
 		if err != nil {
 			return err
 		}
+		not, err := s.notDuplicates(ctx)
+		if err != nil {
+			return err
+		}
 		today := s.now().UTC()
 		out = make([]Listed, 0, len(list))
 		for _, d := range list {
 			if state != incoming.StateNone && d.Settlement(today).State != state {
 				continue
 			}
-			out = append(out, Listed{Document: d, PossibleDuplicate: len(incoming.Duplicates(d, recent)) > 0})
+			out = append(out, Listed{Document: d, PossibleDuplicate: len(apart(d.ID, incoming.Duplicates(d, recent), not)) > 0})
 		}
 		return nil
 	})
@@ -587,7 +591,11 @@ func (s *Service) Duplicates(ctx context.Context, id string) ([]incoming.Duplica
 		if err != nil {
 			return err
 		}
-		out = incoming.Duplicates(*d, candidates)
+		not, err := s.notDuplicates(ctx)
+		if err != nil {
+			return err
+		}
+		out = apart(d.ID, incoming.Duplicates(*d, candidates), not)
 		return nil
 	})
 	if err != nil {

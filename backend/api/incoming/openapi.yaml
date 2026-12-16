@@ -106,6 +106,26 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/not-duplicate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: markIncomingNotDuplicate
+      summary: Say this document and another are two different documents (keep both)
+      description: >-
+        For a pair suspected of being one document stored twice that is not: both documents stay as they are, and the
+        pair is no longer suspected (GET /incoming-documents/duplicates, GET .../{id}/duplicates and possible_duplicate
+        leave it out). Saying it again changes nothing. Other pairs either document is in are still suspected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NotDuplicateInput' }
+      responses:
+        '204': { description: kept apart }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/bulk/{action}:
     parameters:
       - { name: action, in: path, required: true, schema: { type: string, enum: [delete, book] } }
@@ -749,6 +769,11 @@ components:
       properties:
         data: { $ref: '#/components/schemas/IncomingDocument' }
         already_stored: { type: boolean, description: "the files sent are stored already, on this document; nothing was added" }
+    NotDuplicateInput:
+      type: object
+      required: [other_id]
+      properties:
+        other_id: { type: string, description: the other document of the pair }
     MergeInput:
       type: object
       required: [duplicate_id]

@@ -28,6 +28,8 @@ type memDedupe struct {
 	booked map[string]time.Time
 	lock   periods.Lock
 	merged [][2]string
+	// apart are the pairs marked as not duplicates, by entity.
+	apart map[string]dedupe.NotDuplicates
 }
 
 func (m *memDedupe) stored(d incoming.Document) incoming.Stored {
@@ -119,6 +121,21 @@ func (m *memDedupe) Add(_ context.Context, refs []dedupe.Ref) error {
 func (m *memDedupe) Of(context.Context, string, string) ([]dedupe.Ref, error) { return m.refs, nil }
 func (m *memDedupe) Lock(context.Context) (periods.Lock, error)               { return m.lock, nil }
 
+func (m *memDedupe) MarkNotDuplicate(_ context.Context, entity string, p dedupe.Pair) error {
+	if m.apart == nil {
+		m.apart = map[string]dedupe.NotDuplicates{}
+	}
+	if m.apart[entity] == nil {
+		m.apart[entity] = dedupe.NotDuplicates{}
+	}
+	m.apart[entity][p] = true
+	return nil
+}
+
+func (m *memDedupe) NotDuplicates(_ context.Context, entity string) (dedupe.NotDuplicates, error) {
+	return m.apart[entity], nil
+}
+
 func (d deps) dedupe(t *testing.T) *memDedupe {
 	return &memDedupe{t: t, docs: d.repo, files: d.files, outbox: d.outbox, booked: map[string]time.Time{}}
 }
@@ -128,7 +145,7 @@ func (d deps) dedupe(t *testing.T) *memDedupe {
 func withDedupe(m *memDedupe) *appincoming.Service {
 	d := deps{repo: m.docs, files: m.files, outbox: m.outbox}
 	return appincoming.NewService(mockDB(m.t, 60), d.repo, codes(), stubShop{s: settingsDomain.TenantSettings{DefaultCurrency: "EUR"}}, d.files, d.outbox).
-		WithClock(func() time.Time { return today }).WithDedupe(appincoming.Dedupe{Store: m, Refs: m, Merger: m, Bookings: m, Locks: m})
+		WithClock(func() time.Time { return today }).WithDedupe(appincoming.Dedupe{Store: m, Refs: m, Merger: m, Bookings: m, Locks: m, NotDuplicates: m})
 }
 
 // recorded is an event as recorded: its entity and data.

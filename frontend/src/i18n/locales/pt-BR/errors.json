@@ -1083,6 +1083,7 @@
   "PARTY_MERGE_LOCKED": "O que seria removido tem lançamentos em um ano fechado, em um período de IVA declarado ou antes do início da contabilidade. Mantenha esse e mescle o outro nele.",
   "PARTY_MERGE_MANUAL_BOOKINGS": "O que seria removido aparece em lançamentos manuais do diário. Mantenha esse e mescle o outro nele.",
   "INCOMING_MERGE_SAME": "Um documento não pode ser mesclado com ele mesmo.",
+  "NOT_DUPLICATE_SAME": "Um registro não pode ser marcado como não duplicado de si mesmo.",
   "INCOMING_MERGE_LOCKED": "O documento a ser removido, ou um pagamento dele, está lançado em um ano fechado, em um período de IVA declarado ou antes do início da contabilidade. Mantenha esse e mescle o outro nele.",
   "INCOMING_MERGE_PAYMENTS_ON_DRAFT": "O documento a ser removido tem pagamentos, e o que fica não é uma fatura, recibo ou nota de crédito lançada. Mantenha o outro.",
   "INCOMING_MERGE_KINDS_DIFFER": "O documento a ser removido tem pagamentos. Eles não podem passar de uma nota de crédito para uma fatura ou recibo, nem o contrário.",
