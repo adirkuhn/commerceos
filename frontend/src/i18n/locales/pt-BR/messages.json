@@ -123,7 +123,7 @@
     "when": "Quando isto acontecer"
   },
   "sent": {
-    "search": "Buscar destinatário ou assunto",
+    "search": "Buscar destinatário, assunto ou número da fatura",
     "allStatuses": "Todos os status",
     "allSources": "Todas as origens",
     "from": "De",
@@ -151,19 +151,28 @@
     "status": {
       "sent": "Enviado",
       "failed": "Falhou",
-      "skipped": "Ignorado"
+      "skipped": "Ignorado",
+      "scheduled": "Agendado",
+      "sending": "Enviando",
+      "unknown": "Desconhecido"
     },
     "source": {
       "automation": "Regra de automação",
       "notification": "Notificação da equipe",
       "sign_in_link": "Link de acesso à loja",
       "newsletter": "Newsletter",
-      "supplier_issues": "Problemas com fornecedor"
+      "supplier_issues": "Problemas com fornecedor",
+      "invoice": "Fatura"
     },
     "reason": {
       "noRecipient": "Ninguém para enviar (sem e-mail do cliente e sem destinatários extras)",
-      "templateDisabled": "O modelo está desativado"
-    }
+      "templateDisabled": "O modelo está desativado",
+      "unknown": "Pode ou não ter sido enviado. Verifique antes de enviar de novo."
+    },
+    "invoiceNumber": "Fatura {{number}}",
+    "creditNoteNumber": "Nota de crédito {{number}}",
+    "invoiceAttached": "O PDF da fatura foi anexado.",
+    "noInvoiceBody": "Este e-mail foi enviado antes de os e-mails de fatura serem guardados, então os destinatários e a mensagem não são conhecidos."
   },
   "tabs": {
     "conversations": "Conversas",

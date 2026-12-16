@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Search, Trash2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
@@ -13,16 +13,18 @@ import type { SentEmailList, SentEmailSource, SentEmailStatus } from '../types'
 import { SENT_PATH } from '../messageCenterPaths'
 import { SentEmailDetail } from './SentEmailDetail'
 import {
-  SENT_EMAIL_SOURCES, SENT_EMAIL_STATUSES, STATUS_CLASSES, dayEnd, dayStart, sentReason, sentSourceLabels, sentStatusLabels,
+  SENT_EMAIL_SOURCES, SENT_EMAIL_STATUSES, STATUS_CLASSES, dayEnd, dayStart, invoiceLabel, sentReason, sentSourceLabels, sentStatusLabels,
 } from './sentLabels'
+import { invoicePath } from '../../assistant/format'
 
 const PER_PAGE = 50
 const ALL = 'all'
 const FILTER_RESETS = { resets: ['page'] } as const
 
 // SentEmailsPanel is the Message Center's email history: every email sent,
-// failed or skipped, kept until deleted. Filters and page live in the URL;
-// /message-center/sent/<id> opens one email.
+// failed or skipped, kept until deleted, and the shop's invoice emails
+// (kept with their invoice, so not deletable here). Filters and page live
+// in the URL; /message-center/sent/<id> opens one email.
 export default function SentEmailsPanel() {
   const { token } = useAuth()
   const { t } = useTranslation(['messages', 'common'])
@@ -146,21 +148,29 @@ export default function SentEmailsPanel() {
           <tbody className="divide-y divide-line/60">
             {!list && !error && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>}
             {list && list.items.length === 0 && <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{t('sent.empty')}</td></tr>}
-            {list?.items.map(e => (
-              <tr key={e.id} className="hover:bg-hover/60 cursor-pointer" onClick={() => navigate(`${SENT_PATH}/${encodeURIComponent(e.id)}${location.search}`)}>
-                <td className="px-3 py-2.5" onClick={ev => ev.stopPropagation()}>
-                  <input type="checkbox" aria-label={t('sent.select', { subject: e.subject })} checked={selected.has(e.id)} onChange={() => toggle(e.id)} />
-                </td>
-                <td className="px-3 py-2.5 whitespace-nowrap text-ink-3">{formatDateTime(e.created_at)}</td>
-                <td className="px-3 py-2.5 text-ink-2">{e.recipient || '—'}</td>
-                <td className="px-3 py-2.5 max-w-[320px] truncate text-ink">{e.subject}</td>
-                <td className="px-3 py-2.5 text-ink-3">{sourceLabels[e.source]}</td>
-                <td className="px-3 py-2.5">
-                  <span className={STATUS_CLASSES[e.status]}>{statusLabels[e.status]}</span>
-                  {e.status !== 'sent' && <span className="block text-2xs text-ink-4 max-w-[220px] truncate" title={sentReason(t, e)}>{sentReason(t, e)}</span>}
-                </td>
-              </tr>
-            ))}
+            {list?.items.map(e => {
+              const invoice = e.source === 'invoice'
+              const reason = sentReason(t, e)
+              return (
+                <tr key={e.id} className="hover:bg-hover/60 cursor-pointer" onClick={() => navigate(`${SENT_PATH}/${encodeURIComponent(e.id)}${location.search}`)}>
+                  <td className="px-3 py-2.5" onClick={ev => ev.stopPropagation()}>
+                    {!invoice && <input type="checkbox" aria-label={t('sent.select', { subject: e.subject })} checked={selected.has(e.id)} onChange={() => toggle(e.id)} />}
+                  </td>
+                  <td className="px-3 py-2.5 whitespace-nowrap text-ink-3">{formatDateTime(e.created_at)}</td>
+                  <td className="px-3 py-2.5 text-ink-2">{e.recipient || '—'}</td>
+                  <td className="px-3 py-2.5 max-w-[320px] truncate text-ink">{e.subject || '—'}</td>
+                  <td className="px-3 py-2.5 text-ink-3">
+                    {invoice
+                      ? <Link to={invoicePath(e.invoice_id)} onClick={ev => ev.stopPropagation()} className="text-accent hover:underline">{invoiceLabel(t, e)}</Link>
+                      : sourceLabels[e.source]}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className={STATUS_CLASSES[e.status]}>{statusLabels[e.status]}</span>
+                    {reason && <span className="block text-2xs text-ink-4 max-w-[220px] truncate" title={reason}>{reason}</span>}
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

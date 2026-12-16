@@ -500,7 +500,7 @@ func TestSendInvoice(t *testing.T) {
 	assert.Equal(t, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"jan@example.com", "b@example.com"}, Subject: "Factuur", Body: "Hallo", AttachUBL: true,
 		IdempotencyKey: "click-1"}, docs.sent)
 	assert.JSONEq(t, `{"data":{"id":"","method":"email","attach_ubl":true,"scheduled_for":null,"sent_at":"2026-12-02T09:00:00Z","failed_at":null,"cancelled_at":null,
-		"waiting":false,"state":"sent","created_at":"2026-12-02T09:00:00Z"}}`, w.Body.String(), "who it went to is not answered")
+		"waiting":false,"state":"sent","recipients":["jan@example.com","b@example.com"],"created_at":"2026-12-02T09:00:00Z"}}`, w.Body.String(), "who it went to is kept")
 
 	*docs = stubDocs{err: invoices.ErrSendKeyReused}
 	assert.Equal(t, http.StatusConflict, serve(&stubService{}, http.MethodPost, "/api/v1/invoices/inv-1/send", map[string]any{"method": "manual", "idempotency_key": "click-1"}).Code)

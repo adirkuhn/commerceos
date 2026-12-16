@@ -10,6 +10,8 @@ describe('sentReason', () => {
     expect(sentReason(t, { status: 'skipped', reason: 'template_disabled' })).toBe('t:sent.reason.templateDisabled')
     expect(sentReason(t, { status: 'failed', reason: '550 mailbox unavailable' })).toBe('550 mailbox unavailable')
     expect(sentReason(t, { status: 'sent', reason: '' })).toBe('')
+    expect(sentReason(t, { status: 'unknown', reason: '' })).toBe('t:sent.reason.unknown')
+    expect(sentReason(t, { status: 'scheduled', reason: '' })).toBe('')
   })
 })
 

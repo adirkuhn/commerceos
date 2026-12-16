@@ -55,12 +55,12 @@ func (r *InvoiceSendRepo) tx(ctx context.Context) (*gorm.DB, error) {
 	return tx.WithContext(ctx), nil
 }
 
-// toModel writes a send; an email is kept only while it waits.
+// toSendModel writes a send; an email is kept unless it was cancelled.
 func toSendModel(s invoices.Send) invoiceSendModel {
 	m := invoiceSendModel{ID: s.ID, TenantID: s.TenantID, InvoiceID: s.InvoiceID, Method: string(s.Method), AttachUBL: s.AttachUBL,
 		ScheduledFor: s.ScheduledFor, ClaimedAt: s.ClaimedAt, SentAt: s.SentAt, FailedAt: s.FailedAt, CancelledAt: s.CancelledAt,
 		Key: optional(s.IdempotencyKey), CreatedBy: s.CreatedBy, CreatedAt: s.CreatedAt}
-	if keepsEmail(s.ScheduledFor, s.SentAt, s.CancelledAt, s.FailedAt) {
+	if s.Method == invoices.SendEmail && s.CancelledAt == nil {
 		subject, body := s.Subject, s.Body
 		m.Recipients, m.Subject, m.Body = textArray(s.Recipients), &subject, &body
 	}

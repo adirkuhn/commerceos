@@ -23,7 +23,8 @@ import * as api from '../../api'
 function entry(overrides: Partial<SentEmailSummary> = {}): SentEmailSummary {
   return {
     id: 'e1', source: 'automation', recipient: 'ana@example.com', subject: 'Order #1001 confirmed', status: 'sent', reason: '',
-    rule_id: 'r1', template_id: 't1', trigger_subject: 'storefront.order.placed', created_at: '2026-10-12T09:30:00Z', ...overrides,
+    rule_id: 'r1', template_id: 't1', trigger_subject: 'storefront.order.placed', invoice_id: '', invoice_number: '', credit_note: false,
+    created_at: '2026-10-12T09:30:00Z', ...overrides,
   }
 }
 
@@ -118,5 +119,77 @@ describe('SentEmailsPanel', () => {
     expect(await screen.findByText('Nothing was sent, so there is no message to show.')).toBeInTheDocument()
     const status = screen.getByText('Status').nextElementSibling as HTMLElement
     expect(within(status).getByText(/The template is switched off/)).toBeInTheDocument()
+  })
+
+  describe('invoice emails', () => {
+    const invoiceEmail = (overrides: Partial<SentEmailSummary> = {}) => entry({
+      id: 's1', source: 'invoice', recipient: 'billing@example.com, jan@example.com', subject: 'Factuur 2026-0001', status: 'sent',
+      rule_id: '', template_id: '', trigger_subject: '', invoice_id: 'inv-1', invoice_number: '2026-0001', ...overrides,
+    })
+
+    beforeEach(() => {
+      vi.mocked(api.listSentEmails).mockResolvedValue(page([
+        invoiceEmail({ id: 's3', status: 'scheduled', subject: 'Factuur {invoice_number}', recipient: 'later@example.com' }),
+        invoiceEmail(),
+        invoiceEmail({ id: 's2', status: 'failed', credit_note: true, invoice_id: 'inv-2', invoice_number: '2026-0002', subject: 'Creditnota 2026-0002' }),
+        invoiceEmail({ id: 's4', status: 'unknown', subject: 'Factuur 2026-0003', invoice_number: '2026-0003' }),
+        invoiceEmail({ id: 's5', recipient: '', subject: '', invoice_number: '2026-0004' }),
+        entry(),
+      ]))
+    })
+
+    it('lists them with whom, status and a link to the invoice', async () => {
+      renderAt(<SentEmailsPanel />, '/message-center/sent')
+
+      expect(await screen.findByText('Factuur 2026-0001')).toBeInTheDocument()
+      const sent = screen.getByText('Factuur 2026-0001').closest('tr') as HTMLElement
+      expect(within(sent).getByText('billing@example.com, jan@example.com')).toBeInTheDocument()
+      expect(within(sent).getByRole('link', { name: 'Invoice 2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
+      expect(screen.getByRole('link', { name: 'Credit note 2026-0002' })).toHaveAttribute('href', '/invoices/inv-2')
+      const scheduled = screen.getByText('Factuur {invoice_number}').closest('tr') as HTMLElement
+      expect(within(scheduled).getByText('Scheduled')).toBeInTheDocument()
+      const failed = screen.getByText('Creditnota 2026-0002').closest('tr') as HTMLElement
+      expect(within(failed).getByText('Failed')).toBeInTheDocument()
+      expect(screen.getByText('It may or may not have gone out. Check before sending again.')).toBeInTheDocument()
+      const legacy = screen.getByRole('link', { name: 'Invoice 2026-0004' }).closest('tr') as HTMLElement
+      expect(within(legacy).getAllByText('—').length).toBeGreaterThan(0)
+    })
+
+    it('cannot be selected for deleting: they stay with the invoice', async () => {
+      renderAt(<SentEmailsPanel />, '/message-center/sent')
+      await screen.findByText('Factuur 2026-0001')
+
+      expect(screen.queryByLabelText('Select “Factuur 2026-0001”')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Select “Order #1001 confirmed”')).toBeInTheDocument()
+    })
+
+    it('the source filter offers invoices', async () => {
+      renderAt(<SentEmailsPanel />, '/message-center/sent')
+      await screen.findByText('Factuur 2026-0001')
+
+      await userEvent.selectOptions(screen.getByLabelText('Source'), 'invoice')
+
+      await waitFor(() => expect(api.listSentEmails).toHaveBeenLastCalledWith('tok', expect.objectContaining({ source: 'invoice' })))
+    })
+
+    it('opening one shows its message and the invoice, without delete', async () => {
+      vi.mocked(api.getSentEmail).mockResolvedValue({ ...invoiceEmail(), html_body: '<p>Hallo</p>' })
+      const { router } = renderAt(<SentEmailsPanel />, '/message-center/sent')
+
+      await userEvent.click(await screen.findByText('Factuur 2026-0001'))
+
+      expect(router.state.location.pathname).toBe('/message-center/sent/s1')
+      expect(await screen.findByTitle('Email as sent')).toHaveAttribute('srcdoc', '<p>Hallo</p>')
+      expect(screen.getByRole('link', { name: 'Invoice 2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
+      expect(screen.getByText('The invoice PDF was attached.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
+    })
+
+    it('one sent before emails were kept says so', async () => {
+      vi.mocked(api.getSentEmail).mockResolvedValue({ ...invoiceEmail({ recipient: '', subject: '' }), html_body: '' })
+      renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent/s1')
+
+      expect(await screen.findByText('This email was sent before invoice emails were kept, so its recipients and message are not known.')).toBeInTheDocument()
+    })
   })
 })

@@ -129,9 +129,11 @@ paths:
       description: >-
         Every email CommerceOS sent (automations, notifications, sign-in
         links, newsletter), failed to send, or -- for automation rules --
-        skipped, kept until deleted. "sent" means the mail server accepted
-        it; SMTP reports nothing about delivery after that. Bodies are left
-        out; GET /sent-emails/{id} has them.
+        skipped, kept until deleted; and the shop's invoice and credit note
+        emails (source invoice), read from the invoice's own sends: sent,
+        failed, planned or going out, not cancelled ones. "sent" means the
+        mail server accepted it; SMTP reports nothing about delivery after
+        that. Bodies are left out; GET /sent-emails/{id} has them.
       parameters:
         - name: status
           in: query
@@ -141,7 +143,7 @@ paths:
           schema: { $ref: '#/components/schemas/SentEmailSource' }
         - name: q
           in: query
-          description: Matches recipient or subject (case-insensitive, literal).
+          description: Matches recipient, subject or invoice number (case-insensitive, literal).
           schema: { type: string }
         - name: from
           in: query
@@ -171,7 +173,9 @@ paths:
     post:
       operationId: deleteSentEmails
       summary: Delete entries from the email history
-      description: Entries already gone are ignored; the response says how many were removed.
+      description: >-
+        Entries already gone are ignored, as are invoice emails: they stay
+        with their invoice. The response says how many were removed.
       requestBody:
         required: true
         content:
@@ -206,6 +210,7 @@ paths:
     delete:
       operationId: deleteSentEmail
       summary: Delete one email from the history
+      description: An invoice email is not deleted from here (404); it stays with its invoice.
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
@@ -488,20 +493,31 @@ components:
 
     SentEmailStatus:
       type: string
-      enum: [sent, failed, skipped]
-      description: sent -- accepted by the mail server; failed -- not sent (reason has the error); skipped -- an automation rule matched but sent nothing (reason has why).
+      enum: [sent, failed, skipped, scheduled, sending, unknown]
+      description: >-
+        sent -- accepted by the mail server; failed -- not sent (reason has
+        the error, for history entries); skipped -- an automation rule
+        matched but sent nothing (reason has why). Invoice emails only:
+        scheduled -- planned for later; sending -- going out now; unknown --
+        taken for sending 15 minutes ago and never ended, it may or may not
+        have gone.
 
     SentEmailSource:
       type: string
-      enum: [automation, notification, sign_in_link, newsletter, supplier_issues]
+      enum: [automation, notification, sign_in_link, newsletter, supplier_issues, invoice]
 
     SentEmailSummary:
       type: object
-      required: [id, source, recipient, subject, status, reason, rule_id, template_id, trigger_subject, created_at]
+      required: [id, source, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, created_at]
       properties:
         id: { type: string }
         source: { $ref: '#/components/schemas/SentEmailSource' }
-        recipient: { type: string, description: Empty for a skip with nobody to send to. }
+        recipient:
+          type: string
+          description: >-
+            Empty for a skip with nobody to send to, and for invoice emails
+            sent before December 2026 (whom they went to was not kept). An
+            invoice email to several addresses lists them, comma-separated.
         subject: { type: string }
         status: { $ref: '#/components/schemas/SentEmailStatus' }
         reason:
@@ -513,7 +529,13 @@ components:
         rule_id: { type: string, description: The automation rule (automation emails only). }
         template_id: { type: string, description: The message template (automation emails only). }
         trigger_subject: { type: string, description: The event that triggered it (automation emails only). }
-        created_at: { type: string, format: date-time }
+        invoice_id: { type: string, description: The invoice or credit note emailed (invoice emails only). }
+        invoice_number: { type: string, description: Its number (invoice emails only). }
+        credit_note: { type: boolean, description: The invoice email is a credit note's. }
+        created_at:
+          type: string
+          format: date-time
+          description: When it went or failed; for an invoice email not yet ended, when it started going or is planned for.
 
     SentEmail:
       allOf:
@@ -521,7 +543,7 @@ components:
         - type: object
           required: [html_body]
           properties:
-            html_body: { type: string, description: The email exactly as sent. }
+            html_body: { type: string, description: "The email exactly as sent; for an invoice email its message (the invoice PDF it carried is the invoice's own), empty for one sent before December 2026." }
 
     SentEmailList:
       type: object
