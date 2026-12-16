@@ -49,7 +49,8 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
     await page.getByText(name).first().click()
     await page.getByRole('cell', { name: lot, exact: true }).click()
-    await page.getByRole('button', { name: 'Split into packages' }).click()
+    // The lot's action sheet (the stock panel behind it has a button of that name too).
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Split into packages' }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Split into packages' })
     await expect(dialog.getByLabel('From lot')).toHaveValue(`${warehouse.id}|${bulkLot.id}`)
@@ -83,7 +84,7 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
     await page.getByText(name).first().click()
     await page.getByRole('cell', { name: lot, exact: true }).first().click()
-    await page.getByRole('button', { name: 'Split into packages' }).click()
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Split into packages' }).click()
     await addLine(page, '2', '380')
     await page.getByRole('dialog', { name: 'Split into packages' }).getByRole('button', { name: 'Create packages' }).click()
     await expect(page.getByRole('dialog', { name: 'Packages created' }).getByText('+2 · restocked')).toBeVisible()
