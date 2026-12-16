@@ -137,6 +137,27 @@ export async function makeProduct(request: APIRequestContext, token: string, nam
   }
 }
 
+// Removes a bank account a test made. One with bookings in the ledger
+// can't be deleted (BANK_ACCOUNT_HAS_BOOKINGS; older backends answered 500
+// on the journal_lines key): it is made inactive instead, renamed and its
+// IBAN freed, so a later run neither finds it by name nor clashes on IBAN.
+interface E2EBankAccount { name: string; kind: string; provider: string | null; currency: string; opening_balance_minor: number; opening_date: string | null }
+export async function removeBankAccount(request: APIRequestContext, token: string, id: string): Promise<void> {
+  try {
+    await api(request, token, `/bank-accounts/${id}`, { method: 'DELETE' })
+  } catch (err) {
+    if (!/BANK_ACCOUNT_HAS_BOOKINGS|journal_lines/.test(String(err))) throw err
+    const a = await api<E2EBankAccount>(request, token, `/bank-accounts/${id}`, { method: 'GET' })
+    await api(request, token, `/bank-accounts/${id}`, {
+      method: 'PUT',
+      body: {
+        name: `${a.name} (kept: has bookings)`.slice(0, 80), kind: a.kind, provider: a.provider, iban: null, currency: a.currency,
+        active: false, opening_balance_minor: a.opening_balance_minor, opening_date: a.opening_date,
+      },
+    })
+  }
+}
+
 // The shop's first warehouse; the tests that need stock skip without one.
 export async function firstWarehouse(request: APIRequestContext, token: string): Promise<{ id: string; name: string } | undefined> {
   const [warehouse] = await api<{ id: string; name: string }[]>(request, token, '/inventory/warehouses', { method: 'GET' })
