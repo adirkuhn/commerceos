@@ -89,6 +89,21 @@ func (o *OrderCodes) Pick(l vat.SoldLine) *string {
 	return &id
 }
 
+// PickUntaxed is the code, with its rate, of a line priced without VAT
+// by a channel that always owes VAT (vat.SalesCodes.ForUntaxed). ok is
+// false when the line is not Untaxed, the shop keeps no VAT codes, or no
+// code is known: Pick decides then.
+func (o *OrderCodes) PickUntaxed(l vat.SoldLine) (id string, rate int, ok bool) {
+	if !l.Untaxed() || !o.codes.Uses() {
+		return "", 0, false
+	}
+	c, ok := o.codes.ForUntaxed(l)
+	if !ok {
+		return "", 0, false
+	}
+	return c.ID, c.RateBasisPoints, true
+}
+
 // Uses says whether the shop keeps VAT codes (has an active sales code).
 func (o *OrderCodes) Uses() bool { return o.codes.Uses() }
 

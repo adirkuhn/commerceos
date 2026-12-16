@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { SalesOrder, SalesOrderLineItem } from '../types'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300', email: '', phone: '', website: '' })) }))
+vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => []) }))
 import { OrderSheet } from '../OrderSheet'
 
 const billing = { first_name: 'Jan', last_name: 'Voorbeeld', company: 'Beispiel GmbH', address_1: 'Marktplatz 2', city: 'Berlin', postcode: '10115', country: 'DE', email: 'jan@example.com' }

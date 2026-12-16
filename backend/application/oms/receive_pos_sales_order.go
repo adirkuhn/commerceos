@@ -2,6 +2,7 @@ package oms
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -14,6 +15,7 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
@@ -133,6 +135,14 @@ type ReceivePOSSalesOrderUseCase struct {
 	skuRepo        skuLookupRepo
 	recordMovement recordSaleMovementUC
 	vatCodes       lineVATCodes
+	activities     omsDomain.SalesOrderActivityRepository
+}
+
+// WithActivities lets a sale tell its order's activity what was changed
+// on the way in; without it nothing is recorded.
+func (uc *ReceivePOSSalesOrderUseCase) WithActivities(a omsDomain.SalesOrderActivityRepository) *ReceivePOSSalesOrderUseCase {
+	uc.activities = a
+	return uc
 }
 
 // lineVATCodes is application/tax.SalesLineCodes: the VAT codes of a
@@ -205,6 +215,7 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 		}
 		var lines []omsDomain.SalesOrderLineItem
 		var skus []*pmsDomain.SKU
+		untaxed := 0
 		for _, li := range in.LineItems {
 			var lineItem omsDomain.SalesOrderLineItem
 			var sku *pmsDomain.SKU
@@ -235,9 +246,20 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 					TotalTaxMinorUnits: li.TotalTaxMinorUnits, TotalIncludesTax: true, VATCodeID: sku.VATCodeID, CreatedAt: now,
 				}
 			}
-			// The rate the POS charged on the line decides its code.
-			lineItem.VATCodeID = vatCodes.Pick(vat.SoldLine{Net: lineItem.TotalExclTax(), Tax: lineItem.TotalTaxMinorUnits,
-				Quantity: lineItem.Quantity, TaxKnown: true, ProductCodeID: lineItem.VATCodeID})
+			// The rate the POS charged on the line decides its code -- except
+			// none on a priced line: a till in the shop always owes VAT, so
+			// that is the product's code (else the default) the till lacks.
+			sold := vat.SoldLine{Net: lineItem.TotalExclTax(), Tax: lineItem.TotalTaxMinorUnits,
+				Quantity: lineItem.Quantity, TaxKnown: true, ProductCodeID: lineItem.VATCodeID}
+			if id, rate, ok := vatCodes.PickUntaxed(sold); ok {
+				lineItem.VATCodeID = &id
+				if rate > 0 {
+					lineItem.IncludeTaxAt(int64(rate))
+					untaxed++
+				}
+			} else {
+				lineItem.VATCodeID = vatCodes.Pick(sold)
+			}
 			lineItem.Kind = omsDomain.LineKindProduct
 			lines = append(lines, lineItem)
 			skus = append(skus, sku)
@@ -246,7 +268,7 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 		// the VAT of the goods. Amounts include VAT, as the POS's lines do.
 		spreadOrderDiscount(vatCodes, lines, in.DiscountTotalMinorUnits)
 		charges := chargeLineItems(vatCodes, newOrder.TenantID, lines, legacyCharges(in.ShippingTotalMinorUnits, "", "", 0, true), now)
-		if vatCodes.Uses() && (len(charges) > 0 || in.DiscountTotalMinorUnits > 0) {
+		if vatCodes.Uses() && (len(charges) > 0 || in.DiscountTotalMinorUnits > 0 || untaxed > 0) {
 			newOrder.TaxTotalMinorUnits = linesTax(lines, charges)
 		}
 
@@ -275,6 +297,9 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 			return err
 		}
 		if err := vatCodes.Done(ctx, newOrder.ID); err != nil {
+			return err
+		}
+		if err := uc.noteUntaxed(ctx, newOrder, untaxed, now); err != nil {
 			return err
 		}
 		order = &newOrder
@@ -314,6 +339,23 @@ func (uc *ReceivePOSSalesOrderUseCase) Execute(ctx context.Context, in ReceivePO
 		}
 	}
 	return order, nil
+}
+
+// noteUntaxed tells the order's activity that the till charged no VAT on
+// lines that were taxed on the way in.
+func (uc *ReceivePOSSalesOrderUseCase) noteUntaxed(ctx context.Context, order omsDomain.SalesOrder, lines int, now time.Time) error {
+	if lines == 0 || uc.activities == nil {
+		return nil
+	}
+	meta, err := json.Marshal(map[string]int{"lines": lines})
+	if err != nil {
+		return err
+	}
+	return uc.activities.Create(ctx, &omsDomain.SalesOrderActivity{
+		ID: idgen.NewV4(), TenantID: order.TenantID, SalesOrderID: order.ID, UserID: omsDomain.SystemUserID,
+		ActivityType: omsDomain.ActivityTypeUntaxedLinesTaxed, Metadata: meta, CreatedAt: now.UTC(),
+		Summary: fmt.Sprintf("The till charged no VAT on %d line(s): taxed at the product's VAT code, else the shop's default", lines),
+	})
 }
 
 // soldLine pairs a created line item with how much of its SKU's stock the

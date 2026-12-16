@@ -16,6 +16,12 @@ describe('activityText', () => {
     expect(activityText(t('en'), { activity_type: 'marked_picked', summary: 'x' })).toBe('Marked as picked')
   })
 
+  it('says the till charged no VAT on lines that were taxed', () => {
+    expect(activityText(t('en'), { activity_type: 'untaxed_lines_taxed', summary: 'x', metadata: { lines: 2 } }))
+      .toBe("The till charged no VAT on 2 line(s): taxed at the product's VAT code, else the shop's default. Check the till's tax settings.")
+    expect(activityText(t('nl'), { activity_type: 'untaxed_lines_taxed', summary: 'x', metadata: { lines: 2 } })).toContain('2')
+  })
+
   it('names the invoice that paid the order', () => {
     const en = t('en')
     const metadata = { invoice_id: 'inv-1', invoice_number: '2026-0001' }
