@@ -1355,10 +1355,11 @@ components:
 
     OrderPayment:
       type: object
-      required: [state, method, channel, order_number, paid_on, amount_minor, order_total_minor, note]
+      required: [state, method, method_name, channel, order_number, paid_on, amount_minor, order_total_minor, note]
       properties:
         state: { type: string, enum: [none, not_paid, recorded, no_account, not_booked, amounts_differ, ready] }
         method: { type: string, description: "The order's payment method as stored (a gateway code)." }
+        method_name: { type: string, description: "The shop's name for the method (Settings, Payment methods); empty when it gave none." }
         channel: { type: string, description: "Where the order came from (woocommerce, pos, ...); empty when unknown." }
         order_number: { type: string }
         paid_on: { type: string, format: date, nullable: true, description: The date it is recorded on; set when ready. }

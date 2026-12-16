@@ -127,7 +127,7 @@
     "channels": "Canais",
     "noneIsAny": "Nenhum marcado é qualquer canal.",
     "paymentMethods": "Formas de pagamento",
-    "noPaymentMethods": "Nenhum pedido tem forma de pagamento ainda: a regra aceita qualquer uma.",
+    "noPaymentMethods": "Nenhum pedido tem código ainda.",
     "when": "Quando o pedido estiver",
     "then": "Então",
     "actionDraft": "Criar um rascunho de fatura",
@@ -141,7 +141,14 @@
     "delete": "Excluir regra",
     "deleteConfirm": "Excluir a regra “{{name}}”? As faturas que ela criou ficam.",
     "loadFailed": "Não foi possível carregar as regras.",
-    "saveFailed": "Não foi possível salvar a regra."
+    "saveFailed": "Não foi possível salvar a regra.",
+    "paidAtCheckout_one": "Pago no checkout ({{count}} forma)",
+    "paidAtCheckout_other": "Pago no checkout ({{count}} formas)",
+    "paymentKinds": "Tipo:",
+    "paymentAccounts": "Pago em:",
+    "paymentCodes": "Códigos:",
+    "paymentHelp": "Nada marcado é qualquer forma de pagamento; marcado, o pedido precisa bater com uma delas.",
+    "manageMethods": "Formas de pagamento"
   },
   "ruleSettings": {
     "title": "Configurações de todas as regras",

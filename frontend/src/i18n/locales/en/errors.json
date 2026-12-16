@@ -663,6 +663,7 @@
   "PAYMENT_METHOD_ACCOUNT_AND_NOT_PAID": "A payment method that is not paid at checkout has no account.",
   "PAYMENT_METHOD_ACCOUNT_NOT_FOUND": "That account no longer exists. Reload and pick another.",
   "PAYMENT_METHOD_TWICE": "Each payment method can be set once per channel.",
+  "PAYMENT_METHOD_NOT_FOUND": "No order carries that payment method, and it is not set.",
   "PAYMENT_METHOD_NO_ACCOUNT": "No account is set for this payment method. Set one under Settings > Payment methods, then record the payment.",
   "PAYMENT_METHOD_ACCOUNT_NOT_BOOKED": "The account for this payment method is not in the bookkeeping yet. Set up the chart of accounts, then record the payment.",
   "INCOMING_NOT_FOUND": "This document no longer exists.",

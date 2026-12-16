@@ -29,6 +29,8 @@ type orderRuleModel struct {
 	Enabled        bool       `gorm:"column:enabled"`
 	Sources        textArray  `gorm:"column:sources;type:text[]"`
 	PaymentMethods textArray  `gorm:"column:payment_methods;type:text[]"`
+	PaymentKinds   textArray  `gorm:"column:payment_kinds;type:text[]"`
+	PaidAtCheckout bool       `gorm:"column:paid_at_checkout"`
 	TriggerStatus  string     `gorm:"column:trigger_status"`
 	Action         string     `gorm:"column:action"`
 	SendEmail      bool       `gorm:"column:send_email"`
@@ -74,7 +76,59 @@ func (r *OrderRuleRepo) list(ctx context.Context, op string, where func(*gorm.DB
 	for i, m := range rows {
 		out[i] = toOrderRule(m)
 	}
+	if err := r.withAccounts(tx, out); err != nil {
+		return nil, fmt.Errorf("orderRuleRepo.%s: %w", op, err)
+	}
 	return out, nil
+}
+
+type orderRuleAccountModel struct {
+	TenantID  string `gorm:"column:tenant_id"`
+	RuleID    string `gorm:"column:rule_id"`
+	AccountID string `gorm:"column:account_id"`
+}
+
+func (orderRuleAccountModel) TableName() string { return "order_invoice_rule_accounts" }
+
+// withAccounts fills in the accounts each rule picks, in one query.
+func (r *OrderRuleRepo) withAccounts(tx *gorm.DB, rules []workflows.OrderRule) error {
+	if len(rules) == 0 {
+		return nil
+	}
+	ids := make([]string, len(rules))
+	for i, rule := range rules {
+		ids[i] = rule.ID
+	}
+	var rows []orderRuleAccountModel
+	if err := tx.Where("rule_id IN ?", ids).Order("account_id").Find(&rows).Error; err != nil {
+		return err
+	}
+	of := map[string][]string{}
+	for _, a := range rows {
+		of[a.RuleID] = append(of[a.RuleID], a.AccountID)
+	}
+	for i := range rules {
+		rules[i].PaymentAccounts = of[rules[i].ID]
+		if rules[i].PaymentAccounts == nil {
+			rules[i].PaymentAccounts = []string{}
+		}
+	}
+	return nil
+}
+
+// saveAccounts replaces the accounts a rule picks.
+func (r *OrderRuleRepo) saveAccounts(tx *gorm.DB, rule workflows.OrderRule) error {
+	if err := tx.Where("rule_id = ?", rule.ID).Delete(&orderRuleAccountModel{}).Error; err != nil {
+		return err
+	}
+	if len(rule.PaymentAccounts) == 0 {
+		return nil
+	}
+	rows := make([]orderRuleAccountModel, len(rule.PaymentAccounts))
+	for i, a := range rule.PaymentAccounts {
+		rows[i] = orderRuleAccountModel{TenantID: rule.TenantID, RuleID: rule.ID, AccountID: a}
+	}
+	return tx.Create(&rows).Error
 }
 
 func (r *OrderRuleRepo) GetRule(ctx context.Context, id string) (*workflows.OrderRule, error) {
@@ -89,8 +143,11 @@ func (r *OrderRuleRepo) GetRule(ctx context.Context, id string) (*workflows.Orde
 		}
 		return nil, fmt.Errorf("orderRuleRepo.GetRule: %w", err)
 	}
-	rule := toOrderRule(m)
-	return &rule, nil
+	rules := []workflows.OrderRule{toOrderRule(m)}
+	if err := r.withAccounts(tx, rules); err != nil {
+		return nil, fmt.Errorf("orderRuleRepo.GetRule: %w", err)
+	}
+	return &rules[0], nil
 }
 
 func (r *OrderRuleRepo) CreateRule(ctx context.Context, rule *workflows.OrderRule) error {
@@ -104,6 +161,9 @@ func (r *OrderRuleRepo) CreateRule(ctx context.Context, rule *workflows.OrderRul
 		return orderRuleWriteErr("CreateRule", err)
 	}
 	rule.ID = m.ID
+	if err := r.saveAccounts(tx, *rule); err != nil {
+		return orderRuleWriteErr("CreateRule", err)
+	}
 	return nil
 }
 
@@ -115,6 +175,7 @@ func (r *OrderRuleRepo) UpdateRule(ctx context.Context, rule *workflows.OrderRul
 	m := fromOrderRule(*rule)
 	res := tx.Model(&orderRuleModel{}).Where("id = ?", rule.ID).Updates(map[string]any{
 		"name": m.Name, "enabled": m.Enabled, "sources": m.Sources, "payment_methods": m.PaymentMethods,
+		"payment_kinds": m.PaymentKinds, "paid_at_checkout": m.PaidAtCheckout,
 		"trigger_status": m.TriggerStatus, "action": m.Action, "send_email": m.SendEmail,
 		"settle": m.Settle, "active_from": m.ActiveFrom, "updated_at": m.UpdatedAt,
 	})
@@ -123,6 +184,9 @@ func (r *OrderRuleRepo) UpdateRule(ctx context.Context, rule *workflows.OrderRul
 	}
 	if res.RowsAffected == 0 {
 		return workflows.ErrRuleNotFound
+	}
+	if err := r.saveAccounts(tx, *rule); err != nil {
+		return orderRuleWriteErr("UpdateRule", err)
 	}
 	return nil
 }
@@ -171,6 +235,9 @@ func orderRuleWriteErr(op string, err error) error {
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "order_invoice_rules_tenant_id_name_key" {
 		return workflows.ErrRuleNameTaken
 	}
+	if errors.As(err, &pgErr) && (pgErr.Code == "23503" && pgErr.TableName == "order_invoice_rule_accounts" || pgErr.Code == "22P02") {
+		return workflows.ErrRulePaymentAccountNotFound
+	}
 	if errors.As(err, &pgErr) && pgErr.Code == "23503" {
 		return workflows.ErrNotFound
 	}
@@ -186,8 +253,12 @@ func fromOrderRule(r workflows.OrderRule) orderRuleModel {
 	if methods == nil {
 		methods = textArray{}
 	}
+	kinds := textArray(r.PaymentKinds)
+	if kinds == nil {
+		kinds = textArray{}
+	}
 	return orderRuleModel{ID: r.ID, TenantID: r.TenantID, WorkflowID: r.WorkflowID, Name: r.Name, Enabled: r.Enabled,
-		Sources: sources, PaymentMethods: methods, TriggerStatus: string(r.TriggerStatus), Action: string(r.Action),
+		Sources: sources, PaymentMethods: methods, PaymentKinds: kinds, PaidAtCheckout: r.PaidAtCheckout, TriggerStatus: string(r.TriggerStatus), Action: string(r.Action),
 		SendEmail: r.SendEmail, Settle: r.Settle, ActiveFrom: r.ActiveFrom, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
@@ -200,13 +271,17 @@ func toOrderRule(m orderRuleModel) workflows.OrderRule {
 	if methods == nil {
 		methods = []string{}
 	}
+	kinds := []string(m.PaymentKinds)
+	if kinds == nil {
+		kinds = []string{}
+	}
 	var from *time.Time
 	if m.ActiveFrom != nil {
 		d := time.Date(m.ActiveFrom.Year(), m.ActiveFrom.Month(), m.ActiveFrom.Day(), 0, 0, 0, 0, time.UTC)
 		from = &d
 	}
 	return workflows.OrderRule{ID: m.ID, TenantID: m.TenantID, WorkflowID: m.WorkflowID, Name: m.Name, Enabled: m.Enabled,
-		Sources: sources, PaymentMethods: methods, TriggerStatus: oms.SalesOrderStatus(m.TriggerStatus),
+		Sources: sources, PaymentMethods: methods, PaymentKinds: kinds, PaidAtCheckout: m.PaidAtCheckout, TriggerStatus: oms.SalesOrderStatus(m.TriggerStatus),
 		Action: workflows.RuleAction(m.Action), SendEmail: m.SendEmail, Settle: m.Settle, ActiveFrom: from,
 		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 }

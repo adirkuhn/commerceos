@@ -25,6 +25,9 @@ type fakeBookings map[string]*paymentmethods.Booking
 
 func (f fakeBookings) BookingFor(_ context.Context, channel, code string) (paymentmethods.Booking, error) {
 	if b, ok := f[channel+":"+strings.ToLower(code)]; ok {
+		if b.AccountID == "" && !b.NotPaidAtCheckout {
+			return paymentmethods.Booking{Name: b.Name}, paymentmethods.ErrNoAccount
+		}
 		return *b, nil
 	}
 	return paymentmethods.Booking{}, paymentmethods.ErrNoAccount
@@ -123,6 +126,28 @@ func TestIssueByHand_aTillSaleIsNotedAsOne(t *testing.T) {
 
 	require.Len(t, inv.Payments, 1)
 	assert.Equal(t, "Till Card, order CO-1042", inv.Payments[0].Note)
+}
+
+func TestIssueByHand_theNoteNamesTheMethodAsTheShopDoes(t *testing.T) {
+	s := paidWebshopOrder()
+	s.bookings["woocommerce:revolut_cc"].Name = "Revolut card"
+
+	_, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, "Webshop Revolut card, order CO-1042", inv.Payments[0].Note)
+}
+
+func TestOrderPayment_namesAMethodWithoutAnAccount(t *testing.T) {
+	s := paidWebshopOrder()
+	s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{Name: "Revolut card"}
+	svc, inv := s.issuedByHand(t)
+
+	p := orderPayment(t, svc, inv.ID)
+
+	assert.Equal(t, appinvoices.OrderPaymentNoAccount, p.State)
+	assert.Equal(t, "Revolut card", p.MethodName)
+	assert.Equal(t, "Webshop Revolut card, order CO-1042", p.Note)
 }
 
 func TestIssueByHand_aMethodIsTheChannels(t *testing.T) {

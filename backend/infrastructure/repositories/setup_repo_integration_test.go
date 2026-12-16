@@ -13,6 +13,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appsetup "github.com/adirkuhn/commerceos/application/setup"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/setup"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -56,8 +57,8 @@ func TestSetupChecklist_ReadsTheShopsRealState(t *testing.T) {
 
 	c, err := svc.Get(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, 9, c.Total)
-	assert.Equal(t, 1, c.Done, "only the modules were chosen")
+	assert.Equal(t, 10, c.Total)
+	assert.Equal(t, 2, c.Done, "only the modules were chosen; no orders, so no payment methods to map")
 	for _, s := range []setup.Step{setup.StepEmail, setup.StepLayout, setup.StepChart, setup.StepPeriods, setup.StepBank, setup.StepWorkflow} {
 		assert.Equal(t, setup.Todo, stepStatus(c, s), s)
 	}
@@ -97,7 +98,7 @@ func TestSetupChecklist_ReadsTheShopsRealState(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, setup.Done, stepStatus(c, setup.StepEmail))
 	assert.Equal(t, setup.Done, stepStatus(c, setup.StepBank))
-	assert.Equal(t, 7, c.Done, "the company profile and the timezone are left")
+	assert.Equal(t, 8, c.Done, "the company profile and the timezone are left")
 
 	// Another shop sees none of it.
 	oc, err := svc.Get(other)
@@ -134,4 +135,48 @@ func TestSetupChecklist_ReadsTheShopsRealState(t *testing.T) {
 
 	assert.Equal(t, []string{"settings.setup_checklist.dismissed", "settings.setup_checklist.dismissed",
 		"settings.setup_checklist.restored", "settings.modules.confirmed"}, outbox.Subjects())
+}
+
+// A payment method orders used in the last 30 days needs a place for its
+// money: an account or not paid at checkout. Older orders and other
+// channels' methods do not count.
+func TestSetupChecklist_PaymentMethodsUsedLately(t *testing.T) {
+	gdb, dsn := newIntegrationDBAndDSN(t)
+	app := newAppRoleDB(t, dsn)
+	svc := setupService(app, &eventrecordtest.Outbox{})
+	_, base := newTestTenant()
+	ctx := tenant.WithRole(base, tenant.RoleCustomerOwner)
+	_, warehouseID := seedProductSKUWarehouse(t, gdb, ctx)
+	now := time.Now().UTC()
+	in := func(fn func(ctx context.Context) error) { require.NoError(t, tenant.WithTenant(ctx, app, fn)) }
+	in(func(ctx context.Context) error {
+		require.NoError(t, repositories.NewModuleRepo(app).SetChoice(ctx, settings.ModuleInvoices, true, now))
+		seedPaidOrder(t, ctx, app, warehouseID, "woocommerce", "stripe_twint", "TWINT", now.AddDate(0, 0, -2))
+		seedPaidOrder(t, ctx, app, warehouseID, "woocommerce", "bacs", "Bank transfer", now.AddDate(0, 0, -3))
+		seedPaidOrder(t, ctx, app, warehouseID, "pos", "Card", "", now.AddDate(0, 0, -45))
+		return nil
+	})
+	unmapped := func() setup.Status {
+		c, err := svc.Get(ctx)
+		require.NoError(t, err)
+		return stepStatus(c, setup.StepPaymentMethods)
+	}
+	assert.Equal(t, setup.Attention, unmapped())
+
+	pm := repositories.NewPaymentMethodRepo(app)
+	in(func(ctx context.Context) error {
+		return pm.Save(ctx, []paymentmethods.Method{{Channel: "woocommerce", Code: "BACS", NotPaidAtCheckout: true},
+			{Channel: "pos", Code: "stripe_twint", NotPaidAtCheckout: true}})
+	})
+	assert.Equal(t, setup.Attention, unmapped(), "set at the till, not in the webshop")
+
+	in(func(ctx context.Context) error {
+		return pm.Save(ctx, []paymentmethods.Method{{Channel: "woocommerce", Code: "stripe_twint", Name: "TWINT"}})
+	})
+	assert.Equal(t, setup.Attention, unmapped(), "named, but no place for its money")
+
+	in(func(ctx context.Context) error {
+		return pm.Save(ctx, []paymentmethods.Method{{Channel: "woocommerce", Code: "stripe_twint", NotPaidAtCheckout: true}})
+	})
+	assert.Equal(t, setup.Done, unmapped(), "the till's card was used 45 days ago")
 }

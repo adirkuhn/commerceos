@@ -254,7 +254,7 @@ func (h *Handler) GetInvoiceOrderPayment(c *gin.Context, id string) {
 		fail(c, err)
 		return
 	}
-	data := geninvoices.OrderPayment{State: geninvoices.OrderPaymentState(p.State), Method: p.Method, Channel: p.Channel,
+	data := geninvoices.OrderPayment{State: geninvoices.OrderPaymentState(p.State), Method: p.Method, MethodName: p.MethodName, Channel: p.Channel,
 		OrderNumber: p.OrderNumber, AmountMinor: p.AmountMinor, OrderTotalMinor: p.OrderTotalMinor, Note: p.Note}
 	if !p.PaidOn.IsZero() {
 		data.PaidOn = &openapi_types.Date{Time: p.PaidOn}

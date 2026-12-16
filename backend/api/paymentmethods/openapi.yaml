@@ -47,6 +47,25 @@ paths:
               schema: { $ref: '#/components/schemas/PaymentMethodsResponse' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /payment-method:
+    get:
+      operationId: getPaymentMethod
+      summary: One payment method, by channel and code in any case, with its last three orders
+      parameters:
+        - { name: channel, in: query, required: true, schema: { $ref: '#/components/schemas/PaymentChannel' } }
+        - { name: code, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 100 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentMethodDetailResponse' }
+        '404':
+          description: PAYMENT_METHOD_NOT_FOUND when no order carries it and it is not set.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
 components:
   responses:
     Error:
@@ -113,6 +132,37 @@ components:
               allOf: [{ $ref: '#/components/schemas/PaymentMethodSuggestion' }]
               nullable: true
               description: Where its money most likely goes, while neither an account nor not paid at checkout is set.
+
+    RecentOrder:
+      type: object
+      required: [id, number, occurred_at, total_minor, currency]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        occurred_at: { type: string, format: date-time }
+        total_minor: { type: integer, format: int64 }
+        currency: { type: string }
+
+    PaymentMethodDetail:
+      description: >-
+        One method as the shop set it (saved), or bare when only orders carry
+        it, with its last orders. Its order count is on the list.
+      allOf:
+        - $ref: '#/components/schemas/PaymentMethodInput'
+        - type: object
+          required: [saved, recent_orders]
+          properties:
+            saved: { type: boolean, description: The shop set it. }
+            recent_orders:
+              type: array
+              description: The last three orders paid by it, newest first.
+              items: { $ref: '#/components/schemas/RecentOrder' }
+
+    PaymentMethodDetailResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PaymentMethodDetail' }
+        error: { nullable: true }
 
     PaymentAccount:
       type: object

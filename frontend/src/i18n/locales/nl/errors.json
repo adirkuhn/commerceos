@@ -663,6 +663,7 @@
   "PAYMENT_METHOD_ACCOUNT_AND_NOT_PAID": "Een betaalmethode die niet bij het afrekenen wordt betaald, heeft geen rekening.",
   "PAYMENT_METHOD_ACCOUNT_NOT_FOUND": "Die rekening bestaat niet meer. Laad opnieuw en kies een andere.",
   "PAYMENT_METHOD_TWICE": "Elke betaalmethode kan één keer per kanaal worden ingesteld.",
+  "PAYMENT_METHOD_NOT_FOUND": "Geen bestelling heeft die betaalmethode, en hij is niet ingesteld.",
   "PAYMENT_METHOD_NO_ACCOUNT": "Er is geen rekening ingesteld voor deze betaalmethode. Stel er een in onder Instellingen > Betaalmethoden en leg daarna de betaling vast.",
   "PAYMENT_METHOD_ACCOUNT_NOT_BOOKED": "De rekening van deze betaalmethode staat nog niet in de boekhouding. Zet het rekeningschema op en leg daarna de betaling vast.",
   "INCOMING_NOT_FOUND": "Dit document bestaat niet meer.",

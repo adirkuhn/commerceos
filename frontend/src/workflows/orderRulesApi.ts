@@ -1,5 +1,6 @@
 import { appEnv } from '../config/appEnv'
 import { codedRequest } from '../settings/codedRequest'
+import type { PaymentMethodKind } from '../paymentmethods/types'
 
 // Order -> invoice rules (backend/api/workflows/openapi.yaml).
 
@@ -12,8 +13,15 @@ export interface OrderRuleInput {
   enabled: boolean
   /** Empty is any channel. */
   sources: OrderRuleSource[]
-  /** Empty is any payment method. */
+  /**
+   * How the order was paid: by code, by the shop's kind of method, into
+   * an account, or paid at checkout (any method with an account). All
+   * empty and paid_at_checkout off is any payment method.
+   */
   payment_methods: string[]
+  payment_kinds: Exclude<PaymentMethodKind, ''>[]
+  payment_accounts: string[]
+  paid_at_checkout: boolean
   trigger_status: OrderRuleStatus
   action: OrderRuleAction
   /** Only with action issue. */

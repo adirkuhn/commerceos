@@ -120,7 +120,12 @@ func bindRule(c *gin.Context) (workflows.RuleInput, bool) {
 	for i, s := range req.Sources {
 		sources[i] = string(s)
 	}
+	kinds := make([]string, len(req.PaymentKinds))
+	for i, k := range req.PaymentKinds {
+		kinds[i] = string(k)
+	}
 	return workflows.RuleInput{Name: req.Name, Enabled: req.Enabled, Sources: sources, PaymentMethods: req.PaymentMethods,
+		PaymentKinds: kinds, PaymentAccounts: req.PaymentAccounts, PaidAtCheckout: req.PaidAtCheckout,
 		TriggerStatus: string(req.TriggerStatus), Action: string(req.Action), SendEmail: req.SendEmail, Settle: req.Settle}, true
 }
 
@@ -142,12 +147,21 @@ func toGenRule(r workflows.OrderRule) genworkflows.OrderRule {
 	if methods == nil {
 		methods = []string{}
 	}
+	kinds := make([]genworkflows.OrderRulePaymentKind, len(r.PaymentKinds))
+	for i, k := range r.PaymentKinds {
+		kinds[i] = genworkflows.OrderRulePaymentKind(k)
+	}
+	accounts := r.PaymentAccounts
+	if accounts == nil {
+		accounts = []string{}
+	}
 	var from *openapi_types.Date
 	if r.ActiveFrom != nil {
 		from = &openapi_types.Date{Time: time.Date(r.ActiveFrom.Year(), r.ActiveFrom.Month(), r.ActiveFrom.Day(), 0, 0, 0, 0, time.UTC)}
 	}
 	return genworkflows.OrderRule{Id: r.ID, WorkflowId: r.WorkflowID, Name: r.Name, Enabled: r.Enabled, Sources: sources,
-		PaymentMethods: methods, TriggerStatus: genworkflows.OrderRuleStatus(r.TriggerStatus), Action: genworkflows.OrderRuleAction(r.Action),
+		PaymentMethods: methods, PaymentKinds: kinds, PaymentAccounts: accounts, PaidAtCheckout: r.PaidAtCheckout,
+		TriggerStatus: genworkflows.OrderRuleStatus(r.TriggerStatus), Action: genworkflows.OrderRuleAction(r.Action),
 		SendEmail: r.SendEmail, Settle: r.Settle, ActiveFrom: from, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
@@ -160,7 +174,7 @@ func failRule(c *gin.Context, err error) {
 	case errors.Is(err, workflows.ErrRuleNameRequired), errors.Is(err, workflows.ErrRuleNameTooLong), errors.Is(err, workflows.ErrRuleUnknownSource),
 		errors.Is(err, workflows.ErrRuleInvalidStatus), errors.Is(err, workflows.ErrRuleInvalidAction), errors.Is(err, workflows.ErrRuleEmailNeedsIssue),
 		errors.Is(err, workflows.ErrRuleBadPayment), errors.Is(err, workflows.ErrRuleSettleNeedsIssue),
-		errors.Is(err, workflows.ErrRuleWalkInNameInvalid):
+		errors.Is(err, workflows.ErrRuleWalkInNameInvalid), errors.Is(err, workflows.ErrRulePaymentAccountNotFound):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		fail(c, err)

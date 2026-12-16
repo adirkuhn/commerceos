@@ -39,3 +39,19 @@ export interface PaymentMethods {
   methods: PaymentMethod[]
   accounts: PaymentAccount[]
 }
+
+// One of the last orders paid by a method.
+export interface RecentOrder {
+  id: string
+  number: string
+  occurred_at: string
+  total_minor: number
+  currency: string
+}
+
+// One method as the shop set it (saved), or bare, with its last three
+// orders; its count is on the list.
+export interface PaymentMethodDetail extends PaymentMethodInput {
+  saved: boolean
+  recent_orders: RecentOrder[]
+}

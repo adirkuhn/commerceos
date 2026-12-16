@@ -127,7 +127,7 @@
     "channels": "Channels",
     "noneIsAny": "None ticked is any channel.",
     "paymentMethods": "Payment methods",
-    "noPaymentMethods": "No order has a payment method yet: the rule takes any.",
+    "noPaymentMethods": "No order has a code yet.",
     "when": "When the order is",
     "then": "Then",
     "actionDraft": "Make a draft invoice",
@@ -141,7 +141,14 @@
     "delete": "Delete rule",
     "deleteConfirm": "Delete rule “{{name}}”? Invoices it made stay.",
     "loadFailed": "The rules could not be loaded.",
-    "saveFailed": "The rule could not be saved."
+    "saveFailed": "The rule could not be saved.",
+    "paidAtCheckout_one": "Paid at checkout ({{count}} method)",
+    "paidAtCheckout_other": "Paid at checkout ({{count}} methods)",
+    "paymentKinds": "Kind:",
+    "paymentAccounts": "Paid into:",
+    "paymentCodes": "Codes:",
+    "paymentHelp": "Nothing ticked is any payment method; ticked, an order matches any one.",
+    "manageMethods": "Payment methods"
   },
   "ruleSettings": {
     "title": "Settings for every rule",

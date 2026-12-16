@@ -8,6 +8,7 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 )
 
 // Defines values for PaymentAccountKind.
@@ -194,6 +196,40 @@ type PaymentMethod struct {
 	Title string `json:"title"`
 }
 
+// PaymentMethodDetail One method as the shop set it (saved), or bare when only orders carry it, with its last orders. Its order count is on the list.
+type PaymentMethodDetail struct {
+	// AccountId The financial account it is paid into; null when none is set or it is not paid at checkout.
+	AccountId *string `json:"account_id"`
+
+	// Channel Where orders come from; pos is the till.
+	Channel PaymentChannel `json:"channel"`
+
+	// Code As orders carry it; any case.
+	Code string `json:"code"`
+
+	// Kind What sort of payment it is; empty when not set.
+	Kind PaymentMethodKind `json:"kind"`
+
+	// Name The shop's name for it; empty shows the title orders carry.
+	Name string `json:"name"`
+
+	// NotPaidAtCheckout Paid later, outside the order (bank transfer, cash on delivery); then no account.
+	NotPaidAtCheckout bool `json:"not_paid_at_checkout"`
+
+	// RecentOrders The last three orders paid by it, newest first.
+	RecentOrders []RecentOrder `json:"recent_orders"`
+
+	// Saved The shop set it.
+	Saved bool `json:"saved"`
+}
+
+// PaymentMethodDetailResponse defines model for PaymentMethodDetailResponse.
+type PaymentMethodDetailResponse struct {
+	// Data One method as the shop set it (saved), or bare when only orders carry it, with its last orders. Its order count is on the list.
+	Data  *PaymentMethodDetail `json:"data,omitempty"`
+	Error interface{}          `json:"error,omitempty"`
+}
+
 // PaymentMethodInput defines model for PaymentMethodInput.
 type PaymentMethodInput struct {
 	// AccountId The financial account it is paid into; null when none is set or it is not paid at checkout.
@@ -241,14 +277,32 @@ type PaymentMethodsResponse struct {
 	Error interface{}     `json:"error,omitempty"`
 }
 
+// RecentOrder defines model for RecentOrder.
+type RecentOrder struct {
+	Currency   string    `json:"currency"`
+	Id         string    `json:"id"`
+	Number     string    `json:"number"`
+	OccurredAt time.Time `json:"occurred_at"`
+	TotalMinor int64     `json:"total_minor"`
+}
+
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// GetPaymentMethodParams defines parameters for GetPaymentMethod.
+type GetPaymentMethodParams struct {
+	Channel PaymentChannel `form:"channel" json:"channel"`
+	Code    string         `form:"code" json:"code"`
+}
 
 // UpdatePaymentMethodsJSONRequestBody defines body for UpdatePaymentMethods for application/json ContentType.
 type UpdatePaymentMethodsJSONRequestBody = PaymentMethodsInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetPaymentMethod One payment method, by channel and code in any case, with its last three orders
+	// (GET /payment-method)
+	GetPaymentMethod(c *gin.Context, params GetPaymentMethodParams)
 	// ListPaymentMethods Every payment method the shop set or its orders carry, and the accounts one can be paid into
 	// (GET /payment-methods)
 	ListPaymentMethods(c *gin.Context)
@@ -265,6 +319,41 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(c *gin.Context)
+
+// GetPaymentMethod operation middleware
+func (siw *ServerInterfaceWrapper) GetPaymentMethod(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPaymentMethodParams
+
+	// ------------- Required query parameter "channel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "channel", c.Request.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter channel: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Required query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "code", c.Request.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter code: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetPaymentMethod(c, params)
+}
 
 // ListPaymentMethods operation middleware
 func (siw *ServerInterfaceWrapper) ListPaymentMethods(c *gin.Context) {
@@ -321,6 +410,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/payment-methods", wrapper.ListPaymentMethods)
 	router.PUT(options.BaseURL+"/payment-methods", wrapper.UpdatePaymentMethods)
+	router.GET(options.BaseURL+"/payment-method", wrapper.GetPaymentMethod)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -328,33 +418,38 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

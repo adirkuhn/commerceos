@@ -41,11 +41,13 @@ type setupFactsRow struct {
 	BankAccounts     int
 	BankFed          bool
 	WorkflowReviewed bool
+	UnmappedMethods  int
 	DismissedAt      *time.Time
 }
 
 // setupFactsQuery: every check is an EXISTS or a count on an indexed
-// tenant column. The email connection counts when it is not disconnected;
+// tenant column; the payment methods count reads the last 30 days of
+// orders along sales_orders_tenant_occurred_idx. The email connection counts when it is not disconnected;
 // a connected one wins over one in error.
 const setupFactsQuery = `
 SELECT
@@ -62,6 +64,14 @@ SELECT
        AND (EXISTS (SELECT 1 FROM bank_imports bi WHERE bi.tenant_id = @t AND bi.account_id = fa.id)
          OR EXISTS (SELECT 1 FROM bank_connection_accounts bc WHERE bc.tenant_id = @t AND bc.account_id = fa.id))) AS bank_fed,
   EXISTS (SELECT 1 FROM invoice_workflows WHERE tenant_id = @t AND updated_at > created_at) AS workflow_reviewed,
+  (SELECT count(*) FROM (
+     SELECT DISTINCT o.origin, lower(so.payment_method)
+     FROM sales_orders so
+     JOIN sales_order_origins o ON o.tenant_id = so.tenant_id AND o.sales_order_id = so.id
+     WHERE so.tenant_id = @t AND so.occurred_at >= now() - interval '30 days' AND so.payment_method <> ''
+       AND NOT EXISTS (SELECT 1 FROM payment_methods p
+         WHERE p.tenant_id = @t AND p.channel = o.origin AND lower(p.code) = lower(so.payment_method)
+           AND (p.account_id IS NOT NULL OR p.not_paid_at_checkout))) unmapped)                AS unmapped_methods,
   (SELECT dismissed_at FROM setup_checklist_dismissals WHERE tenant_id = @t)               AS dismissed_at`
 
 // Read fills the checklist facts the settings do not hold.
@@ -77,6 +87,7 @@ func (r *SetupRepo) Read(ctx context.Context) (setup.Facts, error) {
 	f := setup.Facts{
 		Layouts: row.Layouts, LayoutLogo: row.LayoutLogo, Chart: row.Chart, BookkeepingConfirmed: row.Bookkeeping,
 		BankAccounts: row.BankAccounts, BankFed: row.BankFed, WorkflowReviewed: row.WorkflowReviewed,
+		UnmappedMethods: row.UnmappedMethods,
 	}
 	if row.DismissedAt != nil {
 		at := row.DismissedAt.UTC()

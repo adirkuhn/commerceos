@@ -40,15 +40,16 @@ func (e SetupStatus) Valid() bool {
 
 // Defines values for SetupStep.
 const (
-	Bank     SetupStep = "bank"
-	Chart    SetupStep = "chart"
-	Company  SetupStep = "company"
-	Email    SetupStep = "email"
-	Layout   SetupStep = "layout"
-	Modules  SetupStep = "modules"
-	Periods  SetupStep = "periods"
-	Timezone SetupStep = "timezone"
-	Workflow SetupStep = "workflow"
+	Bank           SetupStep = "bank"
+	Chart          SetupStep = "chart"
+	Company        SetupStep = "company"
+	Email          SetupStep = "email"
+	Layout         SetupStep = "layout"
+	Modules        SetupStep = "modules"
+	PaymentMethods SetupStep = "payment_methods"
+	Periods        SetupStep = "periods"
+	Timezone       SetupStep = "timezone"
+	Workflow       SetupStep = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the SetupStep enum.
@@ -65,6 +66,8 @@ func (e SetupStep) Valid() bool {
 	case Layout:
 		return true
 	case Modules:
+		return true
+	case PaymentMethods:
 		return true
 	case Periods:
 		return true
@@ -106,20 +109,20 @@ type SetupChecklistResponse struct {
 
 // SetupItem defines model for SetupItem.
 type SetupItem struct {
-	// Missing What is still lacking. company: legal_name, address, vat_number, kvk_number. layout: layout, or logo (optional: the step is done without one). bank: account, transactions.
+	// Missing What is still lacking. company: legal_name, address, vat_number, kvk_number. layout: layout, or logo (optional: the step is done without one). bank: account, transactions. payment_methods: unmapped.
 	Missing []string `json:"missing"`
 
-	// Status attention is set up but not working (an email connection in error).
+	// Status attention is set up but not working (an email connection in error, a payment method used lately without a place for its money).
 	Status SetupStatus `json:"status"`
 
-	// Step company: legal name, address, VAT number (unless in the small business scheme) and, for a Dutch business, the KVK number. timezone: the shop's timezone. modules: the modules were saved at least once. email: the shop's own email connection. layout: a document layout (shown with sales or invoices on). chart: the chart of accounts. periods: the VAT filing frequency and financial-year start were saved. bank: a bank account with a statement import or a live connection (chart, periods and bank with financial on). workflow: an invoice workflow saved after it was made (with invoices on).
+	// Step company: legal name, address, VAT number (unless in the small business scheme) and, for a Dutch business, the KVK number. timezone: the shop's timezone. modules: the modules were saved at least once. email: the shop's own email connection. layout: a document layout (shown with sales or invoices on). chart: the chart of accounts. periods: the VAT filing frequency and financial-year start were saved. bank: a bank account with a statement import or a live connection (chart, periods and bank with financial on). workflow: an invoice workflow saved after it was made (with invoices on). payment_methods: every payment method orders used in the last 30 days has an account or is not paid at checkout (with invoices on).
 	Step SetupStep `json:"step"`
 }
 
-// SetupStatus attention is set up but not working (an email connection in error).
+// SetupStatus attention is set up but not working (an email connection in error, a payment method used lately without a place for its money).
 type SetupStatus string
 
-// SetupStep company: legal name, address, VAT number (unless in the small business scheme) and, for a Dutch business, the KVK number. timezone: the shop's timezone. modules: the modules were saved at least once. email: the shop's own email connection. layout: a document layout (shown with sales or invoices on). chart: the chart of accounts. periods: the VAT filing frequency and financial-year start were saved. bank: a bank account with a statement import or a live connection (chart, periods and bank with financial on). workflow: an invoice workflow saved after it was made (with invoices on).
+// SetupStep company: legal name, address, VAT number (unless in the small business scheme) and, for a Dutch business, the KVK number. timezone: the shop's timezone. modules: the modules were saved at least once. email: the shop's own email connection. layout: a document layout (shown with sales or invoices on). chart: the chart of accounts. periods: the VAT filing frequency and financial-year start were saved. bank: a bank account with a statement import or a live connection (chart, periods and bank with financial on). workflow: an invoice workflow saved after it was made (with invoices on). payment_methods: every payment method orders used in the last 30 days has an account or is not paid at checkout (with invoices on).
 type SetupStep string
 
 // Error defines model for Error.
@@ -240,28 +243,29 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3JZNj9w2D8e/CqHnAboLaGc2TU/OKUjSdhEUKbJBegiCgGPTY2VkyZXoGUwX890LSrbndbs59NKcbMsS",
-	"Rf75E8UHVfq2844cR1U8qECx8y5S+ngTgg/yUnrH5FheseusKZGNd/Ov0TsZi2VDLcrb/wPVqlD/m++t",
-	"zvPfOE/W3g/21W6306qiWAbTiTFVKErbyfiwZPJhWlU8qC74jgKb7GKFnDZ2vbW4sKQKDj3t9GDsbH7p",
-	"q2SFtx2pQkUOxi3VTquWYsTlpX87PY74xVcq+dKIVvfEffeqoXJlTeRLG7edJU4bHIf9Zk1hC5GpAxOh",
-	"8o5matpg4b0ldLJDZWJrYqTqC/K5lT8acoAO/MZRAB8Aq9Y4aEwF3BCUo2cvQKSCTWMsgWGIjd9E2bD2",
-	"oRXDIindsGlJ6RNZ9bls4u6BZsYxLSnIH8PUpsinl3+CI8l3x9SqvbgYAm7Tt2e0l3bZaRXoz94EqlTx",
-	"adhpcGpcpvfSn2j4+ck0Ps3dkzHtkTiE8gTXR4FKipxtLiGI/hcgQBaIIhtrwWK5Mm45A/EN3bYAS0u0",
-	"Xxy2pAGrKlCMGtbIX1zfLihoWK1Xw/sMLG59z8Xw1MKU9UsPVz5th7ZIZB2CCxvDje8ZvKPrGSzQrQrA",
-	"svS9Yw0c0EUsZXEibgLjjKpTACIj99/G0H2emhZR941LqDtjKa2edtaT5o9Ccz/5eJwTZCmdxruUGGLo",
-	"O1j0DM4zbHyQDMEVOqAWjYXSO0dlnu4g8XItWpHrW3FrQrvySu9tH7i1V3Ef3JlTx0TACREfX36ATAFc",
-	"9c5SjOJMSnaL1sKij8bJaJKRrgFdpaGWogOvey6baYZOq95+fAsjVVJY/vKOBnga3/0Qp8EZtL7qLcX8",
-	"d/iADQWCiGuqABksYRTCSppl0Y5M+c25lHuWESpf9i05HobgSgqgS+BCRNnNBzBu7U0p7+56BmWDgYuh",
-	"jGJg8PUIdZxBR8H4avBYlKuNlZzWQhO5civqQG0cutKgvdkSBogsdvZxTWclPUfr2SuU2UzJadN2XhwQ",
-	"pa1Z0yEvV8k5PTqUtk3WkpXJgRyTkFdbvynkzhjCnQZHrWumIHfEBiO0WBFcJVNH6hywOUAleA75lHOT",
-	"cyjTJCtKqyy81GXxV2k1OKy0EneVVqMfF6iWY2pc7c+R/tAQ1LQBboxbRkBwtElQyKGL6dRR7QPBK9+2",
-	"FEp6d58CjglcMyY4xwBd8LWxlPkdw9GHVOaPU9Ty6Clk6Xwk7eTvz1MqJEV3o5oj7aORM9b0hNgloohZ",
-	"As+TMkUu3/2n6Z3BccsRCCuog29Pz1Hi7gV4Z7fSSAjVR72ELF5RxzN4J11HRi71HTEtSn2MYbnm1IHq",
-	"98Q3fQfTzQgvf79TWq0pxJzKZ7NbqV++I4edUYV6PrudPRdSkJtUYudRattNedhvLSk95KJM7eldpQr1",
-	"C/HJNayPe9wfb2//tQ73kebhQqvrVxLgT7fPHzM5+Zjb5twV922LYTuwPuQpZjH3SsjMU3nmQ9+Tu6iK",
-	"xkb0WKv3FNkH+g71um/8BlAYrsgd8ItLNKm37voL7LzOon2HevxqKjo5ylIEZWTTeJvhukzSUKVu5Nyn",
-	"ztTHC9K9JepSNL9N5f+/r5oEdVgix4KNUUa3gIG0XJ1SJwnLRrpgOaFSRYdJ49KykYqcfYwUpPSp4tOD",
-	"6oNVhZpjZ+brZ2r3efd3AAAA//8=",
+	"3FdNb9w4Ev0rBe4CawN0t7Pek3IKkuyMEQwyiIPMIQiMslTdYkyRHLLUjR6j//ugSEn96UkOc5mcWqLI",
+	"+nj1XrH6SdW+C96R46SqJxUpBe8S5Ze3MfooD7V3TI7lEUOwpkY23s2/Ju9kLdUtdShP/460UJX613xn",
+	"dV6+pnm29mGwr7bbrVYNpTqaIMZUpSi7k/XhyBTDdKp6UiH6QJFNCbFBzo5dby0+WFIVx562ejB2sr/2",
+	"TbbCm0CqUomjcUu11aqjlHB57ttWjyv+4SvVfG5FqzviPrxuqX60JvE5x12wxNnBYdpvVxQ3kJgCmASN",
+	"dzRTk4MH7y2hEw+NSZ1JiZp75FMrv7XkAB34taMIPgI2nXHQmga4JajHyF6CQAXr1lgCw5Bav07icOFj",
+	"J4YFUrpi05HSR7DqU9gk3D3MjGNaUpQvhqnLmU8Pf0WODN8tU6d24GKMuMnvntGe87LVKtLvvYnUqOrz",
+	"4GkIajymd9AfYfjlm2X8Nu++mdOOEvukPKLrs4TKiJw4lxQE/zMkQBYSJTbWgsX60bjlDCQ2dJsKLC3R",
+	"3jvsSAM2TaSUNKyQ713fPVDU8Lh6HJ5nYHHje66GXy2csn7p4cJnd2irzKx94sLacOt7Bu/ocgYP6B4r",
+	"wLr2vWMNHNElrOVwmkHATUeO7zvi1jepgt51GAI1QsaJMyeEO+ZGYuT+++h1V7bmQxS+8wiFE5rl05Nn",
+	"PZXjWT7dTTEelgtZuqrxLteMGPoADz2D8wxrH6V4cIEOqENjofbOUV22O8hU0oAjjlBwhD5RAxaZ7Gaq",
+	"BkKwWBMsfATDCTrvaHMpOJPrO0lpUkzjld7FtZfSrgI7YE4SOiQaHBHt06uPUMgFF72zlJIkkjnUobXw",
+	"0CfjZDWXgC4BXaNz0Ahveq7baYfOp959egcjWaVf/eEdDZxsffhPmhZn0Pmmt5TK1+EF1hQJEq6oAWSw",
+	"hEmIW9OsAH5gyq9Py7CTCELj6z6XoSzBhfRVlysACcWbYO9W3tTy7C5nULcYuRq6M0YGvxi1IvKgaLIs",
+	"5LsgtzBW+LAQJpKrN4IOLIxDVxu0VxvCCInFzi6vSYL5d7ReokLZzZSDNl3wEoAgbc2K9rl2kYPTY0DZ",
+	"bbaWrUwBlJyEtQvr15VcRUO60+KI9YJJeAhrTNBhQ3CRTR2ic9IeKF+TR2z3saGYCukHLlkp4801NLhJ",
+	"0KIEPCUuNUhZXgFNrnq+F3PBTmPY08dAbJHIwCnRfeGRbBNmKK1K8eXKEcyUVgNoSiuBTGk1YiHfDjM8",
+	"ozVpPMYt/KnQPrYEC1oDt8YtEyA4WmeqShtJuY/QwkeC177rKNb0/i6XIQ09YKBdyQpC9AtjqahqTFDv",
+	"a6W8HAugrB5TP6s2oylf/z8RRIhzO+I7anA0cqIAPRH/HM+JWRIvmwq3XRl0jkk3g8P5KhI2sIi+O1Z3",
+	"VsNL8M5uZGoSrR0MTnL4kQLP4L2MWEUIechK+VAe2gzLna72UL8jvuoDTGMAvPr1Vmm1ophKKV/MrqWr",
+	"+kAOg1GVupldz24yP7jNl8Y8Sce9qveHyyXlH5kK8ix+26hK/UR8NHPow4H+v9fXf9s4/8ykdGau94+S",
+	"4P+ub54zOcVY/iOUvwB912HcDFwf6pQKmDskZOcxPPNhyCsjY0Pj1H2I1QdK7CP9gHjdtX4NKBxuyO3x",
+	"F5do8h+J0J/hzpsC2g+Ix8+moSMpSxOUlXXrbSHXeSYNXepKdJ/HcJ/OQPeOKORsfpkuhH8+apLUfosc",
+	"GzYmWd0ARtJyoUufJKxbGflFodJFh03j0bqVjlxiTBSl9anq85Pqo1WVmmMw89ULtf2y/TMAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

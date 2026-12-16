@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -83,7 +84,7 @@ func posRule() *workflows.OrderRule {
 		PaymentMethods: []string{}, TriggerStatus: "completed", Action: workflows.RuleIssue, ActiveFrom: &day, CreatedAt: stamp, UpdatedAt: stamp}
 }
 
-const ruleBody = `{"name":"POS","enabled":true,"sources":["pos"],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false,"settle":true}`
+const ruleBody = `{"name":"POS","enabled":true,"sources":["pos"],"payment_methods":[],"payment_kinds":["card_online"],"payment_accounts":["fa-1"],"paid_at_checkout":true,"trigger_status":"completed","action":"issue","send_email":false,"settle":true}`
 
 func TestCreateOrderRule(t *testing.T) {
 	s := &ruleStub{rule: posRule()}
@@ -93,6 +94,7 @@ func TestCreateOrderRule(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "wf-1", s.gotID)
 	assert.Equal(t, workflows.RuleInput{Name: "POS", Enabled: true, Sources: []string{"pos"}, PaymentMethods: []string{},
+		PaymentKinds: []string{"card_online"}, PaymentAccounts: []string{"fa-1"}, PaidAtCheckout: true,
 		TriggerStatus: "completed", Action: "issue", Settle: true}, s.gotRule)
 	var got genworkflows.OrderRuleResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
@@ -101,17 +103,21 @@ func TestCreateOrderRule(t *testing.T) {
 
 func TestOrderRules_RefusedAtTheContract(t *testing.T) {
 	w := serveRules(t, &ruleStub{}, http.MethodPost, "/api/v1/invoice-workflows/wf-1/order-rules",
-		`{"name":"x","enabled":true,"sources":["amazon"],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false,"settle":false}`)
+		`{"name":"x","enabled":true,"sources":["amazon"],"payment_methods":[],"payment_kinds":[],"payment_accounts":[],"paid_at_checkout":false,"trigger_status":"completed","action":"issue","send_email":false,"settle":false}`)
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 
 	w = serveRules(t, &ruleStub{}, http.MethodPut, "/api/v1/order-invoice-rules/r-1",
 		`{"name":"x","enabled":true,"sources":[],"payment_methods":[],"trigger_status":"completed","action":"issue","send_email":false}`)
 	assert.Equal(t, http.StatusBadRequest, w.Code, "a PUT sends every field")
+
+	w = serveRules(t, &ruleStub{}, http.MethodPut, "/api/v1/order-invoice-rules/r-1",
+		strings.Replace(ruleBody, `"card_online"`, `"gift"`, 1))
+	assert.Equal(t, http.StatusBadRequest, w.Code, "a kind of payment method")
 }
 
 func TestOrderRules_Errors(t *testing.T) {
 	cases := map[error]int{workflows.ErrRuleNotFound: 404, workflows.ErrRuleNameTaken: 409, workflows.ErrRuleEmailNeedsIssue: 422,
-		workflows.ErrRuleSettleNeedsIssue: 422, workflows.ErrNotFound: 404}
+		workflows.ErrRuleSettleNeedsIssue: 422, workflows.ErrNotFound: 404, workflows.ErrRulePaymentAccountNotFound: 422}
 	for err, code := range cases {
 		w := serveRules(t, &ruleStub{ruleErr: err}, http.MethodPut, "/api/v1/order-invoice-rules/r-1", ruleBody)
 		assert.Equal(t, code, w.Code, err.Error())

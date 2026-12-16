@@ -21,6 +21,7 @@ var (
 	ErrKindInvalid       = errs.New("PAYMENT_METHOD_KIND_INVALID", "that is not a kind of payment method")
 	ErrAccountAndNotPaid = errs.New("PAYMENT_METHOD_ACCOUNT_AND_NOT_PAID", "a payment method not paid at checkout is paid into no account")
 	ErrAccountNotFound   = errs.New("PAYMENT_METHOD_ACCOUNT_NOT_FOUND", "that account does not exist")
+	ErrNotFound          = errs.New("PAYMENT_METHOD_NOT_FOUND", "no order carries that payment method and it is not set")
 	ErrTwice             = errs.New("PAYMENT_METHOD_TWICE", "a payment method is set once per channel")
 	// ErrNoAccount: an order's payment is recorded while its method has
 	// no account to book it on.
@@ -111,6 +112,15 @@ type Seen struct {
 	LastSeen time.Time
 }
 
+// RecentOrder is one of the last orders paid by a method.
+type RecentOrder struct {
+	ID         string
+	Number     string
+	OccurredAt time.Time
+	TotalMinor int64
+	Currency   string
+}
+
 // Account is a financial account a method can be paid into, with the
 // code of the ledger account it is booked on (nil until the chart is set
 // up).
@@ -170,6 +180,9 @@ func only(accounts []Account, fits func(Account) bool) *Suggestion {
 // account and its ledger account (nil until the chart is set up), or
 // nowhere when the method is not paid at checkout.
 type Booking struct {
+	// Name is the shop's for the method; "" when it gave none. Set with
+	// ErrNoAccount too, when the method is set without an account.
+	Name              string
 	AccountID         string
 	LedgerAccountID   *string
 	NotPaidAtCheckout bool
@@ -181,11 +194,16 @@ type Repository interface {
 	Methods(ctx context.Context) ([]Method, error)
 	// Seen are the methods the shop's orders carry, read from the orders.
 	Seen(ctx context.Context) ([]Seen, error)
+	// Recent are the last n orders of channel paid by code, newest first.
+	Recent(ctx context.Context, channel, code string, n int) ([]RecentOrder, error)
 	// Accounts are the shop's financial accounts with their ledger code.
 	Accounts(ctx context.Context) ([]Account, error)
 	// Save adds or replaces each method, by its Key;
 	// ErrAccountNotFound when an account is not the shop's.
 	Save(ctx context.Context, methods []Method) error
+	// MethodFor is the method of code in channel as the shop set it; nil
+	// when not set.
+	MethodFor(ctx context.Context, channel, code string) (*Method, error)
 	// BookingFor is where orders of channel paid by code are booked;
 	// ErrNoAccount when the method is not set to an account or not paid
 	// at checkout.

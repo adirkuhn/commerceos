@@ -52,7 +52,7 @@ func TestBuild_StepsFollowTheModules(t *testing.T) {
 
 	all := setup.Build(setup.Facts{Modules: modules(settings.ModuleInvoices, settings.ModuleFinancial)})
 	assert.Equal(t, []setup.Step{setup.StepCompany, setup.StepTimezone, setup.StepModules, setup.StepEmail, setup.StepLayout,
-		setup.StepChart, setup.StepPeriods, setup.StepBank, setup.StepWorkflow}, steps(all))
+		setup.StepChart, setup.StepPeriods, setup.StepBank, setup.StepWorkflow, setup.StepPaymentMethods}, steps(all))
 
 	noSales := settings.NewModuleSet(map[settings.Module]bool{settings.ModuleSales: false})
 	assert.NotContains(t, steps(setup.Build(setup.Facts{Modules: noSales})), setup.StepLayout, "no sales and no invoices: no documents to lay out")
@@ -100,8 +100,8 @@ func TestBuild_SimpleSteps(t *testing.T) {
 		BankAccounts: 1, BankFed: true, WorkflowReviewed: true,
 	}
 	c := setup.Build(f)
-	assert.Equal(t, 9, c.Done)
-	assert.Equal(t, 9, c.Total)
+	assert.Equal(t, 10, c.Done)
+	assert.Equal(t, 10, c.Total)
 	assert.True(t, c.Complete)
 	for _, it := range c.Items {
 		assert.Equal(t, setup.Done, it.Status, it.Step)
@@ -127,6 +127,18 @@ func TestBuild_BankNeedsStatementsOrAConnection(t *testing.T) {
 	it := item(t, setup.Build(setup.Facts{Modules: fin, BankAccounts: 2}), setup.StepBank)
 	assert.Equal(t, setup.Todo, it.Status)
 	assert.Equal(t, []string{"transactions"}, it.Missing)
+}
+
+// A payment method used lately that has no place for its money (#92) needs
+// the shop's attention: settling and rules by account skip it.
+func TestBuild_PaymentMethodsUsedLatelyNeedAPlace(t *testing.T) {
+	inv := modules(settings.ModuleInvoices)
+	it := item(t, setup.Build(setup.Facts{Modules: inv}), setup.StepPaymentMethods)
+	assert.Equal(t, setup.Done, it.Status, "no orders: nothing to map")
+
+	it = item(t, setup.Build(setup.Facts{Modules: inv, UnmappedMethods: 2}), setup.StepPaymentMethods)
+	assert.Equal(t, setup.Attention, it.Status)
+	assert.Equal(t, []string{"unmapped"}, it.Missing)
 }
 
 func TestBuild_Dismissed(t *testing.T) {

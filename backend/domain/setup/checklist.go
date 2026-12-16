@@ -28,6 +28,9 @@ const (
 	StepPeriods  Step = "periods"
 	StepBank     Step = "bank"
 	StepWorkflow Step = "workflow"
+	// StepPaymentMethods: every payment method orders used in the last 30
+	// days has a place for its money (domain/paymentmethods).
+	StepPaymentMethods Step = "payment_methods"
 )
 
 // Status is where a step stands.
@@ -73,7 +76,10 @@ type Facts struct {
 	BankFed      bool
 	// WorkflowReviewed: a workflow was saved after it was made.
 	WorkflowReviewed bool
-	DismissedAt      *time.Time
+	// UnmappedMethods counts the payment methods orders used in the last
+	// 30 days that have neither an account nor "not paid at checkout".
+	UnmappedMethods int
+	DismissedAt     *time.Time
 }
 
 // Item is one step as the shop has it. Missing names what is still
@@ -112,7 +118,7 @@ func Build(f Facts) Checklist {
 		items = append(items, flag(StepChart, f.Chart), flag(StepPeriods, f.BookkeepingConfirmed), bank(f.BankAccounts, f.BankFed))
 	}
 	if invoices {
-		items = append(items, flag(StepWorkflow, f.WorkflowReviewed))
+		items = append(items, flag(StepWorkflow, f.WorkflowReviewed), paymentMethods(f.UnmappedMethods))
 	}
 
 	c := Checklist{Items: items, Total: len(items), DismissedAt: f.DismissedAt}
@@ -193,4 +199,11 @@ func bank(accounts int, fed bool) Item {
 		return Item{Step: StepBank, Status: Todo, Missing: []string{"account"}}
 	}
 	return Item{Step: StepBank, Status: Todo, Missing: []string{"transactions"}}
+}
+
+func paymentMethods(unmapped int) Item {
+	if unmapped > 0 {
+		return Item{Step: StepPaymentMethods, Status: Attention, Missing: []string{"unmapped"}}
+	}
+	return Item{Step: StepPaymentMethods, Status: Done, Missing: []string{}}
 }

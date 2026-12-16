@@ -6,11 +6,16 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { listPaymentMethods, updatePaymentMethods } from './api'
 import { destinationOf, groupMethods, inputOf, keyOf, NOT_PAID, withDestination, withSuggestion } from './grouping'
 import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethodKind, PaymentMethods } from './types'
+import { useModules } from '../modules/ModulesProvider'
+import { AddAccount } from './AddAccount'
+import { RecentOrders } from './RecentOrders'
 
 // Settings roles that may change them (the backend's RequireRoleForWrites).
 const EDITOR_ROLES = ['customer_owner', 'customer_admin', 'super_admin']
 const KINDS: Exclude<PaymentMethodKind, ''>[] = ['card_online', 'cash', 'bank_transfer', 'pay_later', 'voucher']
 const UNDO_MS = 8000
+// The destination that opens the "+ Add account" form.
+const ADD_ACCOUNT = '+add'
 
 const field = 'px-2 py-1 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus disabled:opacity-60'
 
@@ -189,6 +194,9 @@ function MethodRow({ method: m, accounts, canEdit, busy, selected, onToggle, onS
 }) {
   const { t } = useTranslation('paymentmethods')
   const { formatDate } = useDateFormat()
+  const { isOn } = useModules()
+  const canAdd = canEdit && isOn('financial')
+  const [adding, setAdding] = useState(false)
   const [name, setName] = useState(m.name)
   useEffect(() => { setName(m.name) }, [m.name])
   const key = keyOf(m)
@@ -212,7 +220,8 @@ function MethodRow({ method: m, accounts, canEdit, busy, selected, onToggle, onS
         <div className="mt-1 flex flex-wrap items-center gap-2 text-2xs text-ink-4">
           <code className="font-mono text-ink-3">{m.code}</code>
           <span className="rounded-full bg-raised px-2 py-0.5 font-medium text-ink-3">{t(`channel.${m.channel}`)}</span>
-          <span>{t('orders', { count: m.order_count })}</span>
+          {!m.saved && <span className="rounded-full bg-accent/10 px-2 py-0.5 font-semibold text-accent">{t('new')}</span>}
+          <RecentOrders method={m} />
           {m.last_seen_at && <span>{t('lastSeen', { date: formatDate(m.last_seen_at) })}</span>}
         </div>
       </div>
@@ -228,10 +237,15 @@ function MethodRow({ method: m, accounts, canEdit, busy, selected, onToggle, onS
         {KINDS.map(k => <option key={k} value={k}>{t(`kinds.${k}`)}</option>)}
       </select>
       <select aria-label={t('destination', { name: label })} value={destinationOf(m)} disabled={!canEdit || busy} className={field}
-        onChange={e => onSave(withDestination(m, e.target.value))}>
+        onChange={e => { if (e.target.value === ADD_ACCOUNT) setAdding(true); else onSave(withDestination(m, e.target.value)) }}>
         <option value="">{t('choose')}</option>
         <DestinationOptions accounts={pickable} />
+        {canAdd && <option value={ADD_ACCOUNT}>{t('addAccount.option')}</option>}
       </select>
+      {adding && (
+        <AddAccount suggestedName={label} onCancel={() => setAdding(false)}
+          onCreated={id => { setAdding(false); onSave(withDestination(m, id)) }} />
+      )}
     </li>
   )
 }

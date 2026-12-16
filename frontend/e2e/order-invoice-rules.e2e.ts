@@ -6,7 +6,7 @@ import { test, expect, api, mintToken } from './fixtures'
 // order (one free line, no stock) is made and moved to the rule's status;
 // the scheduler makes the draft. Rule, draft and order are deleted again.
 type Workflow = { id: string; name: string; is_default: boolean }
-type Rule = { id: string; name: string }
+type Rule = { id: string; name: string; payment_methods: string[]; payment_kinds: string[]; paid_at_checkout: boolean }
 type Inv = { id: string; status: string; sales_order_id: string | null }
 type VatCode = { id: string; kind: string; active: boolean }
 type Warehouse = { id: string }
@@ -76,11 +76,16 @@ test.describe('order -> invoice rules', () => {
     await rule.getByLabel('Rule name').fill(RULE)
     await rule.getByRole('checkbox', { name: 'On', exact: true }).check()
     await rule.getByRole('checkbox', { name: 'Rule test (e2e)' }).check()
+    // A kind too: an order matches any one ticked, so the code still does.
+    await rule.getByRole('group', { name: 'Kind:' }).getByRole('checkbox', { name: 'Voucher' }).check()
+    await expect(rule.getByRole('checkbox', { name: /^Paid at checkout \(\d+ methods?\)$/ })).not.toBeChecked()
     await rule.getByLabel('When the order is').selectOption('processing')
     await rule.getByLabel('Then').selectOption('draft')
     await rule.getByRole('button', { name: 'Save rule' }).click()
     await expect(rules.getByText(/Invoices orders made from/)).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/order-invoice-rules.png', fullPage: true })
+    const saved = (await api<Rule[]>(request, token, `/invoice-workflows/${standard.id}/order-rules`, { method: 'GET' })).find(r => r.name === RULE)!
+    expect(saved).toMatchObject({ payment_methods: [METHOD], payment_kinds: ['voucher'], paid_at_checkout: false })
 
     await api(request, token, `/sales-orders/${order.id}`, { method: 'PATCH', body: { status: 'processing' } })
 

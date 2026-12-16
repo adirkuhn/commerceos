@@ -70,7 +70,7 @@ components:
   schemas:
     SetupStep:
       type: string
-      enum: [company, timezone, modules, email, layout, chart, periods, bank, workflow]
+      enum: [company, timezone, modules, email, layout, chart, periods, bank, workflow, payment_methods]
       description: >-
         company: legal name, address, VAT number (unless in the small business
         scheme) and, for a Dutch business, the KVK number. timezone: the
@@ -81,10 +81,14 @@ components:
         saved. bank: a bank account with a statement import or a live
         connection (chart, periods and bank with financial on). workflow: an
         invoice workflow saved after it was made (with invoices on).
+        payment_methods: every payment method orders used in the last 30
+        days has an account or is not paid at checkout (with invoices on).
     SetupStatus:
       type: string
       enum: [done, todo, attention]
-      description: attention is set up but not working (an email connection in error).
+      description: >-
+        attention is set up but not working (an email connection in error,
+        a payment method used lately without a place for its money).
     SetupItem:
       type: object
       required: [step, status, missing]
@@ -96,7 +100,8 @@ components:
           description: >-
             What is still lacking. company: legal_name, address, vat_number,
             kvk_number. layout: layout, or logo (optional: the step is done
-            without one). bank: account, transactions.
+            without one). bank: account, transactions. payment_methods:
+            unmapped.
           items: { type: string }
     SetupChecklist:
       type: object

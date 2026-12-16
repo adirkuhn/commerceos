@@ -53,5 +53,19 @@
     "moveTo": "Move to…",
     "setKind": "Set kind…",
     "clear": "Clear"
+  },
+  "new": "New",
+  "recent": {
+    "title": "Last orders",
+    "failed": "Could not load the orders.",
+    "noNumber": "(no number)"
+  },
+  "addAccount": {
+    "option": "+ Add account",
+    "title": "Add an account",
+    "name": "Account name",
+    "provider": "Provider",
+    "create": "Add",
+    "cancel": "Cancel"
   }
 }

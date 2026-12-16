@@ -50,6 +50,18 @@ type Overview struct {
 	Accounts []paymentmethods.Account
 }
 
+// RecentOrders is how many of a method's last orders Method shows.
+const RecentOrders = 3
+
+// Detail is one method as the shop set it (Saved), or bare when it did
+// not, with its last orders. No counts: a method's orders are counted on
+// the list (Overview).
+type Detail struct {
+	paymentmethods.Method
+	Saved  bool
+	Recent []paymentmethods.RecentOrder
+}
+
 // Input is a method as the shop sets it, whole.
 type Input struct {
 	Channel           string
@@ -70,6 +82,34 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 	})
 	if err != nil {
 		return out, fmt.Errorf("listPaymentMethods: %w", err)
+	}
+	return out, nil
+}
+
+// Method is code in channel, as the shop set it, with its last orders;
+// ErrNotFound when it is not set and no order carries it.
+func (s *Service) Method(ctx context.Context, channel, code string) (Detail, error) {
+	var out Detail
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		set, err := s.repo.MethodFor(ctx, channel, code)
+		if err != nil {
+			return err
+		}
+		if out.Recent, err = s.repo.Recent(ctx, channel, code, RecentOrders); err != nil {
+			return err
+		}
+		switch {
+		case set != nil:
+			out.Method, out.Saved = *set, true
+		case len(out.Recent) == 0:
+			return paymentmethods.ErrNotFound
+		default:
+			out.Method = paymentmethods.Method{Channel: strings.TrimSpace(channel), Code: strings.TrimSpace(code)}
+		}
+		return nil
+	})
+	if err != nil {
+		return Detail{}, fmt.Errorf("getPaymentMethod: %w", err)
 	}
 	return out, nil
 }

@@ -40,6 +40,10 @@ type stubRepo struct {
 	accounts []paymentmethods.Account
 	saves    int
 	saveErr  error
+
+	recent      []paymentmethods.RecentOrder
+	recentAsked string
+	recentN     int
 }
 
 func (r *stubRepo) Methods(context.Context) ([]paymentmethods.Method, error) {
@@ -66,6 +70,19 @@ next:
 		r.methods = append(r.methods, m)
 	}
 	return nil
+}
+func (r *stubRepo) MethodFor(_ context.Context, channel, code string) (*paymentmethods.Method, error) {
+	for _, m := range r.methods {
+		if m.Key() == paymentmethods.KeyOf(channel, code) {
+			return &m, nil
+		}
+	}
+	return nil, nil
+}
+func (r *stubRepo) Recent(_ context.Context, channel, code string, n int) ([]paymentmethods.RecentOrder, error) {
+	r.recentAsked = channel + ":" + code
+	r.recentN = n
+	return r.recent, nil
 }
 func (r *stubRepo) BookingFor(context.Context, string, string) (paymentmethods.Booking, error) {
 	return paymentmethods.Booking{}, paymentmethods.ErrNoAccount
@@ -164,4 +181,26 @@ func TestSave(t *testing.T) {
 		_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, []apppm.Input{{Channel: "pos", Code: "cash", AccountID: ptr("nope")}})
 		assert.True(t, errors.Is(err, paymentmethods.ErrAccountNotFound))
 	})
+}
+
+func TestMethod(t *testing.T) {
+	ctx := tenant.WithTenantID(context.Background(), "t-1")
+
+	repo := shop()
+	repo.recent = []paymentmethods.RecentOrder{{ID: "o-9", Number: "1009", OccurredAt: monday, TotalMinor: 2450, Currency: "EUR"}}
+	got, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Method(ctx, "woocommerce", " STRIPE_CC ")
+	require.NoError(t, err)
+	assert.Equal(t, apppm.Detail{Method: paymentmethods.Method{Channel: "woocommerce", Code: "STRIPE_CC"}, Recent: repo.recent}, got,
+		"carried by orders, never set")
+	assert.Equal(t, "woocommerce: STRIPE_CC ", repo.recentAsked)
+	assert.Equal(t, 3, repo.recentN, "the last three")
+
+	got, err = apppm.NewService(mockDB(t, 1), shop(), &eventrecordtest.Outbox{}).Method(ctx, "pos", "voucher")
+	require.NoError(t, err)
+	assert.True(t, got.Saved, "set, though no order carries it")
+	assert.Equal(t, "Gift card", got.Name)
+	assert.Empty(t, got.Recent)
+
+	_, err = apppm.NewService(mockDB(t, 1), shop(), &eventrecordtest.Outbox{}).Method(ctx, "pos", "stripe_cc")
+	assert.ErrorIs(t, err, paymentmethods.ErrNotFound, "not set, and no order")
 }

@@ -100,6 +100,55 @@ func TestOrderRule_Matches(t *testing.T) {
 	assert.False(t, all.Matches(order), "off")
 }
 
+// A rule can pick orders by the shop's payment methods (#92): by kind, by
+// the account the money goes to, or every method paid at checkout -- or by
+// code. Any one of them is enough.
+func TestOrderRule_MatchesByPaymentMethod(t *testing.T) {
+	in := ruleInput()
+	in.PaymentMethods = []string{"cod"}
+	in.PaymentKinds = []string{"voucher", " voucher "}
+	in.PaymentAccounts = []string{" fa-stripe "}
+	r, err := workflows.NewOrderRule("t", "w", in, ruleDay)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"voucher"}, r.PaymentKinds)
+	assert.Equal(t, []string{"fa-stripe"}, r.PaymentAccounts)
+	order := workflows.OrderFacts{Source: oms.SalesOrderSourceWooCommerce, Status: oms.SalesOrderStatusShipped, CreatedAt: ruleDay}
+
+	for name, c := range map[string]struct {
+		facts func(*workflows.OrderFacts)
+		want  bool
+	}{
+		"by code":                   {func(o *workflows.OrderFacts) { o.PaymentMethod = "COD" }, true},
+		"by kind":                   {func(o *workflows.OrderFacts) { o.PaymentMethod, o.PaymentKind = "giftcard", "voucher" }, true},
+		"by account":                {func(o *workflows.OrderFacts) { o.PaymentMethod, o.PaymentAccountID = "stripe_twint", "fa-stripe" }, true},
+		"another account":           {func(o *workflows.OrderFacts) { o.PaymentMethod, o.PaymentAccountID = "revolut_cc", "fa-revolut" }, false},
+		"a method the shop not set": {func(o *workflows.OrderFacts) { o.PaymentMethod = "stripe_twint" }, false},
+	} {
+		o := order
+		c.facts(&o)
+		assert.Equal(t, c.want, r.Matches(o), name)
+	}
+
+	checkout := ruleInput()
+	checkout.PaymentMethods, checkout.PaidAtCheckout = nil, true
+	paid, err := workflows.NewOrderRule("t", "w", checkout, ruleDay)
+	require.NoError(t, err)
+	o := order
+	o.PaymentMethod, o.PaymentAccountID = "stripe_ideal", "fa-stripe"
+	assert.True(t, paid.Matches(o), "a method paid into an account is paid at checkout")
+	o.PaymentAccountID = ""
+	assert.False(t, paid.Matches(o), "not set, or not paid at checkout")
+
+	bad := ruleInput()
+	bad.PaymentKinds = []string{"gift"}
+	_, err = workflows.NewOrderRule("t", "w", bad, ruleDay)
+	assert.ErrorIs(t, err, workflows.ErrRuleBadPayment)
+	bad = ruleInput()
+	bad.PaymentAccounts = []string{" "}
+	_, err = workflows.NewOrderRule("t", "w", bad, ruleDay)
+	assert.ErrorIs(t, err, workflows.ErrRuleBadPayment)
+}
+
 func TestFirstMatch(t *testing.T) {
 	a, _ := workflows.NewOrderRule("t", "w", ruleInput(), ruleDay)
 	b, _ := workflows.NewOrderRule("t", "w", func() workflows.RuleInput { in := ruleInput(); in.Name = "b"; in.Sources = nil; return in }(), ruleDay)

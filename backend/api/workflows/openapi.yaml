@@ -565,7 +565,7 @@ components:
       enum: [draft, issue]
     OrderRuleInput:
       type: object
-      required: [name, enabled, sources, payment_methods, trigger_status, action, send_email, settle]
+      required: [name, enabled, sources, payment_methods, payment_kinds, payment_accounts, paid_at_checkout, trigger_status, action, send_email, settle]
       properties:
         name: { type: string, maxLength: 80 }
         enabled: { type: boolean }
@@ -575,8 +575,25 @@ components:
           items: { $ref: '#/components/schemas/OrderRuleSource' }
         payment_methods:
           type: array
-          description: The payment methods (as orders store them) it invoices; empty is any.
+          description: >-
+            The payment method codes (as orders store them) it invoices. The
+            codes, kinds, accounts and paid_at_checkout each pick orders; any
+            one is enough, and none picked is any.
           items: { type: string, maxLength: 100 }
+        payment_kinds:
+          type: array
+          description: The kinds of the shop's payment methods (/payment-methods) it invoices.
+          items: { $ref: '#/components/schemas/OrderRulePaymentKind' }
+        payment_accounts:
+          type: array
+          description: >-
+            The financial accounts whose payment methods it invoices: orders
+            paid a way whose money goes there. 422
+            ORDER_RULE_PAYMENT_ACCOUNT_NOT_FOUND when one is not the shop's.
+          items: { type: string }
+        paid_at_checkout:
+          type: boolean
+          description: Invoices orders paid any way whose money goes to an account (paid at checkout), whatever the code.
         trigger_status: { $ref: '#/components/schemas/OrderRuleStatus' }
         action: { $ref: '#/components/schemas/OrderRuleAction' }
         send_email:
@@ -588,6 +605,9 @@ components:
             Record the payment of a paid order on the issued invoice -- its
             total, on the issue date -- booked on the financial account set
             for its payment method (/payment-methods); only with action issue.
+    OrderRulePaymentKind:
+      type: string
+      enum: [card_online, cash, bank_transfer, pay_later, voucher]
     OrderRule:
       allOf:
         - $ref: '#/components/schemas/OrderRuleInput'

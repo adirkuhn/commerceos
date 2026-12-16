@@ -43,7 +43,7 @@ export function OrderPaymentNotice({ token, invoice, onChange }: {
     }
   }
 
-  const method = payment.method
+  const method = payment.method_name || payment.method
   return (
     <section aria-label={t('orderPayment.title')} className="rounded-xl border border-warning/40 bg-warning/5 p-4 space-y-2 text-xs text-ink-2">
       <h2 className="font-semibold text-ink">{t('orderPayment.title')}</h2>

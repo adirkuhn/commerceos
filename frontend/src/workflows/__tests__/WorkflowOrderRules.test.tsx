@@ -6,9 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../orderRulesApi', () => ({
   listOrderRules: vi.fn(), createOrderRule: vi.fn(), updateOrderRule: vi.fn(), deleteOrderRule: vi.fn(), getOrderRuleOptions: vi.fn(),
 }))
+vi.mock('../../paymentmethods/api', () => ({ listPaymentMethods: vi.fn() }))
 import * as api from '../orderRulesApi'
+import { listPaymentMethods } from '../../paymentmethods/api'
+import type { PaymentMethods } from '../../paymentmethods/types'
+import { MemoryRouter } from 'react-router-dom'
 import type { OrderRule } from '../orderRulesApi'
-import { WorkflowOrderRules } from '../WorkflowOrderRules'
+import { WorkflowOrderRules as Rules } from '../WorkflowOrderRules'
+
+const WorkflowOrderRules = (p: { token: string; workflowId: string }) => <MemoryRouter><Rules {...p} /></MemoryRouter>
 
 const options = {
   sources: ['pos', 'manual', 'woocommerce', 'bol', 'whatsapp', 'internal'] as api.OrderRuleSource[],
@@ -18,13 +24,14 @@ const options = {
 
 const rule = (over: Partial<OrderRule> = {}): OrderRule => ({
   id: 'r-1', workflow_id: 'wf-1', name: 'POS sales', enabled: true, sources: ['pos'], payment_methods: [],
-  trigger_status: 'completed', action: 'issue', send_email: false, settle: false, active_from: '2026-12-03', created_at: '', updated_at: '', ...over,
+  payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'completed', action: 'issue', send_email: false, settle: false, active_from: '2026-12-03', created_at: '', updated_at: '', ...over,
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.getOrderRuleOptions).mockResolvedValue(options)
   vi.mocked(api.listOrderRules).mockResolvedValue([])
+  vi.mocked(listPaymentMethods).mockRejectedValue(new Error('offline'))
 })
 
 describe('workflow order -> invoice rules', () => {
@@ -48,7 +55,7 @@ describe('workflow order -> invoice rules', () => {
 
     await waitFor(() => expect(api.createOrderRule).toHaveBeenCalledWith('tok', 'wf-1', {
       name: 'Woo shipped', enabled: true, sources: ['woocommerce'], payment_methods: ['ideal'],
-      trigger_status: 'shipped', action: 'issue', send_email: true, settle: false,
+      payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'shipped', action: 'issue', send_email: true, settle: false,
     }))
     expect(await screen.findByText(/Invoices orders made from/)).toBeInTheDocument()
   })
@@ -103,5 +110,39 @@ describe('workflow order -> invoice rules', () => {
 
     await waitFor(() => expect(api.deleteOrderRule).toHaveBeenCalledWith('tok', 'r-1'))
     expect(await screen.findByText('No rules yet.')).toBeInTheDocument()
+  })
+
+  it('picks orders by the shop\'s payment methods: paid at checkout, a kind, an account', async () => {
+    const shop: PaymentMethods = {
+      methods: [
+        { channel: 'pos', code: 'card', name: 'Card terminal', kind: 'card_online', account_id: 'fa-psp', not_paid_at_checkout: false,
+          title: '', order_count: 4, last_seen_at: null, saved: true, suggestion: null },
+        { channel: 'woocommerce', code: 'stripe', name: '', kind: 'card_online', account_id: 'fa-psp', not_paid_at_checkout: false,
+          title: 'Card', order_count: 2, last_seen_at: null, saved: true, suggestion: null },
+        { channel: 'woocommerce', code: 'bacs', name: '', kind: 'bank_transfer', account_id: null, not_paid_at_checkout: true,
+          title: '', order_count: 1, last_seen_at: null, saved: true, suggestion: null },
+      ],
+      accounts: [
+        { id: 'fa-psp', name: 'Example Pay', kind: 'payment_provider', provider: 'other', active: true, ledger_code: '1105' },
+        { id: 'fa-old', name: 'Closed till', kind: 'cash', provider: '', active: false, ledger_code: null },
+      ],
+    }
+    vi.mocked(listPaymentMethods).mockResolvedValue(shop)
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule()])
+    vi.mocked(api.updateOrderRule).mockImplementation((_t, id, input) => Promise.resolve(rule({ ...input, id })))
+    render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
+
+    const box = within(await screen.findByRole('group', { name: 'POS sales' }))
+    await userEvent.click(await box.findByRole('checkbox', { name: 'Paid at checkout (2 methods)' }))
+    await userEvent.click(within(box.getByRole('group', { name: 'Kind:' })).getByRole('checkbox', { name: 'Cash' }))
+    const into = within(box.getByRole('group', { name: 'Paid into:' }))
+    expect(into.queryByRole('checkbox', { name: 'Closed till' })).not.toBeInTheDocument()
+    await userEvent.click(into.getByRole('checkbox', { name: 'Example Pay' }))
+    expect(box.getByRole('link', { name: 'Payment methods' })).toHaveAttribute('href', '/settings/payment-methods')
+    await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
+
+    await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({
+      payment_methods: [], payment_kinds: ['cash'], payment_accounts: ['fa-psp'], paid_at_checkout: true,
+    })))
   })
 })

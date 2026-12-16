@@ -53,5 +53,19 @@
     "moveTo": "Verplaatsen naar…",
     "setKind": "Soort instellen…",
     "clear": "Wissen"
+  },
+  "new": "Nieuw",
+  "recent": {
+    "title": "Laatste bestellingen",
+    "failed": "Kon de bestellingen niet laden.",
+    "noNumber": "(geen nummer)"
+  },
+  "addAccount": {
+    "option": "+ Rekening toevoegen",
+    "title": "Rekening toevoegen",
+    "name": "Naam van de rekening",
+    "provider": "Aanbieder",
+    "create": "Toevoegen",
+    "cancel": "Annuleren"
   }
 }
