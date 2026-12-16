@@ -86,6 +86,8 @@ vi.mock('../../settings/api', () => ({
 }))
 
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
+// The sidebar's collections list is covered by pms/__tests__/ProductCollections.test.tsx.
+vi.mock('../../collections/api', () => ({ listProductCollections: vi.fn(() => Promise.resolve([])), getCollection: vi.fn() }))
 
 import * as pmsApi from '../../pms/api'
 import * as inventoryApi from '../../inventory/api'
@@ -1926,11 +1928,13 @@ describe('product edit page chrome', () => {
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByText('New product'))
 
-    for (const label of ['Vendor', 'Collections', 'Page title', 'Meta description']) {
+    for (const label of ['Vendor', 'Page title', 'Meta description']) {
       const field = screen.getByLabelText(label)
       expect(field).toBeInTheDocument()
       expect(field).toBeDisabled()
     }
+    // Collections are listed read only; a new product only gets a hint.
+    expect(screen.getByText('Save the product to see its collections.')).toBeInTheDocument()
   })
 
   it('shows categories in hierarchical order, children under their parent, not flat alphabetical', async () => {

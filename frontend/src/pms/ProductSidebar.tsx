@@ -2,12 +2,15 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import clsx from 'clsx'
 import { FormCard } from './FormCard'
+import { ProductCollections } from './ProductCollections'
 import { CategoryMarginEditor } from './ProductPricingCards'
 import { sortCategoriesHierarchically } from './categoryTree'
 import { inputClass, labelClass } from './formStyles'
 import type { Category, ProductStatus } from './types'
 
 interface ProductSidebarProps {
+  // The saved product's id; null while a new product is not saved yet.
+  productId: string | null
   status: ProductStatus
   onStatusChange: (status: ProductStatus) => void
   categoryId: string
@@ -20,8 +23,9 @@ interface ProductSidebarProps {
 }
 
 // Right-hand column of the General tab: status, category (with inline
-// create + target margin), and the not-yet-supported placeholders.
-export function ProductSidebar({ status, onStatusChange, categoryId, onCategoryChange, categories, onAddCategory, onUpdateCategoryMargin }: ProductSidebarProps) {
+// create + target margin), the collections it is in, and the
+// not-yet-supported placeholders.
+export function ProductSidebar({ productId, status, onStatusChange, categoryId, onCategoryChange, categories, onAddCategory, onUpdateCategoryMargin }: ProductSidebarProps) {
   const { t } = useTranslation('pms')
   const [newCategoryName, setNewCategoryName] = useState('')
 
@@ -82,8 +86,7 @@ export function ProductSidebar({ status, onStatusChange, categoryId, onCategoryC
         </div>
 
         <div className="pt-4">
-          <label htmlFor="product-collections" className={labelClass}>{t('sidebar.collections')}</label>
-          <input id="product-collections" disabled placeholder={t('sidebar.comingSoon')} className={clsx(inputClass, 'cursor-not-allowed opacity-60')} />
+          <ProductCollections productId={productId} />
         </div>
       </div>
 
