@@ -113,6 +113,13 @@ export function setInvoiceLayout(token: string, id: string, layoutId: string | n
   return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/layout`, token, { layout_id: layoutId })
 }
 
+// setInvoiceWorkflow moves an issued invoice or credit note to another
+// workflow: its emails, reminders and sender from now on; null is the
+// shop's default.
+export function setInvoiceWorkflow(token: string, id: string, workflowId: string | null): Promise<Invoice> {
+  return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/workflow`, token, { workflow_id: workflowId })
+}
+
 // An external invoice goes up as a form: its fields as JSON and the
 // original, if one is picked.
 async function externalRequest(method: 'POST' | 'PUT', url: string, token: string, input: ExternalInput, file: File | null, dropFile: boolean): Promise<Invoice> {

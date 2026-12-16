@@ -66,7 +66,9 @@
     "label": "Workflow",
     "followDefault": "Standaard ({{name}})",
     "editIn": "Bewerken in workflow {{name}}",
-    "help": "Bepaalt de betaaltermijn en de betaaltekst."
+    "help": "Bepaalt de betaaltermijn en de betaaltekst.",
+    "issuedHelp": "Verandert de e-mails en herinneringen vanaf nu. Het nummer en de tekst op de factuur blijven zoals uitgegeven.",
+    "issuedFailed": "De workflow kon niet worden gewijzigd."
   },
   "reminders": {
     "title": "Betalingsherinneringen",

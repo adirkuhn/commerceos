@@ -492,6 +492,39 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/workflow:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      operationId: setInvoiceWorkflow
+      summary: Move an issued invoice or credit note to another workflow (its emails, reminders and sender from now on)
+      description: >-
+        Only what the workflow decides after issue follows the new one: the
+        email the invoice is sent (and resent) with, its reminders, and the
+        sender identity it goes out as (the new workflow's). The number,
+        issue and due date, payment term, the payment text on the invoice
+        and the amounts stay as issued. A draft changes
+        its workflow with PUT /invoices/{id}, together with its payment term
+        (409 here).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [workflow_id]
+              properties:
+                workflow_id: { type: string, nullable: true, description: null follows the shop's default workflow. }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/{id}/exchange-rate:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }

@@ -366,6 +366,45 @@ func (s *Service) SetLayout(ctx context.Context, id string, layoutID *string) (*
 	return &out, nil
 }
 
+// SetWorkflow moves an issued invoice (or credit note) to another
+// workflow; nil is the shop's default. Only what the workflow decides
+// after issue follows it -- the email it is sent with, its reminders and
+// the sender identity it goes out as (the new workflow's). Its number,
+// dates, term, payment text and amounts stay as issued. A
+// draft changes its workflow in the editor, with its payment term.
+func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string) (*invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		inv, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		switch {
+		case inv.External:
+			return invoices.ErrExternalNotHere
+		case inv.Status != invoices.Issued:
+			return invoices.ErrNotIssued
+		}
+		w, err := s.workflow(ctx, workflowID)
+		if err != nil {
+			return err
+		}
+		before, beforeSender := inv.WorkflowID, inv.SenderIdentityID
+		inv.WorkflowID, inv.SenderIdentityID = workflowID, w.SenderIdentityID
+		inv.UpdatedAt = s.now().UTC()
+		if err := s.repo.Update(ctx, inv); err != nil {
+			return err
+		}
+		out = *inv
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceWorkflowChanged, inv.ID, eventrecord.NewChanges().
+			Set("workflow_id", before, workflowID).Set("sender_identity_id", beforeSender, w.SenderIdentityID))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("setInvoiceWorkflow: %w", err)
+	}
+	return &out, nil
+}
+
 func (s *Service) DeleteDraft(ctx context.Context, id string) error {
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, id)

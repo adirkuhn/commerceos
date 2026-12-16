@@ -273,3 +273,79 @@ func TestFromOrder_ByHandAWalkInSaleIsLeftForTheShopToAddress(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, inv.BillTo.Name)
 }
+
+func TestSetWorkflow_anIssuedInvoiceFollowsAnotherFromNowOn(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t)
+	inv := issueIn(t, svc, str("wf-trade"))
+	stored := d.repo.byID[inv.ID]
+	stored.PaymentText = "Pay T2026/001"
+	d.repo.byID[inv.ID] = stored
+
+	got, err := svc.SetWorkflow(shopCtx(), inv.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	assert.Equal(t, str("wf-shop"), got.WorkflowID)
+	assert.Equal(t, "T2026/001", got.Number, "the number stays as issued")
+	assert.Equal(t, inv.IssueDate, got.IssueDate)
+	assert.Equal(t, inv.DueDate, got.DueDate, "the due date too")
+	assert.Equal(t, inv.PaymentTermDays, got.PaymentTermDays, "and the term")
+	assert.Equal(t, "Pay T2026/001", got.PaymentText, "and the text on the invoice")
+	assert.Equal(t, inv.Totals(), got.Totals())
+	assert.Equal(t, str("wf-shop"), d.repo.byID[inv.ID].WorkflowID, "stored")
+	e := lastEvent(t, d)
+	assert.Equal(t, "invoices.invoice.workflow_changed", e.Subject)
+	assert.Equal(t, map[string][2]any{"workflow_id": {"wf-trade", "wf-shop"}}, e.Changes())
+
+	got, err = svc.SetWorkflow(shopCtx(), inv.ID, nil)
+	require.NoError(t, err)
+	assert.Nil(t, got.WorkflowID, "back to the shop's default")
+}
+
+func TestSetWorkflow_theSenderFollowsTheNewWorkflow(t *testing.T) {
+	d := newDeps()
+	sender := "si-trade"
+	flows := stubWorkflows{shopWorkflows[0], shopWorkflows[1], shopWorkflows[2]}
+	flows[1].SenderIdentityID = &sender
+	svc := recurringService(t, d, &memRecurring{byID: map[string]invoices.Recurring{}}, today).WithWorkflows(flows)
+	inv := issueIn(t, svc, str("wf-trade"))
+	require.Equal(t, &sender, inv.SenderIdentityID, "issued as the trade workflow's sender")
+
+	got, err := svc.SetWorkflow(shopCtx(), inv.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	assert.Nil(t, got.SenderIdentityID, "the shop workflow goes out as the company")
+	assert.Equal(t, map[string][2]any{"workflow_id": {"wf-trade", "wf-shop"}, "sender_identity_id": {"si-trade", nil}}, lastEvent(t, d).Changes())
+}
+
+func TestSetWorkflow_aCreditNoteToo(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t)
+	inv := issueIn(t, svc, str("wf-trade"))
+	note, err := svc.CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	note, err = svc.Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+
+	got, err := svc.SetWorkflow(shopCtx(), note.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	assert.Equal(t, str("wf-shop"), got.WorkflowID)
+	assert.Equal(t, note.Number, got.Number)
+}
+
+func TestSetWorkflow_refused(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t)
+	inv := issueIn(t, svc, str("wf-trade"))
+	draft, err := svc.CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), Lines: []appinvoices.LineInput{coffee()}})
+	require.NoError(t, err)
+
+	_, err = svc.SetWorkflow(shopCtx(), inv.ID, str("wf-gone"))
+	assert.ErrorIs(t, err, workflows.ErrNotFound)
+	_, err = svc.SetWorkflow(shopCtx(), draft.ID, str("wf-shop"))
+	assert.ErrorIs(t, err, invoices.ErrNotIssued, "a draft changes it in the editor, with its term")
+	_, err = svc.SetWorkflow(shopCtx(), "nope", nil)
+	assert.ErrorIs(t, err, invoices.ErrNotFound)
+	assert.Equal(t, str("wf-trade"), d.repo.byID[inv.ID].WorkflowID, "unchanged")
+}

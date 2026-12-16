@@ -66,7 +66,9 @@
     "label": "Fluxo",
     "followDefault": "Padrão ({{name}})",
     "editIn": "Editar no fluxo {{name}}",
-    "help": "Define o prazo e o texto de pagamento."
+    "help": "Define o prazo e o texto de pagamento.",
+    "issuedHelp": "Muda os e-mails e lembretes a partir de agora. O número e o texto na fatura ficam como foram emitidos.",
+    "issuedFailed": "Não foi possível mudar o fluxo de trabalho."
   },
   "reminders": {
     "title": "Lembretes de pagamento",
