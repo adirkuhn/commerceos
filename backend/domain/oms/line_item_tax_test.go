@@ -32,3 +32,12 @@ func TestLineItem_refundAmountIsItsShareOfTheTotalInclVAT(t *testing.T) {
 func TestLineItem_refundAmountOfAnEmptyLineIsZero(t *testing.T) {
 	assert.Zero(t, omsDomain.SalesOrderLineItem{}.RefundAmount(1))
 }
+
+func TestSalesOrderLineItem_IncludeTaxAt(t *testing.T) {
+	li := omsDomain.SalesOrderLineItem{Quantity: 1, SubtotalMinorUnits: 299, TotalMinorUnits: 299, TotalIncludesTax: true}
+	li.IncludeTaxAt(900)
+	assert.Equal(t, int64(299), li.TotalMinorUnits, "what was paid stands")
+	assert.Equal(t, int64(25), li.TotalTaxMinorUnits)
+	assert.Equal(t, int64(25), li.SubtotalTaxMinorUnits)
+	assert.Equal(t, int64(274), li.TotalExclTax())
+}

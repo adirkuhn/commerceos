@@ -51,6 +51,22 @@ describe('SalesOrderLinesTable', () => {
     expect(cells[4]).toHaveTextContent(/14[.,]97/)
   })
 
+  it('shows the rate of the line’s VAT code, not one worked out from its rounded amounts', () => {
+    // 2 x €1.00 at 9%: €0.18 VAT in €2.00, which works out to 10%.
+    const till = { ...woo, quantity: 2, total_includes_tax: true, total_minor_units: 200, total_tax_minor_units: 18,
+      total_excl_tax_minor_units: 182, total_incl_tax_minor_units: 200, vat_code_id: 'sales-low' }
+    const rateOf = (rates?: Map<string, number>) => {
+      const { unmount } = render(<SalesOrderLinesTable lines={[till]} changesByLine={new Map()} currency="EUR" rates={rates} />)
+      const text = within(screen.getByRole('row', { name: /Caldo de Cana/ })).getAllByRole('cell')[3].textContent
+      unmount()
+      return text
+    }
+
+    expect(rateOf(new Map([['sales-low', 900]]))).toBe('9%')
+    expect(rateOf(), 'codes not in yet: worked out from the amounts').toBe('10%')
+    expect(rateOf(new Map([['other', 900]])), 'a code the shop no longer has').toBe('10%')
+  })
+
   it('shows no rate for a line without an amount', () => {
     render(<SalesOrderLinesTable lines={[{ ...woo, total_excl_tax_minor_units: 0, total_incl_tax_minor_units: 0, total_tax_minor_units: 0 }]} changesByLine={new Map()} currency="EUR" />)
 

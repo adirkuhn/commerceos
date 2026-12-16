@@ -22,3 +22,11 @@ func (li SalesOrderLineItem) RefundAmount(quantity int64) int64 {
 	}
 	return roundDiv(li.TotalInclTax()*quantity, li.Quantity)
 }
+
+// IncludeTaxAt takes VAT at rate (basis points) out of a line whose total
+// includes VAT but carried none: what was paid stays, part of it becomes
+// the VAT.
+func (li *SalesOrderLineItem) IncludeTaxAt(rate int64) {
+	li.SubtotalTaxMinorUnits = PriceCharge(li.SubtotalMinorUnits, rate, true).TotalTax
+	li.TotalTaxMinorUnits = PriceCharge(li.TotalMinorUnits, rate, true).TotalTax
+}
