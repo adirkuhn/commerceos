@@ -21,6 +21,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -152,24 +153,15 @@ func (f *fakeInvoices) SettleFromOrder(_ context.Context, id string) (*invoices.
 	return &invoices.Invoice{ID: id, Status: invoices.Issued}, nil
 }
 
-// fakeSettings are the shop's rule settings, with the ledger account of
-// each financial account.
+// fakeSettings are the shop's rule settings.
 type fakeSettings struct {
-	s      workflows.RuleSettings
-	ledger map[string]*string
+	s workflows.RuleSettings
 }
 
 func (f *fakeSettings) RuleSettings(context.Context) (workflows.RuleSettings, error) { return f.s, nil }
 func (f *fakeSettings) SaveRuleSettings(_ context.Context, s workflows.RuleSettings) error {
 	f.s = s
 	return nil
-}
-func (f *fakeSettings) PaymentBookingFor(_ context.Context, method string) (*workflows.PaymentBooking, error) {
-	id, ok := f.s.AccountFor(method)
-	if !ok {
-		return nil, workflows.ErrRuleNoPaymentAccount
-	}
-	return &workflows.PaymentBooking{AccountID: id, LedgerAccountID: f.ledger[id]}, nil
 }
 
 type fakeMailer struct {
@@ -216,7 +208,7 @@ func newWorld() *world {
 			Action: workflows.RuleIssue, SendEmail: true}},
 		orders: orders{"o-1": {ID: "o-1", Number: "CO-1", Status: oms.SalesOrderStatusShipped, PaymentMethod: "ideal", CreatedAt: now}},
 		from:   origins{"o-1": integrationsDomain.OriginWooCommerce},
-		set:    &fakeSettings{ledger: map[string]*string{}},
+		set:    &fakeSettings{},
 	}
 }
 
@@ -229,9 +221,7 @@ func posWorld() *world {
 	w.orders["o-1"] = &oms.SalesOrder{ID: "o-1", Number: "POS-1", Status: oms.SalesOrderStatusCompleted, PaymentMethod: "Revolut",
 		TotalMinorUnits: 798, CreatedAt: now}
 	w.from["o-1"] = integrationsDomain.OriginPOS
-	w.set.s = workflows.RuleSettings{WalkInName: "Kassaverkoop", PaymentAccounts: []workflows.PaymentAccount{{PaymentMethod: "revolut", AccountID: "fa-revolut"}}}
-	ledger := "la-revolut"
-	w.set.ledger["fa-revolut"] = &ledger
+	w.set.s = workflows.RuleSettings{WalkInName: "Kassaverkoop"}
 	return w
 }
 
@@ -428,8 +418,8 @@ func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t
 		edit func(*world)
 		code string
 	}{
-		"no account for the method": {func(w *world) { w.inv.payErr = workflows.ErrRuleNoPaymentAccount }, "ORDER_RULE_NO_PAYMENT_ACCOUNT"},
-		"account not in the books":  {func(w *world) { w.inv.payErr = workflows.ErrRulePaymentAccountNotBooked }, "ORDER_RULE_PAYMENT_ACCOUNT_NOT_BOOKED"},
+		"no account for the method": {func(w *world) { w.inv.payErr = paymentmethods.ErrNoAccount }, "PAYMENT_METHOD_NO_ACCOUNT"},
+		"account not in the books":  {func(w *world) { w.inv.payErr = paymentmethods.ErrAccountNotBooked }, "PAYMENT_METHOD_ACCOUNT_NOT_BOOKED"},
 		"amounts differ":            {func(w *world) { w.inv.payErr = invoices.ErrOrderPaymentDiffers }, "INVOICE_ORDER_PAYMENT_DIFFERS"},
 		"payment refused":           {func(w *world) { w.inv.payErr = invoices.ErrPaymentNotFound }, "INVOICE_PAYMENT_NOT_FOUND"},
 	}

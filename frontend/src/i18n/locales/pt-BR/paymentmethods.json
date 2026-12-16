@@ -1,0 +1,57 @@
+{
+  "help": "Cada código que seus pedidos trazem, por canal: como você o chama, que tipo de pagamento é e para onde vai o dinheiro. Registrar o pagamento de um pedido o lança nessa conta. As alterações são salvas na hora.",
+  "readOnly": "Só proprietários e administradores podem alterar as formas de pagamento.",
+  "loading": "Carregando formas de pagamento…",
+  "loadFailed": "Não foi possível carregar as formas de pagamento.",
+  "saveFailed": "Não foi possível salvar. Tente de novo.",
+  "empty": "Ainda não há formas de pagamento. Elas aparecem aqui quando os primeiros pedidos chegarem.",
+  "allMapped": "Toda forma de pagamento tem um destino para o dinheiro.",
+  "needsMapping": {
+    "title": "A mapear",
+    "help": "Escolha para onde vai o dinheiro destas.",
+    "applyAll_one": "Aplicar {{count}} sugestão",
+    "applyAll_other": "Aplicar as {{count}} sugestões"
+  },
+  "notPaid": {
+    "title": "Não pago no checkout",
+    "help": "Pago depois, fora do pedido: transferência, pagamento na entrega."
+  },
+  "ledgerCode": "Conta contábil {{code}}",
+  "notBooked": "Ainda não está na contabilidade",
+  "channel": {
+    "pos": "Caixa",
+    "manual": "Manual",
+    "woocommerce": "Loja online",
+    "bol": "bol",
+    "whatsapp": "WhatsApp",
+    "internal": "Loja"
+  },
+  "kinds": {
+    "none": "Tipo…",
+    "card_online": "Cartão / online",
+    "cash": "Dinheiro",
+    "bank_transfer": "Transferência",
+    "pay_later": "Pagar depois",
+    "voucher": "Vale"
+  },
+  "orders_one": "{{count}} pedido",
+  "orders_other": "{{count}} pedidos",
+  "lastSeen": "último {{date}}",
+  "select": "Selecionar {{name}}",
+  "name": "Nome para {{code}}",
+  "kind": "Tipo de {{name}}",
+  "destination": "Para onde vai o dinheiro de {{name}}",
+  "choose": "Escolher…",
+  "suggestion": "Sugestão: {{target}}",
+  "saved_one": "Salvo.",
+  "saved_other": "{{count}} salvos.",
+  "undo": "Desfazer",
+  "bulk": {
+    "label": "Formas de pagamento selecionadas",
+    "selected_one": "{{count}} selecionada",
+    "selected_other": "{{count}} selecionadas",
+    "moveTo": "Mover para…",
+    "setKind": "Definir tipo…",
+    "clear": "Limpar"
+  }
+}

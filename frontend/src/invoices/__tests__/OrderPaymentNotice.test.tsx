@@ -32,8 +32,8 @@ describe('OrderPaymentNotice', () => {
     renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')
 
     const notice = await screen.findByRole('region', { name: 'Order payment' })
-    expect(notice).toHaveTextContent('Order paid with revolut_cc. Set an account for it in the order rule settings to record such payments by themselves.')
-    expect(screen.getByRole('link', { name: 'Order rule settings' })).toHaveAttribute('href', '/settings/workflows')
+    expect(notice).toHaveTextContent('Order paid with revolut_cc. Set where its money goes under Payment methods to record such payments by themselves.')
+    expect(screen.getByRole('link', { name: 'Payment methods' })).toHaveAttribute('href', '/settings/payment-methods')
     expect(screen.queryByRole('button', { name: "Record the order's payment" })).not.toBeInTheDocument()
   })
 

@@ -21,6 +21,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -123,9 +124,10 @@ func newInvoiceMatrixEnv(t *testing.T, settle bool, external bool, sales ...sale
 			Provider: banking.ProviderRevolut, Currency: "EUR", Active: true})
 		require.NoError(t, tx(ctx).Exec(`UPDATE financial_accounts SET ledger_account_id = ? WHERE id = ?`, e.roles[ledger.RoleBank], revolut.ID).Error)
 		e.revolutAcc = revolut.ID
-		settings, err := workflows.NewRuleSettings("Walk-in", []workflows.PaymentAccount{{PaymentMethod: "revolut", AccountID: revolut.ID}})
+		settings, err := workflows.NewRuleSettings("Walk-in")
 		require.NoError(t, err)
-		return rules.SaveRuleSettings(ctx, settings)
+		require.NoError(t, rules.SaveRuleSettings(ctx, settings))
+		return repositories.NewPaymentMethodRepo(db).Save(ctx, []paymentmethods.Method{{Channel: "pos", Code: "revolut", AccountID: &revolut.ID}})
 	}))
 	svc := invoicehandler.NewService(db, shop.outbox)
 	e.applier = orderrules.NewApplier(orderrules.Deps{DB: db, Rules: rules, Settings: rules, Orders: repositories.NewSalesOrderRepo(db),

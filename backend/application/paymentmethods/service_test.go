@@ -1,0 +1,167 @@
+package paymentmethods_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	apppm "github.com/adirkuhn/commerceos/application/paymentmethods"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+func mockDB(t *testing.T, n int) *gorm.DB {
+	t.Helper()
+	conn, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { conn.Close() })
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: conn}), &gorm.Config{})
+	require.NoError(t, err)
+	mock.MatchExpectationsInOrder(false)
+	for i := 0; i < n; i++ {
+		mock.ExpectBegin()
+		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+	}
+	return db
+}
+
+type stubRepo struct {
+	methods  []paymentmethods.Method
+	seen     []paymentmethods.Seen
+	accounts []paymentmethods.Account
+	saves    int
+	saveErr  error
+}
+
+func (r *stubRepo) Methods(context.Context) ([]paymentmethods.Method, error) {
+	return append([]paymentmethods.Method(nil), r.methods...), nil
+}
+func (r *stubRepo) Seen(context.Context) ([]paymentmethods.Seen, error) { return r.seen, nil }
+func (r *stubRepo) Accounts(context.Context) ([]paymentmethods.Account, error) {
+	return r.accounts, nil
+}
+func (r *stubRepo) Save(_ context.Context, ms []paymentmethods.Method) error {
+	if r.saveErr != nil {
+		return r.saveErr
+	}
+	r.saves++
+next:
+	for _, m := range ms {
+		for i, o := range r.methods {
+			if o.Key() == m.Key() {
+				m.Code = o.Code
+				r.methods[i] = m
+				continue next
+			}
+		}
+		r.methods = append(r.methods, m)
+	}
+	return nil
+}
+func (r *stubRepo) BookingFor(context.Context, string, string) (paymentmethods.Booking, error) {
+	return paymentmethods.Booking{}, paymentmethods.ErrNoAccount
+}
+
+func ptr(s string) *string { return &s }
+
+var monday = time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+
+func shop() *stubRepo {
+	return &stubRepo{
+		accounts: []paymentmethods.Account{
+			{ID: "fa-stripe", Name: "Stripe", Kind: "payment_provider", Provider: "stripe", Active: true, LedgerCode: ptr("1120")},
+			{ID: "fa-till", Name: "Till", Kind: "cash", Active: true},
+		},
+		seen: []paymentmethods.Seen{
+			{Channel: "pos", Code: "Card", Title: "", Orders: 12, LastSeen: monday},
+			{Channel: "woocommerce", Code: "stripe_cc", Title: "Credit card", Orders: 3, LastSeen: monday},
+			{Channel: "woocommerce", Code: "bacs", Title: "Bank transfer", Orders: 1, LastSeen: monday},
+		},
+		methods: []paymentmethods.Method{
+			{Channel: "pos", Code: "card", Name: "Card terminal", Kind: paymentmethods.KindCardOnline, AccountID: ptr("fa-stripe")},
+			{Channel: "pos", Code: "voucher", Name: "Gift card", Kind: paymentmethods.KindVoucher},
+		},
+	}
+}
+
+func TestOverview(t *testing.T) {
+	repo := shop()
+	svc := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{})
+	got, err := svc.Overview(tenant.WithTenantID(context.Background(), "t-1"))
+	require.NoError(t, err)
+	assert.Equal(t, repo.accounts, got.Accounts)
+	assert.Equal(t, []apppm.Entry{
+		{Method: paymentmethods.Method{Channel: "pos", Code: "card", Name: "Card terminal", Kind: paymentmethods.KindCardOnline, AccountID: ptr("fa-stripe")},
+			Orders: 12, LastSeen: &monday, Saved: true},
+		{Method: paymentmethods.Method{Channel: "pos", Code: "voucher", Name: "Gift card", Kind: paymentmethods.KindVoucher}, Saved: true},
+		{Method: paymentmethods.Method{Channel: "woocommerce", Code: "bacs"}, Title: "Bank transfer", Orders: 1, LastSeen: &monday,
+			Suggestion: &paymentmethods.Suggestion{NotPaidAtCheckout: true}},
+		{Method: paymentmethods.Method{Channel: "woocommerce", Code: "stripe_cc"}, Title: "Credit card", Orders: 3, LastSeen: &monday,
+			Suggestion: &paymentmethods.Suggestion{AccountID: ptr("fa-stripe")}},
+	}, got.Methods, "set and seen ones together, the code as set; a suggestion only where no account is set")
+}
+
+func TestSave(t *testing.T) {
+	ctx := tenant.WithTenantID(context.Background(), "t-1")
+
+	t.Run("saves and records which methods changed", func(t *testing.T) {
+		repo, outbox := shop(), &eventrecordtest.Outbox{}
+		svc := apppm.NewService(mockDB(t, 1), repo, outbox)
+		got, err := svc.Save(ctx, []apppm.Input{
+			{Channel: "woocommerce", Code: "stripe_cc", AccountID: ptr("fa-stripe"), Kind: "card_online"},
+			{Channel: "woocommerce", Code: "bacs", NotPaidAtCheckout: true},
+			{Channel: "pos", Code: "CARD", Name: "Card terminal", Kind: "card_online", AccountID: ptr("fa-stripe")},
+		})
+		require.NoError(t, err)
+		assert.Len(t, got.Methods, 4)
+		assert.True(t, got.Methods[2].NotPaidAtCheckout)
+		assert.Nil(t, got.Methods[2].Suggestion, "set: no suggestion")
+		ev, err := outbox.Only()
+		require.NoError(t, err)
+		assert.Equal(t, "settings.payment_methods.updated", ev.Subject)
+		assert.Equal(t, map[string]any{"changed": []any{"woocommerce:bacs", "woocommerce:stripe_cc"}}, ev.Data(), "the till's card did not change")
+	})
+
+	t.Run("nothing changed: nothing saved", func(t *testing.T) {
+		repo, outbox := shop(), &eventrecordtest.Outbox{}
+		svc := apppm.NewService(mockDB(t, 1), repo, outbox)
+		_, err := svc.Save(ctx, []apppm.Input{{Channel: "pos", Code: "Voucher", Name: "Gift card", Kind: "voucher"}})
+		require.NoError(t, err)
+		assert.Zero(t, repo.saves)
+		assert.Empty(t, outbox.Events)
+	})
+
+	t.Run("invalid", func(t *testing.T) {
+		cases := map[string]struct {
+			in   []apppm.Input
+			want error
+		}{
+			"unknown kind":   {[]apppm.Input{{Channel: "pos", Code: "cash", Kind: "gift"}}, paymentmethods.ErrKindInvalid},
+			"twice any case": {[]apppm.Input{{Channel: "pos", Code: "cash"}, {Channel: "pos", Code: "CASH"}}, paymentmethods.ErrTwice},
+		}
+		for name, c := range cases {
+			t.Run(name, func(t *testing.T) {
+				repo := shop()
+				_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, c.in)
+				assert.ErrorIs(t, err, c.want)
+				assert.Zero(t, repo.saves)
+			})
+		}
+	})
+
+	t.Run("the store's error", func(t *testing.T) {
+		repo := shop()
+		repo.saveErr = paymentmethods.ErrAccountNotFound
+		_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, []apppm.Input{{Channel: "pos", Code: "cash", AccountID: ptr("nope")}})
+		assert.True(t, errors.Is(err, paymentmethods.ErrAccountNotFound))
+	})
+}

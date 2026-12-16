@@ -31,10 +31,10 @@ func (s *Service) RuleSettings(ctx context.Context) (workflows.RuleSettings, err
 }
 
 // SaveRuleSettings replaces the shop's settings for every order rule: the
-// name a sale without a customer is billed to, and the account each
-// payment method is paid into.
-func (s *Service) SaveRuleSettings(ctx context.Context, walkInName string, accounts []workflows.PaymentAccount) (workflows.RuleSettings, error) {
-	next, err := workflows.NewRuleSettings(walkInName, accounts)
+// name a sale without a customer is billed to. Where each payment method
+// is paid into is the shop's payment methods' (application/paymentmethods).
+func (s *Service) SaveRuleSettings(ctx context.Context, walkInName string) (workflows.RuleSettings, error) {
+	next, err := workflows.NewRuleSettings(walkInName)
 	if err != nil {
 		return next, fmt.Errorf("saveOrderRuleSettings: %w", err)
 	}
@@ -47,8 +47,7 @@ func (s *Service) SaveRuleSettings(ctx context.Context, walkInName string, accou
 			return err
 		}
 		return eventrecord.Record(ctx, s.outbox, events.OrderRuleSettingsUpdated, tenant.IDFromContext(ctx), eventrecord.NewChanges().
-			Set("walk_in_name", before.WalkInName, next.WalkInName).
-			Set("payment_account_count", len(before.PaymentAccounts), len(next.PaymentAccounts)))
+			Set("walk_in_name", before.WalkInName, next.WalkInName))
 	})
 	if err != nil {
 		return next, fmt.Errorf("saveOrderRuleSettings: %w", err)

@@ -18,6 +18,7 @@ import (
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/workflows"
@@ -143,9 +144,10 @@ func tillSaleUnderRule(t *testing.T, openItemCode string) tillSale {
 			Kind: banking.KindPaymentProvider, Provider: banking.ProviderRevolut, Currency: "EUR", Active: true})
 		require.NoError(t, tx(ctx).Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '1120', 'Revolut', 'liquid_assets') RETURNING id`, tid).Scan(&ledger).Error)
 		require.NoError(t, tx(ctx).Exec(`UPDATE financial_accounts SET ledger_account_id = ? WHERE id = ?`, ledger, revolut.ID).Error)
-		settings, err := workflows.NewRuleSettings("Kassaverkoop", []workflows.PaymentAccount{{PaymentMethod: "revolut", AccountID: revolut.ID}})
+		settings, err := workflows.NewRuleSettings("Kassaverkoop")
 		require.NoError(t, err)
 		require.NoError(t, rules.SaveRuleSettings(ctx, settings))
+		require.NoError(t, repositories.NewPaymentMethodRepo(db).Save(ctx, []paymentmethods.Method{{Channel: "pos", Code: "revolut", AccountID: &revolut.ID}}))
 
 		order := omsDomain.SalesOrder{TenantID: tid, Number: "POS-1", WarehouseID: warehouseID, CurrencyCode: "EUR",
 			Status: omsDomain.SalesOrderStatusCompleted, PaymentMethod: "Revolut", TaxTotalMinorUnits: 59 + taxIn(openItemCode), TotalMinorUnits: 798,

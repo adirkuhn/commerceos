@@ -4,7 +4,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { WORKFLOWS_PATH } from '../workflows/paths'
+import { PAYMENT_METHODS_PATH } from '../paymentmethods/paths'
 import { invoiceOrderPayment, recordInvoiceOrderPayment } from './api'
 import type { Invoice, OrderPayment } from './types'
 
@@ -54,7 +54,7 @@ export function OrderPaymentNotice({ token, invoice, onChange }: {
       </>}
       {payment.state === 'no_account' && <>
         <p>{t('orderPayment.noAccount', { method })}</p>
-        <Link to={WORKFLOWS_PATH} className="font-medium text-accent hover:underline">{t('orderPayment.settings')}</Link>
+        <Link to={PAYMENT_METHODS_PATH} className="font-medium text-accent hover:underline">{t('orderPayment.settings')}</Link>
       </>}
       {payment.state === 'not_booked' && <p>{t('orderPayment.notBooked', { method })}</p>}
       {payment.state === 'amounts_differ' && (

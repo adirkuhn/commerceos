@@ -29,5 +29,5 @@ var (
 	OrderRuleHeld = defineAction("invoices.order_rule.held",
 		"A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many).")
 	OrderRuleSettingsUpdated = defineAction("settings.order_rule_settings.updated",
-		"The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name, payment_account_count).")
+		"The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name).")
 )

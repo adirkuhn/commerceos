@@ -25,6 +25,7 @@ import { ChartSection } from '../bookkeeping/ChartSection'
 import { BookkeepingSettingsSection } from '../bookkeeping/settings/BookkeepingSettingsSection'
 import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
+import { PaymentMethodsSection } from '../paymentmethods/PaymentMethodsSection'
 import { CustomFieldsSection } from '../customfields/CustomFieldsSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
@@ -89,6 +90,8 @@ export default function Settings() {
         {activeSection === 'layouts' && <DocumentLayoutsSection />}
 
         {activeSection === 'workflows' && <WorkflowsSection workflowId={connectionId} />}
+
+        {activeSection === 'payment-methods' && <PaymentMethodsSection />}
 
         {activeSection === 'chart' && <ChartSection />}
 

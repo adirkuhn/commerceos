@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-446 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+447 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -570,7 +570,8 @@ Payload (`events.EntityAction`):
 | `settings.order_invoice_rule.created` | action | An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle. | envelope |
 | `settings.order_invoice_rule.deleted` | action | An order -> invoice rule was deleted. data: name. | envelope |
 | `settings.order_invoice_rule.updated` | action | An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle, active_from). | envelope |
-| `settings.order_rule_settings.updated` | action | The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name, payment_account_count). | envelope |
+| `settings.order_rule_settings.updated` | action | The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name). | envelope |
+| `settings.payment_methods.updated` | action | The shop set payment methods: their name, kind, or where their money goes; entity_id is the tenant. data: changed (channel:code of each). | envelope |
 | `settings.sender_identity.archived` | action | A sender identity was archived: nothing new picks it; documents and workflows that did keep it. | envelope |
 | `settings.sender_identity.created` | action | A sender identity (a trading name the shop's documents can go out as) was added. data: has_logo, has_own_bank_account. | envelope |
 | `settings.sender_identity.restored` | action | An archived sender identity was brought back. | envelope |
