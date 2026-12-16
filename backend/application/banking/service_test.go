@@ -18,6 +18,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -56,11 +57,13 @@ type memRepo struct {
 	sources  map[string]memSource
 	merged   [][2]string
 	reported map[string]banking.ReportedBalance
+	// booked: accounts whose own ledger account has journal lines.
+	booked map[string]bool
 }
 
 func newMemRepo() *memRepo {
 	return &memRepo{accounts: map[string]banking.Account{}, txs: map[string]banking.Transaction{}, mappings: map[string]bankfile.CSVMapping{},
-		sources: map[string]memSource{}, reported: map[string]banking.ReportedBalance{}}
+		sources: map[string]memSource{}, reported: map[string]banking.ReportedBalance{}, booked: map[string]bool{}}
 }
 
 func (m *memRepo) next(p string) string { m.seq++; return fmt.Sprintf("%s-%d", p, m.seq) }
@@ -117,6 +120,10 @@ func (m *memRepo) UpdateAccount(_ context.Context, a *banking.Account) error {
 func (m *memRepo) DeleteAccount(_ context.Context, id string) error {
 	delete(m.accounts, id)
 	return nil
+}
+
+func (m *memRepo) HasBookings(_ context.Context, id string) (bool, error) {
+	return m.booked[id], nil
 }
 
 func (m *memRepo) LinkLedger(_ context.Context, a *banking.Account) error {
@@ -476,6 +483,33 @@ func TestManualTransactions(t *testing.T) {
 	for _, e := range d.outbox.Events {
 		assert.NotContains(t, fmt.Sprint(e.Payload), "milk")
 	}
+}
+
+func TestDeleteAccount_RefusesAnAccountWithBookings(t *testing.T) {
+	svc, d := setup(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	d.repo.booked[a.ID] = true
+
+	err = svc.DeleteAccount(shopCtx(), a.ID)
+
+	assert.ErrorIs(t, err, banking.ErrHasBookings)
+	_, ok := d.repo.accounts[a.ID]
+	assert.True(t, ok, "the account stays")
+	for _, e := range d.outbox.Events {
+		assert.NotEqual(t, events.BankAccountDeleted.Subject, e.Subject)
+	}
+}
+
+func TestDeleteAccount_DeletesAnAccountWithoutBookings(t *testing.T) {
+	svc, d := setup(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+
+	require.NoError(t, svc.DeleteAccount(shopCtx(), a.ID))
+
+	_, ok := d.repo.accounts[a.ID]
+	assert.False(t, ok)
 }
 
 func TestImportedTransactionsAreNotChangedByHand(t *testing.T) {

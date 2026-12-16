@@ -210,3 +210,50 @@ func tx(ctx context.Context) *gorm.DB {
 	db, _ := txctx.FromContext(ctx)
 	return db
 }
+
+// HasBookings looks at the ledger account deleting the account would
+// remove: the one made for it, not the chart's own bank account.
+func TestBankingRepo_HasBookingsOnItsOwnLedgerAccount(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankingRepo(gdb)
+	tid, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }
+		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error) }
+		book := func(debit, credit string) {
+			var id string
+			raw(`INSERT INTO journal_entries (tenant_id, kind, entry_date) VALUES (?, 'manual', '2026-12-01') RETURNING id`, &id, tid)
+			exec(`INSERT INTO journal_lines (tenant_id, entry_id, position, ledger_account_id, amount_minor) VALUES (?, ?, 0, ?, 100), (?, ?, 1, ?, -100)`,
+				tid, id, debit, tid, id, credit)
+		}
+
+		unlinked := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Unlinked", Kind: banking.KindBank, Currency: "EUR", Active: true})
+		booked, err := repo.HasBookings(ctx, unlinked.ID)
+		require.NoError(t, err)
+		assert.False(t, booked, "no ledger account, no bookings")
+
+		exec(`INSERT INTO chart_setups (tenant_id, scheme) VALUES (?, '')`, tid)
+		var chartBank, equity string
+		raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type, role) VALUES (?, '1100', 'Bank', 'liquid_assets', 'bank') RETURNING id`, &chartBank, tid)
+		raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '0500', 'Equity', 'equity') RETURNING id`, &equity, tid)
+		require.NoError(t, repo.LinkLedger(ctx, unlinked))
+		require.Equal(t, chartBank, *unlinked.LedgerAccountID)
+		book(chartBank, equity)
+		booked, err = repo.HasBookings(ctx, unlinked.ID)
+		require.NoError(t, err)
+		assert.False(t, booked, "the chart's own bank account stays when the account goes")
+
+		savings := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Savings", Kind: banking.KindBank, Currency: "EUR", Active: true})
+		require.NoError(t, repo.LinkLedger(ctx, savings))
+		booked, err = repo.HasBookings(ctx, savings.ID)
+		require.NoError(t, err)
+		assert.False(t, booked)
+
+		book(*savings.LedgerAccountID, equity)
+		booked, err = repo.HasBookings(ctx, savings.ID)
+		require.NoError(t, err)
+		assert.True(t, booked)
+		return nil
+	}))
+}
