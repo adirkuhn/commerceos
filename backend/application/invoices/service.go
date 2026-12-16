@@ -910,7 +910,9 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 // the customer's company name, the order's billing name, the customer's
 // display name. Under a company name the order's billing name goes in
 // attention, unless the customer has an invoicing attention of its own.
-// The VAT number is the customer's: orders carry none.
+// The address is the order's as a whole, else the customer's: never
+// mixed. The email is the order's, else the customer's. The VAT number
+// is the customer's: orders carry none.
 func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoices.BillTo {
 	t := strings.TrimSpace
 	ob, cb := o.Billing, c.Billing
@@ -921,12 +923,15 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 	if attention == "" && company != "" {
 		attention = person
 	}
-	return &invoices.BillTo{
-		Name: name, Attention: attention,
-		Address1: firstOf(t(ob.Address1), cb.Address1), Address2: firstOf(t(ob.Address2), cb.Address2),
-		Postcode: firstOf(t(ob.Postcode), cb.Postcode), City: firstOf(t(ob.City), cb.City), Country: firstOf(t(ob.Country), cb.Country),
-		Email: firstOf(t(ob.Email), cb.Email, c.Email), VATNumber: c.VATNumber,
+	bill := &invoices.BillTo{Name: name, Attention: attention, Email: firstOf(t(ob.Email), cb.Email, c.Email), VATNumber: c.VATNumber}
+	// An address is never mixed: the order's as a whole when it has any
+	// of its lines (a country alone is none), else the customer's.
+	addr := customersDomain.Address{Address1: cb.Address1, Address2: cb.Address2, Postcode: cb.Postcode, City: cb.City, Country: cb.Country}
+	if t(ob.Address1) != "" || t(ob.Address2) != "" || t(ob.Postcode) != "" || t(ob.City) != "" {
+		addr = customersDomain.Address{Address1: ob.Address1, Address2: ob.Address2, Postcode: ob.Postcode, City: ob.City, Country: ob.Country}
 	}
+	bill.Address1, bill.Address2, bill.Postcode, bill.City, bill.Country = addr.Address1, addr.Address2, addr.Postcode, addr.City, addr.Country
+	return bill
 }
 
 func trimBillTo(b invoices.BillTo) invoices.BillTo {

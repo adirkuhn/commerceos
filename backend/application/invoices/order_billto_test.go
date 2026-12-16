@@ -64,16 +64,30 @@ func TestFromOrder_ACompanyCustomerKeepsItsNameAndVATNumber(t *testing.T) {
 	assert.Equal(t, "Kerkstraat 3", inv.BillTo.Address1, "the order's address")
 }
 
-func TestFromOrder_TheCustomerFillsWhatTheOrderLeftEmpty(t *testing.T) {
-	d := orderDeps()
+// An address is taken as a whole, never mixed: the order's, as typed,
+// when it has any of its lines, else the customer's.
+func TestFromOrder_TheOrdersAddressAsAWholeEvenWithOnlyACity(t *testing.T) {
+	d := orderDeps() // cust-1 has a full billing address in Utrecht
 	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", City: "Amsterdam"}
 
 	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
 
 	require.NoError(t, err)
+	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Attention: "Accounts", City: "Amsterdam",
+		Email: "billing@example.com", VATNumber: "NL123456782B01"}, inv.BillTo,
+		"the order's city with an empty street, not the customer's street with the order's city")
+}
+
+func TestFromOrder_AnOrderWithoutAnAddressTakesTheCustomersWhole(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", Country: "BE", Email: "orders@example.com"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
 	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Attention: "Accounts", Address1: "Hoofdstraat 1", Postcode: "1234 AB",
-		City: "Amsterdam", Country: "NL", Email: "billing@example.com", VATNumber: "NL123456782B01"}, inv.BillTo,
-		"each field the order left empty comes from the customer's billing")
+		City: "Utrecht", Country: "NL", Email: "orders@example.com", VATNumber: "NL123456782B01"}, inv.BillTo,
+		"a country alone is no address: the customer's, country included; the order's email still")
 }
 
 func TestFromOrder_AnOrderWithoutBillingIsAddressedAsTheCustomer(t *testing.T) {

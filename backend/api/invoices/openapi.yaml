@@ -190,8 +190,9 @@ paths:
         Takes the order's customer, addressed as the order's billing
         details say (its billing company, else the customer's company name,
         else the billing name, with the billing name in attention under a
-        company; address and email from the order, the customer's billing
-        filling each empty field; the customer's VAT number), a line per
+        company; the order's billing address as a whole when it has any
+        address line, else the customer's, never mixed; the order's email,
+        else the customer's; the customer's VAT number), a line per
         order line excluding VAT at the nearest sales VAT code, and lines
         for shipping and the fee. 409 INVOICE_ORDER_ALREADY_INVOICED when
         the order has an invoice.
