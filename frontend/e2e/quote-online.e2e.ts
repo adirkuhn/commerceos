@@ -129,7 +129,7 @@ test.describe('answering quotes online', () => {
       await quotes.getByLabel('Link valid (days)').fill('21')
       await quotes.getByRole('checkbox', { name: 'The shop can sign a quote before sending it' }).check()
       await page.screenshot({ path: 'e2e-screenshots/workflow-quotes.png' })
-      await page.getByRole('button', { name: 'Save' }).click()
+      await page.getByRole('button', { name: 'Save', exact: true }).click()
       await expect(page.getByRole('heading', { name: 'Workflows' })).toBeVisible()
 
       const saved = await api<Workflow>(request, mintToken(), `/invoice-workflows/${original!.id}`, { method: 'GET' })

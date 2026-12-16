@@ -71,7 +71,7 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     expect(detail.variants.find(v => v.name === '~430g')).toBeTruthy()
     expect(v380?.skus).toHaveLength(1)
     const sku380 = v380!.skus[0]
-    expect(sku380).toMatchObject({ sku_code: `E2E-CS-${stamp}-380G`, portioned_from_sku_id: bulk.id, price_minor_units: 11396 })
+    expect(sku380).toMatchObject({ sku_code: `E2E-CS-${stamp}-380G`, portioned_from_sku_id: bulk.id, price_minor_units: 11389 }) // 380 g at 299.90/kg, rounded down to end in 9
     expect((await api<StockLevel>(request, token, `/inventory/skus/${sku380.id}/stock-level`, { method: 'GET' })).total).toBe(3)
     const packageLot = (await api<Batch[]>(request, token, `/inventory/skus/${sku380.id}/batches`, { method: 'GET' })).find(b => !b.is_general_ledger)
     expect(packageLot).toMatchObject({ lot_number: lot, warehouse_id: warehouse.id, quantity: 3 })

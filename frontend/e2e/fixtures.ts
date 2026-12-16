@@ -80,6 +80,9 @@ export const test = base.extend<Fixtures>({
     test.skip(!CONFIGURED, NOT_CONFIGURED_REASON)
     await signIn(page, token, appearance, look)
     await use(page)
+    // Requests still on their way when the test ends (a page polling, say)
+    // would otherwise fail the test once the page closes under them.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
   },
 })
 
@@ -100,21 +103,43 @@ export async function api<T>(
   return (body as { data: T }).data
 }
 
-// A throwaway product with one SKU, for an order line: a sales order line
-// needs a product (or must be a free line, which is never picked or packed).
-// remove() deletes it again; a product with stock history can't be deleted
-// (the shop archives it instead), so a failed delete is left alone.
-export interface E2EProduct { skuId: string; remove: () => Promise<void> }
-export async function makeProduct(request: APIRequestContext, token: string, name: string): Promise<E2EProduct> {
+// A throwaway product with one SKU, for an order line or a stock page: a
+// sales order line needs a product (or must be a free line, which is never
+// picked or packed), and the local shop may have none. With stock, the SKU
+// gets a lot in the warehouse and a receipt of that many units. remove()
+// deletes it again; a product with stock history can't be deleted (the shop
+// archives it instead), so a failed delete is left alone.
+export interface E2EStock { warehouseId: string; quantity: number; lot?: string; expiry?: string }
+export interface E2EProduct { productId: string; skuId: string; batchId: string | null; remove: () => Promise<void> }
+export async function makeProduct(request: APIRequestContext, token: string, name: string, stock?: E2EStock): Promise<E2EProduct> {
   const product = await api<{ id: string }>(request, token, '/pms/products', { method: 'POST', body: { name, status: 'active' } })
   const variant = await api<{ id: string }>(request, token, `/pms/products/${product.id}/variants`, { method: 'POST', body: { name: 'Default' } })
+  const code = `E2E-${randomUUID().slice(0, 8)}`
   const sku = await api<{ id: string }>(request, token, `/pms/variants/${variant.id}/skus`, {
-    method: 'POST', body: { sku_code: `E2E-${randomUUID().slice(0, 8)}`, price_minor_units: 500, currency_code: 'EUR', status: 'active' },
+    method: 'POST', body: { sku_code: code, price_minor_units: 500, currency_code: 'EUR', status: 'active', tracks_expiry: !!stock?.expiry },
   })
+  let batchId: string | null = null
+  if (stock) {
+    const batch = await api<{ id: string }>(request, token, `/inventory/skus/${sku.id}/batches`, {
+      method: 'POST', body: { warehouse_id: stock.warehouseId, lot_number: stock.lot ?? code, ...(stock.expiry ? { expiry_date: stock.expiry } : {}) },
+    })
+    batchId = batch.id
+    await api(request, token, `/inventory/skus/${sku.id}/movements`, {
+      method: 'POST', body: { warehouse_id: stock.warehouseId, batch_id: batch.id, type: 'receipt', quantity_delta: stock.quantity },
+    })
+  }
   return {
+    productId: product.id,
     skuId: sku.id,
+    batchId,
     remove: () => api(request, token, `/pms/products/${product.id}`, { method: 'DELETE' }).then(() => undefined, () => undefined),
   }
+}
+
+// The shop's first warehouse; the tests that need stock skip without one.
+export async function firstWarehouse(request: APIRequestContext, token: string): Promise<{ id: string; name: string } | undefined> {
+  const [warehouse] = await api<{ id: string; name: string }[]>(request, token, '/inventory/warehouses', { method: 'GET' })
+  return warehouse
 }
 
 // Shop-wide settings a test saves on the real backend: read them first and

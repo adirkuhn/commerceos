@@ -47,7 +47,7 @@ test.describe('sales invoices', () => {
     await page.getByLabel('Quantity 1').fill('1,5')
     await page.getByLabel('Unit price 1').fill('10')
     await page.getByRole('combobox', { name: 'VAT 1' }).click()
-    await page.getByRole('listbox', { name: 'VAT 1' }).getByRole('option', { name: '21% VAT', exact: true }).click()
+    await page.getByRole('listbox', { name: 'VAT 1' }).getByRole('option', { name: '21% VAT', exact: true }).first().click()
     const totals = page.locator('dl').filter({ hasText: 'Total' })
     await expect(totals).toContainText('18.15')
 
@@ -131,7 +131,7 @@ test.describe('sales invoices', () => {
     await page.getByLabel('Description 1').fill('Coffee beans')
     await page.getByLabel('Unit price 1').fill('12,50')
     await page.getByRole('combobox', { name: 'VAT 1' }).click()
-    await page.getByRole('listbox', { name: 'VAT 1' }).getByRole('option', { name: '9% VAT', exact: true }).click()
+    await page.getByRole('listbox', { name: 'VAT 1' }).getByRole('option', { name: '9% VAT', exact: true }).first().click()
     await page.getByRole('button', { name: 'Issue invoice' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Issue invoice' }).click()
 
@@ -449,7 +449,8 @@ test.describe('sales invoices', () => {
     await page.keyboard.press('Escape')
     await page.screenshot({ path: 'e2e-screenshots/external-invoice.png', fullPage: true })
 
-    await page.goto('/invoices?show=external')
+    // Searched: its date is in the past, so a busy list may not show it on page one.
+    await page.goto(`/invoices?show=external&q=${encodeURIComponent(number)}`)
     const row = page.getByRole('row').filter({ hasText: number })
     await expect(row).toContainText('External')
   })
