@@ -263,16 +263,6 @@ func TestPushSalesOrderStatusToChannels_propagatesWooClientError(t *testing.T) {
 	assert.Contains(t, err.Error(), "woo unreachable")
 }
 
-func TestPushSalesOrderStatusToChannels_propagatesSalesOrderNotFound(t *testing.T) {
-	salesOrderRepo := &stubOrdersSalesOrderRepo{}
-	uc := newPushSalesOrderStatusUseCase(t, 1, salesOrderRepo, &stubConnectionRepo{}, &stubWooClientFactory{})
-
-	err := uc.Execute(context.Background(), "missing")
-
-	require.Error(t, err)
-	assert.ErrorIs(t, err, omsDomain.ErrSalesOrderNotFound)
-}
-
 func TestPushSalesOrderStatus_shipmentNoteIsInTheCompanyLanguage(t *testing.T) {
 	connID := "conn-1"
 	order := &omsDomain.SalesOrder{
@@ -293,4 +283,19 @@ func TestPushSalesOrderStatus_shipmentNoteIsInTheCompanyLanguage(t *testing.T) {
 
 	require.Len(t, wooClient.addOrderNoteCalls, 1)
 	assert.Equal(t, "Verzonden met PostNL, track & trace 3SMYPA1", wooClient.addOrderNoteCalls[0].note)
+}
+
+// A status event for an order deleted before the consumer ran has nothing
+// to push: it finishes cleanly instead of being retried five times and then
+// dead-lettered.
+func TestPushSalesOrderStatusToChannels_deletedOrder_isNothingToPush(t *testing.T) {
+	wooClient := &stubWooClient{}
+	uc := appchannels.NewPushSalesOrderStatusToChannelsUseCase(newMockGormDB(t, 1), &stubOrdersSalesOrderRepo{findByIDErr: omsDomain.ErrSalesOrderNotFound}, &stubShipmentRepo{},
+		&stubCarrierOverrideRepo{}, &stubConnectionRepo{}, &stubOriginReader{}, &stubWooClientFactory{client: wooClient},
+		testEncryptionSecret, &eventrecordtest.Outbox{}, &stubTenantSettings{})
+
+	err := uc.Execute(context.Background(), "deleted-order")
+
+	require.NoError(t, err)
+	assert.Empty(t, wooClient.updateOrderStatusCalls)
 }

@@ -2,6 +2,7 @@ package channels
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 
@@ -81,6 +82,13 @@ func (uc *EnrollProductInChannelsUseCase) Execute(ctx context.Context, productID
 		}
 		return nil
 	})
+	// A product deleted before this event was handled has nothing left to
+	// enroll. Returning the not-found error would make the consumer retry it
+	// five times and then dead-letter it, raising an admin alert for nothing.
+	if errors.Is(err, pmsDomain.ErrProductNotFound) {
+		log.Printf("enrollProductInChannels: product %s no longer exists -- nothing to enroll", productID)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("enrollProductInChannels: %w", err)
 	}

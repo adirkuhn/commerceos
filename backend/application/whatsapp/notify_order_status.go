@@ -2,7 +2,9 @@ package whatsapp
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 
 	"gorm.io/gorm"
 
@@ -73,6 +75,12 @@ func (uc *NotifyOrderStatusUseCase) Execute(ctx context.Context, salesOrderID st
 		conn = findWhatsAppConnection(conns)
 		return nil
 	})
+	// An order deleted before this event was handled has no one left to
+	// notify; an error here would be retried five times and dead-lettered.
+	if errors.Is(err, omsDomain.ErrSalesOrderNotFound) {
+		log.Printf("notifyOrderStatus: order %s no longer exists -- nothing to notify", salesOrderID)
+		return nil
+	}
 	if err != nil {
 		return fmt.Errorf("notifyOrderStatus: %w", err)
 	}

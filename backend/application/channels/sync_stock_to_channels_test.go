@@ -484,17 +484,6 @@ func TestSyncStockToChannels_resolveListingSKUID_skipsBulkPoolSKUForTheSellableO
 	require.Equal(t, 5, h.wooClient.updateStockCalled[0].Quantity, "must use the sellable SKU's stock, not the bulk-pool ledger's")
 }
 
-func TestSyncStockToChannels_propagatesSKUNotFound(t *testing.T) {
-	h := newHarness(nil)
-	stockLevel := &stubStockLevelGetter{}
-	uc := h.newSyncStockUseCase(t, 1, stockLevel)
-
-	err := uc.Execute(context.Background(), "missing-sku")
-
-	require.Error(t, err)
-	require.True(t, errors.Is(err, pmsDomain.ErrSKUNotFound))
-}
-
 // A product deleted in Woo (COM-18): the listing is marked missing and
 // channels.product_listing.orphaned is raised -- once -- so it is handled
 // (re-created or left marked) instead of retried on every change.
@@ -532,4 +521,46 @@ func TestSyncStockToChannels_pushesNothingToAConnectionWithAMissingListing(t *te
 
 	assert.Empty(t, h.wooClient.updateStockCalled)
 	assert.Empty(t, h.syncLogRepo.created)
+}
+
+// TestSyncStockToChannels_deletedSKUOrVariant_isNothingToSync proves an
+// inventory.stock.changed event for a SKU (or its variant) deleted before
+// the consumer ran finishes cleanly instead of being retried and
+// dead-lettered: there is no listing left to push stock to.
+func TestSyncStockToChannels_deletedSKUOrVariant_isNothingToSync(t *testing.T) {
+	cases := map[string]func(h *harness){
+		"sku deleted": func(h *harness) { h.skuRepo.findByIDResult = nil; h.skuRepo.findByIDErr = pmsDomain.ErrSKUNotFound },
+		"variant deleted": func(h *harness) {
+			h.variantRepo.findByIDResult = nil
+			h.variantRepo.findByIDErr = pmsDomain.ErrVariantNotFound
+		},
+	}
+	for name, deleteIt := range cases {
+		t.Run(name, func(t *testing.T) {
+			h := newStockSyncTestHarness([]channelsDomain.ProductChannelListing{
+				{ID: "listing-1", ProductID: "product-1", ConnectionID: "conn-1", ExternalID: "ext-1"},
+			})
+			deleteIt(h)
+			uc := h.newSyncStockUseCase(t, 1, &stubStockLevelGetter{level: &invapp.StockLevel{Syncable: 5}})
+
+			err := uc.Execute(context.Background(), "sku-1")
+
+			require.NoError(t, err)
+			require.Empty(t, h.wooClient.updateStockCalled)
+		})
+	}
+}
+
+// TestSyncStockToChannels_otherLookupError_isStillReturned keeps the retry
+// path for real failures (database down etc.): only "not found" is
+// nothing to sync.
+func TestSyncStockToChannels_otherLookupError_isStillReturned(t *testing.T) {
+	h := newStockSyncTestHarness(nil)
+	h.skuRepo.findByIDResult = nil
+	h.skuRepo.findByIDErr = errors.New("db down")
+	uc := h.newSyncStockUseCase(t, 1, &stubStockLevelGetter{level: &invapp.StockLevel{Syncable: 5}})
+
+	err := uc.Execute(context.Background(), "sku-1")
+
+	require.Error(t, err)
 }
