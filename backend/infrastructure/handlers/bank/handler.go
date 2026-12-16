@@ -94,7 +94,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,
 	banking.ErrRuleNotFound, banking.ErrLinkNotFound, banking.ErrProposalNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
 
-var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrNotManual, banking.ErrCurrencyLocked,
+var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrHasBookings, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
 	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
 	banking.ErrBatchRevolutDraft, banking.ErrProposalStale, banking.ErrMergeBothMatched}
