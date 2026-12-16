@@ -100,6 +100,23 @@ export async function api<T>(
   return (body as { data: T }).data
 }
 
+// A throwaway product with one SKU, for an order line: a sales order line
+// needs a product (or must be a free line, which is never picked or packed).
+// remove() deletes it again; a product with stock history can't be deleted
+// (the shop archives it instead), so a failed delete is left alone.
+export interface E2EProduct { skuId: string; remove: () => Promise<void> }
+export async function makeProduct(request: APIRequestContext, token: string, name: string): Promise<E2EProduct> {
+  const product = await api<{ id: string }>(request, token, '/pms/products', { method: 'POST', body: { name, status: 'active' } })
+  const variant = await api<{ id: string }>(request, token, `/pms/products/${product.id}/variants`, { method: 'POST', body: { name: 'Default' } })
+  const sku = await api<{ id: string }>(request, token, `/pms/variants/${variant.id}/skus`, {
+    method: 'POST', body: { sku_code: `E2E-${randomUUID().slice(0, 8)}`, price_minor_units: 500, currency_code: 'EUR', status: 'active' },
+  })
+  return {
+    skuId: sku.id,
+    remove: () => api(request, token, `/pms/products/${product.id}`, { method: 'DELETE' }).then(() => undefined, () => undefined),
+  }
+}
+
 // Shop-wide settings a test saves on the real backend: read them first and
 // put them back afterwards, also when the test fails. GET the path, then PUT
 // the same body (without updated_at) to restore.
