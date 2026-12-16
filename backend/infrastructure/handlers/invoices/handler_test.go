@@ -39,6 +39,7 @@ type stubService struct {
 	payment   appinvoices.PaymentInput
 	gotSubID  string
 	gotLayout *string
+	gotFlow   *string
 	gotRate   *int64
 	calls     []string
 	ext       appinvoices.ExternalInput
@@ -50,6 +51,11 @@ type stubService struct {
 func (s *stubService) SetLayout(_ context.Context, id string, layoutID *string) (*invoices.Invoice, error) {
 	s.gotID, s.gotLayout = id, layoutID
 	return s.result("layout")
+}
+
+func (s *stubService) SetWorkflow(_ context.Context, id string, workflowID *string) (*invoices.Invoice, error) {
+	s.gotID, s.gotFlow = id, workflowID
+	return s.result("workflow")
 }
 
 func (s *stubService) SetExchangeRate(_ context.Context, id string, micros *int64) (*invoices.Invoice, error) {
@@ -582,6 +588,33 @@ func TestSetInvoiceLayout(t *testing.T) {
 	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/layout", map[string]any{"layout_id": "7b1e2c3d-4f5a-4b6c-8d7e-9f0a1b2c3d4e"})
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "a quote's layout")
 	assert.Contains(t, w.Body.String(), "LAYOUT_WRONG_KIND")
+}
+
+func TestSetInvoiceWorkflow(t *testing.T) {
+	s := &stubService{inv: issued()}
+
+	w := serve(s, http.MethodPut, "/api/v1/invoices/inv-1/workflow", map[string]any{"workflow_id": "wf-trade"})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "inv-1", s.gotID)
+	require.NotNil(t, s.gotFlow)
+	assert.Equal(t, "wf-trade", *s.gotFlow)
+
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/workflow", map[string]any{"workflow_id": nil})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Nil(t, s.gotFlow, "back to the shop's default")
+
+	s.err = workflows.ErrNotFound
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/workflow", map[string]any{"workflow_id": "wf-gone"})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "WORKFLOW_NOT_FOUND")
+
+	s.err = invoices.ErrNotIssued
+	w = serve(s, http.MethodPut, "/api/v1/invoices/inv-1/workflow", map[string]any{"workflow_id": nil})
+	assert.Equal(t, http.StatusConflict, w.Code, "a draft changes it in the editor")
+
+	s.err = invoices.ErrNotFound
+	assert.Equal(t, http.StatusNotFound, serve(s, http.MethodPut, "/api/v1/invoices/x/workflow", map[string]any{"workflow_id": nil}).Code)
 }
 
 func TestSetInvoiceExchangeRate(t *testing.T) {

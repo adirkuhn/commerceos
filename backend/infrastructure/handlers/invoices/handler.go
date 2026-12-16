@@ -54,6 +54,7 @@ type service interface {
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 	SetLayout(ctx context.Context, id string, layoutID *string) (*invoices.Invoice, error)
+	SetWorkflow(ctx context.Context, id string, workflowID *string) (*invoices.Invoice, error)
 	SetExchangeRate(ctx context.Context, id string, micros *int64) (*invoices.Invoice, error)
 	SetSenderIdentity(ctx context.Context, id string, identityID *string) (*invoices.Invoice, error)
 	RecordExternal(ctx context.Context, in appinvoices.ExternalInput, file *appinvoices.Upload) (*invoices.Invoice, error)
@@ -423,6 +424,16 @@ func writePayment(c *gin.Context, p *appdocuments.Payment) {
 		data.WorkflowId = &p.Workflow.ID
 	}
 	c.JSON(http.StatusOK, geninvoices.InvoicePaymentResponse{Data: &data})
+}
+
+func (h *Handler) SetInvoiceWorkflow(c *gin.Context, id string) {
+	var req geninvoices.SetInvoiceWorkflowJSONRequestBody
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	inv, err := h.svc.SetWorkflow(c.Request.Context(), id, req.WorkflowId)
+	h.respond(c, http.StatusOK, inv, err)
 }
 
 func (h *Handler) SetInvoiceLayout(c *gin.Context, id string) {

@@ -66,7 +66,9 @@
     "label": "Workflow",
     "followDefault": "Default ({{name}})",
     "editIn": "Edit in workflow {{name}}",
-    "help": "Sets the payment term and the payment text."
+    "help": "Sets the payment term and the payment text.",
+    "issuedHelp": "Changes the emails and reminders from now on. The number and the text on the invoice stay as issued.",
+    "issuedFailed": "The workflow could not be changed."
   },
   "reminders": {
     "title": "Payment reminders",

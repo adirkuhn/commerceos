@@ -37,6 +37,11 @@ var InvoiceExchangeRateSet = defineAction("invoices.invoice.exchange_rate_set",
 var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",
 	"The layout an invoice or credit note prints in was changed (changes: layout_id).")
 
+// InvoiceWorkflowChanged: an issued invoice moved to another workflow,
+// which decides its emails and reminders from then on.
+var InvoiceWorkflowChanged = defineAction("invoices.invoice.workflow_changed",
+	"An issued invoice or credit note was moved to another workflow: its emails, reminders and sender identity follow that one from now on; its number, dates and payment text stay as issued (changes: workflow_id, sender_identity_id).")
+
 // Recurring invoices (application/invoices/recurring.go). Who is billed is
 // personal data and never part of these events.
 var (

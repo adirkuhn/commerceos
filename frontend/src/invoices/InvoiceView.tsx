@@ -9,7 +9,8 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { formatRate } from '../bookkeeping/format'
-import { creditInvoice, externalOriginal, invoicePdf, invoiceUbl, setInvoiceLayout } from './api'
+import { creditInvoice, externalOriginal, invoicePdf, invoiceUbl, setInvoiceLayout, setInvoiceWorkflow } from './api'
+import { WorkflowSelect } from '../workflows/WorkflowSelect'
 import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
@@ -47,7 +48,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   onOpen: (id: string) => void
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation(['invoices', 'documents', 'senders'])
+  const { t, i18n } = useTranslation(['invoices', 'documents', 'senders', 'workflows'])
   const { formatDate } = useDateFormat()
   const [crediting, setCrediting] = useState(false)
   const [sending, setSending] = useState<SendMethod | null>(null)
@@ -238,6 +239,20 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           }
           rail={<>
             <BookedAs token={token} sourceType="sales_invoice" sourceId={invoice.id} currency={invoice.currency} date={invoice.issue_date} version={invoice.updated_at} />
+            {!external && invoice.status === 'issued' && <RailSection title={t('workflows:picker.label')}>
+              <label htmlFor="invoice-workflow" className="sr-only">{t('workflows:picker.label')}</label>
+              <WorkflowSelect token={token} id="invoice-workflow" value={invoice.workflow_id ?? null} describedBy="invoice-workflow-help"
+                onChange={async id => {
+                  setError('')
+                  try {
+                    onChange(await setInvoiceWorkflow(token, invoice.id, id))
+                  } catch (e) {
+                    setError(apiErrorText(e) ?? t('workflows:picker.issuedFailed'))
+                  }
+                }}
+                className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus" />
+              <p id="invoice-workflow-help" className="text-2xs text-ink-4">{t('workflows:picker.issuedHelp')}</p>
+            </RailSection>}
             {!external && <RailSection title={t('documents:layoutSection')}>
               <LayoutPicker token={token} kind="invoice" value={invoice.layout_id} id="invoice-layout"
                 onChange={async id => {
