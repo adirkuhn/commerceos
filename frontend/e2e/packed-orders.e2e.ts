@@ -29,7 +29,7 @@ test("a packed order shows on today's Packed tab", async ({ page, request, token
   })
   try {
     const session = await api<Id>(request, token, `/sales-orders/${order.sales_order.id}/packing`, { method: 'POST' })
-    await api(request, token, `/packing-sessions/${session.id}/scan`, { method: 'POST', body: { sku_id: sku.id } })
+    await api(request, token, `/packing-sessions/${session.id}/scan`, { method: 'POST', body: { sku_id: sku.id, quantity: 1 } })
     const done = await api<CompletePackingResult>(request, token, `/packing-sessions/${session.id}/complete`, { method: 'POST', body: {} })
     expect(done.completed).toBe(true)
 

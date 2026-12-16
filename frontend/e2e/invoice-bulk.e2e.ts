@@ -81,6 +81,6 @@ test.describe('invoice list bulk actions', () => {
     const summary = page.getByRole('dialog', { name: '1 invoice marked as sent' })
     await expect(summary).toContainText('1 invoice was left out:')
     await page.screenshot({ path: 'e2e-screenshots/invoice-bulk-summary.png' })
-    expect(body).toEqual({ ids: expect.arrayContaining(made), issue_drafts: true })
+    expect(body).toEqual({ ids: expect.arrayContaining(made), issue_drafts: true, idempotency_key: expect.any(String) })
   })
 })

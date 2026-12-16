@@ -58,14 +58,14 @@ test('a customer’s card in the invoice list, and its link', async ({ page }) =
   await expect(page).toHaveURL(/\/customers\/e2e-cust-1$/)
 })
 
-test('an invoice’s card shows its state and total', async ({ page }) => {
+test('the invoice list gives its own invoices no card', async ({ page }) => {
+  // A list never cards its own records: the row opens the invoice.
   await page.goto('/invoices')
-  await page.getByRole('row').filter({ hasText: '2026-9001' }).getByText('2026-9001').hover()
+  const row = page.getByRole('row').filter({ hasText: '2026-9001' })
+  await row.getByText('2026-9001').hover()
+  await page.waitForTimeout(800)
+  await expect(page.getByRole('dialog', { name: '2026-9001' })).toHaveCount(0)
 
-  const card = page.getByRole('dialog', { name: '2026-9001' })
-  await expect(card).toBeVisible()
-  await expect(card).toContainText('Open')
-  await expect(card).toContainText('30.25')
-  await page.mouse.move(0, 0)
-  await expect(card).toBeHidden()
+  await row.getByText('2026-9001').click()
+  await expect(page).toHaveURL(/\/invoices\/e2e-inv-1$/)
 })

@@ -38,14 +38,16 @@ test('supplier issues: list a delivery’s missing and damaged items, note one, 
       method: 'PATCH', body: { supplier_id: supplier.id, warehouse_id: warehouse.id, status: 'sent', currency_code: 'EUR' },
     })
     const booking = await api<Booking>(request, token, `/procurement/purchase-orders/${po.id}/booking`, { method: 'POST', body: { warehouse_id: warehouse.id } })
-    await api(request, token, `/procurement/bookings/${booking.id}/scan`, { method: 'POST', body: { sku_id: sku.id, quantity: 4 } })
+    // Like the scanner: damaged items are written off a lot of this delivery.
+    await api(request, token, `/procurement/bookings/${booking.id}/scan`, { method: 'POST', body: { sku_id: sku.id, quantity: 4, lot_number: `E2E-SI-${stamp}` } })
     await api(request, token, `/procurement/bookings/${booking.id}/scan`, {
-      method: 'POST', body: { sku_id: sku.id, action_type: 'damaged', quantity: 2, reason: 'arrived crushed' },
+      method: 'POST', body: { sku_id: sku.id, action_type: 'damaged', quantity: 2, reason: 'arrived crushed', lot_number: `E2E-SI-${stamp}` },
     })
     await api(request, token, `/procurement/bookings/${booking.id}/complete`, { method: 'POST' })
 
     await page.goto(`/procurement/${po.id}`)
-    const section = page.locator('div').filter({ has: page.getByRole('heading', { name: 'Supplier issues' }) }).last()
+    // The innermost block holding both the heading and its table.
+    const section = page.locator('div').filter({ has: page.getByRole('heading', { name: 'Supplier issues' }) }).filter({ has: page.getByRole('table') }).last()
     const missing = section.getByRole('row', { name: `Guarana 2L ${stamp}` }).filter({ hasText: 'Missing' })
     const damaged = section.getByRole('row', { name: `Guarana 2L ${stamp}` }).filter({ hasText: 'Damaged' })
     await expect(missing).toContainText('ordered 10, received 6')
@@ -64,7 +66,11 @@ test('supplier issues: list a delivery’s missing and damaged items, note one, 
     await expect(dialog.getByLabel('To')).toHaveValue('claims@example.com')
     await expect(dialog.getByLabel('Message')).toHaveValue(new RegExp(`- 4 × Guarana 2L ${stamp} \\(your code SUP-77\\) — ordered 10, received 6`))
     await expect(dialog.getByLabel('Message')).toHaveValue(/- 2 × .* — arrived crushed/)
+    const sent = page.waitForResponse(r => r.url().endsWith('/supplier-issues/email') && r.request().method() === 'POST')
     await dialog.getByRole('button', { name: 'Send' }).click()
+    const answer = await sent
+    // A stack without email sending set up can't send it; the rest needs the send.
+    test.skip(answer.status() === 502 && (await answer.text()).includes('not configured'), 'email sending is not configured on this stack')
     await expect(dialog).toBeHidden()
     await expect(section.getByRole('status')).toContainText('2 items marked as claimed')
     await expect(missing.getByRole('combobox')).toHaveValue('claimed')

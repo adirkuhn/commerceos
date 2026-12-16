@@ -28,7 +28,11 @@ test('inventory: low and out of stock are filtered server-side, product line ove
   test.skip(!warehouse, 'tenant needs a warehouse')
 
   const stamp = Date.now()
-  const prefix = `E2E Low stock ${stamp}`
+  // Random letters: the search is fuzzy, and products of earlier runs that
+  // kept stock history stay in the shop (archived), so a prefix like theirs
+  // would match them too.
+  const letters = Array.from({ length: 10 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join('')
+  const prefix = `Lowstk ${letters}`
   const ids: string[] = []
   try {
     // 22 products with 1 piece left: more than one page of low stock.

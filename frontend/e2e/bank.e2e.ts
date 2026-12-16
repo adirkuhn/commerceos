@@ -1,4 +1,4 @@
-import { test, expect, api, mintToken } from './fixtures'
+import { test, expect, api, mintToken, removeBankAccount } from './fixtures'
 
 // Financial > Bank: an account is made, a CAMT statement (made up here,
 // placeholder data) is read into it by its IBAN, a CSV is mapped once and
@@ -49,7 +49,7 @@ test.describe('bank accounts', () => {
       for (const i of await api<Import[]>(request, token, `/bank-accounts/${a.id}/imports`, { method: 'GET' })) {
         if (i.added > 0) await api(request, token, `/bank-imports/${i.id}`, { method: 'DELETE' })
       }
-      await api(request, token, `/bank-accounts/${a.id}`, { method: 'DELETE' })
+      await removeBankAccount(request, token, a.id)
     }
   }
 

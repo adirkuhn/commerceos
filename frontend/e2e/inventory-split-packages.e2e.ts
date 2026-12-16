@@ -49,7 +49,8 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
     await page.getByText(name).first().click()
     await page.getByRole('cell', { name: lot, exact: true }).click()
-    await page.getByRole('button', { name: 'Split into packages' }).click()
+    // The lot's action sheet (the stock panel behind it has a button of that name too).
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Split into packages' }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Split into packages' })
     await expect(dialog.getByLabel('From lot')).toHaveValue(`${warehouse.id}|${bulkLot.id}`)
@@ -71,7 +72,7 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     expect(detail.variants.find(v => v.name === '~430g')).toBeTruthy()
     expect(v380?.skus).toHaveLength(1)
     const sku380 = v380!.skus[0]
-    expect(sku380).toMatchObject({ sku_code: `E2E-CS-${stamp}-380G`, portioned_from_sku_id: bulk.id, price_minor_units: 11396 })
+    expect(sku380).toMatchObject({ sku_code: `E2E-CS-${stamp}-380G`, portioned_from_sku_id: bulk.id, price_minor_units: 11389 }) // 380 g at 299.90/kg, rounded down to end in 9
     expect((await api<StockLevel>(request, token, `/inventory/skus/${sku380.id}/stock-level`, { method: 'GET' })).total).toBe(3)
     const packageLot = (await api<Batch[]>(request, token, `/inventory/skus/${sku380.id}/batches`, { method: 'GET' })).find(b => !b.is_general_ledger)
     expect(packageLot).toMatchObject({ lot_number: lot, warehouse_id: warehouse.id, quantity: 3 })
@@ -83,7 +84,7 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
     await page.getByText(name).first().click()
     await page.getByRole('cell', { name: lot, exact: true }).first().click()
-    await page.getByRole('button', { name: 'Split into packages' }).click()
+    await page.getByRole('dialog').last().getByRole('button', { name: 'Split into packages' }).click()
     await addLine(page, '2', '380')
     await page.getByRole('dialog', { name: 'Split into packages' }).getByRole('button', { name: 'Create packages' }).click()
     await expect(page.getByRole('dialog', { name: 'Packages created' }).getByText('+2 · restocked')).toBeVisible()

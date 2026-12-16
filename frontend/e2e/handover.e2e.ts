@@ -1,4 +1,4 @@
-import { test, expect, api, keepModules } from './fixtures'
+import { test, expect, api, keepModules, makeProduct } from './fixtures'
 
 // Handover against the real backend (migration 910): an own-delivery order
 // is packed and gets its own label, shows up ready on a courier's desk,
@@ -32,6 +32,7 @@ test('a packed own-delivery order is handed over to a courier', async ({ page, r
       default_rate: { fixed_minor: 300, per_km_minor: 0 }, method_rates: [], active: true,
     },
   })
+  const product = await makeProduct(request, token, `E2E parcel ${run}`)
   const number = `E2E-HO-${run}`
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',
@@ -39,7 +40,7 @@ test('a packed own-delivery order is handed over to a courier', async ({ page, r
       number, status: 'processing', warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
       shipping_method: method, shipping_method_title: 'E2E own delivery',
       shipping: { first_name: 'E2E', last_name: 'Handover', address_1: 'Teststraat 1', postcode: '1012 LG', city: 'Amsterdam', country: 'NL' },
-      line_items: [{ name: 'E2E parcel', quantity: 1, price_minor_units: 500 }],
+      line_items: [{ sku_id: product.skuId, name: 'E2E parcel', quantity: 1, price_minor_units: 500 }],
     },
   })
   const orderId = order.sales_order.id
@@ -81,6 +82,7 @@ test('a packed own-delivery order is handed over to a courier', async ({ page, r
     await api(request, token, `/sales-orders/${orderId}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/deliveries/couriers/${courier.id}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/shipping/method-mappings/${mapping.id}`, { method: 'DELETE' }).catch(() => undefined)
+    await product.remove()
     await restoreModules()
   }
 })
@@ -94,6 +96,7 @@ test('the Packed tab deletes a label after asking', async ({ page, request, toke
   const mapping = await api<Id>(request, token, '/shipping/method-mappings', {
     method: 'POST', body: { shipping_method: method, carrier: 'own', providers: ['internal'] },
   })
+  const product = await makeProduct(request, token, `E2E parcel ${run}`)
   const number = `E2E-DL-${run}`
   const order = await api<SalesOrderDetail>(request, token, '/sales-orders', {
     method: 'POST',
@@ -101,7 +104,7 @@ test('the Packed tab deletes a label after asking', async ({ page, request, toke
       number, status: 'processing', warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
       shipping_method: method, shipping_method_title: 'E2E own delivery',
       shipping: { first_name: 'E2E', last_name: 'Label', address_1: 'Teststraat 2', postcode: '1012 LG', city: 'Amsterdam', country: 'NL' },
-      line_items: [{ name: 'E2E parcel', quantity: 1, price_minor_units: 500 }],
+      line_items: [{ sku_id: product.skuId, name: 'E2E parcel', quantity: 1, price_minor_units: 500 }],
     },
   })
   const orderId = order.sales_order.id
@@ -121,6 +124,7 @@ test('the Packed tab deletes a label after asking', async ({ page, request, toke
   } finally {
     await api(request, token, `/sales-orders/${orderId}`, { method: 'DELETE' }).catch(() => undefined)
     await api(request, token, `/shipping/method-mappings/${mapping.id}`, { method: 'DELETE' }).catch(() => undefined)
+    await product.remove()
     await restoreModules()
   }
 })

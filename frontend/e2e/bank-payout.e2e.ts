@@ -43,7 +43,9 @@ test.describe('payouts from a payment provider', () => {
     }
     await page.goto('/settings/chart')
     await page.getByRole('button', { name: 'Set up chart of accounts' }).click()
-    await expect(page.getByRole('button', { name: 'Set up chart of accounts' })).toHaveCount(0)
+    // A new chart is held: nothing is posted until bookkeeping is started.
+    await page.getByRole('button', { name: 'Start bookkeeping' }).click()
+    await expect(page.getByTestId('chart-held')).toHaveCount(0)
     const accounts = await call<Account[]>('/ledger-accounts')
     const fees = accounts.find(a => a.role === 'payment_fees')
     expect(fees, 'a new chart has a payment fees account').toBeTruthy()
