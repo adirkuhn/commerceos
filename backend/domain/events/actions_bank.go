@@ -21,7 +21,7 @@ var (
 	BankTransactionDeleted = defineAction("bank.transaction.deleted",
 		"A transaction typed in by hand was deleted, or a duplicate row was merged into another (data merged_into); entity_id is the transaction (data: account_id).")
 	BankTransactionAdopted = defineAction("bank.transaction.adopted",
-		"A statement file or a live connection delivered a transaction the account already had from another source (a bookkeeping import, a hand-typed row, another feed): the stored row took the source's key instead of a second row being added; entity_id is the transaction (data: account_id, source file|api, import_id).")
+		"A statement file or a live connection delivered a transaction the account already had from another source (a bookkeeping import, a hand-typed row, another feed), or a bookkeeping import one the account had from a statement file or a live connection: the stored row took the source's key (a bookkeeping import: its own link) instead of a second row being added; entity_id is the transaction (data: account_id, source file|api|bookkeeping_import, import_id for file|api).")
 	BankTransactionMerged = defineAction("bank.transaction.merged",
 		"Two rows that were one transaction stored twice were merged: the other row's payments, allocations, import links and source keys moved onto this one and the other row was deleted (bank.transaction.deleted); entity_id is the transaction kept (data: account_id, merged_id).")
 	BankCSVMappingUpdated = defineAction("bank.csv_mapping.updated",

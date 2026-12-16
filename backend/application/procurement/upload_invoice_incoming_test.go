@@ -144,3 +144,23 @@ func TestUploadInvoice_ABookedDocumentWithTheFileGetsADraftOfItsOwn(t *testing.T
 	assert.Len(t, docs.created, 1, "linking a booked one would change its booking: it is proposed as a duplicate instead")
 	assert.Empty(t, docs.adopted)
 }
+
+// The same invoice uploaded to an order again: the document that holds it
+// through the first receiving stays the one, no second draft is started.
+func TestUploadInvoice_AnInvoiceReceivedBeforeGetsNoSecondDraft(t *testing.T) {
+	first := "receiving-record-0"
+	docs, outbox := &draftHere{doc: incoming.Document{ID: "received-1", Kind: incoming.PurchaseInvoice, Status: incoming.Draft,
+		ReceivingRecordID: &first}}, &eventrecordtest.Outbox{}
+	po := &procurementDomain.PurchaseOrder{ID: "po-1", SupplierID: strPtr("sup-1"), CurrencyCode: "EUR"}
+	uc := appprocurement.NewUploadInvoiceUseCase(newMockGormDBN(t, 2), &stubPurchaseOrderRepo{findResult: po},
+		&stubReceivingRecordRepo{}, &stubReceivingParsingJobRepo{}, &stubFileStorage{}, outbox).WithIncoming(docs).WithDedupe(docs, docs)
+
+	_, err := uc.Execute(context.Background(), appprocurement.UploadInvoiceInput{
+		PurchaseOrderID: "po-1", FileName: "invoice.pdf", ContentType: "application/pdf", Data: strings.NewReader("%PDF-1.4"),
+	})
+
+	require.NoError(t, err)
+	assert.Empty(t, docs.created, "no second draft")
+	assert.Empty(t, docs.adopted, "the first receiving keeps it")
+	assert.Equal(t, []string{"incoming.document.source_linked", "procurement.receiving_record.created"}, outbox.Subjects())
+}

@@ -183,10 +183,19 @@ func (uc *UploadInvoiceUseCase) linkIncoming(ctx context.Context, rec procuremen
 		}
 		delivery = incomingDomain.OpenDelivery(all)
 	}
-	if id, err := uc.storedDraft(ctx, rec, supplierID); err != nil || id != "" {
-		if err != nil {
-			return nil, err
-		}
+	id, received, err := uc.storedDraft(ctx, rec, supplierID)
+	if err != nil {
+		return nil, err
+	}
+	if received != "" {
+		// The same invoice received before (uploaded to an order again):
+		// its document stays the one; this receiving is flagged a
+		// potential duplicate.
+		return nil, eventrecord.Record(ctx, uc.outbox, events.IncomingDocumentSourceLinked, received, eventrecord.Data{
+			"source": incomingDomain.SourcePurchaseOrder, "purchase_order_id": rec.PurchaseOrderID,
+		})
+	}
+	if id != "" {
 		gone, err := uc.adopt.AdoptReceiving(ctx, id, rec.ID, supplierID, delivery, rec.ContentHash)
 		if err != nil {
 			return nil, err
@@ -216,22 +225,27 @@ func (uc *UploadInvoiceUseCase) linkIncoming(ctx context.Context, rec procuremen
 // storedDraft is the draft purchase invoice in Incoming already holding
 // the receiving's file, of the order's supplier or none, and no receiving
 // of its own; "" when there is none. A booked one is left alone: linking
-// it would change its booking.
-func (uc *UploadInvoiceUseCase) storedDraft(ctx context.Context, rec procurementDomain.ReceivingRecord, supplierID *string) (string, error) {
+// it would change its booking. received is the document that holds the
+// file through a receiving already (the invoice uploaded to an order
+// before), "" when none does.
+func (uc *UploadInvoiceUseCase) storedDraft(ctx context.Context, rec procurementDomain.ReceivingRecord, supplierID *string) (draft, received string, err error) {
 	if uc.existing == nil || uc.adopt == nil || rec.ContentHash == "" {
-		return "", nil
+		return "", "", nil
 	}
 	found, err := uc.existing.FindExisting(ctx, []incomingDomain.Candidate{{Kind: incomingDomain.PurchaseInvoice, SupplierID: supplierID,
 		Files: []string{rec.ContentHash}, Source: incomingDomain.SourcePurchaseOrder}})
 	if err != nil || len(found) == 0 {
-		return "", err
+		return "", "", err
 	}
 	d, err := uc.incoming.Get(ctx, found[0].ID)
 	if err != nil {
-		return "", err
+		return "", "", err
+	}
+	if d.ReceivingRecordID != nil && *d.ReceivingRecordID != rec.ID {
+		return "", d.ID, nil
 	}
 	if d.Status != incomingDomain.Draft || d.Kind != incomingDomain.PurchaseInvoice || d.ReceivingRecordID != nil {
-		return "", nil
+		return "", "", nil
 	}
-	return d.ID, nil
+	return d.ID, "", nil
 }

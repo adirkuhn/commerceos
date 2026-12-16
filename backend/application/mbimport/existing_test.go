@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
+	"github.com/adirkuhn/commerceos/domain/mbimport"
 )
 
 // A purchase that is a document already here (the same file uploaded or
@@ -111,4 +112,65 @@ func TestRunDue_links_a_sale_invoiced_elsewhere_stored_already(t *testing.T) {
 	assert.Nil(t, invoiceNumbered(f, "POS-17"))
 	assert.Equal(t, "here-8", f.store.links["100/external_sales_invoice/85"])
 	assert.Contains(t, f.shop.saleLinks, "here-8")
+}
+
+// A bank transaction the account has already from the bank (a live
+// connection read before the import) is taken in as that row: no second
+// row, the import's link points at it, and it is matched as the books
+// matched it. The account that is not a bank account is not asked about.
+func TestRunDue_adopts_a_bank_row_on_the_account_already(t *testing.T) {
+	f := setUp(t)
+	f.reader.records["financial_mutations"] = append(f.reader.records["financial_mutations"],
+		`{"id": 62, "financial_account_id": 50, "date": "2026-02-12", "amount": "-12.5", "message": "new"}`)
+	f.shop.bankRows = map[mbimport.ID]string{"60": "bank-row-1"}
+	_, err := f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+
+	require.Len(t, f.shop.txLookups, 1, "one lookup for the batch")
+	assert.ElementsMatch(t, []string{"60/bank-1/2026-02-10/3025", "62/bank-1/2026-02-12/-1250"}, f.shop.txLookups[0])
+	assert.Equal(t, []string{"bank-row-1"}, f.shop.adopted)
+	require.Len(t, f.shop.txs, 1, "only the transaction the account did not have is added")
+	assert.Equal(t, int64(-1250), f.shop.txs[0].AmountMinor)
+	assert.Equal(t, "bank-row-1", f.store.links["100/financial_mutation/60"])
+	assert.Equal(t, "bank-row-1", f.store.links["100/financial_mutation_matched/60"])
+	assert.Contains(t, notes(t, f)["60"], "not added again")
+
+	// Run again: the linked transaction is not looked up or adopted again.
+	_, err = f.svc.Start(ownerCtx(), "good", "100")
+	require.NoError(t, err)
+	require.NoError(t, f.svc.RunDue(context.Background()))
+	assert.Equal(t, []string{"bank-row-1"}, f.shop.adopted)
+	assert.Len(t, f.shop.txs, 1)
+}
+
+// A sales invoice numbered as one of the shop's orders, without an order
+// reference, is the invoice the shop's order rules made for that order
+// (under the shop's own number) when its total is the same: it is linked
+// to it, not booked again. With another total it is another sale.
+func TestRunDue_links_a_sale_numbered_as_an_invoiced_order(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		gross  int64
+		linked bool
+	}{{"same total", 3025, true}, {"another total", 4000, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := setUp(t)
+			f.reader.records["sales_invoices"][0] = strings.Replace(f.reader.records["sales_invoices"][0],
+				`"currency": "EUR"`, `"currency": "EUR", "total_price_incl_tax": "30.25"`, 1)
+			f.shop.orders = map[string]appmb.OrderMatch{"2026-0001": {OrderID: "order-1", InvoiceID: "rule-inv-1",
+				InvoiceCurrency: "EUR", InvoiceGrossMinor: tc.gross}}
+			_, err := f.svc.Start(ownerCtx(), "good", "100")
+			require.NoError(t, err)
+			require.NoError(t, f.svc.RunDue(context.Background()))
+
+			if tc.linked {
+				assert.Nil(t, invoiceNumbered(f, "2026-0001"), "not stored twice")
+				assert.Equal(t, "rule-inv-1", f.store.links["100/sales_invoice/10"])
+				assert.Contains(t, notes(t, f)["10"], "numbered as order")
+			} else {
+				assert.NotNil(t, invoiceNumbered(f, "2026-0001"))
+			}
+		})
+	}
 }

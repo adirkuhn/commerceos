@@ -236,3 +236,81 @@ func csvMapping() bankfile.CSVMapping {
 	amount, name, desc := 1, 2, 3
 	return bankfile.CSVMapping{Delimiter: ',', DateFormat: "yyyy-mm-dd", SkipRows: 1, Date: 0, Amount: &amount, Counterparty: &name, Description: &desc}
 }
+
+// A bookkeeping import run after the bank was read finds the rows the
+// bank brought (one to one: of two equal rows each finds one), and
+// adopting one adds nothing.
+func TestFindExisting_BookkeepingImportAfterTheBank(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	c := connect(t, svc, fd)
+	acc := linkedMain(t, fd)
+	day := func(d int) time.Time { return time.Date(2026, 11, d, 0, 0, 0, 0, time.UTC) }
+	fd.bank.txs["ext-main"] = []bankfeed.Transaction{
+		{ExternalID: "b1", BookingDate: day(21), AmountMinor: 12500, Currency: "EUR", Description: "ACME Payment from Acme Pay"},
+		{ExternalID: "b2", BookingDate: day(22), AmountMinor: 450, Currency: "EUR", CounterpartyName: "Bakery"},
+		{ExternalID: "b3", BookingDate: day(22), AmountMinor: 450, Currency: "EUR", CounterpartyName: "Bakery"},
+	}
+	_, err := svc.SyncNow(adminCtx(), c.ID)
+	require.NoError(t, err)
+	require.Len(t, fd.repo.txs, 3)
+
+	in := []banking.Transaction{
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(20), AmountMinor: 12500, Description: "Payment from Acme Payments"},
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(22), AmountMinor: 450, CounterpartyName: "Bakery"},
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(22), AmountMinor: 450, CounterpartyName: "Bakery"},
+		{AccountID: acc.ID, Source: banking.SourceManual, BookingDate: day(28), AmountMinor: 450, CounterpartyName: "Bakery"},
+	}
+	matches, err := svc.FindExisting(adminCtx(), in)
+	require.NoError(t, err)
+	require.Len(t, matches, 3, "the row a week later is not the bank's")
+	seen := map[string]bool{}
+	for i, m := range matches {
+		assert.Equal(t, i, m.Index)
+		assert.False(t, seen[m.ID], "each bank row found once")
+		seen[m.ID] = true
+		assert.Equal(t, banking.SourceAPI, fd.repo.txs[m.ID].Source)
+	}
+
+	require.NoError(t, svc.Adopt(adminCtx(), matches[0].ID))
+	assert.Len(t, fd.repo.txs, 3, "nothing added")
+	assert.Equal(t, 1, countEvents(fd, events.BankTransactionAdopted.Subject))
+}
+
+func TestFindExisting_WithoutSourcesFindsNothing(t *testing.T) {
+	svc, _ := setup(t)
+	m, err := svc.FindExisting(shopCtx(), []banking.Transaction{{AmountMinor: 1}})
+	require.NoError(t, err)
+	assert.Empty(t, m)
+}
+
+// A CAMT statement of days a CSV export already brought adopts its rows;
+// the same CSV again only skips them.
+func TestImport_AnotherFormatAdoptsTheRowsOfAFile(t *testing.T) {
+	svc, d := setup(t)
+	a, err := svc.CreateAccount(shopCtx(), banking.AccountInput{Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true})
+	require.NoError(t, err)
+	require.NoError(t, svc.SaveMapping(shopCtx(), a.ID, csvMapping()))
+	csv := "Date,Amount,Name,Description\n2026-11-01,-4.50,Bakery,bread\n2026-11-01,-4.50,Bakery,bread\n"
+	imps, err := svc.Import(shopCtx(), bankingapp.Upload{Name: "s.csv", Data: []byte(csv)}, a.ID)
+	require.NoError(t, err)
+	require.Equal(t, 2, imps[0].Added)
+
+	camt := `<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02"><BkToCstmrStmt><GrpHdr><MsgId>M</MsgId></GrpHdr><Stmt><Id>S</Id>
+<Acct><Id><IBAN>NL91ABNA0417164300</IBAN></Id><Ccy>EUR</Ccy></Acct>
+<Ntry><Amt Ccy="EUR">4.50</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-11-01</Dt></BookgDt><AcctSvcrRef>R1</AcctSvcrRef>
+<NtryDtls><TxDtls><RltdPties><Cdtr><Nm>BAKERY</Nm></Cdtr></RltdPties><RmtInf><Ustrd>bread</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+<Ntry><Amt Ccy="EUR">4.50</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>2026-11-01</Dt></BookgDt><AcctSvcrRef>R2</AcctSvcrRef>
+<NtryDtls><TxDtls><RltdPties><Cdtr><Nm>BAKERY</Nm></Cdtr></RltdPties><RmtInf><Ustrd>bread</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>
+</Stmt></BkToCstmrStmt></Document>`
+	imps, err = svc.Import(shopCtx(), bankingapp.Upload{Name: "s.xml", Data: []byte(camt)}, a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, imps[0].Added)
+	assert.Equal(t, 2, imps[0].Adopted)
+	assert.Len(t, d.repo.txs, 2)
+
+	imps, err = svc.Import(shopCtx(), bankingapp.Upload{Name: "s.csv", Data: []byte(csv)}, a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 2, imps[0].Skipped)
+	assert.Len(t, d.repo.txs, 2)
+}

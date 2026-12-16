@@ -113,8 +113,8 @@ func TestRunDue_takes_in_sales_invoiced_elsewhere(t *testing.T) {
 		}
 	}
 	assert.Contains(t, f.shop.payments, tillID+":2026-07-01:1210", "its payment, the zero one left out")
-	require.Len(t, f.shop.orderQueries, 1, "one order query for the batch")
-	assert.Len(t, f.shop.orderQueries[0], 5, "each reference once")
+	require.Len(t, f.shop.orderQueries, 2, "one order query per batch: the sales invoices' numbers, then these")
+	assert.Len(t, f.shop.orderQueries[1], 5, "each reference once")
 
 	n := notes(t, f)
 	assert.Equal(t, `order "POS-1700000000002" is invoiced here already; linked to that invoice, not booked again`, n["82"])

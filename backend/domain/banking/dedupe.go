@@ -25,6 +25,10 @@ var (
 	ErrMergeBothMatched = errs.New("BANK_MERGE_BOTH_MATCHED", "both transactions are matched; undo the matches of one of them first")
 )
 
+// AdoptedByBookkeepingImport names a bookkeeping import as the source
+// that adopted a row (it keeps its own link to the row, not a key here).
+const AdoptedByBookkeepingImport = "bookkeeping_import"
+
 // MatchDays is how far apart two sources may date the same transaction.
 const MatchDays = 2
 
@@ -79,11 +83,20 @@ type pairing struct {
 	similar float64
 }
 
+// SameFeed says two rows came the same way: from the same source and, for
+// statement files, in the same format. Rows of one feed are never one
+// transaction (that feed's keys tell its own repeats apart), while a
+// CSV export and a CAMT or MT940 statement of the same days are two
+// feeds telling the same transactions.
+func SameFeed(a, b Transaction) bool {
+	return a.Source == b.Source && (a.Source != SourceFile || a.Format == b.Format)
+}
+
 // fits reports whether a and b can be one transaction, and how well:
 // same account, same amount, booked at most MatchDays apart, and the same
 // counterparty IBAN when both name one, else texts alike.
 func fits(a, b Transaction) (pairing, bool) {
-	if a.AccountID != b.AccountID || a.AmountMinor != b.AmountMinor || a.Source == b.Source || a.PayoutOf != nil || b.PayoutOf != nil {
+	if a.AccountID != b.AccountID || a.AmountMinor != b.AmountMinor || SameFeed(a, b) || a.PayoutOf != nil || b.PayoutOf != nil {
 		return pairing{}, false
 	}
 	days := int(dateOf(a.BookingDate).Sub(dateOf(b.BookingDate)).Hours() / 24)
@@ -262,10 +275,12 @@ type SourceRepository interface {
 	// KnownKeys are those of keys some row of the account already has:
 	// its own, or one a source gave it on adopting it.
 	KnownKeys(ctx context.Context, accountID string, keys []string) (map[string]bool, error)
-	// Unclaimed are the account's rows booked from..to that source could
-	// adopt: from another source, not a provider's fee, and not given a
-	// key by source yet.
-	Unclaimed(ctx context.Context, accountID string, source Source, from, to time.Time) ([]Transaction, error)
+	// Unclaimed are the account's rows booked from..to that a row of
+	// feed (its Source and Format) could adopt: from another feed (see
+	// SameFeed), not a provider's fee, and not given a key by that feed
+	// yet (for a bookkeeping import: not linked by one). Rows from a
+	// statement file carry their Format.
+	Unclaimed(ctx context.Context, accountID string, feed Transaction, from, to time.Time) ([]Transaction, error)
 	// SuspectRows are the account's rows with a row of another source of
 	// the same amount at most MatchDays away.
 	SuspectRows(ctx context.Context, accountID string) ([]Transaction, error)

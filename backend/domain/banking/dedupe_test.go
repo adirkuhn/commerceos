@@ -134,3 +134,21 @@ func TestSpanOverlap(t *testing.T) {
 	assert.Nil(t, s.Overlap(oct(21), oct(30)))
 	assert.Nil(t, banking.Span{}.Overlap(oct(1), oct(30)))
 }
+
+// Statement files of two formats are two feeds: a CAMT statement adopts
+// the rows a CSV export of the same days brought; a second file of the
+// same format does not (its keys tell its own repeats apart).
+func TestMatchExisting_fileFormatsAreFeeds(t *testing.T) {
+	csv := drow("csv-1", banking.SourceFile, 10, 450, "Bakery", "")
+	csv.Format = "csv"
+	camt := drow("", banking.SourceFile, 10, 450, "BAKERY", "")
+	camt.Format = "camt"
+	assert.Equal(t, []dedupe.Match{{Index: 0, ID: "csv-1"}}, banking.MatchExisting([]banking.Transaction{camt}, []banking.Transaction{csv}))
+
+	again := camt
+	again.Format = "csv"
+	assert.Empty(t, banking.MatchExisting([]banking.Transaction{again}, []banking.Transaction{csv}))
+
+	assert.True(t, banking.SameFeed(drow("", banking.SourceAPI, 1, 1, "", ""), drow("", banking.SourceAPI, 2, 1, "", "")))
+	assert.False(t, banking.SameFeed(csv, camt))
+}

@@ -14,6 +14,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
@@ -32,7 +33,28 @@ import (
 
 // standInMoneybird answers the importer's requests for one administration
 // ("100") with placeholder records.
-func standInMoneybird(t *testing.T) *httptest.Server {
+// mutations, when given, are the bank transactions instead of the one.
+func standInMoneybird(t *testing.T, mutations ...string) *httptest.Server {
+	var o standInBooksOptions
+	if len(mutations) > 0 {
+		o.Synced = map[string][]string{"financial_mutations": mutations}
+	}
+	return standInBooks(t, o)
+}
+
+// standInBooksOptions replace the stand-in books' records: Synced by kind
+// ("contacts", "sales_invoices", "documents/purchase_invoices",
+// "documents/receipts", "external_sales_invoices", "financial_mutations";
+// nil or empty slice leaves none), Lists and Files by request path.
+type standInBooksOptions struct {
+	Synced map[string][]string
+	Lists  map[string]string
+	Files  map[string]string
+}
+
+// standInBooks is the stand-in books with records replaced (see
+// standInBooksOptions).
+func standInBooks(t *testing.T, o standInBooksOptions) *httptest.Server {
 	lists := map[string]string{
 		"/administrations.json": `[{"id": 100, "name": "Example Shop B.V.", "country": "NL", "currency": "EUR"}]`,
 		"/100/ledger_accounts.json": `[{"id": 1, "name": "Omzet diensten", "account_type": "revenue", "account_id": "8100"},
@@ -59,6 +81,15 @@ func standInMoneybird(t *testing.T) *httptest.Server {
 	files := map[string]string{
 		"/100/sales_invoices/10/download_pdf":                         "%PDF-1.4 invoice",
 		"/100/documents/purchase_invoices/40/attachments/90/download": "%PDF-1.4 purchase",
+	}
+	for k, v := range o.Synced {
+		synced[k] = v
+	}
+	for k, v := range o.Lists {
+		lists[k] = v
+	}
+	for k, v := range o.Files {
+		files[k] = v
 	}
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer good-token" {
@@ -99,6 +130,22 @@ func standInMoneybird(t *testing.T) *httptest.Server {
 // importShop is a shop with a chart, VAT codes and fixed asset accounts,
 // and an importer reading the stand-in Moneybird.
 func importShop(t *testing.T, srv *httptest.Server, now time.Time) (context.Context, *appmb.Service, *eventrecordtest.Outbox, func(string, ...any) int, func(string, ...any) string) {
+	s := newImportShop(t, srv, now)
+	return s.ctx, s.svc, s.outbox, s.count, s.value
+}
+
+// importTestShop is importShop with its database and tenant.
+type importTestShop struct {
+	ctx    context.Context
+	db     *gorm.DB
+	tid    string
+	svc    *appmb.Service
+	outbox *eventrecordtest.Outbox
+	count  func(string, ...any) int
+	value  func(string, ...any) string
+}
+
+func newImportShop(t *testing.T, srv *httptest.Server, now time.Time) importTestShop {
 	gdb := newIntegrationDB(t)
 	tid, base := newTestTenant()
 	ctx := tenant.WithRole(base, tenant.RoleCustomerOwner)
@@ -141,7 +188,7 @@ func importShop(t *testing.T, srv *httptest.Server, now time.Time) (context.Cont
 		}))
 		return v
 	}
-	return ctx, svc, outbox, count, value
+	return importTestShop{ctx: ctx, db: gdb, tid: tid, svc: svc, outbox: outbox, count: count, value: value}
 }
 
 func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {

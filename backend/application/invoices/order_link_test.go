@@ -162,3 +162,47 @@ func TestUpdateExternal_keeps_the_order_it_invoices(t *testing.T) {
 	require.NotNil(t, got.SalesOrderID, "a change by hand keeps the order")
 	assert.Equal(t, "order-1", *got.SalesOrderID)
 }
+
+// numbered records an external invoice numbered as the order, with no
+// reference naming it (an import of books that number their sales by
+// the order), and gives the order that invoice's total.
+func numbered(t *testing.T, d *deps, l memLinks, number string) *invoices.Invoice {
+	t.Helper()
+	in := externalInput()
+	in.Number, in.Draft.Reference = number, ""
+	inv, err := d.linked(t, l).RecordExternal(shopCtx(), in, nil)
+	require.NoError(t, err)
+	o := d.orders
+	o.order.TotalMinorUnits = inv.Totals().Gross
+	d.orders = o
+	return inv
+}
+
+func TestFromOrder_a_recorded_sale_numbered_as_the_order_with_its_total_is_the_orders(t *testing.T) {
+	d, l := linkedDeps()
+	sale := numbered(t, &d, l, "CO-1042")
+	svc, _ := dedupeService(t, d)
+
+	_, err := svc.WithOrderLinks(l).FromOrder(shopCtx(), "order-1")
+
+	assert.ErrorIs(t, err, invoices.ErrOrderAlreadyInvoiced)
+	assert.Len(t, d.repo.byID, 1, "no second invoice")
+	require.NotNil(t, d.repo.byID[sale.ID].SalesOrderID)
+	assert.Equal(t, "order-1", *d.repo.byID[sale.ID].SalesOrderID, "linked to the order")
+	assert.Contains(t, d.outbox.Subjects(), "invoices.external_invoice.order_linked")
+}
+
+func TestFromOrder_a_recorded_sale_numbered_as_the_order_with_another_total_is_not(t *testing.T) {
+	d, l := linkedDeps()
+	numbered(t, &d, l, "CO-1042")
+	o := d.orders
+	o.order.TotalMinorUnits++
+	d.orders = o
+	svc, _ := dedupeService(t, d)
+
+	inv, err := svc.WithOrderLinks(l).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err, "a total that differs is the shop's to judge")
+	assert.False(t, inv.External)
+	assert.Len(t, d.repo.byID, 2)
+}

@@ -214,10 +214,11 @@ func (m *memRepo) KnownKeys(_ context.Context, accountID string, keys []string) 
 	return out, nil
 }
 
-func (m *memRepo) Unclaimed(_ context.Context, accountID string, source banking.Source, from, to time.Time) ([]banking.Transaction, error) {
+func (m *memRepo) Unclaimed(_ context.Context, accountID string, feed banking.Transaction, from, to time.Time) ([]banking.Transaction, error) {
+	source := feed.Source
 	var out []banking.Transaction
 	for _, t := range m.txs {
-		if t.AccountID != accountID || t.Source == source || t.PayoutOf != nil || t.BookingDate.Before(from) || t.BookingDate.After(to) {
+		if t.AccountID != accountID || banking.SameFeed(t, feed) || t.PayoutOf != nil || t.BookingDate.Before(from) || t.BookingDate.After(to) {
 			continue
 		}
 		claimed := false

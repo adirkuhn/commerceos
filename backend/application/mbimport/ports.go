@@ -104,6 +104,10 @@ type ExistingSale struct {
 type OrderMatch struct {
 	OrderID   string
 	InvoiceID string
+	// InvoiceCurrency and InvoiceGrossMinor are InvoiceID's currency and
+	// total incl. VAT.
+	InvoiceCurrency   string
+	InvoiceGrossMinor int64
 	// Several is true when more than one order has that number.
 	Several bool
 }
@@ -188,6 +192,15 @@ type Transaction struct {
 	Description      string
 }
 
+// TransactionCandidate is a bank transaction of a batch about to come in
+// on account AccountID, as it is matched against the rows the account
+// already has from a bank connection or a statement file.
+type TransactionCandidate struct {
+	SourceID  mbimport.ID
+	AccountID string
+	Transaction
+}
+
 // Asset is a fixed asset. Its depreciation and expense accounts are the
 // shop's fixed asset roles when "".
 type Asset struct {
@@ -269,6 +282,14 @@ type Targets interface {
 	// FinancialAccount finds the bank account with the IBAN, or adds it.
 	FinancialAccount(ctx context.Context, in FinancialAccount) (string, error)
 	RecordTransaction(ctx context.Context, accountID string, in Transaction) (string, error)
+	// ExistingTransactions are the rows already on the accounts, from a
+	// bank connection or a statement file, that transactions of a batch
+	// are (domain/banking MatchExisting, one to one), by their id: one
+	// read per account for the batch.
+	ExistingTransactions(ctx context.Context, in []TransactionCandidate) (map[mbimport.ID]string, error)
+	// AdoptTransaction takes a transaction in as the row already stored
+	// that it is, rather than adding a second one.
+	AdoptTransaction(ctx context.Context, transactionID string) error
 	// TransactionMatched says the transaction is matched with anything
 	// already (by an earlier run, or by hand).
 	TransactionMatched(ctx context.Context, transactionID string) (bool, error)

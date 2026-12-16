@@ -230,6 +230,9 @@ type Transaction struct {
 	// DedupeKey finds a row a statement already brought in; "" for one
 	// typed in by hand.
 	DedupeKey string
+	// Format is, on a row a statement file brought, the file's format
+	// (its import's): read with the row where a match needs it, else "".
+	Format string
 	// PayoutOf is, on a fee a payment provider kept, the payout (a bank
 	// transaction) it was booked with; nil on any other transaction.
 	PayoutOf *string

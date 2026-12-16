@@ -52,8 +52,10 @@ type bankTransactionModel struct {
 	PayoutOf         *string `gorm:"type:uuid"`
 	// LinkedMinor is read only: linkedSQL works it out.
 	LinkedMinor int64 `gorm:"->;column:linked_minor"`
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// Format is read only: its import's format, where a query joins it.
+	Format    string `gorm:"->;column:import_format"`
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (bankTransactionModel) TableName() string { return "bank_transactions" }
@@ -713,5 +715,5 @@ func transactionFromModel(m bankTransactionModel) banking.Transaction {
 	return banking.Transaction{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, BookingDate: m.BookingDate, ValueDate: m.ValueDate,
 		AmountMinor: m.AmountMinor, CounterpartyName: m.CounterpartyName, CounterpartyIBAN: m.CounterpartyIBAN, Description: m.Description,
 		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, PayoutOf: m.PayoutOf, LinkedMinor: m.LinkedMinor,
-		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+		Format: m.Format, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 }
