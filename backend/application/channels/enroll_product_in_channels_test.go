@@ -210,11 +210,19 @@ func TestEnrollProductInChannels_onePushFailureDoesNotBlockOthers(t *testing.T) 
 	require.Len(t, pusher.calls, 2, "both channels must still be attempted")
 }
 
-func TestEnrollProductInChannels_propagatesProductNotFound(t *testing.T) {
-	productRepo := &stubChannelsProductRepo{}
-	uc := appchannels.NewEnrollProductInChannelsUseCase(newMockGormDB(t, 1), productRepo, &stubSalesChannelRepo{}, &stubSalesChannelProductOverrideRepo{}, &stubProductPusher{}, nil)
+// TestEnrollProductInChannels_deletedProduct_isNothingToEnroll proves a
+// pms.product.changed event for a product deleted before the consumer ran
+// finishes cleanly: there is nothing to enroll, so it must not error (an
+// error would be retried five times and then dead-lettered for nothing).
+func TestEnrollProductInChannels_deletedProduct_isNothingToEnroll(t *testing.T) {
+	productRepo := &stubChannelsProductRepo{byID: map[string]pmsDomain.Product{}}
+	pusher := &stubProductPusher{}
+	bolPusher := &stubBolProductPusher{}
+	uc := appchannels.NewEnrollProductInChannelsUseCase(newMockGormDB(t, 1), productRepo, &stubSalesChannelRepo{}, &stubSalesChannelProductOverrideRepo{}, pusher, bolPusher)
 
-	err := uc.Execute(context.Background(), "missing")
+	err := uc.Execute(context.Background(), "deleted-product")
 
-	assert.ErrorIs(t, err, pmsDomain.ErrProductNotFound)
+	require.NoError(t, err)
+	assert.Empty(t, pusher.calls)
+	assert.Empty(t, bolPusher.calls)
 }
