@@ -7,8 +7,8 @@ import (
 
 	"gorm.io/gorm"
 
+	apppms "github.com/adirkuhn/commerceos/application/pms"
 	"github.com/adirkuhn/commerceos/domain/collections"
-	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -16,8 +16,12 @@ import (
 // while looking for the ones holding a product.
 const productCollectionsPageSize = 100
 
+// productCollectionsProducts reads one product through its own module's
+// use case (PMS get-product), never the PMS repository. That use case opens
+// its own tenant transaction, so it runs before, not inside, the collections
+// one.
 type productCollectionsProducts interface {
-	FindByID(ctx context.Context, id string) (*pmsDomain.Product, error)
+	Execute(ctx context.Context, id string) (*apppms.ProductDetail, error)
 }
 
 // productCollectionsMembership is the collection reads that answer "is
@@ -50,11 +54,11 @@ func NewListProductCollectionsUseCase(db *gorm.DB, products productCollectionsPr
 }
 
 func (uc *ListProductCollectionsUseCase) Execute(ctx context.Context, productID string) ([]collections.Collection, error) {
+	if _, err := uc.products.Execute(ctx, productID); err != nil {
+		return nil, fmt.Errorf("listProductCollections: %w", err)
+	}
 	out := []collections.Collection{}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		if _, err := uc.products.FindByID(ctx, productID); err != nil {
-			return err
-		}
 		for offset := 0; ; offset += productCollectionsPageSize {
 			page, total, err := uc.collections.List(ctx, false, productCollectionsPageSize, offset)
 			if err != nil {

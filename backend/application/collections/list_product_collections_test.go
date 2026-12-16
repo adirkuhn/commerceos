@@ -10,22 +10,24 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appcollections "github.com/adirkuhn/commerceos/application/collections"
+	apppms "github.com/adirkuhn/commerceos/application/pms"
 	"github.com/adirkuhn/commerceos/domain/collections"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 )
 
 const productID = "p-1"
 
+// fakeProducts stands in for the PMS get-product use case.
 type fakeProducts struct{ err error }
 
-func (f fakeProducts) FindByID(_ context.Context, id string) (*pmsDomain.Product, error) {
+func (f fakeProducts) Execute(_ context.Context, id string) (*apppms.ProductDetail, error) {
 	if f.err != nil {
 		return nil, f.err
 	}
 	if id != productID {
 		return nil, pmsDomain.ErrProductNotFound
 	}
-	return &pmsDomain.Product{ID: id}, nil
+	return &apppms.ProductDetail{Product: pmsDomain.Product{ID: id}}, nil
 }
 
 // fakeMembership pages its collections like the real repo, so the use
