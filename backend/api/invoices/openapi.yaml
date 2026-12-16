@@ -506,7 +506,9 @@ paths:
       description: >-
         Only what the workflow decides after issue follows the new one: the
         email the invoice is sent (and resent) with, its reminders, and the
-        sender identity it goes out as (the new workflow's). The number,
+        sender identity it goes out as (the new workflow's). A planned
+        email still in the old workflow's own words (unpaid or paid) takes
+        the new workflow's; one the shop wrote itself goes as written. The number,
         issue and due date, payment term, the payment text on the invoice
         and the amounts stay as issued. A draft changes
         its workflow with PUT /invoices/{id}, together with its payment term

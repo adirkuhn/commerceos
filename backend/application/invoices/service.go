@@ -389,6 +389,9 @@ func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string
 		if err != nil {
 			return err
 		}
+		if err := s.retextPlanned(ctx, *inv, w); err != nil {
+			return err
+		}
 		before, beforeSender := inv.WorkflowID, inv.SenderIdentityID
 		inv.WorkflowID, inv.SenderIdentityID = workflowID, w.SenderIdentityID
 		inv.UpdatedAt = s.now().UTC()
@@ -403,6 +406,37 @@ func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string
 		return nil, fmt.Errorf("setInvoiceWorkflow: %w", err)
 	}
 	return &out, nil
+}
+
+// retextPlanned gives inv's planned emails that still say what its
+// workflow says (unpaid or paid) the words of w, the workflow it moves to.
+// An email the shop wrote itself goes as written. When the old workflow is
+// gone there is nothing to recognise.
+func (s *Service) retextPlanned(ctx context.Context, inv invoices.Invoice, w workflows.Workflow) error {
+	if s.sends == nil {
+		return nil
+	}
+	old, err := s.workflow(ctx, inv.WorkflowID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	text := func(w workflows.Workflow, paid bool) invoices.EmailText {
+		subject, body := w.EmailFor(inv.Language, paid)
+		return invoices.EmailText{Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body)}
+	}
+	for _, paid := range []bool{false, true} {
+		from, to := text(old, paid), text(w, paid)
+		if from == to {
+			continue
+		}
+		if err := s.sends.RetextWaiting(ctx, inv.ID, from, to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) DeleteDraft(ctx context.Context, id string) error {

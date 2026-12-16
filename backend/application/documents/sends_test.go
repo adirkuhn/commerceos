@@ -349,3 +349,33 @@ func TestInvoiceUBL_withItsPDF(t *testing.T) {
 	assert.Equal(t, "invoice-2026-0001.xml", file.Name)
 	assert.Equal(t, []byte("<Invoice>%PDF-test"), file.Data)
 }
+
+// The issue's own story: issued unpaid, then paid, then moved to another
+// workflow -- the send form is filled in for what the invoice is now.
+func TestInvoiceEmail_followsTheInvoiceAsItIsNow(t *testing.T) {
+	other := workflows.Workflow{ID: "wf-other", Name: "Other", PaymentTermDays: 14, NumberFormat: workflows.StandardNumberFormat,
+		EmailSubjects: map[string]string{"nl": "Andere factuur {invoice_number}"}, EmailBodies: map[string]string{},
+		PaidEmailSubjects: map[string]string{"nl": "Andere factuur {invoice_number}, betaald"}, PaidEmailBodies: map[string]string{}}
+	var all stubInvoices
+	f := setup(t, paidAndOpen, func(d *appdocuments.Deps) { d.Workflows, all = stubWorkflows{trade, other}, d.Invoices.(stubInvoices) })
+	email := func() string {
+		t.Helper()
+		e, err := f.svc.InvoiceEmail(context.Background(), "inv-open")
+		require.NoError(t, err)
+		return e.Subject
+	}
+	inv := all["inv-open"]
+
+	unpaid, _ := trade.EmailFor("nl", false)
+	assert.Equal(t, unpaid, email(), "issued and still to pay")
+
+	inv.Payments = append(inv.Payments, invoices.Payment{AmountMinor: 710})
+	paid, _ := trade.EmailFor("nl", true)
+	assert.Equal(t, paid, email(), "paid in full since")
+
+	inv.WorkflowID = &other.ID
+	assert.Equal(t, "Andere factuur {invoice_number}, betaald", email(), "moved to another workflow: its paid text")
+
+	inv.Payments = inv.Payments[:1]
+	assert.Equal(t, "Andere factuur {invoice_number}", email(), "and its text asking to pay")
+}

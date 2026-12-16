@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
@@ -209,6 +210,23 @@ func (r *InvoiceSendRepo) Update(ctx context.Context, s *invoices.Send) error {
 	}
 	if res.RowsAffected == 0 {
 		return invoices.ErrSendNotWaiting
+	}
+	return nil
+}
+
+func (r *InvoiceSendRepo) RetextWaiting(ctx context.Context, invoiceID string, from, to invoices.EmailText) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	// The explicit tenant filter lets the invoice index serve the query
+	// (RLS alone is an OR the planner cannot index).
+	err = tx.Model(&invoiceSendModel{}).
+		Where("tenant_id = ? AND invoice_id = ? AND method = ? AND claimed_at IS NULL AND "+sendOpen, tenant.IDFromContext(ctx), invoiceID, string(invoices.SendEmail)).
+		Where("subject = ? AND body = ?", from.Subject, from.Body).
+		Updates(map[string]any{"subject": to.Subject, "body": to.Body}).Error
+	if err != nil {
+		return fmt.Errorf("invoiceSendRepo.RetextWaiting: %w", err)
 	}
 	return nil
 }

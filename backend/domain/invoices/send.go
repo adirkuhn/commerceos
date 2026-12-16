@@ -110,9 +110,18 @@ type SendRepository interface {
 	// Update stores how a send ended (sent, failed or cancelled), only
 	// from a state it can end from; ErrSendNotWaiting otherwise.
 	Update(ctx context.Context, s *Send) error
+	// RetextWaiting gives the invoice's planned emails still waiting (not
+	// yet claimed) whose subject and body are exactly from the text to.
+	RetextWaiting(ctx context.Context, invoiceID string, from, to EmailText) error
 	// Due lists, across every shop (ctx bypasses RLS), the planned emails
 	// waiting whose time is at or before now.
 	Due(ctx context.Context, now time.Time) ([]SendDue, error)
+}
+
+// EmailText is an email's subject and body, as a planned send keeps them
+// (values in braces, trimmed).
+type EmailText struct {
+	Subject, Body string
 }
 
 // NewSend checks a request to send invoice invoiceID. Sent at once (or
