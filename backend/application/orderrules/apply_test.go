@@ -104,14 +104,10 @@ type fakeInvoices struct {
 	issued     []string
 	// issuedPaid are those issued as about to be paid in full.
 	issuedPaid []string
-	paid       []payment
+	// settled are the invoices their order's payment was recorded on.
+	settled []string
 	// lines are the lines the invoice it makes has.
 	lines []invoices.Line
-}
-
-type payment struct {
-	invoiceID string
-	in        appinvoices.PaymentInput
 }
 
 func (f *fakeInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
@@ -148,11 +144,11 @@ func (f *fakeInvoices) IssuePaid(ctx context.Context, id string) (*invoices.Invo
 	}
 	return inv, err
 }
-func (f *fakeInvoices) RecordPayment(_ context.Context, id string, in appinvoices.PaymentInput) (*invoices.Invoice, error) {
+func (f *fakeInvoices) SettleFromOrder(_ context.Context, id string) (*invoices.Invoice, error) {
 	if f.payErr != nil {
 		return nil, f.payErr
 	}
-	f.paid = append(f.paid, payment{invoiceID: id, in: in})
+	f.settled = append(f.settled, id)
 	return &invoices.Invoice{ID: id, Status: invoices.Issued}, nil
 }
 
@@ -393,13 +389,9 @@ func TestApply_SettlesAPaidOrderOnItsPaymentMethodsAccount(t *testing.T) {
 
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
-	require.Len(t, w.inv.paid, 1)
-	p := w.inv.paid[0]
-	assert.Equal(t, "inv-o-1", p.invoiceID)
-	assert.Equal(t, int64(798), p.in.AmountMinor, "the order's total")
-	assert.Equal(t, now.Truncate(24*time.Hour), p.in.PaidOn, "on the issue date")
-	require.NotNil(t, p.in.LedgerAccountID, "booked on the account, not waiting on suspense")
-	assert.Equal(t, "la-revolut", *p.in.LedgerAccountID)
+	// What is recorded (date, amount, account, note) is the invoices'
+	// SettleFromOrder, the same as issuing by hand.
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.settled)
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.issuedPaid, "issued with the paid payment text")
 	require.Len(t, w.acts.list, 1)
 	assert.Equal(t, oms.ActivityTypeInvoiceByRule, w.acts.list[0].ActivityType)
@@ -415,7 +407,7 @@ func TestApply_LeavesAnUnpaidOrderOpen(t *testing.T) {
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
-	assert.Empty(t, w.inv.paid)
+	assert.Empty(t, w.inv.settled)
 	assert.Empty(t, w.inv.issuedPaid, "asks to be paid")
 	assert.Contains(t, string(w.acts.list[0].Metadata), `"paid":false`)
 	assert.Empty(t, w.notes.got)
@@ -427,7 +419,7 @@ func TestApply_ARuleThatDoesNotSettleRecordsNoPayment(t *testing.T) {
 
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
-	assert.Empty(t, w.inv.paid)
+	assert.Empty(t, w.inv.settled)
 	assert.Empty(t, w.inv.issuedPaid, "nothing recorded, so it asks to be paid")
 }
 
@@ -436,8 +428,9 @@ func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t
 		edit func(*world)
 		code string
 	}{
-		"no account for the method": {func(w *world) { w.orders["o-1"].PaymentMethod = "stripe_card" }, "ORDER_RULE_NO_PAYMENT_ACCOUNT"},
-		"account not in the books":  {func(w *world) { delete(w.set.ledger, "fa-revolut") }, "ORDER_RULE_PAYMENT_ACCOUNT_NOT_BOOKED"},
+		"no account for the method": {func(w *world) { w.inv.payErr = workflows.ErrRuleNoPaymentAccount }, "ORDER_RULE_NO_PAYMENT_ACCOUNT"},
+		"account not in the books":  {func(w *world) { w.inv.payErr = workflows.ErrRulePaymentAccountNotBooked }, "ORDER_RULE_PAYMENT_ACCOUNT_NOT_BOOKED"},
+		"amounts differ":            {func(w *world) { w.inv.payErr = invoices.ErrOrderPaymentDiffers }, "INVOICE_ORDER_PAYMENT_DIFFERS"},
 		"payment refused":           {func(w *world) { w.inv.payErr = invoices.ErrPaymentNotFound }, "INVOICE_PAYMENT_NOT_FOUND"},
 	}
 	for name, tc := range cases {
@@ -448,7 +441,7 @@ func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t
 			require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
 			assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
-			assert.Empty(t, w.inv.paid)
+			assert.Empty(t, w.inv.settled)
 			require.Len(t, w.notes.got, 1, "one notification")
 			assert.Equal(t, "/invoices/inv-o-1", w.notes.got[0].Link)
 			require.Len(t, w.acts.list, 1)
@@ -478,7 +471,7 @@ func TestApply_AnInvoiceWithA0PercentLineStaysADraft(t *testing.T) {
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
 	assert.Empty(t, w.inv.issued, "not issued")
-	assert.Empty(t, w.inv.paid, "not settled")
+	assert.Empty(t, w.inv.settled, "not settled")
 	assert.Empty(t, w.mail.sent, "not emailed")
 	assert.Equal(t, invoices.Draft, w.inv.byOrder["o-1"].Status)
 	require.Len(t, w.acts.list, 1)
@@ -520,6 +513,6 @@ func TestApply_AllLinesTaxedIssuesAndSettles(t *testing.T) {
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
-	require.Len(t, w.inv.paid, 1)
+	require.Len(t, w.inv.settled, 1)
 	assert.Empty(t, w.notes.got)
 }

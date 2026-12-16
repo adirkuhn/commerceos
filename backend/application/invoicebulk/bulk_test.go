@@ -48,7 +48,7 @@ func (f *fake) Get(_ context.Context, id string) (*invoices.Invoice, error) {
 	return &c, nil
 }
 
-func (f *fake) Issue(_ context.Context, id string) (*invoices.Invoice, error) {
+func (f *fake) IssueByHand(_ context.Context, id string) (*invoices.Invoice, error) {
 	inv := f.byID[id]
 	inv.Status = invoices.Issued
 	f.issued = append(f.issued, id)

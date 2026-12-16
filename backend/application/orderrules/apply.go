@@ -16,14 +16,12 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
-	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/domain/oms"
-	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -47,7 +45,9 @@ type (
 		// IssuePaid issues an invoice about to be recorded paid in full,
 		// so it keeps the paid payment text.
 		IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error)
-		RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
+		// SettleFromOrder records the paid order's payment on its issued
+		// invoice; why it cannot is an error.
+		SettleFromOrder(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
 	}
 	// mailer emails an issued invoice with its workflow's email
 	// (application/documents).
@@ -144,7 +144,7 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 			return nil
 		}
 		if settles {
-			if err := a.settle(ctx, order, issued); err != nil {
+			if _, err := a.d.Invoices.SettleFromOrder(ctx, issued.ID); err != nil {
 				a.failed(ctx, rule, order, inv.ID, stepPay, err)
 				return nil
 			}
@@ -167,38 +167,6 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 // (a POS sale is paid at the till), and for an amount.
 func paidFor(order *oms.SalesOrder) bool {
 	return order.PaymentStatus() == oms.PaymentStatusPaid && order.TotalMinorUnits > 0
-}
-
-// settle records the order's payment on its issued invoice: its total, on
-// the issue date, booked on the financial account of its payment method
-// -- not waiting on suspense for a bank transaction, as card and
-// provider sales are paid out in batches that never match one sale.
-func (a *Applier) settle(ctx context.Context, order *oms.SalesOrder, inv *invoices.Invoice) error {
-	if a.d.Settings == nil {
-		return workflows.ErrRuleNoPaymentAccount
-	}
-	var booking *workflows.PaymentBooking
-	err := tenant.WithTenant(ctx, a.d.DB, func(ctx context.Context) error {
-		var err error
-		booking, err = a.d.Settings.PaymentBookingFor(ctx, order.PaymentMethod)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	if booking.LedgerAccountID == nil {
-		return workflows.ErrRulePaymentAccountNotBooked
-	}
-	paidOn := a.d.Now().UTC()
-	if inv.IssueDate != nil {
-		paidOn = *inv.IssueDate
-	}
-	_, err = a.d.Invoices.RecordPayment(ctx, inv.ID, appinvoices.PaymentInput{
-		PaidOn: paidOn, AmountMinor: order.TotalMinorUnits, LedgerAccountID: booking.LedgerAccountID,
-		// Recorded once: the order's payment the invoice has from another
-		// source (an import) is linked instead (application/paydedupe).
-		Source: &dedupe.Ref{Source: paydedupe.SourceOrder, ExternalID: order.ID}})
-	return err
 }
 
 // match finds the rule for the order, if any, with the shop's rule

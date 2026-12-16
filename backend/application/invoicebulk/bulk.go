@@ -20,7 +20,9 @@ import (
 type (
 	invoiceService interface {
 		Get(ctx context.Context, id string) (*invoices.Invoice, error)
-		Issue(ctx context.Context, id string) (*invoices.Invoice, error)
+		// IssueByHand issues as the shop does by hand: one made from a
+		// paid order records the order's payment too.
+		IssueByHand(ctx context.Context, id string) (*invoices.Invoice, error)
 		DeleteDraft(ctx context.Context, id string) error
 		RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
 	}
@@ -152,7 +154,7 @@ func (s *Service) issueIfDraft(ctx context.Context, id string, issue bool) error
 	if !issue {
 		return invoices.ErrNotIssued
 	}
-	_, err = s.invoices.Issue(ctx, id)
+	_, err = s.invoices.IssueByHand(ctx, id)
 	return err
 }
 

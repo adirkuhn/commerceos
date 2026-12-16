@@ -206,6 +206,22 @@ export interface DraftInput {
 }
 
 // How an invoice asks to be paid, as printed under it.
+// The payment of the order an issued invoice was made from: recorded when
+// the invoice is issued, or why it is not (none / not_paid / recorded say
+// nothing on the sheet).
+export type OrderPaymentState = 'none' | 'not_paid' | 'recorded' | 'no_account' | 'not_booked' | 'amounts_differ' | 'ready'
+export interface OrderPayment {
+  state: OrderPaymentState
+  method: string
+  channel: string
+  order_number: string
+  // The date it is recorded on, once it can be (ready).
+  paid_on: string | null
+  amount_minor: number
+  order_total_minor: number
+  note: string
+}
+
 export interface InvoicePayment {
   text: string
   reference: string

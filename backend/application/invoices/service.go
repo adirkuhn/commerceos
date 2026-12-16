@@ -67,11 +67,14 @@ type Service struct {
 	texts     paymentTexter
 	reminders invoices.ReminderRepository
 	sends     invoices.SendRepository
-	oss       ossPolicy
-	senders   senderChecker
-	fields    requiredFields
-	rates     rateFinder
-	dedupe    *Dedupe
+	// orderPayments records a paid order's payment on its invoice; nil
+	// records none.
+	orderPayments *OrderPayments
+	oss           ossPolicy
+	senders       senderChecker
+	fields        requiredFields
+	rates         rateFinder
+	dedupe        *Dedupe
 	// payRefs is nil when a source's payment is recorded without looking
 	// for it (see WithPaymentRefs).
 	payRefs paydedupe.Refs

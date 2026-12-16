@@ -382,5 +382,15 @@
       "external": "Typed in",
       "bookkeeping_import": "Bookkeeping import"
     }
+  },
+  "orderPayment": {
+    "title": "Order payment",
+    "ready": "Order paid with {{method}} on {{date}}.",
+    "record": "Record the order's payment",
+    "noAccount": "Order paid with {{method}}. Set an account for it in the order rule settings to record such payments by themselves.",
+    "settings": "Order rule settings",
+    "notBooked": "Order paid with {{method}}. Its account is not in the bookkeeping yet, so the payment is not recorded.",
+    "differs": "The order was paid <0>{{paid}}</0>, the invoice comes to <1>{{amount}}</1>. Record the payment by hand.",
+    "failed": "The order's payment could not be recorded."
   }
 }

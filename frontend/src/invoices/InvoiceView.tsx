@@ -29,6 +29,7 @@ import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead } 
 import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
 import { PaymentText } from './PaymentText'
+import { OrderPaymentNotice } from './OrderPaymentNotice'
 import { InvoiceReminders } from './InvoiceReminders'
 import type { Invoice, SendMethod } from './types'
 import { EntityLink } from '../entities/EntityLink'
@@ -270,6 +271,8 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                 onSave={async id => { onChange(await setInvoiceSender(token, invoice.id, id) as Invoice) }} />
             </RailSection>}
             {!external && <CustomFieldsPanel token={token} entity="invoice" entityId={invoice.id} fixed={invoice.status === 'issued'} rail />}
+            {!external && !isCreditNote && invoice.status === 'issued' && invoice.sales_order_id &&
+              <OrderPaymentNotice token={token} invoice={invoice} onChange={onChange} />}
             {invoice.settlement && <InvoicePayments token={token} invoice={invoice} settlement={invoice.settlement} onChange={onChange} />}
             {!external && <InvoiceSends token={token} invoiceId={invoice.id} version={`${invoice.updated_at}/${sendsVersion}`} />}
             {!external && !isCreditNote && <InvoiceReminders token={token} invoice={invoice} />}

@@ -1110,5 +1110,7 @@
   "PAYMENT_MERGE_KEEP_BANK": "O pagamento a remover está conciliado com uma transação bancária ou lançado em uma conta. Mantenha esse e remova o outro.",
   "PAYMENT_MERGE_NOT_OVERPAID": "O documento não está pago a mais por esse valor, então o pagamento não foi registrado em dobro.",
   "PAYMENT_MERGE_LOCKED": "O pagamento a remover está lançado em um ano fechado, um período de IVA declarado ou antes do início da contabilidade, por isso não pode ser removido.",
-  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Os dois produtos estão listados no mesmo canal de vendas, cada um com seu próprio id lá. Unir quebraria a sincronização desse canal: desvincule primeiro a listagem do produto duplicado (ou remova o produto no canal)."
+  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Os dois produtos estão listados no mesmo canal de vendas, cada um com seu próprio id lá. Unir quebraria a sincronização desse canal: desvincule primeiro a listagem do produto duplicado (ou remova o produto no canal).",
+  "INVOICE_ORDER_NOT_PAID": "O pedido desta fatura não foi pago no checkout, então não há pagamento do pedido a registrar.",
+  "INVOICE_ORDER_PAYMENT_DIFFERS": "O pedido foi pago com um valor diferente do total da fatura. Registre o pagamento manualmente."
 }

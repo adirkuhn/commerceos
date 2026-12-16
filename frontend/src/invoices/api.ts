@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, PaymentInput, Reminder, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, PaymentInput, Reminder, SendRequest } from './types'
 import type { DuplicatePair } from '../dedupe/types'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
@@ -118,6 +118,17 @@ export function setInvoiceLayout(token: string, id: string, layoutId: string | n
 // shop's default.
 export function setInvoiceWorkflow(token: string, id: string, workflowId: string | null): Promise<Invoice> {
   return codedRequest<Invoice>('PUT', `${base()}/${encodeURIComponent(id)}/workflow`, token, { workflow_id: workflowId })
+}
+
+// invoiceOrderPayment is the payment of the order an issued invoice was
+// made from, or why it was not recorded.
+export async function invoiceOrderPayment(token: string, id: string): Promise<OrderPayment> {
+  return codedRequest<OrderPayment>('GET', `${base()}/${encodeURIComponent(id)}/order-payment`, token)
+}
+
+// recordInvoiceOrderPayment records it, once it can be (ready).
+export function recordInvoiceOrderPayment(token: string, id: string): Promise<Invoice> {
+  return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/order-payment`, token)
 }
 
 // An external invoice goes up as a form: its fields as JSON and the
