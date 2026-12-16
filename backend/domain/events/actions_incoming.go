@@ -23,6 +23,8 @@ var (
 		"A draft incoming document was deleted with its files, or a document was merged into another (incoming.document.merged); entity_id is the document (data: kind; merged_into when merged).")
 	IncomingDocumentMerged = defineAction("incoming.document.merged",
 		"Two documents that were one stored twice were merged by the shop: the other one's payments, bank match proposals, payment batch items, files (not one this one has already), purchase order receiving, mail, import links, source ids, custom field values and supplier memories moved onto this one, its empty fields were filled from the other, and the other was deleted (incoming.document.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the document kept (data: merged_id, payments, files, repost: the documents posted again as type:id).")
+	IncomingDocumentMarkedNotDuplicate = defineAction("incoming.document.marked_not_duplicate",
+		"The shop said two documents suspected of being one stored twice are two different documents (Not a duplicate): both are kept and the pair is no longer suspected. entity_id is one document (data: other_id, the other).")
 	IncomingDocumentSourceLinked = defineAction("incoming.document.source_linked",
 		"A source delivered a document already stored (the same file mailed, uploaded or ordered again, or the same supplier and number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the document (data: source).")
 	IncomingPaymentRecorded = defineAction("incoming.payment.recorded",

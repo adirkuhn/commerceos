@@ -30,6 +30,7 @@ var (
 	ErrInvalidCurrency     = errs.New("BANK_ACCOUNT_INVALID_CURRENCY", "the currency is a three-letter code")
 	ErrCurrencyLocked      = errs.New("BANK_ACCOUNT_CURRENCY_LOCKED", "the currency cannot change once the account has transactions")
 	ErrHasTransactions     = errs.New("BANK_ACCOUNT_HAS_TRANSACTIONS", "an account with transactions cannot be deleted; make it inactive instead")
+	ErrHasBookings         = errs.New("BANK_ACCOUNT_HAS_BOOKINGS", "this account has bookings in the ledger, so it cannot be deleted; make it inactive instead")
 	ErrInactive            = errs.New("BANK_ACCOUNT_INACTIVE", "the account is inactive")
 	ErrAmountZero          = errs.New("BANK_TRANSACTION_AMOUNT_ZERO", "a transaction has an amount other than zero")
 	ErrDateRequired        = errs.New("BANK_TRANSACTION_DATE_REQUIRED", "a transaction needs its date")
@@ -388,6 +389,9 @@ type Repository interface {
 	CreateAccount(ctx context.Context, a *Account) error
 	UpdateAccount(ctx context.Context, a *Account) error
 	DeleteAccount(ctx context.Context, id string) error
+	// HasBookings tells whether the ledger account made for the account
+	// (the one deleting the account would remove) has journal lines.
+	HasBookings(ctx context.Context, id string) (bool, error)
 	// LinkLedger books the account on a liquid-assets ledger account:
 	// for the first bank and cash accounts the chart's own bank and cash
 	// accounts, else a new one. It does nothing before the chart is set

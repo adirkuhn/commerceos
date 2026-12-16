@@ -142,6 +142,12 @@ export function mergeIncomingDocuments(token: string, keepId: string, duplicateI
   return codedRequest<IncomingDocument>('POST', `${one(keepId)}/merge`, token, { duplicate_id: duplicateId })
 }
 
+/** Says the document and another one are two different documents: both
+ * stay and the pair is no longer suggested as duplicates. */
+export async function markIncomingNotDuplicate(token: string, id: string, otherId: string): Promise<void> {
+  await codedRequest<void>('POST', `${one(id)}/not-duplicate`, token, { other_id: otherId })
+}
+
 /** The finished deliveries of the purchase order a document is the invoice of. */
 export function listIncomingDeliveries(token: string, id: string): Promise<IncomingDelivery[]> {
   return codedRequest<IncomingDelivery[]>('GET', `${one(id)}/deliveries`, token)

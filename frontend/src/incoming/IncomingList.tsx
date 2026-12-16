@@ -180,7 +180,7 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
           {notice && <p className="text-ink-3">{notice}</p>}
         </div>
       )}
-      <IncomingDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} />
+      <IncomingDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} onNotDuplicate={() => setReload(n => n + 1)} />
       {picked.length > 0 && (
         <div className="flex items-center gap-2 px-5 py-2 border-b border-line bg-accent/5 text-xs" role="toolbar" aria-label={t('bulk.selected', { count: picked.length })}>
           <span className="font-medium text-ink">{t('bulk.selected', { count: picked.length })}</span>

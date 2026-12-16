@@ -7,7 +7,7 @@ import { renderAt } from '../../test/renderAt'
 import type { DuplicatePair } from '../../dedupe/types'
 import type { IncomingDuplicateSummary } from '../types'
 
-vi.mock('../api', () => ({ listIncomingDocumentDuplicates: vi.fn(), mergeIncomingDocuments: vi.fn(), fetchIncomingThumbnail: vi.fn() }))
+vi.mock('../api', () => ({ listIncomingDocumentDuplicates: vi.fn(), mergeIncomingDocuments: vi.fn(), markIncomingNotDuplicate: vi.fn(), fetchIncomingThumbnail: vi.fn() }))
 import * as api from '../api'
 import { IncomingDuplicates } from '../IncomingDuplicates'
 
@@ -58,6 +58,35 @@ describe('IncomingDuplicates', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Merge' }))
     await waitFor(() => expect(api.mergeIncomingDocuments).toHaveBeenCalledWith('t', 'keep-1', 'drop-1'))
     expect(onMerged).toHaveBeenCalledWith('keep-1', 'drop-1')
+  })
+
+  it('keeps both on Not a duplicate: the pair goes, nothing is merged', async () => {
+    vi.mocked(api.listIncomingDocumentDuplicates).mockResolvedValueOnce([pair, other]).mockResolvedValueOnce([other])
+    vi.mocked(api.markIncomingNotDuplicate).mockResolvedValue()
+    const onMerged = vi.fn()
+    const onNotDuplicate = vi.fn()
+    renderAt(<IncomingDuplicates token="t" onMerged={onMerged} onNotDuplicate={onNotDuplicate} />, '/incoming')
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+
+    await userEvent.click(within(screen.getAllByTestId('duplicate-pair')[0]).getByRole('button', { name: 'Not a duplicate' }))
+
+    await waitFor(() => expect(api.markIncomingNotDuplicate).toHaveBeenCalledWith('t', 'keep-1', 'drop-1'))
+    expect(await screen.findByText('Possible duplicates (1)')).toBeInTheDocument()
+    expect(onNotDuplicate).toHaveBeenCalled()
+    expect(api.mergeIncomingDocuments).not.toHaveBeenCalled()
+    expect(onMerged).not.toHaveBeenCalled()
+  })
+
+  it('tells two documents of one number apart in the confirm by their side', async () => {
+    const twins = { ...pair, drop: { ...pair.drop, reference: 'F-1' } }
+    vi.mocked(api.listIncomingDocumentDuplicates).mockResolvedValue([twins])
+    renderAt(<IncomingDuplicates token="t" onMerged={vi.fn()} />, '/incoming')
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Merge' }))
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('F-1 (right) moves to F-1 (left)')
   })
 
   it('on a document, shows only its own pairs', async () => {

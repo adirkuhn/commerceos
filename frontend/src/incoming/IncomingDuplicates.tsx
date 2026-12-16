@@ -5,19 +5,21 @@ import { DuplicatesStrip } from '../dedupe/DuplicatesStrip'
 import type { PairField } from '../dedupe/types'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { useMoneyFormat } from '../format/amountVisibility'
-import { fetchIncomingThumbnail, listIncomingDocumentDuplicates, mergeIncomingDocuments } from './api'
+import { fetchIncomingThumbnail, listIncomingDocumentDuplicates, markIncomingNotDuplicate, mergeIncomingDocuments } from './api'
 import type { IncomingDuplicateSummary } from './types'
 
 // IncomingDuplicates is the "Possible duplicates (n)" strip for incoming
 // documents: each pair side by side, with a picture of each one's file,
 // and a Merge that keeps one and folds the other into it, after the shop
 // confirms. With only, it shows just the pairs that document is in (on
-// the document's own page). onMerged gets the ids kept and removed.
-export function IncomingDuplicates({ token, only, reload, onMerged }: {
+// the document's own page). onMerged gets the ids kept and removed;
+// onNotDuplicate follows a pair kept apart (Not a duplicate).
+export function IncomingDuplicates({ token, only, reload, onMerged, onNotDuplicate }: {
   token: string
   only?: string
   reload?: number
   onMerged: (keepId: string, dropId: string) => void
+  onNotDuplicate?: () => void
 }) {
   const { t } = useTranslation('incoming')
   const { formatDate } = useDateFormat()
@@ -32,6 +34,7 @@ export function IncomingDuplicates({ token, only, reload, onMerged }: {
     await mergeIncomingDocuments(token, keepId, dropId)
     lastMerge.current = [keepId, dropId]
   }, [token])
+  const notDuplicate = useCallback((a: string, b: string) => markIncomingNotDuplicate(token, a, b), [token])
   const merged = useCallback(() => {
     const last = lastMerge.current
     lastMerge.current = null
@@ -64,7 +67,7 @@ export function IncomingDuplicates({ token, only, reload, onMerged }: {
 
   return (
     <DuplicatesStrip<IncomingDuplicateSummary> load={load}
-      merge={merge} fields={fields} nameOf={nameOf} linkTo={id => `/incoming/${encodeURIComponent(id)}`}
+      merge={merge} notDuplicate={notDuplicate} onNotDuplicate={onNotDuplicate} fields={fields} nameOf={nameOf} linkTo={id => `/incoming/${encodeURIComponent(id)}`}
       reasonLabel={reasonLabel} reload={reload} onMerged={merged}
       preview={d => <Thumbnail token={token} doc={d} />} />
   )

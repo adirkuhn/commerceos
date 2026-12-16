@@ -50,6 +50,9 @@ type Dedupe struct {
 	Merger   incoming.Merger
 	Bookings incoming.Bookings
 	Locks    Locks
+	// NotDuplicates are the pairs the shop said are two documents; nil
+	// suspects every pair.
+	NotDuplicates dedupe.NotDuplicateStore
 }
 
 // WithDedupe looks, before a document is stored from an upload or a
@@ -157,14 +160,77 @@ func (s *Service) SuspectedDuplicates(ctx context.Context) ([]incoming.Pair, err
 		return []incoming.Pair{}, nil
 	}
 	var all []incoming.Stored
+	var not dedupe.NotDuplicates
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) (err error) {
-		all, err = s.dedupe.Store.AllStored(ctx)
+		if all, err = s.dedupe.Store.AllStored(ctx); err != nil {
+			return err
+		}
+		not, err = s.notDuplicates(ctx)
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("listIncomingDuplicates: %w", err)
 	}
-	return incoming.Suspected(all), nil
+	pairs := incoming.Suspected(all)
+	out := make([]incoming.Pair, 0, len(pairs))
+	for _, p := range pairs {
+		if !not.Has(p.Keep.ID, p.Drop.ID) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// notDuplicates are the pairs the shop said are two documents, in the
+// caller's tenant transaction; none without the store.
+func (s *Service) notDuplicates(ctx context.Context) (dedupe.NotDuplicates, error) {
+	if s.dedupe == nil || s.dedupe.NotDuplicates == nil {
+		return nil, nil
+	}
+	return s.dedupe.NotDuplicates.NotDuplicates(ctx, dedupe.EntityIncomingDocument)
+}
+
+// apart leaves out of dups the documents the shop said are not d's
+// duplicates.
+func apart(id string, dups []incoming.Duplicate, not dedupe.NotDuplicates) []incoming.Duplicate {
+	if len(not) == 0 {
+		return dups
+	}
+	out := dups[:0:0]
+	for _, x := range dups {
+		if !not.Has(id, x.Document.ID) {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// MarkNotDuplicate records, on the shop's click, that the two documents
+// suspected of being one stored twice are two different documents: both
+// stay, and the pair is no longer suspected (the lists of duplicates, a
+// document's warning, the list's mark).
+func (s *Service) MarkNotDuplicate(ctx context.Context, id, otherID string) error {
+	if s.dedupe == nil || s.dedupe.NotDuplicates == nil {
+		return ErrDedupeOff
+	}
+	if id == otherID {
+		return fmt.Errorf("markIncomingNotDuplicate: %w", dedupe.ErrNotDuplicateSame)
+	}
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		for _, x := range []string{id, otherID} {
+			if _, err := s.repo.Get(ctx, x); err != nil {
+				return err
+			}
+		}
+		if err := s.dedupe.NotDuplicates.MarkNotDuplicate(ctx, dedupe.EntityIncomingDocument, dedupe.PairOf(id, otherID)); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentMarkedNotDuplicate, id, eventrecord.Data{"other_id": otherID})
+	})
+	if err != nil {
+		return fmt.Errorf("markIncomingNotDuplicate: %w", err)
+	}
+	return nil
 }
 
 // ErrDedupeOff means the service was built without what merging needs.
