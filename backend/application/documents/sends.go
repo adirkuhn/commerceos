@@ -53,7 +53,13 @@ type InvoiceEmail struct {
 	Workflow workflows.Workflow
 }
 
-// InvoiceEmail is the email an invoice is sent with unless changed.
+// nothingToPay reports an invoice with nothing left to pay: it is emailed
+// with its workflow's paid texts.
+func nothingToPay(d documents.Document) bool { return d.Payable && d.Unpaid <= 0 }
+
+// InvoiceEmail is the email an invoice is sent with unless changed: its
+// workflow's paid texts when nothing is left to pay, else the ones asking
+// to pay.
 func (s *Service) InvoiceEmail(ctx context.Context, id string) (*InvoiceEmail, error) {
 	inv, d, w, err := s.issuedInvoice(ctx, id)
 	if err != nil {
@@ -63,7 +69,8 @@ func (s *Service) InvoiceEmail(ctx context.Context, id string) (*InvoiceEmail, e
 	if e := strings.TrimSpace(inv.BillTo.Email); e != "" {
 		to = []string{e}
 	}
-	return &InvoiceEmail{To: to, Subject: w.EmailSubject(d.Language), Body: w.EmailBody(d.Language), Language: d.Language,
+	subject, body := w.EmailFor(d.Language, nothingToPay(d))
+	return &InvoiceEmail{To: to, Subject: subject, Body: body, Language: d.Language,
 		Values: documents.PaymentValues(d), Workflow: w}, nil
 }
 
@@ -110,14 +117,27 @@ func (s *Service) SendPlanned(ctx context.Context, invoiceID, sendID string) err
 	if snd == nil {
 		return nil
 	}
-	inv, d, _, err := s.issuedInvoice(ctx, invoiceID)
+	inv, d, w, err := s.issuedInvoice(ctx, invoiceID)
 	if err == nil {
+		asNow(snd, w, d)
 		err = s.emailInvoice(ctx, *inv, d, snd)
 	}
 	if err := s.finishInvoiceEmail(ctx, snd, err); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
 	}
 	return nil
+}
+
+// asNow gives a planned email whose text is still its workflow's, as
+// offered when it was planned, the workflow's text for the invoice as it
+// is now: paid since, it goes with the paid text (and back). A text the
+// shop wrote goes as written.
+func asNow(snd *invoices.Send, w workflows.Workflow, d documents.Document) {
+	paid := nothingToPay(d)
+	subject, body := w.EmailFor(d.Language, !paid)
+	if snd.Subject == strings.TrimSpace(subject) && snd.Body == strings.TrimSpace(body) {
+		snd.Subject, snd.Body = w.EmailFor(d.Language, paid)
+	}
 }
 
 // finishInvoiceEmail records how a claimed email ended: failed (sent is

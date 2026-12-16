@@ -32,6 +32,9 @@ const (
 	emailBodyKind       = "email_body"
 	quoteSubjectKind    = "quote_email_subject"
 	quoteBodyKind       = "quote_email_body"
+	paidPaymentKind     = "paid_payment"
+	paidSubjectKind     = "paid_email_subject"
+	paidBodyKind        = "paid_email_body"
 )
 
 // textsByKind are a workflow's texts by kind, each by language.
@@ -40,6 +43,7 @@ func textsByKind(w *workflows.Workflow) map[string]map[string]string {
 		paymentTextKind: w.PaymentTexts, reminderSubjectKind: w.ReminderSubjects, reminderBodyKind: w.ReminderBodies,
 		emailSubjectKind: w.EmailSubjects, emailBodyKind: w.EmailBodies,
 		quoteSubjectKind: w.QuoteEmailSubjects, quoteBodyKind: w.QuoteEmailBodies,
+		paidPaymentKind: w.PaidPaymentTexts, paidSubjectKind: w.PaidEmailSubjects, paidBodyKind: w.PaidEmailBodies,
 	}
 }
 
@@ -231,6 +235,7 @@ func toWorkflow(m workflowModel, texts []workflowTextModel) workflows.Workflow {
 		Reminders: workflows.Reminders{On: m.RemindersOn, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: m.FirstAfterDays, RepeatDays: m.RepeatDays, Max: m.MaxReminders}},
 		IsDefault: m.IsDefault, PaymentTexts: map[string]string{}, ReminderSubjects: map[string]string{}, ReminderBodies: map[string]string{},
 		EmailSubjects: map[string]string{}, EmailBodies: map[string]string{},
+		PaidPaymentTexts: map[string]string{}, PaidEmailSubjects: map[string]string{}, PaidEmailBodies: map[string]string{},
 		Quotes: workflows.QuoteSettings{Signing: m.QuoteSigning, LinkDays: m.QuoteLinkDays, ShopSignsFirst: m.QuoteShopSigns,
 			AutoOrder: m.QuoteAutoOrder, OrderWarehouseID: m.QuoteWarehouse},
 		QuoteEmailSubjects: map[string]string{}, QuoteEmailBodies: map[string]string{}, SenderIdentityID: m.SenderIdentity,

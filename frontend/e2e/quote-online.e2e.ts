@@ -12,6 +12,7 @@ type Workflow = {
   id: string; name: string; is_default: boolean; payment_term_days: number; number_format: string; payment_texts: Record<string, string>
   reminders: unknown; reminder_subjects: Record<string, string>; reminder_texts: Record<string, string>
   email_subjects: Record<string, string>; email_texts: Record<string, string>
+  paid_payment_texts: Record<string, string>; paid_email_subjects: Record<string, string>; paid_email_texts: Record<string, string>
   quotes: QuoteSettings; quote_email_subjects: Record<string, string>; quote_email_texts: Record<string, string>
 }
 
@@ -112,6 +113,7 @@ test.describe('answering quotes online', () => {
           name: w.name, payment_term_days: w.payment_term_days, number_format: w.number_format, payment_texts: w.payment_texts,
           reminders: w.reminders, reminder_subjects: w.reminder_subjects, reminder_texts: w.reminder_texts,
           email_subjects: w.email_subjects, email_texts: w.email_texts,
+          paid_payment_texts: w.paid_payment_texts, paid_email_subjects: w.paid_email_subjects, paid_email_texts: w.paid_email_texts,
           quotes: w.quotes, quote_email_subjects: w.quote_email_subjects, quote_email_texts: w.quote_email_texts,
         } })
       }

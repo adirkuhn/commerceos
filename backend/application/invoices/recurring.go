@@ -241,7 +241,7 @@ func (s *Service) MakeRecurring(ctx context.Context, id string) ([]invoices.Invo
 			if err := s.recordCreated(ctx, inv); err != nil {
 				return err
 			}
-			if err := s.issue(ctx, &inv, inv.WorkflowID, today); err != nil {
+			if err := s.issue(ctx, &inv, inv.WorkflowID, today, false); err != nil {
 				return err
 			}
 			if err := s.repo.Update(ctx, &inv); err != nil {

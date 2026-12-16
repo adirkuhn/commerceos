@@ -96,7 +96,9 @@
     "subject": "Assunto",
     "text": "Mensagem",
     "sample": "Como uma fatura sua o receberia",
-    "insert": "Inserir no e-mail da fatura"
+    "insert": "Inserir no e-mail da fatura",
+    "paidEmail": "E-mail para uma fatura paga",
+    "paidHelp": "Usado quando uma fatura sem nada em aberto é enviada por e-mail: por você, agendada, por uma regra de pedido ou por uma fatura recorrente. Você ainda pode alterá-lo no formulário de envio."
   },
   "quotes": {
     "title": "Orçamentos",
@@ -153,5 +155,12 @@
     "saved": "Salvo.",
     "loadFailed": "Não foi possível carregar as configurações.",
     "saveFailed": "Não foi possível salvar as configurações."
+  },
+  "paidPaymentTextIn": "Texto de pagamento para faturas pagas em {{language}}",
+  "paidPaymentTextHelp": "Impresso em uma fatura que já está totalmente paga ao ser emitida, como uma venda no caixa ou um pedido quitado por uma regra de pedido.",
+  "paidState": {
+    "label": "Faturas que estão",
+    "unpaid": "Em aberto",
+    "paid": "Pagas"
   }
 }

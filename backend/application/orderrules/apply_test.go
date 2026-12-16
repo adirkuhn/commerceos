@@ -102,6 +102,8 @@ type fakeInvoices struct {
 	workflowID string
 	terms      appinvoices.OrderTerms
 	issued     []string
+	// issuedPaid are those issued as about to be paid in full.
+	issuedPaid []string
 	paid       []payment
 	// lines are the lines the invoice it makes has.
 	lines []invoices.Line
@@ -138,6 +140,13 @@ func (f *fakeInvoices) Issue(_ context.Context, id string) (*invoices.Invoice, e
 	f.issued = append(f.issued, id)
 	day := now.Truncate(24 * time.Hour)
 	return &invoices.Invoice{ID: id, Status: invoices.Issued, IssueDate: &day}, nil
+}
+func (f *fakeInvoices) IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error) {
+	inv, err := f.Issue(ctx, id)
+	if err == nil {
+		f.issuedPaid = append(f.issuedPaid, id)
+	}
+	return inv, err
 }
 func (f *fakeInvoices) RecordPayment(_ context.Context, id string, in appinvoices.PaymentInput) (*invoices.Invoice, error) {
 	if f.payErr != nil {
@@ -391,6 +400,7 @@ func TestApply_SettlesAPaidOrderOnItsPaymentMethodsAccount(t *testing.T) {
 	assert.Equal(t, now.Truncate(24*time.Hour), p.in.PaidOn, "on the issue date")
 	require.NotNil(t, p.in.LedgerAccountID, "booked on the account, not waiting on suspense")
 	assert.Equal(t, "la-revolut", *p.in.LedgerAccountID)
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issuedPaid, "issued with the paid payment text")
 	require.Len(t, w.acts.list, 1)
 	assert.Equal(t, oms.ActivityTypeInvoiceByRule, w.acts.list[0].ActivityType)
 	assert.Contains(t, string(w.acts.list[0].Metadata), `"paid":true`)
@@ -406,6 +416,7 @@ func TestApply_LeavesAnUnpaidOrderOpen(t *testing.T) {
 
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
 	assert.Empty(t, w.inv.paid)
+	assert.Empty(t, w.inv.issuedPaid, "asks to be paid")
 	assert.Contains(t, string(w.acts.list[0].Metadata), `"paid":false`)
 	assert.Empty(t, w.notes.got)
 }
@@ -417,6 +428,7 @@ func TestApply_ARuleThatDoesNotSettleRecordsNoPayment(t *testing.T) {
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
 	assert.Empty(t, w.inv.paid)
+	assert.Empty(t, w.inv.issuedPaid, "nothing recorded, so it asks to be paid")
 }
 
 func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t *testing.T) {
