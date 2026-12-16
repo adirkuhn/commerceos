@@ -122,7 +122,7 @@
     "when": "Als dit gebeurt"
   },
   "sent": {
-    "search": "Zoek ontvanger of onderwerp",
+    "search": "Zoek op ontvanger, onderwerp of factuurnummer",
     "allStatuses": "Alle statussen",
     "allSources": "Alle bronnen",
     "from": "Van",
@@ -150,19 +150,28 @@
     "status": {
       "sent": "Verzonden",
       "failed": "Mislukt",
-      "skipped": "Overgeslagen"
+      "skipped": "Overgeslagen",
+      "scheduled": "Gepland",
+      "sending": "Wordt verstuurd",
+      "unknown": "Onbekend"
     },
     "source": {
       "automation": "Automatiseringsregel",
       "notification": "Teammelding",
       "sign_in_link": "Inloglink winkel",
       "newsletter": "Nieuwsbrief",
-      "supplier_issues": "Leveranciersproblemen"
+      "supplier_issues": "Leveranciersproblemen",
+      "invoice": "Factuur"
     },
     "reason": {
       "noRecipient": "Niemand om naar te sturen (geen e-mail van de klant en geen extra ontvangers)",
-      "templateDisabled": "Het sjabloon staat uit"
-    }
+      "templateDisabled": "Het sjabloon staat uit",
+      "unknown": "Misschien is hij verstuurd, misschien niet. Controleer dit voor je opnieuw verstuurt."
+    },
+    "invoiceNumber": "Factuur {{number}}",
+    "creditNoteNumber": "Creditnota {{number}}",
+    "invoiceAttached": "De factuur-pdf zat als bijlage bij de e-mail.",
+    "noInvoiceBody": "Deze e-mail is verstuurd voordat factuur-e-mails bewaard werden. Ontvangers en bericht zijn daarom niet bekend."
   },
   "tabs": {
     "conversations": "Gesprekken",

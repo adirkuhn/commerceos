@@ -122,7 +122,7 @@
     "when": "When this happens"
   },
   "sent": {
-    "search": "Search recipient or subject",
+    "search": "Search recipient, subject or invoice number",
     "allStatuses": "All statuses",
     "allSources": "All sources",
     "from": "From",
@@ -150,19 +150,28 @@
     "status": {
       "sent": "Sent",
       "failed": "Failed",
-      "skipped": "Skipped"
+      "skipped": "Skipped",
+      "scheduled": "Scheduled",
+      "sending": "Sending",
+      "unknown": "Unknown"
     },
     "source": {
       "automation": "Automation rule",
       "notification": "Staff notification",
       "sign_in_link": "Shop sign-in link",
       "newsletter": "Newsletter",
-      "supplier_issues": "Supplier issues"
+      "supplier_issues": "Supplier issues",
+      "invoice": "Invoice"
     },
     "reason": {
       "noRecipient": "Nobody to send to (no customer email and no extra recipients)",
-      "templateDisabled": "The template is switched off"
-    }
+      "templateDisabled": "The template is switched off",
+      "unknown": "It may or may not have gone out. Check before sending again."
+    },
+    "invoiceNumber": "Invoice {{number}}",
+    "creditNoteNumber": "Credit note {{number}}",
+    "invoiceAttached": "The invoice PDF was attached.",
+    "noInvoiceBody": "This email was sent before invoice emails were kept, so its recipients and message are not known."
   },
   "tabs": {
     "conversations": "Conversations",

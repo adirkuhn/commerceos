@@ -18,11 +18,17 @@ const (
 	// SentEmailSourceSupplierIssues: a purchase order's missing/damaged
 	// items emailed to the supplier (procurement).
 	SentEmailSourceSupplierIssues SentEmailSource = "supplier_issues"
+	// SentEmailSourceInvoice: an invoice or credit note emailed to its
+	// customer, by hand or by an order rule. These are read from the
+	// invoice's own sends, not kept in the history: they go with the
+	// invoice and are not deleted from here.
+	SentEmailSourceInvoice SentEmailSource = "invoice"
 )
 
 func (s SentEmailSource) Valid() bool {
 	switch s {
-	case SentEmailSourceAutomation, SentEmailSourceNotification, SentEmailSourceSignInLink, SentEmailSourceNewsletter, SentEmailSourceSupplierIssues:
+	case SentEmailSourceAutomation, SentEmailSourceNotification, SentEmailSourceSignInLink, SentEmailSourceNewsletter, SentEmailSourceSupplierIssues,
+		SentEmailSourceInvoice:
 		return true
 	}
 	return false
@@ -36,10 +42,20 @@ const (
 	SentEmailSent    SentEmailStatus = "sent"
 	SentEmailFailed  SentEmailStatus = "failed"
 	SentEmailSkipped SentEmailStatus = "skipped"
+	// The states only an invoice email has (see sendstate): planned for
+	// later, going out now, or taken long ago and never ended -- it may or
+	// may not have gone.
+	SentEmailScheduled SentEmailStatus = "scheduled"
+	SentEmailSending   SentEmailStatus = "sending"
+	SentEmailUnknown   SentEmailStatus = "unknown"
 )
 
 func (s SentEmailStatus) Valid() bool {
-	return s == SentEmailSent || s == SentEmailFailed || s == SentEmailSkipped
+	switch s {
+	case SentEmailSent, SentEmailFailed, SentEmailSkipped, SentEmailScheduled, SentEmailSending, SentEmailUnknown:
+		return true
+	}
+	return false
 }
 
 // Why an automation email was skipped (SentEmail.Reason for SentEmailSkipped).
@@ -49,7 +65,8 @@ const (
 )
 
 // SentEmail is one entry of the tenant's email history. Entries are kept
-// until the tenant deletes them.
+// until the tenant deletes them; an invoice email (SentEmailSourceInvoice)
+// is the invoice's own and goes only with it.
 type SentEmail struct {
 	ID        string
 	TenantID  string
@@ -65,7 +82,13 @@ type SentEmail struct {
 	RuleID         string
 	TemplateID     string
 	TriggerSubject string
-	CreatedAt      time.Time
+	// InvoiceID, InvoiceNumber and CreditNote are set for invoice emails.
+	InvoiceID     string
+	InvoiceNumber string
+	CreditNote    bool
+	// CreatedAt is when the email went or failed; for an invoice email
+	// not yet ended, when it started going or is planned for.
+	CreatedAt time.Time
 }
 
 // SentEmailFilter narrows the history list; zero values don't filter.
@@ -102,10 +125,14 @@ func (f SentEmailFilter) Normalized() SentEmailFilter {
 type SentEmailRepository interface {
 	Create(ctx context.Context, e *SentEmail) error
 	// List returns one page, newest first, without HTMLBody, and the total
-	// number of entries matching the filter.
+	// number of entries matching the filter: the history and the shop's
+	// invoice emails (not cancelled ones) together.
 	List(ctx context.Context, f SentEmailFilter) ([]SentEmail, int, error)
+	// FindByID finds an entry of either; an invoice email's HTMLBody is
+	// its message as HTML.
 	FindByID(ctx context.Context, id string) (*SentEmail, error)
-	// Delete removes the given entries and returns the ids it removed.
+	// Delete removes the given history entries and returns the ids it
+	// removed; invoice emails are never removed.
 	Delete(ctx context.Context, ids []string) ([]string, error)
 }
 

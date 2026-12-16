@@ -126,8 +126,11 @@ func TestSendIssued_emailsEachAddressFilledInWithPDFAndUBL(t *testing.T) {
 	assert.Equal(t, "invoice-2026-0001.xml", m.Attachments[1].Filename)
 	assert.Equal(t, "application/xml", m.Attachments[1].ContentType)
 	require.NotNil(t, snd.SentAt)
-	require.Len(t, f.sends.created, 1)
-	assert.Empty(t, f.sends.created[0].Recipients, "who it went to is not kept")
+	require.Len(t, f.sends.finished, 1)
+	kept := f.sends.finished[0]
+	assert.Equal(t, []string{"a@example.com", "b@example.com"}, kept.Recipients, "who it went to is kept")
+	assert.Equal(t, "Factuur 2026-0001", kept.Subject, "as it went out")
+	assert.Equal(t, "Graag € 0,00.", kept.Body)
 }
 
 func TestSendIssued_keptBeforeTheEmailGoes(t *testing.T) {
@@ -182,6 +185,7 @@ func TestSendIssued_aFailedEmailIsKeptAsFailed(t *testing.T) {
 	require.Len(t, f.sends.finished, 1)
 	assert.NotNil(t, f.sends.finished[0].FailedAt)
 	assert.Nil(t, f.sends.finished[0].SentAt)
+	assert.Equal(t, []string{"a@example.com"}, f.sends.finished[0].Recipients, "a failed email is kept")
 }
 
 func TestSendPlanned_aClaimedEmailCannotBeCancelled(t *testing.T) {
@@ -223,7 +227,9 @@ func TestSendIssued_laterSendsNothingNow(t *testing.T) {
 	assert.Equal(t, "Factuur 2026-0001", f.mail.sent[0].Subject)
 	require.Len(t, f.sends.finished, 1)
 	assert.NotNil(t, f.sends.finished[0].SentAt)
-	assert.Empty(t, f.sends.finished[0].Recipients)
+	assert.Equal(t, []string{"a@example.com"}, f.sends.finished[0].Recipients)
+	assert.Equal(t, "Factuur 2026-0001", f.sends.finished[0].Subject, "kept as it went out")
+	assert.Equal(t, "Hallo", f.sends.finished[0].Body)
 
 	require.NoError(t, f.svc.SendPlanned(context.Background(), "inv-1", snd.ID))
 	assert.Len(t, f.mail.sent, 1, "sent once")

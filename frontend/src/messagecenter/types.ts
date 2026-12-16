@@ -144,8 +144,11 @@ export interface MessageTemplateDefault {
 
 // Sent-email history (GET /sent-emails). "sent" = accepted by the mail
 // server; "skipped" = an automation rule matched but sent nothing.
-export type SentEmailStatus = 'sent' | 'failed' | 'skipped'
-export type SentEmailSource = 'automation' | 'notification' | 'sign_in_link' | 'newsletter' | 'supplier_issues'
+// Invoice emails (source "invoice") are read from the invoice's own sends
+// and may also be scheduled, sending, or unknown (taken long ago, never
+// ended); they stay with their invoice and are not deleted from here.
+export type SentEmailStatus = 'sent' | 'failed' | 'skipped' | 'scheduled' | 'sending' | 'unknown'
+export type SentEmailSource = 'automation' | 'notification' | 'sign_in_link' | 'newsletter' | 'supplier_issues' | 'invoice'
 
 export interface SentEmailSummary {
   id: string
@@ -158,6 +161,10 @@ export interface SentEmailSummary {
   rule_id: string
   template_id: string
   trigger_subject: string
+  // Invoice emails only: the invoice (or credit note) emailed.
+  invoice_id: string
+  invoice_number: string
+  credit_note: boolean
   created_at: string
 }
 

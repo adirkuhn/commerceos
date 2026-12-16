@@ -15,11 +15,11 @@ func TestSentEmailFilter_Normalized(t *testing.T) {
 }
 
 func TestSentEmailStatusAndSource_Valid(t *testing.T) {
-	for _, s := range []mc.SentEmailStatus{mc.SentEmailSent, mc.SentEmailFailed, mc.SentEmailSkipped} {
+	for _, s := range []mc.SentEmailStatus{mc.SentEmailSent, mc.SentEmailFailed, mc.SentEmailSkipped, mc.SentEmailScheduled, mc.SentEmailSending, mc.SentEmailUnknown} {
 		assert.True(t, s.Valid(), s)
 	}
 	assert.False(t, mc.SentEmailStatus("bounced").Valid())
-	for _, s := range []mc.SentEmailSource{mc.SentEmailSourceAutomation, mc.SentEmailSourceNotification, mc.SentEmailSourceSignInLink, mc.SentEmailSourceNewsletter, mc.SentEmailSourceSupplierIssues} {
+	for _, s := range []mc.SentEmailSource{mc.SentEmailSourceAutomation, mc.SentEmailSourceNotification, mc.SentEmailSourceSignInLink, mc.SentEmailSourceNewsletter, mc.SentEmailSourceSupplierIssues, mc.SentEmailSourceInvoice} {
 		assert.True(t, s.Valid(), s)
 	}
 	assert.False(t, mc.SentEmailSource("fax").Valid())

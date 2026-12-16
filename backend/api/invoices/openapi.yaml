@@ -1321,7 +1321,7 @@ components:
         recipients:
           type: array
           items: { type: string }
-          description: Kept only while a planned email waits.
+          description: Whom the email goes or went to; absent for a send marked by hand, a cancelled email, and emails sent before December 2026.
         created_at: { type: string, format: date-time }
     InvoiceSendResponse:
       type: object

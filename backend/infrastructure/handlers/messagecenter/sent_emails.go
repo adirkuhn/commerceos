@@ -64,7 +64,8 @@ func (h *Handler) GetSentEmail(c *gin.Context, id genmc.Id) {
 	s := toGenSentEmailSummary(*e)
 	middleware.OK(c, genmc.SentEmail{
 		Id: s.Id, Source: s.Source, Recipient: s.Recipient, Subject: s.Subject, Status: s.Status, Reason: s.Reason,
-		RuleId: s.RuleId, TemplateId: s.TemplateId, TriggerSubject: s.TriggerSubject, CreatedAt: s.CreatedAt, HtmlBody: e.HTMLBody,
+		RuleId: s.RuleId, TemplateId: s.TemplateId, TriggerSubject: s.TriggerSubject, InvoiceId: s.InvoiceId, InvoiceNumber: s.InvoiceNumber,
+		CreditNote: s.CreditNote, CreatedAt: s.CreatedAt, HtmlBody: e.HTMLBody,
 	})
 }
 
@@ -92,6 +93,7 @@ func (h *Handler) DeleteSentEmail(c *gin.Context, id genmc.Id) {
 func toGenSentEmailSummary(e mcDomain.SentEmail) genmc.SentEmailSummary {
 	return genmc.SentEmailSummary{
 		Id: e.ID, Source: genmc.SentEmailSource(e.Source), Recipient: e.Recipient, Subject: e.Subject, Status: genmc.SentEmailStatus(e.Status),
-		Reason: e.Reason, RuleId: e.RuleID, TemplateId: e.TemplateID, TriggerSubject: e.TriggerSubject, CreatedAt: e.CreatedAt,
+		Reason: e.Reason, RuleId: e.RuleID, TemplateId: e.TemplateID, TriggerSubject: e.TriggerSubject,
+		InvoiceId: e.InvoiceID, InvoiceNumber: e.InvoiceNumber, CreditNote: e.CreditNote, CreatedAt: e.CreatedAt,
 	}
 }

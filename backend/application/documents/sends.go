@@ -91,8 +91,7 @@ func (s *Service) SendIssued(ctx context.Context, id string, in invoices.SendReq
 		return prev, nil
 	}
 	if snd.Sending() {
-		to, _ := cleanTo(in.Recipients)
-		if err := s.finishInvoiceEmail(ctx, snd, s.emailInvoice(ctx, *inv, d, to, in.Subject, in.Body, snd.AttachUBL)); err != nil {
+		if err := s.finishInvoiceEmail(ctx, snd, s.emailInvoice(ctx, *inv, d, snd)); err != nil {
 			return nil, fmt.Errorf("sendInvoice: %w", err)
 		}
 	}
@@ -113,7 +112,7 @@ func (s *Service) SendPlanned(ctx context.Context, invoiceID, sendID string) err
 	}
 	inv, d, _, err := s.issuedInvoice(ctx, invoiceID)
 	if err == nil {
-		err = s.emailInvoice(ctx, *inv, d, snd.Recipients, snd.Subject, snd.Body, snd.AttachUBL)
+		err = s.emailInvoice(ctx, *inv, d, snd)
 	}
 	if err := s.finishInvoiceEmail(ctx, snd, err); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
@@ -220,14 +219,18 @@ func (s *Service) issuedInvoice(ctx context.Context, id string) (*invoices.Invoi
 	return inv, d, w, nil
 }
 
-// emailInvoice emails the invoice to each address with its PDF (and UBL
-// file), the subject and message filled in with its values.
-func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d documents.Document, to []string, subject, body string, attachUBL bool) error {
+// emailInvoice emails the invoice to each address of snd with its PDF
+// (and UBL file), the subject and message filled in with its values;
+// snd keeps them as they went out.
+func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d documents.Document, snd *invoices.Send) error {
 	values := documents.PaymentValues(d)
-	msg, err := checkSend(SendInput{To: firstOr(to), Subject: workflows.Fill(subject, values), Message: workflows.Fill(body, values)})
+	to, attachUBL := snd.Recipients, snd.AttachUBL
+	subject, body := workflows.Fill(snd.Subject, values), workflows.Fill(snd.Body, values)
+	msg, err := checkSend(SendInput{To: firstOr(to), Subject: subject, Message: body})
 	if err != nil {
 		return err
 	}
+	snd.AsSent(subject, body)
 	pdf, err := s.render(ctx, d)
 	if err != nil {
 		return err
@@ -248,16 +251,6 @@ func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d docu
 		}
 	}
 	return nil
-}
-
-func cleanTo(in []string) ([]string, bool) {
-	var out []string
-	for _, r := range in {
-		if r = strings.TrimSpace(r); r != "" {
-			out = append(out, r)
-		}
-	}
-	return out, len(out) > 0
 }
 
 func firstOr(to []string) string {
