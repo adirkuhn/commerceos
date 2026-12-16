@@ -1,0 +1,301 @@
+package invoices_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/periods"
+	"github.com/adirkuhn/commerceos/domain/workflows"
+)
+
+// An invoice made from a paid order records the order's payment when it is
+// issued (#91): by hand always, by a rule when it settles. Same code.
+
+type fakeBookings map[string]*workflows.PaymentBooking
+
+func (f fakeBookings) PaymentBookingFor(_ context.Context, method string) (*workflows.PaymentBooking, error) {
+	if b, ok := f[strings.ToLower(method)]; ok {
+		return b, nil
+	}
+	return nil, workflows.ErrRuleNoPaymentAccount
+}
+
+type fakeOrigins map[string]integrationsDomain.Origin
+
+func (f fakeOrigins) Of(_ context.Context, id string) (*integrationsDomain.SalesOrderOrigin, error) {
+	if o, ok := f[id]; ok {
+		return &integrationsDomain.SalesOrderOrigin{SalesOrderID: id, Origin: o}, nil
+	}
+	return nil, integrationsDomain.ErrSalesOrderOriginNotFound
+}
+
+type fakeLocks periods.Lock
+
+func (f fakeLocks) Lock(context.Context) (periods.Lock, error) { return periods.Lock(f), nil }
+
+// orderGross is what orderDeps' order comes to on its invoice.
+const orderGross = 2500 + 225 + 1000 + 210 + 495 + 104
+
+type settleSetup struct {
+	d        deps
+	bookings fakeBookings
+	origins  fakeOrigins
+	lock     periods.Lock
+	texts    *fixedTexts
+}
+
+// paidWebshopOrder is orderDeps' order paid online with revolut_cc on 20
+// November at 23:30 UTC: 21 November in Amsterdam.
+func paidWebshopOrder() *settleSetup {
+	d := orderDeps()
+	paid := time.Date(2026, 11, 20, 23, 30, 0, 0, time.UTC)
+	d.orders.order.Status, d.orders.order.PaymentMethod, d.orders.order.DatePaid = oms.SalesOrderStatusProcessing, "revolut_cc", &paid
+	d.orders.order.TotalMinorUnits = orderGross
+	d.orders.order.OccurredAt = time.Date(2026, 11, 19, 10, 0, 0, 0, time.UTC)
+	revolut := "ledger-1003020"
+	return &settleSetup{d: d, texts: &fixedTexts{},
+		bookings: fakeBookings{"revolut_cc": {AccountID: "fa-revolut", LedgerAccountID: &revolut}, "card": {AccountID: "fa-revolut", LedgerAccountID: &revolut}},
+		origins:  fakeOrigins{"order-1": integrationsDomain.OriginWooCommerce}}
+}
+
+func (s *settleSetup) service(t *testing.T) *appinvoices.Service {
+	shop := dutchShop()
+	shop.s.Timezone = "Europe/Amsterdam"
+	return appinvoices.NewService(manyTx(t), s.d.repo, s.d.customers, s.d.orders, dutchCodes(), shop, s.d.outbox).
+		WithClock(func() time.Time { return today }).WithPaymentTexts(s.texts).
+		WithOrderPayments(appinvoices.OrderPayments{Bookings: s.bookings, Origins: s.origins, Locks: fakeLocks(s.lock)})
+}
+
+// issuedByHand makes the order's invoice and issues it by hand.
+func (s *settleSetup) issuedByHand(t *testing.T) (*appinvoices.Service, *invoices.Invoice) {
+	t.Helper()
+	svc := s.service(t)
+	draft, err := svc.FromOrder(shopCtx(), "order-1")
+	require.NoError(t, err)
+	inv, err := svc.IssueByHand(shopCtx(), draft.ID)
+	require.NoError(t, err)
+	require.Equal(t, invoices.Issued, inv.Status)
+	return svc, inv
+}
+
+func orderPayment(t *testing.T, svc *appinvoices.Service, id string) *appinvoices.OrderPayment {
+	t.Helper()
+	p, err := svc.OrderPayment(shopCtx(), id)
+	require.NoError(t, err)
+	return p
+}
+
+func TestIssueByHand_aPaidOrdersInvoiceRecordsItsPayment(t *testing.T) {
+	s := paidWebshopOrder()
+
+	svc, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1)
+	p := inv.Payments[0]
+	assert.Equal(t, time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC), p.PaidOn, "the order's paid date, in the shop's timezone")
+	assert.Equal(t, int64(orderGross), p.AmountMinor, "the invoice's total incl. VAT")
+	assert.Equal(t, inv.Totals().Gross, p.AmountMinor)
+	require.NotNil(t, p.LedgerAccountID)
+	assert.Equal(t, "ledger-1003020", *p.LedgerAccountID, "the method's account")
+	assert.Equal(t, "Webshop revolut_cc, order CO-1042", p.Note)
+	assert.Nil(t, p.BankTransactionID)
+	assert.Equal(t, int64(0), inv.Settlement(today).Balance, "paid")
+	assert.Equal(t, "Paid "+inv.Number, inv.PaymentText, "it keeps the paid payment text")
+	assert.Equal(t, appinvoices.OrderPaymentRecorded, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestIssueByHand_aTillSaleIsNotedAsOne(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.PaymentMethod = "Card"
+	s.origins["order-1"] = integrationsDomain.OriginPOS
+
+	_, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, "Till Card, order CO-1042", inv.Payments[0].Note)
+}
+
+func TestIssueByHand_anUnpaidOrderStaysOpen(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.Status, s.d.orders.order.PaymentMethod, s.d.orders.order.DatePaid = oms.SalesOrderStatusOnHold, "bacs", nil
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments)
+	assert.Equal(t, "Pay "+inv.Number, inv.PaymentText)
+	assert.Equal(t, appinvoices.OrderPaymentNotPaid, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestIssueByHand_aMethodNotPaidAtCheckoutNeverSettles(t *testing.T) {
+	for _, method := range []string{"bacs", "COD", "cheque"} {
+		t.Run(method, func(t *testing.T) {
+			s := paidWebshopOrder()
+			s.d.orders.order.PaymentMethod = method
+			s.bookings[strings.ToLower(method)] = s.bookings["revolut_cc"]
+
+			svc, inv := s.issuedByHand(t)
+
+			assert.Empty(t, inv.Payments, "even marked paid and mapped")
+			assert.Equal(t, appinvoices.OrderPaymentNotPaid, orderPayment(t, svc, inv.ID).State)
+		})
+	}
+}
+
+func TestIssueByHand_aMethodWithoutAnAccountStaysOpenWithANotice(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "revolut_cc")
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments)
+	assert.Equal(t, "Pay "+inv.Number, inv.PaymentText, "nothing recorded: the text asking to pay")
+	p := orderPayment(t, svc, inv.ID)
+	assert.Equal(t, appinvoices.OrderPaymentNoAccount, p.State)
+	assert.Equal(t, "revolut_cc", p.Method)
+	assert.Equal(t, "woocommerce", p.Channel)
+
+	s.bookings["revolut_cc"] = paidWebshopOrder().bookings["revolut_cc"]
+	paid, err := svc.SettleFromOrder(shopCtx(), inv.ID)
+	require.NoError(t, err, "once the method has an account, recorded from the invoice")
+	require.Len(t, paid.Payments, 1)
+	assert.Equal(t, int64(orderGross), paid.Payments[0].AmountMinor)
+}
+
+func TestIssueByHand_anAccountNotInTheBooksYet(t *testing.T) {
+	s := paidWebshopOrder()
+	s.bookings["revolut_cc"] = &workflows.PaymentBooking{AccountID: "fa-revolut"}
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments)
+	assert.Equal(t, appinvoices.OrderPaymentNotBooked, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestIssueByHand_amountsThatDifferMoreThanRoundingAreLeft(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.TotalMinorUnits = orderGross + 4 // 3 lines: 3 cents is rounding
+
+	svc, inv := s.issuedByHand(t)
+
+	assert.Empty(t, inv.Payments)
+	p := orderPayment(t, svc, inv.ID)
+	assert.Equal(t, appinvoices.OrderPaymentDiffers, p.State)
+	assert.Equal(t, int64(orderGross+4), p.OrderTotalMinor)
+	assert.Equal(t, int64(orderGross), p.AmountMinor)
+	_, err := svc.SettleFromOrder(shopCtx(), inv.ID)
+	assert.ErrorIs(t, err, invoices.ErrOrderPaymentDiffers)
+}
+
+func TestIssueByHand_roundingRecordsTheInvoicesTotal(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.TotalMinorUnits = orderGross + 3
+
+	_, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, int64(orderGross), inv.Payments[0].AmountMinor)
+}
+
+func TestIssueByHand_aPaidDateInALockedPeriodTakesTheIssueDate(t *testing.T) {
+	s := paidWebshopOrder()
+	paid := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
+	filed := time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)
+	s.d.orders.order.DatePaid, s.lock = &paid, periods.Lock{VATTo: &filed}
+
+	_, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, *inv.IssueDate, inv.Payments[0].PaidOn, "the Q3 date would not post")
+}
+
+func TestIssueByHand_withoutAPaidDateTheOrderDate(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.orders.order.Status, s.d.orders.order.DatePaid = oms.SalesOrderStatusCompleted, nil
+
+	_, inv := s.issuedByHand(t)
+
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, time.Date(2026, 11, 19, 0, 0, 0, 0, time.UTC), inv.Payments[0].PaidOn)
+}
+
+func TestSettleFromOrder_neverTwice(t *testing.T) {
+	s := paidWebshopOrder()
+	svc, inv := s.issuedByHand(t)
+
+	again, err := svc.SettleFromOrder(shopCtx(), inv.ID)
+
+	require.NoError(t, err)
+	assert.Len(t, again.Payments, 1, "an invoice with a payment is left alone")
+}
+
+func TestSettleFromOrder_aPaymentRecordedByHandFirstIsLeftAlone(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "revolut_cc")
+	svc, inv := s.issuedByHand(t)
+	_, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 1000})
+	require.NoError(t, err)
+	s.bookings["revolut_cc"] = paidWebshopOrder().bookings["revolut_cc"]
+
+	again, err := svc.SettleFromOrder(shopCtx(), inv.ID)
+
+	require.NoError(t, err)
+	assert.Len(t, again.Payments, 1)
+	assert.Equal(t, appinvoices.OrderPaymentRecorded, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestIssueByHand_anInvoiceNotFromAnOrderIsJustIssued(t *testing.T) {
+	s := paidWebshopOrder()
+	svc := s.service(t)
+	draft, err := svc.CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), Lines: []appinvoices.LineInput{coffee()}})
+	require.NoError(t, err)
+
+	inv, err := svc.IssueByHand(shopCtx(), draft.ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Issued, inv.Status)
+	assert.Empty(t, inv.Payments)
+	assert.Equal(t, appinvoices.OrderPaymentNone, orderPayment(t, svc, inv.ID).State)
+}
+
+func TestSettleFromOrder_aRuleRecordsTheSameWay(t *testing.T) {
+	s := paidWebshopOrder()
+	svc := s.service(t)
+	draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
+	require.NoError(t, err)
+	_, err = svc.IssuePaid(shopCtx(), draft.ID)
+	require.NoError(t, err)
+
+	inv, err := svc.SettleFromOrder(shopCtx(), draft.ID)
+
+	require.NoError(t, err)
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC), inv.Payments[0].PaidOn)
+	assert.Equal(t, int64(orderGross), inv.Payments[0].AmountMinor)
+	assert.Equal(t, "Webshop revolut_cc, order CO-1042", inv.Payments[0].Note)
+}
+
+func TestSettleFromOrder_errorsARuleReportsAsItsFailedStep(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "revolut_cc")
+	svc := s.service(t)
+	draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
+	require.NoError(t, err)
+	_, err = svc.IssuePaid(shopCtx(), draft.ID)
+	require.NoError(t, err)
+
+	_, err = svc.SettleFromOrder(shopCtx(), draft.ID)
+	assert.ErrorIs(t, err, workflows.ErrRuleNoPaymentAccount)
+
+	s.bookings["revolut_cc"] = &workflows.PaymentBooking{AccountID: "fa-revolut"}
+	_, err = svc.SettleFromOrder(shopCtx(), draft.ID)
+	assert.ErrorIs(t, err, workflows.ErrRulePaymentAccountNotBooked)
+}

@@ -40,6 +40,7 @@ type stubService struct {
 	gotSubID  string
 	gotLayout *string
 	gotFlow   *string
+	orderPay  appinvoices.OrderPayment
 	gotRate   *int64
 	calls     []string
 	ext       appinvoices.ExternalInput
@@ -96,9 +97,21 @@ func (s *stubService) UpdateDraft(_ context.Context, id string, in appinvoices.D
 	s.gotID, s.gotInput = id, in
 	return s.result("update")
 }
-func (s *stubService) Issue(_ context.Context, id string) (*invoices.Invoice, error) {
+func (s *stubService) IssueByHand(_ context.Context, id string) (*invoices.Invoice, error) {
 	s.gotID = id
 	return s.result("issue")
+}
+func (s *stubService) OrderPayment(_ context.Context, id string) (*appinvoices.OrderPayment, error) {
+	s.gotID = id
+	s.calls = append(s.calls, "orderPayment")
+	if s.err != nil {
+		return nil, s.err
+	}
+	return &s.orderPay, nil
+}
+func (s *stubService) SettleFromOrder(_ context.Context, id string) (*invoices.Invoice, error) {
+	s.gotID = id
+	return s.result("settle")
 }
 func (s *stubService) DeleteDraft(_ context.Context, id string) error {
 	s.gotID = id
@@ -415,6 +428,35 @@ func TestActions_RouteToTheService(t *testing.T) {
 	assert.Equal(t, http.StatusOK, serve(s, http.MethodDelete, "/api/v1/invoices/inv-1", nil).Code)
 	assert.Equal(t, http.StatusCreated, serve(s, http.MethodPost, "/api/v1/invoices/from-order", map[string]any{"sales_order_id": "order-1"}).Code)
 	assert.Equal(t, []string{"update", "issue", "delete", "fromOrder"}, s.calls)
+}
+
+func TestInvoiceOrderPayment(t *testing.T) {
+	ledger := "la-revolut"
+	s := &stubService{inv: issued(), orderPay: appinvoices.OrderPayment{State: appinvoices.OrderPaymentNoAccount, Method: "revolut_cc",
+		Channel: "woocommerce", OrderNumber: "29675", AmountMinor: 7197, OrderTotalMinor: 7197, LedgerAccountID: &ledger, Note: "Webshop revolut_cc, order 29675"}}
+
+	w := serve(s, http.MethodGet, "/api/v1/invoices/inv-1/order-payment", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"state":"no_account","method":"revolut_cc","channel":"woocommerce","order_number":"29675",
+		"paid_on":null,"amount_minor":7197,"order_total_minor":7197,"note":"Webshop revolut_cc, order 29675"}}`, w.Body.String())
+
+	s.orderPay = appinvoices.OrderPayment{State: appinvoices.OrderPaymentReady, PaidOn: time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)}
+	w = serve(s, http.MethodGet, "/api/v1/invoices/inv-1/order-payment", nil)
+	assert.Contains(t, w.Body.String(), `"paid_on":"2026-11-21"`)
+
+	w = serve(s, http.MethodPost, "/api/v1/invoices/inv-1/order-payment", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "inv-1", s.gotID)
+	assert.Equal(t, "settle", s.calls[len(s.calls)-1])
+
+	for err, code := range map[error]int{
+		workflows.ErrRuleNoPaymentAccount: http.StatusUnprocessableEntity, workflows.ErrRulePaymentAccountNotBooked: http.StatusUnprocessableEntity,
+		invoices.ErrOrderPaymentDiffers: http.StatusUnprocessableEntity, invoices.ErrOrderNotPaid: http.StatusConflict,
+	} {
+		w := serve(&stubService{err: fmt.Errorf("settleInvoiceFromOrder: %w", err)}, http.MethodPost, "/api/v1/invoices/inv-1/order-payment", nil)
+		assert.Equal(t, code, w.Code, err.Error())
+	}
 }
 
 func TestErrors_MapToStatusAndCode(t *testing.T) {

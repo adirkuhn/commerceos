@@ -263,7 +263,10 @@ paths:
       description: >
         422 INVOICE_NO_LINES, INVOICE_BILL_TO_MISSING,
         INVOICE_LINE_VAT_MISSING or INVOICE_LINE_DESCRIPTION_MISSING when
-        the draft is incomplete; 409 INVOICE_NOT_DRAFT once issued.
+        the draft is incomplete; 409 INVOICE_NOT_DRAFT once issued. A draft
+        made from an order paid at checkout also records the order's payment
+        (see /invoices/{id}/order-payment), keeping the paid payment text;
+        when it cannot, the invoice is issued all the same.
       responses:
         '200':
           description: ok
@@ -471,6 +474,50 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InvoicePaymentResponse' }
         '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/{id}/order-payment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoiceOrderPayment
+      summary: The payment of the order an issued invoice was made from, as it is or would be recorded
+      description: >-
+        An invoice made from an order paid at checkout records the order's
+        payment when it is issued (by hand always, by an order rule that
+        settles). state says whether that can be done and why not:
+        none (not an issued invoice from an order), not_paid (the order was
+        not paid at checkout: unpaid, or bacs / cod / cheque), recorded (the
+        invoice has a payment), no_account (no account set for the payment
+        method), not_booked (its account is not in the bookkeeping yet),
+        amounts_differ (the order's total and the invoice's differ by more
+        than a cent per line), ready (it can be recorded: POST).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPaymentResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: recordInvoiceOrderPayment
+      summary: Record the order's payment on its issued invoice
+      description: >-
+        The invoice's total, on the order's paid date in the shop's timezone
+        (its order date when it has none; the issue date when that date is
+        in a closed year or filed VAT period), on the payment method's
+        account. An invoice that already has a payment is returned as it
+        is. 409 INVOICE_ORDER_NOT_PAID; 422 ORDER_RULE_NO_PAYMENT_ACCOUNT,
+        ORDER_RULE_PAYMENT_ACCOUNT_NOT_BOOKED or
+        INVOICE_ORDER_PAYMENT_DIFFERS.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
   /invoices/{id}/layout:
@@ -1304,6 +1351,25 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/InvoicePayment' }
+        error: { nullable: true }
+
+    OrderPayment:
+      type: object
+      required: [state, method, channel, order_number, paid_on, amount_minor, order_total_minor, note]
+      properties:
+        state: { type: string, enum: [none, not_paid, recorded, no_account, not_booked, amounts_differ, ready] }
+        method: { type: string, description: "The order's payment method as stored (a gateway code)." }
+        channel: { type: string, description: "Where the order came from (woocommerce, pos, ...); empty when unknown." }
+        order_number: { type: string }
+        paid_on: { type: string, format: date, nullable: true, description: The date it is recorded on; set when ready. }
+        amount_minor: { type: integer, format: int64, description: "The invoice's total incl. VAT: what is recorded." }
+        order_total_minor: { type: integer, format: int64, description: What the order was paid. }
+        note: { type: string, description: 'The payment''s note, e.g. "Webshop revolut_cc, order 29675".' }
+
+    OrderPaymentResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrderPayment' }
         error: { nullable: true }
 
     Reminder:

@@ -22,6 +22,7 @@ import (
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/application/invoicebulk"
+	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
@@ -44,7 +45,9 @@ type service interface {
 	CreateDraft(ctx context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error)
 	Preview(ctx context.Context, in appinvoices.DraftInput) (*invoices.Invoice, error)
 	UpdateDraft(ctx context.Context, id string, in appinvoices.DraftInput) (*invoices.Invoice, error)
-	Issue(ctx context.Context, id string) (*invoices.Invoice, error)
+	IssueByHand(ctx context.Context, id string) (*invoices.Invoice, error)
+	OrderPayment(ctx context.Context, invoiceID string) (*appinvoices.OrderPayment, error)
+	SettleFromOrder(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
 	DeleteDraft(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*invoices.Invoice, error)
 	List(ctx context.Context, f invoices.Filter, state invoices.PaymentState) ([]invoices.Invoice, int, error)
@@ -130,7 +133,9 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithRates(repositories.NewExchangeRateRepo(db)).
 		WithOrderLinks(repo).
 		WithDedupe(Dedupe(db)).
-		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db))
+		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)).
+		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewOrderRuleRepo(db),
+			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
 }
 
 // Register mounts the invoice routes on rg; files keeps external
@@ -238,7 +243,26 @@ func (h *Handler) DeleteInvoice(c *gin.Context, id string) {
 }
 
 func (h *Handler) IssueInvoice(c *gin.Context, id string) {
-	inv, err := h.svc.Issue(c.Request.Context(), id)
+	inv, err := h.svc.IssueByHand(c.Request.Context(), id)
+	h.respond(c, http.StatusOK, inv, err)
+}
+
+func (h *Handler) GetInvoiceOrderPayment(c *gin.Context, id string) {
+	p, err := h.svc.OrderPayment(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	data := geninvoices.OrderPayment{State: geninvoices.OrderPaymentState(p.State), Method: p.Method, Channel: p.Channel,
+		OrderNumber: p.OrderNumber, AmountMinor: p.AmountMinor, OrderTotalMinor: p.OrderTotalMinor, Note: p.Note}
+	if !p.PaidOn.IsZero() {
+		data.PaidOn = &openapi_types.Date{Time: p.PaidOn}
+	}
+	c.JSON(http.StatusOK, geninvoices.OrderPaymentResponse{Data: &data})
+}
+
+func (h *Handler) RecordInvoiceOrderPayment(c *gin.Context, id string) {
+	inv, err := h.svc.SettleFromOrder(c.Request.Context(), id)
 	h.respond(c, http.StatusOK, inv, err)
 }
 
@@ -534,7 +558,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
 		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrNumberTaken),
 		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue),
-		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused):
+		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused), errors.Is(err, invoices.ErrOrderNotPaid):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),
@@ -545,7 +569,8 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
 		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType), errors.Is(err, invoices.ErrNoReminderEmail),
-		errors.Is(err, workflows.ErrNotFound),
+		errors.Is(err, workflows.ErrNotFound), errors.Is(err, workflows.ErrRuleNoPaymentAccount), errors.Is(err, workflows.ErrRulePaymentAccountNotBooked),
+		errors.Is(err, invoices.ErrOrderPaymentDiffers),
 		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
 		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),
 		errors.Is(err, invoices.ErrSendTime), errors.Is(err, invoices.ErrSendKey), errors.Is(err, invoices.ErrBulkEmpty), errors.Is(err, invoices.ErrBulkTooMany),

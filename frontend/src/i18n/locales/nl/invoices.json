@@ -382,5 +382,15 @@
       "external": "Ingevoerd",
       "bookkeeping_import": "Boekhoudimport"
     }
+  },
+  "orderPayment": {
+    "title": "Orderbetaling",
+    "ready": "Order betaald met {{method}} op {{date}}.",
+    "record": "Orderbetaling vastleggen",
+    "noAccount": "Order betaald met {{method}}. Stel er een rekening voor in bij de instellingen van de orderregels om zulke betalingen vanzelf vast te leggen.",
+    "settings": "Instellingen orderregels",
+    "notBooked": "Order betaald met {{method}}. De rekening staat nog niet in de boekhouding, dus de betaling is niet vastgelegd.",
+    "differs": "De order is <0>{{paid}}</0> betaald, de factuur komt op <1>{{amount}}</1>. Leg de betaling met de hand vast.",
+    "failed": "De orderbetaling kon niet worden vastgelegd."
   }
 }

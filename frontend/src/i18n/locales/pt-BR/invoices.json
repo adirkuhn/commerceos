@@ -382,5 +382,15 @@
       "external": "Digitada",
       "bookkeeping_import": "Importação contábil"
     }
+  },
+  "orderPayment": {
+    "title": "Pagamento do pedido",
+    "ready": "Pedido pago com {{method}} em {{date}}.",
+    "record": "Registrar o pagamento do pedido",
+    "noAccount": "Pedido pago com {{method}}. Defina uma conta para ele nas configurações das regras de pedido para registrar esses pagamentos automaticamente.",
+    "settings": "Configurações das regras de pedido",
+    "notBooked": "Pedido pago com {{method}}. A conta ainda não está na contabilidade, então o pagamento não foi registrado.",
+    "differs": "O pedido foi pago <0>{{paid}}</0>, a fatura soma <1>{{amount}}</1>. Registre o pagamento manualmente.",
+    "failed": "Não foi possível registrar o pagamento do pedido."
   }
 }

@@ -1110,5 +1110,7 @@
   "PAYMENT_MERGE_KEEP_BANK": "The payment to remove is matched with a bank transaction or booked on an account. Keep that one and remove the other.",
   "PAYMENT_MERGE_NOT_OVERPAID": "The document is not paid more than it is owed by this amount, so the payment was not recorded twice.",
   "PAYMENT_MERGE_LOCKED": "The payment to remove is booked in a closed year, a filed VAT period or before the books start, so it cannot be removed.",
-  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Both products are listed on the same sales channel, each under its own id there. Merging would break that channel's sync: unlink the duplicate's listing (or remove the product in the channel) first."
+  "PRODUCT_MERGE_CHANNEL_CONFLICT": "Both products are listed on the same sales channel, each under its own id there. Merging would break that channel's sync: unlink the duplicate's listing (or remove the product in the channel) first.",
+  "INVOICE_ORDER_NOT_PAID": "The order of this invoice was not paid at checkout, so there is no order payment to record.",
+  "INVOICE_ORDER_PAYMENT_DIFFERS": "The order was paid a different amount than the invoice comes to. Record the payment by hand."
 }
