@@ -11,7 +11,7 @@ import { OrderPaymentNotice } from '../OrderPaymentNotice'
 import type { OrderPayment } from '../types'
 import { issued } from './fixtures'
 
-const payment = (p: Partial<OrderPayment>): OrderPayment => ({ state: 'none', method: 'revolut_cc', channel: 'woocommerce', order_number: '29675',
+const payment = (p: Partial<OrderPayment>): OrderPayment => ({ state: 'none', method: 'revolut_cc', method_name: '', channel: 'woocommerce', order_number: '29675',
   paid_on: null, amount_minor: 7197, order_total_minor: 7197, note: 'Webshop revolut_cc, order 29675', ...p })
 
 beforeEach(() => vi.clearAllMocks())
@@ -35,6 +35,13 @@ describe('OrderPaymentNotice', () => {
     expect(notice).toHaveTextContent('Order paid with revolut_cc. Set where its money goes under Payment methods to record such payments by themselves.')
     expect(screen.getByRole('link', { name: 'Payment methods' })).toHaveAttribute('href', '/settings/payment-methods')
     expect(screen.queryByRole('button', { name: "Record the order's payment" })).not.toBeInTheDocument()
+  })
+
+  it('names the method as the shop does', async () => {
+    vi.mocked(api.invoiceOrderPayment).mockResolvedValue(payment({ state: 'no_account', method_name: 'Revolut card' }))
+    renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')
+
+    expect(await screen.findByRole('region', { name: 'Order payment' })).toHaveTextContent('Order paid with Revolut card.')
   })
 
   it('says why amounts that differ are left', async () => {

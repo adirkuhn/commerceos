@@ -79,9 +79,10 @@ const (
 type OrderPayment struct {
 	State OrderPaymentState
 	// Method is the order's payment method as stored; Channel where the
-	// order came from ("" when unknown).
-	Method, Channel string
-	OrderNumber     string
+	// order came from ("" when unknown); MethodName the shop's name for
+	// the method ("" when it gave none).
+	Method, Channel, MethodName string
+	OrderNumber                 string
 	// PaidOn, AmountMinor (the invoice's total) and LedgerAccountID are
 	// what is recorded.
 	PaidOn          time.Time
@@ -141,6 +142,13 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 			return OrderPayment{}, err
 		}
 	}
+	// The shop's name for the method, for the note and the notice, in
+	// every state; a method without an account still has one.
+	booking, bookErr := s.orderPayments.Bookings.BookingFor(ctx, out.Channel, out.Method)
+	if bookErr != nil && !errors.Is(bookErr, paymentmethods.ErrNoAccount) {
+		return OrderPayment{}, bookErr
+	}
+	out.MethodName = booking.Name
 	out.Note = paymentNote(out)
 	switch {
 	case len(inv.Payments) > 0:
@@ -150,16 +158,13 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 		out.State = OrderPaymentNotPaid
 		return out, nil
 	}
-	booking, err := s.orderPayments.Bookings.BookingFor(ctx, out.Channel, out.Method)
 	switch {
-	case errors.Is(err, paymentmethods.ErrNoAccount) && notPaidAtCheckoutMethod(out.Method):
+	case bookErr != nil && notPaidAtCheckoutMethod(out.Method):
 		out.State = OrderPaymentNotPaid
 		return out, nil
-	case errors.Is(err, paymentmethods.ErrNoAccount):
+	case bookErr != nil:
 		out.State = OrderPaymentNoAccount
 		return out, nil
-	case err != nil:
-		return OrderPayment{}, err
 	case booking.NotPaidAtCheckout:
 		out.State = OrderPaymentNotPaid
 		return out, nil
@@ -220,7 +225,11 @@ func paymentNote(p OrderPayment) string {
 	if channel == "" && p.Channel != "" {
 		channel = strings.ToUpper(p.Channel[:1]) + p.Channel[1:]
 	}
-	note := strings.TrimSpace(channel + " " + p.Method)
+	method := p.Method
+	if p.MethodName != "" {
+		method = p.MethodName
+	}
+	note := strings.TrimSpace(channel + " " + method)
 	if note != "" {
 		note += ", "
 	}
@@ -230,9 +239,8 @@ func paymentNote(p OrderPayment) string {
 // SettleFromOrder records the payment of an issued invoice's paid order:
 // the invoice's total, on the order's paid date, on its payment method's
 // account. An invoice that has a payment is left alone. Why it cannot is
-// an error: workflows.ErrRuleNoPaymentAccount,
-// ErrRulePaymentAccountNotBooked, invoices.ErrOrderPaymentDiffers or
-// ErrOrderNotPaid.
+// an error: paymentmethods.ErrNoAccount, ErrAccountNotBooked,
+// invoices.ErrOrderPaymentDiffers or ErrOrderNotPaid.
 func (s *Service) SettleFromOrder(ctx context.Context, invoiceID string) (*invoices.Invoice, error) {
 	var plan OrderPayment
 	var inv *invoices.Invoice

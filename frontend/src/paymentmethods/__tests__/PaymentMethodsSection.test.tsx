@@ -8,8 +8,15 @@ import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethods 
 
 const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: auth.role } }) }))
-vi.mock('../api', () => ({ listPaymentMethods: vi.fn(), updatePaymentMethods: vi.fn() }))
+vi.mock('../api', () => ({ listPaymentMethods: vi.fn(), updatePaymentMethods: vi.fn(), getPaymentMethod: vi.fn() }))
+const modules = vi.hoisted(() => ({ financial: true }))
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: (m: string) => m !== 'financial' || modules.financial }) }))
+vi.mock('../../bank/api', () => ({ createAccount: vi.fn() }))
+vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
 import * as api from '../api'
+import { inputOf } from '../grouping'
+import { createAccount } from '../../bank/api'
+import type { BankAccount } from '../../bank/types'
 import { PaymentMethodsSection } from '../PaymentMethodsSection'
 
 const accounts: PaymentAccount[] = [
@@ -49,6 +56,7 @@ describe('PaymentMethodsSection', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     auth.role = 'customer_owner'
+    modules.financial = true
   })
 
   it('shows what still needs mapping on top, then each account with its ledger code', async () => {
@@ -154,5 +162,59 @@ describe('PaymentMethodsSection', () => {
     show()
     await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Where the money of Gift card goes' }), 'fa-stripe')
     expect(await screen.findByRole('alert')).toHaveTextContent('That account no longer exists. Reload and pick another.')
+  })
+
+  it('marks a method the shop never saved as new', async () => {
+    answerSaves()
+    show()
+
+    const needs = await screen.findByRole('region', { name: 'Needs mapping' })
+    expect(within(needs).getAllByText('New')).toHaveLength(3)
+    expect(within(group('Revolut merchant')).queryByText('New')).not.toBeInTheDocument()
+  })
+
+  it('shows a method\'s last orders, each linked', async () => {
+    answerSaves()
+    vi.mocked(api.getPaymentMethod).mockResolvedValue({ ...inputOf(card), saved: true, recent_orders: [
+      { id: 'o-2', number: 'POS-12', occurred_at: '2026-12-07T10:00:00Z', total_minor: 2450, currency: 'EUR' },
+      { id: 'o-1', number: 'POS-11', occurred_at: '2026-12-06T10:00:00Z', total_minor: 990, currency: 'EUR' },
+    ] })
+    show()
+
+    await userEvent.click(await within(await screen.findByRole('region', { name: 'Revolut merchant' })).findByRole('button', { name: '12 orders' }))
+    const card_ = await screen.findByRole('dialog', { name: 'Last orders' })
+    expect(await within(card_).findByRole('link', { name: 'POS-12' })).toHaveAttribute('href', '/sales-orders/o-2')
+    expect(within(card_).getAllByRole('link')).toHaveLength(2)
+    expect(api.getPaymentMethod).toHaveBeenCalledWith('t', 'pos', 'Card')
+  })
+
+  it('adds an account from a method\'s row and sends its money there', async () => {
+    answerSaves()
+    vi.mocked(createAccount).mockResolvedValue({ id: 'fa-new' } as BankAccount)
+    show()
+
+    const needs = await screen.findByRole('region', { name: 'Needs mapping' })
+    await userEvent.selectOptions(within(needs).getByLabelText('Where the money of Credit card goes'), '+ Add account')
+    const form = screen.getByRole('form', { name: 'Add an account' })
+    expect(within(form).getByLabelText('Account name')).toHaveValue('Credit card')
+    await userEvent.clear(within(form).getByLabelText('Account name'))
+    await userEvent.type(within(form).getByLabelText('Account name'), 'Example Pay')
+    await userEvent.click(within(form).getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(createAccount).toHaveBeenCalledWith('t', expect.objectContaining({
+      name: 'Example Pay', kind: 'payment_provider', provider: 'other', currency: 'EUR', active: true,
+    })))
+    await waitFor(() => expect(api.updatePaymentMethods).toHaveBeenCalledWith('t', [expect.objectContaining({
+      channel: 'woocommerce', code: 'stripe_cc', account_id: 'fa-new', not_paid_at_checkout: false,
+    })]))
+  })
+
+  it('offers no new account without the financial module', async () => {
+    modules.financial = false
+    answerSaves()
+    show()
+
+    const needs = await screen.findByRole('region', { name: 'Needs mapping' })
+    expect(within(needs).queryAllByRole('option', { name: '+ Add account' })).toHaveLength(0)
   })
 })

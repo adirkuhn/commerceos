@@ -433,13 +433,13 @@ func TestActions_RouteToTheService(t *testing.T) {
 
 func TestInvoiceOrderPayment(t *testing.T) {
 	ledger := "la-revolut"
-	s := &stubService{inv: issued(), orderPay: appinvoices.OrderPayment{State: appinvoices.OrderPaymentNoAccount, Method: "revolut_cc",
+	s := &stubService{inv: issued(), orderPay: appinvoices.OrderPayment{State: appinvoices.OrderPaymentNoAccount, Method: "revolut_cc", MethodName: "Revolut card",
 		Channel: "woocommerce", OrderNumber: "29675", AmountMinor: 7197, OrderTotalMinor: 7197, LedgerAccountID: &ledger, Note: "Webshop revolut_cc, order 29675"}}
 
 	w := serve(s, http.MethodGet, "/api/v1/invoices/inv-1/order-payment", nil)
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"data":{"state":"no_account","method":"revolut_cc","channel":"woocommerce","order_number":"29675",
+	assert.JSONEq(t, `{"data":{"state":"no_account","method":"revolut_cc","method_name":"Revolut card","channel":"woocommerce","order_number":"29675",
 		"paid_on":null,"amount_minor":7197,"order_total_minor":7197,"note":"Webshop revolut_cc, order 29675"}}`, w.Body.String())
 
 	s.orderPay = appinvoices.OrderPayment{State: appinvoices.OrderPaymentReady, PaidOn: time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC)}

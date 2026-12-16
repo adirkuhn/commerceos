@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,6 +70,16 @@ func (o orders) FindByID(_ context.Context, id string) (*oms.SalesOrder, error) 
 		return x, nil
 	}
 	return nil, oms.ErrSalesOrderNotFound
+}
+
+// methods are the shop's payment methods, by channel:code.
+type methods map[string]paymentmethods.Method
+
+func (m methods) MethodFor(_ context.Context, channel, code string) (*paymentmethods.Method, error) {
+	if x, ok := m[channel+":"+strings.ToLower(code)]; ok {
+		return &x, nil
+	}
+	return nil, nil
 }
 
 type origins map[string]integrationsDomain.Origin
@@ -196,6 +207,7 @@ type world struct {
 	orders orders
 	from   origins
 	set    *fakeSettings
+	pay    methods
 }
 
 func newWorld() *world {
@@ -209,6 +221,7 @@ func newWorld() *world {
 		orders: orders{"o-1": {ID: "o-1", Number: "CO-1", Status: oms.SalesOrderStatusShipped, PaymentMethod: "ideal", CreatedAt: now}},
 		from:   origins{"o-1": integrationsDomain.OriginWooCommerce},
 		set:    &fakeSettings{},
+		pay:    methods{},
 	}
 }
 
@@ -226,7 +239,7 @@ func posWorld() *world {
 }
 
 func (w *world) applier(t *testing.T) *orderrules.Applier {
-	return orderrules.NewApplier(orderrules.Deps{DB: mockDB(t), Rules: w.rules, Orders: w.orders, Origins: w.from,
+	return orderrules.NewApplier(orderrules.Deps{DB: mockDB(t), Rules: w.rules, Orders: w.orders, Origins: w.from, Methods: w.pay,
 		Settings: w.set, Activities: w.acts, Invoices: w.inv, Mailer: w.mail, Notifier: w.notes, Outbox: w.outbox, Now: func() time.Time { return now }})
 }
 
@@ -283,6 +296,35 @@ func TestApply_LeavesOrdersNoRuleMatches(t *testing.T) {
 				"its invoice is looked for whatever the rules, so one recorded from elsewhere is linked")
 		})
 	}
+}
+
+// A rule that picks orders by the shop's payment methods (#92) matches a
+// code it does not list once the shop set that code's account.
+func TestApply_PicksByTheShopsPaymentMethods(t *testing.T) {
+	stripe := "fa-stripe"
+	w := newWorld()
+	w.rules[0].PaidAtCheckout = true
+	w.orders["o-1"].PaymentMethod = "stripe_twint"
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Empty(t, w.inv.byOrder, "a code the shop did not set: no rule picks it")
+
+	w.pay["woocommerce:stripe_twint"] = paymentmethods.Method{Channel: "woocommerce", Code: "stripe_twint", Kind: paymentmethods.KindCardOnline, AccountID: &stripe}
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Contains(t, w.inv.byOrder, "o-1", "set: paid at checkout")
+
+	w = newWorld()
+	w.rules[0].PaymentKinds = []string{"card_online"}
+	w.orders["o-1"].PaymentMethod = "STRIPE_TWINT"
+	w.pay["woocommerce:stripe_twint"] = paymentmethods.Method{Channel: "woocommerce", Code: "stripe_twint", Kind: paymentmethods.KindCardOnline}
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Contains(t, w.inv.byOrder, "o-1", "by kind")
+
+	w = newWorld()
+	w.rules[0].PaymentKinds = []string{"card_online"}
+	w.pay["pos:ideal"] = paymentmethods.Method{Channel: "pos", Code: "ideal", Kind: paymentmethods.KindCardOnline}
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Empty(t, w.inv.byOrder, "the method of another channel")
 }
 
 func TestApply_DraftOnly(t *testing.T) {

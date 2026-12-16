@@ -2,6 +2,9 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi } from 'vitest'
+vi.mock('../../paymentmethods/api', () => ({ getPaymentMethod: vi.fn() }))
+import { getPaymentMethod } from '../../paymentmethods/api'
+import { AuthContext } from '../../auth/authContextObject'
 import { OrderPaymentCard } from '../OrderPaymentCard'
 import { PaymentStatusBadge } from '../PaymentStatusBadge'
 import type { SalesOrder } from '../types'
@@ -63,5 +66,18 @@ describe('OrderPaymentCard', () => {
     render(<OrderPaymentCard order={order({ source: 'bol', payment_method: 'bol', payment_method_title: 'bol.com' })} />)
 
     expect(screen.getByText('bol.com')).toBeInTheDocument()
+  })
+
+  it('names the method as the shop does', async () => {
+    vi.mocked(getPaymentMethod).mockResolvedValue({ channel: 'woocommerce', code: 'stripe', name: 'Card online', kind: 'card_online', account_id: null,
+      not_paid_at_checkout: false, saved: true, recent_orders: [] })
+    render(
+      <AuthContext.Provider value={{ token: 'tok' } as never}>
+        <OrderPaymentCard order={order({ payment_method: 'stripe', payment_method_title: 'Credit card (Stripe)' })} />
+      </AuthContext.Provider>,
+    )
+
+    expect(await screen.findByText('Card online')).toBeInTheDocument()
+    expect(getPaymentMethod).toHaveBeenCalledWith('tok', 'woocommerce', 'stripe')
   })
 })

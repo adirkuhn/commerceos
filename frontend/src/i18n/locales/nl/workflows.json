@@ -127,7 +127,7 @@
     "channels": "Kanalen",
     "noneIsAny": "Niets aangevinkt is elk kanaal.",
     "paymentMethods": "Betaalmethoden",
-    "noPaymentMethods": "Nog geen order heeft een betaalmethode: de regel neemt elke.",
+    "noPaymentMethods": "Nog geen bestelling heeft een code.",
     "when": "Als de order is",
     "then": "Dan",
     "actionDraft": "Een conceptfactuur maken",
@@ -141,7 +141,14 @@
     "delete": "Regel verwijderen",
     "deleteConfirm": "Regel “{{name}}” verwijderen? Facturen die hij maakte blijven.",
     "loadFailed": "De regels konden niet worden geladen.",
-    "saveFailed": "De regel kon niet worden opgeslagen."
+    "saveFailed": "De regel kon niet worden opgeslagen.",
+    "paidAtCheckout_one": "Betaald bij afrekenen ({{count}} methode)",
+    "paidAtCheckout_other": "Betaald bij afrekenen ({{count}} methoden)",
+    "paymentKinds": "Soort:",
+    "paymentAccounts": "Betaald op:",
+    "paymentCodes": "Codes:",
+    "paymentHelp": "Niets aangevinkt is elke betaalmethode; aangevinkt past een bestelling bij één ervan.",
+    "manageMethods": "Betaalmethoden"
   },
   "ruleSettings": {
     "title": "Instellingen voor alle regels",

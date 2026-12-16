@@ -51,4 +51,21 @@ test.describe('payment methods', () => {
     expect((await put({ methods: [one] }, mintToken('customer_staff'))).status()).toBe(403)
     expect((await request.fetch(`${API_BASE_URL}/payment-methods`, { headers: { Authorization: `Bearer ${mintToken('customer_staff')}` } })).status()).toBe(200)
   })
+
+  test('shows a used method\'s last orders, each linked to the order', async ({ page, request, token }) => {
+    const all = await api<Methods>(request, token, '/payment-methods', { method: 'GET' })
+    const m = all.methods.find(x => x.order_count > 0)
+    test.skip(!m, 'the local shop has no orders with a payment method')
+    const one = await api<Method & { recent_orders: { id: string; number: string }[] }>(request, token,
+      `/payment-method?${new URLSearchParams({ channel: m!.channel, code: m!.code.toUpperCase() })}`, { method: 'GET' })
+    expect(one.recent_orders.length).toBe(Math.min(3, m!.order_count))
+
+    await page.goto('/settings/payment-methods')
+    const row = page.getByRole('listitem').filter({ has: page.getByText(m!.code, { exact: true }) }).first()
+    await row.getByRole('button', { name: /orders?$/ }).click()
+    const card = page.getByRole('dialog', { name: 'Last orders' })
+    await expect(card.getByRole('link')).toHaveCount(one.recent_orders.length)
+    await card.getByRole('link').first().click()
+    await expect(page).toHaveURL(new RegExp(`/sales-orders/${one.recent_orders[0].id}$`))
+  })
 })

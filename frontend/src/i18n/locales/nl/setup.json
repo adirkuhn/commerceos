@@ -60,6 +60,11 @@
     "workflow": {
       "title": "Factuurworkflow",
       "todo": "Controleer de factuurnummering en betaaltermijnen."
+    },
+    "payment_methods": {
+      "title": "Betaalmethoden",
+      "todo": "Kies waar het geld van elke betaalmethode heen gaat.",
+      "attention": "Betaalmethoden van de afgelopen 30 dagen hebben nog geen plek voor hun geld."
     }
   },
   "missing": {
@@ -76,6 +81,9 @@
     "bank": {
       "account": "Nog geen bankrekening",
       "transactions": "Nog geen afschriften of koppeling"
+    },
+    "payment_methods": {
+      "unmapped": "Methoden zonder rekening"
     }
   }
 }

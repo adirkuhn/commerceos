@@ -663,6 +663,7 @@
   "PAYMENT_METHOD_ACCOUNT_AND_NOT_PAID": "Uma forma de pagamento que não é paga no checkout não tem conta.",
   "PAYMENT_METHOD_ACCOUNT_NOT_FOUND": "Essa conta não existe mais. Recarregue e escolha outra.",
   "PAYMENT_METHOD_TWICE": "Cada forma de pagamento pode ser definida uma vez por canal.",
+  "PAYMENT_METHOD_NOT_FOUND": "Nenhum pedido tem essa forma de pagamento, e ela não está definida.",
   "PAYMENT_METHOD_NO_ACCOUNT": "Nenhuma conta definida para esta forma de pagamento. Defina uma em Configurações > Formas de pagamento e depois registre o pagamento.",
   "PAYMENT_METHOD_ACCOUNT_NOT_BOOKED": "A conta desta forma de pagamento ainda não está na contabilidade. Configure o plano de contas e depois registre o pagamento.",
   "INCOMING_NOT_FOUND": "Este documento não existe mais.",

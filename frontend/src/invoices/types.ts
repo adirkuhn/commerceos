@@ -213,6 +213,8 @@ export type OrderPaymentState = 'none' | 'not_paid' | 'recorded' | 'no_account' 
 export interface OrderPayment {
   state: OrderPaymentState
   method: string
+  // The shop's name for the method; empty when it gave none.
+  method_name: string
   channel: string
   order_number: string
   // The date it is recorded on, once it can be (ready).

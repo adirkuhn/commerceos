@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -35,6 +36,10 @@ type (
 	// originReader is where an order came from (application/integrations).
 	originReader interface {
 		Of(ctx context.Context, salesOrderID string) (*integrationsDomain.SalesOrderOrigin, error)
+	}
+	// methodReader is the shop's payment methods (domain/paymentmethods).
+	methodReader interface {
+		MethodFor(ctx context.Context, channel, code string) (*paymentmethods.Method, error)
 	}
 	// invoicer makes, issues and settles the invoice
 	// (application/invoices).
@@ -65,9 +70,12 @@ type Deps struct {
 	DB    *gorm.DB
 	Rules workflows.RuleRepository
 	// Settings are the shop's settings for every rule; nil is none set.
-	Settings   workflows.RuleSettingsRepository
-	Orders     orderReader
-	Origins    originReader
+	Settings workflows.RuleSettingsRepository
+	Orders   orderReader
+	Origins  originReader
+	// Methods tells a rule the kind and account of the order's payment
+	// method; nil: rules pick by code only.
+	Methods    methodReader
 	Activities oms.SalesOrderActivityRepository
 	Invoices   invoicer
 	Mailer     mailer
@@ -193,6 +201,18 @@ func (a *Applier) match(ctx context.Context, salesOrderID string) (workflows.Ord
 			facts.Source = oms.SalesOrderSource(origin.Origin)
 		} else if !errors.Is(err, integrationsDomain.ErrSalesOrderOriginNotFound) {
 			return err
+		}
+		if a.d.Methods != nil && facts.Source != "" && strings.TrimSpace(order.PaymentMethod) != "" {
+			m, err := a.d.Methods.MethodFor(ctx, string(facts.Source), order.PaymentMethod)
+			if err != nil {
+				return err
+			}
+			if m != nil {
+				facts.PaymentKind = string(m.Kind)
+				if m.AccountID != nil {
+					facts.PaymentAccountID = *m.AccountID
+				}
+			}
 		}
 		rule, found = workflows.FirstMatch(rules, facts)
 		if !found || a.d.Settings == nil {

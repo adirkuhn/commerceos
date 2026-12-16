@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Copy } from 'lucide-react'
 import { useDateFormat } from '../format/DateFormatProvider'
@@ -6,6 +6,8 @@ import { PaymentStatusBadge } from './PaymentStatusBadge'
 import { salesOrderSourceLabel } from './salesOrderDisplay'
 import type { SalesOrder } from './types'
 import { apiErrorText } from '../api/apiErrorText'
+import { useSessionToken } from '../auth/useSessionToken'
+import { getPaymentMethod } from '../paymentmethods/api'
 
 // The order detail's "Payment" card: did the payment succeed, how, its
 // transaction id (to look it up at the payment provider) and when.
@@ -14,7 +16,21 @@ export function OrderPaymentCard({ order }: { order: SalesOrder }) {
   const { formatDateTime } = useDateFormat()
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState('')
-  const method = order.payment_method_title || order.payment_method
+  const token = useSessionToken()
+  // The shop's own name for the method (Settings, Payment methods), else
+  // what the channel called it.
+  const [shopName, setShopName] = useState('')
+  useEffect(() => {
+    setShopName('')
+    if (!token || !order.payment_method) return
+    let live = true
+    getPaymentMethod(token, order.source, order.payment_method).then(
+      m => { if (live) setShopName(m.name) },
+      () => { /* not set: the channel's name stays */ },
+    )
+    return () => { live = false }
+  }, [token, order.source, order.payment_method])
+  const method = shopName || order.payment_method_title || order.payment_method
   const reference = order.payment_reference
 
   const copyReference = async () => {

@@ -10,6 +10,7 @@ vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []
 vi.mock('../api', () => ({
   listWorkflows: vi.fn(), createWorkflow: vi.fn(), updateWorkflow: vi.fn(), deleteWorkflow: vi.fn(), setDefaultWorkflow: vi.fn(), sampleWorkflowText: vi.fn(), nextWorkflowNumber: vi.fn(),
 }))
+vi.mock('../../paymentmethods/api', () => ({ listPaymentMethods: vi.fn(async () => ({ methods: [], accounts: [] })) }))
 vi.mock('../orderRulesApi', () => ({
   listOrderRules: vi.fn(() => Promise.resolve([])), createOrderRule: vi.fn(), updateOrderRule: vi.fn(), deleteOrderRule: vi.fn(),
   getOrderRuleOptions: vi.fn(() => Promise.resolve({ sources: [], statuses: [], payment_methods: [] })),

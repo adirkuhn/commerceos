@@ -60,6 +60,11 @@
     "workflow": {
       "title": "Fluxo de faturas",
       "todo": "Confira a numeração das faturas e os prazos de pagamento."
+    },
+    "payment_methods": {
+      "title": "Formas de pagamento",
+      "todo": "Escolha para onde vai o dinheiro de cada forma de pagamento.",
+      "attention": "Formas de pagamento usadas nos últimos 30 dias não têm lugar para o dinheiro."
     }
   },
   "missing": {
@@ -76,6 +81,9 @@
     "bank": {
       "account": "Nenhuma conta bancária ainda",
       "transactions": "Nenhum extrato ou conexão ainda"
+    },
+    "payment_methods": {
+      "unmapped": "Formas sem conta"
     }
   }
 }

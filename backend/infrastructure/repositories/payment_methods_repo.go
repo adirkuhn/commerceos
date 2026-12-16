@@ -94,6 +94,37 @@ func (r *PaymentMethodRepo) Seen(ctx context.Context) ([]paymentmethods.Seen, er
 	return out, nil
 }
 
+// Recent are the last n orders of channel paid by code, newest first. The
+// order by the method (one value here) keeps the planner on
+// sales_orders_payment_method_idx: read from the newest, only that
+// method's orders, even when none is of channel.
+func (r *PaymentMethodRepo) Recent(ctx context.Context, channel, code string, n int) ([]paymentmethods.RecentOrder, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ID         string    `gorm:"column:id"`
+		Number     string    `gorm:"column:number"`
+		OccurredAt time.Time `gorm:"column:occurred_at"`
+		Total      int64     `gorm:"column:total_minor_units"`
+		Currency   string    `gorm:"column:currency_code"`
+	}
+	err = tx.Raw(`SELECT so.id, so.number, so.occurred_at, so.total_minor_units, so.currency_code
+		FROM sales_orders so
+		JOIN sales_order_origins o ON o.tenant_id = so.tenant_id AND o.sales_order_id = so.id
+		WHERE so.tenant_id = ? AND lower(so.payment_method) = lower(btrim(?)) AND o.origin = ?
+		ORDER BY lower(so.payment_method), so.occurred_at DESC, so.id DESC LIMIT ?`, tenant.IDFromContext(ctx), code, strings.TrimSpace(channel), n).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("paymentMethodRepo.Recent: %w", err)
+	}
+	out := make([]paymentmethods.RecentOrder, len(rows))
+	for i, o := range rows {
+		out[i] = paymentmethods.RecentOrder{ID: o.ID, Number: o.Number, OccurredAt: o.OccurredAt.UTC(), TotalMinor: o.Total, Currency: o.Currency}
+	}
+	return out, nil
+}
+
 // Accounts are the shop's financial accounts with the code of the ledger
 // account each is booked on.
 func (r *PaymentMethodRepo) Accounts(ctx context.Context) ([]paymentmethods.Account, error) {
@@ -158,6 +189,28 @@ func (r *PaymentMethodRepo) Save(ctx context.Context, methods []paymentmethods.M
 	return nil
 }
 
+// MethodFor is the method of code in channel as the shop set it; nil when
+// not set. One indexed lookup.
+func (r *PaymentMethodRepo) MethodFor(ctx context.Context, channel, code string) (*paymentmethods.Method, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []paymentMethodRow
+	err = tx.Raw(`SELECT channel, code, name, kind, account_id, not_paid_at_checkout FROM payment_methods
+		WHERE tenant_id = ? AND channel = ? AND lower(code) = lower(btrim(?))`,
+		tenant.IDFromContext(ctx), strings.TrimSpace(channel), code).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("paymentMethodRepo.MethodFor: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	m := rows[0]
+	return &paymentmethods.Method{Channel: m.Channel, Code: m.Code, Name: m.Name, Kind: paymentmethods.Kind(m.Kind),
+		AccountID: m.AccountID, NotPaidAtCheckout: m.NotPaidAtCheckout}, nil
+}
+
 // BookingFor is where orders of channel paid by code are booked: one
 // indexed lookup.
 func (r *PaymentMethodRepo) BookingFor(ctx context.Context, channel, code string) (paymentmethods.Booking, error) {
@@ -166,11 +219,12 @@ func (r *PaymentMethodRepo) BookingFor(ctx context.Context, channel, code string
 		return paymentmethods.Booking{}, err
 	}
 	var rows []struct {
+		Name              string  `gorm:"column:name"`
 		AccountID         *string `gorm:"column:account_id"`
 		LedgerAccountID   *string `gorm:"column:ledger_account_id"`
 		NotPaidAtCheckout bool    `gorm:"column:not_paid_at_checkout"`
 	}
-	err = tx.Raw(`SELECT p.account_id, a.ledger_account_id, p.not_paid_at_checkout
+	err = tx.Raw(`SELECT p.name, p.account_id, a.ledger_account_id, p.not_paid_at_checkout
 		FROM payment_methods p
 		LEFT JOIN financial_accounts a ON a.tenant_id = p.tenant_id AND a.id = p.account_id
 		WHERE p.tenant_id = ? AND p.channel = ? AND lower(p.code) = lower(btrim(?))`,
@@ -182,9 +236,9 @@ func (r *PaymentMethodRepo) BookingFor(ctx context.Context, channel, code string
 	case len(rows) == 0:
 		return paymentmethods.Booking{}, paymentmethods.ErrNoAccount
 	case rows[0].NotPaidAtCheckout:
-		return paymentmethods.Booking{NotPaidAtCheckout: true}, nil
+		return paymentmethods.Booking{Name: rows[0].Name, NotPaidAtCheckout: true}, nil
 	case rows[0].AccountID == nil:
-		return paymentmethods.Booking{}, paymentmethods.ErrNoAccount
+		return paymentmethods.Booking{Name: rows[0].Name}, paymentmethods.ErrNoAccount
 	}
-	return paymentmethods.Booking{AccountID: *rows[0].AccountID, LedgerAccountID: rows[0].LedgerAccountID}, nil
+	return paymentmethods.Booking{Name: rows[0].Name, AccountID: *rows[0].AccountID, LedgerAccountID: rows[0].LedgerAccountID}, nil
 }

@@ -53,5 +53,19 @@
     "moveTo": "Mover para…",
     "setKind": "Definir tipo…",
     "clear": "Limpar"
+  },
+  "new": "Novo",
+  "recent": {
+    "title": "Últimos pedidos",
+    "failed": "Não foi possível carregar os pedidos.",
+    "noNumber": "(sem número)"
+  },
+  "addAccount": {
+    "option": "+ Adicionar conta",
+    "title": "Adicionar uma conta",
+    "name": "Nome da conta",
+    "provider": "Provedor",
+    "create": "Adicionar",
+    "cancel": "Cancelar"
   }
 }

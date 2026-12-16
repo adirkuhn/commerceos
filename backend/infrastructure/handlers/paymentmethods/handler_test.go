@@ -26,9 +26,16 @@ import (
 func init() { gin.SetMode(gin.TestMode) }
 
 type stub struct {
-	gotIn []apppm.Input
-	out   apppm.Overview
-	err   error
+	gotIn     []apppm.Input
+	gotMethod string
+	out       apppm.Overview
+	detail    apppm.Detail
+	err       error
+}
+
+func (s *stub) Method(_ context.Context, channel, code string) (apppm.Detail, error) {
+	s.gotMethod = channel + ":" + code
+	return s.detail, s.err
 }
 
 func (s *stub) Overview(context.Context) (apppm.Overview, error) { return s.out, s.err }
@@ -38,6 +45,10 @@ func (s *stub) Save(_ context.Context, in []apppm.Input) (apppm.Overview, error)
 }
 
 func serve(t *testing.T, s *stub, method, body string) *httptest.ResponseRecorder {
+	return serveAt(t, s, method, "/payment-methods", body)
+}
+
+func serveAt(t *testing.T, s *stub, method, path, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	spec, err := genpm.GetSpec()
 	require.NoError(t, err)
@@ -45,7 +56,7 @@ func serve(t *testing.T, s *stub, method, body string) *httptest.ResponseRecorde
 	g := r.Group("/api/v1")
 	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{SilenceServersWarning: true}))
 	genpm.RegisterHandlers(g, handler.NewHandler(s))
-	req := httptest.NewRequest(method, "/api/v1/payment-methods", bytes.NewBufferString(body))
+	req := httptest.NewRequest(method, "/api/v1"+path, bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
@@ -54,7 +65,7 @@ func serve(t *testing.T, s *stub, method, body string) *httptest.ResponseRecorde
 		spec.Servers = nil
 		router, err := gorillamux.NewRouter(spec)
 		require.NoError(t, err)
-		check := httptest.NewRequest(method, "/payment-methods", bytes.NewBufferString(body))
+		check := httptest.NewRequest(method, path, bytes.NewBufferString(body))
 		check.Header.Set("Content-Type", "application/json")
 		route, params, err := router.FindRoute(check)
 		require.NoError(t, err)
@@ -123,4 +134,22 @@ func TestPaymentMethodErrors(t *testing.T) {
 	w := serve(t, &stub{err: errors.New("database gone")}, http.MethodGet, "")
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
 	assert.NotContains(t, w.Body.String(), "database gone")
+}
+
+func TestGetPaymentMethod(t *testing.T) {
+	seen := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	s := &stub{detail: apppm.Detail{
+		Method: paymentmethods.Method{Channel: "pos", Code: "Card", Name: "Card terminal"}, Saved: true,
+		Recent: []paymentmethods.RecentOrder{{ID: "o-1", Number: "POS-7", OccurredAt: seen, TotalMinor: 1250, Currency: "EUR"}},
+	}}
+	w := serveAt(t, s, http.MethodGet, "/payment-method?channel=pos&code=Card%20x", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "pos:Card x", s.gotMethod)
+	assert.JSONEq(t, `{"data":{"channel":"pos","code":"Card","name":"Card terminal","kind":"","account_id":null,"not_paid_at_checkout":false,"saved":true,
+		"recent_orders":[{"id":"o-1","number":"POS-7","occurred_at":"2026-12-07T10:00:00Z","total_minor":1250,"currency":"EUR"}]}}`, w.Body.String())
+
+	w = serveAt(t, &stub{err: paymentmethods.ErrNotFound}, http.MethodGet, "/payment-method?channel=pos&code=x", "")
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	w = serveAt(t, s, http.MethodGet, "/payment-method?channel=pos", "")
+	assert.Equal(t, http.StatusBadRequest, w.Code, "a code")
 }

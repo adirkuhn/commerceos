@@ -60,6 +60,11 @@
     "workflow": {
       "title": "Invoice workflow",
       "todo": "Check the invoice numbering and payment terms."
+    },
+    "payment_methods": {
+      "title": "Payment methods",
+      "todo": "Pick where the money of each payment method goes.",
+      "attention": "Payment methods used in the last 30 days have no place for their money."
     }
   },
   "missing": {
@@ -76,6 +81,9 @@
     "bank": {
       "account": "No bank account yet",
       "transactions": "No statements or connection yet"
+    },
+    "payment_methods": {
+      "unmapped": "Methods without an account"
     }
   }
 }

@@ -36,8 +36,9 @@ function checklist(over: Partial<SetupChecklist> = {}): SetupChecklist {
       { step: 'email', status: 'attention', missing: [] },
       { step: 'layout', status: 'done', missing: ['logo'] },
       { step: 'bank', status: 'todo', missing: ['transactions'] },
+      { step: 'payment_methods', status: 'attention', missing: ['unmapped'] },
     ],
-    done: 1, total: 6, complete: false, dismissed_at: null,
+    done: 1, total: 7, complete: false, dismissed_at: null,
     ...over,
   }
 }
@@ -65,7 +66,7 @@ describe('set-up checklist on Today', () => {
   it('shows each step with what it lacks, a progress count and where to set it up', async () => {
     renderToday()
     expect(await screen.findByRole('heading', { name: 'Set up your shop' })).toBeInTheDocument()
-    expect(screen.getAllByText('1 of 6 done').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1 of 7 done').length).toBeGreaterThan(0)
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1')
 
     expect(within(row('company')).getByText('Address incomplete · KVK number missing')).toBeInTheDocument()
@@ -76,6 +77,8 @@ describe('set-up checklist on Today', () => {
     expect(within(row('layout')).getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/settings/layouts')
     expect(within(row('bank')).getByText('No statements or connection yet')).toBeInTheDocument()
     expect(row('layout')).toHaveAttribute('data-status', 'done')
+    expect(within(row('payment_methods')).getByText('Payment methods used in the last 30 days have no place for their money.')).toBeInTheDocument()
+    expect(within(row('payment_methods')).getByRole('link', { name: 'Set up' })).toHaveAttribute('href', '/settings/payment-methods')
   })
 
   it('takes the browser timezone in one click', async () => {

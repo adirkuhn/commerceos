@@ -75,6 +75,18 @@ func TestPaymentMethodRepo_Integration(t *testing.T) {
 			{Channel: "woocommerce", Code: "card", Title: "Credit card", Orders: 1, LastSeen: monday},
 		}, seen, "per channel, whatever the code's case; the last order's code and title")
 
+		recent, err := repo.Recent(ctx, "pos", "card", 1)
+		require.NoError(t, err)
+		require.Len(t, recent, 1, "as many as asked")
+		assert.Equal(t, monday.Add(time.Hour), recent[0].OccurredAt, "newest first")
+		assert.Equal(t, "EUR", recent[0].Currency)
+		recent, err = repo.Recent(ctx, "woocommerce", "card", 3)
+		require.NoError(t, err)
+		assert.Len(t, recent, 1)
+		recent, err = repo.Recent(ctx, "pos", "bacs", 3)
+		require.NoError(t, err)
+		assert.Empty(t, recent, "the webshop's, not the till's")
+
 		accounts, err := repo.Accounts(ctx)
 		require.NoError(t, err)
 		require.Len(t, accounts, 2)
@@ -96,9 +108,18 @@ func TestPaymentMethodRepo_Integration(t *testing.T) {
 			{Channel: "woocommerce", Code: "bacs", Kind: paymentmethods.KindBankTransfer, NotPaidAtCheckout: true},
 		}, got)
 
+		m, err := repo.MethodFor(ctx, "pos", " card ")
+		require.NoError(t, err)
+		require.NotNil(t, m)
+		assert.Equal(t, "Terminal", m.Name)
+		m, err = repo.MethodFor(ctx, "woocommerce", "card")
+		require.NoError(t, err)
+		assert.Nil(t, m, "not set in the webshop")
+
 		b, err := repo.BookingFor(ctx, "pos", " card ")
 		require.NoError(t, err)
 		assert.Equal(t, revolut, b.AccountID)
+		assert.Equal(t, "Terminal", b.Name)
 		require.NotNil(t, b.LedgerAccountID, "booked on the account's ledger account")
 
 		_, err = repo.BookingFor(ctx, "woocommerce", "card")
@@ -121,6 +142,9 @@ func TestPaymentMethodRepo_Integration(t *testing.T) {
 		seen, err := repo.Seen(ctx)
 		require.NoError(t, err)
 		assert.Empty(t, seen)
+		recent, err := repo.Recent(ctx, "pos", "card", 3)
+		require.NoError(t, err)
+		assert.Empty(t, recent)
 		_, err = repo.BookingFor(ctx, "pos", "card")
 		assert.ErrorIs(t, err, paymentmethods.ErrNoAccount)
 		return nil

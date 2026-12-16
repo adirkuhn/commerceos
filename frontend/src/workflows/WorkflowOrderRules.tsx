@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
@@ -9,6 +10,9 @@ import {
   createOrderRule, deleteOrderRule, getOrderRuleOptions, listOrderRules, updateOrderRule,
   type OrderRule, type OrderRuleInput, type OrderRuleOptions, type OrderRuleStatus,
 } from './orderRulesApi'
+import { listPaymentMethods } from '../paymentmethods/api'
+import { PAYMENT_METHODS_PATH } from '../paymentmethods/paths'
+import type { PaymentMethodKind, PaymentMethods } from '../paymentmethods/types'
 
 const label = 'block text-2xs font-medium text-ink-4 mb-1'
 const field = 'px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
@@ -16,7 +20,10 @@ const chip = 'flex items-center gap-1.5 rounded-full border border-line px-2.5 p
 
 const STATUS_KEY: Record<OrderRuleStatus, 'processing' | 'onHold' | 'awaitingPayment' | 'shipped' | 'completed'> = { processing: 'processing', 'on-hold': 'onHold', awaiting_payment: 'awaitingPayment', shipped: 'shipped', completed: 'completed' }
 
-const blank = (): OrderRuleInput => ({ name: '', enabled: false, sources: [], payment_methods: [], trigger_status: 'completed', action: 'draft', send_email: false, settle: false })
+const KINDS: Exclude<PaymentMethodKind, ''>[] = ['card_online', 'cash', 'bank_transfer', 'pay_later', 'voucher']
+
+const blank = (): OrderRuleInput => ({
+  name: '', enabled: false, sources: [], payment_methods: [], payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'completed', action: 'draft', send_email: false, settle: false })
 
 interface Row {
   // key is the rule's id, or a local one for a rule not saved yet.
@@ -29,6 +36,7 @@ interface Row {
 
 const toInput = (r: OrderRule): OrderRuleInput => ({
   name: r.name, enabled: r.enabled, sources: r.sources, payment_methods: r.payment_methods,
+  payment_kinds: r.payment_kinds, payment_accounts: r.payment_accounts, paid_at_checkout: r.paid_at_checkout,
   trigger_status: r.trigger_status, action: r.action, send_email: r.send_email, settle: r.settle,
 })
 
@@ -39,12 +47,15 @@ const toggle = <T,>(list: T[], v: T) => list.includes(v) ? list.filter(x => x !=
 // reach a status -- a draft, or issued and maybe emailed. Each rule is
 // saved on its own; orders made before a rule was turned on are left alone.
 export function WorkflowOrderRules({ token, workflowId }: { token: string; workflowId: string }) {
-  const { t } = useTranslation(['workflows', 'orders'])
+  const { t } = useTranslation(['workflows', 'orders', 'paymentmethods'])
   const { confirm, confirmDialog } = useConfirm()
   const { formatDate } = useDateFormat()
   const [options, setOptions] = useState<OrderRuleOptions | null>(null)
   const [rows, setRows] = useState<Row[]>([])
   const [loadError, setLoadError] = useState('')
+  // The shop's payment methods and accounts; null while unknown, and then
+  // rules pick by code only.
+  const [methods, setMethods] = useState<PaymentMethods | null>(null)
 
   useEffect(() => {
     let live = true
@@ -55,8 +66,13 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
         setRows(list.map(r => ({ key: r.id, saved: r, draft: toInput(r), error: '', busy: false })))
       })
       .catch(e => { if (live) setLoadError(apiErrorText(e) ?? t('orderRules.loadFailed')) })
+    listPaymentMethods(token).then(m => { if (live) setMethods(m) }, () => { /* rules pick by code only */ })
     return () => { live = false }
   }, [token, workflowId, t])
+
+  // Paid at checkout: the methods with an account.
+  const paidAtCheckout = methods?.methods.filter(m => m.account_id).length ?? 0
+  const accounts = methods?.accounts.filter(a => a.active) ?? []
 
   const patch = (key: string, p: Partial<Row>) => setRows(rs => rs.map(r => r.key === key ? { ...r, ...p } : r))
   const edit = (row: Row, p: Partial<OrderRuleInput>) => {
@@ -125,12 +141,41 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
               </div>
               <p className="mt-1 text-2xs text-ink-4">{t('orderRules.noneIsAny')}</p>
             </div>
-            <div>
+            <div className="space-y-2">
               <span className={label}>{t('orderRules.paymentMethods')}</span>
+              {methods && (
+                <>
+                  <label className={`${chip} w-fit`}>
+                    <input type="checkbox" checked={d.paid_at_checkout} onChange={e => edit(row, { paid_at_checkout: e.target.checked })} />
+                    {t('orderRules.paidAtCheckout', { count: paidAtCheckout })}
+                  </label>
+                  <div role="group" aria-label={t('orderRules.paymentKinds')} className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-2xs text-ink-4">{t('orderRules.paymentKinds')}</span>
+                    {KINDS.map(k => (
+                      <label key={k} className={chip}>
+                        <input type="checkbox" checked={d.payment_kinds.includes(k)} onChange={() => edit(row, { payment_kinds: toggle(d.payment_kinds, k) })} />
+                        {t(`paymentmethods:kinds.${k}`)}
+                      </label>
+                    ))}
+                  </div>
+                  {accounts.length > 0 && (
+                    <div role="group" aria-label={t('orderRules.paymentAccounts')} className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-2xs text-ink-4">{t('orderRules.paymentAccounts')}</span>
+                      {accounts.map(a => (
+                        <label key={a.id} className={chip}>
+                          <input type="checkbox" checked={d.payment_accounts.includes(a.id)}
+                            onChange={() => edit(row, { payment_accounts: toggle(d.payment_accounts, a.id) })} /> {a.name}
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
               {options.payment_methods.length === 0
                 ? <p className="text-2xs text-ink-4">{t('orderRules.noPaymentMethods')}</p>
                 : (
-                  <div role="group" aria-label={t('orderRules.paymentMethods')} className="flex flex-wrap gap-1.5">
+                  <div role="group" aria-label={t('orderRules.paymentCodes')} className="flex flex-wrap items-center gap-1.5">
+                    {methods && <span className="text-2xs text-ink-4">{t('orderRules.paymentCodes')}</span>}
                     {options.payment_methods.map(m => (
                       <label key={m.code} className={chip}>
                         <input type="checkbox" checked={d.payment_methods.includes(m.code)}
@@ -139,6 +184,10 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
                     ))}
                   </div>
                 )}
+              <p className="text-2xs text-ink-4">
+                {t('orderRules.paymentHelp')}{' '}
+                <Link to={PAYMENT_METHODS_PATH} className="text-accent hover:underline">{t('orderRules.manageMethods')}</Link>
+              </p>
             </div>
             <div className="flex flex-wrap items-end gap-4">
               <div>
