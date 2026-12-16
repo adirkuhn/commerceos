@@ -11,7 +11,8 @@
     "shipmentCreated": "Envio criado via {{provider}}",
     "shipmentFailed": "Falha ao criar envio no {{provider}}",
     "invoiceByRule": "Fatura criada pela regra “{{rule}}”",
-    "invoiceRuleFailed": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}"
+    "invoiceRuleFailed": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}",
+    "invoiceRuleHeld": "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA"
   },
   "backToOrders": "Voltar aos pedidos",
   "bolConfirmation": {

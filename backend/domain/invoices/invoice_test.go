@@ -145,3 +145,23 @@ func TestOverdue(t *testing.T) {
 	assert.False(t, inv.Overdue(day.AddDate(0, 0, 14)), "due today is not overdue yet")
 	assert.True(t, inv.Overdue(day.AddDate(0, 0, 15)))
 }
+
+func TestZeroRatedLines(t *testing.T) {
+	code := "c"
+	at := func(rate int, price int64, coded bool) invoices.Line {
+		l := invoices.Line{QuantityMilli: 1000, UnitPriceMinor: price, VATRateBasisPoints: rate}
+		if coded {
+			l.VATCodeID = &code
+		}
+		return l
+	}
+	inv := invoices.Invoice{Lines: []invoices.Line{
+		at(900, 299, true),
+		at(0, 100, true),   // at 0%
+		at(900, 50, false), // no code
+		at(0, 0, true),     // nothing charged: no VAT either way
+		at(0, 0, false),    // a text line
+	}}
+	assert.Equal(t, 2, inv.ZeroRatedLines())
+	assert.Zero(t, invoices.Invoice{Lines: []invoices.Line{at(2100, 1000, true)}}.ZeroRatedLines())
+}

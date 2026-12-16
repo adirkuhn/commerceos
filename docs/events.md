@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-443 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+444 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -356,6 +356,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
 | `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed. | envelope |
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |
+| `invoices.order_rule.held` | action | A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many). | envelope |
 | `invoices.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a loan, a write-off); entity_id is the payment. data: invoice_id; bank_transaction_id or ledger_account_id. | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
 | `invoices.payment.merged` | action | The shop found a payment recorded twice on an invoice and removed the second (invoices.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: invoice_id, merged_id). | envelope |

@@ -67,6 +67,9 @@ const (
 	// TypeOrderRuleFailed: an order -> invoice rule could not make, issue
 	// or email an order's invoice (see application/orderrules).
 	TypeOrderRuleFailed Type = "invoices.order_rule.failed"
+	// TypeOrderRuleHeld: a rule that issues kept the invoice as a draft,
+	// for a line at 0% VAT or without a VAT code.
+	TypeOrderRuleHeld Type = "invoices.order_rule.held"
 
 	// TypeIncomingEmailFailing: the shop's mailbox for incoming documents
 	// could not be read (see application/emailin); told once per run of

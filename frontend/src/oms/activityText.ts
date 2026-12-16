@@ -19,6 +19,7 @@ export function activityText(t: TFunction<'orders'>, a: { activity_type: string;
     case 'myparcel_error': return t('activity.orderExportFailed')
     case 'invoice_by_rule': return t('activity.invoiceByRule', { rule: metaText(a.metadata, 'rule_name') })
     case 'invoice_rule_failed': return t('activity.invoiceRuleFailed', { rule: metaText(a.metadata, 'rule_name'), error: metaText(a.metadata, 'error') })
+    case 'invoice_rule_held': return t('activity.invoiceRuleHeld', { rule: metaText(a.metadata, 'rule_name'), lines: metaNumber(a.metadata, 'lines') })
     default: return a.summary
   }
 }
@@ -27,6 +28,12 @@ export function activityText(t: TFunction<'orders'>, a: { activity_type: string;
 function metaText(metadata: Record<string, unknown> | undefined, key: string): string {
   const v = metadata?.[key]
   return typeof v === 'string' ? v : ''
+}
+
+// metaNumber is a number the activity's metadata carries, or 0.
+function metaNumber(metadata: Record<string, unknown> | undefined, key: string): number {
+  const v = metadata?.[key]
+  return typeof v === 'number' ? v : 0
 }
 
 // The provider a shipment activity was recorded for. Activities from

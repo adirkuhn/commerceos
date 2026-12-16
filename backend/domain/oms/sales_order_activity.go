@@ -45,11 +45,13 @@ type SalesOrderActivityRepository interface {
 const ActivityTypeMarkedPicked = "marked_picked"
 
 // Order -> invoice rule activity types (application/orderrules): a rule
-// made the order's invoice, or could not finish it. Metadata carries
-// rule_name, invoice_id and, on failure, step and code.
+// made the order's invoice, could not finish it, or kept it as a draft
+// for a line at 0% VAT. Metadata carries rule_name, invoice_id and, on
+// failure, step and code; when kept, lines (how many at 0%).
 const (
 	ActivityTypeInvoiceByRule     = "invoice_by_rule"
 	ActivityTypeInvoiceRuleFailed = "invoice_rule_failed"
+	ActivityTypeInvoiceRuleHeld   = "invoice_rule_held"
 )
 
 // SystemUserID is the user of an activity nobody did by hand -- one the

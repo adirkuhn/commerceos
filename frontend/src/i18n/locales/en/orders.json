@@ -11,7 +11,8 @@
     "shipmentCreated": "Shipment created via {{provider}}",
     "shipmentFailed": "Failed to create {{provider}} shipment",
     "invoiceByRule": "Invoice made by rule “{{rule}}”",
-    "invoiceRuleFailed": "Rule “{{rule}}” could not finish the invoice: {{error}}"
+    "invoiceRuleFailed": "Rule “{{rule}}” could not finish the invoice: {{error}}",
+    "invoiceRuleHeld": "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT"
   },
   "backToOrders": "Back to orders",
   "bolConfirmation": {
