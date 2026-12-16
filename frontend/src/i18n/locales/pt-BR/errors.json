@@ -719,6 +719,7 @@
   "BANK_ACCOUNT_INVALID_CURRENCY": "Informe um código de moeda de três letras, como EUR.",
   "BANK_ACCOUNT_CURRENCY_LOCKED": "O tipo e a moeda não podem mudar depois que a conta tem transações.",
   "BANK_ACCOUNT_HAS_TRANSACTIONS": "Esta conta tem transações e não pode ser excluída. Desative-a.",
+  "BANK_ACCOUNT_HAS_BOOKINGS": "Esta conta tem lançamentos na contabilidade e não pode ser excluída. Desative-a.",
   "BANK_ACCOUNT_INACTIVE": "Esta conta está inativa.",
   "BANK_TRANSACTION_AMOUNT_ZERO": "Informe um valor diferente de zero.",
   "BANK_TRANSACTION_DATE_REQUIRED": "Informe a data.",

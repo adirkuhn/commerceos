@@ -719,6 +719,7 @@
   "BANK_ACCOUNT_INVALID_CURRENCY": "Vul een valutacode van drie letters in, zoals EUR.",
   "BANK_ACCOUNT_CURRENCY_LOCKED": "Soort en valuta kunnen niet meer veranderen zodra de rekening transacties heeft.",
   "BANK_ACCOUNT_HAS_TRANSACTIONS": "Deze rekening heeft transacties en kan niet weg. Zet hem op inactief.",
+  "BANK_ACCOUNT_HAS_BOOKINGS": "Deze rekening heeft boekingen in de boekhouding en kan niet weg. Zet hem op inactief.",
   "BANK_ACCOUNT_INACTIVE": "Deze rekening is inactief.",
   "BANK_TRANSACTION_AMOUNT_ZERO": "Vul een bedrag in dat niet nul is.",
   "BANK_TRANSACTION_DATE_REQUIRED": "Vul de datum in.",

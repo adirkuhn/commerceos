@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { CodedApiError } from '../../api/codedApiError'
 import { renderAt } from '../../test/renderAt'
 import { bankAccount, bankTransaction } from './fixtures'
 
@@ -113,6 +114,22 @@ describe('BankAccountPage', () => {
     expect(within(ask).getByText('Undo this import? Its 2 transactions are removed.')).toBeInTheDocument()
     await userEvent.click(within(ask).getByRole('button', { name: 'Undo import' }))
     await waitFor(() => expect(api.undoImport).toHaveBeenCalledWith('t', 'imp-1'))
+  })
+
+  it('says why an account with bookings cannot be deleted', async () => {
+    vi.mocked(api.getAccount).mockResolvedValue(bankAccount({ transactions: 0 }))
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+    vi.mocked(api.deleteAccount).mockRejectedValue(new CodedApiError('BANK_ACCOUNT_HAS_BOOKINGS', 'this account has bookings in the ledger'))
+    const onBack = vi.fn()
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={onBack} />, '/bank/acc-1')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete account' }))
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete account' }))
+
+    expect(await screen.findByText('This account has bookings in the ledger, so it cannot be deleted. Make it inactive instead.')).toBeInTheDocument()
+    expect(onBack).not.toHaveBeenCalled()
   })
 
   it('links a booked account to its movements in the books', async () => {
