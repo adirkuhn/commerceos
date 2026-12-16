@@ -1082,6 +1082,7 @@
   "PARTY_MERGE_LOCKED": "The one to merge away has bookings in a closed year, a filed VAT period or before the books start. Keep that one and merge the other into it.",
   "PARTY_MERGE_MANUAL_BOOKINGS": "The one to merge away is named on journal entries typed in by hand. Keep that one and merge the other into it.",
   "INCOMING_MERGE_SAME": "A document cannot be merged with itself.",
+  "NOT_DUPLICATE_SAME": "A record cannot be marked as not a duplicate of itself.",
   "INCOMING_MERGE_LOCKED": "The document to merge away, or one of its payments, is booked in a closed year, a filed VAT period or before the books start. Keep that one and merge the other into it.",
   "INCOMING_MERGE_PAYMENTS_ON_DRAFT": "The document to merge away has payments, and the one to keep is not a booked invoice, receipt or credit note. Keep the other one.",
   "INCOMING_MERGE_KINDS_DIFFER": "The document to merge away has payments. They cannot move between a credit note and an invoice or receipt.",

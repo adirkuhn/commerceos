@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-444 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+445 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -278,6 +278,7 @@ Payload (`events.EntityAction`):
 | `incoming.document.deleted` | action | A draft incoming document was deleted with its files, or a document was merged into another (incoming.document.merged); entity_id is the document (data: kind; merged_into when merged). | envelope |
 | `incoming.document.delivery_set` | action | A draft purchase order invoice was linked to one of the order's deliveries, or unlinked; entity_id is the document (data: delivery_id, empty when unlinked; repost_document_ids, the order's booked invoices without a delivery, which post again). | envelope |
 | `incoming.document.exchange_rate_set` | action | An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in). | envelope |
+| `incoming.document.marked_not_duplicate` | action | The shop said two documents suspected of being one stored twice are two different documents (Not a duplicate): both are kept and the pair is no longer suspected. entity_id is one document (data: other_id, the other). | envelope |
 | `incoming.document.merged` | action | Two documents that were one stored twice were merged by the shop: the other one's payments, bank match proposals, payment batch items, files (not one this one has already), purchase order receiving, mail, import links, source ids, custom field values and supplier memories moved onto this one, its empty fields were filled from the other, and the other was deleted (incoming.document.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the document kept (data: merged_id, payments, files, repost: the documents posted again as type:id). | envelope |
 | `incoming.document.read` | action | An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled). | envelope |
 | `incoming.document.read_lines_chosen` | action | The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines). | envelope |

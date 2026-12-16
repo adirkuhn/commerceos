@@ -48,6 +48,9 @@ type fakeSvc struct {
 	pairs    []incoming.Pair
 	merged   [2]string
 	mergeErr error
+	// apart is the last pair marked not duplicates; apartErr refuses it.
+	apart    [2]string
+	apartErr error
 }
 
 func (f *fakeSvc) doc(id string) (*incoming.Document, error) {
@@ -74,6 +77,13 @@ func (f *fakeSvc) Upload(_ context.Context, kind incoming.Kind, _ string, u []ap
 }
 func (f *fakeSvc) SuspectedDuplicates(context.Context) ([]incoming.Pair, error) {
 	return f.pairs, f.err
+}
+func (f *fakeSvc) MarkNotDuplicate(_ context.Context, id, otherID string) error {
+	if f.apartErr != nil {
+		return f.apartErr
+	}
+	f.apart = [2]string{id, otherID}
+	return nil
 }
 func (f *fakeSvc) Merge(_ context.Context, keepID, dropID string) (*incoming.Document, error) {
 	if f.mergeErr != nil {

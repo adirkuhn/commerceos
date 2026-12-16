@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
+	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 )
 
@@ -88,5 +89,31 @@ func TestMerge_Refusals(t *testing.T) {
 		assert.Equal(t, tc.code, w.Code, tc.err.Error())
 	}
 	w := do(router(newFake()), http.MethodPost, "/api/v1/incoming-documents/d1/merge", map[string]any{})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestNotDuplicate(t *testing.T) {
+	svc := newFake()
+
+	w := do(router(svc), http.MethodPost, "/api/v1/incoming-documents/d1/not-duplicate", map[string]any{"other_id": "d2"})
+
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.Equal(t, [2]string{"d1", "d2"}, svc.apart)
+}
+
+func TestNotDuplicate_Refusals(t *testing.T) {
+	for _, tc := range []struct {
+		err  error
+		code int
+	}{
+		{dedupe.ErrNotDuplicateSame, http.StatusUnprocessableEntity},
+		{incoming.ErrNotFound, http.StatusNotFound},
+	} {
+		svc := newFake()
+		svc.apartErr = fmt.Errorf("markIncomingNotDuplicate: %w", tc.err)
+		w := do(router(svc), http.MethodPost, "/api/v1/incoming-documents/d1/not-duplicate", map[string]any{"other_id": "d2"})
+		assert.Equal(t, tc.code, w.Code, tc.err.Error())
+	}
+	w := do(router(newFake()), http.MethodPost, "/api/v1/incoming-documents/d1/not-duplicate", map[string]any{})
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
