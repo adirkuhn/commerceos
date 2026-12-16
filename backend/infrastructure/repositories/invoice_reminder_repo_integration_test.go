@@ -177,3 +177,49 @@ func TestMigration277_Integration_reminders(t *testing.T) {
 	assert.Zero(t, tables)
 	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }
+
+// An issued invoice moved to another workflow is reminded by that one's
+// schedule from then on.
+func TestInvoiceReminderRepo_Integration_followsAMovedInvoice(t *testing.T) {
+	_, dsn := newIntegrationDBAndDSN(t)
+	db := newAppRoleDB(t, dsn)
+	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
+		return tenant.WithTenant(ctx, db, fn)
+	}
+	wfRepo, invRepo, vatRepo := repositories.NewWorkflowRepo(db), repositories.NewInvoiceRepo(db), repositories.NewVATCodeRepo(db)
+	repo := repositories.NewInvoiceReminderRepo(db)
+	today := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	on := &workflows.Reminders{On: true, ReminderSchedule: invoices.ReminderSchedule{FirstAfterDays: 7, RepeatDays: 14, Max: 2}}
+	a := newReminderShop(t, run)
+	a.workflow(wfRepo, "Standard", true, nil)
+	reminding := a.workflow(wfRepo, "Reminding", false, on)
+	quiet := a.workflow(wfRepo, "Quiet", false, nil)
+	inv := a.invoice(invRepo, vatRepo, "A-1", today.AddDate(0, 0, -30), &quiet.ID)
+	candidates := func() []string {
+		var ids []string
+		require.NoError(t, tenant.WithTenant(tenant.WithSuperAdmin(context.Background()), db, func(ctx context.Context) error {
+			list, err := repo.Candidates(ctx, today)
+			for _, c := range list {
+				if c.TenantID == a.id {
+					ids = append(ids, c.InvoiceID)
+				}
+			}
+			return err
+		}))
+		return ids
+	}
+	move := func(to *string) {
+		a.db(func(ctx context.Context) error {
+			got, err := invRepo.Get(ctx, inv)
+			require.NoError(t, err)
+			got.WorkflowID = to
+			return invRepo.Update(ctx, got)
+		})
+	}
+
+	assert.Empty(t, candidates(), "its workflow sends no reminders")
+	move(&reminding.ID)
+	assert.Equal(t, []string{inv}, candidates(), "moved to one that does")
+	move(nil)
+	assert.Empty(t, candidates(), "back to the default, which does not")
+}

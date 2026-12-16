@@ -349,3 +349,39 @@ func TestSetWorkflow_refused(t *testing.T) {
 	assert.ErrorIs(t, err, invoices.ErrNotFound)
 	assert.Equal(t, str("wf-trade"), d.repo.byID[inv.ID].WorkflowID, "unchanged")
 }
+
+// retexts records how the planned emails were rewritten.
+type retexts struct {
+	invoices.SendRepository
+	calls [][3]any
+}
+
+func (r *retexts) RetextWaiting(_ context.Context, invoiceID string, from, to invoices.EmailText) error {
+	r.calls = append(r.calls, [3]any{invoiceID, from, to})
+	return nil
+}
+
+func TestSetWorkflow_plannedEmailsInTheOldWorkflowsWordsTakeTheNewOnes(t *testing.T) {
+	d := newDeps()
+	flows := stubWorkflows{shopWorkflows[0], shopWorkflows[1], shopWorkflows[2]}
+	flows[1].EmailSubjects = map[string]string{"en": "Trade {invoice_number}"}
+	flows[1].PaidEmailBodies = map[string]string{"en": "Trade, paid."}
+	flows[2].EmailBodies = map[string]string{"en": "Shop, please pay."}
+	sends := &retexts{}
+	svc := recurringService(t, d, &memRecurring{byID: map[string]invoices.Recurring{}}, today).WithWorkflows(flows).WithSends(sends)
+	inv := issueIn(t, svc, str("wf-trade"))
+	lang := d.repo.byID[inv.ID].Language
+
+	_, err := svc.SetWorkflow(shopCtx(), inv.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	text := func(w workflows.Workflow, paid bool) invoices.EmailText {
+		subject, body := w.EmailFor(lang, paid)
+		return invoices.EmailText{Subject: subject, Body: body}
+	}
+	assert.Equal(t, [][3]any{
+		{inv.ID, text(flows[1], false), text(flows[2], false)},
+		{inv.ID, text(flows[1], true), text(flows[2], true)},
+	}, sends.calls, "what the shop typed itself stays as it is: only the old workflow's own words are swapped")
+	assert.Equal(t, "Shop, please pay.", text(flows[2], false).Body)
+}
