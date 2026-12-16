@@ -23,12 +23,16 @@ const label = 'block text-2xs font-medium text-ink-4 mb-1'
 // invoices are numbered (with the next number it would give), and the
 // payment text under its invoices in each document language, with values
 // to put in the text and the text as an invoice of the shop's would show
-// it; and its payment reminders.
+// it; and its payment reminders. The payment text and the invoice email
+// each have a second version for invoices with nothing left to pay
+// (Unpaid / Paid).
 export function WorkflowEditor({ token, workflow, standardTexts, standardReminders = { subjects: {}, texts: {} }, standardEmail = { subjects: {}, texts: {} },
-  standardQuoteEmail = { subjects: {}, texts: {} }, onSaved, onBack }: {
+  standardPaidTexts = {}, standardPaidEmail = { subjects: {}, texts: {} }, standardQuoteEmail = { subjects: {}, texts: {} }, onSaved, onBack }: {
   token: string
   workflow: Workflow | null
   standardTexts: PaymentTexts
+  standardPaidTexts?: PaymentTexts
+  standardPaidEmail?: EmailTexts
   standardReminders?: { subjects: PaymentTexts; texts: PaymentTexts }
   standardEmail?: EmailTexts
   standardQuoteEmail?: EmailTexts
@@ -47,10 +51,17 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
     subjects: textsOrStandard(workflow?.reminder_subjects, standardReminders.subjects),
     texts: textsOrStandard(workflow?.reminder_texts, standardReminders.texts),
   }))
+  const [paidTexts, setPaidTexts] = useState<PaymentTexts>(() => textsOrStandard(workflow?.paid_payment_texts, standardPaidTexts))
+  const [textsPaid, setTextsPaid] = useState(false)
   const [email, setEmail] = useState<EmailTexts>(() => ({
     subjects: textsOrStandard(workflow?.email_subjects, standardEmail.subjects),
     texts: textsOrStandard(workflow?.email_texts, standardEmail.texts),
   }))
+  const [paidEmail, setPaidEmail] = useState<EmailTexts>(() => ({
+    subjects: textsOrStandard(workflow?.paid_email_subjects, standardPaidEmail.subjects),
+    texts: textsOrStandard(workflow?.paid_email_texts, standardPaidEmail.texts),
+  }))
+  const [emailPaid, setEmailPaid] = useState(false)
   const [quotes, setQuotes] = useState<QuoteDraft>(() => {
     const settings = workflow?.quotes ?? STANDARD_QUOTE_SETTINGS
     return {
@@ -65,7 +76,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
   const [error, setError] = useState('')
   const area = useRef<HTMLTextAreaElement>(null)
   const formatField = useRef<HTMLInputElement>(null)
-  const text = texts[lang] ?? ''
+  const text = (textsPaid ? paidTexts : texts)[lang] ?? ''
   const unknown = unknownPlaceholders(text)
   const termNumber = Number(term)
   const termBad = term.trim() === '' || !Number.isInteger(termNumber) || termNumber < 0 || termNumber > 365
@@ -102,7 +113,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
     })
   }
 
-  const setText = (value: string) => setTexts(ts => ({ ...ts, [lang]: value }))
+  const setText = (value: string) => (textsPaid ? setPaidTexts : setTexts)(ts => ({ ...ts, [lang]: value }))
 
   // Puts {name} where the cursor is.
   function insert(name: string) {
@@ -130,6 +141,9 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       reminder_texts: ownTexts(reminders.texts, standardReminders.texts),
       email_subjects: ownTexts(email.subjects, standardEmail.subjects),
       email_texts: ownTexts(email.texts, standardEmail.texts),
+      paid_payment_texts: ownTexts(paidTexts, standardPaidTexts),
+      paid_email_subjects: ownTexts(paidEmail.subjects, standardPaidEmail.subjects),
+      paid_email_texts: ownTexts(paidEmail.texts, standardPaidEmail.texts),
       // Answering online off keeps the rest as it was, ready for when it is on again.
       quotes: quotes.settings.signing
         ? { ...quotes.settings, link_days: Number(quotes.days), order_warehouse_id: quotes.settings.auto_order ? quotes.settings.order_warehouse_id : null }
@@ -205,6 +219,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       <section aria-labelledby="workflow-text-title" className="space-y-2 rounded-xl border border-line bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 id="workflow-text-title" className="text-xs font-semibold text-ink">{t('paymentText')}</h3>
+          <PaidTabs paid={textsPaid} onChange={setTextsPaid} />
           <div role="tablist" aria-label={t('language')} className="inline-flex rounded-lg border border-line bg-raised p-0.5">
             {WORKFLOW_LANGUAGES.map(l => (
               <button key={l} type="button" role="tab" aria-selected={lang === l} onClick={() => setLang(l)}
@@ -214,7 +229,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
             ))}
           </div>
         </div>
-        <p className="text-2xs text-ink-4">{t('paymentTextHelp')}</p>
+        <p className="text-2xs text-ink-4">{t(textsPaid ? 'paidPaymentTextHelp' : 'paymentTextHelp')}</p>
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="workflow-insert" className="text-2xs font-medium text-ink-4">{t('insert')}</label>
           <select id="workflow-insert" value="" onChange={e => { if (e.target.value) insert(e.target.value) }}
@@ -222,11 +237,12 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
             <option value="">{t('insertPick')}</option>
             {PLACEHOLDERS.map(p => <option key={p} value={p}>{t(`placeholders.${p}`)}</option>)}
           </select>
-          <button type="button" onClick={() => setText(standardTexts[lang] ?? '')} className="ml-auto text-2xs font-medium text-accent hover:underline">
+          <button type="button" onClick={() => setText((textsPaid ? standardPaidTexts : standardTexts)[lang] ?? '')}
+            className="ml-auto text-2xs font-medium text-accent hover:underline">
             {t('useStandard')}
           </button>
         </div>
-        <label htmlFor="workflow-text" className="sr-only">{t('paymentTextIn', { language: t(`languages.${lang}`) })}</label>
+        <label htmlFor="workflow-text" className="sr-only">{t(textsPaid ? 'paidPaymentTextIn' : 'paymentTextIn', { language: t(`languages.${lang}`) })}</label>
         <textarea id="workflow-text" ref={area} rows={4} maxLength={1000} value={text} onChange={e => setText(e.target.value)}
           aria-invalid={unknown.length > 0 || undefined} aria-describedby="workflow-text-problem" className={clsx(field, 'resize-y')} />
         {unknown.length > 0 && (
@@ -241,11 +257,18 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       </section>
 
       <section aria-labelledby="workflow-email-title" className="space-y-3 rounded-xl border border-line bg-surface p-4">
-        <h3 id="workflow-email-title" className="text-xs font-semibold text-ink">{t('email.title')}</h3>
-        <p className="text-2xs text-ink-4">{t('email.help')}</p>
-        <WorkflowEmailTexts token={token} idPrefix="workflow-email" title={t('email.email')} placeholders={PLACEHOLDERS} sampleKind="payment"
-          labels={{ insert: t('email.insert'), subject: t('email.subject'), text: t('email.text'), sample: t('email.sample') }}
-          value={email} standard={standardEmail} onChange={setEmail} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="workflow-email-title" className="text-xs font-semibold text-ink">{t('email.title')}</h3>
+          <PaidTabs paid={emailPaid} onChange={setEmailPaid} />
+        </div>
+        <p className="text-2xs text-ink-4">{t(emailPaid ? 'email.paidHelp' : 'email.help')}</p>
+        {emailPaid
+          ? <WorkflowEmailTexts key="paid" token={token} idPrefix="workflow-paid-email" title={t('email.paidEmail')} placeholders={PLACEHOLDERS} sampleKind="payment"
+              labels={{ insert: t('email.insert'), subject: t('email.subject'), text: t('email.text'), sample: t('email.sample') }}
+              value={paidEmail} standard={standardPaidEmail} onChange={setPaidEmail} />
+          : <WorkflowEmailTexts key="unpaid" token={token} idPrefix="workflow-email" title={t('email.email')} placeholders={PLACEHOLDERS} sampleKind="payment"
+              labels={{ insert: t('email.insert'), subject: t('email.subject'), text: t('email.text'), sample: t('email.sample') }}
+              value={email} standard={standardEmail} onChange={setEmail} />}
       </section>
 
       <WorkflowReminders token={token} value={reminders} standard={standardReminders} onChange={setReminders} />
@@ -264,5 +287,21 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
       {workflow && <WorkflowOrderRules token={token} workflowId={workflow.id} />}
       {workflow && <OrderRuleSettings token={token} />}
     </form>
+  )
+}
+
+// PaidTabs switches between the texts for invoices still to pay and
+// those with nothing left to pay.
+function PaidTabs({ paid, onChange }: { paid: boolean; onChange: (paid: boolean) => void }) {
+  const { t } = useTranslation('workflows')
+  return (
+    <div role="tablist" aria-label={t('paidState.label')} className="inline-flex rounded-lg border border-line bg-raised p-0.5">
+      {([false, true] as const).map(p => (
+        <button key={String(p)} type="button" role="tab" aria-selected={paid === p} onClick={() => onChange(p)}
+          className={clsx('px-2.5 py-1 text-xs rounded-md', paid === p ? 'bg-accent/10 text-accent font-medium' : 'text-ink-3')}>
+          {t(p ? 'paidState.paid' : 'paidState.unpaid')}
+        </button>
+      ))}
+    </div>
   )
 }

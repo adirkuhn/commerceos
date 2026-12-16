@@ -37,9 +37,10 @@ type workflowLister interface {
 	List(ctx context.Context) ([]workflows.Workflow, error)
 }
 
-// paymentTexter fills in an issued invoice's payment text, as printed.
+// paymentTexter fills in an issued invoice's payment text, as printed:
+// its workflow's paid text when paid (nothing left to pay).
 type paymentTexter interface {
-	PaymentText(ctx context.Context, inv invoices.Invoice) (string, error)
+	PaymentText(ctx context.Context, inv invoices.Invoice, paid bool) (string, error)
 }
 
 // orderSource reads a sales order and its lines.
@@ -242,6 +243,17 @@ func (s *Service) shopNow(ctx context.Context) (time.Time, error) {
 // Issue numbers, dates and fixes a complete draft. The number is taken
 // only once the draft is known to be complete, so the series has no gaps.
 func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, error) {
+	return s.issueDraft(ctx, id, false)
+}
+
+// IssuePaid is Issue for an invoice its caller is about to record paid
+// in full (an order rule settling a paid order): it keeps the paid
+// payment text.
+func (s *Service) IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error) {
+	return s.issueDraft(ctx, id, true)
+}
+
+func (s *Service) issueDraft(ctx context.Context, id string, paid bool) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, id)
@@ -272,7 +284,7 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 			}
 			series = original.WorkflowID
 		}
-		if err := s.issue(ctx, inv, series, today); err != nil {
+		if err := s.issue(ctx, inv, series, today, paid); err != nil {
 			return err
 		}
 		if err := s.repo.Update(ctx, inv); err != nil {
@@ -289,8 +301,9 @@ func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, erro
 }
 
 // issue numbers a complete draft in the series of the workflow series
-// names (nil: the default's), and keeps its payment text as issued.
-func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *string, today time.Time) error {
+// names (nil: the default's), and keeps its payment text as issued: the
+// paid one when it is (about to be, paid) paid in full.
+func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *string, today time.Time, paid bool) error {
 	probe := *inv
 	if err := probe.Issue("probe", today); err != nil {
 		return err
@@ -313,7 +326,8 @@ func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *stri
 		return err
 	}
 	if s.texts != nil && !inv.IsCreditNote() {
-		text, err := s.texts.PaymentText(ctx, *inv)
+		paid = paid || inv.Settlement(today).Balance <= 0
+		text, err := s.texts.PaymentText(ctx, *inv, paid)
 		if err != nil {
 			return err
 		}

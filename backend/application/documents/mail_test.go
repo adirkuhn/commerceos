@@ -11,7 +11,7 @@ import (
 )
 
 func TestSendInvoiceByItself_toTheBillingAddressInTheInvoiceLanguage(t *testing.T) {
-	f := setup(t)
+	f := setup(t, owing)
 
 	require.NoError(t, f.svc.SendInvoiceByItself(context.Background(), "inv-1"))
 

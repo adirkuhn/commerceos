@@ -69,6 +69,13 @@ export interface Workflow {
   email_texts?: PaymentTexts
   standard_email_subjects?: PaymentTexts
   standard_email_texts?: PaymentTexts
+  /** The payment text and email for an invoice with nothing left to pay; a language left out uses the standard one. */
+  paid_payment_texts?: PaymentTexts
+  paid_email_subjects?: PaymentTexts
+  paid_email_texts?: PaymentTexts
+  standard_paid_payment_texts?: PaymentTexts
+  standard_paid_email_subjects?: PaymentTexts
+  standard_paid_email_texts?: PaymentTexts
   /** How its quotes are answered online, and the email they go with for it. */
   quotes?: QuoteSettings
   quote_email_subjects?: PaymentTexts
@@ -92,6 +99,9 @@ export interface WorkflowInput {
   reminder_texts: PaymentTexts | null
   email_subjects: PaymentTexts | null
   email_texts: PaymentTexts | null
+  paid_payment_texts: PaymentTexts | null
+  paid_email_subjects: PaymentTexts | null
+  paid_email_texts: PaymentTexts | null
   quotes: QuoteSettings | null
   quote_email_subjects: PaymentTexts | null
   quote_email_texts: PaymentTexts | null

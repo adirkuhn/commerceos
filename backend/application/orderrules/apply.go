@@ -44,6 +44,9 @@ type (
 		FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 		FromOrderUnder(ctx context.Context, salesOrderID string, terms appinvoices.OrderTerms) (*invoices.Invoice, error)
 		Issue(ctx context.Context, id string) (*invoices.Invoice, error)
+		// IssuePaid issues an invoice about to be recorded paid in full,
+		// so it keeps the paid payment text.
+		IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error)
 		RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
 	}
 	// mailer emails an issued invoice with its workflow's email
@@ -128,12 +131,19 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 	}
 	paid := false
 	if rule.Action == workflows.RuleIssue {
-		issued, err := a.d.Invoices.Issue(ctx, inv.ID)
+		// A paid order's invoice says it was paid: it is, at the till or
+		// online, even when recording the payment fails below.
+		settles := rule.Settle && paidFor(order)
+		issue := a.d.Invoices.Issue
+		if settles {
+			issue = a.d.Invoices.IssuePaid
+		}
+		issued, err := issue(ctx, inv.ID)
 		if err != nil {
 			a.failed(ctx, rule, order, inv.ID, stepIssue, err)
 			return nil
 		}
-		if rule.Settle && paidFor(order) {
+		if settles {
 			if err := a.settle(ctx, order, issued); err != nil {
 				a.failed(ctx, rule, order, inv.ID, stepPay, err)
 				return nil
