@@ -50,25 +50,8 @@ WHERE NOT EXISTS (
     SELECT 1 FROM payment_methods p
     WHERE p.tenant_id = m.tenant_id AND lower(p.code) = lower(m.payment_method));
 
-DROP TABLE order_rule_payment_accounts;
+-- order_rule_payment_accounts stays, unused, so the previous release still
+-- runs on this database (a rollback); it is dropped in a later release.
 
 -- +goose Down
-CREATE TABLE order_rule_payment_accounts (
-    tenant_id      UUID NOT NULL,
-    payment_method TEXT NOT NULL CHECK (btrim(payment_method) <> '' AND char_length(payment_method) <= 100),
-    account_id     UUID NOT NULL,
-    FOREIGN KEY (tenant_id, account_id) REFERENCES financial_accounts (tenant_id, id) ON DELETE CASCADE
-);
-CREATE UNIQUE INDEX order_rule_payment_accounts_method_idx ON order_rule_payment_accounts (tenant_id, lower(payment_method));
-CREATE INDEX order_rule_payment_accounts_account_idx ON order_rule_payment_accounts (tenant_id, account_id);
-ALTER TABLE order_rule_payment_accounts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE order_rule_payment_accounts FORCE ROW LEVEL SECURITY;
-CREATE POLICY tenant_isolation ON order_rule_payment_accounts
-    USING (current_setting('app.current_tenant', true) = 'bypass_rls'
-        OR tenant_id = NULLIF(current_setting('app.current_tenant', true), 'bypass_rls')::uuid);
--- One account per code: the till's when both channels set one.
-INSERT INTO order_rule_payment_accounts (tenant_id, payment_method, account_id)
-SELECT DISTINCT ON (tenant_id, lower(code)) tenant_id, code, account_id
-FROM payment_methods WHERE account_id IS NOT NULL
-ORDER BY tenant_id, lower(code), channel = 'pos' DESC;
 DROP TABLE payment_methods;
