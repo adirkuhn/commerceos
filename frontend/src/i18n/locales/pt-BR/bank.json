@@ -236,7 +236,8 @@
       "book": "Lançar repasse",
       "detailEstimated": "Estimado: os pedidos menos o que foi repassado. Corrija pelo extrato do provedor se for diferente.",
       "detailTyped": "A taxa como você digitou do extrato do provedor.",
-      "detailUnknown": "Sem detalhe da taxa: nenhum pedido explica este repasse, então só o valor líquido é lançado. Digite a taxa do extrato do provedor para lançá-la também."
+      "detailUnknown": "Sem detalhe da taxa: nenhum pedido explica este repasse, então só o valor líquido é lançado. Digite a taxa do extrato do provedor para lançá-la também.",
+      "setMethods": "Quais formas de pagamento vão para esta conta?"
     },
     "keys": "Teclas: 1–9 concilia uma sugestão · n próxima · Esc fecha",
     "refund": "reembolso",

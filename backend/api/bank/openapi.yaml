@@ -415,6 +415,12 @@ paths:
     get:
       operationId: getBankPayout
       summary: The orders a payout covers -- those paid through the provider since its previous payout -- and the fee kept
+      description: >-
+        An order is paid through the provider whose account its payment
+        method's money goes into (Settings, Payment methods), matched by
+        channel and code; a till sale counts on its order date. A method not
+        set yet is guessed from the provider as before (the Stripe or Revolut
+        webhook, or a WooCommerce order paid online for the Woo gateway).
       responses:
         '200':
           description: ok

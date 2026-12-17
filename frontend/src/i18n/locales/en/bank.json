@@ -236,7 +236,8 @@
       "book": "Book payout",
       "detailEstimated": "Estimated: the orders less what was paid out. Correct it from the provider's statement if it differs.",
       "detailTyped": "The fee as you typed it from the provider's statement.",
-      "detailUnknown": "No fee detail: no orders explain this payout, so only the net amount is booked. Type the fee from the provider's statement to book it too."
+      "detailUnknown": "No fee detail: no orders explain this payout, so only the net amount is booked. Type the fee from the provider's statement to book it too.",
+      "setMethods": "Which payment methods go to this account?"
     },
     "keys": "Keys: 1–9 match a suggestion · n next · Esc close",
     "refund": "refund",
