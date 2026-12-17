@@ -2,6 +2,7 @@ package invoices_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -333,21 +334,72 @@ func TestIssueByHand_anInvoiceNotFromAnOrderIsJustIssued(t *testing.T) {
 	assert.Equal(t, appinvoices.OrderPaymentNone, orderPayment(t, svc, inv.ID).State)
 }
 
-func TestSettleFromOrder_aRuleRecordsTheSameWay(t *testing.T) {
+func TestIssueSettled_aRuleRecordsTheSameWay(t *testing.T) {
 	s := paidWebshopOrder()
 	svc := s.service(t)
 	draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
 	require.NoError(t, err)
-	_, err = svc.IssuePaid(shopCtx(), draft.ID)
-	require.NoError(t, err)
 
-	inv, err := svc.SettleFromOrder(shopCtx(), draft.ID)
+	inv, unsettled, err := svc.IssueSettled(shopCtx(), draft.ID)
 
 	require.NoError(t, err)
+	require.NoError(t, unsettled)
 	require.Len(t, inv.Payments, 1)
 	assert.Equal(t, time.Date(2026, 11, 21, 0, 0, 0, 0, time.UTC), inv.Payments[0].PaidOn)
 	assert.Equal(t, int64(orderGross), inv.Payments[0].AmountMinor)
 	assert.Equal(t, "Webshop revolut_cc, order CO-1042", inv.Payments[0].Note)
+	assert.Equal(t, "Paid "+inv.Number, inv.PaymentText)
+}
+
+// A rule (#121) and issuing by hand (#127) never give an invoice the paid
+// text without its payment: when the payment cannot be recorded it is
+// issued as any other, asking to be paid, and the rule is told why.
+func TestIssueSettled_aPaymentThatCannotBeRecordedIssuesAsAnyOther(t *testing.T) {
+	cases := map[string]struct {
+		edit func(*settleSetup)
+		why  error
+	}{
+		"no account for the method": {func(s *settleSetup) { delete(s.bookings, "woocommerce:revolut_cc") }, paymentmethods.ErrNoAccount},
+		"account not in the books": {func(s *settleSetup) {
+			s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{AccountID: "fa-revolut"}
+		}, paymentmethods.ErrAccountNotBooked},
+		"amounts differ":       {func(s *settleSetup) { s.d.orders.order.TotalMinorUnits = orderGross + 4 }, invoices.ErrOrderPaymentDiffers},
+		"not paid at checkout": {func(s *settleSetup) { s.d.orders.order.PaymentMethod = "cod" }, invoices.ErrOrderNotPaid},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := paidWebshopOrder()
+			tc.edit(s)
+			svc := s.service(t)
+			draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
+			require.NoError(t, err)
+
+			inv, unsettled, err := svc.IssueSettled(shopCtx(), draft.ID)
+
+			require.NoError(t, err)
+			assert.ErrorIs(t, unsettled, tc.why)
+			assert.Equal(t, invoices.Issued, inv.Status)
+			assert.Empty(t, inv.Payments)
+			assert.Equal(t, "Pay "+inv.Number, inv.PaymentText, "it asks to be paid, as it is open")
+			assert.Equal(t, "Pay "+inv.Number, s.d.repo.byID[inv.ID].PaymentText)
+		})
+	}
+}
+
+// The payment is recorded in the issue's own transaction: a payment that
+// fails to save fails the issue, so no invoice says paid without it.
+func TestIssueSettled_aPaymentThatFailsToSaveFailsTheIssue(t *testing.T) {
+	s := paidWebshopOrder()
+	s.d.repo.payErr = errors.New("connection reset")
+	svc := s.service(t)
+	draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
+	require.NoError(t, err)
+
+	_, _, err = svc.IssueSettled(shopCtx(), draft.ID)
+	assert.Error(t, err)
+
+	_, err = svc.IssueByHand(shopCtx(), draft.ID)
+	assert.Error(t, err, "by hand too, instead of only logging it")
 }
 
 func TestSettleFromOrder_errorsARuleReportsAsItsFailedStep(t *testing.T) {
@@ -356,7 +408,7 @@ func TestSettleFromOrder_errorsARuleReportsAsItsFailedStep(t *testing.T) {
 	svc := s.service(t)
 	draft, err := svc.FromOrderUnder(shopCtx(), "order-1", appinvoices.OrderTerms{})
 	require.NoError(t, err)
-	_, err = svc.IssuePaid(shopCtx(), draft.ID)
+	_, _, err = svc.IssueSettled(shopCtx(), draft.ID)
 	require.NoError(t, err)
 
 	_, err = svc.SettleFromOrder(shopCtx(), draft.ID)

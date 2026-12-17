@@ -47,12 +47,11 @@ type (
 		FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error)
 		FromOrderUnder(ctx context.Context, salesOrderID string, terms appinvoices.OrderTerms) (*invoices.Invoice, error)
 		Issue(ctx context.Context, id string) (*invoices.Invoice, error)
-		// IssuePaid issues an invoice about to be recorded paid in full,
-		// so it keeps the paid payment text.
-		IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error)
-		// SettleFromOrder records the paid order's payment on its issued
-		// invoice; why it cannot is an error.
-		SettleFromOrder(ctx context.Context, invoiceID string) (*invoices.Invoice, error)
+		// IssueSettled issues an invoice and records its paid order's
+		// payment with it, keeping the paid payment text; when that
+		// payment cannot be recorded it is issued as any other, asking to
+		// be paid, and unsettled is why.
+		IssueSettled(ctx context.Context, id string) (inv *invoices.Invoice, unsettled error, err error)
 	}
 	// mailer emails an issued invoice with its workflow's email
 	// (application/documents).
@@ -139,21 +138,22 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 	}
 	paid := false
 	if rule.Action == workflows.RuleIssue {
-		// A paid order's invoice says it was paid: it is, at the till or
-		// online, even when recording the payment fails below.
-		settles := rule.Settle && paidFor(order)
-		issue := a.d.Invoices.Issue
-		if settles {
-			issue = a.d.Invoices.IssuePaid
-		}
-		issued, err := issue(ctx, inv.ID)
-		if err != nil {
-			a.failed(ctx, rule, order, inv.ID, stepIssue, err)
-			return nil
-		}
-		if settles {
-			if _, err := a.d.Invoices.SettleFromOrder(ctx, issued.ID); err != nil {
-				a.failed(ctx, rule, order, inv.ID, stepPay, err)
+		// A paid order's invoice says it was paid only with its payment
+		// recorded (#121): one whose payment cannot be recorded asks to be
+		// paid like any open invoice, and the shop is told why.
+		if !rule.Settle || !paidFor(order) {
+			if _, err := a.d.Invoices.Issue(ctx, inv.ID); err != nil {
+				a.failed(ctx, rule, order, inv.ID, stepIssue, err)
+				return nil
+			}
+		} else {
+			_, unsettled, err := a.d.Invoices.IssueSettled(ctx, inv.ID)
+			if err != nil {
+				a.failed(ctx, rule, order, inv.ID, stepIssue, err)
+				return nil
+			}
+			if unsettled != nil {
+				a.failed(ctx, rule, order, inv.ID, stepPay, unsettled)
 				return nil
 			}
 			paid = true

@@ -114,7 +114,8 @@ type fakeInvoices struct {
 	workflowID string
 	terms      appinvoices.OrderTerms
 	issued     []string
-	// issuedPaid are those issued as about to be paid in full.
+	// issuedPaid are those issued with the paid payment text, their
+	// payment recorded with them.
 	issuedPaid []string
 	// settled are the invoices their order's payment was recorded on.
 	settled []string
@@ -149,19 +150,20 @@ func (f *fakeInvoices) Issue(_ context.Context, id string) (*invoices.Invoice, e
 	day := now.Truncate(24 * time.Hour)
 	return &invoices.Invoice{ID: id, Status: invoices.Issued, IssueDate: &day}, nil
 }
-func (f *fakeInvoices) IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error) {
+// IssueSettled issues the invoice and records its order's payment in
+// one go; payErr is why that payment cannot be recorded, and the invoice
+// is then issued as any other.
+func (f *fakeInvoices) IssueSettled(ctx context.Context, id string) (*invoices.Invoice, error, error) {
 	inv, err := f.Issue(ctx, id)
-	if err == nil {
-		f.issuedPaid = append(f.issuedPaid, id)
+	if err != nil {
+		return nil, nil, err
 	}
-	return inv, err
-}
-func (f *fakeInvoices) SettleFromOrder(_ context.Context, id string) (*invoices.Invoice, error) {
 	if f.payErr != nil {
-		return nil, f.payErr
+		return inv, f.payErr, nil
 	}
+	f.issuedPaid = append(f.issuedPaid, id)
 	f.settled = append(f.settled, id)
-	return &invoices.Invoice{ID: id, Status: invoices.Issued}, nil
+	return inv, nil, nil
 }
 
 // fakeSettings are the shop's rule settings.
@@ -422,7 +424,7 @@ func TestApply_SettlesAPaidOrderOnItsPaymentMethodsAccount(t *testing.T) {
 	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
 
 	// What is recorded (date, amount, account, note) is the invoices'
-	// SettleFromOrder, the same as issuing by hand.
+	// IssueSettled, the same as issuing by hand.
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.settled)
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.issuedPaid, "issued with the paid payment text")
 	require.Len(t, w.acts.list, 1)
@@ -474,6 +476,7 @@ func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t
 
 			assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
 			assert.Empty(t, w.inv.settled)
+			assert.Empty(t, w.inv.issuedPaid, "#121: issued asking to be paid, not saying it was")
 			require.Len(t, w.notes.got, 1, "one notification")
 			assert.Equal(t, "/invoices/inv-o-1", w.notes.got[0].Link)
 			require.Len(t, w.acts.list, 1)

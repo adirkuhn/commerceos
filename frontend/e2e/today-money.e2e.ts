@@ -25,7 +25,7 @@ const OVERVIEW = {
   vat: { period_id: PERIOD, start: '2026-10-01', end: '2026-12-31', status: 'open', payable_minor: 16700, deadline: '2027-01-31' },
   profit: { from: '2026-01-01', to: '2026-12-05', compare_from: '2025-01-01', compare_to: '2025-12-05',
     revenue_minor: 90000, result_minor: 40000, compare_revenue_minor: 70000, compare_result_minor: 30000 },
-  attention: { posting_problems: 0, open_transactions: 4, draft_documents: 2, missing_roles: [] },
+  attention: { posting_problems: 0, open_transactions: 4, draft_documents: 2, rule_payment_failed: 0, missing_roles: [] },
 }
 
 async function standIn(page: Page) {

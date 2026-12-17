@@ -50,6 +50,8 @@ export interface OverviewAttention {
   posting_problems: number
   open_transactions: number
   draft_documents: number
+  // Invoices an order rule issued without recording their order's payment.
+  rule_payment_failed: number
   missing_roles: ('stock' | 'fixed_assets')[]
 }
 

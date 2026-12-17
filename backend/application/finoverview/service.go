@@ -79,6 +79,9 @@ type Counts interface {
 	// FixedAssets is how many fixed assets the shop keeps (deleted ones
 	// left out).
 	FixedAssets(ctx context.Context) (int, error)
+	// RulePaymentFailed is how many invoices an order rule issued but
+	// could not record their order's payment on (#121).
+	RulePaymentFailed(ctx context.Context) (int, error)
 }
 
 // Deps are what the service needs.
@@ -163,7 +166,11 @@ type Attention struct {
 	PostingProblems  int
 	OpenTransactions int
 	DraftDocuments   int
-	MissingRoles     []MissingRole
+	// RulePaymentFailed: invoices an order rule issued but could not
+	// record their order's payment on; they ask to be paid until the shop
+	// records it.
+	RulePaymentFailed int
+	MissingRoles      []MissingRole
 }
 
 // Overview is the money part of the Today page. Ledger is false until the
@@ -190,7 +197,7 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 		return Overview{}, ErrAdminOnly
 	}
 	var out Overview
-	var drafts, assetCount int
+	var drafts, assetCount, unsettled int
 	var years []periods.Year
 	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
 		st, err := s.d.Settings.Get(ctx)
@@ -207,6 +214,9 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 		if assetCount, err = s.d.Counts.FixedAssets(ctx); err != nil {
 			return err
 		}
+		if unsettled, err = s.d.Counts.RulePaymentFailed(ctx); err != nil {
+			return err
+		}
 		years, err = s.d.Counts.Years(ctx)
 		return err
 	})
@@ -221,6 +231,9 @@ func (s *Service) Get(ctx context.Context) (Overview, error) {
 
 	s.part(&out, SectionAttention, func() error {
 		a, err := s.attention(ctx, status, drafts, assetCount)
+		if a != nil {
+			a.RulePaymentFailed = unsettled
+		}
 		out.Attention = a
 		return err
 	})

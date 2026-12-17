@@ -158,19 +158,6 @@ func TestIssue_KeepsThePaymentTextAsIssued(t *testing.T) {
 	assert.Equal(t, 1, texts.asked)
 }
 
-func TestIssuePaid_KeepsThePaidPaymentText(t *testing.T) {
-	d := newDeps()
-	svc := d.manyWorkflows(t).WithPaymentTexts(&fixedTexts{})
-	inv, err := svc.CreateDraft(shopCtx(), appinvoices.DraftInput{CustomerID: str("cust-1"), WorkflowID: str("wf-trade"), Lines: []appinvoices.LineInput{coffee()}})
-	require.NoError(t, err)
-
-	inv, err = svc.IssuePaid(shopCtx(), inv.ID)
-
-	require.NoError(t, err)
-	assert.Equal(t, "Paid T2026/001", inv.PaymentText, "about to be paid in full")
-	assert.Equal(t, "Paid T2026/001", d.repo.byID[inv.ID].PaymentText)
-}
-
 func TestIssue_NothingToPayKeepsThePaidPaymentText(t *testing.T) {
 	d := newDeps()
 	svc := d.manyWorkflows(t).WithPaymentTexts(&fixedTexts{})

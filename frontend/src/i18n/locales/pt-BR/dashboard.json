@@ -168,7 +168,10 @@
       "bankAction": "Conciliar transações",
       "drafts_one": "{{count}} documento de compra a lançar",
       "drafts_other": "{{count}} documentos de compra a lançar",
-      "draftsAction": "Lançar documentos"
+      "draftsAction": "Lançar documentos",
+      "rulePayment_one": "{{count}} fatura de um pedido pago sem o pagamento registrado",
+      "rulePayment_other": "{{count}} faturas de pedidos pagos sem o pagamento registrado",
+      "rulePaymentAction": "Registrar os pagamentos"
     }
   }
 }

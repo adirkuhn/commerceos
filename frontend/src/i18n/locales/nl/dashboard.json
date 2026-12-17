@@ -167,7 +167,10 @@
       "bankAction": "Transacties koppelen",
       "drafts_one": "{{count}} inkoopdocument te boeken",
       "drafts_other": "{{count}} inkoopdocumenten te boeken",
-      "draftsAction": "Documenten boeken"
+      "draftsAction": "Documenten boeken",
+      "rulePayment_one": "{{count}} factuur van een betaalde bestelling zonder geboekte betaling",
+      "rulePayment_other": "{{count}} facturen van betaalde bestellingen zonder geboekte betaling",
+      "rulePaymentAction": "Betalingen boeken"
     }
   }
 }

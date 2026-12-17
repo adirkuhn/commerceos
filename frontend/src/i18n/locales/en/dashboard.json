@@ -167,7 +167,10 @@
       "bankAction": "Match transactions",
       "drafts_one": "{{count}} purchase document to book",
       "drafts_other": "{{count}} purchase documents to book",
-      "draftsAction": "Book documents"
+      "draftsAction": "Book documents",
+      "rulePayment_one": "{{count}} invoice from a paid order without its payment recorded",
+      "rulePayment_other": "{{count}} invoices from paid orders without their payment recorded",
+      "rulePaymentAction": "Record the payments"
     }
   }
 }

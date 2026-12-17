@@ -15,7 +15,9 @@
       "open": "Open",
       "overdue": "Overdue",
       "paid": "Paid",
-      "external": "External"
+      "external": "External",
+      "rulePaymentFailed": "Payment not recorded by a rule",
+      "clearRulePaymentFailed": "Show all invoices"
     },
     "col": {
       "number": "Number",

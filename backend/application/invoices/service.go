@@ -261,18 +261,19 @@ func (s *Service) shopNow(ctx context.Context) (time.Time, error) {
 // Issue numbers, dates and fixes a complete draft. The number is taken
 // only once the draft is known to be complete, so the series has no gaps.
 func (s *Service) Issue(ctx context.Context, id string) (*invoices.Invoice, error) {
-	return s.issueDraft(ctx, id, false)
+	out, _, err := s.issueDraft(ctx, id, false)
+	return out, err
 }
 
-// IssuePaid is Issue for an invoice its caller is about to record paid
-// in full (an order rule settling a paid order): it keeps the paid
-// payment text.
-func (s *Service) IssuePaid(ctx context.Context, id string) (*invoices.Invoice, error) {
-	return s.issueDraft(ctx, id, true)
-}
-
-func (s *Service) issueDraft(ctx context.Context, id string, paid bool) (*invoices.Invoice, error) {
+// issueDraft issues a draft; settle also records the payment of the paid
+// order it was made from, in the same transaction, when that payment can
+// be recorded (OrderPaymentReady): only then does it keep the paid payment
+// text. Otherwise it is issued as any other and plan says why. A payment
+// that fails to save fails the issue, so no invoice says it was paid
+// without its payment.
+func (s *Service) issueDraft(ctx context.Context, id string, settle bool) (*invoices.Invoice, OrderPayment, error) {
 	var out invoices.Invoice
+	plan := OrderPayment{State: OrderPaymentNone}
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, id)
 		if err != nil {
@@ -302,6 +303,14 @@ func (s *Service) issueDraft(ctx context.Context, id string, paid bool) (*invoic
 			}
 			series = original.WorkflowID
 		}
+		if settle {
+			// Worked out as issued: its issue date keeps the payment out
+			// of a closed period.
+			if plan, err = s.orderPayment(ctx, probe); err != nil {
+				return err
+			}
+		}
+		paid := plan.State == OrderPaymentReady
 		if err := s.issue(ctx, inv, series, today, paid); err != nil {
 			return err
 		}
@@ -309,13 +318,24 @@ func (s *Service) issueDraft(ctx context.Context, id string, paid bool) (*invoic
 			return err
 		}
 		out = *inv
-		return eventrecord.Record(ctx, s.outbox, events.InvoiceIssued, inv.ID,
-			eventrecord.Data{"number": inv.Number, "gross_minor_units": inv.Totals().Gross, "currency": inv.Currency})
+		if err := eventrecord.Record(ctx, s.outbox, events.InvoiceIssued, inv.ID,
+			eventrecord.Data{"number": inv.Number, "gross_minor_units": inv.Totals().Gross, "currency": inv.Currency}); err != nil {
+			return err
+		}
+		if !paid {
+			return nil
+		}
+		withPayment, err := s.recordPayment(ctx, inv.ID, plan.input(*inv.SalesOrderID))
+		if err != nil {
+			return err
+		}
+		out = *withPayment
+		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("issueInvoice: %w", err)
+		return nil, plan, fmt.Errorf("issueInvoice: %w", err)
 	}
-	return &out, nil
+	return &out, plan, nil
 }
 
 // issue numbers a complete draft in the series of the workflow series

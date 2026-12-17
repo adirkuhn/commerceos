@@ -28,6 +28,7 @@ paths:
         - { name: recurring_invoice_id, in: query, description: The invoices a recurring invoice made., schema: { type: string } }
         - { name: sales_order_id, in: query, description: The order's invoice, if any (zero or one result)., schema: { type: string } }
         - { name: external, in: query, description: Only invoices recorded from elsewhere (true) or only the shop's own (false)., schema: { type: boolean } }
+        - { name: rule_payment_failed, in: query, description: "Only invoices an order rule issued but could not record their order's payment on, still without a payment and not credited.", schema: { type: boolean } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
       responses:

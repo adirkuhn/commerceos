@@ -63,7 +63,7 @@ func TestGetFinancialOverview_full(t *testing.T) {
 		OSS: &appvat.DueOSSQuarter{Start: day(10, 1), End: day(12, 31), VATMinor: 1900, Deadline: time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)},
 		Profit: &finoverview.Profit{Range: statements.Range{From: day(1, 1), To: day(12, 5)},
 			Compare: statements.Range{From: day(1, 1).AddDate(-1, 0, 0), To: day(12, 5).AddDate(-1, 0, 0)}, RevenueMinor: 90000, ResultMinor: 40000},
-		Attention:   &finoverview.Attention{PostingProblems: 2, OpenTransactions: 7, DraftDocuments: 3, MissingRoles: []finoverview.MissingRole{finoverview.MissingStock}},
+		Attention:   &finoverview.Attention{PostingProblems: 2, OpenTransactions: 7, DraftDocuments: 3, RulePaymentFailed: 1, MissingRoles: []finoverview.MissingRole{finoverview.MissingStock}},
 		Unavailable: []finoverview.Section{finoverview.SectionOSS},
 	}
 	w := getOverview(t, fakeOverview{o: o})
@@ -82,6 +82,7 @@ func TestGetFinancialOverview_full(t *testing.T) {
 	assert.Equal(t, int64(1900), d.Oss.VatMinor)
 	assert.Equal(t, int64(40000), d.Profit.ResultMinor)
 	assert.Equal(t, []genstatements.OverviewAttentionMissingRoles{genstatements.OverviewAttentionMissingRolesStock}, d.Attention.MissingRoles)
+	assert.Equal(t, 1, d.Attention.RulePaymentFailed)
 	assert.Equal(t, []genstatements.FinancialOverviewUnavailable{genstatements.FinancialOverviewUnavailableOss}, d.Unavailable)
 }
 
