@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -216,5 +216,69 @@ describe('PaymentMethodsSection', () => {
 
     const needs = await screen.findByRole('region', { name: 'Needs mapping' })
     expect(within(needs).queryAllByRole('option', { name: '+ Add account' })).toHaveLength(0)
+  })
+
+  describe('dragging', () => {
+    const dataTransfer = () => ({ setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '', dropEffect: '' })
+    const dragOnto = (key: string, name: string) => {
+      fireEvent.dragStart(screen.getByTestId(`drag-${key}`), { dataTransfer: dataTransfer() })
+      const region = screen.getByRole('region', { name })
+      fireEvent.dragOver(region, { dataTransfer: dataTransfer() })
+      fireEvent.drop(region, { dataTransfer: dataTransfer() })
+    }
+
+    it('sends a method\'s money to the account it is dropped on, even one without methods yet', async () => {
+      answerSaves()
+      show()
+      await screen.findByRole('region', { name: 'Needs mapping' })
+      expect(screen.queryByRole('region', { name: 'Stripe' })).not.toBeInTheDocument()
+
+      fireEvent.dragStart(screen.getByTestId('drag-pos:voucher'), { dataTransfer: dataTransfer() })
+      const stripe = screen.getByRole('region', { name: 'Stripe' })
+      expect(within(stripe).getByText('Drop here to send their money to this account')).toBeInTheDocument()
+      fireEvent.dragOver(stripe, { dataTransfer: dataTransfer() })
+      fireEvent.drop(stripe, { dataTransfer: dataTransfer() })
+
+      await waitFor(() => expect(api.updatePaymentMethods).toHaveBeenCalledWith('t', [
+        { channel: 'pos', code: 'voucher', name: '', kind: '', account_id: 'fa-stripe', not_paid_at_checkout: false }]))
+      expect(await within(group('Stripe')).findByText('voucher')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
+    })
+
+    it('takes the other selected methods along', async () => {
+      answerSaves()
+      show()
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Gift card' }))
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Select Credit card' }))
+
+      dragOnto('pos:voucher', 'Not paid at checkout')
+
+      await waitFor(() => expect(api.updatePaymentMethods).toHaveBeenCalledWith('t', expect.arrayContaining([
+        expect.objectContaining({ code: 'voucher', account_id: null, not_paid_at_checkout: true }),
+        expect.objectContaining({ code: 'stripe_cc', account_id: null, not_paid_at_checkout: true }),
+      ])))
+      expect(vi.mocked(api.updatePaymentMethods).mock.calls[0][1]).toHaveLength(2)
+      expect(screen.queryByRole('region', { name: 'Selected payment methods' })).not.toBeInTheDocument()
+    })
+
+    it('saves nothing when dropped where it already is', async () => {
+      answerSaves()
+      show()
+      await screen.findByRole('region', { name: 'Revolut merchant' })
+
+      dragOnto('pos:card', 'Revolut merchant')
+
+      expect(api.updatePaymentMethods).not.toHaveBeenCalled()
+      expect(screen.queryByRole('region', { name: 'Stripe' })).not.toBeInTheDocument()
+    })
+
+    it('has no handles for those who only read', async () => {
+      auth.role = 'customer_staff'
+      answerSaves()
+      show()
+      await screen.findByRole('region', { name: 'Needs mapping' })
+
+      expect(screen.queryByTestId('drag-pos:voucher')).not.toBeInTheDocument()
+    })
   })
 })

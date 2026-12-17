@@ -67,5 +67,9 @@
     "provider": "Aanbieder",
     "create": "Toevoegen",
     "cancel": "Annuleren"
+  },
+  "drag": {
+    "dropHere": "Zet ze hier neer om hun geld naar deze rekening te sturen",
+    "handle": "Sleep naar een rekening om het geld daarheen te sturen"
   }
 }

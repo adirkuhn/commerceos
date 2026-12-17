@@ -67,5 +67,9 @@
     "provider": "Provider",
     "create": "Add",
     "cancel": "Cancel"
+  },
+  "drag": {
+    "dropHere": "Drop here to send their money to this account",
+    "handle": "Drag onto an account to send its money there"
   }
 }
