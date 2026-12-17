@@ -253,6 +253,8 @@
     "earlierDocument": "documento anterior deste fornecedor",
     "sender": "Remetente no arquivo:",
     "makeSupplier": "Criar fornecedor",
+    "sameName": "Mesmo nome do fornecedor existente {{name}}. Usar esse?",
+    "useSupplier": "Usar {{name}}",
     "lines": "Linhas",
     "categories": "Categorias",
     "done_one": "1 campo preenchido a partir do {{source}}.",

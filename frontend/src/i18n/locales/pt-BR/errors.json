@@ -708,6 +708,7 @@
   "INCOMING_READING_OFF": "Nesta instalação os documentos não são lidos automaticamente.",
   "INCOMING_NOTHING_TO_READ": "Este documento não tem arquivo para ler.",
   "INCOMING_NO_SUPPLIER_READ": "Nenhum nome de remetente foi lido do arquivo, então não há fornecedor para criar.",
+  "INCOMING_SUPPLIER_NOT_SUGGESTED": "Esse fornecedor não é um dos sugeridos para o remetente no arquivo. Escolha uma sugestão ou crie um novo fornecedor.",
   "INCOMING_NO_THUMBNAIL": "Este documento não tem PDF nem imagem para mostrar em miniatura.",
   "INCOMING_THUMBNAIL_UNAVAILABLE": "A imagem deste documento não pode ser feita agora. Tente de novo mais tarde.",
   "SUPPLIER_INVALID_PAYMENT_TERM": "Um prazo de pagamento é de 0 a 365 dias.",

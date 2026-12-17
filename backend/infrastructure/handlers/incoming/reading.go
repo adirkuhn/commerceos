@@ -3,6 +3,7 @@ package incoming
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"sort"
 
@@ -11,6 +12,7 @@ import (
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
@@ -19,7 +21,8 @@ import (
 type readingService interface {
 	Recognition(ctx context.Context, id string) (*incoming.Recognition, error)
 	ReadAgain(ctx context.Context, id string) (*incoming.Recognition, error)
-	SupplierFromReading(ctx context.Context, id string) (*incoming.Document, error)
+	SupplierFromReading(ctx context.Context, id, useID string) (*incoming.Document, error)
+	SupplierSuggestions(ctx context.Context, id string) ([]parties.Party, error)
 	ChooseReadLines(ctx context.Context, id string, useReading bool) (*incoming.Document, error)
 	Hints(ctx context.Context, supplierID string, kind incoming.Kind) (*appincoming.SupplierHints, error)
 }
@@ -48,8 +51,31 @@ func (h *Handler) ChooseIncomingReadLines(c *gin.Context, id string) {
 }
 
 func (h *Handler) CreateSupplierFromReading(c *gin.Context, id string) {
-	d, err := h.svc.SupplierFromReading(c.Request.Context(), id)
+	// The body is optional: without one a new supplier is made, as before.
+	var req genincoming.SupplierFromReadingInput
+	if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	useID := ""
+	if req.SupplierId != nil {
+		useID = *req.SupplierId
+	}
+	d, err := h.svc.SupplierFromReading(c.Request.Context(), id, useID)
 	h.answer(c, http.StatusOK, d, err)
+}
+
+func (h *Handler) ListIncomingSupplierSuggestions(c *gin.Context, id string) {
+	ps, err := h.svc.SupplierSuggestions(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	out := make([]genincoming.SupplierSuggestion, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, genincoming.SupplierSuggestion{Id: p.ID, Name: p.Name})
+	}
+	c.JSON(http.StatusOK, genincoming.SupplierSuggestionsResponse{Data: out})
 }
 
 func (h *Handler) GetIncomingSupplierHints(c *gin.Context, supplierID string, p genincoming.GetIncomingSupplierHintsParams) {

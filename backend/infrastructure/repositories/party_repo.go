@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -116,6 +117,42 @@ func (r *PartyRepo) ByKeys(ctx context.Context, kind parties.Kind, vats, kvks, i
 		return nil, fmt.Errorf("partyRepo.ByKeys: %w", err)
 	}
 	return r.withOrigins(tx, kind, rows, true)
+}
+
+// ByName reads the suppliers whose name compares as name's: those whose
+// name holds the longest word of it, through the trigram index on the
+// name (idx_suppliers_name_trgm), kept when the whole name compares the
+// same. Customers are not looked up by name: their name is not indexed.
+func (r *PartyRepo) ByName(ctx context.Context, kind parties.Kind, name string) ([]parties.Party, error) {
+	if kind != parties.Supplier {
+		return nil, fmt.Errorf("partyRepo.ByName: %w", parties.ErrUnknownKind)
+	}
+	want := parties.NormName(name)
+	word := ""
+	for _, w := range strings.Fields(want) {
+		if len([]rune(w)) > len([]rune(word)) {
+			word = w
+		}
+	}
+	if word == "" {
+		return nil, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []partyRow
+	if err := tx.Raw("SELECT "+supplierPartyColumns+" FROM suppliers WHERE immutable_unaccent(name) ILIKE immutable_unaccent(?)",
+		"%"+word+"%").Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("partyRepo.ByName: %w", err)
+	}
+	same := rows[:0]
+	for _, row := range rows {
+		if parties.NormName(row.Name) == want {
+			same = append(same, row)
+		}
+	}
+	return r.withOrigins(tx, kind, same, true)
 }
 
 // All reads every party of kind, with the sources that delivered it: one

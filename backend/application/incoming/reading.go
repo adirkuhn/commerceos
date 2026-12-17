@@ -3,6 +3,7 @@ package incoming
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -25,6 +26,14 @@ type SupplierFinder interface {
 	FindByID(ctx context.Context, id string) (*suppliersDomain.Supplier, error)
 }
 
+// SupplierMatcher finds the supplier a reading names that is here
+// already (application/parties.Finder): by a strong key, to use it, or by
+// the same name only, to suggest it.
+type SupplierMatcher interface {
+	dedupe.Finder[parties.Candidate]
+	SameName(ctx context.Context, c parties.Candidate) ([]parties.Party, error)
+}
+
 // reading is what the service needs to have files read: without it
 // documents are simply not read.
 type reading struct {
@@ -33,14 +42,15 @@ type reading struct {
 	suppliers SupplierFinder
 	create    SupplierCreator
 	// parties finds the supplier a reading names that is here already
-	// (same VAT, KVK or IBAN number); nil makes a new one every time.
-	parties dedupe.Finder[parties.Candidate]
+	// (same VAT, KVK or IBAN number), and those of the same name to
+	// suggest; nil makes a new one every time.
+	parties SupplierMatcher
 }
 
 // WithSupplierMatching has "make supplier" use the supplier already here
-// with the read VAT, KVK or IBAN number instead of making a second one.
-// After WithReading.
-func (s *Service) WithSupplierMatching(f dedupe.Finder[parties.Candidate]) *Service {
+// with the read VAT, KVK or IBAN number instead of making a second one,
+// and suggest those with the read name. After WithReading.
+func (s *Service) WithSupplierMatching(f SupplierMatcher) *Service {
 	if s.reading != nil {
 		s.reading.parties = f
 	}
@@ -212,18 +222,73 @@ func (s *Service) ChooseReadLines(ctx context.Context, id string, useReading boo
 	return out, nil
 }
 
+// readCandidate is the sender a reading read, as parties compares it.
+func readCandidate(read incoming.ReadSupplier) parties.Candidate {
+	return parties.Candidate{Keys: parties.Keys{Name: read.Name, Email: read.Email,
+		VATNumber: read.VATNumber, KVKNumber: read.KVK, IBAN: read.IBAN, Postcode: read.Zipcode}}
+}
+
+// matchRead finds the supplier here the sender read is (by its VAT, KVK
+// or IBAN number); else the suppliers here of its name that nothing else
+// tells apart from it, to suggest (parties.SameName).
+func (s *Service) matchRead(ctx context.Context, read incoming.ReadSupplier) (string, []parties.Party, error) {
+	if s.reading.parties == nil {
+		return "", nil, nil
+	}
+	c := readCandidate(read)
+	ms, err := s.reading.parties.FindExisting(ctx, []parties.Candidate{c})
+	if err != nil {
+		return "", nil, err
+	}
+	if len(ms) == 1 {
+		return ms[0].ID, nil, nil
+	}
+	same, err := s.reading.parties.SameName(ctx, c)
+	return "", same, err
+}
+
+// SupplierSuggestions are the suppliers here with the name of a draft's
+// sender read, when making a supplier of it would make a new one: the
+// ones the duplicates list would propose on name with it (parties.ByName).
+// Only suggestions: the user picks one (SupplierFromReading), or not.
+func (s *Service) SupplierSuggestions(ctx context.Context, id string) ([]parties.Party, error) {
+	if s.reading == nil {
+		return nil, nil
+	}
+	var out []parties.Party
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil || d.Status != incoming.Draft {
+			return err
+		}
+		rec, err := s.reading.recs.GetRecognition(ctx, id)
+		if err != nil || rec == nil || strings.TrimSpace(rec.Supplier.Name) == "" {
+			return err
+		}
+		_, out, err = s.matchRead(ctx, rec.Supplier)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("incomingSupplierSuggestions: %w", err)
+	}
+	return out, nil
+}
+
 // SupplierFromReading makes a supplier of what a draft's file says about
 // its sender, and makes it the draft's supplier when it has none. A
 // supplier here already with the read VAT, KVK or IBAN number is used
-// instead of making a second one.
-func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming.Document, error) {
+// instead of making a second one. useID, one of the SupplierSuggestions,
+// is used instead of making one; when there were suggestions, the choice
+// is recorded.
+func (s *Service) SupplierFromReading(ctx context.Context, id, useID string) (*incoming.Document, error) {
 	if s.reading == nil {
 		return nil, incoming.ErrReadingOff
 	}
 	var read incoming.ReadSupplier
-	// supplierID is the supplier here already that the reading names, or
-	// the one made of it.
+	// supplierID is the supplier here already that the reading names, the
+	// suggested one chosen, or the one made of the reading.
 	var supplierID string
+	var suggested []string
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		d, err := s.repo.Get(ctx, id)
 		if err != nil {
@@ -240,15 +305,21 @@ func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming
 			return incoming.ErrNoSupplierRead
 		}
 		read = rec.Supplier
-		if s.reading.parties == nil {
-			return nil
+		matched, same, err := s.matchRead(ctx, read)
+		if err != nil {
+			return err
 		}
-		ms, err := s.reading.parties.FindExisting(ctx, []parties.Candidate{{Keys: parties.Keys{Name: read.Name, Email: read.Email,
-			VATNumber: read.VATNumber, KVKNumber: read.KVK, IBAN: read.IBAN, Postcode: read.Zipcode}}})
-		if len(ms) == 1 {
-			supplierID = ms[0].ID
+		supplierID = matched
+		for _, p := range same {
+			suggested = append(suggested, p.ID)
 		}
-		return err
+		if useID != "" {
+			if !slices.Contains(suggested, useID) {
+				return incoming.ErrSupplierNotSuggested
+			}
+			supplierID = useID
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, fmt.Errorf("supplierFromReading: %w", err)
@@ -273,10 +344,18 @@ func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming
 		if err != nil {
 			return err
 		}
+		changes := eventrecord.NewChanges()
 		if d.Status == incoming.Draft && d.SupplierID == nil && rec != nil {
 			fields, err := rec.Apply(d, incoming.Proposal{SupplierID: incoming.Propose(supplierID, incoming.MarkRead)}, s.now().UTC())
 			if err != nil {
 				return err
+			}
+			if len(fields) == 0 && useID != "" {
+				// The user changed the supplier field before, which a
+				// reading leaves alone; the suggestion picked is their own
+				// choice.
+				d.SupplierID = &supplierID
+				fields = append(fields, incoming.FieldSupplier)
 			}
 			if len(fields) > 0 {
 				if err := s.repo.Update(ctx, d); err != nil {
@@ -288,6 +367,17 @@ func (s *Service) SupplierFromReading(ctx context.Context, id string) (*incoming
 				if err := eventrecord.Record(ctx, s.outbox, events.IncomingDocumentUpdated, id, eventrecord.Data{"kind": string(d.Kind), "lines": len(d.Lines)}); err != nil {
 					return err
 				}
+				changes = changes.Set("supplier_id", nil, supplierID)
+			}
+		}
+		if len(suggested) > 0 {
+			use := "new"
+			if useID != "" {
+				use = "existing"
+			}
+			if err := eventrecord.Record(ctx, s.outbox, events.IncomingDocumentReadSupplierChosen, id,
+				eventrecord.Data{"use": use, "reason": string(parties.ByName), "suggested": suggested}, changes); err != nil {
+				return err
 			}
 		}
 		out, err = s.repo.Get(ctx, id)

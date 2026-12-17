@@ -4,6 +4,7 @@ package repositories_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -93,6 +94,64 @@ func TestPartyRepo_ByKeys_and_All(t *testing.T) {
 		assert.Equal(t, "9999 ZZ", sup[0].Postcode)
 		_, err = repo.ByKeys(ctx, "other", nil, nil, nil, nil)
 		assert.ErrorIs(t, err, parties.ErrUnknownKind)
+		return nil
+	}))
+}
+
+// A name is looked up as it compares (legal form, case, accents and
+// punctuation aside), through the trigram index on the supplier's name.
+func TestPartyRepo_ByName(t *testing.T) {
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	repo := repositories.NewPartyRepo(db)
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		bare := newPartySupplier(t, ctx, suppliersDomain.Supplier{Name: "Harbour Páper"})
+		withVAT := newPartySupplier(t, ctx, suppliersDomain.Supplier{Name: "harbour-paper B.V.",
+			Details: suppliersDomain.Details{VATNumber: "NL123456782B01", Postcode: "1011 AB"}})
+		newPartySupplier(t, ctx, suppliersDomain.Supplier{Name: "Harbour Papers Trading"})
+		newPartySupplier(t, ctx, suppliersDomain.Supplier{Name: "Other Paper"})
+
+		got, err := repo.ByName(ctx, parties.Supplier, "HARBOUR PAPER GmbH")
+		require.NoError(t, err)
+		ids := []string{}
+		for _, p := range got {
+			ids = append(ids, p.ID)
+		}
+		assert.ElementsMatch(t, []string{bare.ID, withVAT.ID}, ids)
+		for _, p := range got {
+			if p.ID == withVAT.ID {
+				assert.Equal(t, "NL123456782B01", p.VATNumber)
+				assert.Equal(t, "1011 AB", p.Postcode)
+			}
+		}
+
+		got, err = repo.ByName(ctx, parties.Supplier, "AB")
+		require.NoError(t, err)
+		assert.Empty(t, got, "a name too short to tell anything")
+		_, err = repo.ByName(ctx, "other", "Harbour Paper")
+		assert.ErrorIs(t, err, parties.ErrUnknownKind)
+		return nil
+	}))
+}
+
+// Looking a name up among many suppliers goes by the trigram index on the
+// name, not through every supplier.
+func TestPartyRepo_ByName_uses_the_index(t *testing.T) {
+	db := newIntegrationDB(t)
+	tid, ctx := newTestTenant()
+	repo := repositories.NewPartyRepo(db)
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		require.NoError(t, tx(ctx).Exec(`INSERT INTO suppliers (tenant_id, name) SELECT ?, 'Supplier ' || g || ' Trading' FROM generate_series(1, 20000) g`, tid).Error)
+		newPartySupplier(t, ctx, suppliersDomain.Supplier{Name: "Harbour Paper"})
+		require.NoError(t, tx(ctx).Exec(`ANALYZE suppliers`).Error)
+		var plan []string
+		require.NoError(t, tx(ctx).Raw(`EXPLAIN SELECT id FROM suppliers WHERE immutable_unaccent(name) ILIKE immutable_unaccent(?)`, "%harbour%").Scan(&plan).Error)
+		assert.Contains(t, strings.Join(plan, "\n"), "idx_suppliers_name_trgm")
+		start := time.Now()
+		got, err := repo.ByName(ctx, parties.Supplier, "Harbour Paper B.V.")
+		require.NoError(t, err)
+		assert.Len(t, got, 1)
+		assertNotSlow(t, time.Since(start), time.Second, "one name among 20k suppliers")
 		return nil
 	}))
 }

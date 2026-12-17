@@ -42,6 +42,20 @@ func (f Finder) FindExisting(ctx context.Context, in []parties.Candidate) ([]ded
 	return parties.MatchExisting(f.Kind, in, stored), nil
 }
 
+// SameName are the parties here a candidate not stored yet has the name
+// of, nothing else telling them apart (parties.SameName): suggestions for
+// the shop to pick, never linked. Looked up by the name's index.
+func (f Finder) SameName(ctx context.Context, c parties.Candidate) ([]parties.Party, error) {
+	if parties.NormName(c.Name) == "" {
+		return nil, nil
+	}
+	stored, err := f.Store.ByName(ctx, f.Kind, c.Name)
+	if err != nil {
+		return nil, err
+	}
+	return parties.SameName(c, stored), nil
+}
+
 // Customers is what merging needs of the customers.
 type Customers interface {
 	FindByID(ctx context.Context, id string) (*customers.Customer, error)

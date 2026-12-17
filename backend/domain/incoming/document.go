@@ -50,6 +50,7 @@ var (
 	ErrReadingOff          = errs.New("INCOMING_READING_OFF", "documents are not read on this installation")
 	ErrNothingToRead       = errs.New("INCOMING_NOTHING_TO_READ", "the document has no file to read")
 	ErrNoSupplierRead      = errs.New("INCOMING_NO_SUPPLIER_READ", "nothing was read about the sender to make a supplier of")
+	ErrSupplierNotSuggested = errs.New("INCOMING_SUPPLIER_NOT_SUGGESTED", "that supplier is not one suggested for the sender read; pick a suggestion or make a new supplier")
 	ErrFileTooLarge        = errs.New("INCOMING_FILE_TOO_LARGE", "a file can be at most 10 MB")
 	ErrNoPurchaseOrder     = errs.New("INCOMING_NO_PURCHASE_ORDER", "only a purchase order's invoice is linked to one of its deliveries")
 	ErrUnknownDelivery     = errs.New("INCOMING_UNKNOWN_DELIVERY", "pick a finished delivery of this document's purchase order")

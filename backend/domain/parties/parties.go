@@ -156,6 +156,9 @@ type Store interface {
 	// ByKeys are the parties of kind with one of the VAT, KVK or IBAN
 	// numbers or emails (all as they compare); looked up by index.
 	ByKeys(ctx context.Context, kind Kind, vats, kvks, ibans, emails []string) ([]Party, error)
+	// ByName are the parties of kind whose name compares as name's
+	// (NormName), read by index; suppliers only (ErrUnknownKind else).
+	ByName(ctx context.Context, kind Kind, name string) ([]Party, error)
 	// All are the parties of kind, for the duplicates list.
 	All(ctx context.Context, kind Kind) ([]Party, error)
 	// Bookings are the journal entries, not reversed, that name the party.

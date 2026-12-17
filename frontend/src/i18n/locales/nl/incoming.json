@@ -253,6 +253,8 @@
     "earlierDocument": "eerder document van deze leverancier",
     "sender": "Afzender op het bestand:",
     "makeSupplier": "Leverancier maken",
+    "sameName": "Zelfde naam als bestaande leverancier {{name}}. Die gebruiken?",
+    "useSupplier": "{{name}} gebruiken",
     "lines": "Regels",
     "categories": "Categorieën",
     "done_one": "1 veld ingevuld uit de {{source}}.",

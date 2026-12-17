@@ -39,6 +39,8 @@ var (
 		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled).")
 	IncomingDocumentReadLinesChosen = defineAction("incoming.document.read_lines_chosen",
 		"The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines).")
+	IncomingDocumentReadSupplierChosen = defineAction("incoming.document.read_supplier_chosen",
+		"The sender read from a draft incoming document's file would have been made a new supplier while suppliers here have its name with nothing else to tell them apart (suggested, never linked by themselves), and the user chose: one of them, or a new supplier. entity_id is the document (data: use = existing or new, reason = name, suggested: the supplier ids suggested; changes: supplier_id when the draft got it).")
 	IncomingEmailAdded = defineAction("incoming.email.added",
 		"A mail's files were added as draft incoming documents; entity_id is the mail (data: documents; linked, its files stored already, linked to the documents holding them -- incoming.document.source_linked). Never the sender, subject or file names.")
 	IncomingMailboxUpdated = defineAction("incoming.mailbox.updated",

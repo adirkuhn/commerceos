@@ -1,10 +1,11 @@
 import { EntityLink } from '../entities/EntityLink'
-import { Loader2, ScanText, TriangleAlert, UserPlus } from 'lucide-react'
+import { Loader2, ScanText, TriangleAlert, UserCheck, UserPlus } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Money } from '../format/amountVisibility'
 import { sourcesOf } from './reading'
 import { RemarkIcon } from './Remarks'
-import type { IncomingReading } from './types'
+import type { IncomingReading, SupplierSuggestion } from './types'
 
 interface Props {
   reading: IncomingReading
@@ -16,12 +17,18 @@ interface Props {
   draft: boolean
   busy: boolean
   onMakeSupplier: () => void
+  /**
+   * Suppliers here with the sender's name, nothing else telling them
+   * apart: offered next to making a new one, used only on the user's click.
+   */
+  suggestions?: SupplierSuggestion[]
+  onUseSupplier?: (supplierId: string) => void
 }
 
 // What reading the document's file did: still reading, what it filled in
 // and from what, what could not be read, and the sender it found when
 // none of the shop's suppliers is it.
-export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currency, draft, busy, onMakeSupplier }: Props) {
+export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currency, draft, busy, onMakeSupplier, suggestions = [], onUseSupplier }: Props) {
   const { t, i18n } = useTranslation('incoming')
   const filled = Object.keys(reading.marks).length
   const source = new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(sourcesOf(reading).map(s => t(`reading.source.${s}`)))
@@ -76,8 +83,29 @@ export function IncomingReadingPanel({ reading, hasSupplier, grossMinor, currenc
           <button type="button" onClick={onMakeSupplier} disabled={busy} className="ml-auto flex items-center gap-1 text-accent hover:underline disabled:opacity-50">
             <UserPlus size={12} /> {t('reading.makeSupplier')}
           </button>
+          {suggestions.map(s => (
+            <p key={s.id} className="basis-full flex flex-wrap items-center gap-2 text-ink-3" data-testid="incoming-reading-suggestion">
+              <span>
+                <SameName text={t('reading.sameName', { name: NAME })}>
+                  <EntityLink type="supplier" id={s.id} className="font-medium text-ink hover:underline">{s.name}</EntityLink>
+                </SameName>
+              </span>
+              <button type="button" onClick={() => onUseSupplier?.(s.id)} disabled={busy} className="ml-auto flex items-center gap-1 text-accent hover:underline disabled:opacity-50">
+                <UserCheck size={12} /> {t('reading.useSupplier', { name: s.name })}
+              </button>
+            </p>
+          ))}
         </div>
       )}
     </section>
   )
+}
+
+// NAME stands for the supplier's name in its sentence, where SameName puts
+// the link to it: the sentence stays whole for the translation.
+const NAME = '\u0000'
+
+function SameName({ text, children }: { text: string, children: ReactNode }) {
+  const [before, after = ''] = text.split(NAME)
+  return <>{before}{children}{after}</>
 }
