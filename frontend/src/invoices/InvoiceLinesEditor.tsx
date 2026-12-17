@@ -8,7 +8,7 @@ import { LineCategoryPicker } from '../documents/lines/LineCategoryPicker'
 import { LineVatPicker } from '../documents/lines/LineVatPicker'
 import { lineAmount, parseMinor, parseQuantity } from './numbers'
 import { useLineDefaults } from '../documents/lines/LineChoices'
-import { isBlank, newLine, type DraftErrors, type DraftLine } from './draft'
+import { copiedAmount, isBlank, isCopied, newLine, type DraftErrors, type DraftLine } from './draft'
 
 const cell = 'w-full px-2 py-1.5 text-sm rounded-md bg-transparent border border-transparent hover:border-line focus:border-line focus:bg-raised outline-none focus:ring-1 focus:ring-focus'
 
@@ -17,7 +17,7 @@ const cell = 'w-full px-2 py-1.5 text-sm rounded-md bg-transparent border border
 // stacks: description; quantity, price and amount; then VAT.
 export const invoiceLineGrid = 'grid grid-cols-[5rem_minmax(0,1fr)_minmax(0,1fr)_2rem] sm:grid-cols-[minmax(0,1fr)_5rem_7rem_9rem_7rem_2rem] gap-x-2 gap-y-1 items-start'
 
-export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], currency, errors }: {
+export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], currency, errors, pricesIncludeTax = false }: {
   lines: DraftLine[]
   onChange: (lines: DraftLine[]) => void
   vatCodes: VatCode[]
@@ -25,6 +25,8 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], c
   accounts?: LedgerAccount[]
   currency: string
   errors: DraftErrors['lines']
+  // How the amounts are shown; a copied line's follows it.
+  pricesIncludeTax?: boolean
 }) {
   const { t } = useTranslation(['invoices', 'documents'])
   const set = (key: string, patch: Partial<DraftLine>) => onChange(lines.map(l => (l.key === key ? { ...l, ...patch } : l)))
@@ -83,7 +85,9 @@ export function InvoiceLinesEditor({ lines, onChange, vatCodes, accounts = [], c
                 onChange={id => set(l.key, { vatCodeId: id })} className={cell} />
             </div>
             <p className="py-2 px-2 text-right tabular-nums text-sm text-ink">
-              {qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : <span className="text-danger text-xs">{t('editor.badNumber')}</span>}
+              {isCopied(l)
+                ? <Money minor={copiedAmount(l.copied, pricesIncludeTax)} currency={currency} />
+                : qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : <span className="text-danger text-xs">{t('editor.badNumber')}</span>}
             </p>
             <div className="text-right">
               <button type="button" aria-label={t('editor.removeLine', { n })} title={t('editor.removeLine', { n })}

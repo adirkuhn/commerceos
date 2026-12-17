@@ -59,7 +59,7 @@ func TestFromInvoice(t *testing.T) {
 	assert.Equal(t, []string{"Jan Voorbeeld", "Marktplatz 2", "10115 Berlin", "DE"}, d.Recipient.Lines)
 	assert.Equal(t, "DE123456789", d.Recipient.VATNumber)
 	require.Len(t, d.Lines, 2)
-	assert.Equal(t, documents.Line{Description: "Coffee beans", QuantityMilli: 2000, UnitPriceMinor: 1250, VATRateBasisPoints: 2100, AmountMinor: 2500}, d.Lines[0])
+	assert.Equal(t, documents.Line{Description: "Coffee beans", QuantityMilli: 2000, UnitPriceMinor: 1250, UnitPriceE4: 125000, VATRateBasisPoints: 2100, AmountMinor: 2500}, d.Lines[0])
 	assert.Equal(t, int64(3000), d.Net)
 	assert.Equal(t, int64(525+45), d.VAT)
 	assert.Equal(t, int64(3570), d.Gross)
@@ -70,6 +70,28 @@ func TestFromInvoice(t *testing.T) {
 
 	inv.Payments = []invoices.Payment{{AmountMinor: 1000}}
 	assert.Equal(t, int64(2570), documents.FromInvoice(inv, documents.SenderFrom(profile())).Unpaid, "less what was paid")
+}
+
+// An invoice copied from an order prints the amounts it was charged: each
+// line's, and totals that add those up (issue #116).
+func TestFromInvoice_copiedFromAnOrder(t *testing.T) {
+	inv := invoices.Invoice{Number: "2026-0003", Status: invoices.Issued, Language: "nl", Currency: "EUR", IssueDate: &day}
+	for _, a := range [][3]int64{{5, 913, 82}, {1, 450, 40}, {1, 733, 66}} {
+		l := invoices.Line{Description: "x", QuantityMilli: a[0] * 1000, VATRateBasisPoints: 900}
+		l.SetCopied(a[1], a[2], false)
+		inv.Lines = append(inv.Lines, l)
+	}
+
+	d := documents.FromInvoice(inv, documents.SenderFrom(profile()))
+
+	assert.Equal(t, int64(5000), d.Lines[0].QuantityMilli)
+	assert.Equal(t, int64(18260), d.Lines[0].UnitPriceE4, "1.826 per unit")
+	assert.Equal(t, int64(913), d.Lines[0].AmountMinor)
+	assert.Equal(t, int64(913+450+733), d.Net)
+	assert.Equal(t, int64(82+40+66), d.VAT, "as charged, not 20.96 x 9% = 1.89")
+	assert.Equal(t, int64(913+450+733+188), d.Gross)
+	assert.Equal(t, []documents.RateTotal{{RateBasisPoints: 900, Net: 2096, VAT: 188}}, d.ByRate)
+	assert.Equal(t, d.Gross, d.Unpaid)
 }
 
 func TestFromInvoice_creditNoteAndDraft(t *testing.T) {

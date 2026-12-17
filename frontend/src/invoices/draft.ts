@@ -14,6 +14,33 @@ export interface DraftLine {
   skuId: string | null
   // The line's category (a revenue account); null the sales account.
   ledgerAccountId: string | null
+  // A line copied from a sales order: what it was loaded with and the
+  // amounts it was charged. While its quantity, price and VAT code stay
+  // as loaded (isCopied) it counts as charged; edited, it is worked out
+  // from quantity x price again.
+  copied?: CopiedLine | null
+}
+
+export interface CopiedLine {
+  quantity: string
+  unitPrice: string
+  vatCodeId: string | null
+  unitPriceMinor: number
+  rate: number
+  net: number
+  vat: number
+}
+
+// isCopied: a line copied from an order, still as it was copied.
+export function isCopied(l: DraftLine): l is DraftLine & { copied: CopiedLine } {
+  const c = l.copied
+  return !!c && l.quantity === c.quantity && l.unitPrice === c.unitPrice && l.vatCodeId === c.vatCodeId
+}
+
+// copiedAmount is a copied line's total as shown: with VAT when the
+// prices include it.
+export function copiedAmount(c: CopiedLine, pricesIncludeTax: boolean): number {
+  return pricesIncludeTax ? c.net + c.vat : c.net
 }
 
 export interface DraftState {
@@ -65,11 +92,17 @@ export function draftFrom(inv: Invoice | null, language: string): DraftState {
     notes: inv.notes,
     layoutId: inv.layout_id ?? null,
     // A draft without lines still offers one to type in.
-    lines: inv.lines.length === 0 ? [newLine()] : inv.lines.map(l => ({
-      key: l.id, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
-      unitPrice: amountText(l.unit_price_minor), vatCodeId: l.vat_code_id, productId: l.product_id, skuId: l.sku_id,
-      ledgerAccountId: l.ledger_account_id ?? null,
-    })),
+    lines: inv.lines.length === 0 ? [newLine()] : inv.lines.map(l => {
+      const quantity = formatQuantity(l.quantity_milli, language)
+      const copied = l.net_minor != null && l.vat_minor != null
+      // A copied line shows its unit price as it comes, up to 4 decimals.
+      const unitPrice = copied && l.unit_price ? l.unit_price : amountText(l.unit_price_minor)
+      return {
+        key: l.id, description: l.description, quantity, unitPrice, vatCodeId: l.vat_code_id, productId: l.product_id, skuId: l.sku_id,
+        ledgerAccountId: l.ledger_account_id ?? null,
+        copied: copied ? { quantity, unitPrice, vatCodeId: l.vat_code_id, unitPriceMinor: l.unit_price_minor, rate: l.vat_rate_basis_points, net: l.net_minor ?? 0, vat: l.vat_minor ?? 0 } : null,
+      }
+    }),
   }
 }
 
@@ -82,12 +115,16 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
   const errors: DraftErrors = { lines: {} }
   const lines = d.lines.filter(l => l.description.trim() || l.unitPrice.trim()).map(l => {
     const quantity = parseQuantity(l.quantity)
-    const price = l.unitPrice.trim() === '' ? 0 : parseMinor(l.unitPrice)
+    // An unchanged copied line sends its price as it came, so it keeps
+    // its amounts (its shown price may have 4 decimals).
+    const price = isCopied(l) ? l.copied.unitPriceMinor : l.unitPrice.trim() === '' ? 0 : parseMinor(l.unitPrice)
     const bad: LineField[] = []
     if (quantity === null || quantity === 0) bad.push('quantity')
     if (price === null) bad.push('unitPrice')
     if (bad.length) errors.lines[l.key] = bad
-    return { description: l.description.trim(), quantity_milli: quantity ?? 0, unit_price_minor: price ?? 0, vat_code_id: l.vatCodeId, product_id: l.productId, sku_id: l.skuId,
+    // A saved line names itself (new lines have keys of their own).
+    const id = l.key.startsWith('new-') ? null : l.key
+    return { id, description: l.description.trim(), quantity_milli: quantity ?? 0, unit_price_minor: price ?? 0, vat_code_id: l.vatCodeId, product_id: l.productId, sku_id: l.skuId,
       ledger_account_id: l.ledgerAccountId }
   })
   let term: number | null = null

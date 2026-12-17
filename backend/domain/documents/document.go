@@ -64,11 +64,16 @@ type Logo struct {
 type Line struct {
 	// Description is "" on a shipping or fee line without a name of its
 	// own (Shipping, Fee), named in the document's language when printed.
-	Shipping           bool
-	Fee                bool
-	Description        string
-	QuantityMilli      int64
-	UnitPriceMinor     int64
+	Shipping       bool
+	Fee            bool
+	Description    string
+	QuantityMilli  int64
+	UnitPriceMinor int64
+	// UnitPriceE4 is the unit price printed, in ten-thousandths of the
+	// currency, when it need not be whole cents (an invoice line copied
+	// from an order: its amount over its quantity); 0 prints
+	// UnitPriceMinor.
+	UnitPriceE4        int64
 	VATRateBasisPoints int
 	AmountMinor        int64
 }
@@ -195,9 +200,10 @@ func FromInvoice(inv invoices.Invoice, sender Sender) Document {
 	}
 	for _, l := range inv.Lines {
 		d.Lines = append(d.Lines, Line{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
-			VATRateBasisPoints: l.VATRateBasisPoints, AmountMinor: l.Amount()})
+			UnitPriceE4: l.UnitPriceE4(inv.PricesIncludeTax), VATRateBasisPoints: l.VATRateBasisPoints, AmountMinor: inv.LineAmount(l)})
 	}
-	d.total()
+	// The invoice's own totals: a copied line counts as charged.
+	d.setTotals(inv.Totals())
 	d.Unpaid = d.Gross
 	if inv.Status == invoices.Issued {
 		d.Unpaid = inv.Settlement(time.Time{}).Balance
@@ -324,7 +330,10 @@ func (d *Document) total() {
 	for _, l := range d.Lines {
 		inv.Lines = append(inv.Lines, invoices.Line{QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATRateBasisPoints: l.VATRateBasisPoints})
 	}
-	t := inv.Totals()
+	d.setTotals(inv.Totals())
+}
+
+func (d *Document) setTotals(t invoices.Totals) {
 	d.Net, d.VAT, d.Gross = t.Net, t.VAT, t.Gross
 	d.ByRate = nil
 	for _, r := range t.ByRate {

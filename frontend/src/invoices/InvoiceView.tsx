@@ -227,7 +227,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
                   <div key={l.id} className={clsx(viewGrid, 'py-2 border-b border-line/60 text-sm')}>
                     <p className="col-span-4 sm:col-span-1 text-ink whitespace-pre-line">{l.description}</p>
                     <p className="text-right tabular-nums text-ink-2">{formatQuantity(l.quantity_milli, i18n.language)} ×</p>
-                    <p className="text-right tabular-nums text-ink-2"><Money minor={l.unit_price_minor} currency={invoice.currency} /></p>
+                    <p className="text-right tabular-nums text-ink-2"><Money minor={l.unit_price ? Number(l.unit_price) * 100 : l.unit_price_minor} maxDecimals={4} currency={invoice.currency} /></p>
                     <p className="text-right tabular-nums text-ink-3">{formatRate(l.vat_rate_basis_points, i18n.language)}</p>
                     <p className="text-right tabular-nums text-ink"><Money minor={l.amount_minor} currency={invoice.currency} /></p>
                   </div>

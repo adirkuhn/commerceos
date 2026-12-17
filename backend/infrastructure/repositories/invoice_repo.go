@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -82,6 +83,10 @@ type invoiceLineModel struct {
 	ProductID          *string `gorm:"type:uuid"`
 	SKUID              *string `gorm:"column:sku_id;type:uuid"`
 	LedgerAccountID    *string `gorm:"type:uuid"`
+	// NetMinor and VATMinor: the amounts a line copied from an order was
+	// charged (invoices.Line.NetMinor); NULL on a line typed in.
+	NetMinor *int64
+	VATMinor *int64 `gorm:"column:vat_minor"`
 }
 
 func (invoiceLineModel) TableName() string { return "invoice_lines" }
@@ -137,10 +142,18 @@ func (r *InvoiceRepo) saveLines(tx *gorm.DB, inv *invoices.Invoice) error {
 	}
 	rows := make([]invoiceLineModel, len(inv.Lines))
 	for i, l := range inv.Lines {
+		// A line saved again keeps its id (Update deleted the old rows
+		// first), so an editor holding it still names the same line; a
+		// new one gets one here (one batch insert names every id or none).
+		id := l.ID
+		if id == "" {
+			id = uuid.NewString()
+		}
 		rows[i] = invoiceLineModel{
-			TenantID: inv.TenantID, InvoiceID: inv.ID, Position: i, Description: l.Description,
+			ID: id, TenantID: inv.TenantID, InvoiceID: inv.ID, Position: i, Description: l.Description,
 			QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID,
 			VATRateBasisPoints: l.VATRateBasisPoints, ProductID: l.ProductID, SKUID: l.SKUID, LedgerAccountID: l.LedgerAccountID,
+			NetMinor: l.NetMinor, VATMinor: l.VATMinor,
 		}
 	}
 	if err := tx.Create(&rows).Error; err != nil {
@@ -503,6 +516,7 @@ func (r *InvoiceRepo) linesOf(tx *gorm.DB, ids []string) (map[string][]invoices.
 			ID: l.ID, Position: l.Position, Description: l.Description, QuantityMilli: l.QuantityMilli,
 			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints,
 			ProductID: l.ProductID, SKUID: l.SKUID, LedgerAccountID: l.LedgerAccountID,
+			NetMinor: l.NetMinor, VATMinor: l.VATMinor,
 		})
 	}
 	return byInvoice, nil

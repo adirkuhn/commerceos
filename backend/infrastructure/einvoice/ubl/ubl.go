@@ -173,6 +173,10 @@ type category struct {
 	code   string
 	net    int64
 	vat    int64
+	// charged is the VAT of its lines copied from an order, as charged;
+	// typedNet the net of the others, whose VAT is worked out.
+	charged  int64
+	typedNet int64
 }
 
 func (c category) category() taxCategory {
@@ -204,7 +208,8 @@ func categoryOf(code *vat.Code, rate int) (id, reasonCode, reason string) {
 // linesOf writes the invoice's lines and adds them up per VAT category.
 // A line's amount is without VAT; when the invoice's prices include VAT,
 // each category's VAT is the invoice's own (rounded once per rate, as
-// printed) and its lines' amounts are made to add up to the rest.
+// printed) and its lines' amounts are made to add up to the rest. A line
+// copied from an order states its net and counts its VAT as charged.
 func linesOf(inv invoices.Invoice, codes []vat.Code, sign int64) ([]line, []*category) {
 	byID := map[string]*vat.Code{}
 	for i := range codes {
@@ -233,12 +238,19 @@ func linesOf(inv invoices.Invoice, codes []vat.Code, sign int64) ([]line, []*cat
 			catOf[key] = c
 			cats = append(cats, c)
 		}
+		lineCat[n] = c
+		if l.Copied() {
+			nets[n] = *l.NetMinor
+			c.net += nets[n]
+			c.charged += *l.VATMinor
+			continue
+		}
 		nets[n] = l.Amount()
 		if inv.PricesIncludeTax {
 			nets[n] -= roundDiv(l.Amount()*int64(l.VATRateBasisPoints), int64(10000+l.VATRateBasisPoints))
 		}
 		c.net += nets[n]
-		lineCat[n] = c
+		c.typedNet += nets[n]
 	}
 	// The invoice's net per rate is what its VAT was worked out on; the
 	// lines of a rate are made to add up to it (prices with VAT round per
@@ -253,10 +265,12 @@ func linesOf(inv invoices.Invoice, codes []vat.Code, sign int64) ([]line, []*cat
 			sum += c.net
 		}
 		if diff := netByRate[rate] - sum; diff != 0 {
+			// Only a typed line moves: a copied one states its charge.
 			for n := len(inv.Lines) - 1; n >= 0; n-- {
-				if lineCat[n] == cs[len(cs)-1] {
+				if c := lineCat[n]; c.rate == rate && !inv.Lines[n].Copied() {
 					nets[n] += diff
-					cs[len(cs)-1].net += diff
+					c.net += diff
+					c.typedNet += diff
 					break
 				}
 			}
@@ -269,7 +283,7 @@ func linesOf(inv invoices.Invoice, codes []vat.Code, sign int64) ([]line, []*cat
 				c.vat = left
 				break
 			}
-			c.vat = roundDiv(c.net*int64(rate), 10000)
+			c.vat = c.charged + roundDiv(c.typedNet*int64(rate), 10000)
 			left -= c.vat
 		}
 	}

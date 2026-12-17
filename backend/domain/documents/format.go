@@ -13,7 +13,25 @@ func Money(minor int64, currency, lang string) string {
 	if minor < 0 {
 		sign, minor = "-", -minor
 	}
-	units, cents := minor/100, minor%100
+	return money(sign, minor/100, fmt.Sprintf("%02d", minor%100), currency, lang)
+}
+
+// MoneyE4 is Money of an amount in ten-thousandths of the currency (a
+// unit price that need not be whole cents): 2 to 4 decimals, as many as
+// it has.
+func MoneyE4(e4 int64, currency, lang string) string {
+	sign := ""
+	if e4 < 0 {
+		sign, e4 = "-", -e4
+	}
+	frac := strings.TrimRight(fmt.Sprintf("%04d", e4%10000), "0")
+	for len(frac) < 2 {
+		frac += "0"
+	}
+	return money(sign, e4/10000, frac, currency, lang)
+}
+
+func money(sign string, units int64, frac, currency, lang string) string {
 	thousands, decimal := ",", "."
 	if lang != "en" {
 		thousands, decimal = ".", ","
@@ -26,7 +44,7 @@ func Money(minor int64, currency, lang string) string {
 		}
 		grouped.WriteRune(c)
 	}
-	amount := fmt.Sprintf("%s%s%02d", grouped.String(), decimal, cents)
+	amount := grouped.String() + decimal + frac
 	symbol := map[string]string{"EUR": "€", "USD": "$", "GBP": "£", "BRL": "R$"}[currency]
 	if symbol == "" {
 		return sign + currency + " " + amount

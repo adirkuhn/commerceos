@@ -23,6 +23,10 @@ export interface InvoiceLine {
   quantity_milli: number
   // Including VAT when the invoice's prices do.
   unit_price_minor: number
+  // The unit price as shown, 2 to 4 decimals ("1.826"): a line copied from
+  // an order shows its amount over its quantity, which need not be whole
+  // cents.
+  unit_price?: string
   vat_code_id: string | null
   vat_rate_basis_points: number
   product_id: string | null
@@ -30,6 +34,10 @@ export interface InvoiceLine {
   // The revenue account it is booked to; null the sales account.
   ledger_account_id: string | null
   amount_minor: number
+  // A line copied from a sales order: its net and VAT as the order charged
+  // them, which the totals add up as they are; null on a line typed in.
+  net_minor?: number | null
+  vat_minor?: number | null
 }
 
 export interface RateTotal { rate_basis_points: number; net_minor: number; vat_minor: number }
@@ -178,6 +186,9 @@ export interface Invoice {
 }
 
 export interface LineInput {
+  // The saved line it is: a line copied from an order keeps its amounts
+  // while its quantity, price and VAT code are sent as they were.
+  id?: string | null
   description: string
   quantity_milli: number
   unit_price_minor: number

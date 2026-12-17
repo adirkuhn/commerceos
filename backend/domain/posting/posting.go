@@ -162,7 +162,13 @@ type DocLine struct {
 	// itself (reverse charge, EU purchases, imports); Amount is the net
 	// cost and the VAT is owed and reclaimed at once.
 	SelfAssessed bool
+	// Net and VAT are set (both) on a sales invoice line copied from an
+	// order: what it charged, booked as is. Amount is then only how the
+	// line shows; nil on a line typed in, whose VAT is worked out.
+	Net, VAT *int64
 }
+
+func (l DocLine) charged() bool { return l.Net != nil && l.VAT != nil }
 
 type group struct {
 	rate    int
@@ -171,6 +177,9 @@ type group struct {
 	amount  int64
 	net     int64
 	vat     int64
+	// fixedNet and fixedVAT are the charged lines' (DocLine.Net), added
+	// to net and vat as they are.
+	fixedNet, fixedVAT int64
 }
 
 func key(rate int, account string, code *string) string {
@@ -184,7 +193,8 @@ func key(rate int, account string, code *string) string {
 // spread works out each group's net and VAT the way a document adds up
 // (a line without a category on the account fallback gives it):
 // lines summed per rate, VAT rounded once per rate (half away from
-// zero), and that VAT shared over the rate's groups by amount.
+// zero), and that VAT shared over the rate's groups by amount. Lines
+// with the amounts they charged (DocLine.Net) add those as they are.
 func spread(lines []DocLine, pricesIncludeTax bool, fallback func(DocLine) string) []group {
 	var gs []*group
 	at := map[string]*group{}
@@ -199,6 +209,11 @@ func spread(lines []DocLine, pricesIncludeTax bool, fallback func(DocLine) strin
 			g = &group{rate: l.RateBasisPoints, account: acc, vatCode: l.VATCodeID}
 			at[k] = g
 			gs = append(gs, g)
+		}
+		if l.charged() {
+			g.fixedNet += *l.Net
+			g.fixedVAT += *l.VAT
+			continue
 		}
 		g.amount += l.Amount
 	}
@@ -236,6 +251,8 @@ func spread(lines []DocLine, pricesIncludeTax bool, fallback func(DocLine) strin
 	}
 	out := make([]group, len(gs))
 	for i, g := range gs {
+		g.net += g.fixedNet
+		g.vat += g.fixedVAT
 		out[i] = *g
 	}
 	return out

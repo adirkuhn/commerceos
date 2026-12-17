@@ -160,6 +160,12 @@ func (i Invoice) CreditNote() (Invoice, error) {
 	lines := make([]Line, len(i.Lines))
 	for n, l := range i.Lines {
 		l.ID, l.QuantityMilli = "", -l.QuantityMilli
+		if l.Copied() {
+			// The amounts as charged, negated: the note credits exactly
+			// what the invoice charged.
+			net, vat := -*l.NetMinor, -*l.VATMinor
+			l.NetMinor, l.VATMinor = &net, &vat
+		}
 		lines[n] = l
 	}
 	return Invoice{

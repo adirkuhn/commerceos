@@ -19,7 +19,7 @@ import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { setInvoiceSender } from '../senders/api'
-import { draftFrom, toInput, type DraftErrors, type DraftState } from './draft'
+import { draftFrom, isCopied, toInput, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
@@ -74,6 +74,8 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
 
   const rates = useMemo(() => new Map(vatCodes.map(c => [c.id, c.rate_basis_points])), [vatCodes])
   const live = useMemo(() => totals(draft.lines.flatMap(l => {
+    // A line copied from an order counts as it was charged.
+    if (isCopied(l)) return [{ quantity_milli: 0, unit_price_minor: 0, vat_rate_basis_points: l.copied.rate, net_minor: l.copied.net, vat_minor: l.copied.vat }]
     const q = parseQuantity(l.quantity)
     const p = l.unitPrice.trim() === '' ? 0 : parseMinor(l.unitPrice)
     return q === null || p === null ? [] : [{ quantity_milli: q, unit_price_minor: p, vat_rate_basis_points: rates.get(l.vatCodeId ?? '') ?? 0 }]
@@ -283,7 +285,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                   </MetaRow>
                 </>}
               />
-              <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} accounts={revenue.on ? revenue.accounts : []} currency={currency} errors={errors.lines} />
+              <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} accounts={revenue.on ? revenue.accounts : []} currency={currency} errors={errors.lines} pricesIncludeTax={draft.pricesIncludeTax} />
               <SummaryBlock currency={currency} net={live.net_minor} byRate={live.by_rate} gross={live.gross_minor}
                 inclusive={draft.pricesIncludeTax} onInclusive={on => set('pricesIncludeTax', on)} />
               <div>

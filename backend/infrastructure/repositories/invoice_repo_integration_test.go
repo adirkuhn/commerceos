@@ -72,6 +72,52 @@ func TestInvoiceRepo_DraftRoundTripsThenIssues(t *testing.T) {
 	}))
 }
 
+// A line copied from an order keeps the amounts it was charged, and a
+// line saved again keeps its id (issue #116).
+func TestInvoiceRepo_CopiedAmountsAndLineIDsStay(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewInvoiceRepo(gdb)
+	tenantID, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		vatID := seedVATCode(t, ctx, *repositories.NewVATCodeRepo(gdb), tenantID)
+		copied := invoices.Line{Description: "Product E", QuantityMilli: 5000, VATCodeID: &vatID, VATRateBasisPoints: 900}
+		copied.SetCopied(913, 82, false)
+		inv := &invoices.Invoice{
+			TenantID: tenantID, Status: invoices.Draft, Currency: "EUR", Language: "nl", BillTo: invoices.BillTo{Name: "Jan Voorbeeld"},
+			Lines:     []invoices.Line{copied, {Description: "Typed", QuantityMilli: 1000, UnitPriceMinor: 333, VATCodeID: &vatID, VATRateBasisPoints: 900}},
+			CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC(),
+		}
+		require.NoError(t, repo.Create(ctx, inv))
+
+		got, err := repo.Get(ctx, inv.ID)
+		require.NoError(t, err)
+		require.Len(t, got.Lines, 2)
+		require.True(t, got.Lines[0].Copied())
+		assert.Equal(t, int64(913), *got.Lines[0].NetMinor)
+		assert.Equal(t, int64(82), *got.Lines[0].VATMinor)
+		assert.False(t, got.Lines[1].Copied())
+		assert.Equal(t, int64(913+333), got.Totals().Net)
+		assert.Equal(t, int64(82+30), got.Totals().VAT)
+		ids := []string{got.Lines[0].ID, got.Lines[1].ID}
+
+		got.Lines = append(got.Lines, invoices.Line{Description: "New", QuantityMilli: 1000, UnitPriceMinor: 100})
+		require.NoError(t, repo.Update(ctx, got))
+		again, err := repo.Get(ctx, inv.ID)
+		require.NoError(t, err)
+		require.Len(t, again.Lines, 3)
+		assert.Equal(t, ids, []string{again.Lines[0].ID, again.Lines[1].ID}, "saved again under the same ids")
+		assert.NotEmpty(t, again.Lines[2].ID)
+		assert.True(t, again.Lines[0].Copied())
+
+		stored, err := repo.AllStored(ctx)
+		require.NoError(t, err)
+		require.Len(t, stored, 1)
+		assert.Equal(t, again.Totals().Gross, stored[0].Totals().Gross, "the duplicate check adds up the same")
+		return nil
+	}))
+}
+
 func TestInvoiceRepo_NumbersCountUpPerYear(t *testing.T) {
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)

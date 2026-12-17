@@ -676,8 +676,14 @@ func invoicePlan(inv *invoices.Invoice) posting.Invoice {
 	out := posting.Invoice{Number: inv.Number, IssueDate: *inv.IssueDate, Currency: inv.Currency,
 		PricesIncludeTax: inv.PricesIncludeTax, CustomerID: inv.CustomerID}
 	for _, l := range inv.Lines {
-		out.Lines = append(out.Lines, posting.DocLine{Amount: l.Amount(), RateBasisPoints: l.VATRateBasisPoints,
-			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+		line := posting.DocLine{Amount: inv.LineAmount(l), RateBasisPoints: l.VATRateBasisPoints,
+			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
+		if l.Copied() {
+			// Copied from an order: booked as charged there.
+			net, vat := *l.NetMinor, *l.VATMinor
+			line.Net, line.VAT = &net, &vat
+		}
+		out.Lines = append(out.Lines, line)
 	}
 	return out
 }
