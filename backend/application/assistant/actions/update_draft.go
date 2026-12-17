@@ -380,7 +380,7 @@ func (a *UpdateDraftAction) invoiceState(ctx context.Context, inv *invoices.Invo
 	}
 	for _, l := range inv.Lines {
 		lp := quoteLinePreview{ProductName: l.Description, Quantity: l.QuantityMilli / 1000,
-			UnitPriceMinorUnits: l.UnitPriceMinor, LineTotalMinorUnits: l.Amount()}
+			UnitPriceMinorUnits: l.UnitPriceMinor, LineTotalMinorUnits: inv.LineAmount(l)}
 		if l.ProductID != nil {
 			lp.ProductID = *l.ProductID
 		}
@@ -404,8 +404,9 @@ func invoiceInputOf(inv *invoices.Invoice) appinvoices.DraftInput {
 		WorkflowID: inv.WorkflowID, Notes: inv.Notes, LayoutID: inv.LayoutID,
 	}
 	for _, l := range inv.Lines {
+		// Its id: a line copied from an order keeps its amounts.
 		in.Lines = append(in.Lines, appinvoices.LineInput{
-			Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID,
+			ID: l.ID, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID,
 			ProductID: l.ProductID, SKUID: l.SKUID, LedgerAccountID: l.LedgerAccountID,
 		})
 	}

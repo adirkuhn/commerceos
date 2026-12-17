@@ -301,15 +301,35 @@ func TestGetInvoice_ShowsLinesTotalsAndOverdue(t *testing.T) {
 	assert.Equal(t, []geninvoices.RateTotal{{RateBasisPoints: 900, NetMinor: 2500, VatMinor: 225}}, got.Totals.ByRate)
 }
 
+func TestGetInvoice_ACopiedLineShowsItsAmountsAndAFourDecimalUnitPrice(t *testing.T) {
+	inv := issued()
+	l := invoices.Line{ID: "line-1", Description: "Product E", QuantityMilli: 5000, VATRateBasisPoints: 900}
+	l.SetCopied(913, 82, false)
+	inv.Lines = []invoices.Line{l}
+
+	w := serve(&stubService{inv: inv}, http.MethodGet, "/api/v1/invoices/inv-1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	got := decode(t, w)
+	require.Len(t, got.Lines, 1)
+	assert.Equal(t, "1.826", got.Lines[0].UnitPrice)
+	assert.Equal(t, int64(183), got.Lines[0].UnitPriceMinor)
+	assert.Equal(t, int64(913), got.Lines[0].AmountMinor)
+	assert.Equal(t, int64(913), *got.Lines[0].NetMinor)
+	assert.Equal(t, int64(82), *got.Lines[0].VatMinor)
+	assert.Equal(t, int64(995), got.Totals.GrossMinor)
+}
+
 func TestCreateInvoice_PassesTheDraft(t *testing.T) {
 	s := &stubService{inv: invoices.Invoice{ID: "inv-2", Status: invoices.Draft, Currency: "EUR", Language: "en", Lines: []invoices.Line{}}}
 
 	w := serve(s, http.MethodPost, "/api/v1/invoices", map[string]any{
 		"customer_id": "cust-1", "reference": "PO-7", "payment_term_days": 7, "language": "nl", "issue_date": "2026-11-20",
-		"lines": []map[string]any{{"description": "Coffee beans", "quantity_milli": 1500, "unit_price_minor": 1250, "vat_code_id": "vat-21"}},
+		"lines": []map[string]any{{"id": "line-9", "description": "Coffee beans", "quantity_milli": 1500, "unit_price_minor": 1250, "vat_code_id": "vat-21"}},
 	})
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, "line-9", s.gotInput.Lines[0].ID, "the saved line it is")
 	in := s.gotInput
 	assert.Equal(t, "cust-1", *in.CustomerID)
 	assert.Equal(t, "PO-7", in.Reference)

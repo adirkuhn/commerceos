@@ -424,7 +424,7 @@ func (c *composer) table() {
 			c.text(margin, y+float64(i)*lh, colW[0]-3, line, false, c.size, inkColor, "")
 		}
 		x := margin + colW[0]
-		cells := []string{quantity(l.QuantityMilli, c.d.Language), documents.Money(l.UnitPriceMinor, c.d.Currency, c.d.Language),
+		cells := []string{quantity(l.QuantityMilli, c.d.Language), unitPrice(l, c.d.Currency, c.d.Language),
 			rate(l.VATRateBasisPoints, c.d.Language), documents.Money(l.AmountMinor, c.d.Currency, c.d.Language)}
 		for i, cell := range cells {
 			c.text(x, y, colW[i+1], cell, false, c.size, inkColor, "R")
@@ -571,4 +571,13 @@ func tint(c rgb) rgb {
 		out[i] = v + (255-v)*86/100
 	}
 	return out
+}
+
+// unitPrice is a line's unit price as printed: to the cent, or with up to
+// 4 decimals when it is not whole cents (documents.Line.UnitPriceE4).
+func unitPrice(l documents.Line, currency, lang string) string {
+	if l.UnitPriceE4 != 0 {
+		return documents.MoneyE4(l.UnitPriceE4, currency, lang)
+	}
+	return documents.Money(l.UnitPriceMinor, currency, lang)
 }

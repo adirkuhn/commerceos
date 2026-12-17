@@ -116,15 +116,18 @@ interface MoneyProps {
   static?: boolean
   // Intl locale to format in; the browser's when left out.
   locale?: string
+  // Up to this many decimals for an amount that is not whole cents (a
+  // unit price of 1.826); the currency's own when left out.
+  maxDecimals?: number
 }
 
 // An amount on screen. Hidden amounts render as a small button that
 // reveals just this one (or as plain masked text when static).
-export function Money({ minor, currency, fallbackCurrency, className, static: isStatic = false, locale }: MoneyProps) {
+export function Money({ minor, currency, fallbackCurrency, className, static: isStatic = false, locale, maxDecimals }: MoneyProps) {
   const { visible } = useAmountVisibility()
   const [revealed, setRevealed] = useState(false)
   const { t } = useTranslation('ui')
-  const text = formatMoney(minor, currency, fallbackCurrency, locale)
+  const text = formatMoney(minor, currency, fallbackCurrency, locale, maxDecimals)
 
   if (visible) return <span className={className}>{text}</span>
   if (isStatic) return <span className={clsx('text-ink-4 tracking-wider tabular-nums', className)}>{maskMoney(currency, fallbackCurrency)}</span>

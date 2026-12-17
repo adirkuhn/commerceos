@@ -210,8 +210,8 @@ func orderDeps() deps {
 			ShippingTotalMinorUnits: 495, TaxTotalMinorUnits: 225 + 210 + 104,
 		},
 		lines: []oms.SalesOrderLineItem{
-			{Name: "Coffee beans", Quantity: 2, TotalMinorUnits: 2500, TotalTaxMinorUnits: 225},
-			{Name: "Mug", Quantity: 3, TotalMinorUnits: 1000, TotalTaxMinorUnits: 210},
+			{Name: "Coffee beans", Quantity: 2, TotalMinorUnits: 2500, TotalTaxMinorUnits: 225, VATCodeID: str("sales_low")},
+			{Name: "Mug", Quantity: 3, TotalMinorUnits: 1000, TotalTaxMinorUnits: 210, VATCodeID: str("sales_high")},
 			{Kind: oms.LineKindShipping, Quantity: 1, TotalMinorUnits: 495, TotalTaxMinorUnits: 104, VATCodeID: str("sales_high")},
 		},
 	}
@@ -229,9 +229,9 @@ func TestFromOrder_CopiesTheLinesAndLinksTheOrder(t *testing.T) {
 	assert.Equal(t, "CO-1042", inv.Reference)
 	assert.False(t, inv.PricesIncludeTax)
 	require.Len(t, inv.Lines, 3)
-	assert.Equal(t, lineOf("Coffee beans", 2000, 1250, "sales_low", 900), lineView(inv.Lines[0]))
-	// 10.00 for 3 does not divide: one line for the lot.
-	assert.Equal(t, lineOf("3 × Mug", 1000, 1000, "sales_high", 2100), lineView(inv.Lines[1]))
+	assert.Equal(t, copiedOf("Coffee beans", 2000, 1250, "sales_low", 900, 2500, 225), lineView(inv.Lines[0]))
+	// 10.00 for 3 is 3.333...: 3 mugs, the amount as charged.
+	assert.Equal(t, copiedOf("Mug", 3000, 333, "sales_high", 2100, 1000, 210), lineView(inv.Lines[1]))
 	assert.Equal(t, "Shipping", inv.Lines[2].Description)
 	assert.Equal(t, int64(495), inv.Lines[2].UnitPriceMinor)
 	assert.Equal(t, "sales_high", *inv.Lines[2].VATCodeID, "shipping's own code")
@@ -255,6 +255,12 @@ func TestFromOrder_UnknownOrder(t *testing.T) {
 
 func lineOf(desc string, qty, price int64, vatID string, rate int) invoices.Line {
 	return invoices.Line{Description: desc, QuantityMilli: qty, UnitPriceMinor: price, VATCodeID: &vatID, VATRateBasisPoints: rate}
+}
+
+func copiedOf(desc string, qty, price int64, vatID string, rate int, net, vat int64) invoices.Line {
+	l := lineOf(desc, qty, price, vatID, rate)
+	l.NetMinor, l.VATMinor = &net, &vat
+	return l
 }
 
 func lineView(l invoices.Line) invoices.Line {
@@ -290,37 +296,6 @@ func TestFromOrder_KeepsEachLinesVATCodeAndCategory(t *testing.T) {
 	assert.Equal(t, "acc-services", *inv.Lines[0].LedgerAccountID)
 }
 
-func TestFromOrder_ALineTaxedAtAnotherRateThanItsCodeFallsBackToTheAmounts(t *testing.T) {
-	d := orderDeps()
-	d.orders.lines = []oms.SalesOrderLineItem{{Name: "Coffee beans", Quantity: 2, TotalMinorUnits: 2500, TotalTaxMinorUnits: 225, VATCodeID: str("sales_high")}}
-
-	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
-
-	require.NoError(t, err)
-	assert.Equal(t, "sales_low", *inv.Lines[0].VATCodeID, "the amounts say 9%")
-}
-
-// Shipping and fees are copied like goods, each under its own code: a
-// shipping price including VAT is invoiced without it, and a Woo discount
-// fee stays -- none of it is guessed from the order's VAT left over.
-func TestFromOrder_ChargesAreCopiedUnderTheirOwnCodes(t *testing.T) {
-	d := orderDeps()
-	d.orders.lines = []oms.SalesOrderLineItem{
-		{Name: "Coffee beans", Quantity: 1, TotalMinorUnits: 2000, TotalTaxMinorUnits: 180, VATCodeID: str("sales_low")},
-		{Kind: oms.LineKindShipping, Name: "PostNL", Quantity: 1, TotalMinorUnits: 545, TotalTaxMinorUnits: 45, TotalIncludesTax: true, VATCodeID: str("sales_low")},
-		{Kind: oms.LineKindFee, Name: "Loyalty discount", Quantity: 1, TotalMinorUnits: -200, TotalTaxMinorUnits: -42, VATCodeID: str("sales_high")},
-	}
-
-	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
-
-	require.NoError(t, err)
-	require.Len(t, inv.Lines, 3)
-	assert.Equal(t, lineOf("PostNL", 1000, 500, "sales_low", 900), lineView(inv.Lines[1]), "without the VAT it included")
-	assert.Equal(t, lineOf("Loyalty discount", 1000, -200, "sales_high", 2100), lineView(inv.Lines[2]))
-	assert.Equal(t, int64(2000+500-200), inv.Totals().Net)
-	assert.Equal(t, int64(180+45-42), inv.Totals().VAT)
-}
-
 func TestCreateDraft_KeepsALinesCategory(t *testing.T) {
 	d := newDeps()
 	line := coffee()
@@ -330,52 +305,4 @@ func TestCreateDraft_KeepsALinesCategory(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, "acc-food", *inv.Lines[0].LedgerAccountID)
-}
-
-// A till sale stores its lines with VAT included: the invoice is made with
-// prices including VAT from each line's total, so it adds up to what was
-// charged, cent for cent (issue #35: rebuilt from net amounts it came to
-// 7.97 for a 7.98 sale).
-func TestFromOrder_AVATInclusiveOrderKeepsTheTillsAmounts(t *testing.T) {
-	d := orderDeps()
-	d.orders.order.CustomerID = nil
-	d.orders.lines = []oms.SalesOrderLineItem{
-		{Name: "Croissant", Quantity: 1, TotalMinorUnits: 449, TotalTaxMinorUnits: 38, TotalIncludesTax: true, VATCodeID: str("sales_low")},
-		{Name: "Coffee", Quantity: 1, TotalMinorUnits: 249, TotalTaxMinorUnits: 21, TotalIncludesTax: true, VATCodeID: str("sales_low")},
-		{Name: "Open item", Quantity: 1, TotalMinorUnits: 100, TotalTaxMinorUnits: 0, TotalIncludesTax: true, VATCodeID: str("sales_zero")},
-	}
-
-	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
-
-	require.NoError(t, err)
-	assert.True(t, inv.PricesIncludeTax)
-	require.Len(t, inv.Lines, 3)
-	assert.Equal(t, lineOf("Croissant", 1000, 449, "sales_low", 900), lineView(inv.Lines[0]))
-	assert.Equal(t, lineOf("Coffee", 1000, 249, "sales_low", 900), lineView(inv.Lines[1]))
-	assert.Equal(t, lineOf("Open item", 1000, 100, "sales_zero", 0), lineView(inv.Lines[2]))
-	totals := inv.Totals()
-	assert.Equal(t, int64(798), totals.Gross, "the till's total")
-	require.Len(t, totals.ByRate, 2)
-	assert.Equal(t, invoices.RateTotal{RateBasisPoints: 900, Net: 698 - 58, VAT: 58}, totals.ByRate[0], "9% of 6.98 included")
-	assert.Equal(t, invoices.RateTotal{RateBasisPoints: 0, Net: 100}, totals.ByRate[1])
-}
-
-func TestFromOrder_AVATInclusiveLineThatDoesNotSplitIsOneLot(t *testing.T) {
-	d := orderDeps()
-	d.orders.lines = []oms.SalesOrderLineItem{
-		{Name: "Tea", Quantity: 3, TotalMinorUnits: 1000, TotalTaxMinorUnits: 83, TotalIncludesTax: true, VATCodeID: str("sales_low")},
-		{Name: "Cake", Quantity: 2, TotalMinorUnits: 600, TotalTaxMinorUnits: 50, TotalIncludesTax: true, VATCodeID: str("sales_low")},
-		// A charge stored without VAT on an order whose goods include it:
-		// its VAT is added back.
-		{Kind: oms.LineKindShipping, Quantity: 1, TotalMinorUnits: 500, TotalTaxMinorUnits: 45, VATCodeID: str("sales_low")},
-	}
-
-	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
-
-	require.NoError(t, err)
-	assert.True(t, inv.PricesIncludeTax)
-	assert.Equal(t, lineOf("3 × Tea", 1000, 1000, "sales_low", 900), lineView(inv.Lines[0]))
-	assert.Equal(t, lineOf("Cake", 2000, 300, "sales_low", 900), lineView(inv.Lines[1]))
-	assert.Equal(t, int64(545), inv.Lines[2].UnitPriceMinor)
-	assert.Equal(t, int64(1000+600+545), inv.Totals().Gross)
 }

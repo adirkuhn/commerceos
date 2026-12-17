@@ -69,3 +69,14 @@ describe('credit notes', () => {
     expect(t.gross_minor).toBe(-2500)
   })
 })
+
+describe('totals with lines copied from an order', () => {
+  it('adds copied lines as charged and works out the typed ones per rate', () => {
+    const copied = (net: number, vat: number) => ({ quantity_milli: 1000, unit_price_minor: net, vat_rate_basis_points: 900, net_minor: net, vat_minor: vat })
+    const got = totals([copied(1008, 91), copied(913, 82), copied(450, 40), { quantity_milli: 1000, unit_price_minor: 333, vat_rate_basis_points: 900 }], false)
+    // Typed 3.33 at 9%: 0.30; the copied lines' VAT as charged.
+    expect(got.by_rate).toEqual([{ rate_basis_points: 900, net_minor: 1008 + 913 + 450 + 333, vat_minor: 91 + 82 + 40 + 30 }])
+    expect(got.gross_minor).toBe(2704 + 243)
+    expect(totals([copied(1008, 91)], true).gross_minor).toBe(1099)
+  })
+})

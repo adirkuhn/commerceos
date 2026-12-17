@@ -7,6 +7,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/fx"
 
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -90,10 +91,100 @@ type Line struct {
 	ProductID          *string
 	SKUID              *string
 	LedgerAccountID    *string
+	// NetMinor and VATMinor are the amounts a line copied from a sales
+	// order line was charged there (SetCopied): its net and its VAT, both
+	// set or both nil. They are the line's amounts, not quantity x unit
+	// price: the order rounded its VAT per line. nil on a line typed by
+	// hand, which is worked out as Amount says.
+	NetMinor *int64
+	VATMinor *int64
 }
 
-// Amount is quantity x unit price, rounded half away from zero.
+// Amount is quantity x unit price, rounded half away from zero: the
+// amount of a line typed by hand. A copied line's amount is AmountAt.
 func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceMinor, 1000) }
+
+// Copied says the line carries the amounts it was charged on its order.
+func (l Line) Copied() bool { return l.NetMinor != nil && l.VATMinor != nil }
+
+// SetCopied keeps the amounts an order line was charged (net and VAT) as
+// the line's, and the unit price that shows them (amount / quantity, to
+// the cent) for a by-hand edit to start from. pricesIncludeTax is how
+// the invoice shows its prices.
+func (l *Line) SetCopied(net, vat int64, pricesIncludeTax bool) {
+	n, v := net, vat
+	l.NetMinor, l.VATMinor = &n, &v
+	l.UnitPriceMinor = l.copiedUnitPrice(pricesIncludeTax)
+}
+
+func (l Line) copiedUnitPrice(pricesIncludeTax bool) int64 {
+	if l.QuantityMilli == 0 {
+		return l.AmountAt(pricesIncludeTax)
+	}
+	return roundDiv(l.AmountAt(pricesIncludeTax)*1000, l.QuantityMilli)
+}
+
+// AmountAt is the line's total as shown: VAT included when the invoice's
+// prices include it. A copied line's is its stored amounts; any other's
+// quantity x unit price (Amount).
+func (l Line) AmountAt(pricesIncludeTax bool) int64 {
+	if !l.Copied() {
+		return l.Amount()
+	}
+	if pricesIncludeTax {
+		return *l.NetMinor + *l.VATMinor
+	}
+	return *l.NetMinor
+}
+
+// LineAmount is a line's total as the invoice shows it (AmountAt).
+func (i Invoice) LineAmount(l Line) int64 { return l.AmountAt(i.PricesIncludeTax) }
+
+// UnitPriceE4 is the unit price shown, in ten-thousandths of the currency
+// (1.826 is 18260): a copied line's amount over its quantity, which need
+// not be whole cents; any other line's unit price.
+func (l Line) UnitPriceE4(pricesIncludeTax bool) int64 {
+	if !l.Copied() || l.QuantityMilli == 0 {
+		return l.UnitPriceMinor * 100
+	}
+	return roundDiv(l.AmountAt(pricesIncludeTax)*100*1000, l.QuantityMilli)
+}
+
+// DecimalE4 writes an amount in ten-thousandths of the currency as a
+// decimal with 2 to 4 decimals, as many as it has: 18260 is "1.826".
+func DecimalE4(e4 int64) string {
+	sign := ""
+	if e4 < 0 {
+		sign, e4 = "-", -e4
+	}
+	frac := strings.TrimRight(fmt.Sprintf("%04d", e4%10000), "0")
+	for len(frac) < 2 {
+		frac += "0"
+	}
+	return fmt.Sprintf("%s%d.%s", sign, e4/10000, frac)
+}
+
+// KeepCopied is next, a line as saved again, keeping prev's copied
+// amounts when it is the same line unchanged in what makes its amount:
+// quantity, unit price and VAT code. Edited by hand in any of these, the
+// line is worked out again from quantity x unit price.
+func KeepCopied(prev, next Line) Line {
+	next.NetMinor, next.VATMinor = nil, nil
+	if !prev.Copied() || prev.QuantityMilli != next.QuantityMilli || prev.UnitPriceMinor != next.UnitPriceMinor ||
+		!sameID(prev.VATCodeID, next.VATCodeID) {
+		return next
+	}
+	net, vat := *prev.NetMinor, *prev.VATMinor
+	next.NetMinor, next.VATMinor = &net, &vat
+	return next
+}
+
+func sameID(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
 
 // ZeroRatedLines counts the lines that charge an amount at 0% VAT or
 // without a VAT code. A line of no amount (a text line, a free item) has
@@ -101,7 +192,7 @@ func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceMinor,
 func (inv Invoice) ZeroRatedLines() int {
 	n := 0
 	for _, l := range inv.Lines {
-		if l.Amount() != 0 && (l.VATCodeID == nil || l.VATRateBasisPoints == 0) {
+		if inv.LineAmount(l) != 0 && (l.VATCodeID == nil || l.VATRateBasisPoints == 0) {
 			n++
 		}
 	}
@@ -288,16 +379,28 @@ type Totals struct {
 	ByRate []RateTotal
 }
 
-// Totals adds the lines up per VAT rate, in the order rates first appear,
-// and rounds the VAT once per rate.
+// Totals adds the lines up per VAT rate, in the order rates first appear.
+// Lines copied from an order count with the net and VAT they were charged,
+// as stored; the lines typed by hand are summed per rate and their VAT
+// rounded once for the rate.
 func (i Invoice) Totals() Totals {
 	var order []int
 	sums := map[int]int64{}
+	copied := map[int]RateTotal{}
 	for _, l := range i.Lines {
-		if _, ok := sums[l.VATRateBasisPoints]; !ok {
-			order = append(order, l.VATRateBasisPoints)
+		rate := l.VATRateBasisPoints
+		if _, ok := sums[rate]; !ok {
+			order = append(order, rate)
+			sums[rate] = 0
 		}
-		sums[l.VATRateBasisPoints] += l.Amount()
+		if l.Copied() {
+			c := copied[rate]
+			c.Net += *l.NetMinor
+			c.VAT += *l.VATMinor
+			copied[rate] = c
+			continue
+		}
+		sums[rate] += l.Amount()
 	}
 	var t Totals
 	for _, rate := range order {
@@ -310,6 +413,8 @@ func (i Invoice) Totals() Totals {
 			rt.Net = sum
 			rt.VAT = roundDiv(sum*int64(rate), 10000)
 		}
+		rt.Net += copied[rate].Net
+		rt.VAT += copied[rate].VAT
 		t.ByRate = append(t.ByRate, rt)
 		t.Net += rt.Net
 		t.VAT += rt.VAT

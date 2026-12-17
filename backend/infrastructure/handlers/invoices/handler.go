@@ -323,7 +323,7 @@ func toDraftInput(r geninvoices.DraftInput) appinvoices.DraftInput {
 	if r.Lines != nil {
 		for _, l := range *r.Lines {
 			in.Lines = append(in.Lines, appinvoices.LineInput{
-				Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+				ID: deref(l.Id), Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
 				VATCodeID: l.VatCodeId, ProductID: l.ProductId, SKUID: l.SkuId, LedgerAccountID: l.LedgerAccountId,
 			})
 		}
@@ -337,8 +337,9 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 	for _, l := range inv.Lines {
 		lines = append(lines, geninvoices.Line{
 			Id: l.ID, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			UnitPrice: invoices.DecimalE4(l.UnitPriceE4(inv.PricesIncludeTax)),
 			VatCodeId: l.VATCodeID, VatRateBasisPoints: l.VATRateBasisPoints, ProductId: l.ProductID, SkuId: l.SKUID,
-			LedgerAccountId: l.LedgerAccountID, AmountMinor: l.Amount(),
+			LedgerAccountId: l.LedgerAccountID, AmountMinor: inv.LineAmount(l), NetMinor: l.NetMinor, VatMinor: l.VATMinor,
 		})
 	}
 	t := inv.Totals()

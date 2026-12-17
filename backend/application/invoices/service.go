@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"time"
 
@@ -137,6 +136,12 @@ func (s *Service) WithClock(now func() time.Time) *Service {
 
 // LineInput is a line as typed.
 type LineInput struct {
+	// ID is the saved line of the draft this one is, when it is one: a
+	// line copied from an order keeps the amounts it was charged while
+	// its quantity, unit price and VAT code stay as they were
+	// (invoices.KeepCopied). "" (or an id that is not the draft's) is a
+	// line typed in.
+	ID             string
 	Description    string
 	QuantityMilli  int64
 	UnitPriceMinor int64
@@ -146,7 +151,13 @@ type LineInput struct {
 	// LedgerAccountID is the line's category (a revenue account); nil
 	// books it to the sales account.
 	LedgerAccountID *string
+	// charged is set on a line copied from an order line only (orderLine):
+	// the amounts the order charged, kept as the line's.
+	charged *charged
 }
+
+// charged is what an order line charged: its net and its VAT.
+type charged struct{ net, vat int64 }
 
 // DraftInput is a draft as typed. Empty fields take the customer's
 // defaults, then the shop's.
@@ -209,9 +220,11 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			return invoices.ErrNotDraft
 		}
 		before := *inv
+		before.Lines = append([]invoices.Line(nil), inv.Lines...)
 		if err := s.fill(ctx, inv, in); err != nil {
 			return err
 		}
+		keepCopied(before.Lines, in.Lines, inv)
 		if inv.IsCreditNote() {
 			// A credit note is addressed as the invoice it credits.
 			inv.CustomerID, inv.BillTo, inv.Currency = before.CustomerID, before.BillTo, before.Currency
@@ -600,11 +613,37 @@ func (s *Service) fillFields(ctx context.Context, inv *invoices.Invoice, in Draf
 	default:
 		inv.PaymentTermDays = workflow.PaymentTermDays
 	}
-	if inv.Lines, err = s.lines(ctx, in.Lines); err != nil {
+	if inv.Lines, err = s.lines(ctx, in.Lines, inv.PricesIncludeTax); err != nil {
 		return err
 	}
 	inv.UpdatedAt = s.now().UTC()
 	return inv.ValidateDraft()
+}
+
+// keepCopied gives each line of inv that is a saved line of the draft
+// (in's ID) its id again, and the amounts it was copied with while it is
+// unchanged (invoices.KeepCopied); their unit price follows how inv shows
+// its prices.
+func keepCopied(saved []invoices.Line, in []LineInput, inv *invoices.Invoice) {
+	byID := make(map[string]invoices.Line, len(saved))
+	for _, l := range saved {
+		if l.ID != "" {
+			byID[l.ID] = l
+		}
+	}
+	for i := range inv.Lines {
+		prev, ok := byID[in[i].ID]
+		if !ok {
+			continue
+		}
+		delete(byID, in[i].ID) // a line is the one it was once
+		next := invoices.KeepCopied(prev, inv.Lines[i])
+		next.ID = prev.ID
+		if next.Copied() {
+			next.SetCopied(*next.NetMinor, *next.VATMinor, inv.PricesIncludeTax)
+		}
+		inv.Lines[i] = next
+	}
 }
 
 // workflow is the workflow an invoice following id goes by: that one (it
@@ -626,14 +665,20 @@ func (s *Service) workflow(ctx context.Context, id *string) (workflows.Workflow,
 }
 
 // lines resolves each line's VAT code to one of the shop's sales codes and
-// keeps its rate.
-func (s *Service) lines(ctx context.Context, in []LineInput) ([]invoices.Line, error) {
+// keeps its rate. A line copied from an order keeps the order line's code
+// whatever it is now (the order charged it) and the amounts it was
+// charged, shown with prices including VAT or not as pricesIncludeTax.
+func (s *Service) lines(ctx context.Context, in []LineInput, pricesIncludeTax bool) ([]invoices.Line, error) {
 	if len(in) == 0 {
 		return []invoices.Line{}, nil
 	}
-	codes, err := s.salesCodes(ctx)
+	all, err := s.vat.List(ctx)
 	if err != nil {
 		return nil, err
+	}
+	byID := make(map[string]vat.Code, len(all))
+	for _, c := range all {
+		byID[c.ID] = c
 	}
 	out := make([]invoices.Line, len(in))
 	for i, l := range in {
@@ -642,12 +687,15 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]invoices.Line, e
 			ProductID: l.ProductID, SKUID: l.SKUID, LedgerAccountID: l.LedgerAccountID,
 		}
 		if l.VATCodeID != nil {
-			code, ok := codes[*l.VATCodeID]
-			if !ok {
+			code, ok := byID[*l.VATCodeID]
+			if !ok || (l.charged == nil && !(code.Kind == vat.Sales && code.Active)) {
 				return nil, invoices.ErrUnknownVATCode
 			}
 			id := code.ID
 			line.VATCodeID, line.VATRateBasisPoints = &id, code.RateBasisPoints
+		}
+		if l.charged != nil {
+			line.SetCopied(l.charged.net, l.charged.vat, pricesIncludeTax)
 		}
 		out[i] = line
 	}
@@ -674,7 +722,8 @@ func (s *Service) destination(ctx context.Context, inv *invoices.Invoice) error 
 		byID[c.ID] = c
 	}
 	for i, l := range inv.Lines {
-		if l.VATCodeID == nil {
+		if l.VATCodeID == nil || l.Copied() {
+			// A copied line keeps the code its order charged.
 			continue
 		}
 		if c, ok := vat.ForDestination(all, byID[*l.VATCodeID], inv.BillTo.Country, home, active && consumer); ok {
@@ -685,26 +734,10 @@ func (s *Service) destination(ctx context.Context, inv *invoices.Invoice) error 
 	return nil
 }
 
-func (s *Service) salesCodes(ctx context.Context) (map[string]vat.Code, error) {
-	all, err := s.vat.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	out := map[string]vat.Code{}
-	for _, c := range all {
-		if c.Kind == vat.Sales && c.Active {
-			out[c.ID] = c
-		}
-	}
-	return out, nil
-}
-
 // FromOrder makes a draft from a sales order: its customer, addressed as
-// the order's billing details say (billToOfCustomersOrder), and a line per
-// order line, shipping and fees included, each under its own VAT code
-// (else the nearest to the rate it was taxed at) -- including VAT when the
-// order's goods were stored with it (pricesIncludeTax), else excluding
-// it. An order is invoiced once.
+// the order's billing details say (billToOfCustomersOrder), and a copy of
+// each order line as charged, shipping and fees included (orderLine). It
+// comes to the order's total, cent for cent. An order is invoiced once.
 func (s *Service) FromOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
 	return s.FromOrderUnder(ctx, salesOrderID, OrderTerms{})
 }
@@ -739,10 +772,6 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 		if err != nil {
 			return err
 		}
-		codes, err := s.salesCodes(ctx)
-		if err != nil {
-			return err
-		}
 		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: terms.WorkflowID}
 		walkIn := false
 		if order.CustomerID == nil {
@@ -761,7 +790,7 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 			if label, ok := chargeLabels[li.Kind]; ok && strings.TrimSpace(li.Name) == "" {
 				labelled = append(labelled, labelledLine{index: len(in.Lines), label: label})
 			}
-			in.Lines = append(in.Lines, orderLine(li, codes, in.PricesIncludeTax))
+			in.Lines = append(in.Lines, orderLine(li))
 		}
 		// It goes out as the order did when the order picked its own sender.
 		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID,
@@ -816,25 +845,11 @@ type labelledLine struct {
 	label extraLabel
 }
 
-// orderLineCode is the VAT code an order line is invoiced under: its own
-// when it was taxed at that code's rate, else the code nearest the rate
-// its amounts were taxed at.
-func orderLineCode(li oms.SalesOrderLineItem, codes map[string]vat.Code, rate int) *string {
-	if li.VATCodeID != nil {
-		if c, ok := codes[*li.VATCodeID]; ok && c.RateBasisPoints == rate {
-			id := c.ID
-			return &id
-		}
-	}
-	return nearestCode(codes, rate)
-}
-
-// pricesIncludeTax reports whether an order's invoice is priced including
-// VAT: when its goods were stored with VAT included (a till sale, a shop
-// that shows prices with VAT). Then each line's total is copied as
-// charged, so the invoice adds up to the order's total; rebuilt from net
-// amounts its VAT would round differently. An order of charges only
-// follows those.
+// pricesIncludeTax says how an order's invoice shows its prices: with
+// VAT when its goods were stored with VAT included (a till sale, a shop
+// that prices with VAT), else without; an order of charges only follows
+// those. It only decides what is shown: each line's amounts are copied as
+// charged either way.
 func pricesIncludeTax(items []oms.SalesOrderLineItem) bool {
 	var goods []oms.SalesOrderLineItem
 	for _, li := range items {
@@ -856,71 +871,22 @@ func pricesIncludeTax(items []oms.SalesOrderLineItem) bool {
 	return true
 }
 
-// orderLine is an order line as an invoice line: its total including VAT
-// when the invoice's prices include it, else without.
-func orderLine(li oms.SalesOrderLineItem, codes map[string]vat.Code, inclusive bool) LineInput {
-	net := li.TotalExclTax()
-	amount := net
-	if inclusive {
-		amount = li.TotalInclTax()
-	}
-	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: orderLineCode(li, codes, rateOf(li.TotalTaxMinorUnits, net)),
-		LedgerAccountID: li.LedgerAccountID}
+// orderLine is an order line as an invoice line, copied as charged: its
+// name, the quantity ordered, its SKU, category and VAT code, and its net
+// and VAT as the order stored them (whichever way its total holds the
+// VAT). Its unit price only shows that amount per unit. A weighed line is
+// one package: its weight is printed with its name.
+func orderLine(li oms.SalesOrderLineItem) LineInput {
+	l := LineInput{Description: li.Name, SKUID: li.SKUID, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID,
+		QuantityMilli: li.Quantity * 1000, charged: &charged{net: li.TotalExclTax(), vat: li.TotalTaxMinorUnits}}
 	if li.WeightGrams != nil {
 		l.Description = fmt.Sprintf("%s (%.3f kg)", li.Name, float64(*li.WeightGrams)/1000)
 	}
-	switch {
-	case li.Quantity > 0 && amount%li.Quantity == 0 && li.WeightGrams == nil:
-		l.QuantityMilli, l.UnitPriceMinor = li.Quantity*1000, amount/li.Quantity
-	default:
-		// The total does not split into equal unit prices: one line for
-		// the lot keeps the order's amount exact.
-		if li.Quantity > 1 {
-			l.Description = fmt.Sprintf("%d × %s", li.Quantity, l.Description)
-		}
-		l.QuantityMilli, l.UnitPriceMinor = 1000, amount
+	if li.Quantity == 0 {
+		// A line of no quantity still bills what it charged, once.
+		l.QuantityMilli = 1000
 	}
 	return l
-}
-
-// rateOf is tax over net in basis points; 0 when there is no net.
-func rateOf(tax, net int64) int {
-	if net == 0 {
-		return 0
-	}
-	return int(math.Round(float64(tax) * 10000 / float64(net)))
-}
-
-// nearestCode picks the sales code whose rate is closest, preferring the
-// shop's seeded codes in their order; nil when the shop has none.
-func nearestCode(codes map[string]vat.Code, rate int) *string {
-	var best *vat.Code
-	for _, c := range codes {
-		c := c
-		if best == nil || better(c, *best, rate) {
-			best = &c
-		}
-	}
-	if best == nil {
-		return nil
-	}
-	id := best.ID
-	return &id
-}
-
-func better(a, b vat.Code, rate int) bool {
-	da, db := abs(a.RateBasisPoints-rate), abs(b.RateBasisPoints-rate)
-	if da != db {
-		return da < db
-	}
-	return a.Position < b.Position
-}
-
-func abs(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
 }
 
 func billToOf(c customersDomain.Customer) invoices.BillTo {

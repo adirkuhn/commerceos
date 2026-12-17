@@ -38,19 +38,31 @@ export function lineAmount(quantityMilli: number, unitPriceMinor: number): numbe
   return roundDiv(quantityMilli * unitPriceMinor, 1000)
 }
 
-interface TotalsLine { quantity_milli: number; unit_price_minor: number; vat_rate_basis_points: number }
+// A line for the totals; net_minor and vat_minor (both) are a line copied
+// from an order, counted as charged.
+interface TotalsLine { quantity_milli: number; unit_price_minor: number; vat_rate_basis_points: number; net_minor?: number | null; vat_minor?: number | null }
 
 // The invoice's totals as the backend works them out: lines added up per
-// rate (in the order rates appear), VAT rounded once per rate.
+// rate (in the order rates appear), VAT rounded once per rate -- a line
+// copied from an order adds its own net and VAT as they are.
 export function totals(lines: TotalsLine[], pricesIncludeTax: boolean): Totals {
   const sums = new Map<number, number>()
+  const copied = new Map<number, { net: number; vat: number }>()
   for (const l of lines) {
-    sums.set(l.vat_rate_basis_points, (sums.get(l.vat_rate_basis_points) ?? 0) + lineAmount(l.quantity_milli, l.unit_price_minor))
+    const rate = l.vat_rate_basis_points
+    if (!sums.has(rate)) sums.set(rate, 0)
+    if (l.net_minor != null && l.vat_minor != null) {
+      const c = copied.get(rate) ?? { net: 0, vat: 0 }
+      copied.set(rate, { net: c.net + l.net_minor, vat: c.vat + l.vat_minor })
+      continue
+    }
+    sums.set(rate, (sums.get(rate) ?? 0) + lineAmount(l.quantity_milli, l.unit_price_minor))
   }
   const out: Totals = { net_minor: 0, vat_minor: 0, gross_minor: 0, by_rate: [] }
   for (const [rate, sum] of sums) {
-    const vat = pricesIncludeTax ? roundDiv(sum * rate, 10000 + rate) : roundDiv(sum * rate, 10000)
-    const net = pricesIncludeTax ? sum - vat : sum
+    const c = copied.get(rate) ?? { net: 0, vat: 0 }
+    const vat = (pricesIncludeTax ? roundDiv(sum * rate, 10000 + rate) : roundDiv(sum * rate, 10000)) + c.vat
+    const net = (pricesIncludeTax ? sum - (vat - c.vat) : sum) + c.net
     out.by_rate.push({ rate_basis_points: rate, net_minor: net, vat_minor: vat })
     out.net_minor += net
     out.vat_minor += vat

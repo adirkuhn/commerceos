@@ -564,3 +564,27 @@ func TestSync_anInvoiceOfAMergedCustomerIsPostedAgainNamingTheOneKept(t *testing
 	assert.Equal(t, ptr("cust"), f.books.entries[1].Lines[0].CustomerID)
 	assert.Equal(t, ptr("kept"), f.books.entries[2].Lines[0].CustomerID)
 }
+
+// An invoice copied from an order posts the amounts it was charged:
+// debtors the order's total, VAT the lines' VAT as charged (issue #116).
+func TestSync_anInvoiceCopiedFromAnOrderPostsItsAmountsAsCharged(t *testing.T) {
+	f := setUp(t)
+	inv := issued("inv-1", 0)
+	inv.Lines = nil
+	for _, a := range [][3]int64{{1, 450, 40}, {5, 913, 82}, {2, 732, 66}} {
+		l := invoices.Line{Description: "x", QuantityMilli: a[0] * 1000, VATCodeID: ptr("high"), VATRateBasisPoints: 900}
+		l.SetCopied(a[1], a[2], false)
+		inv.Lines = append(inv.Lines, l)
+	}
+	f.docs.invoices["inv-1"] = inv
+
+	require.NoError(t, f.svc.Sync(shopCtx(), posting.SalesInvoice, "inv-1"))
+
+	require.Len(t, f.books.entries, 1)
+	e := f.books.entries[0]
+	require.Len(t, e.Lines, 3)
+	assert.Equal(t, "id-debtors", e.Lines[0].AccountID)
+	assert.Equal(t, int64(2095+188), e.Lines[0].AmountMinor, "the order's total")
+	assert.Equal(t, int64(-2095), e.Lines[1].AmountMinor, "revenue: the lines' net")
+	assert.Equal(t, int64(-188), e.Lines[2].AmountMinor, "VAT: the lines' VAT, not 20.95 x 9% = 1.89")
+}

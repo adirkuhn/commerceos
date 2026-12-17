@@ -92,8 +92,10 @@ func (r *InvoiceRepo) stored(ctx context.Context, where string, args []any) ([]i
 		QuantityMilli      int64
 		UnitPriceMinor     int64
 		VATRateBasisPoints int `gorm:"column:vat_rate_basis_points"`
+		NetMinor           *int64
+		VATMinor           *int64 `gorm:"column:vat_minor"`
 	}
-	if err := scan("lines", &lines, `SELECT invoice_id, quantity_milli, unit_price_minor, vat_rate_basis_points
+	if err := scan("lines", &lines, `SELECT invoice_id, quantity_milli, unit_price_minor, vat_rate_basis_points, net_minor, vat_minor
 		FROM invoice_lines WHERE `+in("invoice_id")+` ORDER BY invoice_id, position`); err != nil {
 		return nil, err
 	}
@@ -145,7 +147,7 @@ func (r *InvoiceRepo) stored(ctx context.Context, where string, args []any) ([]i
 	for _, l := range lines {
 		if i, ok := at[l.InvoiceID]; ok {
 			out[i].Lines = append(out[i].Lines, invoices.Line{QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
-				VATRateBasisPoints: l.VATRateBasisPoints})
+				VATRateBasisPoints: l.VATRateBasisPoints, NetMinor: l.NetMinor, VATMinor: l.VATMinor})
 		}
 	}
 	for _, p := range pays {

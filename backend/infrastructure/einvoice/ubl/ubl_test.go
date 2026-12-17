@@ -205,3 +205,31 @@ func TestFilename(t *testing.T) {
 	assert.Equal(t, "invoice-2026-0001.xml", ubl.Filename(invoices.Invoice{Number: "2026-0001"}))
 	assert.Equal(t, "invoice-A-1.xml", ubl.Filename(invoices.Invoice{Number: "A/1"}))
 }
+
+// An invoice copied from an order states each line's net and the VAT as
+// charged: the same total as the invoice and the order (issue #116).
+func TestWrite_CopiedLinesStateTheirAmountsAsCharged(t *testing.T) {
+	inv := invoice()
+	inv.Lines = nil
+	for _, a := range [][3]int64{{1, 1008, 91}, {5, 913, 82}, {1, 450, 40}, {2, 732, 66}, {1, 733, 66}} {
+		l := invoices.Line{Description: "Item", QuantityMilli: a[0] * 1000, VATCodeID: &low, VATRateBasisPoints: 900}
+		l.SetCopied(a[1], a[2], false)
+		inv.Lines = append(inv.Lines, l)
+	}
+	inv.Lines = append(inv.Lines, invoices.Line{Description: "Typed", QuantityMilli: 1000, UnitPriceMinor: 333, VATCodeID: &low, VATRateBasisPoints: 900})
+
+	got, err := ubl.Write(ubl.Input{Invoice: inv, Seller: seller(), Codes: codes()})
+
+	require.NoError(t, err)
+	p := consistent(t, got)
+	assert.Equal(t, inv.Totals().Gross, cents(t, p.Totals.Payable))
+	assert.Equal(t, int64(91+82+40+66+66+30), cents(t, p.TaxTotal.Amount), "copied VAT as charged, the typed line's worked out")
+	assert.Contains(t, string(got), "<cbc:InvoicedQuantity unitCode=\"C62\">5</cbc:InvoicedQuantity>\n    <cbc:LineExtensionAmount currencyID=\"EUR\">9.13</cbc:LineExtensionAmount>")
+
+	inv.PricesIncludeTax = true
+	got, err = ubl.Write(ubl.Input{Invoice: inv, Seller: seller(), Codes: codes()})
+	require.NoError(t, err)
+	p = consistent(t, got)
+	assert.Equal(t, inv.Totals().Gross, cents(t, p.Totals.Payable))
+	assert.Contains(t, string(got), `<cbc:LineExtensionAmount currencyID="EUR">9.13</cbc:LineExtensionAmount>`, "a copied line keeps its net")
+}

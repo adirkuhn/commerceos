@@ -1037,6 +1037,16 @@ components:
       type: object
       required: [description, quantity_milli, unit_price_minor]
       properties:
+        id:
+          type: string
+          nullable: true
+          description: >
+            The draft's saved line this is (its Line.id), when it is one. A line
+            copied from a sales order keeps the amounts it was charged while its
+            quantity_milli, unit_price_minor and vat_code_id are sent as they
+            were; changed (or sent without its id) it is worked out again from
+            quantity x unit price. An id that is not one of the draft's lines
+            is ignored.
         description: { type: string, maxLength: 1000 }
         quantity_milli: { type: integer, format: int64, description: 'Thousandths: 1500 is 1.5. Not zero; negative for something given back.' }
         unit_price_minor: { type: integer, format: int64, description: Including VAT when the invoice's prices do. }
@@ -1114,18 +1124,43 @@ components:
 
     Line:
       type: object
-      required: [id, description, quantity_milli, unit_price_minor, vat_code_id, vat_rate_basis_points, product_id, sku_id, ledger_account_id, amount_minor]
+      required: [id, description, quantity_milli, unit_price_minor, unit_price, vat_code_id, vat_rate_basis_points, product_id, sku_id, ledger_account_id, amount_minor, net_minor, vat_minor]
       properties:
         id: { type: string }
         description: { type: string }
         quantity_milli: { type: integer, format: int64 }
-        unit_price_minor: { type: integer, format: int64 }
+        unit_price_minor:
+          type: integer
+          format: int64
+          description: The unit price to the cent, as typed; on a line copied from an order its amount over its quantity, rounded (see unit_price).
+        unit_price:
+          type: string
+          pattern: '^-?\d+\.\d{2,4}$'
+          example: '1.826'
+          description: >
+            The unit price as shown, in the currency with 2 to 4 decimals: on a
+            line copied from an order its amount over its quantity (9.13 for 5
+            is 1.826), which need not be whole cents. Display only; the line's
+            amounts are net_minor and vat_minor.
         vat_code_id: { type: string, nullable: true }
         vat_rate_basis_points: { type: integer, description: The VAT code's rate as kept on the invoice. }
         product_id: { type: string, nullable: true }
         sku_id: { type: string, nullable: true }
         ledger_account_id: { type: string, nullable: true, description: "The line's category: one of the shop's revenue accounts (null: the sales account). 422 LINE_CATEGORY_NOT_REVENUE otherwise." }
-        amount_minor: { type: integer, format: int64, description: Quantity x unit price, rounded. }
+        amount_minor: { type: integer, format: int64, description: "The line's total as shown (VAT included when the invoice's prices are): its copied amounts when it has them, else quantity x unit price, rounded." }
+        net_minor:
+          type: integer
+          format: int64
+          nullable: true
+          description: >
+            On a line copied from a sales order: its net as the order charged it.
+            The invoice's totals add these up as they are. null on a line typed
+            in, whose VAT is worked out once per rate.
+        vat_minor:
+          type: integer
+          format: int64
+          nullable: true
+          description: On a line copied from a sales order, the VAT the order charged on it; null otherwise.
 
     RateTotal:
       type: object
