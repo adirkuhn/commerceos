@@ -1507,6 +1507,10 @@ func (s *stubOrdersCustomerRepo) Create(_ context.Context, c *customersDomain.Cu
 	}
 	c.ID = fmt.Sprintf("customer-%d", len(s.created)+1)
 	s.created = append(s.created, *c)
+	if s.byID == nil {
+		s.byID = map[string]customersDomain.Customer{}
+	}
+	s.byID[c.ID] = *c
 	return nil
 }
 func (s *stubOrdersCustomerRepo) FindByID(_ context.Context, id string) (*customersDomain.Customer, error) {
@@ -1544,6 +1548,9 @@ func (s *stubOrdersCustomerRepo) Search(_ context.Context, _ string, _ int) ([]c
 }
 func (s *stubOrdersCustomerRepo) Update(_ context.Context, c *customersDomain.Customer) error {
 	s.updated = append(s.updated, *c)
+	if s.byID != nil {
+		s.byID[c.ID] = *c
+	}
 	return nil
 }
 func (s *stubOrdersCustomerRepo) Delete(_ context.Context, _ string) error { return nil }
