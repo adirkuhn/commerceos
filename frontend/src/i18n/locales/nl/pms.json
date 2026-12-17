@@ -161,7 +161,7 @@
       "onHold": "gepauzeerd",
       "unlink": "Aanbieding ontkoppelen",
       "unlinkTitle": "Deze Bol-aanbieding ontkoppelen?",
-      "unlinkMessage": "Aanbieding {{id}} is niet langer aan dit product gekoppeld. Zolang het product in het Bol-kanaal blijft, koppelt de volgende push de aanbieding die Bol voor de EAN heeft opnieuw, of maakt er een.",
+      "unlinkMessage": "Aanbieding {{id}} is niet langer aan dit product gekoppeld. De volgende push koppelt dit product opnieuw. Wil je niet meer op Bol verkopen, zet het product dan uit voor het Bol-kanaal.",
       "unlinkConfirm": "Aanbieding ontkoppelen",
       "onBolChoice": "Op Bol wordt de aanbieding:",
       "removal": {

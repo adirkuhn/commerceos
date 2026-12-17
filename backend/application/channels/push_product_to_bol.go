@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"log"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -50,6 +52,7 @@ type PushProductToBolUseCase struct {
 	notifier            notifier
 	outbox              eventrecord.Enqueuer
 	vatRates            vatRateResolver
+	now                 func() time.Time
 }
 
 func NewPushProductToBolUseCase(
@@ -75,8 +78,15 @@ func NewPushProductToBolUseCase(
 		productRepo: productRepo, variantRepo: variantRepo, skuRepo: skuRepo,
 		listingRepo: listingRepo, overrideRepo: overrideRepo, variantOverrideRepo: variantOverrideRepo, contentRepo: contentRepo,
 		syncLogRepo: syncLogRepo, stockLevel: stockLevel, notifier: notifier,
-		outbox: outbox, vatRates: vatRates,
+		outbox: outbox, vatRates: vatRates, now: time.Now,
 	}
+}
+
+// WithClock sets the clock that dates a new offer's for-sale recheck
+// (tests).
+func (uc *PushProductToBolUseCase) WithClock(now func() time.Time) *PushProductToBolUseCase {
+	uc.now = now
+	return uc
 }
 
 // SetOnHold toggles one existing Bol offer's onHoldByRetailer flag via a
@@ -107,7 +117,57 @@ func (uc *PushProductToBolUseCase) SetOnHold(ctx context.Context, connectionID, 
 	if err != nil {
 		return fmt.Errorf("pushProductToBol.SetOnHold: build client: %w", err)
 	}
+	changed, err := uc.offerEANChanged(ctx, client, connectionID, externalID)
+	if err != nil {
+		return fmt.Errorf("pushProductToBol.SetOnHold: %w", err)
+	}
+	if changed {
+		// The offer was made for an EAN the product no longer has: it is
+		// another article's offer now, left alone until the user fixes
+		// the link (see BolOfferActions).
+		log.Printf("pushProductToBol.SetOnHold: offer %s left alone: the product's EAN changed", externalID)
+		return nil
+	}
 	return client.SetOfferOnHold(ctx, externalID, onHold)
+}
+
+// offerEANChanged reports whether the listing holding offerID belongs to a
+// variant whose EAN is no longer the one the offer was made for. An offer
+// with no listing, or a variant without a valid EAN, counts as unchanged.
+func (uc *PushProductToBolUseCase) offerEANChanged(ctx context.Context, client integrationsDomain.BolClient, connectionID, offerID string) (bool, error) {
+	var listing channelsDomain.ProductChannelListing
+	var current string
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		l, err := uc.listingRepo.FindByExternalID(ctx, connectionID, offerID)
+		if errors.Is(err, channelsDomain.ErrListingNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		listing = *l
+		reader := bolEANReader{productRepo: uc.productRepo, variantRepo: uc.variantRepo, skuRepo: uc.skuRepo,
+			overrideRepo: uc.overrideRepo, variantOverrides: uc.variantOverrideRepo}
+		product, variants, err := reader.read(ctx, l.ProductID, connectionID)
+		if err != nil {
+			return err
+		}
+		if v, ok := variantNamed(variants, product, l.VariantID); ok {
+			current = v.EAN
+		}
+		return nil
+	})
+	if err != nil || listing.ID == "" || current == "" {
+		return false, err
+	}
+	if listing.ExternalEAN == "" {
+		offer, err := client.GetOffer(ctx, offerID)
+		if err != nil {
+			return false, fmt.Errorf("read offer: %w", err)
+		}
+		listing.ExternalEAN = offer.EAN
+	}
+	return listing.BolOfferEANChanged(current), nil
 }
 
 func (uc *PushProductToBolUseCase) Execute(ctx context.Context, in PushProductToBolInput) ([]channelsDomain.ProductChannelListing, error) {

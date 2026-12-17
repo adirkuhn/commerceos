@@ -68,6 +68,12 @@ type ProductChannelListing struct {
 	// only reports here, not as a push failure. Bol-specific today; empty
 	// for every other provider.
 	NotForSaleNote string
+	// ForSaleRecheckAt, when set, is when to ask Bol again whether the
+	// offer is for sale. Bol accepts a new offer before its stock is live,
+	// so asked right after the create it can answer "no stock left" for
+	// an offer created with stock: that answer is not stored, and the
+	// recheck_bol_for_sale job asks again once this time has passed.
+	ForSaleRecheckAt *time.Time
 	// GatedAt is set the moment the product's status left Active while this
 	// listing existed -- at that instant its current fields (and, for Woo,
 	// the new draft/archived status) were pushed one last time, and every
@@ -93,4 +99,14 @@ func (l ProductChannelListing) BolOfferEANChanged(ean string) bool {
 // further channel sync -- see GatedAt's doc comment.
 func (l ProductChannelListing) IsGated() bool {
 	return l.GatedAt != nil
+}
+
+// BolForSaleRecheckDelay is how long after creating or linking an offer
+// Bol's for-sale answer is trusted.
+const BolForSaleRecheckDelay = 5 * time.Minute
+
+// ForSaleCheckPending reports whether Bol's for-sale answer for the offer
+// is not to be trusted yet at now (the offer is new).
+func (l ProductChannelListing) ForSaleCheckPending(now time.Time) bool {
+	return l.ForSaleRecheckAt != nil && now.Before(*l.ForSaleRecheckAt)
 }

@@ -15,6 +15,10 @@ type ProductChannelListingRepository interface {
 	// or ErrListingNotFound -- answers "who holds Bol's offer for this EAN"
 	// without asking Bol.
 	FindByExternalEAN(ctx context.Context, connectionID, ean string) (*ProductChannelListing, error)
+	// ListForSaleRechecksDue lists, across tenants (super admin), the
+	// listings whose ForSaleRecheckAt is at or before now, oldest first,
+	// at most limit.
+	ListForSaleRechecksDue(ctx context.Context, now time.Time, limit int) ([]ProductChannelListing, error)
 	// FindByProductAndConnection returns one representative listing for
 	// this (product, connection) pair if any row exists — the
 	// product-level row (VariantID nil) when one exists, else an

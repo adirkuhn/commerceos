@@ -83,6 +83,36 @@ func TestBolOfferActions_newOffer_bolRefusingKeepsTheLink(t *testing.T) {
 	assert.Empty(t, h.listingRepo.deleted)
 }
 
+func TestBolOfferActions_newOffer_refusedWhileTheEANIsUnchanged(t *testing.T) {
+	h := newBolPushHarness(singleBolProduct(eanA))
+	h.listingRepo.listByProduct["prod-1"] = []channelsDomain.ProductChannelListing{
+		{ID: "listing-a", ProductID: "prod-1", ConnectionID: "conn-1", Provider: "bol", ExternalID: "offer-a", ExternalEAN: eanA},
+	}
+	client := failOnWrite(t)
+
+	_, err := newBolOfferActions(t, h, client).NewOffer(context.Background(), appchannels.NewBolOfferInput{ConnectionID: "conn-1", ListingID: "listing-a"})
+
+	require.ErrorIs(t, err, channelsDomain.ErrBolOfferEANNotChanged)
+	assert.Empty(t, client.setStockCalls, "the offer is left as it is")
+	assert.Empty(t, h.listingRepo.deleted)
+}
+
+func TestBolOfferActions_newOffer_unknownOfferEANIsReadFromBol(t *testing.T) {
+	h := newBolPushHarness(singleBolProduct(eanA))
+	h.listingRepo.listByProduct["prod-1"] = []channelsDomain.ProductChannelListing{
+		{ID: "listing-a", ProductID: "prod-1", ConnectionID: "conn-1", Provider: "bol", ExternalID: "offer-a"},
+	}
+	client := failOnWrite(t)
+	client.getOfferFn = func(_ context.Context, id string) (integrationsDomain.BolOffer, error) {
+		return integrationsDomain.BolOffer{OfferID: id, EAN: eanA}, nil
+	}
+
+	_, err := newBolOfferActions(t, h, client).NewOffer(context.Background(), appchannels.NewBolOfferInput{ConnectionID: "conn-1", ListingID: "listing-a"})
+
+	require.ErrorIs(t, err, channelsDomain.ErrBolOfferEANNotChanged)
+	assert.Equal(t, []string{"offer-a"}, client.getOfferIDs)
+}
+
 func TestBolOfferActions_move_toTheProductCarryingTheOfferEAN(t *testing.T) {
 	h := eanChangedHarness()
 	addBolProduct(h, "prod-2", "Gadget", eanA)

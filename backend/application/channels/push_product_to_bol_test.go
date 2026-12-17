@@ -878,7 +878,9 @@ func TestPushProductToBol_nameOverride_winsOverProductNameForBolTitleOnly(t *tes
 // missing") with zero error anywhere in this codebase -- every push
 // 200/202'd cleanly. Bol only ever reports this via a separate diagnostic
 // call (GET .../not-for-sale-reasons), which nothing called before this
-// fix. Checked after every successful push; a non-empty result is both
+// fix. Checked after every successful push to an offer that is not new
+// (a new one is checked later, see push_product_to_bol_for_sale_test.go);
+// a non-empty result is both
 // persisted on the listing (so the Bol tab can show it) and raises a
 // notification linking back to the product.
 func TestPushProductToBol_notForSale_savesNoteAndNotifies(t *testing.T) {
@@ -886,6 +888,10 @@ func TestPushProductToBol_notForSale_savesNoteAndNotifies(t *testing.T) {
 	variants := []pmsDomain.Variant{{ID: "var-1", ProductID: "prod-1"}}
 	skus := map[string][]pmsDomain.SKU{"var-1": {{ID: "sku-1", Barcode: "0630509892495", PriceMinorUnits: 1999}}}
 	h := newBolPushHarness(product, variants, skus)
+	h.listingRepo.listByProduct["prod-1"] = []channelsDomain.ProductChannelListing{{
+		ID: "listing-1", ProductID: "prod-1", ConnectionID: "conn-1", Provider: "bol", ExternalID: "offer-1",
+		ExternalEAN: "0630509892495", SyncStatus: channelsDomain.SyncStatusSynced,
+	}}
 	client := &fakeBolClient{
 		createOfferFn: func(_ context.Context, _ integrationsDomain.BolOfferInput) (string, error) {
 			return "offer-1", nil
@@ -925,6 +931,10 @@ func TestPushProductToBol_notForSale_doesNotRenotifyOnUnchangedReason(t *testing
 	variants := []pmsDomain.Variant{{ID: "var-1", ProductID: "prod-1"}}
 	skus := map[string][]pmsDomain.SKU{"var-1": {{ID: "sku-1", Barcode: "0630509892495", PriceMinorUnits: 1999}}}
 	h := newBolPushHarness(product, variants, skus)
+	h.listingRepo.listByProduct["prod-1"] = []channelsDomain.ProductChannelListing{{
+		ID: "listing-1", ProductID: "prod-1", ConnectionID: "conn-1", Provider: "bol", ExternalID: "offer-1",
+		ExternalEAN: "0630509892495", SyncStatus: channelsDomain.SyncStatusSynced,
+	}}
 	client := &fakeBolClient{
 		createOfferFn: func(_ context.Context, _ integrationsDomain.BolOfferInput) (string, error) {
 			return "offer-1", nil

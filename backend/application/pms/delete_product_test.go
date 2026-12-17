@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,6 +29,10 @@ func (s *stubProductListingRepo) Create(_ context.Context, _ *channelsDomain.Pro
 func (s *stubProductListingRepo) FindByID(_ context.Context, _ string) (*channelsDomain.ProductChannelListing, error) {
 	return nil, channelsDomain.ErrListingNotFound
 }
+func (s *stubProductListingRepo) ListForSaleRechecksDue(context.Context, time.Time, int) ([]channelsDomain.ProductChannelListing, error) {
+	return nil, nil
+}
+
 func (s *stubProductListingRepo) FindByExternalEAN(_ context.Context, _, _ string) (*channelsDomain.ProductChannelListing, error) {
 	return nil, channelsDomain.ErrListingNotFound
 }
