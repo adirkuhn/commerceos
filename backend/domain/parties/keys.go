@@ -162,3 +162,12 @@ func NormPostcode(s string) string {
 	}
 	return v
 }
+
+// SameCompany tells whether two company names name the same company as
+// they compare: case, accents, spaces, punctuation and a legal form at the
+// end aside ("Example Shop B.V." is "example shop bv" and "ExampleShop").
+// Never for a name too short to tell, nor for no name.
+func SameCompany(a, b string) bool {
+	na := strings.ReplaceAll(NormName(a), " ", "")
+	return na != "" && na == strings.ReplaceAll(NormName(b), " ", "")
+}

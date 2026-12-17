@@ -1503,7 +1503,11 @@ components:
             VAT plugin's checkout field, read from the order's meta keys set
             on the connection). Billing only, like email: always empty on
             shipping. An invoice made from the order takes it before the
-            customer's VAT number.
+            customer's VAT number. Without one, the invoice takes the
+            customer's only when the order has no billing company or is
+            billed to the customer's own company (case, spaces,
+            punctuation and legal form aside); an order billed to another
+            company gets none.
 
     SalesOrderStatus:
       type: string

@@ -74,7 +74,7 @@ func TestFromOrder_TheOrdersAddressAsAWholeEvenWithOnlyACity(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Attention: "Accounts", City: "Amsterdam",
-		Email: "billing@example.com", VATNumber: "NL123456782B01"}, inv.BillTo,
+		Email: "billing@example.com"}, inv.BillTo,
 		"the order's city with an empty street, not the customer's street with the order's city")
 }
 
@@ -86,8 +86,9 @@ func TestFromOrder_AnOrderWithoutAnAddressTakesTheCustomersWhole(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Attention: "Accounts", Address1: "Hoofdstraat 1", Postcode: "1234 AB",
-		City: "Utrecht", Country: "NL", Email: "orders@example.com", VATNumber: "NL123456782B01"}, inv.BillTo,
-		"a country alone is no address: the customer's, country included; the order's email still")
+		City: "Utrecht", Country: "NL", Email: "orders@example.com"}, inv.BillTo,
+		"a country alone is no address: the customer's, country included; the order's email still; "+
+			"another company than the customer's: not the customer's VAT number")
 }
 
 func TestFromOrder_AnOrderWithoutBillingIsAddressedAsTheCustomer(t *testing.T) {
@@ -126,14 +127,57 @@ func TestFromOrder_TheOrdersVATNumberComesBeforeTheCustomers(t *testing.T) {
 	assert.Equal(t, "XX000000001", inv.BillTo.VATNumber)
 }
 
-func TestFromOrder_AnOrderWithoutAVATNumberTakesTheCustomersAsToday(t *testing.T) {
-	d := orderDeps()
-	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", Address1: "Industrieweg 10", City: "Amsterdam", VATNumber: "  "}
+// An order under the customer's own company, written its own way, and
+// without a VAT number of its own takes the customer's.
+func TestFromOrder_TheCustomersVATNumberUnderTheCustomersOwnCompany(t *testing.T) {
+	d := orderDeps() // cust-1: Example Shop B.V., NL123456782B01
+	d.orders.order.Billing = oms.Address{Company: "  example shop BV ", Address1: "Industrieweg 10", City: "Amsterdam", VATNumber: "  "}
 
 	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
 
 	require.NoError(t, err)
 	assert.Equal(t, "NL123456782B01", inv.BillTo.VATNumber)
+}
+
+// An order billed to another company than the customer's carries no VAT
+// number: the customer's is not that company's, and a VAT number on the
+// invoice would make it a business sale (no OSS, reverse charge).
+func TestFromOrder_AnotherCompanyWithoutAVATNumberGetsNone(t *testing.T) {
+	d := orderDeps() // cust-1: Example Shop B.V., NL123456782B01
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", Address1: "Industrieweg 10", City: "Amsterdam", Country: "BE"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Empty(t, inv.BillTo.VATNumber, "not the customer's VAT number for another company")
+	assert.Equal(t, "Example Supplies B.V.", inv.BillTo.Name)
+}
+
+// A customer without a company name of its own cannot be told to be the
+// order's company: its VAT number is left out.
+func TestFromOrder_ACustomerWithoutACompanyNameGivesNoVATNumberToACompanysOrder(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	c := d.customers["cust-1"]
+	c.VATNumber = "NL123456782B01"
+	d.customers["cust-1"] = c
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", Address1: "Industrieweg 10", City: "Amsterdam"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Empty(t, inv.BillTo.VATNumber)
+}
+
+// The order's own VAT number wins, whatever company the customer is.
+func TestFromOrder_TheOrdersVATNumberEvenForAnotherCompany(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", City: "Amsterdam", VATNumber: " XX000000004 "}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "XX000000004", inv.BillTo.VATNumber)
 }
 
 func TestFromOrder_TheOrdersVATNumberEvenWhenTheCustomersAddressIsUsed(t *testing.T) {

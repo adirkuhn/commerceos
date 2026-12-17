@@ -54,3 +54,26 @@ func TestNormPostcode(t *testing.T) {
 	assert.Equal(t, "1234AB", parties.NormPostcode(" 1234 ab "))
 	assert.Empty(t, parties.NormPostcode("1"))
 }
+
+func TestSameCompany_ignores_case_spaces_punctuation_and_legal_form(t *testing.T) {
+	for _, c := range []struct{ a, b string }{
+		{"Example Supplies B.V.", "example supplies bv"},
+		{"Example Supplies BV", "Example Supplies"},
+		{"EXAMPLE-SUPPLIES Ltd", "Example Supplies"},
+		{"Example  Supplies, B.V.", "ExampleSupplies"},
+		{"Café Voorbeeld", "Cafe Voorbeeld B.V."},
+	} {
+		assert.True(t, parties.SameCompany(c.a, c.b), "%q and %q", c.a, c.b)
+	}
+}
+
+func TestSameCompany_not_for_another_name_or_none(t *testing.T) {
+	for _, c := range []struct{ a, b string }{
+		{"Example Supplies B.V.", "Example Shop B.V."},
+		{"Example Supplies", ""},
+		{"", ""},
+		{"BV", "B.V."},
+	} {
+		assert.False(t, parties.SameCompany(c.a, c.b), "%q and %q", c.a, c.b)
+	}
+}
