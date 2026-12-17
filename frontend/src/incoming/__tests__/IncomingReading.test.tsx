@@ -1,17 +1,18 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
 import { incomingDoc } from './fixtures'
 import type { IncomingReading } from '../types'
+import { CodedApiError } from '../../api/codedApiError'
 
 vi.mock('../../fx/hooks/useShopCurrency', () => ({ useShopCurrency: () => 'EUR' }))
 vi.mock('../../fx/hooks/useShopCurrencies', () => ({ useShopCurrencies: () => ['EUR'] }))
 vi.mock('../api', () => ({
   getIncoming: vi.fn(), updateIncoming: vi.fn(), bookIncoming: vi.fn(), reopenIncoming: vi.fn(), deleteIncoming: vi.fn(),
   listIncomingDuplicates: vi.fn(), listIncomingDocumentDuplicates: vi.fn(async () => []), mergeIncomingDocuments: vi.fn(), fetchIncomingThumbnail: vi.fn(async () => null), addIncomingFile: vi.fn(), deleteIncomingFile: vi.fn(), fetchIncomingFile: vi.fn(),
-  recordIncomingPayment: vi.fn(), deleteIncomingPayment: vi.fn(), readIncomingAgain: vi.fn(), supplierFromReading: vi.fn(), supplierHints: vi.fn(),
+  recordIncomingPayment: vi.fn(), deleteIncomingPayment: vi.fn(), readIncomingAgain: vi.fn(), supplierFromReading: vi.fn(), supplierHints: vi.fn(), supplierSuggestions: vi.fn(async () => []),
 }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(), listLedgerAccounts: vi.fn(), getLineUsage: vi.fn(), createVatCode: vi.fn() }))
 vi.mock('../../suppliers/api', () => ({ listSuppliers: vi.fn(), getSupplier: vi.fn() }))
@@ -93,6 +94,53 @@ describe('reading a document', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Make supplier' }))
     expect(api.supplierFromReading).toHaveBeenCalledWith('t', 'doc-1')
     await waitFor(() => expect(screen.queryByTestId('incoming-reading-sender')).not.toBeInTheDocument())
+  })
+
+  it('suggests the supplier here of the same name and uses it only when picked', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(empty(reading({ supplier: { name: 'Harbour Paper B.V.', vat_number: 'NL123456782B01' } })))
+    vi.mocked(api.supplierSuggestions).mockResolvedValue([{ id: 'sup-po', name: 'Harbour Paper' }])
+    vi.mocked(api.supplierFromReading).mockResolvedValue(incomingDoc({ supplier_id: 'sup-po', reading: reading() }))
+    page()
+
+    const suggestion = await screen.findByTestId('incoming-reading-suggestion')
+    expect(api.supplierSuggestions).toHaveBeenCalledWith('t', 'doc-1')
+    expect(suggestion).toHaveTextContent('Same name as existing supplier Harbour Paper. Use it?')
+    expect(within(suggestion).getByRole('link', { name: 'Harbour Paper' })).toHaveAttribute('href', '/suppliers/sup-po')
+    expect(api.supplierFromReading).not.toHaveBeenCalled()
+    // Making a new one stays the default, beside it.
+    expect(screen.getByRole('button', { name: 'Make supplier' })).toBeInTheDocument()
+
+    await userEvent.click(within(suggestion).getByRole('button', { name: 'Use Harbour Paper' }))
+    expect(api.supplierFromReading).toHaveBeenCalledWith('t', 'doc-1', 'sup-po')
+    await waitFor(() => expect(screen.queryByTestId('incoming-reading-sender')).not.toBeInTheDocument())
+  })
+
+  it('makes a new supplier when the suggestion is passed over', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(empty(reading({ supplier: { name: 'Harbour Paper B.V.' } })))
+    vi.mocked(api.supplierSuggestions).mockResolvedValue([{ id: 'sup-po', name: 'Harbour Paper' }])
+    vi.mocked(api.supplierFromReading).mockResolvedValue(incomingDoc({ supplier_id: 'sup-new', reading: reading() }))
+    page()
+
+    await screen.findByTestId('incoming-reading-suggestion')
+    await userEvent.click(screen.getByRole('button', { name: 'Make supplier' }))
+    expect(api.supplierFromReading).toHaveBeenCalledWith('t', 'doc-1')
+  })
+
+  it('shows why a suggested supplier could not be used', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(empty(reading({ supplier: { name: 'Harbour Paper B.V.' } })))
+    vi.mocked(api.supplierSuggestions).mockResolvedValue([{ id: 'sup-po', name: 'Harbour Paper' }])
+    vi.mocked(api.supplierFromReading).mockRejectedValue(new CodedApiError('INCOMING_SUPPLIER_NOT_SUGGESTED', 'x'))
+    page()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Use Harbour Paper' }))
+    expect(await screen.findByText('That supplier is not one suggested for the sender on the file. Pick a suggestion or make a new supplier.')).toBeInTheDocument()
+  })
+
+  it('asks for no suggestion once the draft has a supplier', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ supplier: { name: 'Harbour Paper B.V.' } }) }))
+    page()
+    await screen.findByLabelText("Supplier's number")
+    expect(api.supplierSuggestions).not.toHaveBeenCalled()
   })
 
   it('warns when the lines do not add up to the total on the file', async () => {

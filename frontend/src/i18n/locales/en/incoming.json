@@ -253,6 +253,8 @@
     "earlierDocument": "earlier document",
     "sender": "Sender on the file:",
     "makeSupplier": "Make supplier",
+    "sameName": "Same name as existing supplier {{name}}. Use it?",
+    "useSupplier": "Use {{name}}",
     "lines": "Lines",
     "categories": "Categories",
     "done_one": "Filled in 1 field from the {{source}}.",

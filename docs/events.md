@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-450 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+451 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -283,6 +283,7 @@ Payload (`events.EntityAction`):
 | `incoming.document.read` | action | An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled). | envelope |
 | `incoming.document.read_lines_chosen` | action | The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines). | envelope |
 | `incoming.document.read_requested` | action | A draft incoming document's file is to be read (again); entity_id is the document. | envelope |
+| `incoming.document.read_supplier_chosen` | action | The sender read from a draft incoming document's file would have been made a new supplier while suppliers here have its name with nothing else to tell them apart (suggested, never linked by themselves), and the user chose: one of them, or a new supplier. entity_id is the document (data: use = existing or new, reason = name, suggested: the supplier ids suggested; changes: supplier_id when the draft got it). | envelope |
 | `incoming.document.recategorised` | action | Lines of a booked incoming document without a category were given one; entity_id is the document (data: lines, how many). | envelope |
 | `incoming.document.reopened` | action | A booked incoming document without payments went back to draft; entity_id is the document (data: kind). | envelope |
 | `incoming.document.source_linked` | action | A source delivered a document already stored (the same file mailed, uploaded or ordered again, or the same supplier and number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the document (data: source). | envelope |

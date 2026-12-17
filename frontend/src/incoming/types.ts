@@ -108,6 +108,16 @@ export interface IncomingReading {
   line_choice?: LineChoice | null
 }
 
+/**
+ * A supplier here with the name of the sender read, nothing else telling
+ * them apart: suggested when making a supplier of the sender would make a
+ * new one, never used until the user picks it.
+ */
+export interface SupplierSuggestion {
+  id: string
+  name: string
+}
+
 /** A line a reading proposes, not (yet) the document's. */
 export interface ReadLine {
   description: string
