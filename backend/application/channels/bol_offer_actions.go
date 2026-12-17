@@ -97,12 +97,16 @@ type NewBolOfferInput struct {
 	OldOffer channelsDomain.BolOfferRemoval
 }
 
-// NewOffer lets go of the listing's offer (stock 0 by default, or deleted,
+// NewOffer is only for a listing whose product's EAN changed (else
+// ErrBolOfferEANNotChanged): it lets go of the listing's offer (stock 0 by default, or deleted,
 // or kept) and pushes the product, which links Bol's offer for the
 // product's EAN now or creates one, storing its id and EAN.
 func (uc *BolOfferActions) NewOffer(ctx context.Context, in NewBolOfferInput) (BolOfferActionResult, error) {
 	listing, err := uc.listing(ctx, in.ConnectionID, in.ListingID)
 	if err != nil {
+		return BolOfferActionResult{}, fmt.Errorf("bolOfferActions.NewOffer: %w", err)
+	}
+	if err := uc.eanChanged(ctx, listing); err != nil {
 		return BolOfferActionResult{}, fmt.Errorf("bolOfferActions.NewOffer: %w", err)
 	}
 	if err := uc.unlink(ctx, in.ConnectionID, in.ListingID, in.OldOffer, ListingDeletedReasonNewOffer); err != nil {
@@ -329,6 +333,42 @@ func (uc *BolOfferActions) unlink(ctx context.Context, connectionID, listingID s
 		data["on_bol"] = string(removal)
 		return eventrecord.Record(ctx, uc.outbox, events.ProductListingDeleted, listing.ID, data)
 	})
+}
+
+// eanChanged fails with ErrBolOfferEANNotChanged unless the EAN of the
+// listing's variant is no longer the one its offer was made for (asked
+// from Bol when not known yet).
+func (uc *BolOfferActions) eanChanged(ctx context.Context, listing channelsDomain.ProductChannelListing) error {
+	var current string
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		product, variants, err := uc.eans.read(ctx, listing.ProductID, listing.ConnectionID)
+		if err != nil {
+			return err
+		}
+		if v, ok := variantNamed(variants, product, listing.VariantID); ok {
+			current = v.EAN
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	offerEAN := listing.ExternalEAN
+	if offerEAN == "" {
+		client, err := uc.client(ctx, listing.ConnectionID)
+		if err != nil {
+			return err
+		}
+		offer, err := client.GetOffer(ctx, listing.ExternalID)
+		if err != nil {
+			return bolFailed(err)
+		}
+		offerEAN = offer.EAN
+	}
+	if offerEAN == current {
+		return channelsDomain.ErrBolOfferEANNotChanged
+	}
+	return nil
 }
 
 // listing reads a Bol listing of the connection.

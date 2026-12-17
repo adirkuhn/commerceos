@@ -62,6 +62,11 @@ const (
 	// JobECBRates takes the ECB reference rates for every shop that
 	// switched them on (see application/fx.ECBRunner).
 	JobECBRates = "ecb_rates"
+	// JobRecheckBolForSale asks Bol, a few minutes after an offer was
+	// created or linked, whether it is for sale -- Bol's answer right
+	// after the create is not reliable (see
+	// application/channels.RecheckBolForSaleUseCase).
+	JobRecheckBolForSale = "recheck_bol_for_sale"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -72,7 +77,7 @@ func JobKeys() []string {
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
-		JobECBRates,
+		JobECBRates, JobRecheckBolForSale,
 	}
 }
 

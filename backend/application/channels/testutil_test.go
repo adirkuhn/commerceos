@@ -820,6 +820,20 @@ func (s *stubListingRepo) FindByID(_ context.Context, id string) (*channelsDomai
 	return nil, channelsDomain.ErrListingNotFound
 }
 
+// ListForSaleRechecksDue lists the listings the stub knows by product
+// whose recheck is due at now.
+func (s *stubListingRepo) ListForSaleRechecksDue(_ context.Context, now time.Time, limit int) ([]channelsDomain.ProductChannelListing, error) {
+	var out []channelsDomain.ProductChannelListing
+	for _, ls := range s.listByProduct {
+		for _, l := range ls {
+			if l.ForSaleRecheckAt != nil && !l.ForSaleRecheckAt.After(now) && len(out) < limit {
+				out = append(out, l)
+			}
+		}
+	}
+	return out, nil
+}
+
 func (s *stubListingRepo) FindByExternalEAN(_ context.Context, connectionID, ean string) (*channelsDomain.ProductChannelListing, error) {
 	if ean == "" {
 		return nil, channelsDomain.ErrListingNotFound

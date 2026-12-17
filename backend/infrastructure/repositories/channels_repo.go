@@ -27,8 +27,10 @@ type productChannelListingModel struct {
 	LastSyncError  string
 	NotForSaleNote string     `gorm:"column:not_for_sale_note"`
 	GatedAt        *time.Time `gorm:"column:gated_at"`
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// ForSaleRecheckAt: see channelsDomain.ProductChannelListing.
+	ForSaleRecheckAt *time.Time `gorm:"column:for_sale_recheck_at"`
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 func (productChannelListingModel) TableName() string { return "product_channel_listings" }
@@ -53,21 +55,22 @@ func (r *ProductChannelListingRepo) Create(ctx context.Context, l *channelsDomai
 		return err
 	}
 	m := productChannelListingModel{
-		TenantID:       l.TenantID,
-		ProductID:      l.ProductID,
-		ConnectionID:   l.ConnectionID,
-		Provider:       l.Provider,
-		ExternalID:     l.ExternalID,
-		ExternalEAN:    l.ExternalEAN,
-		VariantID:      l.VariantID,
-		IsVariation:    l.IsVariation,
-		SyncStatus:     string(l.SyncStatus),
-		LastSyncedAt:   l.LastSyncedAt,
-		LastSyncError:  l.LastSyncError,
-		NotForSaleNote: l.NotForSaleNote,
-		GatedAt:        l.GatedAt,
-		CreatedAt:      l.CreatedAt,
-		UpdatedAt:      l.UpdatedAt,
+		TenantID:         l.TenantID,
+		ProductID:        l.ProductID,
+		ConnectionID:     l.ConnectionID,
+		Provider:         l.Provider,
+		ExternalID:       l.ExternalID,
+		ExternalEAN:      l.ExternalEAN,
+		VariantID:        l.VariantID,
+		IsVariation:      l.IsVariation,
+		SyncStatus:       string(l.SyncStatus),
+		LastSyncedAt:     l.LastSyncedAt,
+		LastSyncError:    l.LastSyncError,
+		NotForSaleNote:   l.NotForSaleNote,
+		GatedAt:          l.GatedAt,
+		ForSaleRecheckAt: l.ForSaleRecheckAt,
+		CreatedAt:        l.CreatedAt,
+		UpdatedAt:        l.UpdatedAt,
 	}
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("productChannelListingRepo.Create: %w", err)
@@ -235,6 +238,23 @@ func (r *ProductChannelListingRepo) ListAll(ctx context.Context) ([]channelsDoma
 	return out, nil
 }
 
+func (r *ProductChannelListingRepo) ListForSaleRechecksDue(ctx context.Context, now time.Time, limit int) ([]channelsDomain.ProductChannelListing, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []productChannelListingModel
+	if err := tx.Where("for_sale_recheck_at IS NOT NULL AND for_sale_recheck_at <= ?", now).
+		Order("for_sale_recheck_at, id").Limit(limit).Find(&rows).Error; err != nil {
+		return nil, fmt.Errorf("productChannelListingRepo.ListForSaleRechecksDue: %w", err)
+	}
+	out := make([]channelsDomain.ProductChannelListing, len(rows))
+	for i, row := range rows {
+		out[i] = *toListingDomain(row)
+	}
+	return out, nil
+}
+
 func (r *ProductChannelListingRepo) Update(ctx context.Context, l *channelsDomain.ProductChannelListing) error {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -242,16 +262,17 @@ func (r *ProductChannelListingRepo) Update(ctx context.Context, l *channelsDomai
 	}
 	if err := tx.Model(&productChannelListingModel{}).Where("id = ?", l.ID).
 		Updates(map[string]any{
-			"product_id":        l.ProductID,
-			"variant_id":        l.VariantID,
-			"external_id":       l.ExternalID,
-			"external_ean":      l.ExternalEAN,
-			"sync_status":       string(l.SyncStatus),
-			"last_synced_at":    l.LastSyncedAt,
-			"last_sync_error":   l.LastSyncError,
-			"not_for_sale_note": l.NotForSaleNote,
-			"gated_at":          l.GatedAt,
-			"updated_at":        l.UpdatedAt,
+			"product_id":          l.ProductID,
+			"variant_id":          l.VariantID,
+			"external_id":         l.ExternalID,
+			"external_ean":        l.ExternalEAN,
+			"sync_status":         string(l.SyncStatus),
+			"last_synced_at":      l.LastSyncedAt,
+			"last_sync_error":     l.LastSyncError,
+			"not_for_sale_note":   l.NotForSaleNote,
+			"gated_at":            l.GatedAt,
+			"for_sale_recheck_at": l.ForSaleRecheckAt,
+			"updated_at":          l.UpdatedAt,
 		}).Error; err != nil {
 		return fmt.Errorf("productChannelListingRepo.Update: %w", err)
 	}
@@ -271,21 +292,22 @@ func (r *ProductChannelListingRepo) Delete(ctx context.Context, id string) error
 
 func toListingDomain(m productChannelListingModel) *channelsDomain.ProductChannelListing {
 	return &channelsDomain.ProductChannelListing{
-		ID:             m.ID,
-		TenantID:       m.TenantID,
-		ProductID:      m.ProductID,
-		ConnectionID:   m.ConnectionID,
-		Provider:       m.Provider,
-		ExternalID:     m.ExternalID,
-		ExternalEAN:    m.ExternalEAN,
-		VariantID:      m.VariantID,
-		IsVariation:    m.IsVariation,
-		SyncStatus:     channelsDomain.SyncStatus(m.SyncStatus),
-		LastSyncedAt:   m.LastSyncedAt,
-		LastSyncError:  m.LastSyncError,
-		NotForSaleNote: m.NotForSaleNote,
-		GatedAt:        m.GatedAt,
-		CreatedAt:      m.CreatedAt,
-		UpdatedAt:      m.UpdatedAt,
+		ID:               m.ID,
+		TenantID:         m.TenantID,
+		ProductID:        m.ProductID,
+		ConnectionID:     m.ConnectionID,
+		Provider:         m.Provider,
+		ExternalID:       m.ExternalID,
+		ExternalEAN:      m.ExternalEAN,
+		VariantID:        m.VariantID,
+		IsVariation:      m.IsVariation,
+		SyncStatus:       channelsDomain.SyncStatus(m.SyncStatus),
+		LastSyncedAt:     m.LastSyncedAt,
+		LastSyncError:    m.LastSyncError,
+		NotForSaleNote:   m.NotForSaleNote,
+		GatedAt:          m.GatedAt,
+		ForSaleRecheckAt: m.ForSaleRecheckAt,
+		CreatedAt:        m.CreatedAt,
+		UpdatedAt:        m.UpdatedAt,
 	}
 }

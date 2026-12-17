@@ -147,6 +147,7 @@ func TestBolOfferActionsHandler_errors(t *testing.T) {
 		{channelsDomain.ErrListingNotFound, http.StatusNotFound},
 		{fmt.Errorf("x: %w", channelsDomain.ErrBolOfferEANMismatch), http.StatusUnprocessableEntity},
 		{channelsDomain.ErrInvalidBolOfferRemoval, http.StatusUnprocessableEntity},
+		{channelsDomain.ErrBolOfferEANNotChanged, http.StatusUnprocessableEntity},
 		{fmt.Errorf("%w: 500", channelsDomain.ErrBolOfferRequestFailed), http.StatusBadGateway},
 	}
 	for _, tc := range cases {

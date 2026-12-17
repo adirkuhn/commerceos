@@ -543,6 +543,7 @@ func main() {
 	jobRunners[schedulerDomain.JobStockExpiryReport] = schedulerapp.NewRunStockExpiryReportUseCase(db, settingsRepo,
 		invapp.NewReportStockCloseToExpiryUseCase(db, repositories.NewExpiringStockRepo(db), outboxRepo, time.Now))
 	jobRunners[schedulerDomain.JobCheckBolShipmentConfirmations] = channelsapp.NewCheckBolShipmentConfirmationsUseCase(db, bolConfirmationRepo, bolClients, outboxRepo, time.Now)
+	jobRunners[schedulerDomain.JobRecheckBolForSale] = channelsapp.NewRecheckBolForSaleUseCase(db, listingRepo, productRepo, bolClients, notifyUC, outboxRepo, time.Now)
 
 	notifyOrderStatusUC := whatsappapp.NewNotifyOrderStatusUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret)
 	whatsAppOrderStatusConsumer := consumers.NewWhatsAppOrderStatusConsumer(processedEventRepo, notifyOrderStatusUC, js)

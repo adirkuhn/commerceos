@@ -46,6 +46,7 @@
   "BOL_OFFER_EAN_CHANGED": "O EAN mudou. Uma oferta do Bol não pode mudar de EAN, então nada foi enviado para a oferta vinculada.",
   "BOL_OFFER_LINKED_ELSEWHERE": "A oferta do Bol para este EAN está vinculada a outro produto.",
   "BOL_OFFER_EAN_MISMATCH": "A oferta do Bol pertence a outro EAN, não ao deste produto.",
+  "BOL_OFFER_EAN_NOT_CHANGED": "O EAN do produto não mudou, então a oferta do Bol ainda é a certa.",
   "CHANNEL_LISTING_NOT_BOL": "Este vínculo não é uma oferta do Bol.",
   "BOL_OFFER_REMOVAL_INVALID": "Escolha zerar o estoque da oferta, excluí-la ou mantê-la.",
   "BOL_OFFER_REQUEST_FAILED": "A solicitação ao Bol falhou.",

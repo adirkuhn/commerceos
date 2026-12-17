@@ -161,7 +161,7 @@
       "onHold": "on hold",
       "unlink": "Unlink offer",
       "unlinkTitle": "Unlink this Bol offer?",
-      "unlinkMessage": "Offer {{id}} is no longer linked to this product. While the product stays in the Bol channel, its next push links Bol's offer for its EAN again, or creates one.",
+      "unlinkMessage": "Offer {{id}} is no longer linked to this product. The next push links this product again. To stop selling on Bol, turn the product off for the Bol channel.",
       "unlinkConfirm": "Unlink offer",
       "onBolChoice": "On Bol, the offer:",
       "removal": {

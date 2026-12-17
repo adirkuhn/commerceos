@@ -201,7 +201,25 @@ func (uc *PushProductToBolUseCase) pushOne(
 	// anywhere in the push. Best-effort: a failure here is a diagnostic
 	// call failing, not the push itself, so it's logged and swallowed
 	// rather than turning a genuinely successful push into a failure.
-	note := uc.checkNotForSale(ctx, client, offerID)
+	//
+	// Except for a new offer (created or linked by this push, or within
+	// BolForSaleRecheckDelay of that): Bol accepts it before its stock is
+	// live and can answer "no stock left" for an offer created with
+	// stock. Its answer is not asked for then; the recheck_bol_for_sale
+	// job asks once the delay has passed.
+	now := uc.now()
+	note := existing.NotForSaleNote
+	recheckAt := existing.ForSaleRecheckAt
+	switch {
+	case existing.ID == "":
+		note = ""
+		due := now.Add(channelsDomain.BolForSaleRecheckDelay)
+		recheckAt = &due
+	case existing.ForSaleCheckPending(now):
+	default:
+		note = uc.checkNotForSale(ctx, client, offerID)
+		recheckAt = nil
+	}
 
 	variantID := bolListingVariantID(product, pu.Variant.ID)
 	// An offer created or found by EAN here was made for ean; an offer
@@ -215,6 +233,7 @@ func (uc *PushProductToBolUseCase) pushOne(
 		existing.SyncStatus = channelsDomain.SyncStatusSynced
 		existing.LastSyncError = ""
 		existing.NotForSaleNote = note
+		existing.ForSaleRecheckAt = recheckAt
 		if err := uc.saveListing(ctx, &existing, &original); err != nil {
 			return channelsDomain.ProductChannelListing{}, err
 		}
@@ -230,7 +249,7 @@ func (uc *PushProductToBolUseCase) pushOne(
 		ProductID: product.ID, ConnectionID: connectionID,
 		Provider: string(integrationsDomain.ProviderBol), ExternalID: offerID, ExternalEAN: existing.ExternalEAN,
 		VariantID: variantID, IsVariation: false, SyncStatus: channelsDomain.SyncStatusSynced,
-		NotForSaleNote: note,
+		NotForSaleNote: note, ForSaleRecheckAt: recheckAt,
 	}
 	if err := uc.saveListing(ctx, &listing, nil); err != nil {
 		return channelsDomain.ProductChannelListing{}, err
@@ -301,13 +320,20 @@ func (uc *PushProductToBolUseCase) offerHolder(ctx context.Context, connectionID
 // everywhere (or the check itself failed -- logged, not propagated, see
 // the call site's comment).
 func (uc *PushProductToBolUseCase) checkNotForSale(ctx context.Context, client integrationsDomain.BolClient, offerID string) string {
-	reasons, err := client.GetNotForSaleReasons(ctx, offerID)
+	note, err := bolNotForSaleNote(ctx, client, offerID)
 	if err != nil {
 		log.Printf("pushProductToBol: get not-for-sale reasons for offer %s: %v", offerID, err)
 		return ""
 	}
-	if len(reasons) == 0 {
-		return ""
+	return note
+}
+
+// bolNotForSaleNote asks Bol why offerID is not for sale and flattens the
+// reasons into one note ("" when it is for sale everywhere).
+func bolNotForSaleNote(ctx context.Context, client integrationsDomain.BolClient, offerID string) (string, error) {
+	reasons, err := client.GetNotForSaleReasons(ctx, offerID)
+	if err != nil {
+		return "", err
 	}
 	parts := make([]string, len(reasons))
 	for i, r := range reasons {
@@ -317,7 +343,7 @@ func (uc *PushProductToBolUseCase) checkNotForSale(ctx context.Context, client i
 		}
 		parts[i] = part
 	}
-	return strings.Join(parts, "; ")
+	return strings.Join(parts, "; "), nil
 }
 
 // notifyNotForSale is best-effort and non-transactional, called after
@@ -328,12 +354,18 @@ func (uc *PushProductToBolUseCase) checkNotForSale(ctx context.Context, client i
 // A notification failure must never undo or fail a push that already
 // succeeded.
 func (uc *PushProductToBolUseCase) notifyNotForSale(ctx context.Context, product pmsDomain.Product, note string) {
-	if _, err := uc.notifier.Execute(ctx, appnotifications.CreateNotificationInput{
-		Type:   notificationsDomain.TypeBolNotForSale,
-		Params: map[string]any{"product": product.Name, "reason": note},
-		Link:   "/products/" + product.ID,
-	}); err != nil {
+	if _, err := uc.notifier.Execute(ctx, notForSaleNotification(product.ID, product.Name, note)); err != nil {
 		log.Printf("pushProductToBol: notify not-for-sale for product %s: %v", product.ID, err)
+	}
+}
+
+// notForSaleNotification tells the user a product's Bol offer is not for
+// sale, with Bol's reason.
+func notForSaleNotification(productID, productName, note string) appnotifications.CreateNotificationInput {
+	return appnotifications.CreateNotificationInput{
+		Type:   notificationsDomain.TypeBolNotForSale,
+		Params: map[string]any{"product": productName, "reason": note},
+		Link:   "/products/" + productID,
 	}
 }
 

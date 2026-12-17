@@ -99,6 +99,9 @@ var (
 	// a product variant carrying the EAN the offer was made for; the
 	// detail names both EANs.
 	ErrBolOfferEANMismatch = errs.NewWithCause("BOL_OFFER_EAN_MISMATCH", "the Bol offer belongs to another EAN than this product")
+	// ErrBolOfferEANNotChanged: a new offer is only made for a listing
+	// whose product's EAN changed -- otherwise its offer is still right.
+	ErrBolOfferEANNotChanged = errs.New("BOL_OFFER_EAN_NOT_CHANGED", "the product's EAN did not change, so its Bol offer is still the right one")
 	// ErrBolOfferRequestFailed wraps a Bol call of a Bol offer action
 	// (read, search, set stock, delete) that failed -- Bol's own reason is
 	// the detail. 502: it is Bol that did not answer as asked.

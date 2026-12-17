@@ -90,6 +90,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, channelsDomain.ErrBolOfferEANChanged),
 		errors.Is(err, channelsDomain.ErrBolOfferLinkedElsewhere),
 		errors.Is(err, channelsDomain.ErrBolOfferEANMismatch),
+		errors.Is(err, channelsDomain.ErrBolOfferEANNotChanged),
 		errors.Is(err, channelsDomain.ErrListingNotBol),
 		errors.Is(err, channelsDomain.ErrInvalidBolOfferRemoval),
 		errors.Is(err, channelsDomain.ErrBolVariantsFailed),

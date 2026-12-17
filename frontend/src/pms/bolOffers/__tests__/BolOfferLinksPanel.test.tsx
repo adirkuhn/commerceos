@@ -138,6 +138,7 @@ describe('BolOfferLinksPanel', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Unlink offer' }))
     const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent('The next push links this product again. To stop selling on Bol, turn the product off for the Bol channel.')
     await userEvent.click(within(dialog).getByRole('radio', { name: /deleted/ }))
     await userEvent.click(within(dialog).getByRole('button', { name: 'Unlink offer' }))
 

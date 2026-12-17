@@ -3,6 +3,7 @@ package scheduler_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -25,6 +26,10 @@ func (s *stubResyncListingRepo) Create(context.Context, *channelsDomain.ProductC
 func (s *stubResyncListingRepo) FindByID(context.Context, string) (*channelsDomain.ProductChannelListing, error) {
 	return nil, channelsDomain.ErrListingNotFound
 }
+func (s *stubResyncListingRepo) ListForSaleRechecksDue(context.Context, time.Time, int) ([]channelsDomain.ProductChannelListing, error) {
+	return nil, nil
+}
+
 func (s *stubResyncListingRepo) FindByExternalEAN(context.Context, string, string) (*channelsDomain.ProductChannelListing, error) {
 	return nil, channelsDomain.ErrListingNotFound
 }

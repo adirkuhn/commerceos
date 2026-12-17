@@ -161,7 +161,7 @@
       "onHold": "pausada",
       "unlink": "Desvincular oferta",
       "unlinkTitle": "Desvincular esta oferta do Bol?",
-      "unlinkMessage": "A oferta {{id}} deixa de estar vinculada a este produto. Enquanto o produto continuar no canal Bol, o próximo envio vincula de novo a oferta que o Bol tem para o EAN, ou cria uma.",
+      "unlinkMessage": "A oferta {{id}} deixa de estar vinculada a este produto. O próximo envio vincula este produto de novo. Para parar de vender no Bol, desative o produto no canal Bol.",
       "unlinkConfirm": "Desvincular oferta",
       "onBolChoice": "No Bol, a oferta:",
       "removal": {

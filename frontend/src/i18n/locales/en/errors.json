@@ -46,6 +46,7 @@
   "BOL_OFFER_EAN_CHANGED": "The EAN changed. A Bol offer cannot change EAN, so nothing was sent to the linked offer.",
   "BOL_OFFER_LINKED_ELSEWHERE": "The Bol offer for this EAN is linked to another product.",
   "BOL_OFFER_EAN_MISMATCH": "The Bol offer belongs to another EAN than this product.",
+  "BOL_OFFER_EAN_NOT_CHANGED": "The product's EAN did not change, so its Bol offer is still the right one.",
   "CHANNEL_LISTING_NOT_BOL": "This listing is not a Bol offer.",
   "BOL_OFFER_REMOVAL_INVALID": "Choose to set the offer's stock to 0, delete it or keep it.",
   "BOL_OFFER_REQUEST_FAILED": "The request to Bol failed.",

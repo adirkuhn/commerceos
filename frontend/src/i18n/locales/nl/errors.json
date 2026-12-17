@@ -46,6 +46,7 @@
   "BOL_OFFER_EAN_CHANGED": "De EAN is gewijzigd. Een Bol-aanbieding kan niet van EAN veranderen, dus er is niets naar de gekoppelde aanbieding gestuurd.",
   "BOL_OFFER_LINKED_ELSEWHERE": "De Bol-aanbieding voor deze EAN is gekoppeld aan een ander product.",
   "BOL_OFFER_EAN_MISMATCH": "De Bol-aanbieding hoort bij een andere EAN dan dit product.",
+  "BOL_OFFER_EAN_NOT_CHANGED": "De EAN van het product is niet gewijzigd, dus de Bol-aanbieding is nog de juiste.",
   "CHANNEL_LISTING_NOT_BOL": "Deze koppeling is geen Bol-aanbieding.",
   "BOL_OFFER_REMOVAL_INVALID": "Kies of de voorraad van de aanbieding op 0 gaat, de aanbieding wordt verwijderd of blijft staan.",
   "BOL_OFFER_REQUEST_FAILED": "Het verzoek aan Bol is mislukt.",

@@ -1500,6 +1500,8 @@ paths:
         old_offer (default zero_stock) is done to the current offer, the
         listing is removed and the product is pushed, which links Bol's
         offer for its new EAN or creates one.
+        Refused (422 BOL_OFFER_EAN_NOT_CHANGED) when the product's EAN is
+        still the one the offer was made for.
       parameters:
         - $ref: '#/components/parameters/id'
         - $ref: '#/components/parameters/listingId'
