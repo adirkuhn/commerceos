@@ -51,6 +51,18 @@ describe('PartyDuplicates', () => {
     expect(within(row).queryByText('KVK number')).toBeNull()
   })
 
+  it('names a pair proposed on its name alone (#120)', async () => {
+    const byName: DuplicatePair<PartySummary> = {
+      keep: party({ id: 'k2', name: 'Harbour Paper' }),
+      drop: party({ id: 'd2', name: 'Harbour Paper B.V.', vat_number: 'NL123456782B01', postcode: '1011 AB' }),
+      reasons: ['name'],
+      strong: false,
+    }
+    renderStrip(vi.fn().mockResolvedValue([byName]))
+    await userEvent.click(await screen.findByRole('button', { name: 'Show' }))
+    expect(within(screen.getByTestId('duplicate-pair')).getByText('Same name, nothing else to compare')).toBeInTheDocument()
+  })
+
   it('says above each column whether it is kept or merged away, the suggested one kept first', async () => {
     renderStrip(vi.fn().mockResolvedValue([pair]))
     await userEvent.click(await screen.findByRole('button', { name: 'Show' }))

@@ -121,8 +121,9 @@ func older(a, b Party) bool {
 
 // Suspected lists the parties of kind that look stored twice, read-only:
 // pairs sharing a VAT, KVK or IBAN number, an email, or a name at one
-// postcode, unless their VAT or KVK numbers differ. A key many parties
-// share pairs each with the one stored first, not every two.
+// postcode, unless their VAT or KVK numbers differ; and pairs of one name
+// that have nothing else to compare (ByName). A key many parties share
+// pairs each with the one stored first, not every two.
 func Suspected(kind Kind, all []Party) []Pair {
 	norms := make(map[string]normal, len(all))
 	groups := map[keyed][]Party{}
@@ -159,6 +160,32 @@ func Suspected(kind Kind, all []Party) []Pair {
 			p.Strong = p.Strong || k.r.strong(kind)
 		}
 	}
+	// A name alone proposes a pair only where nothing else can be
+	// compared (ByName): the same name as it compares, legal form, case,
+	// accents and punctuation aside, of three letters or more, held by
+	// a few parties at most.
+	names := map[string][]Party{}
+	for _, p := range all {
+		if n := norms[p.ID].name; n != "" {
+			names[n] = append(names[n], p)
+		}
+	}
+	for _, g := range names {
+		if len(g) < 2 || len(g) > maxShared {
+			continue
+		}
+		sort.Slice(g, func(i, j int) bool { return older(g[i], g[j]) })
+		for i := range g {
+			for _, d := range g[i+1:] {
+				if comparable(norms[g[i].ID], norms[d.ID]) {
+					continue
+				}
+				pk := pairKey{g[i].ID, d.ID}
+				pairs[pk] = &Pair{Keep: g[i], Drop: d, Reasons: []Reason{ByName}}
+				order = append(order, pk)
+			}
+		}
+	}
 	out := make([]Pair, 0, len(order))
 	for _, pk := range order {
 		p := pairs[pk]
@@ -184,7 +211,7 @@ func Suspected(kind Kind, all []Party) []Pair {
 	return out
 }
 
-var reasonOrder = map[Reason]int{ByVAT: 0, ByKVK: 1, ByIBAN: 2, ByEmail: 3, ByNamePostcode: 4}
+var reasonOrder = map[Reason]int{ByVAT: 0, ByKVK: 1, ByIBAN: 2, ByEmail: 3, ByNamePostcode: 4, ByName: 5}
 
 // CheckMerge allows removing a party whose bookings are drop's: the
 // merge posts each again naming the one kept, which only a document's

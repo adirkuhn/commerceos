@@ -25,4 +25,12 @@ describe('party duplicates contract', () => {
     expect(Object.keys(party).sort()).toEqual(requiredFields(spec, 'PartySummary'))
     expect(Object.keys(pair).sort()).toEqual(requiredFields(spec, pairSchema))
   })
+
+  it.each([
+    ['customers', customersSpec],
+    ['suppliers', suppliersSpec],
+  ])('%s: the spec sends the reasons PartyDuplicates labels', (_, spec) => {
+    const m = /\n {4}PartyReason:\n(?: {6}.*\n)*? {6}enum: \[([^\]]*)\]/.exec(spec.replace(/\r\n/g, '\n'))
+    expect(m?.[1].split(',').map(s => s.trim()).sort()).toEqual(['email', 'iban', 'kvk', 'name', 'name_postcode', 'vat'])
+  })
 })

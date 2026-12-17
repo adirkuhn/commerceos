@@ -251,12 +251,15 @@ components:
 
     PartyReason:
       type: string
-      enum: [vat, kvk, iban, email, name_postcode]
+      enum: [vat, kvk, iban, email, name_postcode, name]
       description: >
         What the two share, as it compares (case, spaces and punctuation
         aside). vat, kvk, iban and (for customers) email link a party a
         source delivers to the one here without asking; name_postcode, and
-        a supplier's email, only propose.
+        a supplier's email, only propose. name is the same name (legal
+        form, case, accents and punctuation aside) of two that have nothing
+        else to compare, as a supplier typed with a name only: proposed
+        only.
 
     PartySummary:
       type: object

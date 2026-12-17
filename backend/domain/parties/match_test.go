@@ -168,3 +168,65 @@ func TestRepost(t *testing.T) {
 	})
 	assert.Equal(t, []string{"sales_invoice:i1", "invoice_payment:p1"}, got)
 }
+
+// A party typed with a name only (a supplier made on a purchase order)
+// has nothing to compare but its name (#120): the same name, legal form,
+// case, accents and punctuation aside, proposes it with any party nothing
+// tells apart from it. Never linked without the shop.
+func TestSuspected_a_bare_name_proposes_by_name(t *testing.T) {
+	all := []parties.Party{
+		{ID: "po", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Paper"}},
+		{ID: "read", CreatedAt: day(2), Keys: parties.Keys{Name: "Harbour Paper B.V.", VATNumber: "NL123456782B01", Email: "billing@paper.example.com", Postcode: "1011 AB"}},
+	}
+	got := parties.Suspected(parties.Supplier, all)
+	require.Len(t, got, 1)
+	assert.Equal(t, "po", got[0].Keep.ID)
+	assert.Equal(t, "read", got[0].Drop.ID)
+	assert.Equal(t, []parties.Reason{parties.ByName}, got[0].Reasons)
+	assert.False(t, got[0].Strong, "proposed only")
+
+	// Linking never goes by name.
+	assert.Empty(t, parties.MatchExisting(parties.Supplier, []parties.Candidate{{Keys: all[1].Keys}}, all[:1]))
+}
+
+func TestSuspected_by_name_only_when_nothing_tells_them_apart(t *testing.T) {
+	bare := parties.Party{ID: "bare", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Paper"}}
+	for _, c := range []struct {
+		name string
+		all  []parties.Party
+	}{
+		{"another name", []parties.Party{bare, {ID: "x", CreatedAt: day(2), Keys: parties.Keys{Name: "Harbour Papers Trading"}}}},
+		{"both with emails that differ", []parties.Party{
+			{ID: "a", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Paper", Email: "a@paper.example.com"}},
+			{ID: "b", CreatedAt: day(2), Keys: parties.Keys{Name: "Harbour Paper", Email: "b@paper.example.com"}}}},
+		{"both at postcodes that differ", []parties.Party{
+			{ID: "a", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Paper", Postcode: "1011 AB"}},
+			{ID: "b", CreatedAt: day(2), Keys: parties.Keys{Name: "Harbour Paper", Postcode: "9999 ZZ"}}}},
+		{"a name too short to tell anything", []parties.Party{
+			{ID: "a", CreatedAt: day(1), Keys: parties.Keys{Name: "AB"}},
+			{ID: "b", CreatedAt: day(2), Keys: parties.Keys{Name: "A.B.", VATNumber: "NL123456782B01"}}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			assert.Empty(t, parties.Suspected(parties.Supplier, c.all))
+		})
+	}
+
+	// One side bare, the other with an email: nothing tells them apart.
+	got := parties.Suspected(parties.Customer, []parties.Party{bare, {ID: "e", CreatedAt: day(2), Keys: parties.Keys{Name: "harbour paper", Email: "x@paper.example.com"}}})
+	require.Len(t, got, 1)
+	assert.Equal(t, []parties.Reason{parties.ByName}, got[0].Reasons)
+
+	// The same name at one postcode stays that reason, not two.
+	got = parties.Suspected(parties.Supplier, []parties.Party{
+		{ID: "a", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Paper", Postcode: "1011 AB"}},
+		{ID: "b", CreatedAt: day(2), Keys: parties.Keys{Name: "Harbour Paper", Postcode: "1011AB"}}})
+	require.Len(t, got, 1)
+	assert.Equal(t, []parties.Reason{parties.ByNamePostcode}, got[0].Reasons)
+
+	// A name many share tells nothing.
+	var many []parties.Party
+	for i, id := range []string{"a", "b", "c", "d"} {
+		many = append(many, parties.Party{ID: id, CreatedAt: day(i + 1), Keys: parties.Keys{Name: "Jan Jansen"}})
+	}
+	assert.Empty(t, parties.Suspected(parties.Customer, many))
+}
