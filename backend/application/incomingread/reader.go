@@ -99,7 +99,10 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		att  incoming.Attachment
 		kind incoming.Kind
 		self recognize.Self
-		skip bool
+		// known are the shop's suppliers, to tell a supplier name nothing
+		// backs (docread.Unidentified) before the AI may be asked.
+		known []suppliersDomain.Supplier
+		skip  bool
 	)
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.load(ctx, documentID)
@@ -114,14 +117,17 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 			return r.finish(ctx, d, rec, reading{status: incoming.ReadUnreadable, code: CodeNoFile}, proposalInput{})
 		}
 		att = a
-		self, err = r.self(ctx)
+		if self, err = r.self(ctx); err != nil {
+			return err
+		}
+		known, err = r.d.Suppliers.List(ctx)
 		return err
 	})
 	if err != nil || skip {
 		return err
 	}
 
-	rd := r.readFile(ctx, att, kind, self)
+	rd := r.readFile(ctx, att, kind, self, known)
 
 	return tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.load(ctx, documentID)
@@ -180,7 +186,7 @@ func (r *Reader) self(ctx context.Context) (recognize.Self, error) {
 
 // readFile reads one file; it never fails, a reading that did not work
 // says so in its status.
-func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind incoming.Kind, self recognize.Self) reading {
+func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind incoming.Kind, self recognize.Self, known []suppliersDomain.Supplier) reading {
 	data, err := r.fetch(ctx, att.URL)
 	if err != nil {
 		log.Printf("incomingread: get file: %v", err)
@@ -195,8 +201,13 @@ func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind inc
 	if e.Source == recognize.SourceEInvoice {
 		return rd
 	}
-	if !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable() {
-		r.askAI(ctx, f, &rd)
+	unidentified := kind.Payable() && docread.Unidentified(rd.e.Supplier, known, self)
+	switch {
+	case !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable():
+		r.askAI(ctx, f, &rd, unidentified, false)
+	case unidentified:
+		// The rules read the rest well: the AI only names the supplier.
+		r.askAI(ctx, f, &rd, true, true)
 	}
 	if empty(rd.e) {
 		rd.status, rd.code = incoming.ReadUnreadable, CodeNothingRead
@@ -225,14 +236,15 @@ func (r *Reader) fetch(ctx context.Context, url string) ([]byte, error) {
 }
 
 // askAI lets the shop's AI connection read the lines when the rules found
-// none, and the supplier name when they found none or an unbacked one. A
-// failing model changes nothing (docread logs it).
-func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading) {
+// none (unless it is asked for the supplier only), and the supplier name
+// when they found none or an unbacked one. A failing model changes nothing
+// (docread logs it).
+func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading, unidentified, supplierOnly bool) {
 	res, err := r.docs.AskAI(ctx, f, rd.e.Text)
 	if err != nil {
 		return
 	}
-	if len(rd.e.Lines) == 0 && len(res.LineItems) > 0 {
+	if !supplierOnly && len(rd.e.Lines) == 0 && len(res.LineItems) > 0 {
 		for _, it := range res.LineItems {
 			qty := it.Quantity
 			if qty == 0 {
@@ -250,7 +262,7 @@ func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading) {
 		}
 		rd.aiLines = true
 	}
-	rd.aiName = docread.TakeName(&rd.e, res.SupplierName)
+	rd.aiName = docread.TakeName(&rd.e, res.SupplierName, unidentified)
 	if rd.aiLines || rd.aiName {
 		rd.source = string(recognize.SourceAI)
 	}
