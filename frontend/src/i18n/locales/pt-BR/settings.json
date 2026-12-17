@@ -774,8 +774,8 @@
     "readOnly": "Só proprietários e administradores podem alterar estas configurações.",
     "booksStart": {
       "title": "Início da sua contabilidade",
-      "hint": "Documentos anteriores a este dia ficam no CommerceOS, mas não são lançados. Escolha o primeiro dia de um mês, normalmente 1º de janeiro, e informe o saldo inicial nesse dia.",
-      "date": "A contabilidade começa em",
+      "hint": "Documentos anteriores a este dia ficam no CommerceOS, mas não são lançados. A contabilidade começa no primeiro dia do mês escolhido, normalmente janeiro; informe o saldo inicial nesse dia.",
+      "date": "A contabilidade começa no dia 1º de",
       "save": "Definir data de início",
       "clear": "Remover data de início",
       "ownerOnly": "Só o proprietário da loja pode alterar o dia em que a contabilidade começa.",

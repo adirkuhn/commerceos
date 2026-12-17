@@ -7,7 +7,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { input, label, primary, secondary } from '../bank/ui'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
-import { getOpening, setOpening } from './api'
+import { getOpening, getPeriodLock, setOpening } from './api'
 import { BooksHeader } from './BooksHeader'
 import { LinesEditor } from './LinesEditor'
 import { draftFrom, emptyLine, today, toInput, yearOf, type DraftLine } from './lines'
@@ -42,8 +42,14 @@ export function OpeningBalanceView({ token, accounts, currency, canPost }: {
 
   useEffect(() => {
     let live = true
-    getOpening(token)
-      .then(e => { if (live) show(e) })
+    // A new opening balance is dated the day the books start, when the
+    // shop picked one; the lock failing to load keeps 1 January.
+    Promise.all([getOpening(token), getPeriodLock(token).catch(() => null)])
+      .then(([e, lock]) => {
+        if (!live) return
+        show(e)
+        if (!e && lock?.books_from) setDate(lock.books_from)
+      })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('loadFailed')) })
     return () => { live = false }
   }, [token, t])

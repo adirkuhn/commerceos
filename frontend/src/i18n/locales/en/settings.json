@@ -771,8 +771,8 @@
     "readOnly": "Only owners and admins can change these settings.",
     "booksStart": {
       "title": "Start of your books",
-      "hint": "Documents dated before this day stay in CommerceOS but are not booked. Pick the first day of a month, usually 1 January, and enter your opening balance on that day.",
-      "date": "Books start on",
+      "hint": "Documents dated before this day stay in CommerceOS but are not booked. The books start on the first day of the month you pick, usually January; enter your opening balance on that day.",
+      "date": "Books start on the 1st of",
       "save": "Set start date",
       "clear": "Remove start date",
       "ownerOnly": "Only the shop's owner can change the day the books start.",
