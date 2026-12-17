@@ -272,5 +272,5 @@ func TestPartyRepo_All_is_quick_on_many_customers(t *testing.T) {
 	elapsed := time.Since(start)
 	assert.Len(t, all, 10000)
 	assert.Len(t, pairs, 99, "the hundred sharing a VAT number pair with the first")
-	assert.Less(t, elapsed, 3*time.Second)
+	assertNotSlow(t, elapsed, 3*time.Second)
 }

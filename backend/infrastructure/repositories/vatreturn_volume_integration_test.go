@@ -110,7 +110,7 @@ func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
 	took := time.Since(start)
 	require.NoError(t, err)
 	t.Logf("list of %d returns: %s", len(list), took)
-	assert.Less(t, took, 500*time.Millisecond, "the list of 16 filed periods among 44k entries")
+	assertNotSlow(t, took, 500*time.Millisecond, "the list of 16 filed periods among 44k entries")
 	require.Len(t, list, 17, "Q4 2022 to Q4 2026")
 	assert.Equal(t, vatapp.Open, list[0].Status)
 	changed := map[string]bool{}
@@ -133,7 +133,7 @@ func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
 	q1, err := svc.Return(ctx, byStart["2023-01-01"].ID)
 	t.Logf("one period's page: %s", time.Since(start))
 	require.NoError(t, err)
-	assert.Less(t, time.Since(start), 500*time.Millisecond)
+	assertNotSlow(t, time.Since(start), 500*time.Millisecond)
 	require.NotNil(t, q1.Correction)
 	assert.True(t, q1.Changed)
 	assert.Equal(t, 2*changes, q1.Correction.Entries, "each reversal and its document's next version")
@@ -198,7 +198,7 @@ func TestVATReturn_Integration_fileElsewhereFourYearsAtOnce(t *testing.T) {
 	took := time.Since(start)
 	require.NoError(t, err)
 	t.Logf("16 periods marked filed elsewhere: %s", took)
-	assert.Less(t, took, time.Second)
+	assertNotSlow(t, took, time.Second)
 	assert.Len(t, out.Events, 16)
 	require.Len(t, list, 17)
 	changed := 0

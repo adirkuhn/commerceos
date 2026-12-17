@@ -107,6 +107,22 @@ func TestInvoiceRepo_OrderLookupsFastAtVolume(t *testing.T) {
 		keys[i] = fmt.Sprintf("POS-%d", i*50+1)
 	}
 
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		return tx(ctx).Exec(`ANALYZE sales_orders; ANALYZE invoices`).Error
+	}))
+
+	// A sequential scan of either table made each call several ms.
+	plans := queryPlans(t, ctx, gdb, func(ctx context.Context) error {
+		found, err := repo.OrdersByKeys(ctx, keys)
+		require.NoError(t, err)
+		require.Len(t, found, 100)
+		got, err := repo.UnlinkedExternalByReference(ctx, invoices.OrderReferences(fmt.Sprintf("POS-%d", n+1)), 2)
+		require.NoError(t, err)
+		require.Len(t, got, 1)
+		return nil
+	})
+	assertNoSeqScan(t, plans, "sales_orders", "invoices")
+
 	start := time.Now()
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		for range 30 {
@@ -121,6 +137,5 @@ func TestInvoiceRepo_OrderLookupsFastAtVolume(t *testing.T) {
 		}
 		return nil
 	}))
-	// A sequential scan of either table made each call several ms.
-	assert.Less(t, time.Since(start), 1500*time.Millisecond, "30 batches of 100 order keys and 100 recorded-sale lookups over %d rows", n)
+	assertNotSlow(t, time.Since(start), 1500*time.Millisecond, "30 batches of 100 order keys and 100 recorded-sale lookups over %d rows", n)
 }

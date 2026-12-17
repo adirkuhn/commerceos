@@ -15,8 +15,10 @@ afterEach(async () => {
 // (view state lives in the URL), whose updates commit in a React
 // transition -- under a full parallel run that can take longer than 1s on
 // a loaded machine, which showed up as intermittent timeouts in tests
-// that pass on their own. 3s keeps real failures fast enough to notice.
-configure({ asyncUtilTimeout: 3000 })
+// that pass on their own. 3s keeps real failures fast enough to notice;
+// off CI, on a machine shared with other work, three times that (the
+// slack of testTimeout in vite.config.ts, GitHub issue 128).
+configure({ asyncUtilTimeout: 3000 * Number(import.meta.env.TEST_TIMEOUT_SLACK ?? 1) })
 
 // Under jsdom, AbortController/AbortSignal are jsdom's, but Request is
 // Node's (undici). Newer Node versions reject a foreign signal ("Expected

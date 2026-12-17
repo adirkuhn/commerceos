@@ -144,7 +144,7 @@ func TestBankingMatch_Integration_payoutOrdersVolume(t *testing.T) {
 	n, took := run()
 	t.Logf("a week's payout: %d orders in %s", n, took)
 	assert.Positive(t, n)
-	assert.Less(t, took, 300*time.Millisecond)
+	assertNotSlow(t, took, 300*time.Millisecond)
 
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		var plan []string

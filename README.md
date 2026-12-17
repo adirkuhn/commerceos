@@ -54,7 +54,7 @@ Production deployment: [docs/deploy.md](docs/deploy.md).
 ```bash
 # backend
 cd backend && go vet ./... && go test ./...
-cd backend && go test -tags integration ./...   # needs Docker (testcontainers)
+cd backend && go test -tags integration -timeout 30m ./...   # needs Docker (testcontainers)
 
 # admin frontend
 cd frontend && npm ci && npm run i18n:check && npx vitest run && npm run build

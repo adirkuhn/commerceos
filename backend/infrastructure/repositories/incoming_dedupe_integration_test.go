@@ -311,7 +311,7 @@ func TestIncomingDedupe_AllStoredIsQuickOnManyDocuments(t *testing.T) {
 	elapsed := time.Since(start)
 	assert.Len(t, all, 10000)
 	assert.Len(t, pairs, 100, "each hundredth with the one before")
-	assert.Less(t, elapsed, 3*time.Second)
+	assertNotSlow(t, elapsed, 3*time.Second)
 }
 
 // noFiles is file storage that keeps nothing (the merge test stores no

@@ -170,5 +170,5 @@ func TestPaymentDedupe_SuspectsIsQuickOnManyPayments(t *testing.T) {
 		assert.Contains(t, strings.Join(plan, "\n"), "invoice_payments_invoice_idx")
 		return nil
 	}))
-	assert.Less(t, time.Since(start), 3*time.Second)
+	assertNotSlow(t, time.Since(start), 3*time.Second)
 }

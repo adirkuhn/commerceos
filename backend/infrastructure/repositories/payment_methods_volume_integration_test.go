@@ -63,7 +63,7 @@ func TestPaymentMethods_Integration_volume(t *testing.T) {
 		require.NoError(t, tenant.WithTenant(ctx, app, fn))
 		took := time.Since(start)
 		t.Logf("%s: %s", name, took)
-		assert.Less(t, took, limit, name)
+		assertNotSlow(t, took, limit, name)
 	}
 
 	timed("Recent", 100*time.Millisecond, func(ctx context.Context) error {

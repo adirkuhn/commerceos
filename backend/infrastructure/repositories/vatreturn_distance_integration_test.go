@@ -135,5 +135,5 @@ func TestDistanceSales_fastAtVolume(t *testing.T) {
 		assert.Equal(t, int64(n/3*1000), s.distanceSales(t))
 	}
 	// The COALESCE join took about 1.1s here; the indexed one about 0.4s.
-	assert.Less(t, time.Since(start), 750*time.Millisecond, "10 distance-sales sums over %d invoices", n)
+	assertNotSlow(t, time.Since(start), 750*time.Millisecond, "10 distance-sales sums over %d invoices", n)
 }

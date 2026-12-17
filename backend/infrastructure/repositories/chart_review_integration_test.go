@@ -308,14 +308,14 @@ func TestChartReview_Integration_checksAtVolume(t *testing.T) {
 		own, err := b.ledger.AccountsWithOwnLines(ctx, []string{sales, debtors})
 		require.NoError(t, err)
 		assert.Empty(t, own)
-		assert.Less(t, time.Since(start), time.Second)
+		assertNotSlow(t, time.Since(start), time.Second)
 		t.Logf("own lines on 2 accounts over 40000 posted lines: %v", time.Since(start))
 
 		start = time.Now()
 		st, err := repositories.NewChartResetRepo(gdb).ChartState(ctx)
 		require.NoError(t, err)
 		assert.Empty(t, st.Blockers())
-		assert.Less(t, time.Since(start), time.Second)
+		assertNotSlow(t, time.Since(start), time.Second)
 		t.Logf("reset state: %v", time.Since(start))
 		var ownPlan []string
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN ANALYZE SELECT a.id::text FROM ledger_accounts a WHERE a.id IN @ids AND (
