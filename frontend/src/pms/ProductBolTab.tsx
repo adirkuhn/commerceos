@@ -14,6 +14,8 @@ import { apiErrorText } from '../api/apiErrorText'
 import { BolPricingSection } from './bolPricing/BolPricingSection'
 import { bolPricingDraft, bolPricingFormFrom, bolPricingPayload, emptyBolPricingForm } from './bolPricing/bolPricingForm'
 import { useBolPricingPreview } from './bolPricing/useBolPricingPreview'
+import { BolOfferLinksPanel } from './bolOffers/BolOfferLinksPanel'
+import { useBolOfferLinks } from './bolOffers/useBolOfferLinks'
 
 // Brand name, not translated.
 const BRAND = 'Bol.com'
@@ -43,6 +45,7 @@ export function ProductBolTab({
   const { token } = useAuth()
   const { t } = useTranslation(['pms', 'common'])
   const severalVariants = hasVariants && variants.length > 1
+  const offerLinks = useBolOfferLinks(token, connection.id, productId)
 
   const [, setOverride] = useState<BolProductOverride | null>(null)
   const [loading, setLoading] = useState(true)
@@ -63,6 +66,7 @@ export function ProductBolTab({
     setBarcodeSaving(true)
     try {
       await onSaveBarcode(sku.id, barcodeEdit)
+      offerLinks.reload()
     } catch (err) {
       setBarcodeError(apiErrorText(err) ?? t('bol.barcodeFailed'))
     } finally {
@@ -205,6 +209,8 @@ export function ProductBolTab({
           <p className="text-2xs dark:text-amber-300/90 text-warning mt-0.5">{notForSaleNote}</p>
         </div>
       )}
+
+      <BolOfferLinksPanel links={offerLinks.links} loading={offerLinks.loading} error={offerLinks.error} showSkus={severalVariants} />
 
       {loading && <p className="text-2xs text-ink-4">{t('common:status.loading')}</p>}
       {!loading && loadError && <p className="text-2xs text-danger">{loadError}</p>}

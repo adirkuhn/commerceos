@@ -26,6 +26,17 @@ type BolOfferInput struct {
 
 // BolPrice is one price level of an offer: from Quantity units on, each
 // unit costs UnitPrice (including VAT).
+// BolOffer is one offer as Bol has it now (GET /offers/{id}): the EAN it
+// belongs to for good, and the stock and prices Bol currently shows.
+type BolOffer struct {
+	OfferID     string
+	EAN         string
+	Reference   string
+	StockAmount int
+	Prices      []BolPrice
+	OnHold      bool
+}
+
 type BolPrice struct {
 	Quantity  int
 	UnitPrice float64
@@ -216,6 +227,9 @@ type BolClient interface {
 	// blindly creating a duplicate. Empty string + false (not an error)
 	// means no offer exists yet.
 	FindOfferByEAN(ctx context.Context, ean string) (offerID string, found bool, err error)
+	// GetOffer reads one offer as Bol has it now -- its EAN above all,
+	// which never changes for an offer.
+	GetOffer(ctx context.Context, offerID string) (BolOffer, error)
 	// ListEconomicOperators returns every GPSR economic operator registered
 	// against this Bol account -- requires the economic-operators.read (or
 	// .manage) OAuth scope, which is granted per-app in Bol's Partner

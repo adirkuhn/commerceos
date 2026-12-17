@@ -25,6 +25,9 @@ type stubProductListingRepo struct {
 func (s *stubProductListingRepo) Create(_ context.Context, _ *channelsDomain.ProductChannelListing) error {
 	return nil
 }
+func (s *stubProductListingRepo) FindByExternalEAN(_ context.Context, _, _ string) (*channelsDomain.ProductChannelListing, error) {
+	return nil, channelsDomain.ErrListingNotFound
+}
 func (s *stubProductListingRepo) FindByExternalID(_ context.Context, _, _ string) (*channelsDomain.ProductChannelListing, error) {
 	return nil, channelsDomain.ErrListingNotFound
 }

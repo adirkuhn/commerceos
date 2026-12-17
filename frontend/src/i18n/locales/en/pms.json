@@ -133,6 +133,23 @@
       "hideOwn": "Hide own Bol values",
       "ownHint": "Leave a field empty to follow the product. The EAN here replaces the barcode for Bol only.",
       "price": "Bol price"
+    },
+    "offers": {
+      "title": "Offers on Bol",
+      "loadFailed": "Could not load the offers on Bol",
+      "offerId": "Offer",
+      "eanOnBol": "EAN on Bol",
+      "eanUnknown": "Not known yet (read on the next push)",
+      "eanNow": "EAN now",
+      "lastPush": "Last push",
+      "pushOk": "Sent",
+      "pushFailed": "Failed",
+      "notLinked": "No offer yet. The next push links the offer Bol has for this EAN, or creates one.",
+      "eanChanged": "The EAN changed from {{from}} to {{to}}. Bol offers cannot change EAN.",
+      "eanChangedHint": "Nothing is sent to this offer while the EAN differs, so its stock and price on Bol stay as they were.",
+      "offerEanProducts": "Products with EAN {{ean}}:",
+      "linkedElsewhere": "The Bol offer for EAN {{ean}} is linked to",
+      "linkedElsewhereHint": "One offer can only be linked to one product, so this product is not sent to Bol."
     }
   },
   "bolField": {

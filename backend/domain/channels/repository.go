@@ -8,6 +8,11 @@ import (
 type ProductChannelListingRepository interface {
 	Create(ctx context.Context, l *ProductChannelListing) error
 	FindByExternalID(ctx context.Context, connectionID, externalID string) (*ProductChannelListing, error)
+	// FindByExternalEAN returns the listing whose channel record was made
+	// for this EAN (ProductChannelListing.ExternalEAN) on this connection,
+	// or ErrListingNotFound -- answers "who holds Bol's offer for this EAN"
+	// without asking Bol.
+	FindByExternalEAN(ctx context.Context, connectionID, ean string) (*ProductChannelListing, error)
 	// FindByProductAndConnection returns one representative listing for
 	// this (product, connection) pair if any row exists — the
 	// product-level row (VariantID nil) when one exists, else an

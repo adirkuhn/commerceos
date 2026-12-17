@@ -30,7 +30,7 @@ var (
 	ProductListingCreated = defineAction("channels.product_listing.created",
 		"A product or variant was linked to a listing on an external channel. data: product_id, variant_id, connection_id, provider, external_id, is_variation, source (push, variant_added, link_existing, import).")
 	ProductListingUpdated = defineAction("channels.product_listing.updated",
-		"A listing's link changed (changes: variant_id, external_id, not_for_sale_note). data: product_id, connection_id, provider.")
+		"A listing's link or state changed (changes: product_id, variant_id, external_id, external_ean, sync_status, not_for_sale_note; external_ean is the EAN a Bol offer was made for). data: product_id, connection_id, provider.")
 	ProductListingDeleted = defineAction("channels.product_listing.deleted",
 		"A listing was removed. data: product_id, variant_id, connection_id, provider, external_id, reason (shape_migration, variant_removed, missing_in_channel).")
 	ProductListingSynced = defineAction("channels.product_listing.synced",

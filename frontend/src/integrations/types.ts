@@ -259,6 +259,11 @@ export interface ProductChannelListing {
   // "synced" (it genuinely succeeded) while Bol still won't list the
   // offer for sale.
   not_for_sale_note?: string
+  // Why the last push of this listing failed; empty after a good one.
+  last_sync_error?: string
+  // The EAN the channel's record was made for (Bol: an offer belongs to
+  // one EAN for good). Empty when not known yet.
+  external_ean?: string
   created_at: string
   updated_at: string
 }
@@ -475,4 +480,31 @@ export interface APIError {
 export interface APIResponse<T> {
   data: T | null
   error: APIError | null
+}
+
+// How one sellable variant of a product stands with its Bol offer.
+export type BolOfferLinkState = 'not_linked' | 'linked' | 'ean_changed' | 'linked_elsewhere'
+
+export interface BolOfferProductRef {
+  product_id: string
+  product_name: string
+}
+
+export interface BolOfferHolder extends BolOfferProductRef {
+  listing_id: string
+  offer_id: string
+}
+
+export interface BolOfferLink {
+  variant_id?: string | null
+  sku_code: string
+  // The EAN a push sends now; empty when the SKU has none Bol accepts.
+  ean: string
+  state: BolOfferLinkState
+  listing?: ProductChannelListing | null
+  // linked_elsewhere: the product whose listing holds the offer for ean.
+  held_by?: BolOfferHolder | null
+  // ean_changed: the other products carrying the EAN of the linked offer.
+  offer_ean_products: BolOfferProductRef[]
+  last_push?: SyncLogEntry | null
 }

@@ -19,6 +19,7 @@ type productChannelListingModel struct {
 	ConnectionID   string  `gorm:"not null;type:uuid"`
 	Provider       string  `gorm:"not null"`
 	ExternalID     string  `gorm:"not null"`
+	ExternalEAN    string  `gorm:"column:external_ean;not null;default:''"`
 	VariantID      *string `gorm:"column:variant_id;type:uuid"`
 	IsVariation    bool    `gorm:"column:is_variation;not null;default:false"`
 	SyncStatus     string  `gorm:"not null"`
@@ -57,6 +58,7 @@ func (r *ProductChannelListingRepo) Create(ctx context.Context, l *channelsDomai
 		ConnectionID:   l.ConnectionID,
 		Provider:       l.Provider,
 		ExternalID:     l.ExternalID,
+		ExternalEAN:    l.ExternalEAN,
 		VariantID:      l.VariantID,
 		IsVariation:    l.IsVariation,
 		SyncStatus:     string(l.SyncStatus),
@@ -85,6 +87,29 @@ func (r *ProductChannelListingRepo) FindByExternalID(ctx context.Context, connec
 			return nil, channelsDomain.ErrListingNotFound
 		}
 		return nil, fmt.Errorf("productChannelListingRepo.FindByExternalID: %w", err)
+	}
+	return toListingDomain(m), nil
+}
+
+// FindByExternalEAN reads the listing whose channel record was made for
+// ean on this connection, along product_channel_listings_connection_external_ean_idx.
+// Two listings can only share one when one of them is stale (a Bol EAN is
+// one offer), so the oldest is returned.
+func (r *ProductChannelListingRepo) FindByExternalEAN(ctx context.Context, connectionID, ean string) (*channelsDomain.ProductChannelListing, error) {
+	if ean == "" {
+		return nil, channelsDomain.ErrListingNotFound
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var m productChannelListingModel
+	if err := tx.Where("connection_id = ? AND external_ean = ? AND external_ean <> ''", connectionID, ean).
+		Order("created_at, id").First(&m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, channelsDomain.ErrListingNotFound
+		}
+		return nil, fmt.Errorf("productChannelListingRepo.FindByExternalEAN: %w", err)
 	}
 	return toListingDomain(m), nil
 }
@@ -202,6 +227,8 @@ func (r *ProductChannelListingRepo) Update(ctx context.Context, l *channelsDomai
 	}
 	if err := tx.Model(&productChannelListingModel{}).Where("id = ?", l.ID).
 		Updates(map[string]any{
+			"external_id":       l.ExternalID,
+			"external_ean":      l.ExternalEAN,
 			"sync_status":       string(l.SyncStatus),
 			"last_synced_at":    l.LastSyncedAt,
 			"last_sync_error":   l.LastSyncError,
@@ -233,6 +260,7 @@ func toListingDomain(m productChannelListingModel) *channelsDomain.ProductChanne
 		ConnectionID:   m.ConnectionID,
 		Provider:       m.Provider,
 		ExternalID:     m.ExternalID,
+		ExternalEAN:    m.ExternalEAN,
 		VariantID:      m.VariantID,
 		IsVariation:    m.IsVariation,
 		SyncStatus:     channelsDomain.SyncStatus(m.SyncStatus),

@@ -85,6 +85,16 @@ var (
 	// check digit (see pms.ToGTIN13). Caught before calling Bol, which would
 	// only answer a bare 400.
 	ErrBolInvalidEAN = errs.New("BOL_INVALID_EAN", "product's barcode/EAN is not a valid 13-digit EAN (a 12-digit UPC is accepted), required by Bol")
+	// ErrBolOfferEANChanged: the product's EAN is no longer the EAN its
+	// linked Bol offer was made for (ProductChannelListing.BolOfferEANChanged).
+	// Bol never changes an offer's EAN, so nothing is pushed to that offer;
+	// the detail names both EANs ("from A to B").
+	ErrBolOfferEANChanged = errs.NewWithCause("BOL_OFFER_EAN_CHANGED", "the EAN changed and a Bol offer cannot change EAN, so nothing was sent to the linked offer")
+	// ErrBolOfferLinkedElsewhere: Bol's offer for this product's EAN is
+	// already linked to another listing (another product, or another
+	// variant) on the same connection -- one offer can feed only one
+	// listing. The detail names the other product.
+	ErrBolOfferLinkedElsewhere = errs.NewWithCause("BOL_OFFER_LINKED_ELSEWHERE", "the Bol offer for this EAN is linked to another product")
 	// ErrBolInvalidBundleTiers guards saving a product's Bol bulk prices
 	// (see ValidateBolBundleTiers); the detail names the tier.
 	ErrBolInvalidBundleTiers = errs.NewWithCause("BOL_BUNDLE_TIERS_INVALID", "Bol bulk prices allow at most 3 tiers, quantities from 2 to 24 in increasing order, prices between 1.00 and 9999.00, each lower than the tier before")

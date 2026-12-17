@@ -1,4 +1,4 @@
-import type { ProductChannelListing, BolProductOverride, BolVariantOverride, BolProductContent, BolCommission, BolBundleTier, BolPricingDraft, BolPricingPreview } from '../types'
+import type { BolOfferLink, ProductChannelListing, BolProductOverride, BolVariantOverride, BolProductContent, BolCommission, BolBundleTier, BolPricingDraft, BolPricingPreview } from '../types'
 import { base, request } from './client'
 
 export function pushProductToBol(token: string, connectionId: string, productId: string): Promise<ProductChannelListing[]> {
@@ -7,6 +7,12 @@ export function pushProductToBol(token: string, connectionId: string, productId:
     { method: 'POST', body: JSON.stringify({ product_id: productId }) },
     token,
   )
+}
+
+// How each sellable variant of the product stands with its Bol offer
+// (read from CommerceOS, Bol is not called).
+export function listBolOfferLinks(token: string, connectionId: string, productId: string): Promise<BolOfferLink[]> {
+  return request<BolOfferLink[]>(`${base()}/connections/${connectionId}/bol-offers/${productId}`, { method: 'GET' }, token)
 }
 
 // The product's variants that send their own values to Bol.
