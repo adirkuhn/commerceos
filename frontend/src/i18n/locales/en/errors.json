@@ -708,6 +708,7 @@
   "INCOMING_READING_OFF": "Documents are not read automatically on this installation.",
   "INCOMING_NOTHING_TO_READ": "This document has no file to read.",
   "INCOMING_NO_SUPPLIER_READ": "No sender name was read from the file, so there is no supplier to make.",
+  "INCOMING_SUPPLIER_NOT_SUGGESTED": "That supplier is not one suggested for the sender on the file. Pick a suggestion or make a new supplier.",
   "INCOMING_NO_THUMBNAIL": "This document has no PDF or image to show a small picture of.",
   "INCOMING_THUMBNAIL_UNAVAILABLE": "The picture of this document cannot be made right now. Try again later.",
   "SUPPLIER_INVALID_PAYMENT_TERM": "A payment term is 0 to 365 days.",

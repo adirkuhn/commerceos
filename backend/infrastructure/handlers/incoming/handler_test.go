@@ -35,6 +35,8 @@ type fakeSvc struct {
 	file        *appincoming.File
 	dups        []incoming.Duplicate
 	deliveries  []incoming.Delivery
+	// usedSupplier is the supplier_id supplier-from-reading was given.
+	usedSupplier *string
 	// choice is the reading's line choice; choseReading what was chosen.
 	choice       *incoming.LineChoice
 	choseReading *bool

@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type { DuplicatePair } from '../dedupe/types'
-import type { BulkOutcome, IncomingDelivery, IncomingDocument, IncomingDuplicate, IncomingDuplicateSummary, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints } from './types'
+import type { BulkOutcome, IncomingDelivery, IncomingDocument, IncomingDuplicate, IncomingDuplicateSummary, IncomingFilter, IncomingInput, IncomingKind, IncomingReading, SupplierHints, SupplierSuggestion } from './types'
 
 const base = () => `${appEnv().VITE_API_BASE_URL}/incoming-documents`
 const one = (id: string) => `${base()}/${encodeURIComponent(id)}`
@@ -89,9 +89,17 @@ export function chooseReadLines(token: string, id: string, use: 'mine' | 'readin
   return codedRequest<IncomingDocument>('POST', `${one(id)}/read/lines`, token, { use })
 }
 
-/** Makes a supplier of what the file says about its sender. */
-export function supplierFromReading(token: string, id: string): Promise<IncomingDocument> {
-  return codedRequest<IncomingDocument>('POST', `${one(id)}/supplier-from-reading`, token)
+/**
+ * Makes a supplier of what the file says about its sender; with
+ * supplierId, one of the suggestions, the draft gets that one instead.
+ */
+export function supplierFromReading(token: string, id: string, supplierId?: string): Promise<IncomingDocument> {
+  return codedRequest<IncomingDocument>('POST', `${one(id)}/supplier-from-reading`, token, supplierId ? { supplier_id: supplierId } : undefined)
+}
+
+/** Suppliers here with the name of the sender read, to suggest instead of a new one. */
+export function supplierSuggestions(token: string, id: string): Promise<SupplierSuggestion[]> {
+  return codedRequest<SupplierSuggestion[]>('GET', `${one(id)}/supplier-suggestions`, token)
 }
 
 export function supplierHints(token: string, supplierId: string, kind: IncomingKind): Promise<SupplierHints> {

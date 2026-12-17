@@ -12,6 +12,7 @@ import (
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	suppliersDomain "github.com/adirkuhn/commerceos/domain/suppliers"
 )
 
@@ -36,11 +37,25 @@ func (f *fakeSvc) ReadAgain(_ context.Context, id string) (*incoming.Recognition
 	return &incoming.Recognition{DocumentID: id, Status: incoming.ReadPending}, nil
 }
 
-func (f *fakeSvc) SupplierFromReading(_ context.Context, id string) (*incoming.Document, error) {
+func (f *fakeSvc) SupplierFromReading(_ context.Context, id, useID string) (*incoming.Document, error) {
 	if id == "none" {
 		return nil, incoming.ErrNoSupplierRead
 	}
+	if useID != "" && useID != "sup-po" {
+		return nil, incoming.ErrSupplierNotSuggested
+	}
+	f.usedSupplier = &useID
 	return f.doc(id)
+}
+
+func (f *fakeSvc) SupplierSuggestions(_ context.Context, id string) ([]parties.Party, error) {
+	if id == "gone" {
+		return nil, incoming.ErrNotFound
+	}
+	if id != "d1" {
+		return nil, nil
+	}
+	return []parties.Party{{ID: "sup-po", Keys: parties.Keys{Name: "Harbour Paper"}}}, nil
 }
 
 func (f *fakeSvc) Hints(_ context.Context, supplierID string, kind incoming.Kind) (*appincoming.SupplierHints, error) {
@@ -90,6 +105,32 @@ func TestSupplierFromReading(t *testing.T) {
 	w := do(r, http.MethodPost, "/api/v1/incoming-documents/none/supplier-from-reading", nil)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Contains(t, w.Body.String(), "INCOMING_NO_SUPPLIER_READ")
+}
+
+// The sender read may be a supplier here of the same name: it is offered,
+// and taken only when the user picks it.
+func TestSupplierSuggestions(t *testing.T) {
+	f := newFake()
+	r := router(f)
+	w := do(r, http.MethodGet, "/api/v1/incoming-documents/d1/supplier-suggestions", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body genincoming.SupplierSuggestionsResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, []genincoming.SupplierSuggestion{{Id: "sup-po", Name: "Harbour Paper"}}, body.Data)
+
+	w = do(r, http.MethodGet, "/api/v1/incoming-documents/d2/supplier-suggestions", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"data":[]}`, w.Body.String(), "never null")
+	assert.Equal(t, http.StatusNotFound, do(r, http.MethodGet, "/api/v1/incoming-documents/gone/supplier-suggestions", nil).Code)
+
+	w = do(r, http.MethodPost, "/api/v1/incoming-documents/d1/supplier-from-reading", map[string]any{"supplier_id": "sup-po"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "sup-po", *f.usedSupplier)
+	w = do(r, http.MethodPost, "/api/v1/incoming-documents/d1/supplier-from-reading", map[string]any{"supplier_id": "sup-other"})
+	assert.Equal(t, http.StatusConflict, w.Code)
+	assert.Contains(t, w.Body.String(), "INCOMING_SUPPLIER_NOT_SUGGESTED")
+	assert.Equal(t, http.StatusOK, do(r, http.MethodPost, "/api/v1/incoming-documents/d1/supplier-from-reading", nil).Code)
+	assert.Equal(t, "", *f.usedSupplier, "no body makes a new one, as before")
 }
 
 func TestSupplierHints(t *testing.T) {

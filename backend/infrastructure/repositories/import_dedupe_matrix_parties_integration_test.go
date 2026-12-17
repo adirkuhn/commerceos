@@ -275,19 +275,8 @@ func (e *partyMatrixEnv) deliver(source string, ps ...matrixParty) {
 		}
 	case "document reading":
 		for _, p := range ps {
-			var docID string
-			require.NoError(t, tenant.WithTenant(ctx, e.shop.db, func(ctx context.Context) error {
-				repo := repositories.NewIncomingDocumentRepo(e.shop.db)
-				d, err := incoming.New(tenant.IDFromContext(ctx), incoming.PurchaseInvoice, "EUR", time.Now())
-				require.NoError(t, err)
-				require.NoError(t, repo.Create(ctx, d))
-				docID = d.ID
-				rec := incoming.NewRecognition(*d, time.Now())
-				rec.Status = incoming.ReadDone
-				rec.Supplier = incoming.ReadSupplier{Name: p.company, VATNumber: p.vat, Email: p.email, Zipcode: "1011 AB", Country: "NL"}
-				return repo.SaveRecognition(ctx, rec)
-			}))
-			d, err := e.incoming.SupplierFromReading(ctx, docID)
+			docID := e.readDocument(p)
+			d, err := e.incoming.SupplierFromReading(ctx, docID, "")
 			require.NoError(t, err)
 			require.NotNil(t, d.SupplierID)
 			e.made[source] = append(e.made[source], *d.SupplierID)
@@ -406,4 +395,49 @@ func TestDedupeMatrix_Parties(t *testing.T) {
 			}
 		}
 	}
+}
+
+// readDocument is a draft whose file was read, naming p as its sender.
+func (e *partyMatrixEnv) readDocument(p matrixParty) string {
+	t := e.t
+	var docID string
+	require.NoError(t, tenant.WithTenant(e.shop.ctx, e.shop.db, func(ctx context.Context) error {
+		repo := repositories.NewIncomingDocumentRepo(e.shop.db)
+		d, err := incoming.New(tenant.IDFromContext(ctx), incoming.PurchaseInvoice, "EUR", time.Now())
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, d))
+		docID = d.ID
+		rec := incoming.NewRecognition(*d, time.Now())
+		rec.Status = incoming.ReadDone
+		rec.Supplier = incoming.ReadSupplier{Name: p.company, VATNumber: p.vat, Email: p.email, Zipcode: "1011 AB", Country: "NL"}
+		return repo.SaveRecognition(ctx, rec)
+	}))
+	return docID
+}
+
+// A supplier typed on a purchase order by name, then a document read
+// naming it with a VAT number: making a supplier of the reading would make
+// a second one, so the order's supplier is suggested (never linked by
+// itself), and using it makes none.
+func TestDedupeMatrix_ReadSupplierSuggestedByName(t *testing.T) {
+	e := newPartyMatrixEnv(t, mbimport.PartySupplier)
+	e.deliver("purchase order", harbourPaper)
+	poSupplier := e.partyIDs()
+	require.Len(t, poSupplier, 1)
+
+	docID := e.readDocument(harbourPaper)
+	got, err := e.incoming.SupplierSuggestions(e.shop.ctx, docID)
+	require.NoError(t, err)
+	require.Len(t, got, 1, "the order's supplier is suggested")
+	assert.Equal(t, poSupplier[0], got[0].ID)
+	assert.Len(t, e.partyIDs(), 1, "nothing made before the user chooses")
+
+	_, err = e.incoming.SupplierFromReading(e.shop.ctx, docID, "not-suggested")
+	assert.ErrorIs(t, err, incoming.ErrSupplierNotSuggested)
+
+	d, err := e.incoming.SupplierFromReading(e.shop.ctx, docID, got[0].ID)
+	require.NoError(t, err)
+	require.NotNil(t, d.SupplierID)
+	assert.Equal(t, poSupplier[0], *d.SupplierID)
+	assert.Equal(t, poSupplier, e.partyIDs(), "no second supplier")
 }

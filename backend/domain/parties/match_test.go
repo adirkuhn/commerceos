@@ -230,3 +230,49 @@ func TestSuspected_by_name_only_when_nothing_tells_them_apart(t *testing.T) {
 	}
 	assert.Empty(t, parties.Suspected(parties.Customer, many))
 }
+
+// A sender read from a document that would become a new supplier, with
+// the name of one here that nothing tells apart from it: the one here is
+// suggested (the pair the duplicates list would propose on name once the
+// new one is stored), never linked.
+func TestSameName_suggests_what_the_duplicates_list_would_propose(t *testing.T) {
+	read := parties.Candidate{Keys: parties.Keys{Name: "Harbour Paper B.V.", VATNumber: "NL123456782B01", Email: "billing@paper.example.com", Postcode: "1011 AB"}}
+	bare := parties.Party{ID: "po", CreatedAt: day(2), Keys: parties.Keys{Name: "harbour paper"}}
+	older := parties.Party{ID: "old", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Páper"}}
+
+	got := parties.SameName(read, []parties.Party{bare, older})
+	require.Len(t, got, 2)
+	assert.Equal(t, "old", got[0].ID, "the one stored first first")
+	assert.Equal(t, "po", got[1].ID)
+
+	for _, c := range []struct {
+		name   string
+		read   parties.Candidate
+		stored []parties.Party
+	}{
+		{"another name", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Papers Trading"}}}},
+		{"an email that differs", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", Email: "sales@other.example.com"}}}},
+		{"a postcode that differs", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", Postcode: "9999 ZZ"}}}},
+		{"a VAT number that differs", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", VATNumber: "NL999999999B01"}}}},
+		// The same email or postcode is a stronger reason already: the
+		// list proposes them on that, not on name.
+		{"the same postcode", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", Postcode: "1011AB"}}}},
+		{"a name too short", parties.Candidate{Keys: parties.Keys{Name: "A.B."}}, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "AB"}}}},
+		{"no name read", parties.Candidate{Keys: parties.Keys{VATNumber: "NL123456782B01"}}, []parties.Party{bare}},
+		// With the new one, three would hold the name already: a name
+		// that many share tells nothing.
+		{"a name three hold already", read, []parties.Party{bare, older, {ID: "third", CreatedAt: day(3), Keys: parties.Keys{Name: "Harbour Paper"}}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			assert.Empty(t, parties.SameName(c.read, c.stored))
+		})
+	}
+
+	// What it suggests is what the list proposes once the read one is
+	// stored.
+	stored := parties.Party{ID: "new", CreatedAt: day(9), Keys: read.Keys}
+	pairs := parties.Suspected(parties.Supplier, []parties.Party{bare, stored})
+	require.Len(t, pairs, 1)
+	assert.Equal(t, []parties.Reason{parties.ByName}, pairs[0].Reasons)
+	assert.Equal(t, "po", pairs[0].Keep.ID)
+}

@@ -18,7 +18,7 @@ import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
   addIncomingFile, bookIncoming, chooseReadLines, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
-  supplierFromReading, supplierHints, updateIncoming,
+  supplierFromReading, supplierHints, supplierSuggestions, updateIncoming,
 } from './api'
 import { IncomingDuplicates } from './IncomingDuplicates'
 import { FieldLabel, FieldRemarks, unsureRing } from './Remarks'
@@ -35,7 +35,7 @@ import { IncomingDelivery } from './IncomingDelivery'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { BookedAs } from '../journal/BookedAs'
 import { CreditNoteBadge, IncomingStateBadge } from './IncomingStateBadge'
-import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark } from './types'
+import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark, type SupplierSuggestion } from './types'
 
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
 
@@ -128,6 +128,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   const [dupsRead, setDupsRead] = useState(0)
   const [shownFile, setShownFile] = useState<string | null>(null)
   const [readingBusy, setReadingBusy] = useState(false)
+  // Suppliers here with the name of the sender read, for the reading they
+  // were asked for (key).
+  const [suggested, setSuggested] = useState<{ key: string, list: SupplierSuggestion[] }>({ key: '', list: [] })
   // The lines editor is open in place of the lines as they read; a draft
   // without lines opens with it.
   const [linesOpen, setLinesOpen] = useState<boolean | null>(null)
@@ -192,6 +195,21 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     return () => clearTimeout(timer)
   }, [doc, token, id, i18n.language])
 
+  // A sender read that would become a new supplier may have the name of
+  // one here: ask which, while the draft has no supplier.
+  const docReading = doc?.reading
+  const suggestKey = doc?.status === 'draft' && !form?.supplier_id && docReading?.status === 'done' && docReading.supplier.name
+    ? `${docReading.read_at ?? ''}|${docReading.supplier.name}` : ''
+  useEffect(() => {
+    if (!suggestKey) return
+    let live = true
+    supplierSuggestions(token, id)
+      .then(list => { if (live) setSuggested({ key: suggestKey, list }) })
+      .catch(e => { if (live) setError(apiErrorText(e) ?? '') })
+    return () => { live = false }
+  }, [token, id, suggestKey])
+  const suggestions = suggestKey && suggested.key === suggestKey ? suggested.list : []
+
   // Picking a supplier fills in what its earlier documents and payment
   // term say, where the user left it empty.
   function pickSupplier(supplierId: string | null) {
@@ -231,6 +249,16 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         listSuppliers(token).then(setSuppliers).catch(() => {})
         return d
       })
+    } finally {
+      setReadingBusy(false)
+    }
+  }
+
+  // Takes the supplier here of the sender's name instead of making one.
+  async function takeSuggested(supplierId: string) {
+    setReadingBusy(true)
+    try {
+      await act(() => supplierFromReading(token, id, supplierId))
     } finally {
       setReadingBusy(false)
     }
@@ -376,7 +404,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
       }} onNotDuplicate={() => { listIncomingDuplicates(token, id).then(setDups).catch(() => {}) }} />
       {doc.reading && (
         <IncomingReadingPanel reading={doc.reading} hasSupplier={!!form.supplier_id} grossMinor={payable ? live?.gross_minor ?? null : null}
-          currency={form.currency} draft={draft} busy={readingBusy} onMakeSupplier={() => { void makeSupplier() }} />
+          currency={form.currency} draft={draft} busy={readingBusy} onMakeSupplier={() => { void makeSupplier() }}
+          suggestions={suggestions} onUseSupplier={sid => { void takeSuggested(sid) }} />
       )}
       <div className="flex-1 overflow-auto lg:grid lg:grid-cols-2 lg:overflow-hidden">
         <section aria-label={t('files.title')} className="flex flex-col border-b lg:border-b-0 lg:border-r border-line min-h-72 lg:min-h-0">

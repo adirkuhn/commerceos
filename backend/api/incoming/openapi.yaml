@@ -394,8 +394,19 @@ paths:
       summary: Make a supplier of what the file says about its sender
       description: >
         Name, VAT and KVK number, IBAN, e-mail and address as read; the
-        draft gets it as its supplier when it has none. 422
+        draft gets it as its supplier when it has none. A supplier here
+        with the read VAT, KVK or IBAN number is used instead of making a
+        second one. With supplier_id, one of the supplier-suggestions (a
+        supplier here of the same name), the draft gets that one and none
+        is made; 409 INCOMING_SUPPLIER_NOT_SUGGESTED when it is not one of
+        them. When there were suggestions, the choice is recorded
+        (incoming.document.read_supplier_chosen). 422
         INCOMING_NO_SUPPLIER_READ when no sender name was read.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SupplierFromReadingInput' }
       responses:
         '200':
           description: ok
@@ -405,6 +416,29 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-documents/{id}/supplier-suggestions:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listIncomingSupplierSuggestions
+      summary: Suppliers here with the name of the sender read
+      description: >
+        When making a supplier of the sender read would make a new one
+        (no supplier here has its VAT, KVK or IBAN number), the suppliers
+        here with the same name (legal form, case, accents and punctuation
+        aside) that nothing else tells apart from it, as the duplicates
+        list would propose them on name (reason name), the one stored
+        first first; at most two. Only suggestions: the draft gets one
+        when the user picks it (supplier-from-reading with supplier_id).
+        Empty when no sender name was read.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupplierSuggestionsResponse' }
+        '404': { $ref: '#/components/responses/Error' }
 
   /incoming-supplier-hints/{supplierId}:
     parameters:
@@ -928,6 +962,25 @@ components:
       required: [use]
       properties:
         use: { type: string, enum: [mine, reading], description: "mine keeps the draft's lines; reading takes the new reading's" }
+    SupplierFromReadingInput:
+      type: object
+      properties:
+        supplier_id:
+          type: string
+          description: Use this supplier here, one of the supplier-suggestions, instead of making one.
+    SupplierSuggestion:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    SupplierSuggestionsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SupplierSuggestion' }
     ReadingResponse:
       type: object
       required: [data]

@@ -148,7 +148,7 @@ func TestReading_SupplierFromWhatWasRead(t *testing.T) {
 	rec.Supplier = incoming.ReadSupplier{Name: "Beispiel GmbH", IBAN: "NL91ABNA0417164300", VATNumber: "NL123456782B01", Country: "nl"}
 	d.recs.recs[doc.ID] = rec
 
-	got, err := d.svc(t).SupplierFromReading(shopCtx(), doc.ID)
+	got, err := d.svc(t).SupplierFromReading(shopCtx(), doc.ID, "")
 
 	require.NoError(t, err)
 	require.Len(t, d.sups.made, 1)
@@ -174,7 +174,7 @@ func TestReading_SupplierFromWhatWasReadUsesTheOneHereAlready(t *testing.T) {
 	finder := appparties.Finder{Kind: parties.Supplier, Store: &partyStore{stored: []parties.Party{
 		{ID: "sup-here", Keys: parties.Keys{Name: "Beispiel", VATNumber: "NL123456782B01"}}}}}
 
-	got, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), doc.ID)
+	got, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), doc.ID, "")
 
 	require.NoError(t, err)
 	assert.Empty(t, d.sups.made, "no second supplier")
@@ -182,9 +182,141 @@ func TestReading_SupplierFromWhatWasReadUsesTheOneHereAlready(t *testing.T) {
 	assert.Equal(t, "sup-here", *got.SupplierID)
 }
 
+// readHarbour is a draft whose file names a sender with a VAT number that
+// no supplier here has, while one here has its name only (typed on a
+// purchase order).
+func readHarbour(t *testing.T, d readingDeps) (string, appparties.Finder) {
+	t.Helper()
+	doc, err := d.svc(t).Create(shopCtx(), incoming.PurchaseInvoice, "", []appincoming.Upload{{Name: "a.pdf", Data: pdf}})
+	require.NoError(t, err)
+	rec := d.recs.recs[doc.ID]
+	rec.Status = incoming.ReadDone
+	rec.Supplier = incoming.ReadSupplier{Name: "Harbour Paper B.V.", VATNumber: "NL123456782B01", Zipcode: "1011 AB"}
+	d.recs.recs[doc.ID] = rec
+	d.outbox.Events = nil
+	return doc.ID, appparties.Finder{Kind: parties.Supplier, Store: &partyStore{stored: []parties.Party{
+		{ID: "sup-po", Keys: parties.Keys{Name: "Harbour Paper"}}}}}
+}
+
+// The sender read would be a new supplier, and one here has its name with
+// nothing else to tell them apart: it is suggested, never linked.
+func TestReading_SupplierSuggestionsBySameName(t *testing.T) {
+	d := newReadingDeps()
+	id, finder := readHarbour(t, d)
+
+	got, err := d.svc(t).WithSupplierMatching(finder).SupplierSuggestions(shopCtx(), id)
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, "sup-po", got[0].ID)
+	assert.Nil(t, d.repo.byID[id].SupplierID, "only suggested")
+	assert.Empty(t, d.outbox.Events)
+
+	// A supplier here with the read VAT number is the one "make supplier"
+	// takes: nothing to suggest.
+	finder.Store.(*partyStore).stored = append(finder.Store.(*partyStore).stored,
+		parties.Party{ID: "sup-vat", Keys: parties.Keys{Name: "Harbour", VATNumber: "NL123456782B01"}})
+	got, err = d.svc(t).WithSupplierMatching(finder).SupplierSuggestions(shopCtx(), id)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+
+	// Nothing read, nothing suggested.
+	doc, err := d.svc(t).Create(shopCtx(), incoming.PurchaseInvoice, "", nil)
+	require.NoError(t, err)
+	got, err = d.svc(t).WithSupplierMatching(finder).SupplierSuggestions(shopCtx(), doc.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+// "Use" the suggested supplier: the draft gets it, none is made, and the
+// choice is recorded.
+func TestReading_SupplierFromReadingUsesTheSuggestedOne(t *testing.T) {
+	d := newReadingDeps()
+	id, finder := readHarbour(t, d)
+
+	got, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), id, "sup-po")
+
+	require.NoError(t, err)
+	assert.Empty(t, d.sups.made, "no second supplier")
+	require.NotNil(t, got.SupplierID)
+	assert.Equal(t, "sup-po", *got.SupplierID)
+	assert.Equal(t, []string{"incoming.document.updated", "incoming.document.read_supplier_chosen"}, d.outbox.Subjects())
+	e := d.outbox.Events[1]
+	data, _ := e.Payload["data"].(map[string]any)
+	assert.Equal(t, "existing", data["use"])
+	assert.Equal(t, "name", data["reason"])
+	assert.Equal(t, []any{"sup-po"}, data["suggested"])
+	assert.Equal(t, [2]any{nil, "sup-po"}, e.Changes()["supplier_id"])
+}
+
+// The user once picked and cleared the supplier (the field is theirs,
+// which a reading leaves alone): picking a suggestion is their own choice,
+// so the draft still gets it.
+func TestReading_SupplierFromReadingUsesTheSuggestedOneOnAFieldTheUserChanged(t *testing.T) {
+	d := newReadingDeps()
+	id, finder := readHarbour(t, d)
+	rec := d.recs.recs[id]
+	rec.Touched = append(rec.Touched, incoming.FieldSupplier)
+	d.recs.recs[id] = rec
+
+	got, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), id, "sup-po")
+
+	require.NoError(t, err)
+	require.NotNil(t, got.SupplierID)
+	assert.Equal(t, "sup-po", *got.SupplierID)
+	assert.Equal(t, [2]any{nil, "sup-po"}, d.outbox.Events[len(d.outbox.Events)-1].Changes()["supplier_id"])
+}
+
+// "Make supplier" stays what it was: a new supplier, the suggestion
+// declined, and that choice is recorded too.
+func TestReading_SupplierFromReadingMakesANewOneDespiteTheSuggestion(t *testing.T) {
+	d := newReadingDeps()
+	id, finder := readHarbour(t, d)
+
+	got, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), id, "")
+
+	require.NoError(t, err)
+	require.Len(t, d.sups.made, 1)
+	assert.Equal(t, "sup-new", *got.SupplierID)
+	assert.Equal(t, []string{"incoming.document.updated", "incoming.document.read_supplier_chosen"}, d.outbox.Subjects())
+	e := d.outbox.Events[1]
+	data, _ := e.Payload["data"].(map[string]any)
+	assert.Equal(t, "new", data["use"])
+	assert.Equal(t, [2]any{nil, "sup-new"}, e.Changes()["supplier_id"])
+}
+
+// Only a suggested supplier is taken this way.
+func TestReading_SupplierFromReadingRefusesOneNotSuggested(t *testing.T) {
+	d := newReadingDeps()
+	id, finder := readHarbour(t, d)
+
+	_, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), id, "sup-other")
+
+	assert.ErrorIs(t, err, incoming.ErrSupplierNotSuggested)
+	assert.Empty(t, d.sups.made)
+	assert.Nil(t, d.repo.byID[id].SupplierID)
+	assert.Empty(t, d.outbox.Events)
+}
+
+// Without a supplier of the same name nothing is chosen: no event besides
+// the update, as before.
+func TestReading_SupplierFromReadingWithoutSuggestionsRecordsNoChoice(t *testing.T) {
+	d := newReadingDeps()
+	id, _ := readHarbour(t, d)
+	finder := appparties.Finder{Kind: parties.Supplier, Store: &partyStore{}}
+
+	_, err := d.svc(t).WithSupplierMatching(finder).SupplierFromReading(shopCtx(), id, "")
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"incoming.document.updated"}, d.outbox.Subjects())
+}
+
 type partyStore struct{ stored []parties.Party }
 
 func (s *partyStore) ByKeys(context.Context, parties.Kind, []string, []string, []string, []string) ([]parties.Party, error) {
+	return s.stored, nil
+}
+func (s *partyStore) ByName(context.Context, parties.Kind, string) ([]parties.Party, error) {
 	return s.stored, nil
 }
 func (s *partyStore) All(context.Context, parties.Kind) ([]parties.Party, error) {
@@ -198,7 +330,7 @@ func TestReading_NoSupplierWithoutAName(t *testing.T) {
 	d := newReadingDeps()
 	doc, err := d.svc(t).Create(shopCtx(), incoming.PurchaseInvoice, "", []appincoming.Upload{{Name: "a.pdf", Data: pdf}})
 	require.NoError(t, err)
-	_, err = d.svc(t).SupplierFromReading(shopCtx(), doc.ID)
+	_, err = d.svc(t).SupplierFromReading(shopCtx(), doc.ID, "")
 	assert.ErrorIs(t, err, incoming.ErrNoSupplierRead)
 	assert.Empty(t, d.sups.made)
 }

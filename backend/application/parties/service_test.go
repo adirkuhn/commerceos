@@ -49,6 +49,10 @@ func (s *store) ByKeys(_ context.Context, _ parties.Kind, vats, kvks, ibans, ema
 	s.asked = append(s.asked, append(append(append(append([]string{}, vats...), kvks...), ibans...), emails...))
 	return s.parties, nil
 }
+func (s *store) ByName(_ context.Context, _ parties.Kind, name string) ([]parties.Party, error) {
+	s.asked = append(s.asked, []string{name})
+	return s.parties, nil
+}
 func (s *store) All(context.Context, parties.Kind) ([]parties.Party, error) { return s.parties, nil }
 func (s *store) Bookings(_ context.Context, _ parties.Kind, id string) ([]parties.Booking, error) {
 	return s.bookings[id], nil
@@ -214,4 +218,24 @@ func TestFinder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []dedupe.Match{{Index: 1, ID: "a"}}, got)
 	assert.Equal(t, [][]string{{"jan@voorbeeld.nl"}}, s.asked, "one lookup for the batch")
+}
+
+// SameName looks the read name up and suggests what parties.SameName
+// does; nothing for a name too short to look up.
+func TestFinder_SameName(t *testing.T) {
+	s := &store{parties: []parties.Party{
+		{ID: "bare", Keys: parties.Keys{Name: "Harbour Paper"}},
+		{ID: "other", Keys: parties.Keys{Name: "Harbour Paper", Email: "sales@other.example.com"}},
+	}}
+	f := appparties.Finder{Kind: parties.Supplier, Store: s}
+	got, err := f.SameName(ctx, parties.Candidate{Keys: parties.Keys{Name: "Harbour Paper B.V.", Email: "billing@paper.example.com"}})
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, "bare", got[0].ID)
+	assert.Equal(t, [][]string{{"Harbour Paper B.V."}}, s.asked)
+
+	got, err = f.SameName(ctx, parties.Candidate{Keys: parties.Keys{Name: "AB"}})
+	require.NoError(t, err)
+	assert.Empty(t, got)
+	assert.Len(t, s.asked, 1, "nothing to look up")
 }

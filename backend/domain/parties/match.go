@@ -211,6 +211,36 @@ func Suspected(kind Kind, all []Party) []Pair {
 	return out
 }
 
+// SameName are the stored parties a candidate not stored yet has the
+// name of (ByName): the same name as it compares, nothing else they both
+// have to compare, and with the candidate a few parties at most holding
+// it. These are the pairs the duplicates list would propose on name once
+// the candidate is stored, the one stored first first. Only a suggestion:
+// a name alone never links (MatchExisting).
+func SameName(c Candidate, stored []Party) []Party {
+	n := c.normal()
+	if n.name == "" {
+		return nil
+	}
+	var holders []Party
+	for _, p := range stored {
+		if p.normal().name == n.name {
+			holders = append(holders, p)
+		}
+	}
+	if len(holders)+1 > maxShared {
+		return nil
+	}
+	out := holders[:0]
+	for _, p := range holders {
+		if !comparable(n, p.normal()) {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return older(out[i], out[j]) })
+	return out
+}
+
 var reasonOrder = map[Reason]int{ByVAT: 0, ByKVK: 1, ByIBAN: 2, ByEmail: 3, ByNamePostcode: 4, ByName: 5}
 
 // CheckMerge allows removing a party whose bookings are drop's: the
