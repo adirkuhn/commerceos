@@ -268,6 +268,7 @@ func setBillingFields(fields map[string]any, a omsDomain.Address) {
 	fields["billing_country"] = a.Country
 	fields["billing_email"] = a.Email
 	fields["billing_phone"] = a.Phone
+	fields["billing_vat_number"] = a.VATNumber
 }
 
 func setShippingFields(fields map[string]any, a omsDomain.Address) {

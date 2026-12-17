@@ -905,7 +905,7 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 	name := firstOf(strings.TrimSpace(b.Company), strings.TrimSpace(b.FirstName+" "+b.LastName))
 	return &invoices.BillTo{
 		Name: name, Address1: b.Address1, Address2: b.Address2, Postcode: b.Postcode, City: b.City,
-		Country: b.Country, Email: b.Email,
+		Country: b.Country, Email: b.Email, VATNumber: b.VATNumber,
 	}
 }
 
@@ -916,8 +916,9 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 // display name. Under a company name the order's billing name goes in
 // attention, unless the customer has an invoicing attention of its own.
 // The address is the order's as a whole, else the customer's: never
-// mixed. The email is the order's, else the customer's. The VAT number
-// is the customer's: orders carry none.
+// mixed. The email is the order's, else the customer's. The VAT number,
+// like the email, is not part of the address: the one the buyer gave on
+// the order (a webshop checkout's VAT field), else the customer's.
 func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoices.BillTo {
 	t := strings.TrimSpace
 	ob, cb := o.Billing, c.Billing
@@ -928,7 +929,8 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 	if attention == "" && company != "" {
 		attention = person
 	}
-	bill := &invoices.BillTo{Name: name, Attention: attention, Email: firstOf(t(ob.Email), cb.Email, c.Email), VATNumber: c.VATNumber}
+	bill := &invoices.BillTo{Name: name, Attention: attention, Email: firstOf(t(ob.Email), cb.Email, c.Email),
+		VATNumber: firstOf(t(ob.VATNumber), c.VATNumber)}
 	// An address is never mixed: the order's as a whole when it has any
 	// of its lines (a country alone is none), else the customer's.
 	addr := customersDomain.Address{Address1: cb.Address1, Address2: cb.Address2, Postcode: cb.Postcode, City: cb.City, Country: cb.Country}

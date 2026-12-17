@@ -51,7 +51,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 		order = omsDomain.SalesOrder{
 			TenantID: tenant.IDFromContext(ctx), Number: wo.Number,
 			Status: status, WarehouseID: in.DefaultWarehouseID, CustomerID: customerID,
-			Billing: wooAddressToOMS(wo.Billing), Shipping: wooAddressToOMS(wo.Shipping),
+			Billing: wooBillingToOMS(wo, in.vatNumberMetaKeys), Shipping: wooAddressToOMS(wo.Shipping),
 			CustomerNote: wo.CustomerNote, CurrencyCode: wo.Currency,
 			DiscountTotalMinorUnits: discountMinorUnits, ShippingTotalMinorUnits: shippingMinorUnits,
 			FeeLabel: chargeTotals.FeeLabel, FeeTotalMinorUnits: chargeTotals.FeeMinorUnits,
@@ -153,7 +153,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 				return
 			}
 			if existing != nil {
-				uc.routeToExisting(ctx, existing, wo, externalOrderID, status, customerID, result)
+				uc.routeToExisting(ctx, existing, wo, in.vatNumberMetaKeys, externalOrderID, status, customerID, result)
 				return
 			}
 		}

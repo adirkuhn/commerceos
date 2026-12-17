@@ -101,6 +101,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, channelsDomain.ErrBolPriceOutOfRange),
 		errors.Is(err, channelsDomain.ErrBolFeeTooHigh),
 		errors.Is(err, integrationsDomain.ErrInvalidBolShippingCost),
+		errors.Is(err, integrationsDomain.ErrInvalidWooVATNumberMetaKeys),
 		errors.Is(err, channelsDomain.ErrCannotPushBulkPoolSKU):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, channelsDomain.ErrBolCommissionRequestFailed),

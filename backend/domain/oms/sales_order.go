@@ -121,6 +121,10 @@ type Address struct {
 	// email field either.
 	Email string
 	Phone string
+	// VATNumber is the buyer's VAT number as given for this order (a
+	// WooCommerce VAT plugin's checkout field). Only meaningful on
+	// Billing, like Email.
+	VATNumber string
 }
 
 // SalesOrder is a completed sale, pushed in from an external source

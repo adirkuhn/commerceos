@@ -172,6 +172,7 @@
     "totalInclVat": "Total com IVA",
     "ofWhichVat": "Dos quais IVA",
     "billTo": "Faturar para",
+    "vatNumber": "Número de IVA: {{number}}",
     "shipTo": "Entregar em",
     "orderDate": "Data do pedido",
     "yourReference": "Sua referência",

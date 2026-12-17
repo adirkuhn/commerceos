@@ -172,6 +172,7 @@
     "totalInclVat": "Totaal incl. btw",
     "ofWhichVat": "Waarvan btw",
     "billTo": "Factuuradres",
+    "vatNumber": "Btw-nummer: {{number}}",
     "shipTo": "Afleveradres",
     "orderDate": "Orderdatum",
     "yourReference": "Uw referentie",

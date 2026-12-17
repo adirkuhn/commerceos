@@ -1,5 +1,6 @@
 import { Trans, useTranslation } from 'react-i18next'
 import { BackfillOrderPaymentsCard } from './BackfillOrderPaymentsCard'
+import { WooVATNumberKeysCard } from './WooVATNumberKeysCard'
 import { useState } from 'react'
 import { ArrowLeft, X } from 'lucide-react'
 import clsx from 'clsx'
@@ -58,6 +59,9 @@ export default function WooCommerceSyncSettingsPage({ connection, onClose }: { c
   const [savingCurrency, setSavingCurrency] = useState(false)
   const [currencyError, setCurrencyError] = useState('')
   const [currencySaved, setCurrencySaved] = useState(false)
+  // The connection as last saved here: each settings save sends the
+  // others' saved values along, so it must not send stale ones.
+  const [current, setCurrent] = useState(connection)
 
   async function handleSaveCurrency() {
     if (!token) return
@@ -65,7 +69,8 @@ export default function WooCommerceSyncSettingsPage({ connection, onClose }: { c
     setCurrencyError('')
     setCurrencySaved(false)
     try {
-      await api.updateConnectionSettings(token, connection.id, storeCurrency, storeWarehouse || null)
+      const saved = await api.updateConnectionSettings(token, connection.id, storeCurrency, storeWarehouse || null)
+      if (saved) setCurrent(saved)
       setCurrencySaved(true)
     } catch (err) {
       setCurrencyError(apiErrorText(err) ?? t('woo.currencySaveFailed'))
@@ -342,6 +347,8 @@ export default function WooCommerceSyncSettingsPage({ connection, onClose }: { c
               </div>
             )}
           </div>
+
+          <WooVATNumberKeysCard token={token ?? ''} connection={current} onSaved={setCurrent} />
 
           {canManageWebhooks(user?.role) && <BackfillOrderPaymentsCard token={token ?? ''} connectionId={connection.id} />}
 

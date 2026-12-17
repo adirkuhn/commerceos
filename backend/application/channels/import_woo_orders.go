@@ -50,6 +50,10 @@ type ImportWooOrdersInput struct {
 	// each SKU's stock to Woo's current, already-net-of-these-orders
 	// quantity, so decrementing again here would double-count.
 	SkipStockMovements bool
+	// vatNumberMetaKeys are the connection's order meta keys for the
+	// buyer's VAT number, set from the connection itself by Execute and
+	// ExecuteOne -- never by a caller.
+	vatNumberMetaKeys []string
 }
 
 type ImportOrdersResult struct {
@@ -149,10 +153,11 @@ func NewImportWooOrdersUseCase(
 }
 
 func (uc *ImportWooOrdersUseCase) Execute(ctx context.Context, in ImportWooOrdersInput) (*ImportOrdersResult, error) {
-	client, _, err := uc.connect(ctx, in.ConnectionID)
+	client, conn, err := uc.connect(ctx, in.ConnectionID)
 	if err != nil {
 		return nil, err
 	}
+	in.vatNumberMetaKeys = conn.VATNumberMetaKeys()
 
 	result := ImportOrdersResult{}
 	for page := 1; page <= maxOrderImportPages; page++ {
@@ -262,7 +267,7 @@ func (uc *ImportWooOrdersUseCase) ExecuteOne(ctx context.Context, in FetchWooOrd
 
 	importResult := ImportOrdersResult{}
 	uc.importOne(ctx, ImportWooOrdersInput{
-		ConnectionID: in.ConnectionID, DefaultWarehouseID: warehouseID,
+		ConnectionID: in.ConnectionID, DefaultWarehouseID: warehouseID, vatNumberMetaKeys: conn.VATNumberMetaKeys(),
 	}, completeWooOrder(ctx, client, *wo), &importResult)
 
 	result := &FetchWooOrderResult{
@@ -319,7 +324,7 @@ func (uc *ImportWooOrdersUseCase) importOne(ctx context.Context, in ImportWooOrd
 	}
 
 	if existing != nil {
-		uc.routeToExisting(ctx, existing, wo, externalOrderID, status, customerID, result)
+		uc.routeToExisting(ctx, existing, wo, in.vatNumberMetaKeys, externalOrderID, status, customerID, result)
 		return
 	}
 
@@ -340,14 +345,14 @@ func (uc *ImportWooOrdersUseCase) importOne(ctx context.Context, in ImportWooOrd
 // UpdateSalesOrderInput (nil otherwise), both to avoid needless writes and,
 // for Status specifically, to avoid re-triggering UpdateSalesOrderUseCase's
 // stock-transition logic when the status itself hasn't moved.
-func (uc *ImportWooOrdersUseCase) routeToExisting(ctx context.Context, existing *omsDomain.SalesOrder, wo integrationsDomain.WooOrder, externalOrderID string, status omsDomain.SalesOrderStatus, customerID *string, result *ImportOrdersResult) {
+func (uc *ImportWooOrdersUseCase) routeToExisting(ctx context.Context, existing *omsDomain.SalesOrder, wo integrationsDomain.WooOrder, vatNumberMetaKeys []string, externalOrderID string, status omsDomain.SalesOrderStatus, customerID *string, result *ImportOrdersResult) {
 	in := appoms.UpdateSalesOrderInput{}
 	// Woo can be stale (missed pushes) or echo our own Shipped->on-hold push;
 	// the domain rule decides whether its status may replace ours.
 	if existing.Status.AcceptsChannelStatus(status) {
 		in.Status = &status
 	}
-	if billing := wooAddressToOMS(wo.Billing); existing.Billing != billing {
+	if billing := wooBillingToOMS(wo, vatNumberMetaKeys); existing.Billing != billing {
 		in.Billing = &billing
 	}
 	if shipping := wooAddressToOMS(wo.Shipping); existing.Shipping != shipping {

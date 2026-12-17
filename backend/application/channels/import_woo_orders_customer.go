@@ -93,3 +93,12 @@ func wooAddressToOMS(a integrationsDomain.WooAddress) omsDomain.Address {
 		Postcode: a.Postcode, Country: a.Country, Email: a.Email, Phone: a.Phone,
 	}
 }
+
+// wooBillingToOMS is the order's billing details: its billing address,
+// with the buyer's VAT number read from the order's meta (keys: the
+// connection's, see Connection.VATNumberMetaKeys).
+func wooBillingToOMS(wo integrationsDomain.WooOrder, vatNumberMetaKeys []string) omsDomain.Address {
+	billing := wooAddressToOMS(wo.Billing)
+	billing.VATNumber = integrationsDomain.WooVATNumber(wo.MetaData, vatNumberMetaKeys)
+	return billing
+}

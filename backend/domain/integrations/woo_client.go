@@ -199,6 +199,10 @@ type WooOrder struct {
 	// FeeLines are the order's extra charges (e.g. a packaging fee, or a
 	// negative discount fee) -- part of Total.
 	FeeLines []WooFeeLine
+	// MetaData is the order's own meta_data, string values only (a
+	// plugin's structured value is left out). The buyer's VAT number is
+	// read from it (see WooVATNumber).
+	MetaData []WooMetaData
 }
 
 // WooShippingLine is one shipping method on a Woo order; Total (without

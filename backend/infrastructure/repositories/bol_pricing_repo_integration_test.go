@@ -89,3 +89,38 @@ func TestConnectionRepo_Integration_BolShippingCostRoundTripsAndRejectsNegative(
 	}))
 	assert.Error(t, save(-1), "the CHECK constraint rejects a negative shipping cost")
 }
+
+func TestConnectionRepo_Integration_WooVATNumberMetaKeysRoundTrip(t *testing.T) {
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	repo := repositories.NewConnectionRepo(db)
+	connID := seedConnectionOf(t, db, ctx, integrationsDomain.ProviderWooCommerce)
+
+	save := func(keys []string) {
+		require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+			c, err := repo.FindByID(ctx, connID)
+			if err != nil {
+				return err
+			}
+			c.WooVATNumberMetaKeys = keys
+			return repo.Update(ctx, c)
+		}))
+	}
+	find := func() *integrationsDomain.Connection {
+		var c *integrationsDomain.Connection
+		require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+			var err error
+			c, err = repo.FindByID(ctx, connID)
+			return err
+		}))
+		return c
+	}
+
+	assert.Nil(t, find().WooVATNumberMetaKeys, "a new connection follows the defaults")
+
+	save([]string{"_shop_vat_field", "VAT Number", `odd "key", with comma`})
+	assert.Equal(t, []string{"_shop_vat_field", "VAT Number", `odd "key", with comma`}, find().WooVATNumberMetaKeys)
+
+	save(nil)
+	assert.Nil(t, find().WooVATNumberMetaKeys, "back to the defaults")
+}

@@ -55,6 +55,7 @@
   "BOL_PRICE_OUT_OF_RANGE": "Bol-prijzen moeten tussen 1,00 en 9999,00 liggen.",
   "BOL_FEE_TOO_HIGH": "De Bol-commissie is te hoog om bij welke prijs dan ook de normale prijs te verdienen. Stel een eigen prijs in.",
   "BOL_INVALID_SHIPPING_COST": "De Bol-verzendkosten kunnen niet negatief zijn.",
+  "WOO_INVALID_VAT_NUMBER_META_KEYS": "Gebruik hoogstens 30 btw-nummervelden van elk hoogstens 255 tekens.",
   "BOL_REQUEST_REJECTED": "Bol heeft het verzoek geweigerd.",
   "BOL_TRANSPORTER_UNSUPPORTED": "Bol heeft geen vervoerderscode voor deze vervoerder.",
   "BOOKING_NOT_ACTIVE": "Deze boeking is niet actief.",

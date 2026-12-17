@@ -43,6 +43,8 @@ type integrationConnectionModel struct {
 	PostNLCustomerCode   string `gorm:"column:postnl_customer_code;not null;default:''"`
 	PostNLCustomerNumber string `gorm:"column:postnl_customer_number;not null;default:''"`
 	PostNLSandbox        bool   `gorm:"column:postnl_sandbox;not null;default:false"`
+	// NULL: the default keys (see Connection.VATNumberMetaKeys).
+	WooVATNumberMetaKeys textArray `gorm:"column:woo_vat_number_meta_keys;type:text[]"`
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 }
@@ -87,6 +89,7 @@ func (r *ConnectionRepo) Create(ctx context.Context, c *integrationsDomain.Conne
 		PostNLCustomerCode:        c.PostNLCustomerCode,
 		PostNLCustomerNumber:      c.PostNLCustomerNumber,
 		PostNLSandbox:             c.PostNLSandbox,
+		WooVATNumberMetaKeys:      textArray(c.WooVATNumberMetaKeys),
 		CreatedAt:                 c.CreatedAt,
 		UpdatedAt:                 c.UpdatedAt,
 	}
@@ -151,6 +154,7 @@ func (r *ConnectionRepo) Update(ctx context.Context, c *integrationsDomain.Conne
 			"postnl_customer_code":          c.PostNLCustomerCode,
 			"postnl_customer_number":        c.PostNLCustomerNumber,
 			"postnl_sandbox":                c.PostNLSandbox,
+			"woo_vat_number_meta_keys":      textArray(c.WooVATNumberMetaKeys),
 			"smtp_port":                     c.SMTPPort,
 			"email_from":                    c.EmailFrom,
 			"updated_at":                    c.UpdatedAt,
@@ -209,7 +213,17 @@ func toConnectionDomain(m integrationConnectionModel) *integrationsDomain.Connec
 		PostNLCustomerCode:        m.PostNLCustomerCode,
 		PostNLCustomerNumber:      m.PostNLCustomerNumber,
 		PostNLSandbox:             m.PostNLSandbox,
+		WooVATNumberMetaKeys:      wooVATNumberMetaKeys(m.WooVATNumberMetaKeys),
 		CreatedAt:                 m.CreatedAt,
 		UpdatedAt:                 m.UpdatedAt,
 	}
+}
+
+// wooVATNumberMetaKeys keeps NULL and an empty list both as nil: either
+// means the default keys.
+func wooVATNumberMetaKeys(a textArray) []string {
+	if len(a) == 0 {
+		return nil
+	}
+	return []string(a)
 }

@@ -185,6 +185,11 @@ type Connection struct {
 	PostNLCustomerCode   string
 	PostNLCustomerNumber string
 	PostNLSandbox        bool
+	// WooVATNumberMetaKeys are the order meta keys a WooCommerce
+	// connection reads the buyer's VAT number from, in order. nil means
+	// DefaultWooVATNumberMetaKeys (see VATNumberMetaKeys). WooCommerce
+	// connections only.
+	WooVATNumberMetaKeys []string
 	CreatedAt            time.Time
 	UpdatedAt            time.Time
 }

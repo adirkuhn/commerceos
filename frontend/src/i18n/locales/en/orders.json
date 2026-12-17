@@ -172,6 +172,7 @@
     "totalInclVat": "Total incl. VAT",
     "ofWhichVat": "Of which VAT",
     "billTo": "Bill to",
+    "vatNumber": "VAT number: {{number}}",
     "shipTo": "Ship to",
     "orderDate": "Order date",
     "yourReference": "Your reference",

@@ -27,6 +27,10 @@ type UpdateConnectionSettingsInput struct {
 	// BolShippingCostMinorUnits is what one parcel costs (>= 0); nil keeps
 	// the current value.
 	BolShippingCostMinorUnits *int64
+	// WooVATNumberMetaKeys are the order meta keys the buyer's VAT number
+	// is read from, in order (WooCommerce connections). nil keeps the
+	// current list; an empty list goes back to the defaults.
+	WooVATNumberMetaKeys *[]string
 }
 
 // UpdateConnectionSettingsUseCase persists connection-level defaults —
@@ -52,6 +56,14 @@ func (uc *UpdateConnectionSettingsUseCase) Execute(ctx context.Context, in Updat
 
 	if in.BolShippingCostMinorUnits != nil && *in.BolShippingCostMinorUnits < 0 {
 		return nil, fmt.Errorf("updateConnectionSettings: %w", integrationsDomain.ErrInvalidBolShippingCost)
+	}
+
+	var vatKeys []string
+	if in.WooVATNumberMetaKeys != nil {
+		vatKeys = integrationsDomain.NormalizeWooVATNumberMetaKeys(*in.WooVATNumberMetaKeys)
+		if err := integrationsDomain.ValidateWooVATNumberMetaKeys(vatKeys); err != nil {
+			return nil, fmt.Errorf("updateConnectionSettings: %w", err)
+		}
 	}
 
 	var conn integrationsDomain.Connection
@@ -87,6 +99,9 @@ func (uc *UpdateConnectionSettingsUseCase) Execute(ctx context.Context, in Updat
 		if in.BolShippingCostMinorUnits != nil {
 			existing.BolShippingCostMinorUnits = *in.BolShippingCostMinorUnits
 		}
+		if in.WooVATNumberMetaKeys != nil {
+			existing.WooVATNumberMetaKeys = vatKeys
+		}
 		existing.UpdatedAt = time.Now()
 		if err := uc.connRepo.Update(ctx, existing); err != nil {
 			return err
@@ -97,7 +112,8 @@ func (uc *UpdateConnectionSettingsUseCase) Execute(ctx context.Context, in Updat
 			Set("default_warehouse_id", before.DefaultWarehouseID, conn.DefaultWarehouseID).
 			Set("bol_economic_operator_id", before.BolEconomicOperatorID, conn.BolEconomicOperatorID).
 			Set("bol_delivery_code", before.BolDeliveryCode, conn.BolDeliveryCode).
-			Set("bol_shipping_cost_minor_units", before.BolShippingCostMinorUnits, conn.BolShippingCostMinorUnits))
+			Set("bol_shipping_cost_minor_units", before.BolShippingCostMinorUnits, conn.BolShippingCostMinorUnits).
+			Set("woo_vat_number_meta_keys", before.WooVATNumberMetaKeys, conn.WooVATNumberMetaKeys))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("updateConnectionSettings: %w", err)

@@ -159,7 +159,21 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 		ShippingMethod: shippingMethod, ShippingMethodTitle: shippingMethodTitle, LocalDelivery: toWooLocalDelivery(o.MetaData),
 		TransactionID: o.TransactionID, DateCreated: o.DateCreatedGmt, DateModified: o.DateModifiedGmt,
 		DatePaid: o.DatePaidGmt, DateCompleted: o.DateCompletedGmt, LineItems: lineItems, ShippingLines: shippingLines, FeeLines: feeLines,
+		MetaData: toWooOrderMetaData(o.MetaData),
 	}
+}
+
+// toWooOrderMetaData keeps an order's string meta values only: what is
+// read from them (the buyer's VAT number) is always a plain string, and a
+// plugin's structured value would only be noise.
+func toWooOrderMetaData(md []wc.MetaData) []integrationsDomain.WooMetaData {
+	var out []integrationsDomain.WooMetaData
+	for _, m := range md {
+		if value, ok := m.Value.(string); ok {
+			out = append(out, integrationsDomain.WooMetaData{Key: m.Key, Value: value})
+		}
+	}
+	return out
 }
 
 // orderStatusBatch is Woo's per_page ceiling -- one call per 100 orders.
