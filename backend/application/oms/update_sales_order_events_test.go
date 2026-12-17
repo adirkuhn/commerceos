@@ -15,6 +15,7 @@ import (
 const (
 	subjectSalesOrderUpdated          = "oms.sales_order.updated"
 	subjectSalesOrderDeliveryRebooked = "oms.sales_order.delivery_rebooked"
+	subjectSalesOrderStatusChanged    = "oms.sales_order.status_changed"
 )
 
 func updateUCWithOutbox(t *testing.T, repo *stubSalesOrderRepo, outbox *stubOutboxRepo, origins *stubOrigins) *appoms.UpdateSalesOrderUseCase {
@@ -150,7 +151,7 @@ func TestUpdateSalesOrder_headerChangesRecordAnUpdate(t *testing.T) {
 	assert.Empty(t, eventsOf(t, outbox, subjectSalesOrderDeliveryRebooked))
 }
 
-func TestUpdateSalesOrder_aStatusChangeIsInTheUpdate(t *testing.T) {
+func TestUpdateSalesOrder_aStatusChangeAloneRaisesOnlyStatusChanged(t *testing.T) {
 	repo := &stubSalesOrderRepo{findByIDResult: existingOrder(nil)}
 	outbox := &stubOutboxRepo{}
 	// Cancelled from a pending order with no stock taken: header only.
@@ -159,12 +160,33 @@ func TestUpdateSalesOrder_aStatusChangeIsInTheUpdate(t *testing.T) {
 	_, err := updateUCWithOutbox(t, repo, outbox, &stubOrigins{}).Execute(context.Background(), "sales-order-1", appoms.UpdateSalesOrderInput{Status: &status})
 
 	require.NoError(t, err)
-	updated := eventsOf(t, outbox, subjectSalesOrderUpdated)
-	require.Len(t, updated, 1)
-	before, after := changeOf(t, updated[0], "status")
+	assert.Empty(t, eventsOf(t, outbox, subjectSalesOrderUpdated), "the status has its own event, never twice in the history")
+	changed := eventsOf(t, outbox, subjectSalesOrderStatusChanged)
+	require.Len(t, changed, 1)
+	before, after := changeOf(t, changed[0], "status")
 	assert.Equal(t, "pending", before)
 	assert.Equal(t, "cancelled", after)
-	assert.Len(t, eventsOf(t, outbox, "oms.sales_order.status_changed"), 1, "the status event stays")
+}
+
+func TestUpdateSalesOrder_aStatusChangeWithOtherChangesLeavesStatusOutOfTheUpdate(t *testing.T) {
+	repo := &stubSalesOrderRepo{findByIDResult: existingOrder(func(o *omsDomain.SalesOrder) { o.CustomerNote = "old note" })}
+	outbox := &stubOutboxRepo{}
+	status, note := omsDomain.SalesOrderStatusCancelled, "new note"
+
+	_, err := updateUCWithOutbox(t, repo, outbox, &stubOrigins{}).Execute(context.Background(), "sales-order-1", appoms.UpdateSalesOrderInput{Status: &status, CustomerNote: &note})
+
+	require.NoError(t, err)
+	updated := eventsOf(t, outbox, subjectSalesOrderUpdated)
+	require.Len(t, updated, 1)
+	before, after := changeOf(t, updated[0], "customer_note")
+	assert.Equal(t, "old note", before)
+	assert.Equal(t, "new note", after)
+	assert.NotContains(t, updated[0]["changes"], "status")
+	changed := eventsOf(t, outbox, subjectSalesOrderStatusChanged)
+	require.Len(t, changed, 1)
+	before, after = changeOf(t, changed[0], "status")
+	assert.Equal(t, "pending", before)
+	assert.Equal(t, "cancelled", after)
 }
 
 func TestUpdateSalesOrder_anUnchangedHeaderRecordsNothing(t *testing.T) {
