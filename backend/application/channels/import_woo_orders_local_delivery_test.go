@@ -167,3 +167,68 @@ func TestImportWooOrders_reimportWithoutADateStillClearsTheBooking(t *testing.T)
 	require.NotNil(t, call.LocalDelivery, "switched to a carrier: the booking is gone in Woo")
 	assert.Nil(t, call.LocalDelivery.Delivery)
 }
+
+func knownFrozenBooking() *omsDomain.LocalDelivery {
+	confirmed := time.Date(2026, 12, 8, 14, 5, 0, 0, time.UTC)
+	return &omsDomain.LocalDelivery{Date: dec12, Slot: omsDomain.DeliverySlot{Start: "09:00", End: "22:00"}, PresenceConfirmedAt: &confirmed}
+}
+
+func TestImportWooOrders_reimportWithAnInvalidSlotKeepsTheKnownSlot(t *testing.T) {
+	wo := frozenWooOrder()
+	wo.Status = "pending"
+	wo.LocalDelivery.Slot = "morning"
+
+	h, result := importOnce(t, wo, existingFrozen(knownFrozenBooking()))
+
+	assert.Empty(t, result.Errors, "a bad value is a warning, never an import error")
+	assert.Equal(t, 1, result.Unchanged, "an invalid slot never wipes the known slot")
+	assert.Empty(t, h.updateOrder.calls)
+}
+
+func TestImportWooOrders_reimportWithAnInvalidPresenceKeepsTheKnownPresence(t *testing.T) {
+	wo := frozenWooOrder()
+	wo.Status = "pending"
+	wo.LocalDelivery.PresenceConfirmedAt = "yesterday"
+
+	h, result := importOnce(t, wo, existingFrozen(knownFrozenBooking()))
+
+	assert.Empty(t, result.Errors, "a bad value is a warning, never an import error")
+	assert.Equal(t, 1, result.Unchanged, "an invalid presence never wipes the known one")
+	assert.Empty(t, h.updateOrder.calls)
+}
+
+func TestImportWooOrders_reimportOfANewDayWithAnInvalidSlotKeepsTheKnownSlot(t *testing.T) {
+	known := knownFrozenBooking()
+	known.Date = dec12.AddDate(0, 0, -7)
+	wo := frozenWooOrder()
+	wo.Status = "pending"
+	wo.LocalDelivery.Slot = "morning"
+
+	h, result := importOnce(t, wo, existingFrozen(known))
+
+	assert.Equal(t, 1, result.Updated)
+	require.Len(t, h.updateOrder.calls, 1)
+	call := h.updateOrder.calls[0]
+	require.NotNil(t, call.LocalDelivery)
+	require.NotNil(t, call.LocalDelivery.Delivery)
+	assert.Equal(t, dec12, call.LocalDelivery.Delivery.Date, "the valid new day is taken")
+	assert.Equal(t, "09:00-22:00", call.LocalDelivery.Delivery.Slot.String(), "the known slot is kept")
+	require.NotNil(t, call.LocalDelivery.Delivery.PresenceConfirmedAt)
+}
+
+func TestImportWooOrders_reimportWithoutASlotOrPresenceStillClearsThem(t *testing.T) {
+	wo := frozenWooOrder()
+	wo.Status = "pending"
+	wo.LocalDelivery.Slot, wo.LocalDelivery.PresenceConfirmedAt = "", ""
+
+	h, result := importOnce(t, wo, existingFrozen(knownFrozenBooking()))
+
+	assert.Equal(t, 1, result.Updated)
+	require.Len(t, h.updateOrder.calls, 1)
+	call := h.updateOrder.calls[0]
+	require.NotNil(t, call.LocalDelivery)
+	require.NotNil(t, call.LocalDelivery.Delivery)
+	assert.Equal(t, dec12, call.LocalDelivery.Delivery.Date)
+	assert.True(t, call.LocalDelivery.Delivery.Slot.IsZero(), "gone from Woo: cleared")
+	assert.Nil(t, call.LocalDelivery.Delivery.PresenceConfirmedAt, "gone from Woo: cleared")
+}

@@ -187,7 +187,7 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 		if statusChanging {
 			fields["status"] = string(*in.Status)
 			updated.Status = *in.Status
-			if err := enqueueSalesOrderStatusChanged(ctx, uc.outboxRepo, id); err != nil {
+			if err := enqueueSalesOrderStatusChanged(ctx, uc.outboxRepo, id, existing.Status, *in.Status, ""); err != nil {
 				return err
 			}
 		}

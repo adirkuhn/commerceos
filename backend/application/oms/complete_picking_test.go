@@ -461,10 +461,11 @@ func TestCompletePicking_refundWithKnownProviderIssuesRealRefund(t *testing.T) {
 	assert.Equal(t, "partially_refunded", salesOrderRepo.updateCalls[0].Fields["status"])
 
 	require.Equal(t, []string{
-		"oms.sales_order_line_item.updated", "oms.sales_order.updated", "oms.sales_order.status_changed", "payments.refund.issued",
+		"oms.sales_order_line_item.updated", "oms.sales_order.status_changed", "payments.refund.issued",
 		"oms.picking_session.completed", "oms.sales_order.updated",
-	}, outboxRepo.calls)
+	}, outboxRepo.calls, "the status change is its own event, not also an update")
 	refunded := decodePayload(t, outboxRepo.payloads[1])
+	assert.Equal(t, "order-1", refunded["sales_order_id"])
 	assert.Equal(t, map[string]any{"status": map[string]any{"before": "", "after": "partially_refunded"}}, refunded["changes"])
 	assert.Equal(t, "refund_issued", refunded["data"].(map[string]any)["reason"])
 	require.Empty(t, result.MissingItems, "a refunded line counts as resolved, not missing")

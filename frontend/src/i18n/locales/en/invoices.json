@@ -388,6 +388,7 @@
   },
   "orderPayment": {
     "title": "Order payment",
+    "noReminders": "The customer paid at checkout, so no payment reminders go out for this invoice.",
     "ready": "Order paid with {{method}} on {{date}}.",
     "record": "Record the order's payment",
     "noAccount": "Order paid with {{method}}. Set where its money goes under Payment methods to record such payments by themselves.",

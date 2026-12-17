@@ -756,8 +756,10 @@ paths:
         workflow's reminder text in the invoice's language, to the
         customer's reminder address, else the invoice's billing address.
         409 INVOICE_NOT_OVERDUE unless past its due date with money owed,
-        409 INVOICE_EXTERNAL_NOT_HERE for an external invoice; 422
-        INVOICE_NO_REMINDER_EMAIL when there is no address, DOCUMENT_NO_EMAIL
+        409 INVOICE_EXTERNAL_NOT_HERE for an external invoice, 409
+        INVOICE_PAID_AT_CHECKOUT when the customer paid its order at
+        checkout and only its payment is not in the books (no reminder,
+        by hand or by the workflow); 422 INVOICE_NO_REMINDER_EMAIL when there is no address, DOCUMENT_NO_EMAIL
         without an email connection; 502 when the mail server refuses it.
       responses:
         '201':

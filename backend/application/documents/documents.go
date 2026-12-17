@@ -96,6 +96,11 @@ type (
 	senderReader interface {
 		Get(ctx context.Context, id string) (*senders.Identity, error)
 	}
+	// checkoutPayments says whether an invoice's order was paid at
+	// checkout with its payment not recorded (application/invoices).
+	checkoutPayments interface {
+		PaidAtCheckout(ctx context.Context, invoiceID string) (bool, error)
+	}
 	// reminderBook keeps the payment reminders sent (application/invoices).
 	reminderBook interface {
 		Reminders(ctx context.Context, invoiceID string) ([]invoices.Reminder, error)
@@ -128,6 +133,9 @@ type Deps struct {
 	Numbers numberPeeker
 	// Reminders keeps the payment reminders sent.
 	Reminders reminderBook
+	// PaidAtCheckout keeps reminders from invoices whose order the
+	// customer paid at checkout; nil reminds every overdue invoice.
+	PaidAtCheckout checkoutPayments
 	// Sends keeps how invoices were sent.
 	Sends sendBook
 	// QuoteSends keeps how quotes were sent; nil sends none.

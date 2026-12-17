@@ -15,12 +15,12 @@ const changeDateLayout = "2006-01-02"
 
 // salesOrderHeaderChanges is what UpdateSalesOrderUseCase changed on the
 // order's header, before and after; the booked delivery has its own event
-// (localDeliveryChanges). Addresses are compared column by column, so only
+// (localDeliveryChanges), and so has the status
+// (oms.sales_order.status_changed), so it is not listed twice. Addresses are compared column by column, so only
 // the parts that changed are listed.
 func salesOrderHeaderChanges(before, after omsDomain.SalesOrder) eventrecord.Changes {
 	c := eventrecord.NewChanges().
 		Set("number", before.Number, after.Number).
-		Set("status", string(before.Status), string(after.Status)).
 		Set("customer_id", before.CustomerID, after.CustomerID).
 		Set("customer_note", before.CustomerNote, after.CustomerNote).
 		Set("payment_method", before.PaymentMethod, after.PaymentMethod).

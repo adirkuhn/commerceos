@@ -388,6 +388,7 @@
   },
   "orderPayment": {
     "title": "Orderbetaling",
+    "noReminders": "De klant heeft bij het afrekenen betaald, dus er gaan geen betalingsherinneringen voor deze factuur uit.",
     "ready": "Order betaald met {{method}} op {{date}}.",
     "record": "Orderbetaling vastleggen",
     "noAccount": "Order betaald met {{method}}. Stel onder Betaalmethoden in waar het geld heen gaat om zulke betalingen vanzelf vast te leggen.",

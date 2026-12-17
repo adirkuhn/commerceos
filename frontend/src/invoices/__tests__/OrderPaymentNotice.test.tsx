@@ -37,6 +37,17 @@ describe('OrderPaymentNotice', () => {
     expect(screen.queryByRole('button', { name: "Record the order's payment" })).not.toBeInTheDocument()
   })
 
+  it('says the customer gets no payment reminders while the payment is not recorded', async () => {
+    for (const state of ['ready', 'no_account', 'not_booked', 'amounts_differ'] as const) {
+      vi.mocked(api.invoiceOrderPayment).mockResolvedValue(payment({ state, paid_on: '2026-11-21' }))
+      const { unmount } = renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')
+
+      expect(await screen.findByRole('region', { name: 'Order payment' }))
+        .toHaveTextContent('The customer paid at checkout, so no payment reminders go out for this invoice.')
+      unmount()
+    }
+  })
+
   it('names the method as the shop does', async () => {
     vi.mocked(api.invoiceOrderPayment).mockResolvedValue(payment({ state: 'no_account', method_name: 'Revolut card' }))
     renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')

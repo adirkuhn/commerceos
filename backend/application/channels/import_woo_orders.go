@@ -379,6 +379,23 @@ func (uc *ImportWooOrdersUseCase) routeToExisting(ctx context.Context, existing 
 		return
 	}
 	result.Updated++
+	// The order's billing details (its VAT number among them) or its
+	// customer arrived just now: the customer may take the VAT number.
+	if in.Billing != nil || in.CustomerID != nil {
+		owner := existing.CustomerID
+		if owner == nil {
+			owner = in.CustomerID
+		}
+		billing := wooBillingToOMS(wo, vatNumberMetaKeys)
+		if owner == nil || billing.VATNumber == "" {
+			return
+		}
+		if err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+			return uc.copyVATNumberToCustomer(ctx, existing.ID, owner, billing)
+		}); err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("woo order %s: customer VAT number: %v", externalOrderID, err))
+		}
+	}
 }
 
 // findExisting is findImportedOrder wrapped in its own tenant.WithTenant

@@ -11,7 +11,8 @@ import type { Invoice, OrderPayment } from './types'
 // The payment of the order an issued invoice was made from: recorded by
 // itself when the invoice is issued. When it was not, this says why --
 // no account for the payment method, the account not in the books yet,
-// amounts that differ -- and records it once it can be.
+// amounts that differ -- and records it once it can be. Meanwhile the
+// invoice gets no payment reminders: the customer paid at checkout.
 export function OrderPaymentNotice({ token, invoice, onChange }: {
   token: string
   invoice: Invoice
@@ -64,6 +65,7 @@ export function OrderPaymentNotice({ token, invoice, onChange }: {
               <Money key="amount" minor={payment.amount_minor} currency={invoice.currency} />]} />
         </p>
       )}
+      <p className="text-ink-3">{t('orderPayment.noReminders')}</p>
       {error && <p role="alert" className="text-danger">{error}</p>}
     </section>
   )

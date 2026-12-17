@@ -48,11 +48,31 @@ func applyWooShippingChanges(existing omsDomain.SalesOrder, wo integrationsDomai
 		log.Printf("woo order %s: invalid booked delivery date %q, keeping the known booking", externalOrderID, wo.LocalDelivery.Date)
 		return changed
 	}
+	keepKnownDeliveryParts(existing.LocalDelivery, incoming, err, externalOrderID)
 	if !sameLocalDelivery(existing.LocalDelivery, incoming) {
 		in.LocalDelivery = &appoms.LocalDeliveryUpdate{Delivery: incoming}
 		changed = true
 	}
 	return changed
+}
+
+// keepKnownDeliveryParts puts the known slot and presence back on incoming
+// where Woo's value was invalid (err from wooLocalDelivery): like an
+// invalid date, a bad value never wipes a known one. A value that is gone
+// from Woo is not an error, so it still clears.
+func keepKnownDeliveryParts(known, incoming *omsDomain.LocalDelivery, err error, externalOrderID string) {
+	if known == nil || incoming == nil || err == nil {
+		return
+	}
+	if errors.Is(err, omsDomain.ErrInvalidDeliverySlot) && !known.Slot.IsZero() {
+		log.Printf("woo order %s: invalid booked delivery slot, keeping the known slot %s", externalOrderID, known.Slot.String())
+		incoming.Slot = known.Slot
+	}
+	if errors.Is(err, omsDomain.ErrInvalidDeliveryPresence) && known.PresenceConfirmedAt != nil {
+		log.Printf("woo order %s: invalid booked delivery presence, keeping the known presence", externalOrderID)
+		at := *known.PresenceConfirmedAt
+		incoming.PresenceConfirmedAt = &at
+	}
 }
 
 func sameLocalDelivery(a, b *omsDomain.LocalDelivery) bool {

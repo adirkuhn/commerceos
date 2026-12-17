@@ -40,12 +40,13 @@ func TestSendInvoiceReminder_refused(t *testing.T) {
 		err  error
 		want int
 	}{
-		"not overdue":  {invoices.ErrNotOverdue, http.StatusConflict},
-		"external":     {invoices.ErrExternalNotHere, http.StatusConflict},
-		"no address":   {invoices.ErrNoReminderEmail, http.StatusUnprocessableEntity},
-		"no email":     {appdocuments.ErrNoEmail, http.StatusUnprocessableEntity},
-		"mail refused": {fmt.Errorf("%w: 550", dochttp.ErrMailFailed), http.StatusBadGateway},
-		"gone":         {invoices.ErrNotFound, http.StatusNotFound},
+		"not overdue":      {invoices.ErrNotOverdue, http.StatusConflict},
+		"external":         {invoices.ErrExternalNotHere, http.StatusConflict},
+		"paid at checkout": {invoices.ErrPaidAtCheckout, http.StatusConflict},
+		"no address":       {invoices.ErrNoReminderEmail, http.StatusUnprocessableEntity},
+		"no email":         {appdocuments.ErrNoEmail, http.StatusUnprocessableEntity},
+		"mail refused":     {fmt.Errorf("%w: 550", dochttp.ErrMailFailed), http.StatusBadGateway},
+		"gone":             {invoices.ErrNotFound, http.StatusNotFound},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

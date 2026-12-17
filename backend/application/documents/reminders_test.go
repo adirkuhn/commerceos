@@ -214,3 +214,52 @@ func TestSendDueReminder_notTwiceOnTheShopsDay(t *testing.T) {
 	assert.Nil(t, r)
 	assert.Empty(t, f.mail.sent)
 }
+
+// checkoutPayments says which invoices' orders were paid at checkout
+// with their payment not recorded.
+type checkoutPayments map[string]bool
+
+func (c checkoutPayments) PaidAtCheckout(_ context.Context, id string) (bool, error) {
+	return c[id], nil
+}
+
+// An invoice whose order the customer paid at checkout gets no reminder,
+// though its payment is not in the books (an unmapped method): the
+// customer paid, only the books miss it.
+func TestSendDueReminder_notForAnOrderPaidAtCheckout(t *testing.T) {
+	book := &reminderBook{sent: map[string][]invoices.Reminder{}}
+	f := reminding(t, late(nil), weekly, book, tenDays, func(d *appdocuments.Deps) {
+		d.PaidAtCheckout = checkoutPayments{"inv-late": true}
+	})
+
+	r, err := f.svc.SendDueReminder(context.Background(), "inv-late")
+
+	require.NoError(t, err)
+	assert.Nil(t, r)
+	assert.Empty(t, f.mail.sent)
+	assert.Empty(t, book.recorded)
+}
+
+func TestSendDueReminder_orderNotPaidAtCheckoutIsReminded(t *testing.T) {
+	book := &reminderBook{sent: map[string][]invoices.Reminder{}}
+	f := reminding(t, late(nil), weekly, book, tenDays, func(d *appdocuments.Deps) {
+		d.PaidAtCheckout = checkoutPayments{}
+	})
+
+	r, err := f.svc.SendDueReminder(context.Background(), "inv-late")
+
+	require.NoError(t, err)
+	require.NotNil(t, r)
+	assert.Len(t, f.mail.sent, 1)
+}
+
+func TestSendReminder_byHandRefusedForAnOrderPaidAtCheckout(t *testing.T) {
+	f := reminding(t, late(nil), weekly, &reminderBook{sent: map[string][]invoices.Reminder{}}, tenDays, func(d *appdocuments.Deps) {
+		d.PaidAtCheckout = checkoutPayments{"inv-late": true}
+	})
+
+	_, err := f.svc.SendReminder(context.Background(), "inv-late")
+
+	assert.ErrorIs(t, err, invoices.ErrPaidAtCheckout)
+	assert.Empty(t, f.mail.sent)
+}

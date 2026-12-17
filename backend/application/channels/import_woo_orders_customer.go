@@ -2,14 +2,64 @@ package channels
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
+
+// CustomerVATNumberFromOrder is data.reason of the customers.customer.updated
+// recorded when an order's VAT number is copied onto its customer.
+const CustomerVATNumberFromOrder = "from_order"
+
+// takesOrderVATNumber tells whether a customer takes the VAT number the
+// buyer gave on one of its orders: only a customer without a VAT number
+// of its own (one it has is never replaced), and only when it has no
+// company name or is the order's billing company (parties.SameCompany:
+// case, spaces, punctuation and legal form aside). Another company's
+// number would make the customer's invoices business sales under it.
+func takesOrderVATNumber(c customersDomain.Customer, billing omsDomain.Address) bool {
+	if strings.TrimSpace(billing.VATNumber) == "" || strings.TrimSpace(c.VATNumber) != "" {
+		return false
+	}
+	return strings.TrimSpace(c.CompanyName) == "" || parties.SameCompany(c.CompanyName, billing.Company)
+}
+
+// copyVATNumberToCustomer copies the VAT number of the order (orderID,
+// billing) onto its customer when takesOrderVATNumber says so, and records
+// it as customers.customer.updated (changes: vat_number; data: reason
+// from_order, sales_order_id). Runs in the caller's tenant transaction.
+func (uc *ImportWooOrdersUseCase) copyVATNumberToCustomer(ctx context.Context, orderID string, customerID *string, billing omsDomain.Address) error {
+	if customerID == nil || strings.TrimSpace(billing.VATNumber) == "" {
+		return nil
+	}
+	c, err := uc.customerRepo.FindByID(ctx, *customerID)
+	if errors.Is(err, customersDomain.ErrCustomerNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !takesOrderVATNumber(*c, billing) {
+		return nil
+	}
+	before := c.VATNumber
+	c.VATNumber = strings.TrimSpace(billing.VATNumber)
+	c.DateModified = time.Now()
+	if err := uc.customerRepo.Update(ctx, c); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, uc.outbox, events.CustomerUpdated, c.ID,
+		eventrecord.NewChanges().Set("vat_number", before, c.VATNumber),
+		eventrecord.Data{"reason": CustomerVATNumberFromOrder, "sales_order_id": orderID})
+}
 
 // resolveOrCreateCustomer finds the customer behind a Woo order -- by their
 // linked Woo account when there is one, otherwise by billing email (Woo

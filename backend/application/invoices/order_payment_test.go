@@ -468,3 +468,53 @@ func TestDeletePayment_anInvoiceAskingToBePaidKeepsItsText(t *testing.T) {
 	assert.Equal(t, "Pay "+inv.Number, got.PaymentText)
 	assert.Equal(t, events.InvoicePaymentDeleted.Subject, lastEvent(t, s.d).Subject)
 }
+
+// PaidAtCheckout: the customer paid the order at checkout but its payment
+// is not on the invoice -- no account for the method, the account not in
+// the books, amounts that differ, or simply not recorded yet. Such an
+// invoice gets no payment reminders.
+func TestPaidAtCheckout_anOrderPaidWithoutItsPaymentRecorded(t *testing.T) {
+	cases := map[string]func(*settleSetup){
+		"no account": func(s *settleSetup) { delete(s.bookings, "woocommerce:revolut_cc") },
+		"not booked": func(s *settleSetup) {
+			s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{AccountID: "fa-revolut"}
+		},
+		"amounts differ": func(s *settleSetup) { s.d.orders.order.TotalMinorUnits = orderGross + 4 },
+	}
+	for name, setup := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := paidWebshopOrder()
+			setup(s)
+			svc, inv := s.issuedByHand(t)
+			require.Empty(t, inv.Payments)
+
+			paid, err := svc.PaidAtCheckout(shopCtx(), inv.ID)
+
+			require.NoError(t, err)
+			assert.True(t, paid)
+		})
+	}
+}
+
+func TestPaidAtCheckout_notWhenUnpaidOrRecorded(t *testing.T) {
+	unpaid := paidWebshopOrder()
+	unpaid.d.orders.order.Status, unpaid.d.orders.order.PaymentMethod, unpaid.d.orders.order.DatePaid = oms.SalesOrderStatusOnHold, "bacs", nil
+	notAtCheckout := paidWebshopOrder()
+	notAtCheckout.d.orders.order.PaymentMethod = "invoice_later"
+	notAtCheckout.bookings["woocommerce:invoice_later"] = &paymentmethods.Booking{NotPaidAtCheckout: true}
+	cases := map[string]*settleSetup{
+		"unpaid order":         unpaid,
+		"not paid at checkout": notAtCheckout,
+		"payment recorded":     paidWebshopOrder(),
+	}
+	for name, s := range cases {
+		t.Run(name, func(t *testing.T) {
+			svc, inv := s.issuedByHand(t)
+
+			paid, err := svc.PaidAtCheckout(shopCtx(), inv.ID)
+
+			require.NoError(t, err)
+			assert.False(t, paid)
+		})
+	}
+}
