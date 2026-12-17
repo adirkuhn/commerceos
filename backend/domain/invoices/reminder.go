@@ -11,6 +11,9 @@ import (
 var (
 	ErrNotOverdue      = errs.New("INVOICE_NOT_OVERDUE", "only an invoice past its due date with money still owed gets a reminder")
 	ErrNoReminderEmail = errs.New("INVOICE_NO_REMINDER_EMAIL", "there is no email address to send the reminder to; add one to the customer")
+	// ErrPaidAtCheckout: the customer paid the invoice's order at
+	// checkout; only its payment is missing from the books.
+	ErrPaidAtCheckout = errs.New("INVOICE_PAID_AT_CHECKOUT", "the customer paid this order at checkout; record its payment instead of sending a reminder")
 )
 
 // Reminder is a payment reminder sent for an invoice: the Number-th, by

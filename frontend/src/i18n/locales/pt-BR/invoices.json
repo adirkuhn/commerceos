@@ -387,6 +387,7 @@
   },
   "orderPayment": {
     "title": "Pagamento do pedido",
+    "noReminders": "O cliente pagou no checkout, então nenhum lembrete de pagamento é enviado para esta fatura.",
     "ready": "Pedido pago com {{method}} em {{date}}.",
     "record": "Registrar o pagamento do pedido",
     "noAccount": "Pedido pago com {{method}}. Defina para onde vai o dinheiro em Formas de pagamento para registrar esses pagamentos automaticamente.",

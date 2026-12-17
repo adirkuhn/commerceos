@@ -73,6 +73,16 @@ const (
 	OrderPaymentReady OrderPaymentState = "ready"
 )
 
+// PaidUnrecorded: the order was paid at checkout but its payment is not
+// on the invoice (yet): the customer paid, only the books miss it.
+func (st OrderPaymentState) PaidUnrecorded() bool {
+	switch st {
+	case OrderPaymentReady, OrderPaymentNoAccount, OrderPaymentNotBooked, OrderPaymentDiffers:
+		return true
+	}
+	return false
+}
+
 // OrderPayment is the payment of an invoice's order as it would be
 // recorded, or why it is not.
 type OrderPayment struct {
@@ -116,6 +126,17 @@ func (s *Service) OrderPayment(ctx context.Context, invoiceID string) (*OrderPay
 		return nil, fmt.Errorf("invoiceOrderPayment: %w", err)
 	}
 	return &out, nil
+}
+
+// PaidAtCheckout reports whether an issued invoice's order was paid at
+// checkout while its payment is not recorded on it (PaidUnrecorded): such
+// an invoice gets no payment reminders, the customer paid.
+func (s *Service) PaidAtCheckout(ctx context.Context, invoiceID string) (bool, error) {
+	p, err := s.OrderPayment(ctx, invoiceID)
+	if err != nil {
+		return false, fmt.Errorf("invoicePaidAtCheckout: %w", err)
+	}
+	return p.State.PaidUnrecorded(), nil
 }
 
 // orderPayment works out inv's order payment, issued or about to be.

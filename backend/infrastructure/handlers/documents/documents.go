@@ -19,6 +19,7 @@ import (
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	applayouts "github.com/adirkuhn/commerceos/application/layouts"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
@@ -30,6 +31,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/infrastructure/einvoice/ubl"
@@ -45,19 +47,25 @@ import (
 // shop (infrastructure/messaging/tenantmail); onlineURL is the frontend's
 // address, where customers answer quotes online.
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Client, onlineURL string) *appdocuments.Service {
-	invoices := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db), nil,
+	invoices := appinvoices.NewService(db, repositories.NewInvoiceRepo(db), repositories.NewCustomerRepo(db),
+		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db)).
-		WithOSS(vatreturnhandler.NewService(db, outbox))
+		WithOSS(vatreturnhandler.NewService(db, outbox)).
+		// Whether an invoice's order was paid at checkout, so it gets no
+		// reminders; nothing is recorded from here.
+		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
+			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db))})
 	return appdocuments.NewService(appdocuments.Deps{
-		DB:          db,
-		Invoices:    invoices,
-		Reminders:   invoices,
-		Sends:       invoices,
-		QuoteSends:  repositories.NewQuoteSendRepo(db),
-		OrderSends:  repositories.NewSalesOrderSendRepo(db),
-		QuoteOnline: repositories.NewQuoteOnlineRepo(db),
+		DB:             db,
+		Invoices:       invoices,
+		Reminders:      invoices,
+		PaidAtCheckout: invoices,
+		Sends:          invoices,
+		QuoteSends:     repositories.NewQuoteSendRepo(db),
+		OrderSends:     repositories.NewSalesOrderSendRepo(db),
+		QuoteOnline:    repositories.NewQuoteOnlineRepo(db),
 		Notifier: appnotifications.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
 			repositories.NewNotificationPreferencesRepo(db), repositories.NewOutboxRepository(db)),
 		OnlineURL: onlineURL,
@@ -79,6 +87,16 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Mailer:    mailer,
 		Outbox:    outbox,
 	})
+}
+
+// orderLines reads an order and its lines from their two repositories.
+type orderLines struct {
+	*repositories.SalesOrderRepo
+	lines *repositories.SalesOrderLineItemRepo
+}
+
+func (o orderLines) ListAllBySalesOrder(ctx context.Context, id string) ([]oms.SalesOrderLineItem, error) {
+	return o.lines.ListAllBySalesOrder(ctx, id)
 }
 
 // ublWriter writes an invoice's UBL file (infrastructure/einvoice/ubl).

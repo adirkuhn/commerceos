@@ -75,6 +75,19 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 		}
 		return nil, nil
 	}
+	// The customer paid at checkout; only the books miss its payment
+	// (an unmapped method): nothing to remind them of.
+	if s.d.PaidAtCheckout != nil {
+		paid, err := s.d.PaidAtCheckout.PaidAtCheckout(ctx, id)
+		switch {
+		case err != nil:
+			return nil, err
+		case paid && manual:
+			return nil, invoices.ErrPaidAtCheckout
+		case paid:
+			return nil, nil
+		}
+	}
 	sent, err := s.d.Reminders.Reminders(ctx, id)
 	if err != nil {
 		return nil, err
