@@ -871,6 +871,45 @@
       "exchange_result": "gain or loss when another currency is paid at another rate",
       "payment_fees": "fees a payment provider keeps from its payouts"
     },
-    "rebooks": "Has automatic entries only: moving it books those documents again on the new account."
+    "rebooks": "Has automatic entries only: moving it books those documents again on the new account.",
+    "orderRepair": {
+      "title": "Invoices that differ from their order",
+      "hint": "Older invoices made from an order worked the VAT out again and can differ from the order by a cent or two. Check lists them and what the repair would do; nothing changes until you repair. Never sent and in an open period: corrected in place. Sent or in a filed VAT period: credited in full and issued again from the order, with its payments moved. Invoices you changed by hand, credited, or imported are left alone.",
+      "check": "Check invoices",
+      "repair_one": "Repair {{count}} invoice",
+      "repair_other": "Repair {{count}} invoices",
+      "failed": "The check could not run.",
+      "found_one": "{{count}} of {{checked}} invoices made from an order differs from its order.",
+      "found_other": "{{count}} of {{checked}} invoices made from an order differ from their order.",
+      "applied_one": "{{count}} invoice repaired.",
+      "applied_other": "{{count}} invoices repaired.",
+      "confirmTitle_one": "Repair {{count}} invoice?",
+      "confirmTitle_other": "Repair {{count}} invoices?",
+      "confirmCorrect_one": "{{count}} will be corrected in place.",
+      "confirmCorrect_other": "{{count}} will be corrected in place.",
+      "confirmReissue_one": "{{count}} was sent or is in a filed period: it gets a credit note and a new invoice, issued today.",
+      "confirmReissue_other": "{{count}} were sent or are in a filed period: each gets a credit note and a new invoice, issued today.",
+      "invoice": "Invoice",
+      "order": "Order",
+      "orderTotal": "Order total",
+      "invoiceTotal": "Invoice total",
+      "paid": "Paid",
+      "state": "State",
+      "what": "Repair",
+      "sent": "Sent",
+      "filed": "Filed period",
+      "action": {
+        "correct_in_place": "Correct in place",
+        "credit_and_reissue": "Credit and issue again"
+      },
+      "skip": {
+        "edited_by_hand": "Left alone: changed by hand",
+        "credited": "Left alone: already credited",
+        "currency": "Left alone: another currency than the order",
+        "payment_locked": "Left alone: a payment is in a filed period"
+      },
+      "corrected": "Corrected to {{amount}}",
+      "reissued": "Credited by {{credit}}, issued again as {{invoice}}"
+    }
   }
 }

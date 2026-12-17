@@ -876,6 +876,45 @@
       "exchange_result": "ganho ou perda quando outra moeda é paga a outra taxa",
       "payment_fees": "tarifas que um provedor de pagamento retém dos repasses"
     },
-    "rebooks": "Só tem lançamentos automáticos: mover lança esses documentos de novo na nova conta."
+    "rebooks": "Só tem lançamentos automáticos: mover lança esses documentos de novo na nova conta.",
+    "orderRepair": {
+      "title": "Faturas que diferem do pedido",
+      "hint": "Faturas mais antigas feitas a partir de um pedido recalculavam o IVA e podem diferir do pedido em um ou dois centavos. Verificar lista essas faturas e o que a correção faria; nada muda até você corrigir. Nunca enviada e em período aberto: corrigida no lugar. Enviada ou em período de IVA declarado: creditada por inteiro e emitida de novo a partir do pedido, com os pagamentos transferidos. Faturas alteradas à mão, já creditadas ou importadas ficam como estão.",
+      "check": "Verificar faturas",
+      "repair_one": "Corrigir {{count}} fatura",
+      "repair_other": "Corrigir {{count}} faturas",
+      "failed": "Não foi possível fazer a verificação.",
+      "found_one": "{{count}} de {{checked}} faturas feitas a partir de um pedido difere do pedido.",
+      "found_other": "{{count}} de {{checked}} faturas feitas a partir de um pedido diferem do pedido.",
+      "applied_one": "{{count}} fatura corrigida.",
+      "applied_other": "{{count}} faturas corrigidas.",
+      "confirmTitle_one": "Corrigir {{count}} fatura?",
+      "confirmTitle_other": "Corrigir {{count}} faturas?",
+      "confirmCorrect_one": "{{count}} será corrigida no lugar.",
+      "confirmCorrect_other": "{{count}} serão corrigidas no lugar.",
+      "confirmReissue_one": "{{count}} foi enviada ou está em período declarado: recebe uma nota de crédito e uma nova fatura, emitidas hoje.",
+      "confirmReissue_other": "{{count}} foram enviadas ou estão em período declarado: cada uma recebe uma nota de crédito e uma nova fatura, emitidas hoje.",
+      "invoice": "Fatura",
+      "order": "Pedido",
+      "orderTotal": "Total do pedido",
+      "invoiceTotal": "Total da fatura",
+      "paid": "Pago",
+      "state": "Situação",
+      "what": "Correção",
+      "sent": "Enviada",
+      "filed": "Período declarado",
+      "action": {
+        "correct_in_place": "Corrigir no lugar",
+        "credit_and_reissue": "Creditar e emitir de novo"
+      },
+      "skip": {
+        "edited_by_hand": "Sem mudança: alterada à mão",
+        "credited": "Sem mudança: já creditada",
+        "currency": "Sem mudança: moeda diferente do pedido",
+        "payment_locked": "Sem mudança: um pagamento está em período declarado"
+      },
+      "corrected": "Corrigida para {{amount}}",
+      "reissued": "Creditada por {{credit}}, emitida de novo como {{invoice}}"
+    }
   }
 }

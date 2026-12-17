@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, PaymentInput, Reminder, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, OrderTotalRepair, PaymentInput, Reminder, SendRequest } from './types'
 import type { DuplicatePair } from '../dedupe/types'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
@@ -214,4 +214,14 @@ export function listInvoiceDuplicates(token: string): Promise<DuplicatePair<Invo
 /** Folds the duplicate into the invoice kept (keepId), then deletes it; both invoices' cards load afresh. */
 export function mergeInvoices(token: string, keepId: string, duplicateId: string): Promise<Invoice> {
   return saved('invoice')(codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(keepId)}/merge`, token, { duplicate_id: duplicateId }))
+}
+
+/** The dry run: invoices made from an order that do not come to its total, and what the repair would do. Changes nothing. */
+export function getOrderTotalRepair(token: string): Promise<OrderTotalRepair> {
+  return codedRequest<OrderTotalRepair>('GET', `${base()}/order-total-repair`, token)
+}
+
+/** Repairs the invoices named (all the dry run would repair when none); each case says what was done. */
+export function applyOrderTotalRepair(token: string, invoiceIds: string[]): Promise<OrderTotalRepair> {
+  return codedRequest<OrderTotalRepair>('POST', `${base()}/order-total-repair`, token, { invoice_ids: invoiceIds })
 }

@@ -166,6 +166,10 @@ var JournalPostingRoutes = map[string]postingRoute{
 	events.IncomingDocumentMerged.Subject: syncMergedParty,
 	// So is a merged sales invoice's: its payments moved onto the kept one.
 	events.InvoiceMerged.Subject: syncMergedParty,
+	// A corrected invoice posts again; a reissued one's payments moved
+	// onto the new invoice (and their bank transactions) post again.
+	events.InvoiceCorrected.Subject: syncEntity(posting.SalesInvoice),
+	events.InvoiceReissued.Subject:  syncMergedParty,
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,
