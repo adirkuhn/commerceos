@@ -99,15 +99,18 @@ func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, feed bank
 	if err != nil {
 		return nil, err
 	}
-	// A statement file's feed is its format: another format's rows are
-	// another feed's, and so are the keys another format left.
-	q := tx.Table("bank_transactions t").Select("t.*, COALESCE(i.format, '') AS import_format").
+	// A statement file's feed is its format, a live connection's its
+	// provider: another format's or provider's rows are another feed's,
+	// and so are the keys it left (see banking.SameFeed).
+	q := tx.Table("bank_transactions t").Select("t.*, COALESCE(i.format, '') AS import_format, COALESCE(i.provider, '') AS import_provider").
 		Joins("LEFT JOIN bank_imports i ON i.id = t.import_id").
 		Where(`t.account_id = ? AND t.booking_date BETWEEN ? AND ? AND t.payout_of IS NULL
-			AND NOT (t.source = ? AND (t.source <> 'file' OR i.format IS NOT DISTINCT FROM ?))
+			AND NOT (t.source = ? AND `+sameFeedSQL("t", "i")+`)
 			AND NOT EXISTS (SELECT 1 FROM bank_transaction_sources s LEFT JOIN bank_imports si ON si.id = s.import_id
-				WHERE s.transaction_id = t.id AND s.source = ? AND (s.source <> 'file' OR si.format IS NOT DISTINCT FROM ?))`,
-			accountID, from.Format(time.DateOnly), to.Format(time.DateOnly), string(feed.Source), feed.Format, string(feed.Source), feed.Format)
+				WHERE s.transaction_id = t.id AND s.source = ? AND `+sameFeedSQL("s", "si")+`)`,
+			accountID, from.Format(time.DateOnly), to.Format(time.DateOnly),
+			string(feed.Source), feed.Format, providerOrNil(feed.Provider),
+			string(feed.Source), feed.Format, providerOrNil(feed.Provider))
 	if feed.Source == banking.SourceManual {
 		// A bookkeeping import's rows are typed in; the key it gives a row
 		// it adopts is its own link to it.
@@ -122,19 +125,36 @@ func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, feed bank
 	return out, nil
 }
 
+// sameFeedSQL is banking.SameFeed for a row (or source key) of the
+// incoming feed's source, row being its source column and imp its import:
+// a file's of the same format, a live connection's of the same provider
+// (one read before providers were recorded is another feed). It takes the
+// feed's format and provider (NULL for none) as arguments.
+func sameFeedSQL(row, imp string) string {
+	return `(` + row + `.source <> 'file' OR ` + imp + `.format IS NOT DISTINCT FROM ?::text)
+		AND (` + row + `.source <> 'api' OR ` + imp + `.provider IS NOT DISTINCT FROM ?::text)`
+}
+
 func (r *BankingRepo) SuspectRows(ctx context.Context, accountID string) ([]banking.Transaction, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
+	// Another feed's row (see banking.SameFeed): another source, another
+	// file format, another connection provider.
 	var rows []bankTransactionModel
-	if err := tx.Select(transactionColumns).Where(`account_id = ? AND payout_of IS NULL AND EXISTS (
-			SELECT 1 FROM bank_transactions o
+	if err := tx.Select(transactionColumns+", COALESCE(i.format, '') AS import_format, COALESCE(i.provider, '') AS import_provider").
+		Joins("LEFT JOIN bank_imports i ON i.id = bank_transactions.import_id").
+		Where(`bank_transactions.account_id = ? AND bank_transactions.payout_of IS NULL AND EXISTS (
+			SELECT 1 FROM bank_transactions o LEFT JOIN bank_imports oi ON oi.id = o.import_id
 			WHERE o.tenant_id = bank_transactions.tenant_id AND o.account_id = bank_transactions.account_id
 			  AND o.booking_date BETWEEN bank_transactions.booking_date - ?::int AND bank_transactions.booking_date + ?::int
-			  AND o.amount_minor = bank_transactions.amount_minor AND o.source <> bank_transactions.source AND o.payout_of IS NULL)`,
-		accountID, banking.MatchDays, banking.MatchDays).
-		Order("booking_date, created_at, id").Find(&rows).Error; err != nil {
+			  AND o.amount_minor = bank_transactions.amount_minor AND o.payout_of IS NULL
+			  AND (o.source <> bank_transactions.source
+			    OR (o.source = 'file' AND oi.format IS DISTINCT FROM i.format)
+			    OR (o.source = 'api' AND oi.provider IS DISTINCT FROM i.provider)))`,
+			accountID, banking.MatchDays, banking.MatchDays).
+		Order("bank_transactions.booking_date, bank_transactions.created_at, bank_transactions.id").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.SuspectRows: %w", err)
 	}
 	return transactionsFromModels(rows), nil

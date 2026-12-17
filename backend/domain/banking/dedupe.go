@@ -84,12 +84,24 @@ type pairing struct {
 }
 
 // SameFeed says two rows came the same way: from the same source and, for
-// statement files, in the same format. Rows of one feed are never one
-// transaction (that feed's keys tell its own repeats apart), while a
-// CSV export and a CAMT or MT940 statement of the same days are two
-// feeds telling the same transactions.
+// statement files, in the same format, for live connections, through the
+// same provider. Rows of one feed are never one transaction (that feed's
+// keys tell its own repeats apart), while a CSV export and a CAMT or MT940
+// statement of the same days, or Revolut's API and Enable Banking reading
+// the same account, are two feeds telling the same transactions. A
+// connection's row read before providers were recorded ("") is another
+// feed than any provider's.
 func SameFeed(a, b Transaction) bool {
-	return a.Source == b.Source && (a.Source != SourceFile || a.Format == b.Format)
+	if a.Source != b.Source {
+		return false
+	}
+	switch a.Source {
+	case SourceFile:
+		return a.Format == b.Format
+	case SourceAPI:
+		return a.Provider == b.Provider
+	}
+	return true
 }
 
 // fits reports whether a and b can be one transaction, and how well:
@@ -276,10 +288,11 @@ type SourceRepository interface {
 	// its own, or one a source gave it on adopting it.
 	KnownKeys(ctx context.Context, accountID string, keys []string) (map[string]bool, error)
 	// Unclaimed are the account's rows booked from..to that a row of
-	// feed (its Source and Format) could adopt: from another feed (see
-	// SameFeed), not a provider's fee, and not given a key by that feed
-	// yet (for a bookkeeping import: not linked by one). Rows from a
-	// statement file carry their Format.
+	// feed (its Source, Format and Provider) could adopt: from another
+	// feed (see SameFeed), not a provider's fee, and not given a key by
+	// that feed yet (for a bookkeeping import: not linked by one). Rows
+	// from a statement file carry their Format, rows from a live
+	// connection their Provider.
 	Unclaimed(ctx context.Context, accountID string, feed Transaction, from, to time.Time) ([]Transaction, error)
 	// SuspectRows are the account's rows with a row of another source of
 	// the same amount at most MatchDays away.

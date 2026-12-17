@@ -233,6 +233,10 @@ type Transaction struct {
 	// Format is, on a row a statement file brought, the file's format
 	// (its import's): read with the row where a match needs it, else "".
 	Format string
+	// Provider is, on a row a live connection brought, the connection's
+	// provider (its import's): read with the row where a match needs it,
+	// else "". "" too on a row read before providers were recorded.
+	Provider FeedProvider
 	// PayoutOf is, on a fee a payment provider kept, the payout (a bank
 	// transaction) it was booked with; nil on any other transaction.
 	PayoutOf *string
@@ -343,9 +347,12 @@ type Import struct {
 	TenantID  string
 	AccountID string
 	Format    string
-	FileName  string
-	Added     int
-	Skipped   int
+	// Provider is, on what a live connection read, the connection's
+	// provider; "" on a file.
+	Provider FeedProvider
+	FileName string
+	Added    int
+	Skipped  int
 	// Adopted counts rows that were already on the account from another
 	// source: the stored row took this source's key instead.
 	Adopted   int

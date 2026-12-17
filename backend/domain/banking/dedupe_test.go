@@ -152,3 +152,33 @@ func TestMatchExisting_fileFormatsAreFeeds(t *testing.T) {
 	assert.True(t, banking.SameFeed(drow("", banking.SourceAPI, 1, 1, "", ""), drow("", banking.SourceAPI, 2, 1, "", "")))
 	assert.False(t, banking.SameFeed(csv, camt))
 }
+
+// Two live connections of different providers on one account are two
+// feeds (#119): after a switch from one API provider to another, the new
+// provider's rows adopt the old one's. Rows of one provider stay one feed,
+// whichever connection of it brought them.
+func TestMatchExisting_apiProvidersAreFeeds(t *testing.T) {
+	revolut := drow("rev-1", banking.SourceAPI, 10, -450, "Bakery", "card payment")
+	revolut.Provider = banking.FeedRevolut
+	eb := drow("", banking.SourceAPI, 10, -450, "BAKERY", "")
+	eb.Provider = banking.FeedEnableBanking
+	assert.False(t, banking.SameFeed(revolut, eb))
+	assert.Equal(t, []dedupe.Match{{Index: 0, ID: "rev-1"}}, banking.MatchExisting([]banking.Transaction{eb}, []banking.Transaction{revolut}))
+
+	again := eb
+	again.Provider = banking.FeedRevolut
+	assert.True(t, banking.SameFeed(revolut, again))
+	assert.Empty(t, banking.MatchExisting([]banking.Transaction{again}, []banking.Transaction{revolut}))
+
+	// A row read before providers were recorded is from an unknown
+	// connection: another feed than any provider's.
+	legacy := revolut
+	legacy.Provider = ""
+	assert.False(t, banking.SameFeed(legacy, eb))
+
+	// The provider says nothing about a file's or a typed row's feed.
+	csv := drow("", banking.SourceFile, 10, -450, "Bakery", "")
+	csv.Format = "csv"
+	assert.False(t, banking.SameFeed(csv, eb))
+	assert.True(t, banking.SameFeed(drow("", banking.SourceManual, 1, 1, "", ""), drow("", banking.SourceManual, 2, 1, "", "")))
+}

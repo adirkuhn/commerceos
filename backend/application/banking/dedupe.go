@@ -98,8 +98,11 @@ func (s *Service) store(ctx context.Context, imp *banking.Import, ts []banking.T
 	keys := make([]string, len(ts))
 	for i := range ts {
 		keys[i] = ts[i].DedupeKey
-		if ts[i].Source == banking.SourceFile {
+		switch ts[i].Source {
+		case banking.SourceFile:
 			ts[i].Format = imp.Format
+		case banking.SourceAPI:
+			ts[i].Provider = imp.Provider
 		}
 	}
 	known, err := s.sources.KnownKeys(ctx, imp.AccountID, keys)
