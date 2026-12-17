@@ -50,7 +50,7 @@ func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
 	assert.Equal(t, int64(798), totals.Gross, "the till's total, not a cent off")
 	require.Len(t, totals.ByRate, 1)
 	assert.Equal(t, 900, totals.ByRate[0].RateBasisPoints)
-	assert.Equal(t, int64(66), totals.ByRate[0].VAT, "9% of 7.98 including VAT")
+	assert.Equal(t, int64(38+21+8), totals.ByRate[0].VAT, "the VAT the till charged on its lines, copied (9% of 7.98 worked out again would be 0.66)")
 
 	require.Len(t, inv.Payments, 1)
 	p := inv.Payments[0]
