@@ -35,6 +35,7 @@ type ordersHarness struct {
 	vatCodes       *stubChannelsVATCodes
 	taxLinks       *stubChannelsExternalTaxClassLinkRepo
 	vatProblems    *stubVATProblems
+	outbox         *eventrecordtest.Outbox
 }
 
 func newOrdersHarness(orders map[int][]integrationsDomain.WooOrder) *ordersHarness {
@@ -60,6 +61,7 @@ func newOrdersHarness(orders map[int][]integrationsDomain.WooOrder) *ordersHarne
 		vatCodes:       &stubChannelsVATCodes{},
 		taxLinks:       &stubChannelsExternalTaxClassLinkRepo{},
 		vatProblems:    &stubVATProblems{},
+		outbox:         &eventrecordtest.Outbox{},
 	}
 }
 
@@ -68,7 +70,7 @@ func (h *ordersHarness) newImportUseCase(t *testing.T, n int) *appchannels.Impor
 	h.origins = &stubImportedOrigins{orders: h.salesOrderRepo}
 	return appchannels.NewImportWooOrdersUseCase(
 		newMockGormDB(t, n), h.connRepo, h.wooFactory, testEncryptionSecret,
-		h.salesOrderRepo, h.origins, h.lineItemRepo, h.linkRepo, h.skuRepo, h.customerRepo, h.stock, h.updateOrder, &eventrecordtest.Outbox{},
+		h.salesOrderRepo, h.origins, h.lineItemRepo, h.linkRepo, h.skuRepo, h.customerRepo, h.stock, h.updateOrder, h.outbox,
 		apptax.NewSalesLineCodes(h.vatCodes, h.taxLinks, h.vatProblems),
 	)
 }

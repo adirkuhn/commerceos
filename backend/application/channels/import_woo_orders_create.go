@@ -136,7 +136,10 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			}
 			order.NeedsSKUReview = true
 		}
-		return recordOrderImported(ctx, uc.outbox, order, origin, len(createdLineItems), unlinkedLines)
+		if err := recordOrderImported(ctx, uc.outbox, order, origin, len(createdLineItems), unlinkedLines); err != nil {
+			return err
+		}
+		return uc.copyVATNumberToCustomer(ctx, order.ID, order.CustomerID, order.Billing)
 	})
 	if err != nil {
 		if isDuplicateImport(err) {
