@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { GripVertical } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { useDateFormat } from '../format/DateFormatProvider'
@@ -21,6 +22,17 @@ const field = 'px-2 py-1 text-xs rounded-lg bg-raised border border-line text-in
 
 interface Undo { previous: PaymentMethodInput[]; count: number }
 
+// Drag: rows are dragged onto a group to send their money there; a
+// selected row takes the other selected rows along. The destination
+// dropdown and the bulk bar do the same without a mouse.
+interface Drag {
+  // The keys of the rows being dragged; null while none is.
+  dragging: string[] | null
+  start: (m: PaymentMethod) => void
+  end: () => void
+  drop: (destination: string) => void
+}
+
 // Settings > Payment methods: each code the shop's orders carry, per
 // channel, with the shop's name for it, its kind and where its money goes.
 // Recording an order's payment books it on that account. Every change
@@ -34,6 +46,7 @@ export function PaymentMethodsSection() {
   const [busy, setBusy] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [undo, setUndo] = useState<Undo | null>(null)
+  const [dragging, setDragging] = useState<string[] | null>(null)
   const undoTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
   useEffect(() => {
@@ -86,7 +99,21 @@ export function PaymentMethodsSection() {
     if (!next.delete(keyOf(m))) next.add(keyOf(m))
     return next
   })
-  const rowProps = { accounts: data.accounts, canEdit, busy, selected, onToggle: toggle, onSave: (m: PaymentMethodInput) => save([m]) }
+  const drag: Drag = {
+    dragging,
+    start: m => setDragging(selected.has(keyOf(m)) ? [...selected] : [keyOf(m)]),
+    end: () => setDragging(null),
+    drop: destination => {
+      const moved = data.methods.filter(m => dragging?.includes(keyOf(m)) && destinationOf(m) !== destination)
+      setDragging(null)
+      if (moved.length === 0) return
+      setSelected(new Set())
+      save(moved.map(m => withDestination(m, destination)))
+    },
+  }
+  const rowProps = { accounts: data.accounts, canEdit, busy, selected, onToggle: toggle, onSave: (m: PaymentMethodInput) => save([m]), drag }
+  // While dragging, every place a row can go shows, even an empty one.
+  const emptyAccounts = dragging ? data.accounts.filter(a => a.active && !groups.byAccount.some(g => g.account.id === a.id)) : []
 
   return (
     <div className="max-w-4xl space-y-5 pb-20">
@@ -97,8 +124,8 @@ export function PaymentMethodsSection() {
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-ink-4">{t('empty')}</p>
       )}
 
-      {groups.needsMapping.length > 0 && (
-        <Group id="needs-mapping" title={t('needsMapping.title')} note={t('needsMapping.help')} tone="warn"
+      {(groups.needsMapping.length > 0 || dragging) && (
+        <Group id="needs-mapping" title={t('needsMapping.title')} note={t('needsMapping.help')} tone="warn" drag={drag} destination=""
           action={canEdit && suggested.length > 0 && (
             <button type="button" disabled={busy} onClick={() => { save(suggested.map(m => withSuggestion(m, m.suggestion!))) }}
               className="px-3 py-1.5 rounded-lg bg-accent-solid text-on-accent text-2xs font-semibold hover:opacity-90 disabled:opacity-50">
@@ -113,14 +140,20 @@ export function PaymentMethodsSection() {
       )}
 
       {groups.byAccount.map(g => (
-        <Group key={g.account.id} id={`account-${g.account.id}`} title={g.account.name}
+        <Group key={g.account.id} id={`account-${g.account.id}`} title={g.account.name} drag={drag} destination={g.account.id}
           note={g.account.ledger_code ? t('ledgerCode', { code: g.account.ledger_code }) : t('notBooked')}>
           {g.methods.map(m => <MethodRow key={keyOf(m)} method={m} {...rowProps} />)}
         </Group>
       ))}
+      {emptyAccounts.map(a => (
+        <Group key={a.id} id={`account-${a.id}`} title={a.name} drag={drag} destination={a.id}
+          note={a.ledger_code ? t('ledgerCode', { code: a.ledger_code }) : t('notBooked')}>
+          <li className="px-4 py-3 text-2xs text-ink-4">{t('drag.dropHere')}</li>
+        </Group>
+      ))}
 
-      {groups.notPaid.length > 0 && (
-        <Group id="not-paid" title={t('notPaid.title')} note={t('notPaid.help')}>
+      {(groups.notPaid.length > 0 || dragging) && (
+        <Group id="not-paid" title={t('notPaid.title')} note={t('notPaid.help')} drag={drag} destination={NOT_PAID}>
           {groups.notPaid.map(m => <MethodRow key={keyOf(m)} method={m} {...rowProps} />)}
         </Group>
       )}
@@ -156,11 +189,21 @@ function Header({ canEdit }: { canEdit: boolean }) {
   )
 }
 
-function Group({ id, title, note, tone, action, children }: {
+function Group({ id, title, note, tone, action, drag, destination, children }: {
   id: string; title: string; note: string; tone?: 'warn'; action?: React.ReactNode; children: React.ReactNode
+  // drag and destination make the group a place rows are dropped on.
+  drag?: Drag; destination?: string
 }) {
+  const [over, setOver] = useState(false)
+  const target = drag?.dragging && destination !== undefined
+  const dropProps = target ? {
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOver(true) },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); drag.drop(destination) },
+  } : {}
   return (
-    <section aria-labelledby={`${id}-title`} className={`rounded-xl border bg-surface ${tone === 'warn' ? 'border-warning' : 'border-line'}`}>
+    <section aria-labelledby={`${id}-title`} data-drop={target ? destination : undefined} {...dropProps}
+      className={`rounded-xl border bg-surface ${tone === 'warn' ? 'border-warning' : 'border-line'} ${target ? 'border-dashed' : ''} ${over ? 'ring-2 ring-accent' : ''}`}>
       <details open className="group">
         <summary className="cursor-pointer px-4 py-3 marker:text-ink-4">
           <span id={`${id}-title`} className="text-sm font-semibold text-ink">{title}</span>
@@ -183,8 +226,9 @@ function DestinationOptions({ accounts }: { accounts: PaymentAccount[] }) {
   )
 }
 
-function MethodRow({ method: m, accounts, canEdit, busy, selected, onToggle, onSave }: {
+function MethodRow({ method: m, accounts, canEdit, busy, selected, onToggle, onSave, drag }: {
   method: PaymentMethod
+  drag: Drag
   accounts: PaymentAccount[]
   canEdit: boolean
   busy: boolean
@@ -205,8 +249,24 @@ function MethodRow({ method: m, accounts, canEdit, busy, selected, onToggle, onS
   const suggestion = m.suggestion && (m.suggestion.not_paid_at_checkout ? t('notPaid.title') : accounts.find(a => a.id === m.suggestion?.account_id)?.name)
   const saveName = () => { if (name.trim() !== m.name) onSave({ ...inputOf(m), name: name.trim() }) }
 
+  const row = useRef<HTMLLIElement>(null)
+  const draggable = canEdit && !busy
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5">
+    <li ref={row} className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 ${drag.dragging?.includes(key) ? 'opacity-50' : ''}`}>
+      {draggable && (
+        // The handle alone drags, so the name field still selects text;
+        // the row is what moves under the pointer.
+        <span draggable title={t('drag.handle')} data-testid={`drag-${key}`} className="-ml-2 shrink-0 cursor-grab text-ink-4 hover:text-ink-2"
+          onDragStart={e => {
+            e.dataTransfer.effectAllowed = 'move'
+            e.dataTransfer.setData('text/plain', key)
+            if (row.current) e.dataTransfer.setDragImage?.(row.current, 12, 12)
+            drag.start(m)
+          }}
+          onDragEnd={drag.end}>
+          <GripVertical size={14} aria-hidden />
+        </span>
+      )}
       {canEdit && (
         <input type="checkbox" checked={selected.has(key)} onChange={() => onToggle(m)} aria-label={t('select', { name: label })}
           className="h-3.5 w-3.5 accent-accent-solid" />

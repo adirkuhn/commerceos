@@ -68,4 +68,29 @@ test.describe('payment methods', () => {
     await card.getByRole('link').first().click()
     await expect(page).toHaveURL(new RegExp(`/sales-orders/${one.recent_orders[0].id}$`))
   })
+
+  test('drags a method onto another group, then undoes it', async ({ page, request, token }) => {
+    const before = await api<Methods>(request, token, '/payment-methods', { method: 'GET' })
+    const m = before.methods.find(x => !x.not_paid_at_checkout)
+    test.skip(!m, 'the local shop has no method to move')
+    try {
+      await page.goto('/settings/payment-methods')
+      const handle = page.getByTestId(`drag-${m!.channel}:${m!.code.toLowerCase()}`)
+      await handle.hover()
+      await page.mouse.down()
+      await page.mouse.move(10, 10, { steps: 5 })
+      const target = page.getByRole('region', { name: 'Not paid at checkout' })
+      await target.hover()
+      await page.mouse.up()
+
+      await expect(target.getByText(m!.code, { exact: true })).toBeVisible()
+      const moved = await api<Methods>(request, token, '/payment-methods', { method: 'GET' })
+      expect(moved.methods.find(x => x.channel === m!.channel && x.code === m!.code)).toMatchObject({ account_id: null, not_paid_at_checkout: true })
+
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect(target.getByText(m!.code, { exact: true })).toHaveCount(0)
+    } finally {
+      await api(request, mintToken(), '/payment-methods', { method: 'PUT', body: { methods: [input(m!)] } })
+    }
+  })
 })

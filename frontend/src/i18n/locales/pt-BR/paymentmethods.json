@@ -67,5 +67,9 @@
     "provider": "Provedor",
     "create": "Adicionar",
     "cancel": "Cancelar"
+  },
+  "drag": {
+    "dropHere": "Solte aqui para enviar o dinheiro delas para esta conta",
+    "handle": "Arraste para uma conta para enviar o dinheiro para lá"
   }
 }
