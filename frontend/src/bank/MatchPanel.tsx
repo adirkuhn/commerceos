@@ -16,6 +16,8 @@ import {
 import { MATCH_KIND, matchEntity, type BankAccount, type DocumentSuggestion, type LinkInput, type MatchKind, type Matches, type Payout, type Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
 import { EntityLink } from '../entities/EntityLink'
+import { Link } from 'react-router-dom'
+import { PAYMENT_METHODS_PATH } from '../paymentmethods/paths'
 
 const h2 = 'text-2xs font-semibold text-ink-4 caps-label mb-1.5'
 
@@ -423,7 +425,12 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                             : t('match.payout.windowFirst', { to: formatDate(payout.to) })}
                         </p>
                         {payout.orders.length === 0
-                          ? <p className="text-ink-4">{t('match.payout.noOrders')}</p>
+                          ? (
+                            <p className="text-ink-4">
+                              {t('match.payout.noOrders')}{' '}
+                              <Link to={PAYMENT_METHODS_PATH} className="text-accent hover:underline">{t('match.payout.setMethods')}</Link>
+                            </p>
+                          )
                           : (
                             <ul className="max-h-40 overflow-auto space-y-0.5">
                               {payout.orders.map(o => (

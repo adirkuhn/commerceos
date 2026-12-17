@@ -193,6 +193,7 @@ describe('MatchPanel', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Stripe' }))
     expect(await screen.findByText(/only the net amount is booked/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Which payment methods go to this account?' })).toHaveAttribute('href', '/settings/payment-methods')
     const fee = screen.getByLabelText('Kept by the provider')
     await userEvent.clear(fee)
     await userEvent.type(fee, '2,50')

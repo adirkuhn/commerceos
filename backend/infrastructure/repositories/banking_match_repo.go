@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -22,18 +23,45 @@ const linkedSQL = `(COALESCE((SELECT SUM(ip.amount_minor) FROM invoice_payments 
 
 const transactionColumns = "bank_transactions.*, " + linkedSQL + " AS linked_minor"
 
+// providerPaidAt is when an order was paid: its paid date, or for a sale
+// paid when made (a till sale has no paid date) its order date.
+const providerPaidAt = `COALESCE(so.date_paid, so.occurred_at)`
+
+// providerPaidBefore and providerPaidFrom are providerPaidAt < ? and >= ?
+// on the plain columns: row level security keeps a COALESCE from an
+// index, these two read sales_orders_date_paid_idx and
+// sales_orders_tenant_occurred_idx.
+const (
+	providerPaidBefore = `(so.date_paid < @to OR (so.date_paid IS NULL AND so.occurred_at < @to))`
+	providerPaidFrom   = `(so.date_paid >= @from OR (so.date_paid IS NULL AND so.occurred_at >= @from))`
+)
+
+// providerOrdersFrom joins an order (so) to where it came from and to how
+// the shop set its payment method (pm: none when not set, or set without
+// a place for its money), matched by channel and code in any case.
+const providerOrdersFrom = `sales_orders so
+	LEFT JOIN sales_order_origins o ON o.tenant_id = so.tenant_id AND o.sales_order_id = so.id
+	LEFT JOIN payment_methods pm ON pm.tenant_id = so.tenant_id AND pm.channel = o.origin
+		AND lower(pm.code) = lower(so.payment_method) AND (pm.account_id IS NOT NULL OR pm.not_paid_at_checkout)`
+
 // providerOrdersWhere picks the orders paid through the payment provider
 // of the financial account fa, to tell what a payout covers. Orders are
 // not booked, so they are no part of the account's balance.
-// Stripe and Revolut are known from the webhook that confirmed the
-// payment; a WooCommerce order paid online (not by bank transfer, cheque
-// or cash on delivery) went through the shop's Woo payment gateway.
+// An order counts for the account its payment method's money goes into
+// (Settings, Payment methods; #92), paid on its paid date or, made paid
+// (processing, shipped, completed), on its order date. A method the shop
+// has not set yet is guessed as before: Stripe and Revolut from the
+// webhook that confirmed the payment, and a WooCommerce order paid online
+// (not by bank transfer, cheque or cash on delivery) through the shop's
+// Woo payment gateway.
 const providerOrdersWhere = `so.tenant_id = fa.tenant_id AND fa.kind = 'payment_provider'
-	AND so.date_paid IS NOT NULL AND so.currency_code = fa.currency
+	AND so.currency_code = fa.currency
 	AND so.status NOT IN ('pending', 'cancelled', 'failed', 'refunded')
-	AND (fa.opening_date IS NULL OR so.date_paid >= fa.opening_date)
-	AND ((fa.provider IN ('stripe', 'revolut') AND so.payment_provider = fa.provider)
-		OR (fa.provider = 'woo' AND so.source = 'woocommerce' AND so.payment_method NOT IN ('', 'bacs', 'cheque', 'cod')))`
+	AND (fa.opening_date IS NULL OR ` + providerPaidAt + ` >= fa.opening_date)
+	AND ((pm.account_id = fa.id AND (so.date_paid IS NOT NULL OR so.status IN ('processing', 'shipped', 'completed')))
+		OR (pm.tenant_id IS NULL AND so.date_paid IS NOT NULL
+			AND ((fa.provider IN ('stripe', 'revolut') AND so.payment_provider = fa.provider)
+				OR (fa.provider = 'woo' AND so.source = 'woocommerce' AND so.payment_method NOT IN ('', 'bacs', 'cheque', 'cod')))))`
 
 type bankAllocationModel struct {
 	ID               string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
@@ -382,14 +410,14 @@ func (r *BankingRepo) ProviderOrders(ctx context.Context, a banking.Account, fro
 	if err != nil {
 		return nil, err
 	}
-	q := tx.Table("sales_orders so").Joins("JOIN financial_accounts fa ON fa.id = ?", a.ID).
-		Select("so.id AS order_id, so.number, so.date_paid AS paid_at, so.total_minor_units AS total_minor, so.currency_code AS currency").
-		Where(providerOrdersWhere).Where("so.date_paid < ?", to.AddDate(0, 0, 1))
+	q := tx.Table(providerOrdersFrom).Joins("JOIN financial_accounts fa ON fa.id = ?", a.ID).
+		Select("so.id AS order_id, so.number, "+providerPaidAt+" AS paid_at, so.total_minor_units AS total_minor, so.currency_code AS currency").
+		Where("so.tenant_id = ?", a.TenantID).Where(providerOrdersWhere).Where(providerPaidBefore, sql.Named("to", to.AddDate(0, 0, 1)))
 	if from != nil {
-		q = q.Where("so.date_paid >= ?", from.AddDate(0, 0, 1))
+		q = q.Where(providerPaidFrom, sql.Named("from", from.AddDate(0, 0, 1)))
 	}
 	var out []banking.ProviderOrder
-	if err := q.Order("so.date_paid, so.id").Limit(500).Scan(&out).Error; err != nil {
+	if err := q.Order(providerPaidAt + ", so.id").Limit(500).Scan(&out).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.ProviderOrders: %w", err)
 	}
 	return out, nil
