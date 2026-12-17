@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
@@ -417,6 +418,55 @@ func TestSettleFromOrder_errorsARuleReportsAsItsFailedStep(t *testing.T) {
 	s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{AccountID: "fa-revolut"}
 	_, err = svc.SettleFromOrder(shopCtx(), draft.ID)
 	assert.ErrorIs(t, err, paymentmethods.ErrAccountNotBooked)
+}
+
+// Deleting the payment of an invoice issued with the paid text switches it
+// back to the text asking to be paid, in the same transaction, so its PDF
+// no longer says it was paid.
+func TestDeletePayment_anInvoiceIssuedPaidAsksToBePaidAgain(t *testing.T) {
+	s := paidWebshopOrder()
+	svc, inv := s.issuedByHand(t)
+	require.Equal(t, "Paid "+inv.Number, inv.PaymentText)
+	require.Len(t, inv.Payments, 1)
+
+	got, err := svc.DeletePayment(shopCtx(), inv.ID, inv.Payments[0].ID)
+
+	require.NoError(t, err)
+	assert.Empty(t, got.Payments)
+	assert.Equal(t, "Pay "+inv.Number, got.PaymentText)
+	assert.Equal(t, "Pay "+inv.Number, s.d.repo.byID[inv.ID].PaymentText, "stored with it")
+	e := lastEvent(t, s.d)
+	assert.Equal(t, events.InvoicePaymentTextChanged.Subject, e.Subject)
+	assert.Equal(t, map[string][2]any{"says_paid": {true, false}}, e.Changes())
+	assert.Equal(t, events.InvoicePaymentDeleted.Subject, s.d.outbox.Events[len(s.d.outbox.Events)-2].Subject)
+}
+
+func TestDeletePayment_anInvoiceStillPaidKeepsThePaidText(t *testing.T) {
+	s := paidWebshopOrder()
+	svc, inv := s.issuedByHand(t)
+	twice, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: orderGross, Note: "paid twice"})
+	require.NoError(t, err)
+
+	got, err := svc.DeletePayment(shopCtx(), inv.ID, twice.Payments[1].ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "Paid "+inv.Number, got.PaymentText, "nothing left to pay still")
+	assert.Equal(t, events.InvoicePaymentDeleted.Subject, lastEvent(t, s.d).Subject)
+}
+
+func TestDeletePayment_anInvoiceAskingToBePaidKeepsItsText(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "woocommerce:revolut_cc")
+	svc, inv := s.issuedByHand(t)
+	require.Equal(t, "Pay "+inv.Number, inv.PaymentText)
+	paid, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: orderGross})
+	require.NoError(t, err)
+
+	got, err := svc.DeletePayment(shopCtx(), inv.ID, paid.Payments[0].ID)
+
+	require.NoError(t, err)
+	assert.Equal(t, "Pay "+inv.Number, got.PaymentText)
+	assert.Equal(t, events.InvoicePaymentDeleted.Subject, lastEvent(t, s.d).Subject)
 }
 
 // PaidAtCheckout: the customer paid the order at checkout but its payment

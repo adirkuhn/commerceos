@@ -449,7 +449,7 @@ func (h *Handler) PreviewInvoicePayment(c *gin.Context) {
 
 func writePayment(c *gin.Context, p *appdocuments.Payment) {
 	data := geninvoices.InvoicePayment{Text: p.Text, Reference: p.Reference, Provisional: p.Provisional, WorkflowName: p.Workflow.Name,
-		Language: geninvoices.InvoicePaymentLanguage(p.Language), Template: p.Template, Editable: p.Editable}
+		Language: geninvoices.InvoicePaymentLanguage(p.Language), Template: p.Template, Editable: p.Editable, SaysPaid: p.SaysPaid}
 	if p.Workflow.ID != "" {
 		data.WorkflowId = &p.Workflow.ID
 	}

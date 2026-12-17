@@ -98,6 +98,11 @@ func (f *fixedTexts) PaymentText(_ context.Context, inv invoices.Invoice, paid b
 	return "Pay " + inv.Number, nil
 }
 
+// SaysPaid: the invoice keeps the paid text.
+func (f *fixedTexts) SaysPaid(_ context.Context, inv invoices.Invoice) (bool, error) {
+	return inv.Status == invoices.Issued && inv.PaymentText == "Paid "+inv.Number, nil
+}
+
 // manyWorkflows is a service with the shop's workflows for several use
 // cases in a row.
 func (d deps) manyWorkflows(t *testing.T) *appinvoices.Service {

@@ -38,9 +38,11 @@ type workflowLister interface {
 }
 
 // paymentTexter fills in an issued invoice's payment text, as printed:
-// its workflow's paid text when paid (nothing left to pay).
+// its workflow's paid text when paid (nothing left to pay). SaysPaid
+// tells an invoice that keeps the paid text.
 type paymentTexter interface {
 	PaymentText(ctx context.Context, inv invoices.Invoice, paid bool) (string, error)
+	SaysPaid(ctx context.Context, inv invoices.Invoice) (bool, error)
 }
 
 // orderSource reads a sales order and its lines.
