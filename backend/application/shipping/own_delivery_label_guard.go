@@ -30,9 +30,10 @@ type moduleChecker interface {
 }
 
 // OwnDeliveryCheck refuses carrier work (a label, a MyParcel order) for an
-// order the shop delivers itself: a shipping method mapped to own delivery
-// (while the Shipping module, which holds the mappings, is on), or a
-// booked delivery (while the Deliveries module is on).
+// order the shop delivers itself: a booked delivery, always -- the booking
+// lives on the order, so no module setting makes it a carrier order -- or a
+// shipping method mapped to own delivery (while the Shipping module, which
+// holds the mappings, is on).
 type OwnDeliveryCheck struct {
 	db          *gorm.DB
 	orders      salesOrderTotalGetter
@@ -46,7 +47,18 @@ func NewOwnDeliveryCheck(db *gorm.DB, orders salesOrderTotalGetter, ownDelivery 
 
 // Allow returns nil when a carrier may handle the order.
 func (c *OwnDeliveryCheck) Allow(ctx context.Context, salesOrderID string) error {
-	// Deliveries builds on Shipping: with Shipping off, both are.
+	var order *omsDomain.SalesOrder
+	err := tenant.WithTenant(ctx, c.db, func(ctx context.Context) error {
+		var err error
+		order, err = c.orders.FindByID(ctx, salesOrderID)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if order.LocalDelivery != nil {
+		return omsDomain.ErrOwnDeliveryNoCarrierLabel
+	}
 	mapped, err := c.modules.Enabled(ctx, settingsDomain.ModuleShipping)
 	if err != nil {
 		return fmt.Errorf("shipping module: %w", err)
@@ -54,24 +66,9 @@ func (c *OwnDeliveryCheck) Allow(ctx context.Context, salesOrderID string) error
 	if !mapped {
 		return nil
 	}
-	booked, err := c.modules.Enabled(ctx, settingsDomain.ModuleDeliveries)
-	if err != nil {
-		return fmt.Errorf("deliveries module: %w", err)
-	}
 	methods, err := c.ownDelivery.OwnDeliveryMethods(ctx)
 	if err != nil {
 		return fmt.Errorf("own delivery methods: %w", err)
-	}
-	var order *omsDomain.SalesOrder
-	err = tenant.WithTenant(ctx, c.db, func(ctx context.Context) error {
-		order, err = c.orders.FindByID(ctx, salesOrderID)
-		return err
-	})
-	if err != nil {
-		return err
-	}
-	if !booked && !methods.Includes(order.ShippingMethod) {
-		return nil
 	}
 	return order.CanCreateCarrierLabel(methods)
 }
