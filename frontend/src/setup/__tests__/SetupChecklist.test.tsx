@@ -121,6 +121,36 @@ describe('set-up checklist on Today', () => {
     expect(api.getSetupChecklist).not.toHaveBeenCalled()
   })
 
+  // #118: established shops hid the checklist long ago; a new gateway code
+  // must still be told.
+  it('tells of an unmapped payment method once the checklist is hidden or complete', async () => {
+    vi.mocked(api.getSetupChecklist).mockResolvedValue(checklist({ dismissed_at: '2026-12-05T09:00:00Z' }))
+    const { unmount } = renderToday()
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent('A payment method used in the last 30 days has no place for its money')
+    expect(within(notice).getByRole('link', { name: 'Set up payment methods' })).toHaveAttribute('href', '/settings/payment-methods')
+    expect(screen.queryByRole('heading', { name: 'Set up your shop' })).not.toBeInTheDocument()
+    unmount()
+
+    vi.mocked(api.getSetupChecklist).mockResolvedValue(checklist({ complete: true }))
+    const second = renderToday()
+    expect(await screen.findByRole('link', { name: 'Set up payment methods' })).toBeInTheDocument()
+    second.unmount()
+
+    const mapped = checklist({ dismissed_at: '2026-12-05T09:00:00Z' })
+    mapped.items[6] = { step: 'payment_methods', status: 'done', missing: [] }
+    vi.mocked(api.getSetupChecklist).mockResolvedValue(mapped)
+    renderToday()
+    await waitFor(() => expect(api.getSetupChecklist).toHaveBeenCalledTimes(3))
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows the unmapped method only in the checklist while it shows', async () => {
+    renderToday()
+    await screen.findByRole('heading', { name: 'Set up your shop' })
+    expect(screen.queryByRole('link', { name: 'Set up payment methods' })).not.toBeInTheDocument()
+  })
+
   it('shows an error when a change fails', async () => {
     vi.mocked(api.keepSetupModules).mockRejectedValue(new Error('boom'))
     renderToday()
