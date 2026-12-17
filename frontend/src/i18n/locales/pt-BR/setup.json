@@ -18,6 +18,10 @@
     "load": "Não foi possível carregar a lista de configuração.",
     "save": "Não deu certo. Tente de novo."
   },
+  "unmappedNotice": {
+    "text": "Uma forma de pagamento usada nos últimos 30 dias não tem destino para o dinheiro, então as faturas desses pedidos ficam sem pagamento registrado.",
+    "action": "Configurar formas de pagamento"
+  },
   "banner": {
     "text": "Sua loja ainda não tem fuso horário, então as datas seguem o UTC: um pagamento feito tarde da noite pode cair no dia errado."
   },

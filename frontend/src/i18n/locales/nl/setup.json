@@ -18,6 +18,10 @@
     "load": "De inrichtingslijst kon niet worden geladen.",
     "save": "Dat lukte niet. Probeer het opnieuw."
   },
+  "unmappedNotice": {
+    "text": "Een betaalmethode die de afgelopen 30 dagen is gebruikt heeft nog geen plek voor zijn geld, dus bij de facturen van die bestellingen wordt geen betaling geboekt.",
+    "action": "Betaalmethoden instellen"
+  },
   "banner": {
     "text": "Je winkel heeft nog geen tijdzone, dus datums volgen UTC: een betaling laat op de avond kan op de verkeerde dag vallen."
   },

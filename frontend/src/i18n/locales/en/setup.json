@@ -18,6 +18,10 @@
     "load": "The set-up checklist could not be loaded.",
     "save": "That did not work. Try again."
   },
+  "unmappedNotice": {
+    "text": "A payment method used in the last 30 days has no place for its money, so the invoices of its orders get no payment recorded.",
+    "action": "Set up payment methods"
+  },
   "banner": {
     "text": "Your shop has no timezone yet, so dates follow UTC: a payment made late in the evening can land on the wrong day."
   },
