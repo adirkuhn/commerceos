@@ -173,6 +173,9 @@ func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams)
 	if p.Status != nil {
 		f.Status = invoices.Status(*p.Status)
 	}
+	if p.RulePaymentFailed != nil {
+		f.RulePaymentFailed = *p.RulePaymentFailed
+	}
 	state := invoices.StateNone
 	if p.State != nil {
 		state = invoices.PaymentState(*p.State)

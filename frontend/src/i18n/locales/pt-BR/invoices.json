@@ -15,7 +15,9 @@
       "open": "Em aberto",
       "overdue": "Vencidas",
       "paid": "Pagas",
-      "external": "Externas"
+      "external": "Externas",
+      "rulePaymentFailed": "Pagamento não registrado por uma regra",
+      "clearRulePaymentFailed": "Mostrar todas as faturas"
     },
     "col": {
       "number": "Número",

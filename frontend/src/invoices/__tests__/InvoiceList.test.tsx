@@ -52,6 +52,16 @@ describe('InvoiceList', () => {
     await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { state: 'open', q: undefined }, 1))
   })
 
+  it('lists the invoices a rule could not record the payment of, from the Today page (#121)', async () => {
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([]))
+    renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices', '/invoices?show=rule_payment_failed')
+
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { rule_payment_failed: 'true', q: undefined }, 1))
+    expect(screen.getByText('Payment not recorded by a rule')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show all invoices' }))
+    await waitFor(() => expect(api.listInvoicePage).toHaveBeenLastCalledWith('t', { status: undefined, q: undefined }, 1))
+  })
+
   it('shows what is left to pay', async () => {
     vi.mocked(api.listInvoicePage).mockResolvedValue(page([{ ...issued(), settlement: { credited_minor: 0, paid_minor: 1000, balance_minor: 1725, state: 'open' } }]))
     renderAt(<InvoiceList token="t" onOpen={vi.fn()} onNew={vi.fn()} onRecordExternal={vi.fn()} />, '/invoices')

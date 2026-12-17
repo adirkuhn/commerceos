@@ -357,6 +357,10 @@ func TestListInvoices_Filters(t *testing.T) {
 	w = serve(s, http.MethodGet, "/api/v1/invoices?state=overdue", nil)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, invoices.StateOverdue, s.state)
+
+	w = serve(s, http.MethodGet, "/api/v1/invoices?rule_payment_failed=true", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.True(t, s.filter.RulePaymentFailed)
 }
 
 func TestListInvoices_Pages(t *testing.T) {

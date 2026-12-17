@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
@@ -242,69 +241,81 @@ func paymentNote(p OrderPayment) string {
 // an error: paymentmethods.ErrNoAccount, ErrAccountNotBooked,
 // invoices.ErrOrderPaymentDiffers or ErrOrderNotPaid.
 func (s *Service) SettleFromOrder(ctx context.Context, invoiceID string) (*invoices.Invoice, error) {
-	var plan OrderPayment
-	var inv *invoices.Invoice
+	var out *invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		var err error
-		if inv, err = s.repo.Get(ctx, invoiceID); err != nil {
+		inv, err := s.repo.Get(ctx, invoiceID)
+		if err != nil {
 			return err
 		}
 		if inv.Status != invoices.Issued {
 			return invoices.ErrNotIssued
 		}
-		plan, err = s.orderPayment(ctx, *inv)
+		plan, err := s.orderPayment(ctx, *inv)
+		switch {
+		case err != nil:
+			return err
+		case plan.State == OrderPaymentRecorded:
+			out = inv
+			return nil
+		case plan.State != OrderPaymentReady:
+			return plan.why()
+		}
+		out, err = s.recordPayment(ctx, invoiceID, plan.input(*inv.SalesOrderID))
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", err)
 	}
-	switch plan.State {
-	case OrderPaymentRecorded:
-		return inv, nil
-	case OrderPaymentNone, OrderPaymentNotPaid:
-		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", invoices.ErrOrderNotPaid)
+	return out, nil
+}
+
+// why is why the payment cannot be recorded: paymentmethods.ErrNoAccount,
+// ErrAccountNotBooked, invoices.ErrOrderPaymentDiffers or ErrOrderNotPaid.
+func (p OrderPayment) why() error {
+	switch p.State {
 	case OrderPaymentNoAccount:
-		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", paymentmethods.ErrNoAccount)
+		return paymentmethods.ErrNoAccount
 	case OrderPaymentNotBooked:
-		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", paymentmethods.ErrAccountNotBooked)
+		return paymentmethods.ErrAccountNotBooked
 	case OrderPaymentDiffers:
-		return nil, fmt.Errorf("settleInvoiceFromOrder: %w", invoices.ErrOrderPaymentDiffers)
+		return invoices.ErrOrderPaymentDiffers
 	}
-	return s.RecordPayment(ctx, invoiceID, PaymentInput{
-		PaidOn: plan.PaidOn, AmountMinor: plan.AmountMinor, Note: plan.Note, LedgerAccountID: plan.LedgerAccountID,
+	return invoices.ErrOrderNotPaid
+}
+
+// input is the payment as recorded from order salesOrderID.
+func (p OrderPayment) input(salesOrderID string) PaymentInput {
+	return PaymentInput{
+		PaidOn: p.PaidOn, AmountMinor: p.AmountMinor, Note: p.Note, LedgerAccountID: p.LedgerAccountID,
 		// Recorded once: the order's payment the invoice has from another
 		// source (an import) is linked instead (application/paydedupe).
-		Source: &dedupe.Ref{Source: paydedupe.SourceOrder, ExternalID: *inv.SalesOrderID}})
+		Source: &dedupe.Ref{Source: paydedupe.SourceOrder, ExternalID: salesOrderID}}
+}
+
+// IssueSettled issues a draft made from a paid order and records the
+// order's payment in the same transaction, so it keeps the paid payment
+// text (an order rule that settles, #121). When the payment cannot be
+// recorded the invoice is issued as any other -- open, asking to be paid
+// -- and unsettled says why (see SettleFromOrder); err is the issue's own
+// failure, a payment that failed to save included.
+func (s *Service) IssueSettled(ctx context.Context, id string) (inv *invoices.Invoice, unsettled error, err error) {
+	inv, plan, err := s.issueDraft(ctx, id, true)
+	if err != nil {
+		return nil, nil, err
+	}
+	switch plan.State {
+	case OrderPaymentReady, OrderPaymentRecorded:
+		return inv, nil, nil
+	}
+	return inv, plan.why(), nil
 }
 
 // IssueByHand issues a draft as the shop does by hand: one made from a
-// paid order also records the order's payment, keeping the paid payment
-// text. When that payment cannot be recorded the invoice is issued all
-// the same; its sheet says why (OrderPayment).
+// paid order also records the order's payment, in the same transaction,
+// and only then keeps the paid payment text. When that payment cannot be
+// recorded the invoice is issued all the same; its sheet says why
+// (OrderPayment).
 func (s *Service) IssueByHand(ctx context.Context, id string) (*invoices.Invoice, error) {
-	var plan OrderPayment
-	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		inv, err := s.repo.Get(ctx, id)
-		if err != nil {
-			return err
-		}
-		if inv.Status == invoices.Draft {
-			plan, err = s.orderPayment(ctx, *inv)
-		}
-		return err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("issueInvoice: %w", err)
-	}
-	settles := plan.State == OrderPaymentReady
-	inv, err := s.issueDraft(ctx, id, settles)
-	if err != nil || !settles {
-		return inv, err
-	}
-	paid, err := s.SettleFromOrder(ctx, id)
-	if err != nil {
-		log.Printf("issueInvoice: invoice %s issued, its order's payment not recorded: %v", id, err)
-		return inv, nil
-	}
-	return paid, nil
+	inv, _, err := s.IssueSettled(ctx, id)
+	return inv, err
 }

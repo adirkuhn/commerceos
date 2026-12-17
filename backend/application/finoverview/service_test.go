@@ -148,6 +148,7 @@ type counts struct {
 func (c counts) Years(context.Context) ([]periods.Year, error) { return c.years, nil }
 
 func (counts) DraftIncoming(context.Context) (int, error) { return 3, nil }
+func (counts) RulePaymentFailed(context.Context) (int, error) { return 2, nil }
 func (c counts) FixedAssets(context.Context) (int, error) { return c.assets, nil }
 
 func service(t *testing.T, r *reports, p posting, s stock, c counts) *finoverview.Service {
@@ -197,7 +198,7 @@ func TestGet_figures_on_the_shops_day(t *testing.T) {
 	assert.Equal(t, int64(70000), got.Profit.CompareRevenue)
 
 	require.NotNil(t, got.Attention)
-	assert.Equal(t, finoverview.Attention{PostingProblems: 2, OpenTransactions: 7, DraftDocuments: 3, MissingRoles: []finoverview.MissingRole{}}, *got.Attention)
+	assert.Equal(t, finoverview.Attention{PostingProblems: 2, OpenTransactions: 7, DraftDocuments: 3, RulePaymentFailed: 2, MissingRoles: []finoverview.MissingRole{}}, *got.Attention)
 }
 
 func TestGet_without_a_chart_shows_only_attention(t *testing.T) {

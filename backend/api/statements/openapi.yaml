@@ -839,11 +839,12 @@ components:
         compare_result_minor: { type: integer, format: int64 }
     OverviewAttention:
       type: object
-      required: [posting_problems, open_transactions, draft_documents, missing_roles]
+      required: [posting_problems, open_transactions, draft_documents, rule_payment_failed, missing_roles]
       properties:
         posting_problems: { type: integer, description: Documents that could not be booked. }
         open_transactions: { type: integer, description: Bank transactions not (fully) matched. }
         draft_documents: { type: integer, description: Incoming documents still to be booked. }
+        rule_payment_failed: { type: integer, description: Invoices an order rule issued but could not record their order's payment on; they ask to be paid until it is recorded. }
         missing_roles:
           type: array
           description: Parts of the books switched on without their ledger accounts.

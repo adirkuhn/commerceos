@@ -15,7 +15,9 @@
       "open": "Open",
       "overdue": "Te laat",
       "paid": "Betaald",
-      "external": "Extern"
+      "external": "Extern",
+      "rulePaymentFailed": "Betaling niet geboekt door een regel",
+      "clearRulePaymentFailed": "Alle facturen tonen"
     },
     "col": {
       "number": "Nummer",

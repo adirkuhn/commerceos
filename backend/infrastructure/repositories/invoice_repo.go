@@ -239,6 +239,16 @@ func (r *InvoiceRepo) Count(ctx context.Context, f invoices.Filter) (int, error)
 	return int(n), nil
 }
 
+// rulePaymentFailed matches, on invoices, those an order rule issued but
+// could not record their order's payment on (the rule's failure at its
+// payment step), still without a payment and not credited.
+const rulePaymentFailed = `invoices.status = 'issued' AND invoices.sales_order_id IS NOT NULL
+	AND EXISTS (SELECT 1 FROM sales_order_activities a
+		WHERE a.tenant_id = invoices.tenant_id AND a.sales_order_id = invoices.sales_order_id
+		AND a.activity_type = 'invoice_rule_failed' AND a.metadata->>'step' = 'payment')
+	AND NOT EXISTS (SELECT 1 FROM invoice_payments p WHERE p.invoice_id = invoices.id)
+	AND NOT EXISTS (SELECT 1 FROM invoices c WHERE c.credits_invoice_id = invoices.id AND c.status = 'issued')`
+
 // invoiceFilter narrows q to the invoices f matches.
 func invoiceFilter(q *gorm.DB, f invoices.Filter) *gorm.DB {
 	if f.Status != "" {
@@ -255,6 +265,9 @@ func invoiceFilter(q *gorm.DB, f invoices.Filter) *gorm.DB {
 	}
 	if f.WithoutCreditNotes {
 		q = q.Where("credits_invoice_id IS NULL")
+	}
+	if f.RulePaymentFailed {
+		q = q.Where(rulePaymentFailed)
 	}
 	if s := strings.TrimSpace(f.Query); s != "" {
 		like := "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(s) + "%"

@@ -449,6 +449,10 @@ type Filter struct {
 	External *bool
 	// WithoutCreditNotes leaves credit notes out.
 	WithoutCreditNotes bool
+	// RulePaymentFailed narrows to the invoices an order rule issued but
+	// could not record their order's payment on (#121), as long as they
+	// have no payment and are not credited: the shop records it by hand.
+	RulePaymentFailed bool
 	// Page (from 1) and PerPage pick one page of the list; PerPage 0
 	// means 500. Unlimited lists every match instead.
 	Page, PerPage int

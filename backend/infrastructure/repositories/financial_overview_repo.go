@@ -44,3 +44,9 @@ func (r *FinancialOverviewRepo) DraftIncoming(ctx context.Context) (int, error) 
 func (r *FinancialOverviewRepo) FixedAssets(ctx context.Context) (int, error) {
 	return r.count(ctx, "FixedAssets", `SELECT count(*) FROM fixed_assets WHERE deleted_at IS NULL`)
 }
+
+// RulePaymentFailed counts the invoices an order rule issued but could not
+// record their order's payment on (#121), still to record by hand.
+func (r *FinancialOverviewRepo) RulePaymentFailed(ctx context.Context) (int, error) {
+	return r.count(ctx, "RulePaymentFailed", `SELECT count(*) FROM invoices WHERE `+rulePaymentFailed)
+}

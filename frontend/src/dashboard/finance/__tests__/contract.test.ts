@@ -19,7 +19,7 @@ const vat: Required<OverviewVat> = { period_id: true, start: true, end: true, st
 const oss: Required<OverviewOss> = { start: true, end: true, over: true, vat_minor: true, deadline: true }
 const profit: Required<OverviewProfit> = { from: true, to: true, compare_from: true, compare_to: true, revenue_minor: true,
   result_minor: true, compare_revenue_minor: true, compare_result_minor: true }
-const attention: Required<OverviewAttention> = { posting_problems: true, open_transactions: true, draft_documents: true, missing_roles: true }
+const attention: Required<OverviewAttention> = { posting_problems: true, open_transactions: true, draft_documents: true, rule_payment_failed: true, missing_roles: true }
 
 describe('financial overview contract', () => {
   it.each([

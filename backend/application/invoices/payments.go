@@ -71,43 +71,50 @@ func PaymentOf(p invoices.Payment) paydedupe.Payment {
 func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in PaymentInput) (*invoices.Invoice, error) {
 	var out *invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		inv, err := s.repo.Get(ctx, invoiceID)
-		if err != nil {
-			return err
-		}
-		if found, err := s.recorded(ctx, inv, in); err != nil || found {
-			out = inv
-			return err
-		}
-		today, err := shopday.Today(ctx, s.shop, s.now())
-		if err != nil {
-			return err
-		}
-		p, err := inv.NewPayment(in.PaidOn, in.AmountMinor, in.Note, today)
-		if err != nil {
-			return err
-		}
-		p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
-		if err := s.repo.AddPayment(ctx, &p); err != nil {
-			return err
-		}
-		if in.Source != nil && s.payRefs != nil {
-			if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnInvoice, p.ID, *in.Source); err != nil {
-				return err
-			}
-		}
-		if out, err = s.repo.Get(ctx, invoiceID); err != nil {
-			return err
-		}
-		return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, eventrecord.Data{
-			"invoice_id": inv.ID, "amount_minor_units": p.AmountMinor, "currency": inv.Currency,
-			"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": out.Settlement(today).Balance,
-		})
+		var err error
+		out, err = s.recordPayment(ctx, invoiceID, in)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("recordInvoicePayment: %w", err)
 	}
 	return out, nil
+}
+
+// recordPayment is RecordPayment in the caller's transaction.
+func (s *Service) recordPayment(ctx context.Context, invoiceID string, in PaymentInput) (*invoices.Invoice, error) {
+	inv, err := s.repo.Get(ctx, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	if found, err := s.recorded(ctx, inv, in); err != nil || found {
+		return inv, err
+	}
+	today, err := shopday.Today(ctx, s.shop, s.now())
+	if err != nil {
+		return nil, err
+	}
+	p, err := inv.NewPayment(in.PaidOn, in.AmountMinor, in.Note, today)
+	if err != nil {
+		return nil, err
+	}
+	p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
+	if err := s.repo.AddPayment(ctx, &p); err != nil {
+		return nil, err
+	}
+	if in.Source != nil && s.payRefs != nil {
+		if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnInvoice, p.ID, *in.Source); err != nil {
+			return nil, err
+		}
+	}
+	out, err := s.repo.Get(ctx, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	return out, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, eventrecord.Data{
+		"invoice_id": inv.ID, "amount_minor_units": p.AmountMinor, "currency": inv.Currency,
+		"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": out.Settlement(today).Balance,
+	})
 }
 
 // DeletePayment removes a payment recorded by mistake and returns the

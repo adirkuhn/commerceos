@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { BellRing, MailCheck, Plus } from 'lucide-react'
+import { BellRing, MailCheck, Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -16,7 +16,10 @@ import { InvoiceBulkBar } from './InvoiceBulkBar'
 import { InvoiceDuplicates } from './InvoiceDuplicates'
 
 const FILTERS = ['all', 'draft', 'open', 'overdue', 'paid', 'external'] as const
-type ListFilter = typeof FILTERS[number]
+// Filters reached by a link only (the Today page's "Needs attention"),
+// shown as a chip instead of a button.
+const LINKED = ['rule_payment_failed'] as const
+type ListFilter = typeof FILTERS[number] | typeof LINKED[number]
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 
 // Sales invoices (/invoices): drafts, then newest invoice date first, a
@@ -28,7 +31,7 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
   const [show, setShow] = useQueryString('show')
-  const filter: ListFilter = (FILTERS as readonly string[]).includes(show ?? '') ? show as ListFilter : 'all'
+  const filter: ListFilter = ([...FILTERS, ...LINKED] as readonly string[]).includes(show ?? '') ? show as ListFilter : 'all'
   const [query, setQuery] = useQueryString('q')
   const [input, setInput] = useState(query ?? '')
   const [invoices, setInvoices] = useState<Invoice[] | null>(null)
@@ -53,7 +56,8 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
 
   useEffect(() => {
     let live = true
-    const narrow: InvoiceListFilter = filter === 'all' ? { status: undefined } : filter === 'draft' ? { status: 'draft' } : filter === 'external' ? { external: 'true' } : { state: filter }
+    const narrow: InvoiceListFilter = filter === 'all' ? { status: undefined } : filter === 'draft' ? { status: 'draft' } : filter === 'external' ? { external: 'true' }
+      : filter === 'rule_payment_failed' ? { rule_payment_failed: 'true' } : { state: filter }
     listInvoicePage(token, { ...narrow, q: query ?? undefined }, page)
       .then(res => { if (live) { setInvoices(res.data); setTotal(res.meta.total); setError('') } })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('list.loadFailed')) })
@@ -87,6 +91,13 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
             </button>
           ))}
         </div>
+        {filter === 'rule_payment_failed' && (
+          <span className="flex items-center gap-1 pl-2.5 pr-1 py-0.5 rounded-md bg-accent/10 text-xs font-medium text-accent">
+            {t('list.filter.rulePaymentFailed')}
+            <button type="button" aria-label={t('list.filter.clearRulePaymentFailed')} onClick={() => setShow(null)}
+              className="p-0.5 rounded hover:bg-accent/15"><X size={12} aria-hidden /></button>
+          </span>
+        )}
         <div className="flex-1 min-w-48 max-w-sm">
           <SearchField label={t('list.search')} value={input} onChange={setInput} />
         </div>

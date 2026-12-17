@@ -92,7 +92,7 @@ func toOverview(o finoverview.Overview) genstatements.FinancialOverview {
 	}
 	if a := o.Attention; a != nil {
 		att := genstatements.OverviewAttention{PostingProblems: a.PostingProblems, OpenTransactions: a.OpenTransactions,
-			DraftDocuments: a.DraftDocuments, MissingRoles: []genstatements.OverviewAttentionMissingRoles{}}
+			DraftDocuments: a.DraftDocuments, RulePaymentFailed: a.RulePaymentFailed, MissingRoles: []genstatements.OverviewAttentionMissingRoles{}}
 		for _, r := range a.MissingRoles {
 			att.MissingRoles = append(att.MissingRoles, genstatements.OverviewAttentionMissingRoles(r))
 		}

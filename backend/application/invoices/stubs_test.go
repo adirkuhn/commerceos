@@ -45,6 +45,8 @@ type memInvoices struct {
 	payments map[string][]invoices.Payment
 	counter  map[string]int
 	err      error
+	// payErr fails saving a payment.
+	payErr error
 	// lastFilter is what List was last asked for.
 	lastFilter invoices.Filter
 }
@@ -70,6 +72,9 @@ func (m *memInvoices) read(inv invoices.Invoice) invoices.Invoice {
 }
 
 func (m *memInvoices) AddPayment(_ context.Context, p *invoices.Payment) error {
+	if m.payErr != nil {
+		return m.payErr
+	}
 	p.ID = fmt.Sprintf("pay-%d", len(m.payments[p.InvoiceID])+1)
 	m.payments[p.InvoiceID] = append(m.payments[p.InvoiceID], *p)
 	return nil

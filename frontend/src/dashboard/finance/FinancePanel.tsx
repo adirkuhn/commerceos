@@ -1,7 +1,7 @@
 import type { ElementType, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { AlertTriangle, BookOpen, FileInput, Landmark } from 'lucide-react'
+import { AlertTriangle, BookOpen, FileInput, Landmark, Receipt } from 'lucide-react'
 import clsx from 'clsx'
 import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
@@ -26,6 +26,7 @@ export const financePaths = {
   bank: BANK_PATH,
   journal: '/bookkeeping/journal',
   incoming: '/incoming?show=draft',
+  rulePaymentFailed: '/invoices?show=rule_payment_failed',
   assets: '/assets',
 }
 
@@ -57,6 +58,10 @@ export function financeAttentionItems(a: OverviewAttention | undefined, t: T): F
   if (a.open_transactions > 0) items.push({
     key: 'bank', text: t('finance.attention.bank', { count: a.open_transactions }), action: t('finance.attention.bankAction'),
     icon: Landmark, tone: 'warning', to: financePaths.bank,
+  })
+  if (a.rule_payment_failed > 0) items.push({
+    key: 'rule-payment', text: t('finance.attention.rulePayment', { count: a.rule_payment_failed }), action: t('finance.attention.rulePaymentAction'),
+    icon: Receipt, tone: 'danger', to: financePaths.rulePaymentFailed,
   })
   if (a.draft_documents > 0) items.push({
     key: 'drafts', text: t('finance.attention.drafts', { count: a.draft_documents }), action: t('finance.attention.draftsAction'),

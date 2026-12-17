@@ -57,7 +57,7 @@ function overview(over: Partial<FinancialOverview> = {}): FinancialOverview {
     vat: { period_id: 'p4', start: '2026-07-01', end: '2026-09-30', status: 'due', payable_minor: 16700, deadline: '2026-10-31' },
     profit: { from: '2026-01-01', to: '2026-12-05', compare_from: '2025-01-01', compare_to: '2025-12-05',
       revenue_minor: 90000, result_minor: 40000, compare_revenue_minor: 70000, compare_result_minor: 30000 },
-    attention: { posting_problems: 2, open_transactions: 7, draft_documents: 0, missing_roles: ['stock'] },
+    attention: { posting_problems: 2, open_transactions: 7, draft_documents: 0, rule_payment_failed: 0, missing_roles: ['stock'] },
     ...over,
   }
 }
@@ -141,12 +141,20 @@ describe('Today page money', () => {
 
   it('points to the chart of accounts until it is set up', async () => {
     vi.mocked(financeApi.getFinancialOverview).mockResolvedValue({ today: '2026-12-05', currency: 'EUR', ledger: false, unavailable: [],
-      attention: { posting_problems: 0, open_transactions: 0, draft_documents: 1, missing_roles: [] } })
+      attention: { posting_problems: 0, open_transactions: 0, draft_documents: 1, rule_payment_failed: 0, missing_roles: [] } })
     renderToday()
     const link = await screen.findByRole('link', { name: 'Set up the chart of accounts' })
     expect(link.getAttribute('href')).toBe('/settings/chart')
     expect(screen.queryByRole('region', { name: 'Cash and bank' })).toBeNull()
     expect(await screen.findByText('1 purchase document to book')).toBeTruthy()
+  })
+
+  it('lists the invoices a rule issued without recording their payment (#121)', async () => {
+    vi.mocked(financeApi.getFinancialOverview).mockResolvedValue({ today: '2026-12-05', currency: 'EUR', ledger: false, unavailable: [],
+      attention: { posting_problems: 0, open_transactions: 0, draft_documents: 0, rule_payment_failed: 2, missing_roles: [] } })
+    renderToday()
+    const row = (await screen.findByText('2 invoices from paid orders without their payment recorded')).closest('li')!
+    expect(within(row).getByRole('button', { name: 'Record the payments' })).toBeTruthy()
   })
 
   it('is not shown or loaded for staff, nor with Financial off', async () => {
