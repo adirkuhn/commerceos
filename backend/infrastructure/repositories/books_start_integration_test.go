@@ -380,11 +380,11 @@ func TestBooksStart_Integration_atVolume(t *testing.T) {
 	require.NoError(t, err)
 	assert.Greater(t, p.State.Entries, 20000)
 	t.Logf("preview of %d entries: %v", p.State.Entries, time.Since(start))
-	assert.Less(t, time.Since(start), 2*time.Second)
+	assertNotSlow(t, time.Since(start), 2*time.Second)
 	start = time.Now()
 	_, err = b.periods.SetBooksStart(b.owner, onRef("2026-01-01"))
 	require.NoError(t, err)
 	t.Logf("removal: %v", time.Since(start))
-	assert.Less(t, time.Since(start), 20*time.Second)
+	assertNotSlow(t, time.Since(start), 20*time.Second)
 	assert.Zero(t, b.count(t, `SELECT COUNT(*) FROM journal_entries WHERE entry_date < '2026-01-01'`))
 }

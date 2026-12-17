@@ -419,7 +419,7 @@ func TestJournal_StatementColumnsFastAtVolume(t *testing.T) {
 		return err
 	}))
 	elapsed := time.Since(start)
-	assert.Less(t, elapsed, 1500*time.Millisecond, "24 balance sheet and 26 profit and loss columns, and the result per year, over %d entries", n)
+	assertNotSlow(t, elapsed, 1500*time.Millisecond, "24 balance sheet and 26 profit and loss columns, and the result per year, over %d entries", n)
 	var split int64
 	for _, y := range years {
 		split += y.Amounts[0]

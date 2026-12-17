@@ -252,6 +252,14 @@ func TestInvoiceDedupe_AllStoredIsQuickOnManyInvoices(t *testing.T) {
 		return nil
 	}))
 	repo := repositories.NewInvoiceRepo(db)
+	// All of them is a few queries, whatever the number of invoices: never
+	// one per invoice.
+	reads := queryPlans(t, ctx, db, func(ctx context.Context) error {
+		_, err := repo.AllStored(ctx)
+		return err
+	})
+	assert.LessOrEqual(t, len(reads), 6, "queries for 20200 invoices")
+
 	start := time.Now()
 	var all []invoices.Stored
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) (err error) {
@@ -266,7 +274,7 @@ func TestInvoiceDedupe_AllStoredIsQuickOnManyInvoices(t *testing.T) {
 		assert.True(t, p.Strong)
 		assert.False(t, p.Keep.External)
 	}
-	assert.Less(t, elapsed, 3*time.Second)
+	assertNotSlow(t, elapsed, 3*time.Second)
 
 	// An import's lookup of a batch's numbers is an index scan.
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {

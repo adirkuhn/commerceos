@@ -144,7 +144,7 @@ func TestSalesOrderLineItemRepo_Integration_chargeTotalsFastAtVolume(t *testing.
 	}
 	took := time.Since(start)
 	t.Logf("200 pages of 50 orders' charge totals: %s", took)
-	assert.Less(t, took, 5*time.Second)
+	assertNotSlow(t, took, 5*time.Second)
 }
 
 func names(lines []omsDomain.SalesOrderLineItem) []string {

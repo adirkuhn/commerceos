@@ -124,5 +124,5 @@ func TestProductDedupe_Integration_LookupsUseTheIndexes(t *testing.T) {
 	pairs, err := apppms.NewListProductDuplicatesUseCase(db, repositories.NewSKURepo(db)).Execute(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, pairs)
-	assert.Less(t, time.Since(start), 3*time.Second, "the list on 20k products")
+	assertNotSlow(t, time.Since(start), 3*time.Second, "the list on 20k products")
 }

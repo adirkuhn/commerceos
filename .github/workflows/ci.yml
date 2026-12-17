@@ -65,8 +65,10 @@ jobs:
           exit 1
       # One Postgres container per package; each test gets its own copy of
       # a migrated template database (see integration_helper_test.go).
+      # The repositories package takes ~3 min here but up to 10 on a busy
+      # machine, Go's default limit: give it room (GitHub issue 128).
       - name: Integration tests (real Postgres via testcontainers)
-        run: go test -tags integration ./...
+        run: go test -tags integration -timeout 30m ./...
 
   frontend:
     name: Admin frontend (i18n, type check, build)

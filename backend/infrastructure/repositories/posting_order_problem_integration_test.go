@@ -182,7 +182,7 @@ func TestSalesLineCodes_Integration_fastAtVolume(t *testing.T) {
 	// Under RLS alone each read scanned every shop's codes: about 28s here.
 	took := time.Since(start)
 	t.Logf("500 orders' code reads: %s", took)
-	assert.Less(t, took, 5*time.Second, "500 orders' code reads among 120k codes of 2000 shops")
+	assertNotSlow(t, took, 5*time.Second, "500 orders' code reads among 120k codes of 2000 shops")
 }
 
 func codesForShop(ctx context.Context, tid string) error {

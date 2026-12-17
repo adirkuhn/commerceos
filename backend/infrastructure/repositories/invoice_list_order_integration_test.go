@@ -91,5 +91,5 @@ func TestInvoiceRepo_PageFastAtVolume(t *testing.T) {
 			return nil
 		}))
 	}
-	assert.Less(t, time.Since(start), 750*time.Millisecond, "10 pages with their count over %d invoices", n)
+	assertNotSlow(t, time.Since(start), 750*time.Millisecond, "10 pages with their count over %d invoices", n)
 }

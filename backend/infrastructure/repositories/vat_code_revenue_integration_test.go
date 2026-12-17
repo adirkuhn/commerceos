@@ -132,7 +132,7 @@ func TestPostingRepo_Integration_forgetSalesInvoicesAtACode(t *testing.T) {
 		assert.Contains(t, strings.Join(plan, "\n"), "invoice_lines_vat_code_idx")
 		start := time.Now()
 		require.NoError(t, posting.ForgetSalesInvoicesAt(ctx, low))
-		assert.Less(t, time.Since(start), time.Second)
+		assertNotSlow(t, time.Since(start), time.Second)
 		return nil
 	}))
 }

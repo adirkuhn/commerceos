@@ -178,6 +178,12 @@ func TestLedgerRepo_UsageFastAtVolume(t *testing.T) {
 		return tx(ctx).Raw(`SELECT id::text FROM ledger_accounts`).Scan(&ids).Error
 	}))
 
+	plans := queryPlans(t, ctx, db, func(ctx context.Context) error {
+		_, err := repo.Usage(ctx, ids)
+		return err
+	})
+	assertNoSeqScan(t, plans, "journal_lines")
+
 	start := time.Now()
 	var u map[string]ledger.Usage
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
@@ -185,8 +191,6 @@ func TestLedgerRepo_UsageFastAtVolume(t *testing.T) {
 		u, err = repo.Usage(ctx, ids)
 		return err
 	}))
-	elapsed := time.Since(start)
-	assert.Less(t, elapsed, 300*time.Millisecond, "usage of %d accounts over %d journal entries", len(ids), n)
+	assertNotSlow(t, time.Since(start), 300*time.Millisecond, "usage of %d accounts over %d journal entries", len(ids), n)
 	assert.Len(t, u, 2)
-	t.Logf("usage: %s for %d accounts over %d entries", elapsed, len(ids), n)
 }
