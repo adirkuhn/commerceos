@@ -1,4 +1,4 @@
-import type { BolOfferLink, ProductChannelListing, BolProductOverride, BolVariantOverride, BolProductContent, BolCommission, BolBundleTier, BolPricingDraft, BolPricingPreview } from '../types'
+import type { BolLiveOffer, BolOfferActionResult, BolOfferLink, BolOfferRemoval, BolOfferSearchMatch, ProductChannelListing, BolProductOverride, BolVariantOverride, BolProductContent, BolCommission, BolBundleTier, BolPricingDraft, BolPricingPreview } from '../types'
 import { base, request } from './client'
 
 export function pushProductToBol(token: string, connectionId: string, productId: string): Promise<ProductChannelListing[]> {
@@ -13,6 +13,51 @@ export function pushProductToBol(token: string, connectionId: string, productId:
 // (read from CommerceOS, Bol is not called).
 export function listBolOfferLinks(token: string, connectionId: string, productId: string): Promise<BolOfferLink[]> {
   return request<BolOfferLink[]>(`${base()}/connections/${connectionId}/bol-offers/${productId}`, { method: 'GET' }, token)
+}
+
+// Unlinks a Bol offer from its product; onBol says what happens to it on Bol.
+export function unlinkBolOffer(token: string, connectionId: string, listingId: string, onBol: BolOfferRemoval): Promise<null> {
+  return request<null>(`${base()}/connections/${connectionId}/bol-listings/${listingId}?on_bol=${onBol}`, { method: 'DELETE' }, token)
+}
+
+// A product whose EAN changed lets go of its offer and gets one for its EAN now.
+export function createNewBolOffer(token: string, connectionId: string, listingId: string, oldOffer: BolOfferRemoval): Promise<BolOfferActionResult> {
+  return request<BolOfferActionResult>(
+    `${base()}/connections/${connectionId}/bol-listings/${listingId}/new-offer`,
+    { method: 'POST', body: JSON.stringify({ old_offer: oldOffer }) },
+    token,
+  )
+}
+
+// Moves a listing's offer to the product carrying the offer's EAN.
+export function moveBolOffer(token: string, connectionId: string, listingId: string, productId: string): Promise<BolOfferActionResult> {
+  return request<BolOfferActionResult>(
+    `${base()}/connections/${connectionId}/bol-listings/${listingId}/move`,
+    { method: 'POST', body: JSON.stringify({ product_id: productId }) },
+    token,
+  )
+}
+
+// Links an offer that exists on Bol to a variant of the product.
+export function linkBolOffer(token: string, connectionId: string, productId: string, offerId: string, variantId: string | null): Promise<BolOfferActionResult> {
+  return request<BolOfferActionResult>(
+    `${base()}/connections/${connectionId}/bol-offers/${productId}/link`,
+    { method: 'POST', body: JSON.stringify({ offer_id: offerId, variant_id: variantId }) },
+    token,
+  )
+}
+
+// Looks offers up on Bol by EAN, or else by reference.
+export function searchBolOffers(token: string, connectionId: string, q: { ean?: string; reference?: string }): Promise<BolOfferSearchMatch[]> {
+  const qs = new URLSearchParams()
+  if (q.ean) qs.set('ean', q.ean)
+  else if (q.reference) qs.set('reference', q.reference)
+  return request<BolOfferSearchMatch[]>(`${base()}/connections/${connectionId}/bol-offer-search?${qs}`, { method: 'GET' }, token)
+}
+
+// The listing's offer as Bol has it now (stock and prices on Bol).
+export function getBolListingOffer(token: string, connectionId: string, listingId: string): Promise<BolLiveOffer> {
+  return request<BolLiveOffer>(`${base()}/connections/${connectionId}/bol-listings/${listingId}/offer`, { method: 'GET' }, token)
 }
 
 // The product's variants that send their own values to Bol.

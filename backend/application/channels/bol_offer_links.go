@@ -55,15 +55,12 @@ type BolOfferLink struct {
 // BolOfferLinks reads a product's Bol offer links for the product page.
 // Nothing here calls Bol: the offer's EAN is what the listing stored.
 type BolOfferLinks struct {
-	db               *gorm.DB
-	productRepo      pmsDomain.ProductRepository
-	variantRepo      pmsDomain.VariantRepository
-	skuRepo          pmsDomain.SKURepository
-	listingRepo      channelsDomain.ProductChannelListingRepository
-	overrideRepo     channelsDomain.BolProductOverrideRepository
-	variantOverrides channelsDomain.BolVariantOverrideRepository
-	syncLogRepo      channelsDomain.SyncLogRepository
-	skusByGTIN       skusByGTIN
+	db          *gorm.DB
+	productRepo pmsDomain.ProductRepository
+	eans        bolEANReader
+	listingRepo channelsDomain.ProductChannelListingRepository
+	syncLogRepo channelsDomain.SyncLogRepository
+	skusByGTIN  skusByGTIN
 }
 
 func NewBolOfferLinks(
@@ -78,8 +75,8 @@ func NewBolOfferLinks(
 	skusByGTIN skusByGTIN,
 ) *BolOfferLinks {
 	return &BolOfferLinks{
-		db: db, productRepo: productRepo, variantRepo: variantRepo, skuRepo: skuRepo, listingRepo: listingRepo,
-		overrideRepo: overrideRepo, variantOverrides: variantOverrides, syncLogRepo: syncLogRepo, skusByGTIN: skusByGTIN,
+		db: db, productRepo: productRepo, listingRepo: listingRepo, syncLogRepo: syncLogRepo, skusByGTIN: skusByGTIN,
+		eans: bolEANReader{productRepo: productRepo, variantRepo: variantRepo, skuRepo: skuRepo, overrideRepo: overrideRepo, variantOverrides: variantOverrides},
 	}
 }
 
@@ -89,45 +86,17 @@ func NewBolOfferLinks(
 func (uc *BolOfferLinks) List(ctx context.Context, productID, connectionID string) ([]BolOfferLink, error) {
 	var out []BolOfferLink
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		product, err := uc.productRepo.FindByID(ctx, productID)
+		_, variants, err := uc.eans.read(ctx, productID, connectionID)
 		if err != nil {
 			return err
-		}
-		variants, err := uc.variantRepo.ListByProduct(ctx, productID)
-		if err != nil {
-			return err
-		}
-		override, err := uc.overrideRepo.FindByProductAndConnection(ctx, productID, connectionID)
-		if err != nil {
-			return err
-		}
-		variantOverrides := map[string]*channelsDomain.BolVariantOverride{}
-		if product.HasVariants {
-			vos, err := uc.variantOverrides.ListByProductAndConnection(ctx, productID, connectionID)
-			if err != nil {
-				return err
-			}
-			for i := range vos {
-				variantOverrides[vos[i].VariantID] = &vos[i]
-			}
 		}
 		listings, err := uc.listingRepo.ListByProductAndConnection(ctx, productID, connectionID)
 		if err != nil {
 			return err
 		}
 		for _, v := range variants {
-			skus, err := uc.skuRepo.ListByVariant(ctx, v.ID)
-			if err != nil {
-				return err
-			}
-			if len(skus) != 1 || skus[0].UnitType == pmsDomain.SKUUnitTypeKilo {
-				continue
-			}
-			variantID := bolListingVariantID(*product, v.ID)
-			vo := channelsDomain.BolOverrideForVariant(override, variantOverrides[v.ID], product.HasVariants)
-			ean, _ := bolEAN(skus[0], vo)
-			link := BolOfferLink{VariantID: variantID, SKUCode: skus[0].SKUCode, EAN: ean}
-			link.Listing = listingForVariant(listings, variantID)
+			link := BolOfferLink{VariantID: v.VariantID, SKUCode: v.SKUCode, EAN: v.EAN}
+			link.Listing = listingForVariant(listings, v.VariantID)
 			if err := uc.fill(ctx, &link, productID, connectionID); err != nil {
 				return err
 			}

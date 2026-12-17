@@ -76,6 +76,21 @@ func (r *ProductChannelListingRepo) Create(ctx context.Context, l *channelsDomai
 	return nil
 }
 
+func (r *ProductChannelListingRepo) FindByID(ctx context.Context, id string) (*channelsDomain.ProductChannelListing, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var m productChannelListingModel
+	if err := tx.Where("id = ?", id).First(&m).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, channelsDomain.ErrListingNotFound
+		}
+		return nil, fmt.Errorf("productChannelListingRepo.FindByID: %w", err)
+	}
+	return toListingDomain(m), nil
+}
+
 func (r *ProductChannelListingRepo) FindByExternalID(ctx context.Context, connectionID, externalID string) (*channelsDomain.ProductChannelListing, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -227,6 +242,8 @@ func (r *ProductChannelListingRepo) Update(ctx context.Context, l *channelsDomai
 	}
 	if err := tx.Model(&productChannelListingModel{}).Where("id = ?", l.ID).
 		Updates(map[string]any{
+			"product_id":        l.ProductID,
+			"variant_id":        l.VariantID,
 			"external_id":       l.ExternalID,
 			"external_ean":      l.ExternalEAN,
 			"sync_status":       string(l.SyncStatus),

@@ -89,6 +89,9 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, channelsDomain.ErrBolDuplicateEAN),
 		errors.Is(err, channelsDomain.ErrBolOfferEANChanged),
 		errors.Is(err, channelsDomain.ErrBolOfferLinkedElsewhere),
+		errors.Is(err, channelsDomain.ErrBolOfferEANMismatch),
+		errors.Is(err, channelsDomain.ErrListingNotBol),
+		errors.Is(err, channelsDomain.ErrInvalidBolOfferRemoval),
 		errors.Is(err, channelsDomain.ErrBolVariantsFailed),
 		errors.Is(err, channelsDomain.ErrBolReferenceTooLong),
 		errors.Is(err, channelsDomain.ErrBolInvalidCustomPrice),
@@ -100,6 +103,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, channelsDomain.ErrCannotPushBulkPoolSKU):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, channelsDomain.ErrBolCommissionRequestFailed),
+		errors.Is(err, channelsDomain.ErrBolOfferRequestFailed),
 		errors.Is(err, integrationsDomain.ErrBolEconomicOperatorsRequestFailed):
 		middleware.FailErr(c, http.StatusBadGateway, "UPSTREAM_ERROR", err)
 	default:

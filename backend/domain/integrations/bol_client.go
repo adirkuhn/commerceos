@@ -37,6 +37,12 @@ type BolOffer struct {
 	OnHold      bool
 }
 
+// BolOfferFilter narrows ListOffers: by EAN, or else by reference.
+type BolOfferFilter struct {
+	EAN       string
+	Reference string
+}
+
 type BolPrice struct {
 	Quantity  int
 	UnitPrice float64
@@ -230,6 +236,13 @@ type BolClient interface {
 	// GetOffer reads one offer as Bol has it now -- its EAN above all,
 	// which never changes for an offer.
 	GetOffer(ctx context.Context, offerID string) (BolOffer, error)
+	// ListOffers finds the account's offers by EAN or by reference (the
+	// first page; one EAN has at most a few).
+	ListOffers(ctx context.Context, filter BolOfferFilter) ([]BolOffer, error)
+	// SetOfferStock changes only the offer's stock (retailer-managed).
+	SetOfferStock(ctx context.Context, offerID string, amount int) error
+	// DeleteOffer removes the offer from Bol.
+	DeleteOffer(ctx context.Context, offerID string) error
 	// ListEconomicOperators returns every GPSR economic operator registered
 	// against this Bol account -- requires the economic-operators.read (or
 	// .manage) OAuth scope, which is granted per-app in Bol's Partner

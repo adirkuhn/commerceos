@@ -210,7 +210,8 @@ export function ProductBolTab({
         </div>
       )}
 
-      <BolOfferLinksPanel links={offerLinks.links} loading={offerLinks.loading} error={offerLinks.error} showSkus={severalVariants} />
+      <BolOfferLinksPanel token={token} connectionId={connection.id} productId={productId}
+        links={offerLinks.links} loading={offerLinks.loading} error={offerLinks.error} showSkus={severalVariants} onChanged={offerLinks.reload} />
 
       {loading && <p className="text-2xs text-ink-4">{t('common:status.loading')}</p>}
       {!loading && loadError && <p className="text-2xs text-danger">{loadError}</p>}

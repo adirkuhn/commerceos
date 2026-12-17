@@ -34,6 +34,12 @@ type fakeBolClient struct {
 	findOfferEANs           []string
 	getOfferFn              func(ctx context.Context, offerID string) (integrationsDomain.BolOffer, error)
 	getOfferIDs             []string
+	listOffersFn            func(ctx context.Context, filter integrationsDomain.BolOfferFilter) ([]integrationsDomain.BolOffer, error)
+	listOffersFilters       []integrationsDomain.BolOfferFilter
+	setStockCalls           []fakeSetStockCall
+	setStockErr             error
+	deletedOffers           []string
+	deleteErr               error
 	notForSaleReasonsFn     func(ctx context.Context, offerID string) ([]integrationsDomain.BolNotForSaleReason, error)
 	createShipmentFn        func(ctx context.Context, in integrationsDomain.BolShipmentInput) (integrationsDomain.BolProcessStatus, error)
 	createShipmentCalls     []integrationsDomain.BolShipmentInput
@@ -43,6 +49,11 @@ type fakeBolClient struct {
 	updateTransportCalls    []fakeUpdateTransportCall
 	setOnHoldCalls          []fakeSetOnHoldCall
 	setOnHoldErr            error
+}
+
+type fakeSetStockCall struct {
+	OfferID string
+	Amount  int
 }
 
 type fakeSetOnHoldCall struct {
@@ -85,6 +96,21 @@ func (f *fakeBolClient) GetOrder(ctx context.Context, orderID string) (*integrat
 		return f.getOrderFn(ctx, orderID)
 	}
 	return &integrationsDomain.BolOrder{OrderID: orderID}, nil
+}
+func (f *fakeBolClient) ListOffers(ctx context.Context, filter integrationsDomain.BolOfferFilter) ([]integrationsDomain.BolOffer, error) {
+	f.listOffersFilters = append(f.listOffersFilters, filter)
+	if f.listOffersFn != nil {
+		return f.listOffersFn(ctx, filter)
+	}
+	return nil, nil
+}
+func (f *fakeBolClient) SetOfferStock(_ context.Context, offerID string, amount int) error {
+	f.setStockCalls = append(f.setStockCalls, fakeSetStockCall{OfferID: offerID, Amount: amount})
+	return f.setStockErr
+}
+func (f *fakeBolClient) DeleteOffer(_ context.Context, offerID string) error {
+	f.deletedOffers = append(f.deletedOffers, offerID)
+	return f.deleteErr
 }
 func (f *fakeBolClient) GetOffer(ctx context.Context, offerID string) (integrationsDomain.BolOffer, error) {
 	f.getOfferIDs = append(f.getOfferIDs, offerID)

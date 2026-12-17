@@ -36,6 +36,10 @@ test('bol offers: a product without an offer shows it is not linked', async ({ p
     const offers = page.getByRole('region', { name: 'Offers on Bol' })
     await expect(offers).toBeVisible()
     await expect(offers.getByText(/No offer yet/)).toBeVisible()
+    // Linking an existing offer starts from a search for the variant's EAN
+    // (not run: it would ask the real Bol).
+    await offers.getByRole('button', { name: 'Link an existing offer' }).click()
+    await expect(offers.getByLabel('EAN or reference')).toHaveValue(ean)
   } finally {
     await api(request, token, `/pms/products/${product.id}`, { method: 'DELETE' }).catch(() => undefined)
   }

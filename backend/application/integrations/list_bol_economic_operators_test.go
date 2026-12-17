@@ -46,6 +46,11 @@ func (s *stubBolClient) ListOrders(context.Context, int, string) ([]integrations
 func (s *stubBolClient) GetOrder(context.Context, string) (*integrationsDomain.BolOrder, error) {
 	panic("not used by ListBolEconomicOperatorsUseCase")
 }
+func (s *stubBolClient) ListOffers(context.Context, integrationsDomain.BolOfferFilter) ([]integrationsDomain.BolOffer, error) {
+	return nil, nil
+}
+func (s *stubBolClient) SetOfferStock(context.Context, string, int) error { return nil }
+func (s *stubBolClient) DeleteOffer(context.Context, string) error        { return nil }
 func (s *stubBolClient) GetOffer(context.Context, string) (integrationsDomain.BolOffer, error) {
 	return integrationsDomain.BolOffer{}, nil
 }

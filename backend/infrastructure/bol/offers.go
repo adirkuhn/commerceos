@@ -152,12 +152,34 @@ func (c *Client) GetOffer(ctx context.Context, offerID string) (OfferResponse, e
 }
 
 type offerListResponse struct {
-	Offers []offerSummary `json:"offers"`
+	Offers []OfferResponse `json:"offers"`
 }
 
-type offerSummary struct {
-	OfferID string `json:"offerId"`
-	EAN     string `json:"ean"`
+// ListOffers reads the first page of offers matching an EAN or else a
+// reference (GET /offers?eans= / ?reference=).
+func (c *Client) ListOffers(ctx context.Context, ean, reference string) ([]OfferResponse, error) {
+	q := url.Values{}
+	if ean != "" {
+		q.Set("eans", ean)
+	} else {
+		q.Set("reference", reference)
+	}
+	var resp offerListResponse
+	if err := c.doJSON(ctx, http.MethodGet, "/offers?"+q.Encode(), offerAccept, nil, &resp); err != nil {
+		return nil, err
+	}
+	return resp.Offers, nil
+}
+
+// SetOfferStock PATCHes only the stock -- absent fields stay as they are.
+func (c *Client) SetOfferStock(ctx context.Context, offerID string, amount int) error {
+	return c.doJSON(ctx, http.MethodPatch, "/offers/"+url.PathEscape(offerID), offerAccept,
+		PatchOfferRequest{Stock: &Stock{Amount: amount, ManagedByRetailer: true}}, nil)
+}
+
+// DeleteOffer removes an offer (204, synchronous under v11).
+func (c *Client) DeleteOffer(ctx context.Context, offerID string) error {
+	return c.doJSON(ctx, http.MethodDelete, "/offers/"+url.PathEscape(offerID), offerAccept, nil, nil)
 }
 
 // FindOfferByEAN looks up whether an offer already exists on Bol for this

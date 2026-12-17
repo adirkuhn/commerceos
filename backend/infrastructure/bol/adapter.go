@@ -132,6 +132,10 @@ func (a *Adapter) GetOffer(ctx context.Context, offerID string) (integrationsDom
 	if err != nil {
 		return integrationsDomain.BolOffer{}, fmt.Errorf("bol: get offer %s: %w", offerID, err)
 	}
+	return toBolOffer(resp), nil
+}
+
+func toBolOffer(resp OfferResponse) integrationsDomain.BolOffer {
 	out := integrationsDomain.BolOffer{OfferID: resp.OfferID, EAN: resp.EAN, Reference: resp.Reference, OnHold: resp.OnHoldByRetailer}
 	if resp.Stock != nil {
 		out.StockAmount = resp.Stock.Amount
@@ -139,7 +143,33 @@ func (a *Adapter) GetOffer(ctx context.Context, offerID string) (integrationsDom
 	for _, p := range resp.Pricing.BundlePrices {
 		out.Prices = append(out.Prices, integrationsDomain.BolPrice{Quantity: p.Quantity, UnitPrice: p.UnitPrice})
 	}
+	return out
+}
+
+func (a *Adapter) ListOffers(ctx context.Context, filter integrationsDomain.BolOfferFilter) ([]integrationsDomain.BolOffer, error) {
+	resp, err := a.client.ListOffers(ctx, filter.EAN, filter.Reference)
+	if err != nil {
+		return nil, fmt.Errorf("bol: list offers: %w", err)
+	}
+	out := make([]integrationsDomain.BolOffer, len(resp))
+	for i, r := range resp {
+		out[i] = toBolOffer(r)
+	}
 	return out, nil
+}
+
+func (a *Adapter) SetOfferStock(ctx context.Context, offerID string, amount int) error {
+	if err := a.client.SetOfferStock(ctx, offerID, amount); err != nil {
+		return fmt.Errorf("bol: set offer %s stock: %w", offerID, err)
+	}
+	return nil
+}
+
+func (a *Adapter) DeleteOffer(ctx context.Context, offerID string) error {
+	if err := a.client.DeleteOffer(ctx, offerID); err != nil {
+		return fmt.Errorf("bol: delete offer %s: %w", offerID, err)
+	}
+	return nil
 }
 
 func (a *Adapter) IsUnknownEAN(err error) bool { return IsUnknownEAN(err) }

@@ -1383,6 +1383,173 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/bol-offers/{productId}/link:
+    post:
+      operationId: linkBolOffer
+      summary: Link an offer that exists on Bol to a variant of this product, then push it
+      description: |
+        The offer must have been made for the variant's EAN (checked on Bol)
+        and not be linked to another listing; the variant must have no
+        offer yet. A push failing afterwards does not undo the link: it is
+        returned as push_error.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/productId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkBolOfferRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolOfferActionResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /integrations/connections/{id}/bol-offer-search:
+    get:
+      operationId: searchBolOffers
+      summary: Look offers up on Bol by EAN, or else by reference
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: ean
+          in: query
+          required: false
+          schema: { type: string, maxLength: 14 }
+        - name: reference
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: ok -- with the product each offer is linked to here, if any.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolOfferSearchResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /integrations/connections/{id}/bol-listings/{listingId}:
+    delete:
+      operationId: unlinkBolOffer
+      summary: Unlink a Bol offer from its product
+      description: |
+        on_bol says what happens to the offer on Bol first: zero_stock
+        (default) sets its stock to 0, delete removes it, keep leaves it.
+        The product is not pushed; while it stays in the Bol channel, a
+        next push links Bol's offer for its EAN again or creates one.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/listingId'
+        - name: on_bol
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/BolOfferRemoval'
+      responses:
+        '200':
+          description: ok -- data is null.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /integrations/connections/{id}/bol-listings/{listingId}/offer:
+    get:
+      operationId: getBolListingOffer
+      summary: The listing's offer as Bol has it now (EAN, stock, prices)
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/listingId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolLiveOfferResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /integrations/connections/{id}/bol-listings/{listingId}/new-offer:
+    post:
+      operationId: createNewBolOffer
+      summary: Let go of the listing's offer and give its product an offer for its EAN now
+      description: |
+        For a product whose EAN changed (a Bol offer cannot change EAN):
+        old_offer (default zero_stock) is done to the current offer, the
+        listing is removed and the product is pushed, which links Bol's
+        offer for its new EAN or creates one.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/listingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBolOfferRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolOfferActionResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /integrations/connections/{id}/bol-listings/{listingId}/move:
+    post:
+      operationId: moveBolOffer
+      summary: Move the listing's offer to the product carrying the offer's EAN, then push both products
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/listingId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoveBolOfferRequest'
+      responses:
+        '200':
+          description: ok -- push_error is the push of the product the offer moved to.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolOfferActionResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/bol-overrides/{productId}:
     get:
       operationId: getBolProductOverride
@@ -1613,6 +1780,13 @@ components:
 
     productId:
       name: productId
+      in: path
+      required: true
+      schema:
+        type: string
+
+    listingId:
+      name: listingId
       in: path
       required: true
       schema:
@@ -2677,6 +2851,105 @@ components:
         not_for_sale_note: { type: string }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    BolOfferRemoval:
+      type: string
+      enum: [zero_stock, delete, keep]
+      description: What happens on Bol to an offer a listing lets go of.
+
+    NewBolOfferRequest:
+      type: object
+      properties:
+        old_offer:
+          $ref: '#/components/schemas/BolOfferRemoval'
+
+    MoveBolOfferRequest:
+      type: object
+      required: [product_id]
+      properties:
+        product_id: { type: string, minLength: 1 }
+
+    LinkBolOfferRequest:
+      type: object
+      required: [offer_id]
+      properties:
+        offer_id: { type: string, minLength: 1, maxLength: 64 }
+        variant_id:
+          type: string
+          nullable: true
+          description: The variant to link; null or absent for a product without variants.
+
+    BolOfferActionResult:
+      type: object
+      properties:
+        push_error:
+          description: The push after the action failed (the action itself stands).
+          allOf:
+            - $ref: '#/components/schemas/BolPushError'
+          nullable: true
+
+    BolPushError:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: 'An error code (errors.json), or INTERNAL.' }
+        message: { type: string }
+        detail: { type: string }
+
+    BolOfferActionResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BolOfferActionResult'
+        error: { nullable: true }
+
+    BolOfferPrice:
+      type: object
+      required: [quantity, unit_price]
+      properties:
+        quantity: { type: integer }
+        unit_price: { type: number }
+
+    BolLiveOffer:
+      type: object
+      required: [offer_id, ean, reference, stock_amount, prices, on_hold]
+      properties:
+        offer_id: { type: string }
+        ean: { type: string }
+        reference: { type: string }
+        stock_amount: { type: integer }
+        prices:
+          type: array
+          items:
+            $ref: '#/components/schemas/BolOfferPrice'
+        on_hold: { type: boolean }
+
+    BolLiveOfferResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/BolLiveOffer'
+        error: { nullable: true }
+
+    BolOfferSearchMatch:
+      type: object
+      required: [offer]
+      properties:
+        offer:
+          $ref: '#/components/schemas/BolLiveOffer'
+        linked_to:
+          allOf:
+            - $ref: '#/components/schemas/BolOfferHolder'
+          nullable: true
+
+    BolOfferSearchResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BolOfferSearchMatch'
+        error: { nullable: true }
 
     BolOfferProductRef:
       type: object
