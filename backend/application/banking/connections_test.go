@@ -473,6 +473,7 @@ func TestSyncNow_StoresNewTransactionsOnceAndMatchesLikeAnImport(t *testing.T) {
 	require.Len(t, stored, 1)
 	assert.Equal(t, banking.SourceAPI, stored[0].Source)
 	assert.Equal(t, bankingapp.FormatAPI, fd.repo.imports[0].Format)
+	assert.Equal(t, c.Provider, fd.repo.imports[0].Provider, "the reading names its provider: a feed of its own (#119)")
 
 	got := fd.conns.byID[c.ID]
 	assert.NotNil(t, got.LastSyncedAt)

@@ -885,7 +885,7 @@ func (s *Service) fetch(ctx context.Context, c *banking.Connection) (SyncResult,
 			if err != nil {
 				return err
 			}
-			imp := &banking.Import{TenantID: a.TenantID, AccountID: a.ID, Format: FormatAPI, CreatedAt: now}
+			imp := &banking.Import{TenantID: a.TenantID, AccountID: a.ID, Format: FormatAPI, Provider: c.Provider, CreatedAt: now}
 			added, err := s.store(ctx, imp, ts)
 			if err != nil {
 				return err

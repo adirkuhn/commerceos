@@ -52,8 +52,10 @@ type bankTransactionModel struct {
 	PayoutOf         *string `gorm:"type:uuid"`
 	// LinkedMinor is read only: linkedSQL works it out.
 	LinkedMinor int64 `gorm:"->;column:linked_minor"`
-	// Format is read only: its import's format, where a query joins it.
+	// Format and Provider are read only: its import's, where a query
+	// joins it.
 	Format    string `gorm:"->;column:import_format"`
+	Provider  string `gorm:"->;column:import_provider"`
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -65,6 +67,7 @@ type bankImportModel struct {
 	TenantID  string `gorm:"type:uuid"`
 	AccountID string `gorm:"type:uuid"`
 	Format    string
+	Provider  *string
 	FileName  string
 	Added     int
 	Skipped   int
@@ -545,7 +548,7 @@ func (r *BankingRepo) AddImported(ctx context.Context, imp *banking.Import, ts [
 	if err != nil {
 		return nil, err
 	}
-	im := bankImportModel{TenantID: imp.TenantID, AccountID: imp.AccountID, Format: imp.Format, FileName: imp.FileName, CreatedBy: imp.CreatedBy, CreatedAt: imp.CreatedAt}
+	im := bankImportModel{TenantID: imp.TenantID, AccountID: imp.AccountID, Format: imp.Format, Provider: providerOrNil(imp.Provider), FileName: imp.FileName, CreatedBy: imp.CreatedBy, CreatedAt: imp.CreatedAt}
 	if err := tx.Create(&im).Error; err != nil {
 		return nil, bankingWriteErr("AddImported import", err)
 	}
@@ -601,7 +604,7 @@ func (r *BankingRepo) ListImports(ctx context.Context, accountID string, limit i
 	}
 	out := make([]banking.Import, len(rows))
 	for i, m := range rows {
-		out[i] = banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, FileName: m.FileName,
+		out[i] = banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, Provider: providerOf(m.Provider), FileName: m.FileName,
 			Added: m.Added, Skipped: m.Skipped, Adopted: m.Adopted, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}
 	}
 	return out, nil
@@ -619,7 +622,7 @@ func (r *BankingRepo) GetImport(ctx context.Context, id string) (*banking.Import
 		}
 		return nil, fmt.Errorf("bankingRepo.GetImport: %w", err)
 	}
-	return &banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, FileName: m.FileName,
+	return &banking.Import{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, Format: m.Format, Provider: providerOf(m.Provider), FileName: m.FileName,
 		Added: m.Added, Skipped: m.Skipped, Adopted: m.Adopted, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt}, nil
 }
 
@@ -715,5 +718,21 @@ func transactionFromModel(m bankTransactionModel) banking.Transaction {
 	return banking.Transaction{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, BookingDate: m.BookingDate, ValueDate: m.ValueDate,
 		AmountMinor: m.AmountMinor, CounterpartyName: m.CounterpartyName, CounterpartyIBAN: m.CounterpartyIBAN, Description: m.Description,
 		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, PayoutOf: m.PayoutOf, LinkedMinor: m.LinkedMinor,
-		Format: m.Format, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+		Format: m.Format, Provider: banking.FeedProvider(m.Provider), CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+}
+
+// providerOrNil stores no provider ("", a file's import) as NULL.
+func providerOrNil(p banking.FeedProvider) *string {
+	if p == "" {
+		return nil
+	}
+	s := string(p)
+	return &s
+}
+
+func providerOf(p *string) banking.FeedProvider {
+	if p == nil {
+		return ""
+	}
+	return banking.FeedProvider(*p)
 }
