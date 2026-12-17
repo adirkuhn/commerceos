@@ -8,6 +8,9 @@ import { useDateFormat } from '../../format/DateFormatProvider'
 import { previewBooksStart, setBooksStart } from '../../journal/api'
 import type { BooksStartPreview, Periods } from '../../journal/types'
 
+// The books always start on the first of a month, so only a month is picked.
+const month = (day: string) => day.slice(0, 7)
+
 // The day the books start: documents dated before it stay as records and
 // are not booked. Setting it removes their bookings for good, so what
 // goes is asked first and shown to confirm, or the reasons it cannot.
@@ -72,7 +75,7 @@ export function BooksStartPanel({ token, from, isOwner, onPeriods }: {
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <div className="w-44">
           <label htmlFor="bk-books-from" className={label}>{t('bookkeeping.booksStart.date')}</label>
-          <input id="bk-books-from" type="date" required value={date} disabled={!isOwner || busy} onChange={e => setDate(e.target.value)} className={input} />
+          <input id="bk-books-from" type="month" required value={month(date)} disabled={!isOwner || busy} onChange={e => setDate(e.target.value ? `${e.target.value}-01` : '')} className={input} />
         </div>
         {isOwner && <button type="submit" disabled={busy || !date || date === from} className={primary}>{t('bookkeeping.booksStart.save')}</button>}
         {isOwner && from && <button type="button" disabled={busy} onClick={() => { void change(null) }} className={secondary}>{t('bookkeeping.booksStart.clear')}</button>}

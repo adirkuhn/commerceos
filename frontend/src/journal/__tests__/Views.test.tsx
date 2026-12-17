@@ -244,6 +244,28 @@ describe('OpeningBalanceView', () => {
     expect(screen.queryByRole('group', { name: 'Customer of line 1' })).not.toBeInTheDocument()
   })
 
+  it('dates a new opening balance on the day the books start', async () => {
+    vi.mocked(api.getOpening).mockResolvedValue(null)
+    vi.mocked(api.getPeriodLock).mockResolvedValueOnce({ books_from: '2026-07-01' })
+    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost />, '/bookkeeping')
+    await waitFor(() => expect(screen.getByLabelText('Start date')).toHaveValue('2026-07-01'))
+  })
+
+  it('keeps 1 January when the books have no start day', async () => {
+    vi.mocked(api.getOpening).mockResolvedValue(null)
+    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost />, '/bookkeeping')
+    expect(await screen.findByText('No opening balance yet.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Start date')).toHaveValue(`${new Date().getFullYear()}-01-01`)
+  })
+
+  it('keeps the date of the current opening balance over the books start', async () => {
+    vi.mocked(api.getOpening).mockResolvedValue(entry({ id: 'o1', kind: 'opening', entry_date: '2026-01-01' }))
+    vi.mocked(api.getPeriodLock).mockResolvedValueOnce({ books_from: '2026-07-01' })
+    renderAt(<OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost />, '/bookkeeping')
+    expect(await screen.findByText(/Current opening balance, posted/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Start date')).toHaveValue('2026-01-01')
+  })
+
   it('clears it after asking', async () => {
     vi.mocked(api.getOpening).mockResolvedValue(entry({ id: 'o1', kind: 'opening', entry_date: '2026-01-01' }))
     vi.mocked(api.setOpening).mockResolvedValue(null)

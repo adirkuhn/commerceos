@@ -17,7 +17,7 @@ const onPeriods = vi.fn()
 function show(from = '', isOwner = true) {
   renderAt(<BooksStartPanel token="t" from={from} isOwner={isOwner} onPeriods={onPeriods} />, '/settings/bookkeeping')
 }
-const pick = (day: string) => fireEvent.change(screen.getByLabelText('Books start on'), { target: { value: day } })
+const pick = (month: string) => fireEvent.change(screen.getByLabelText('Books start on the 1st of'), { target: { value: month } })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -28,7 +28,7 @@ describe('BooksStartPanel', () => {
   it('shows what goes before it sets the day', async () => {
     vi.mocked(api.previewBooksStart).mockResolvedValue(preview({ entries: 120, vat_periods_filed_elsewhere: 1 }))
     show()
-    pick('2026-01-01')
+    pick('2026-01')
     await userEvent.click(screen.getByRole('button', { name: 'Set start date' }))
     const dialog = await screen.findByRole('alertdialog')
     expect(dialog).toHaveTextContent('120 bookings of older documents will be removed for good')
@@ -40,10 +40,21 @@ describe('BooksStartPanel', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Saved')
   })
 
+  it('only offers the first day of a month', async () => {
+    vi.mocked(api.previewBooksStart).mockResolvedValue(preview())
+    show('2026-01-01')
+    const field = screen.getByLabelText('Books start on the 1st of')
+    expect(field).toHaveAttribute('type', 'month')
+    expect(field).toHaveValue('2026-01')
+    pick('2026-07')
+    await userEvent.click(screen.getByRole('button', { name: 'Set start date' }))
+    await waitFor(() => expect(api.previewBooksStart).toHaveBeenCalledWith('t', '2026-07-01'))
+  })
+
   it('changes nothing when cancelled', async () => {
     vi.mocked(api.previewBooksStart).mockResolvedValue(preview({ entries: 2 }))
     show()
-    pick('2026-01-01')
+    pick('2026-01')
     await userEvent.click(screen.getByRole('button', { name: 'Set start date' }))
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
     expect(api.setBooksStart).not.toHaveBeenCalled()
@@ -52,7 +63,7 @@ describe('BooksStartPanel', () => {
   it('says why the books cannot start on a day', async () => {
     vi.mocked(api.previewBooksStart).mockResolvedValue(preview({ own_entries: 3, blockers: ['own_entries', 'vat_filed'] }))
     show()
-    pick('2026-01-01')
+    pick('2026-01')
     await userEvent.click(screen.getByRole('button', { name: 'Set start date' }))
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('There are 3 entries made by hand')
@@ -73,7 +84,7 @@ describe('BooksStartPanel', () => {
 
   it('is for the owner only', () => {
     show('2026-01-01', false)
-    expect(screen.getByLabelText('Books start on')).toBeDisabled()
+    expect(screen.getByLabelText('Books start on the 1st of')).toBeDisabled()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText("Only the shop's owner can change the day the books start.")).toBeInTheDocument()
   })

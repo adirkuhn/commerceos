@@ -771,8 +771,8 @@
     "readOnly": "Alleen eigenaren en beheerders kunnen deze instellingen wijzigen.",
     "booksStart": {
       "title": "Begin van je boekhouding",
-      "hint": "Documenten van vóór deze dag blijven in CommerceOS staan, maar worden niet geboekt. Kies de eerste dag van een maand, meestal 1 januari, en vul op die dag je beginbalans in.",
-      "date": "Boekhouding begint op",
+      "hint": "Documenten van vóór deze dag blijven in CommerceOS staan, maar worden niet geboekt. De boekhouding begint op de eerste dag van de maand die je kiest, meestal januari; vul op die dag je beginbalans in.",
+      "date": "Boekhouding begint op de 1e van",
       "save": "Begindatum instellen",
       "clear": "Begindatum verwijderen",
       "ownerOnly": "Alleen de eigenaar van de winkel kan de begindatum van de boekhouding wijzigen.",
