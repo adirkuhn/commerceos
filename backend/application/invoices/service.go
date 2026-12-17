@@ -74,6 +74,8 @@ type Service struct {
 	fields        requiredFields
 	rates         rateFinder
 	dedupe        *Dedupe
+	// repair is nil when the order total repair is not set up.
+	repair *OrderRepair
 	// payRefs is nil when a source's payment is recorded without looking
 	// for it (see WithPaymentRefs).
 	payRefs paydedupe.Refs

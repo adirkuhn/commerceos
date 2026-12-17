@@ -883,6 +883,47 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/order-total-repair:
+    get:
+      operationId: getOrderTotalRepair
+      summary: Invoices made from an order that do not come to the order's total (dry run, changes nothing)
+      description: >-
+        Before invoices copied their order's lines as charged (issue #116), an invoice made here from a sales order
+        worked its VAT out again, once per rate, and could come to a cent or two more or less than the order. This lists
+        every issued invoice made here from an order (not recorded from elsewhere, not imported, not a credit note) whose
+        total is not its order's, and what applying the repair would do to it: correct_in_place (never sent, in an
+        open period: its lines take the order's amounts as charged, its entry is posted again), credit_and_reissue
+        (sent or booked in a filed period: a credit note cancels it, a new invoice copied from the order replaces it
+        and takes its payments), or nothing with a skip reason (edited_by_hand: its lines are not the ones made from the
+        order; credited; currency; payment_locked). Owner and admin only (403 otherwise).
+      responses:
+        '200':
+          description: the dry run
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderTotalRepairResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: applyOrderTotalRepair
+      summary: Apply the order total repair
+      description: >-
+        Repairs the invoices of the dry run named in invoice_ids (every one the dry run would repair when empty), each
+        in its own transaction; each is looked at again first, so running it again changes nothing more. The journal is
+        never edited: corrections are posted as new entries. A case that cannot be repaired carries its error and the
+        others go on. Owner and admin only (403 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderTotalRepairInput' }
+      responses:
+        '200':
+          description: what was done
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderTotalRepairResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -892,6 +933,51 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    OrderTotalRepairInput:
+      type: object
+      properties:
+        invoice_ids:
+          type: array
+          maxItems: 5000
+          items: { type: string }
+          description: The invoices to repair, from the dry run; empty or left out repairs all it would.
+    OrderTotalRepairCase:
+      type: object
+      required: [invoice_id, invoice_number, sales_order_id, order_number, currency, order_total_minor, invoice_total_minor, difference_minor, paid_minor, sent, period_filed, action, skip_reason, applied, total_after_minor, credit_note_id, credit_note_number, new_invoice_id, new_invoice_number, error]
+      properties:
+        invoice_id: { type: string }
+        invoice_number: { type: string }
+        sales_order_id: { type: string }
+        order_number: { type: string }
+        currency: { type: string }
+        order_total_minor: { type: integer, format: int64 }
+        invoice_total_minor: { type: integer, format: int64 }
+        difference_minor: { type: integer, format: int64, description: The invoice's total less the order's. }
+        paid_minor: { type: integer, format: int64, description: Received for it, less paid back. }
+        sent: { type: boolean, description: Emailed or marked as sent. }
+        period_filed: { type: boolean, description: Booked in a closed year or filed VAT period. }
+        action: { type: string, enum: ['', correct_in_place, credit_and_reissue], description: "What the repair does (does: once applied); empty: nothing, see skip_reason." }
+        skip_reason: { type: string, enum: ['', edited_by_hand, credited, currency, payment_locked] }
+        applied: { type: boolean }
+        total_after_minor: { type: integer, format: int64, description: Once applied, what the order's invoice (the corrected or the new one) comes to. }
+        credit_note_id: { type: string }
+        credit_note_number: { type: string }
+        new_invoice_id: { type: string }
+        new_invoice_number: { type: string }
+        error: { type: string, description: Why applying it failed; empty otherwise. }
+    OrderTotalRepair:
+      type: object
+      required: [checked, cases]
+      properties:
+        checked: { type: integer, description: How many invoices made from an order were looked at. }
+        cases:
+          type: array
+          items: { $ref: '#/components/schemas/OrderTotalRepairCase' }
+    OrderTotalRepairResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/OrderTotalRepair' }
     MergeInput:
       type: object
       required: [duplicate_id]

@@ -84,3 +84,12 @@ var (
 	InvoicePaymentSourceLinked = defineAction("invoices.payment.source_linked",
 		"A source (an import, an order rule) delivered a payment the invoice has already (the same amount, dated at most two days apart); it was linked to the stored one instead of being recorded twice. entity_id is the payment (data: invoice_id, source).")
 )
+
+// The repair of invoices made from an order whose total was not the
+// order's (issue #116; application/invoices.RepairOrderTotals).
+var (
+	InvoiceCorrected = defineAction("invoices.invoice.corrected",
+		"An issued invoice made from a sales order, never sent and in an open period, came to another total than its order (VAT worked out again instead of copied): its lines took the order lines' amounts as charged and its entry is posted again. data: sales_order_id, gross_before_minor_units, gross_minor_units, vat_before_minor_units, vat_minor_units.")
+	InvoiceReissued = defineAction("invoices.invoice.reissued",
+		"An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id).")
+)

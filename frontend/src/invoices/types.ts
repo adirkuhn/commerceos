@@ -324,3 +324,36 @@ export interface InvoiceDuplicateSummary {
   sources: InvoiceDuplicateSource[]
   created_at: string
 }
+
+/** What the order total repair does to an invoice ('' nothing: see skip_reason). */
+export type OrderTotalRepairAction = '' | 'correct_in_place' | 'credit_and_reissue'
+export type OrderTotalRepairSkip = '' | 'edited_by_hand' | 'credited' | 'currency' | 'payment_locked'
+
+/** An invoice made from an order whose total is not the order's (GET/POST /invoices/order-total-repair). */
+export interface OrderTotalRepairCase {
+  invoice_id: string
+  invoice_number: string
+  sales_order_id: string
+  order_number: string
+  currency: string
+  order_total_minor: number
+  invoice_total_minor: number
+  difference_minor: number
+  paid_minor: number
+  sent: boolean
+  period_filed: boolean
+  action: OrderTotalRepairAction
+  skip_reason: OrderTotalRepairSkip
+  applied: boolean
+  total_after_minor: number
+  credit_note_id: string
+  credit_note_number: string
+  new_invoice_id: string
+  new_invoice_number: string
+  error: string
+}
+
+export interface OrderTotalRepair {
+  checked: number
+  cases: OrderTotalRepairCase[]
+}

@@ -871,6 +871,45 @@
       "exchange_result": "winst of verlies als een andere valuta tegen een andere koers betaald wordt",
       "payment_fees": "kosten die een betaalprovider van zijn uitbetalingen inhoudt"
     },
-    "rebooks": "Heeft alleen automatische boekingen: verplaatsen boekt die documenten opnieuw op de nieuwe rekening."
+    "rebooks": "Heeft alleen automatische boekingen: verplaatsen boekt die documenten opnieuw op de nieuwe rekening.",
+    "orderRepair": {
+      "title": "Facturen die afwijken van hun order",
+      "hint": "Oudere facturen die van een order zijn gemaakt, rekenden de btw opnieuw uit en kunnen een cent of twee van de order afwijken. Controleren toont ze en wat het herstel zou doen; er verandert niets tot je herstelt. Nooit verstuurd en in een open periode: ter plekke gecorrigeerd. Verstuurd of in een aangegeven btw-periode: volledig gecrediteerd en opnieuw uitgegeven vanuit de order, met de betalingen meeverhuisd. Facturen die je met de hand hebt aangepast, gecrediteerd of geïmporteerd blijven ongemoeid.",
+      "check": "Facturen controleren",
+      "repair_one": "{{count}} factuur herstellen",
+      "repair_other": "{{count}} facturen herstellen",
+      "failed": "De controle kon niet worden uitgevoerd.",
+      "found_one": "{{count}} van {{checked}} facturen van een order wijkt af van de order.",
+      "found_other": "{{count}} van {{checked}} facturen van een order wijken af van hun order.",
+      "applied_one": "{{count}} factuur hersteld.",
+      "applied_other": "{{count}} facturen hersteld.",
+      "confirmTitle_one": "{{count}} factuur herstellen?",
+      "confirmTitle_other": "{{count}} facturen herstellen?",
+      "confirmCorrect_one": "{{count}} wordt ter plekke gecorrigeerd.",
+      "confirmCorrect_other": "{{count}} worden ter plekke gecorrigeerd.",
+      "confirmReissue_one": "{{count}} is verstuurd of valt in een aangegeven periode: die krijgt een creditnota en een nieuwe factuur, vandaag uitgegeven.",
+      "confirmReissue_other": "{{count}} zijn verstuurd of vallen in een aangegeven periode: elk krijgt een creditnota en een nieuwe factuur, vandaag uitgegeven.",
+      "invoice": "Factuur",
+      "order": "Order",
+      "orderTotal": "Ordertotaal",
+      "invoiceTotal": "Factuurtotaal",
+      "paid": "Betaald",
+      "state": "Status",
+      "what": "Herstel",
+      "sent": "Verstuurd",
+      "filed": "Aangegeven periode",
+      "action": {
+        "correct_in_place": "Ter plekke corrigeren",
+        "credit_and_reissue": "Crediteren en opnieuw uitgeven"
+      },
+      "skip": {
+        "edited_by_hand": "Ongemoeid: met de hand aangepast",
+        "credited": "Ongemoeid: al gecrediteerd",
+        "currency": "Ongemoeid: andere valuta dan de order",
+        "payment_locked": "Ongemoeid: een betaling valt in een aangegeven periode"
+      },
+      "corrected": "Gecorrigeerd naar {{amount}}",
+      "reissued": "Gecrediteerd met {{credit}}, opnieuw uitgegeven als {{invoice}}"
+    }
   }
 }
