@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -937,8 +938,7 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 // attention, unless the customer has an invoicing attention of its own.
 // The address is the order's as a whole, else the customer's: never
 // mixed. The email is the order's, else the customer's. The VAT number,
-// like the email, is not part of the address: the one the buyer gave on
-// the order (a webshop checkout's VAT field), else the customer's.
+// like the email, is not part of the address: see orderVATNumber.
 func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoices.BillTo {
 	t := strings.TrimSpace
 	ob, cb := o.Billing, c.Billing
@@ -950,7 +950,7 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 		attention = person
 	}
 	bill := &invoices.BillTo{Name: name, Attention: attention, Email: firstOf(t(ob.Email), cb.Email, c.Email),
-		VATNumber: firstOf(t(ob.VATNumber), c.VATNumber)}
+		VATNumber: orderVATNumber(ob, c)}
 	// An address is never mixed: the order's as a whole when it has any
 	// of its lines (a country alone is none), else the customer's.
 	addr := customersDomain.Address{Address1: cb.Address1, Address2: cb.Address2, Postcode: cb.Postcode, City: cb.City, Country: cb.Country}
@@ -959,6 +959,23 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 	}
 	bill.Address1, bill.Address2, bill.Postcode, bill.City, bill.Country = addr.Address1, addr.Address2, addr.Postcode, addr.City, addr.Country
 	return bill
+}
+
+// orderVATNumber is the VAT number an invoice from a customer's order is
+// billed under: the one the buyer gave on the order (a webshop checkout's
+// VAT field); else, for an order without a billing company, the
+// customer's; else the customer's only when the order is billed to the
+// customer's own company (parties.SameCompany). An order billed to
+// another company gets none: a VAT number makes the invoice a business
+// sale (no OSS), and the customer's is not that company's.
+func orderVATNumber(ob oms.Address, c customersDomain.Customer) string {
+	if v := strings.TrimSpace(ob.VATNumber); v != "" {
+		return v
+	}
+	if company := strings.TrimSpace(ob.Company); company != "" && !parties.SameCompany(company, c.CompanyName) {
+		return ""
+	}
+	return c.VATNumber
 }
 
 func trimBillTo(b invoices.BillTo) invoices.BillTo {
