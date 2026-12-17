@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -429,6 +430,68 @@ func TestRead_AIDoesNotReplaceANameTheRulesAreSureOf(t *testing.T) {
 	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
 
 	assert.Equal(t, "Voorbeeld Dranken B.V.", w.recs.recs["doc-1"].Supplier.Name)
+}
+
+// goodReceipt reads fine, lines and all, but its name is noise nothing backs:
+// no supplier of the shop has it and the receipt gives no VAT number, KVK
+// number or IBAN (GitHub issue 123).
+const goodReceipt = `Xq Rtvlm Pqo
+Kassabon
+Datum: 12-05-2026
+
+Omschrijving              Aantal    Prijs     Totaal
+Printer paper                  2    50,00     100,00
+
+Subtotaal                                     100,00
+BTW 21%                                        21,00
+Totaal                                        121,00
+`
+
+func TestRead_AIOnlyNamesTheSupplierOfAGoodReadingWhenNothingBacksTheName(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	d := w.docs.docs["doc-1"]
+	d.Kind = incoming.Receipt
+	w.docs.docs["doc-1"] = d
+	w.deps.TextLayer = fakeText{text: goodReceipt}
+	ai := &fakeAI{res: procurementDomain.DocumentExtractionResult{SupplierName: "Example Office Supplies",
+		LineItems: []procurementDomain.ExtractedLineItem{{RawDescription: "Toner", Quantity: 1, UnitCostMinorUnits: 2500}}}}
+	w.deps.AI = ai
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, 1, ai.calls, "an unbacked name goes to the AI model even when the lines read fine")
+	rec := w.recs.recs["doc-1"]
+	assert.Equal(t, "Example Office Supplies", rec.Supplier.Name)
+	got := w.docs.docs["doc-1"]
+	require.Len(t, got.Lines, 1, "the lines the rules read stay")
+	assert.Equal(t, "Printer paper", got.Lines[0].Description)
+	assert.Equal(t, int64(12100), got.Totals().Gross)
+	assert.Equal(t, incoming.MarkRead, rec.Marks[incoming.FieldLines])
+}
+
+func TestRead_AIIsNotAskedForANameSomethingBacks(t *testing.T) {
+	for name, text := range map[string]string{
+		"a known supplier": strings.Replace(goodReceipt, "Xq Rtvlm Pqo", "Beispiel GmbH", 1),
+		"an IBAN":          strings.Replace(goodReceipt, "Kassabon", "Kassabon\nIBAN NL02ABNA0123456789", 1),
+		"a VAT number":     strings.Replace(goodReceipt, "Kassabon", "Kassabon\nBTW-nr NL001234560B01", 1),
+		"a KVK number":     strings.Replace(goodReceipt, "Kassabon", "Kassabon\nKvK 12345678", 1),
+		"a legal form":     strings.Replace(goodReceipt, "Xq Rtvlm Pqo", "Voorbeeld Kantoor B.V.", 1),
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+			d := w.docs.docs["doc-1"]
+			d.Kind = incoming.Receipt
+			w.docs.docs["doc-1"] = d
+			w.deps.TextLayer = fakeText{text: text}
+			ai := &fakeAI{res: procurementDomain.DocumentExtractionResult{SupplierName: "Something Else"}}
+			w.deps.AI = ai
+
+			require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+			assert.Zero(t, ai.calls)
+			assert.NotEqual(t, "Something Else", w.recs.recs["doc-1"].Supplier.Name)
+		})
+	}
 }
 
 func TestRead_LogsWhatTheAIDid(t *testing.T) {

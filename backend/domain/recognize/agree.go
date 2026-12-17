@@ -138,14 +138,8 @@ func disputedName(s Supplier, names []string) bool {
 // unbackedName tells whether only one reading read the supplier's name, and
 // it has no legal form, e-mail domain or website to back it.
 func unbackedName(s Supplier, names []string) bool {
-	if s.Name == "" || hasLegalForm(s.Name) {
+	if s.Name == "" || NameSpeaksForItself(s) {
 		return false
-	}
-	for _, d := range []string{Domain(s.Email), Domain(s.Website)} {
-		label, _, _ := strings.Cut(d, ".")
-		if sameCompany(s.Name, label) {
-			return false
-		}
 	}
 	alike := 0
 	for _, n := range names {
@@ -154,6 +148,25 @@ func unbackedName(s Supplier, names []string) bool {
 		}
 	}
 	return alike < 2
+}
+
+// NameSpeaksForItself tells whether a supplier's name is backed by what it
+// is written with: a legal form (B.V., GmbH …), or the company of its
+// e-mail address or website.
+func NameSpeaksForItself(s Supplier) bool {
+	if s.Name == "" {
+		return false
+	}
+	if hasLegalForm(s.Name) {
+		return true
+	}
+	for _, d := range []string{Domain(s.Email), Domain(s.Website)} {
+		label, _, _ := strings.Cut(d, ".")
+		if sameCompany(s.Name, label) {
+			return true
+		}
+	}
+	return false
 }
 
 // voteID picks the valid value most of values agree on; a tie keeps

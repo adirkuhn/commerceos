@@ -63,11 +63,25 @@ func candidate(s suppliersDomain.Supplier) recognize.Candidate {
 	return c
 }
 
+// Unidentified tells whether nothing backs the supplier a reading read: it
+// is none of the shop's suppliers (all), the document gives no VAT number,
+// KVK number or IBAN, and the name, if any, has no legal form, e-mail
+// domain or website of its own. Such a name may be noise, as OCR makes of
+// a logo.
+func Unidentified(read recognize.Supplier, all []suppliersDomain.Supplier, self recognize.Self) bool {
+	if read.VATNumber != "" || read.KVK != "" || read.IBAN != "" || recognize.NameSpeaksForItself(read) {
+		return false
+	}
+	s, _ := MatchSupplier(read, all, self)
+	return s == nil
+}
+
 // TakeName gives a reading the supplier name the AI read when the rules read
-// none or an unbacked one, and tells whether it did.
-func TakeName(e *recognize.Extraction, name string) bool {
+// none or an unbacked one (unidentified: see Unidentified), and tells
+// whether it did.
+func TakeName(e *recognize.Extraction, name string, unidentified bool) bool {
 	name = strings.TrimSpace(name)
-	if name == "" || e.Supplier.Name != "" && !e.NameUnbacked {
+	if name == "" || e.Supplier.Name != "" && !e.NameUnbacked && !unidentified {
 		return false
 	}
 	e.Supplier.Name, e.NameUnbacked = name, true

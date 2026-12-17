@@ -112,7 +112,7 @@ func (p shopParties) supplierName(read recognize.Extraction, fromAI string) stri
 	if known != nil && by.Confidence() == recognize.Certain {
 		return known.Name
 	}
-	docread.TakeName(&read, fromAI)
+	docread.TakeName(&read, fromAI, false)
 	if known == nil {
 		if s, _ := docread.MatchSupplier(recognize.Supplier{Name: fromAI}, p.suppliers, p.self); s != nil {
 			return s.Name

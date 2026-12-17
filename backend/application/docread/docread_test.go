@@ -139,18 +139,39 @@ func TestMatchSupplier(t *testing.T) {
 
 func TestTakeName(t *testing.T) {
 	for name, tc := range map[string]struct {
-		e    recognize.Extraction
-		ai   string
-		want string
+		e            recognize.Extraction
+		ai           string
+		unidentified bool
+		want         string
 	}{
-		"none read":     {recognize.Extraction{}, " Drinks ", "Drinks"},
-		"unbacked":      {recognize.Extraction{Supplier: recognize.Supplier{Name: "DICKO"}, NameUnbacked: true}, "Drinks", "Drinks"},
-		"backed":        {recognize.Extraction{Supplier: recognize.Supplier{Name: "Shop B.V."}}, "Drinks", "Shop B.V."},
-		"the AI's none": {recognize.Extraction{Supplier: recognize.Supplier{Name: "DICKO"}, NameUnbacked: true}, " ", "DICKO"},
+		"none read":     {recognize.Extraction{}, " Drinks ", false, "Drinks"},
+		"unbacked":      {recognize.Extraction{Supplier: recognize.Supplier{Name: "DICKO"}, NameUnbacked: true}, "Drinks", false, "Drinks"},
+		"unidentified":  {recognize.Extraction{Supplier: recognize.Supplier{Name: "DICKO"}}, "Drinks", true, "Drinks"},
+		"backed":        {recognize.Extraction{Supplier: recognize.Supplier{Name: "Shop B.V."}}, "Drinks", false, "Shop B.V."},
+		"the AI's none": {recognize.Extraction{Supplier: recognize.Supplier{Name: "DICKO"}, NameUnbacked: true}, " ", true, "DICKO"},
 	} {
 		before := tc.e.Supplier.Name
-		assert.Equal(t, tc.want != before, docread.TakeName(&tc.e, tc.ai), name)
+		assert.Equal(t, tc.want != before, docread.TakeName(&tc.e, tc.ai, tc.unidentified), name)
 		assert.Equal(t, tc.want, tc.e.Supplier.Name, name)
+	}
+}
+
+func TestUnidentified(t *testing.T) {
+	all := []suppliersDomain.Supplier{{ID: "s1", Name: "Example Drinks", Status: suppliersDomain.SupplierStatusActive}}
+	for name, tc := range map[string]struct {
+		read recognize.Supplier
+		want bool
+	}{
+		"nothing read":           {recognize.Supplier{}, true},
+		"a name nothing backs":   {recognize.Supplier{Name: "DICKO"}, true},
+		"a supplier of the shop": {recognize.Supplier{Name: "Example Drinks"}, false},
+		"a VAT number":           {recognize.Supplier{Name: "DICKO", VATNumber: "NL001234560B01"}, false},
+		"a KVK number":           {recognize.Supplier{Name: "DICKO", KVK: "12345678"}, false},
+		"an IBAN":                {recognize.Supplier{Name: "DICKO", IBAN: "NL02ABNA0123456789"}, false},
+		"a legal form":           {recognize.Supplier{Name: "Dicko B.V."}, false},
+		"its own website":        {recognize.Supplier{Name: "Dicko", Website: "www.dicko.nl"}, false},
+	} {
+		assert.Equal(t, tc.want, docread.Unidentified(tc.read, all, recognize.Self{}), name)
 	}
 }
 
