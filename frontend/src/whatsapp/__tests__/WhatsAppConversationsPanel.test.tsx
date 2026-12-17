@@ -10,6 +10,10 @@ vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
 }))
 
+// The customer's hover card loads the customer after a short delay: on a
+// busy machine that delay can end within a test (GitHub issue 128).
+vi.mock('../../customers/api', async importOriginal => ({ ...await importOriginal<object>(), getCustomer: vi.fn(() => new Promise(() => {})) }))
+
 vi.mock('../api', () => ({
   listWhatsAppConversations: vi.fn(),
   listWhatsAppConversationMessages: vi.fn(),
