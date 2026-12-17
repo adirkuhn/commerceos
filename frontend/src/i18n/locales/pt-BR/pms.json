@@ -133,6 +133,23 @@
       "hideOwn": "Ocultar valores próprios no Bol",
       "ownHint": "Deixe um campo vazio para seguir o produto. O EAN aqui substitui o código de barras só no Bol.",
       "price": "Preço no Bol"
+    },
+    "offers": {
+      "title": "Ofertas no Bol",
+      "loadFailed": "Não foi possível carregar as ofertas no Bol",
+      "offerId": "Oferta",
+      "eanOnBol": "EAN no Bol",
+      "eanUnknown": "Ainda não conhecido (lido no próximo envio)",
+      "eanNow": "EAN atual",
+      "lastPush": "Último envio",
+      "pushOk": "Enviado",
+      "pushFailed": "Falhou",
+      "notLinked": "Ainda sem oferta. O próximo envio vincula a oferta que o Bol tem para este EAN, ou cria uma.",
+      "eanChanged": "O EAN mudou de {{from}} para {{to}}. Ofertas do Bol não podem mudar de EAN.",
+      "eanChangedHint": "Enquanto o EAN for diferente, nada é enviado para esta oferta, então o estoque e o preço no Bol ficam como estavam.",
+      "offerEanProducts": "Produtos com EAN {{ean}}:",
+      "linkedElsewhere": "A oferta do Bol para o EAN {{ean}} está vinculada a",
+      "linkedElsewhereHint": "Uma oferta só pode estar vinculada a um produto, então este produto não é enviado ao Bol."
     }
   },
   "bolField": {

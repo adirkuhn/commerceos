@@ -1359,6 +1359,30 @@ paths:
         '502':
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/bol-offers/{productId}:
+    get:
+      operationId: listBolOfferLinks
+      summary: How each sellable variant of this product stands with its Bol offer
+      description: |
+        One entry per variant a push sends (a product without variants has
+        one). A Bol offer belongs to one EAN for good: state ean_changed
+        means the linked offer was made for another EAN than the product
+        carries now, so nothing is pushed to it; linked_elsewhere means the
+        offer for the product's EAN is linked to another product. Read from
+        CommerceOS only, Bol is not called.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/productId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BolOfferLinksResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/bol-overrides/{productId}:
     get:
       operationId: getBolProductOverride
@@ -2640,6 +2664,11 @@ components:
         is_variation: { type: boolean }
         sync_status: { type: string, enum: [pending, synced, error] }
         last_synced_at: { type: string, format: date-time, nullable: true }
+        # Why the last push of this listing failed, '' after a good one.
+        last_sync_error: { type: string }
+        # The EAN the channel's record was made for (Bol: an offer belongs
+        # to one EAN for good). '' when not known yet or not a Bol listing.
+        external_ean: { type: string }
         # Bol's own reason(s) the offer isn't for sale (GET
         # /offers/{id}/not-for-sale-reasons, checked after every push) --
         # empty means for sale (or not a Bol listing / never checked).
@@ -2648,6 +2677,62 @@ components:
         not_for_sale_note: { type: string }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    BolOfferProductRef:
+      type: object
+      required: [product_id, product_name]
+      properties:
+        product_id: { type: string }
+        product_name: { type: string }
+
+    BolOfferHolder:
+      type: object
+      required: [product_id, product_name, listing_id, offer_id]
+      properties:
+        product_id: { type: string }
+        product_name: { type: string }
+        listing_id: { type: string }
+        offer_id: { type: string }
+
+    BolOfferLink:
+      type: object
+      required: [sku_code, ean, state, offer_ean_products]
+      properties:
+        variant_id: { type: string, nullable: true }
+        sku_code: { type: string }
+        ean:
+          type: string
+          description: The EAN a push sends now; '' when the SKU has none Bol accepts.
+        state:
+          type: string
+          enum: [not_linked, linked, ean_changed, linked_elsewhere]
+        listing:
+          allOf:
+            - $ref: '#/components/schemas/ProductChannelListing'
+          nullable: true
+        held_by:
+          description: For linked_elsewhere, the product whose listing holds the offer for this EAN.
+          allOf:
+            - $ref: '#/components/schemas/BolOfferHolder'
+          nullable: true
+        offer_ean_products:
+          type: array
+          description: For ean_changed, the other products carrying the EAN the linked offer was made for.
+          items:
+            $ref: '#/components/schemas/BolOfferProductRef'
+        last_push:
+          allOf:
+            - $ref: '#/components/schemas/SyncLogEntry'
+          nullable: true
+
+    BolOfferLinksResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/BolOfferLink'
+        error: { nullable: true }
 
     ProductChannelListingResponse:
       type: object

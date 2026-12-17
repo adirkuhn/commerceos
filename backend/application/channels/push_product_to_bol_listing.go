@@ -2,6 +2,7 @@ package channels
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -38,6 +39,25 @@ func (uc *PushProductToBolUseCase) pushOne(
 		return fail(fmt.Errorf("pushProductToBol: %w", err), nil)
 	}
 
+	// A Bol offer belongs to one EAN for good: Bol's offer update has no
+	// EAN, so pushing a product whose EAN changed to its old offer would
+	// put this product's stock and price on another article, and still
+	// answer success. A listing made before the offer's EAN was stored
+	// learns it from Bol here, once.
+	original := existing
+	if existing.ExternalID != "" {
+		if existing.ExternalEAN == "" {
+			offer, err := client.GetOffer(ctx, existing.ExternalID)
+			if err != nil {
+				return fail(fmt.Errorf("pushProductToBol: read offer: %w", err), nil)
+			}
+			existing.ExternalEAN = offer.EAN
+		}
+		if existing.BolOfferEANChanged(ean) {
+			return uc.refuseEANChange(ctx, product, pu, original, existing, connectionID, ean)
+		}
+	}
+
 	// title wins over product.Name when the merchant set a Bol-only name
 	// override (Bol tab) -- feeds only the Title submitted to Bol's Product
 	// Content API below, nothing else reads it, so this never touches Woo
@@ -69,6 +89,31 @@ func (uc *PushProductToBolUseCase) pushOne(
 	}
 
 	offerFields := bolOfferToFields(offerIn)
+
+	// No local listing yet doesn't mean no Bol offer exists yet -- it may
+	// predate this integration, or a local listing row was lost while the
+	// real offer survived. Blindly POSTing in that case 409 Conflicts
+	// against the existing offer; checking first lets this link and update
+	// it instead, same as if the local listing row had never gone missing.
+	// An offer already linked to another listing is not linked a second
+	// time (one offer feeds one listing): that is a conflict the user
+	// resolves, shown on this product.
+	if existing.ExternalID == "" {
+		foundID, found, err := client.FindOfferByEAN(ctx, ean)
+		if err != nil {
+			return fail(fmt.Errorf("pushProductToBol: find offer by ean: %w", err), offerFields)
+		}
+		if found {
+			holderName, held, err := uc.offerHolder(ctx, connectionID, foundID, ean)
+			if err != nil {
+				return fail(fmt.Errorf("pushProductToBol: find listing of offer: %w", err), offerFields)
+			}
+			if held {
+				return fail(fmt.Errorf("pushProductToBol: %w: %s", channelsDomain.ErrBolOfferLinkedElsewhere, holderName), offerFields)
+			}
+			existing.ExternalID = foundID
+		}
+	}
 
 	// Product content (manufacturer info, ingredients, etc -- the Bol tab's
 	// "Product content" section) is submitted whenever the merchant has
@@ -118,21 +163,6 @@ func (uc *PushProductToBolUseCase) pushOne(
 		contentSubmitted = true
 	}
 
-	// No local listing yet doesn't mean no Bol offer exists yet -- it may
-	// predate this integration, or a local listing row was lost while the
-	// real offer survived. Blindly POSTing in that case 409 Conflicts
-	// against the existing offer; checking first lets this link and update
-	// it instead, same as if the local listing row had never gone missing.
-	if existing.ExternalID == "" {
-		foundID, found, err := client.FindOfferByEAN(ctx, ean)
-		if err != nil {
-			return fail(fmt.Errorf("pushProductToBol: find offer by ean: %w", err), offerFields)
-		}
-		if found {
-			existing.ExternalID = foundID
-		}
-	}
-
 	var offerID string
 	if existing.ExternalID != "" {
 		if err := client.UpdateOffer(ctx, existing.ExternalID, offerIn); err != nil {
@@ -174,13 +204,18 @@ func (uc *PushProductToBolUseCase) pushOne(
 	note := uc.checkNotForSale(ctx, client, offerID)
 
 	variantID := bolListingVariantID(product, pu.Variant.ID)
+	// An offer created or found by EAN here was made for ean; an offer
+	// linked before keeps the EAN known for it (checked equal above).
+	if existing.ID == "" {
+		existing.ExternalEAN = ean
+	}
 	if existing.ID != "" {
 		noteChanged := note != existing.NotForSaleNote
-		before := existing
 		existing.ExternalID = offerID
 		existing.SyncStatus = channelsDomain.SyncStatusSynced
+		existing.LastSyncError = ""
 		existing.NotForSaleNote = note
-		if err := uc.saveListing(ctx, &existing, &before); err != nil {
+		if err := uc.saveListing(ctx, &existing, &original); err != nil {
 			return channelsDomain.ProductChannelListing{}, err
 		}
 		if noteChanged && note != "" {
@@ -193,7 +228,7 @@ func (uc *PushProductToBolUseCase) pushOne(
 
 	listing := channelsDomain.ProductChannelListing{
 		ProductID: product.ID, ConnectionID: connectionID,
-		Provider: string(integrationsDomain.ProviderBol), ExternalID: offerID,
+		Provider: string(integrationsDomain.ProviderBol), ExternalID: offerID, ExternalEAN: existing.ExternalEAN,
 		VariantID: variantID, IsVariation: false, SyncStatus: channelsDomain.SyncStatusSynced,
 		NotForSaleNote: note,
 	}
@@ -206,6 +241,59 @@ func (uc *PushProductToBolUseCase) pushOne(
 	recordSyncLog(ctx, uc.db, uc.syncLogRepo, uc.outbox, listing, channelsDomain.SyncFlowPush,
 		channelsDomain.SyncLogStatusSuccess, "", mergeFields(bolOfferToFields(offerIn), contentAttrs))
 	return listing, nil
+}
+
+// refuseEANChange keeps a product whose EAN changed away from its old
+// offer: nothing is sent to Bol, the listing is marked as failed with the
+// reason (it keeps its offer until the user decides what to do with it)
+// and the attempt is logged as failed.
+func (uc *PushProductToBolUseCase) refuseEANChange(ctx context.Context, product pmsDomain.Product, pu variantPush,
+	original, listing channelsDomain.ProductChannelListing, connectionID, ean string) (channelsDomain.ProductChannelListing, error) {
+	cause := fmt.Errorf("%w: from %s to %s", channelsDomain.ErrBolOfferEANChanged, listing.ExternalEAN, ean)
+	listing.SyncStatus = channelsDomain.SyncStatusError
+	listing.LastSyncError = cause.Error()
+	if listing.SyncStatus != original.SyncStatus || listing.LastSyncError != original.LastSyncError || listing.ExternalEAN != original.ExternalEAN {
+		if err := uc.saveListing(ctx, &listing, &original); err != nil {
+			return channelsDomain.ProductChannelListing{}, err
+		}
+	}
+	uc.recordFailure(ctx, product, pu, listing, connectionID, cause, map[string]string{"ean": ean, "offer_ean": listing.ExternalEAN})
+	return channelsDomain.ProductChannelListing{}, fmt.Errorf("pushProductToBol: %w", cause)
+}
+
+// offerHolder reports whether another listing on this connection already
+// holds offerID, and that listing's product name. Bol found the offer by
+// ean, so a holder that did not know its offer's EAN yet learns it here --
+// its own next push then sees whether its product still carries it.
+func (uc *PushProductToBolUseCase) offerHolder(ctx context.Context, connectionID, offerID, ean string) (string, bool, error) {
+	var name string
+	var held bool
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		holder, err := uc.listingRepo.FindByExternalID(ctx, connectionID, offerID)
+		if errors.Is(err, channelsDomain.ErrListingNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		held = true
+		name = holder.ProductID
+		if p, err := uc.productRepo.FindByID(ctx, holder.ProductID); err == nil {
+			name = p.Name
+		} else if !errors.Is(err, pmsDomain.ErrProductNotFound) {
+			return err
+		}
+		if holder.ExternalEAN != "" {
+			return nil
+		}
+		before := *holder
+		holder.ExternalEAN = ean
+		if err := uc.listingRepo.Update(ctx, holder); err != nil {
+			return err
+		}
+		return recordListingUpdated(ctx, uc.outbox, before, *holder)
+	})
+	return name, held, err
 }
 
 // checkNotForSale calls Bol's own not-for-sale-reasons diagnostic and

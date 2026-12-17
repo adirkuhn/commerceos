@@ -128,6 +128,29 @@ func (c *Client) SetOfferOnHold(ctx context.Context, offerID string, onHold bool
 	return c.doJSON(ctx, http.MethodPatch, "/offers/"+url.PathEscape(offerID), offerAccept, PatchOfferRequest{OnHoldByRetailer: &onHold}, nil)
 }
 
+// OfferResponse is the part of Bol's GET /offers/{offer-id} response this
+// client reads (v11 OfferResponse; ean is optional in the spec, but every
+// offer created with an EAN has one).
+type OfferResponse struct {
+	OfferID          string  `json:"offerId"`
+	EAN              string  `json:"ean"`
+	Reference        string  `json:"reference"`
+	OnHoldByRetailer bool    `json:"onHoldByRetailer"`
+	Pricing          Pricing `json:"pricing"`
+	Stock            *struct {
+		Amount int `json:"amount"`
+	} `json:"stock"`
+}
+
+// GetOffer reads one offer -- synchronous, read-only.
+func (c *Client) GetOffer(ctx context.Context, offerID string) (OfferResponse, error) {
+	var resp OfferResponse
+	if err := c.doJSON(ctx, http.MethodGet, "/offers/"+url.PathEscape(offerID), offerAccept, nil, &resp); err != nil {
+		return OfferResponse{}, err
+	}
+	return resp, nil
+}
+
 type offerListResponse struct {
 	Offers []offerSummary `json:"offers"`
 }

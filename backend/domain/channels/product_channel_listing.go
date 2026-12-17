@@ -28,6 +28,12 @@ type ProductChannelListing struct {
 	ConnectionID string // integrations.Connection.ID
 	Provider     string // denormalized from the connection, e.g. "woocommerce"
 	ExternalID   string // the product's id on the channel's own system
+	// ExternalEAN is the EAN the channel's record was made for -- Bol
+	// only: a Bol offer belongs to one EAN for good, so when the product's
+	// EAN no longer matches this, the offer is the wrong article (see
+	// BolOfferEANChanged). "" means not known yet (a listing made before
+	// this was stored, filled on its next push) or not a Bol listing.
+	ExternalEAN string
 	// VariantID is nil for the "product-level" row: either a legacy
 	// single-SKU simple product, or (when
 	// pms.Product.SyncVariantsAsWooVariations is true) the PARENT variable
@@ -72,6 +78,15 @@ type ProductChannelListing struct {
 	GatedAt   *time.Time
 	CreatedAt time.Time
 	UpdatedAt time.Time
+}
+
+// BolOfferEANChanged reports whether this listing's Bol offer was made for
+// a different EAN than ean, the EAN the product carries now. Bol does not
+// let an offer change its EAN, so pushing to it would put this product's
+// stock and price on another article. An unknown ExternalEAN is not a
+// change.
+func (l ProductChannelListing) BolOfferEANChanged(ean string) bool {
+	return l.ExternalEAN != "" && l.ExternalEAN != ean
 }
 
 // IsGated reports whether this listing is currently blocked from any

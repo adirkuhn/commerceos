@@ -587,3 +587,12 @@ describe('backfillWooOrderPayments', () => {
     await expect(api.backfillWooOrderPayments('tok', 'conn-bol', 'c1')).rejects.toThrow('integration provider not supported')
   })
 })
+
+describe('listBolOfferLinks', () => {
+  it('reads the product offer links of a Bol connection', async () => {
+    mockFetch([{ sku_code: 'W-1', ean: '2000000000015', state: 'not_linked', offer_ean_products: [] }])
+    const result = await api.listBolOfferLinks(TOKEN, 'conn-1', 'prod-1')
+    expect(result[0].state).toBe('not_linked')
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/integrations/connections/conn-1/bol-offers/prod-1')
+  })
+})

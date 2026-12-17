@@ -804,6 +804,29 @@ func (s *stubListingRepo) Create(_ context.Context, l *channelsDomain.ProductCha
 	s.listByProduct[l.ProductID] = append(s.listByProduct[l.ProductID], *l)
 	return nil
 }
+
+// FindByExternalEAN scans every listing the stub knows (by product and by
+// external id) for one made for ean on connectionID.
+func (s *stubListingRepo) FindByExternalEAN(_ context.Context, connectionID, ean string) (*channelsDomain.ProductChannelListing, error) {
+	if ean == "" {
+		return nil, channelsDomain.ErrListingNotFound
+	}
+	for _, ls := range s.listByProduct {
+		for _, l := range ls {
+			if l.ConnectionID == connectionID && l.ExternalEAN == ean {
+				found := l
+				return &found, nil
+			}
+		}
+	}
+	for _, l := range s.byExternalID {
+		if l.ConnectionID == connectionID && l.ExternalEAN == ean {
+			found := l
+			return &found, nil
+		}
+	}
+	return nil, channelsDomain.ErrListingNotFound
+}
 func (s *stubListingRepo) FindByExternalID(_ context.Context, _, externalID string) (*channelsDomain.ProductChannelListing, error) {
 	if s.findErr != nil {
 		return nil, s.findErr

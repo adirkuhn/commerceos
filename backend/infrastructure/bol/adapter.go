@@ -127,6 +127,21 @@ func (a *Adapter) FindOfferByEAN(ctx context.Context, ean string) (string, bool,
 	return a.client.FindOfferByEAN(ctx, ean)
 }
 
+func (a *Adapter) GetOffer(ctx context.Context, offerID string) (integrationsDomain.BolOffer, error) {
+	resp, err := a.client.GetOffer(ctx, offerID)
+	if err != nil {
+		return integrationsDomain.BolOffer{}, fmt.Errorf("bol: get offer %s: %w", offerID, err)
+	}
+	out := integrationsDomain.BolOffer{OfferID: resp.OfferID, EAN: resp.EAN, Reference: resp.Reference, OnHold: resp.OnHoldByRetailer}
+	if resp.Stock != nil {
+		out.StockAmount = resp.Stock.Amount
+	}
+	for _, p := range resp.Pricing.BundlePrices {
+		out.Prices = append(out.Prices, integrationsDomain.BolPrice{Quantity: p.Quantity, UnitPrice: p.UnitPrice})
+	}
+	return out, nil
+}
+
 func (a *Adapter) IsUnknownEAN(err error) bool { return IsUnknownEAN(err) }
 
 func (a *Adapter) SubmitProductContent(ctx context.Context, in integrationsDomain.BolProductContentInput) error {

@@ -32,6 +32,8 @@ type fakeBolClient struct {
 	listEconomicOperatorsFn func(ctx context.Context) ([]integrationsDomain.BolEconomicOperator, error)
 	findOfferByEANFn        func(ctx context.Context, ean string) (string, bool, error)
 	findOfferEANs           []string
+	getOfferFn              func(ctx context.Context, offerID string) (integrationsDomain.BolOffer, error)
+	getOfferIDs             []string
 	notForSaleReasonsFn     func(ctx context.Context, offerID string) ([]integrationsDomain.BolNotForSaleReason, error)
 	createShipmentFn        func(ctx context.Context, in integrationsDomain.BolShipmentInput) (integrationsDomain.BolProcessStatus, error)
 	createShipmentCalls     []integrationsDomain.BolShipmentInput
@@ -83,6 +85,13 @@ func (f *fakeBolClient) GetOrder(ctx context.Context, orderID string) (*integrat
 		return f.getOrderFn(ctx, orderID)
 	}
 	return &integrationsDomain.BolOrder{OrderID: orderID}, nil
+}
+func (f *fakeBolClient) GetOffer(ctx context.Context, offerID string) (integrationsDomain.BolOffer, error) {
+	f.getOfferIDs = append(f.getOfferIDs, offerID)
+	if f.getOfferFn != nil {
+		return f.getOfferFn(ctx, offerID)
+	}
+	return integrationsDomain.BolOffer{OfferID: offerID}, nil
 }
 func (f *fakeBolClient) FindOfferByEAN(ctx context.Context, ean string) (string, bool, error) {
 	f.findOfferEANs = append(f.findOfferEANs, ean)

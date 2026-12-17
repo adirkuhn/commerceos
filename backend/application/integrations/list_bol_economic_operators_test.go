@@ -46,6 +46,9 @@ func (s *stubBolClient) ListOrders(context.Context, int, string) ([]integrations
 func (s *stubBolClient) GetOrder(context.Context, string) (*integrationsDomain.BolOrder, error) {
 	panic("not used by ListBolEconomicOperatorsUseCase")
 }
+func (s *stubBolClient) GetOffer(context.Context, string) (integrationsDomain.BolOffer, error) {
+	return integrationsDomain.BolOffer{}, nil
+}
 func (s *stubBolClient) FindOfferByEAN(context.Context, string) (string, bool, error) {
 	panic("not used by ListBolEconomicOperatorsUseCase")
 }

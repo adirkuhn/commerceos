@@ -103,12 +103,20 @@ type Handler struct {
 	previewBolPricing               previewBolPricingUC
 	setWhatsAppAIParsing            setWhatsAppAIParsingUC
 	bolVariantOverrides             bolVariantOverridesUC
+	bolOfferLinks                   bolOfferLinksUC
 }
 
 // WithBolVariantOverrides gives the handler the per-variant Bol override
 // use cases.
 func (h *Handler) WithBolVariantOverrides(uc bolVariantOverridesUC) *Handler {
 	h.bolVariantOverrides = uc
+	return h
+}
+
+// WithBolOfferLinks gives the handler the read of a product's Bol offer
+// links.
+func (h *Handler) WithBolOfferLinks(uc bolOfferLinksUC) *Handler {
+	h.bolOfferLinks = uc
 	return h
 }
 
@@ -463,6 +471,8 @@ func Register(
 			apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))),
 	)
 	h.WithBolVariantOverrides(appchannels.NewBolVariantOverrides(db, repositories.NewBolVariantOverrideRepo(db), variantRepo, outboxRepo))
+	h.WithBolOfferLinks(appchannels.NewBolOfferLinks(db, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo,
+		repositories.NewBolVariantOverrideRepo(db), syncLogRepo, skuRepo))
 	RegisterRoutes(rg, h)
 	RegisterPublicRoutes(root, h)
 }

@@ -44,7 +44,10 @@ func recordListingUpdated(ctx context.Context, outbox eventrecord.Enqueuer, befo
 		eventrecord.Data{"product_id": after.ProductID, "connection_id": after.ConnectionID, "provider": after.Provider},
 		eventrecord.NewChanges().
 			Set("variant_id", before.VariantID, after.VariantID).
+			Set("product_id", before.ProductID, after.ProductID).
 			Set("external_id", before.ExternalID, after.ExternalID).
+			Set("external_ean", before.ExternalEAN, after.ExternalEAN).
+			Set("sync_status", string(before.SyncStatus), string(after.SyncStatus)).
 			Set("not_for_sale_note", before.NotForSaleNote, after.NotForSaleNote))
 }
 

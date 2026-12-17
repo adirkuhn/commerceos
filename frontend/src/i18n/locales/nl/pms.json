@@ -133,6 +133,23 @@
       "hideOwn": "Eigen Bol-waarden verbergen",
       "ownHint": "Laat een veld leeg om het product te volgen. De EAN hier vervangt de barcode alleen voor Bol.",
       "price": "Bol-prijs"
+    },
+    "offers": {
+      "title": "Aanbiedingen op Bol",
+      "loadFailed": "Kon de aanbiedingen op Bol niet laden",
+      "offerId": "Aanbieding",
+      "eanOnBol": "EAN op Bol",
+      "eanUnknown": "Nog niet bekend (wordt bij de volgende push gelezen)",
+      "eanNow": "EAN nu",
+      "lastPush": "Laatste push",
+      "pushOk": "Verstuurd",
+      "pushFailed": "Mislukt",
+      "notLinked": "Nog geen aanbieding. De volgende push koppelt de aanbieding die Bol voor deze EAN heeft, of maakt er een.",
+      "eanChanged": "De EAN is gewijzigd van {{from}} naar {{to}}. Een Bol-aanbieding kan niet van EAN veranderen.",
+      "eanChangedHint": "Zolang de EAN verschilt wordt er niets naar deze aanbieding gestuurd, dus voorraad en prijs op Bol blijven zoals ze waren.",
+      "offerEanProducts": "Producten met EAN {{ean}}:",
+      "linkedElsewhere": "De Bol-aanbieding voor EAN {{ean}} is gekoppeld aan",
+      "linkedElsewhereHint": "Een aanbieding kan maar aan één product gekoppeld zijn, dus dit product wordt niet naar Bol gestuurd."
     }
   },
   "bolField": {

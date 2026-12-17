@@ -87,6 +87,8 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, channelsDomain.ErrBolMissingEAN),
 		errors.Is(err, channelsDomain.ErrBolInvalidEAN),
 		errors.Is(err, channelsDomain.ErrBolDuplicateEAN),
+		errors.Is(err, channelsDomain.ErrBolOfferEANChanged),
+		errors.Is(err, channelsDomain.ErrBolOfferLinkedElsewhere),
 		errors.Is(err, channelsDomain.ErrBolVariantsFailed),
 		errors.Is(err, channelsDomain.ErrBolReferenceTooLong),
 		errors.Is(err, channelsDomain.ErrBolInvalidCustomPrice),

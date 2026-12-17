@@ -22,6 +22,7 @@ vi.mock('../../integrations/api', () => ({
   upsertBolProductContent: vi.fn(),
   pushProductToBol: vi.fn(),
   getProductChannelListing: vi.fn(),
+  listBolOfferLinks: vi.fn().mockResolvedValue([]),
   listProductChannelListings: vi.fn().mockResolvedValue([]),
   listBolVariantOverrides: vi.fn().mockResolvedValue([]),
   saveBolVariantOverride: vi.fn(),

@@ -166,7 +166,10 @@ func (h *Handler) ResyncProductToChannels(c *gin.Context, productId genintegrati
 func toGenListing(l channelsDomain.ProductChannelListing) genintegrations.ProductChannelListing {
 	isVariation := l.IsVariation
 	note := l.NotForSaleNote
+	lastErr, ean := l.LastSyncError, l.ExternalEAN
 	return genintegrations.ProductChannelListing{
+		LastSyncError:  &lastErr,
+		ExternalEan:    &ean,
 		Id:             l.ID,
 		ProductId:      l.ProductID,
 		ConnectionId:   l.ConnectionID,
