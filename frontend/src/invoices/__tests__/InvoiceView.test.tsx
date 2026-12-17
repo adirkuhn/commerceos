@@ -75,6 +75,15 @@ describe('InvoiceView reminders', () => {
     expect(await screen.findByText(/There is no email address to send the reminder to/)).toBeInTheDocument()
   })
 
+  it('says a reminder is not sent for an order paid at checkout', async () => {
+    vi.mocked(api.sendInvoiceReminder).mockRejectedValue(new CodedApiError('INVOICE_PAID_AT_CHECKOUT', 'paid at checkout'))
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+
+    await userEvent.click(within(await screen.findByRole('region', { name: 'Payment reminders' })).getByRole('button', { name: 'Send reminder' }))
+
+    expect(await screen.findByText(/The customer paid this order at checkout, so no reminder goes out/)).toBeInTheDocument()
+  })
+
   it('offers no reminder for an invoice that is not late and has none', async () => {
     renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/inv-1')
 
