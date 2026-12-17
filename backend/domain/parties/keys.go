@@ -3,8 +3,9 @@
 // bookkeeping import, a web shop, a document read on arrival) or typed in
 // twice. Strong identifiers (a VAT number, a Chamber of Commerce number,
 // an IBAN, and a customer's own email) link a party a source is about to
-// store to the one already here; a name at one postcode only proposes a
-// pair for the shop to look at. Merging a pair is always the shop's click.
+// store to the one already here; a name at one postcode, or a name alone
+// where nothing else can be compared, only proposes a pair for the shop
+// to look at. Merging a pair is always the shop's click.
 package parties
 
 import (

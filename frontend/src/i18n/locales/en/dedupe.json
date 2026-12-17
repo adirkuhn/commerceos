@@ -24,7 +24,8 @@
     "kvk": "Same KVK number",
     "iban": "Same IBAN",
     "email": "Same email",
-    "name_postcode": "Same name and postcode"
+    "name_postcode": "Same name and postcode",
+    "name": "Same name, nothing else to compare"
   },
   "fields": {
     "name": "Name",

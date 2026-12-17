@@ -372,14 +372,21 @@ func TestDedupeMatrix_Parties(t *testing.T) {
 					e.deliver(b, c.same)
 					ids := e.partyIDs()
 					if c.kind == mbimport.PartySupplier && a == "purchase order" && b == "document reading" {
-						// Known gap, reported: the order gave a name only;
-						// a reading with a VAT number is never linked on a
-						// name alone (parties: name is propose-only), and the
-						// duplicates list pairs names only at one postcode,
-						// which the order's supplier has none of. The shop
-						// gets two suppliers that are not even proposed.
-						require.Len(t, ids, 2)
-						t.Skip("a bare-name supplier (purchase order) and a read one with keys are neither linked nor proposed: needs a name-only proposal reason (domain, API, UI)")
+						// The order gave a name only; a reading with a VAT
+						// number is never linked on a name alone. With
+						// nothing else to compare, the same name proposes
+						// the two on the duplicates list (#120): the shop
+						// merges, never the reading.
+						require.Len(t, ids, 2, "a name alone never links")
+						pairs, err := appparties.NewService(appparties.Deps{DB: e.shop.db, Store: repositories.NewPartyRepo(e.shop.db)}).
+							Duplicates(e.shop.ctx, parties.Supplier)
+						require.NoError(t, err)
+						require.Len(t, pairs, 1, "the two are proposed")
+						assert.Equal(t, []parties.Reason{parties.ByName}, pairs[0].Reasons)
+						assert.False(t, pairs[0].Strong)
+						assert.True(t, e.keyed(a, c.same, pairs[0].Keep.ID), "the order's supplier, stored first, is the one kept")
+						assert.True(t, e.keyed(b, c.same, pairs[0].Drop.ID))
+						return
 					}
 					require.Len(t, ids, 1, "one party for the one real-world party")
 					assert.True(t, e.keyed(a, c.same, ids[0]), "%s points at it", a)

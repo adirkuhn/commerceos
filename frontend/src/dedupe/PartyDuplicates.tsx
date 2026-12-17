@@ -43,6 +43,7 @@ export function PartyDuplicates({ load, merge, linkTo, reload, onMerged }: {
       case 'iban': return t('reasons.iban')
       case 'email': return t('reasons.email')
       case 'name_postcode': return t('reasons.name_postcode')
+      case 'name': return t('reasons.name')
       default: return r
     }
   }, [t])

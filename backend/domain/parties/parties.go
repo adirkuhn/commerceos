@@ -93,6 +93,11 @@ const (
 	// ByNamePostcode is the same name at the same postcode: proposed
 	// only, never linked without the shop.
 	ByNamePostcode Reason = "name_postcode"
+	// ByName is the same name where nothing else can be compared: no
+	// VAT, KVK or IBAN number, email or postcode that both have (one is
+	// typed with a name only, as a supplier made on a purchase order).
+	// Proposed only, never linked without the shop.
+	ByName Reason = "name"
 )
 
 // strong is whether a shared r is enough to link a party of kind without
@@ -112,6 +117,18 @@ func (r Reason) strong(kind Kind) bool {
 // they differ: two companies, whatever else they share.
 func conflict(a, b normal) bool {
 	return a.vat != "" && b.vat != "" && a.vat != b.vat || a.kvk != "" && b.kvk != "" && a.kvk != b.kvk
+}
+
+// comparable is true when a and b both have one of the VAT, KVK or IBAN
+// numbers, the email or the postcode: something besides the name that
+// tells them apart, or pairs them by itself.
+func comparable(a, b normal) bool {
+	for _, f := range [][2]string{{a.vat, b.vat}, {a.kvk, b.kvk}, {a.iban, b.iban}, {a.email, b.email}, {a.postcode, b.postcode}} {
+		if f[0] != "" && f[1] != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // Booking is a journal entry naming a party, not reversed: what merging

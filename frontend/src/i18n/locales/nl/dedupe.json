@@ -24,7 +24,8 @@
     "kvk": "Zelfde KvK-nummer",
     "iban": "Zelfde IBAN",
     "email": "Zelfde e-mail",
-    "name_postcode": "Zelfde naam en postcode"
+    "name_postcode": "Zelfde naam en postcode",
+    "name": "Zelfde naam, verder niets om te vergelijken"
   },
   "fields": {
     "name": "Naam",
