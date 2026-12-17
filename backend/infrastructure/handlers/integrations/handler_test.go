@@ -165,9 +165,11 @@ func (s *stubDeleteAllImportedProducts) Execute(_ context.Context, _ appchannels
 type stubUpdateConnectionSettings struct {
 	out *integrationsDomain.Connection
 	err error
+	got appintegrations.UpdateConnectionSettingsInput
 }
 
 func (s *stubUpdateConnectionSettings) Execute(_ context.Context, in appintegrations.UpdateConnectionSettingsInput) (*integrationsDomain.Connection, error) {
+	s.got = in
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -3247,4 +3249,67 @@ func TestPreviewBolPricingHandler_errors(t *testing.T) {
 			assert.Contains(t, w.Body.String(), `"code":"`+tc.code+`"`)
 		}
 	}
+}
+
+func TestUpdateConnectionSettingsHandler_passesTheWooVATNumberMetaKeys(t *testing.T) {
+	stub := &stubUpdateConnectionSettings{out: &integrationsDomain.Connection{
+		ID: "conn-1", Provider: integrationsDomain.ProviderWooCommerce, WooVATNumberMetaKeys: []string{"_shop_vat_field"},
+	}}
+	r := gin.New()
+	integrationshandler.RegisterRoutes(r.Group("/api/v1"), newUpdateConnectionSettingsTestHandler(stub))
+
+	w := doRequest(r, http.MethodPatch, "/api/v1/integrations/connections/conn-1/settings", map[string]any{
+		"default_currency": "EUR", "woo_vat_number_meta_keys": []string{"_shop_vat_field"},
+	})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, stub.got.WooVATNumberMetaKeys)
+	assert.Equal(t, []string{"_shop_vat_field"}, *stub.got.WooVATNumberMetaKeys)
+	assert.Contains(t, w.Body.String(), `"woo_vat_number_meta_keys":["_shop_vat_field"]`)
+}
+
+func TestUpdateConnectionSettingsHandler_omittedVATMetaKeysStayNil(t *testing.T) {
+	stub := &stubUpdateConnectionSettings{}
+	r := gin.New()
+	integrationshandler.RegisterRoutes(r.Group("/api/v1"), newUpdateConnectionSettingsTestHandler(stub))
+
+	w := doRequest(r, http.MethodPatch, "/api/v1/integrations/connections/conn-1/settings", map[string]any{"default_currency": "EUR"})
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Nil(t, stub.got.WooVATNumberMetaKeys, "omitted keeps the current list")
+}
+
+func TestUpdateConnectionSettingsHandler_invalidVATMetaKeys_returns422(t *testing.T) {
+	r := gin.New()
+	integrationshandler.RegisterRoutes(r.Group("/api/v1"), newUpdateConnectionSettingsTestHandler(
+		&stubUpdateConnectionSettings{err: integrationsDomain.ErrInvalidWooVATNumberMetaKeys}))
+
+	w := doRequest(r, http.MethodPatch, "/api/v1/integrations/connections/conn-1/settings", map[string]any{
+		"default_currency": "EUR", "woo_vat_number_meta_keys": []string{"x"},
+	})
+
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), `"code":"WOO_INVALID_VAT_NUMBER_META_KEYS"`)
+}
+
+func TestConnectionResponse_aWooConnectionShowsTheDefaultVATMetaKeys(t *testing.T) {
+	stub := &stubUpdateConnectionSettings{out: &integrationsDomain.Connection{ID: "conn-1", Provider: integrationsDomain.ProviderWooCommerce}}
+	r := gin.New()
+	integrationshandler.RegisterRoutes(r.Group("/api/v1"), newUpdateConnectionSettingsTestHandler(stub))
+
+	w := doRequest(r, http.MethodPatch, "/api/v1/integrations/connections/conn-1/settings", map[string]any{"default_currency": "EUR"})
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"woo_vat_number_meta_keys":["_billing_vat_number","_vat_number"`)
+}
+
+func TestConnectionResponse_otherProvidersHaveNoVATMetaKeys(t *testing.T) {
+	stub := &stubUpdateConnectionSettings{out: &integrationsDomain.Connection{ID: "conn-1", Provider: integrationsDomain.ProviderBol}}
+	r := gin.New()
+	integrationshandler.RegisterRoutes(r.Group("/api/v1"), newUpdateConnectionSettingsTestHandler(stub))
+
+	w := doRequest(r, http.MethodPatch, "/api/v1/integrations/connections/conn-1/settings", map[string]any{"default_currency": "EUR"})
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.NotContains(t, w.Body.String(), "woo_vat_number_meta_keys")
 }

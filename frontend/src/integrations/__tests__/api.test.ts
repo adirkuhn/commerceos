@@ -284,6 +284,17 @@ describe('updateConnectionSettings', () => {
     })
   })
 
+  it('sends woo_vat_number_meta_keys only when given', async () => {
+    mockFetch(sampleConnection)
+    await api.updateConnectionSettings(TOKEN, 'conn-1', 'EUR', 'wh-1', null, null, undefined, ['_billing_vat_number', '_shop_vat_field'])
+    const [, opts] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+    expect(JSON.parse(opts.body as string)).toEqual({
+      default_currency: 'EUR', default_warehouse_id: 'wh-1',
+      bol_economic_operator_id: null, bol_delivery_code: null,
+      woo_vat_number_meta_keys: ['_billing_vat_number', '_shop_vat_field'],
+    })
+  })
+
   it('throws on not found', async () => {
     mockFetchError('NOT_FOUND', 'integration connection not found', 404)
     await expect(api.updateConnectionSettings(TOKEN, 'missing', 'USD')).rejects.toThrow('integration connection not found')

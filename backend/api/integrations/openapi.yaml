@@ -1877,6 +1877,15 @@ components:
             secret (the API key is the secret half, and that never
             round-trips) -- exposed so the credentials-edit form can
             prefill it. Only set for WhatsApp connections.
+        woo_vat_number_meta_keys:
+          type: array
+          items: { type: string }
+          description: >-
+            The order meta keys the WooCommerce order sync reads the buyer's
+            VAT number from, in order; the first with a value wins. The
+            connection's own list, else the built-in list of the common EU
+            VAT plugins' keys (_billing_vat_number, _vat_number, vat_number,
+            ...). Only set for WooCommerce connections.
         created_at: { type: string, format: date-time }
 
     UpdateConnectionSettingsRequest:
@@ -1901,6 +1910,17 @@ components:
           format: int64
           minimum: 0
           description: Optional. What one parcel costs, in minor units; omit to keep the current value. Negative is rejected (BOL_INVALID_SHIPPING_COST).
+        woo_vat_number_meta_keys:
+          type: array
+          items: { type: string }
+          nullable: true
+          description: >-
+            Optional, WooCommerce connections. The order meta keys to read the
+            buyer's VAT number from, in order. Omit or send null to keep the
+            current list; an empty list (or exactly the built-in list) goes
+            back to the built-in list. Keys are trimmed, blanks and repeats
+            dropped. More than 30 keys, or a key over 255 characters, is
+            rejected (WOO_INVALID_VAT_NUMBER_META_KEYS).
 
     StartWooConnectRequest:
       type: object

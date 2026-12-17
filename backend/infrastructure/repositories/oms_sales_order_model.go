@@ -33,6 +33,7 @@ type salesOrderModel struct {
 	BillingCountry    string
 	BillingEmail      string
 	BillingPhone      string
+	BillingVATNumber  string `gorm:"column:billing_vat_number;not null;default:''"`
 	ShippingFirstName string
 	ShippingLastName  string
 	ShippingCompany   string
@@ -98,7 +99,7 @@ func salesOrderModelFromDomain(o *omsDomain.SalesOrder) salesOrderModel {
 		WarehouseID: o.WarehouseID, CustomerID: o.CustomerID, QuoteID: o.QuoteID,
 		BillingFirstName: bFirst, BillingLastName: bLast, BillingCompany: bCompany,
 		BillingAddress1: bAddr1, BillingAddress2: bAddr2, BillingCity: bCity, BillingState: bState,
-		BillingPostcode: bPostcode, BillingCountry: bCountry, BillingEmail: bEmail, BillingPhone: bPhone,
+		BillingPostcode: bPostcode, BillingCountry: bCountry, BillingEmail: bEmail, BillingPhone: bPhone, BillingVATNumber: o.Billing.VATNumber,
 		ShippingFirstName: sFirst, ShippingLastName: sLast, ShippingCompany: sCompany,
 		ShippingAddress1: sAddr1, ShippingAddress2: sAddr2, ShippingCity: sCity, ShippingState: sState,
 		ShippingPostcode: sPostcode, ShippingCountry: sCountry, ShippingPhone: sPhone,
@@ -129,6 +130,7 @@ func toSalesOrderDomain(m salesOrderModel) *omsDomain.SalesOrder {
 			FirstName: m.BillingFirstName, LastName: m.BillingLastName, Company: m.BillingCompany,
 			Address1: m.BillingAddress1, Address2: m.BillingAddress2, City: m.BillingCity, State: m.BillingState,
 			Postcode: m.BillingPostcode, Country: m.BillingCountry, Email: m.BillingEmail, Phone: m.BillingPhone,
+			VATNumber: m.BillingVATNumber,
 		},
 		Shipping: omsDomain.Address{
 			FirstName: m.ShippingFirstName, LastName: m.ShippingLastName, Company: m.ShippingCompany,

@@ -153,6 +153,7 @@ func TestSaveConnection_keepsWhatTheConnectFormDoesNotCarry(t *testing.T) {
 		BolEconomicOperatorID: &operator, BolDeliveryCode: &delivery, BolShippingCostMinorUnits: 495,
 		SMTPPort: &port, EmailFrom: &from,
 		WhatsAppTestModeEnabled: true, WhatsAppTestPhoneE164: &phone, WhatsAppAIParsingEnabled: true,
+		WooVATNumberMetaKeys: []string{"_shop_vat_field"},
 	}}
 	c := freshWoo()
 
@@ -171,6 +172,7 @@ func TestSaveConnection_keepsWhatTheConnectFormDoesNotCarry(t *testing.T) {
 	assert.True(t, got.WhatsAppTestModeEnabled)
 	assert.Equal(t, &phone, got.WhatsAppTestPhoneE164)
 	assert.True(t, got.WhatsAppAIParsingEnabled)
+	assert.Equal(t, []string{"_shop_vat_field"}, got.WooVATNumberMetaKeys)
 }
 
 func TestSaveConnection_whatTheConnectFormDoesCarryWins(t *testing.T) {

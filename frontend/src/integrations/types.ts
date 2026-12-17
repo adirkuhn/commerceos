@@ -35,6 +35,9 @@ export interface Connection {
   whatsapp_test_phone_e164?: string | null
   whatsapp_ai_parsing_enabled?: boolean
   whatsapp_instance_name?: string | null
+  // The order meta keys the WooCommerce order sync reads the buyer's VAT
+  // number from: the connection's own, else the defaults. WooCommerce only.
+  woo_vat_number_meta_keys?: string[]
   created_at: string
 }
 

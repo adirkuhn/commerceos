@@ -82,6 +82,10 @@ var (
 	// ErrInvalidBolShippingCost guards UpdateConnectionSettingsUseCase: the
 	// per-parcel shipping cost can't be negative.
 	ErrInvalidBolShippingCost = errs.New("BOL_INVALID_SHIPPING_COST", "bol shipping cost can't be negative")
+	// ErrInvalidWooVATNumberMetaKeys guards UpdateConnectionSettingsUseCase:
+	// at most MaxWooVATNumberMetaKeys keys, each at most MaxWooMetaKeyLength
+	// characters (WordPress's own meta_key limit).
+	ErrInvalidWooVATNumberMetaKeys = errs.New("WOO_INVALID_VAT_NUMBER_META_KEYS", "too many VAT number meta keys, or one too long")
 	// ErrBolEconomicOperatorsRequestFailed wraps a live call to Bol's
 	// Economic Operator API -- handlers map it to 502, not 500. Commonly a
 	// 403 because the connection's app registration lacks the

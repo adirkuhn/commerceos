@@ -76,6 +76,9 @@ func (c *Connection) takeOver(previous Connection) {
 	if c.EmailFrom == nil {
 		c.EmailFrom = previous.EmailFrom
 	}
+	if c.WooVATNumberMetaKeys == nil {
+		c.WooVATNumberMetaKeys = previous.WooVATNumberMetaKeys
+	}
 	c.WhatsAppTestModeEnabled = previous.WhatsAppTestModeEnabled
 	c.WhatsAppTestPhoneE164 = previous.WhatsAppTestPhoneE164
 	c.WhatsAppAIParsingEnabled = previous.WhatsAppAIParsingEnabled

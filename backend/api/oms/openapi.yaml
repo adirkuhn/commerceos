@@ -1496,6 +1496,14 @@ components:
         country: { type: string }
         email: { type: string }
         phone: { type: string }
+        vat_number:
+          type: string
+          description: >-
+            The buyer's VAT number as given for this order (a WooCommerce
+            VAT plugin's checkout field, read from the order's meta keys set
+            on the connection). Billing only, like email: always empty on
+            shipping. An invoice made from the order takes it before the
+            customer's VAT number.
 
     SalesOrderStatus:
       type: string

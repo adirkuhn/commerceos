@@ -195,7 +195,7 @@ func (uc *ConvertQuoteToSalesOrderUseCase) buildOrder(ctx context.Context, in Co
 	if err != nil {
 		return appoms.CreateSalesOrderInput{}, nil, err
 	}
-	order.Billing, order.Shipping = omsDomain.Address(customer.Billing), omsDomain.Address(shipping)
+	order.Billing, order.Shipping = orderAddress(customer.Billing), orderAddress(shipping)
 	order.CustomerNote = "Quote " + reference
 	return order, q, nil
 }
@@ -223,4 +223,13 @@ func lineName(row apppms.PriceListRow) string {
 		return row.ProductName + " — " + row.VariantName
 	}
 	return row.ProductName
+}
+
+// orderAddress is a customer's address on an order. The order carries no
+// VAT number of its own here: an invoice falls back to the customer's.
+func orderAddress(a customersDomain.Address) omsDomain.Address {
+	return omsDomain.Address{
+		FirstName: a.FirstName, LastName: a.LastName, Company: a.Company, Address1: a.Address1, Address2: a.Address2,
+		City: a.City, State: a.State, Postcode: a.Postcode, Country: a.Country, Email: a.Email, Phone: a.Phone,
+	}
 }

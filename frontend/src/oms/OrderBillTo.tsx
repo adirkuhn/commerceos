@@ -94,6 +94,9 @@ export function OrderBillTo({ token, order, onChangeCustomer }: {
       ) : (
         <div className="space-y-1">
           <OrderAddress address={order.billing} customerId={order.customer_id} link withEmail />
+          {order.billing?.vat_number && (
+            <p className="text-sm text-ink-2">{t('detail.vatNumber', { number: order.billing.vat_number })}</p>
+          )}
           {onChangeCustomer && (
             <button type="button" onClick={() => setPicking(true)} className="text-2xs text-accent hover:underline">
               {order.customer_id ? t('documents:contact.change') : t('detail.chooseCustomer')}

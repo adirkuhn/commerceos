@@ -112,3 +112,50 @@ func TestFromOrderUnder_ARulesInvoiceIsAddressedTheSameWay(t *testing.T) {
 	assert.Equal(t, "Example Supplies B.V.", inv.BillTo.Name)
 	assert.Equal(t, "Anna Bakker", inv.BillTo.Attention)
 }
+
+// The VAT number the buyer gave on the order (#102, #104) comes before the
+// customer's. Like the email it is not part of the address block: it is
+// taken on its own, the order's else the customer's.
+func TestFromOrder_TheOrdersVATNumberComesBeforeTheCustomers(t *testing.T) {
+	d := orderDeps() // cust-1 has a VAT number of its own
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", Address1: "Industrieweg 10", City: "Amsterdam", VATNumber: "XX000000001"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "XX000000001", inv.BillTo.VATNumber)
+}
+
+func TestFromOrder_AnOrderWithoutAVATNumberTakesTheCustomersAsToday(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", Address1: "Industrieweg 10", City: "Amsterdam", VATNumber: "  "}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "NL123456782B01", inv.BillTo.VATNumber)
+}
+
+func TestFromOrder_TheOrdersVATNumberEvenWhenTheCustomersAddressIsUsed(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d) // no VAT number of its own
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", VATNumber: "XX000000002"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.BillTo{Name: "Example Supplies B.V.", Address1: "Oude Gracht 2", Postcode: "3511 AA", City: "Utrecht", Country: "NL",
+		Email: "anna.billing@example.com", VATNumber: "XX000000002"}, inv.BillTo,
+		"the order has no address lines: the customer's whole address; the VAT number is not part of it")
+}
+
+func TestFromOrder_AnOrderWithoutACustomerCarriesItsVATNumber(t *testing.T) {
+	d := orderDeps()
+	d.orders.order.CustomerID = nil
+	d.orders.order.Billing = oms.Address{Company: "Example Supplies B.V.", City: "Amsterdam", VATNumber: "XX000000003"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "XX000000003", inv.BillTo.VATNumber)
+}

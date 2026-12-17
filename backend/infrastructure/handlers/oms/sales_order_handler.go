@@ -291,7 +291,7 @@ func fromGenAddress(a *genoms.Address) omsDomain.Address {
 		FirstName: strOrEmpty(a.FirstName), LastName: strOrEmpty(a.LastName), Company: strOrEmpty(a.Company),
 		Address1: strOrEmpty(a.Address1), Address2: strOrEmpty(a.Address2), City: strOrEmpty(a.City),
 		State: strOrEmpty(a.State), Postcode: strOrEmpty(a.Postcode), Country: strOrEmpty(a.Country),
-		Email: strOrEmpty(a.Email), Phone: strOrEmpty(a.Phone),
+		Email: strOrEmpty(a.Email), Phone: strOrEmpty(a.Phone), VATNumber: strOrEmpty(a.VatNumber),
 	}
 }
 
@@ -312,7 +312,7 @@ func toGenAddress(a omsDomain.Address) genoms.Address {
 		FirstName: &a.FirstName, LastName: &a.LastName, Company: &a.Company,
 		Address1: &a.Address1, Address2: &a.Address2, City: &a.City,
 		State: &a.State, Postcode: &a.Postcode, Country: &a.Country,
-		Email: &a.Email, Phone: &a.Phone,
+		Email: &a.Email, Phone: &a.Phone, VatNumber: &a.VATNumber,
 	}
 }
 

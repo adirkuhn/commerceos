@@ -35,6 +35,16 @@ describe('OrderBillTo', () => {
     expect(screen.getByText('ana@example.com')).toBeInTheDocument()
   })
 
+  it('shows the VAT number the buyer gave on the order', () => {
+    renderBillTo(order({ billing: { company: 'Example Shop B.V.', address_1: 'Kade 9', vat_number: 'XX000000001' } }))
+    expect(screen.getByText('VAT number: XX000000001')).toBeInTheDocument()
+  })
+
+  it('shows no VAT number line when the order has none', () => {
+    renderBillTo(order())
+    expect(screen.queryByText(/VAT number/)).not.toBeInTheDocument()
+  })
+
   it("names a company customer's order by its company", () => {
     renderBillTo(order({ billing: { company: 'Example Shop B.V.', address_1: 'Kade 9' } }))
     expect(screen.getByRole('link', { name: 'Example Shop B.V.' })).toHaveAttribute('href', '/customers/c-1')

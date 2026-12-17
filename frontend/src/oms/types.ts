@@ -13,6 +13,8 @@ export interface Address {
   country?: string
   email?: string
   phone?: string
+  // The buyer's VAT number as given for the order (billing only).
+  vat_number?: string
 }
 
 export type SalesOrderStatus = 'pending' | 'processing' | 'on-hold' | 'shipped' | 'completed' | 'cancelled' | 'refunded' | 'failed' | 'partially_refunded' | 'awaiting_payment'

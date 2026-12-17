@@ -210,6 +210,7 @@ func TestSalesOrderRepo_Integration_WooFieldsRoundTrip(t *testing.T) {
 			Billing: omsDomain.Address{
 				FirstName: "Jane", LastName: "Doe", Address1: "123 Main St", Address2: "Apt 4",
 				City: "Springfield", State: "IL", Postcode: "62701", Country: "US", Email: "jane@example.com", Phone: "555-0100",
+				VATNumber: "XX000000001",
 			},
 			Shipping: omsDomain.Address{
 				FirstName: "Jane", LastName: "Doe", Address1: "456 Oak Ave", City: "Springfield", Country: "US",
@@ -243,6 +244,8 @@ func TestSalesOrderRepo_Integration_WooFieldsRoundTrip(t *testing.T) {
 	require.Equal(t, "jane@example.com", found.Billing.Email)
 	require.Equal(t, "456 Oak Ave", found.Shipping.Address1)
 	require.Empty(t, found.Shipping.Email, "shipping has no email field, even though the struct is shared with billing")
+	require.Equal(t, "XX000000001", found.Billing.VATNumber)
+	require.Empty(t, found.Shipping.VATNumber, "only billing has a VAT number")
 	require.Equal(t, int64(1480), found.TotalMinorUnits)
 	require.NotNil(t, found.DatePaid)
 	require.Equal(t, "flat_rate", found.ShippingMethod)
@@ -661,7 +664,7 @@ func TestSalesOrderRepo_Integration_Update(t *testing.T) {
 	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		return salesOrderRepo.Update(ctx, orderID, map[string]any{
 			"status": string(omsDomain.SalesOrderStatusCompleted), "stock_decremented": true,
-			"customer_note": "call before delivery",
+			"customer_note": "call before delivery", "billing_vat_number": "XX000000002",
 		})
 	})
 	require.NoError(t, err)
@@ -676,6 +679,7 @@ func TestSalesOrderRepo_Integration_Update(t *testing.T) {
 	require.Equal(t, omsDomain.SalesOrderStatusCompleted, updated.Status)
 	require.True(t, updated.StockDecremented)
 	require.Equal(t, "call before delivery", updated.CustomerNote)
+	require.Equal(t, "XX000000002", updated.Billing.VATNumber)
 }
 
 func TestSalesOrderRepo_Integration_UpdateReturnsNotFoundForAMissingOrder(t *testing.T) {
