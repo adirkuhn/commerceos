@@ -140,3 +140,30 @@ func TestImportWooOrders_reimportPicksUpAShippingMethodChange(t *testing.T) {
 	assert.Equal(t, "PostNL", *call.ShippingMethodTitle)
 	assert.Nil(t, call.LocalDelivery, "none before, none now")
 }
+
+func TestImportWooOrders_reimportWithAnInvalidDateKeepsTheKnownBooking(t *testing.T) {
+	known := &omsDomain.LocalDelivery{Date: dec12, Slot: omsDomain.DeliverySlot{Start: "09:00", End: "22:00"}}
+	wo := frozenWooOrder()
+	wo.Status = "pending"
+	wo.LocalDelivery.Date = "12/19/2026"
+
+	h, result := importOnce(t, wo, existingFrozen(known))
+
+	assert.Empty(t, result.Errors, "a bad value is a warning, never an import error")
+	assert.Equal(t, 1, result.Unchanged, "an invalid date never wipes a known booking")
+	assert.Empty(t, h.updateOrder.calls)
+}
+
+func TestImportWooOrders_reimportWithoutADateStillClearsTheBooking(t *testing.T) {
+	known := &omsDomain.LocalDelivery{Date: dec12}
+	wo := simpleWooOrder()
+	wo.Status = "pending"
+	wo.ShippingMethod, wo.ShippingMethodTitle = "flat_rate", "PostNL"
+
+	h, _ := importOnce(t, wo, existingFrozen(known))
+
+	require.Len(t, h.updateOrder.calls, 1)
+	call := h.updateOrder.calls[0]
+	require.NotNil(t, call.LocalDelivery, "switched to a carrier: the booking is gone in Woo")
+	assert.Nil(t, call.LocalDelivery.Delivery)
+}

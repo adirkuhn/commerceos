@@ -1,6 +1,7 @@
 package channels
 
 import (
+	"errors"
 	"log"
 	"time"
 
@@ -12,13 +13,14 @@ import (
 // wooLocalDelivery parses a Woo order's booked own delivery. Invalid
 // values are logged and dropped (the valid parts are kept): a bad plugin
 // value must never fail the import of the order itself.
-func wooLocalDelivery(wo integrationsDomain.WooOrder, externalOrderID string) *omsDomain.LocalDelivery {
+// The returned error (already logged) says which values were invalid.
+func wooLocalDelivery(wo integrationsDomain.WooOrder, externalOrderID string) (*omsDomain.LocalDelivery, error) {
 	raw := wo.LocalDelivery
 	d, err := omsDomain.ParseLocalDelivery(raw.Date, raw.Slot, raw.PresenceConfirmedAt)
 	if err != nil {
 		log.Printf("woo order %s: booked delivery (date %q, slot %q, presence %q): %v", externalOrderID, raw.Date, raw.Slot, raw.PresenceConfirmedAt, err)
 	}
-	return d
+	return d, err
 }
 
 // applyWooShippingChanges re-syncs the shipping method and the booked
@@ -39,7 +41,13 @@ func applyWooShippingChanges(existing omsDomain.SalesOrder, wo integrationsDomai
 		in.ShippingMethodTitle = &title
 		changed = true
 	}
-	incoming := wooLocalDelivery(wo, externalOrderID)
+	incoming, err := wooLocalDelivery(wo, externalOrderID)
+	// An invalid date never wipes a known booking (same rule as a blank
+	// method): only a date that is gone from Woo clears it.
+	if errors.Is(err, omsDomain.ErrInvalidDeliveryDate) && existing.LocalDelivery != nil {
+		log.Printf("woo order %s: invalid booked delivery date %q, keeping the known booking", externalOrderID, wo.LocalDelivery.Date)
+		return changed
+	}
 	if !sameLocalDelivery(existing.LocalDelivery, incoming) {
 		in.LocalDelivery = &appoms.LocalDeliveryUpdate{Delivery: incoming}
 		changed = true

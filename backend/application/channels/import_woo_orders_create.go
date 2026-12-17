@@ -38,7 +38,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 	shippingMinorUnits, _ := ParseWooPriceToMinorUnits(wo.ShippingTotal)
 	taxMinorUnits, _ := ParseWooPriceToMinorUnits(wo.TotalTax)
 	stockReducing := status.ReducesStock() && !in.SkipStockMovements
-	localDelivery := wooLocalDelivery(wo, externalOrderID)
+	localDelivery, _ := wooLocalDelivery(wo, externalOrderID) // invalid values are logged, never an import error
 	charges := wooCharges(wo)
 	chargeTotals := wooChargeTotals(charges)
 
