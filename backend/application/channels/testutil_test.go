@@ -807,6 +807,19 @@ func (s *stubListingRepo) Create(_ context.Context, l *channelsDomain.ProductCha
 
 // FindByExternalEAN scans every listing the stub knows (by product and by
 // external id) for one made for ean on connectionID.
+// FindByID looks a listing up among those the stub knows by product.
+func (s *stubListingRepo) FindByID(_ context.Context, id string) (*channelsDomain.ProductChannelListing, error) {
+	for _, ls := range s.listByProduct {
+		for _, l := range ls {
+			if l.ID == id {
+				found := l
+				return &found, nil
+			}
+		}
+	}
+	return nil, channelsDomain.ErrListingNotFound
+}
+
 func (s *stubListingRepo) FindByExternalEAN(_ context.Context, connectionID, ean string) (*channelsDomain.ProductChannelListing, error) {
 	if ean == "" {
 		return nil, channelsDomain.ErrListingNotFound
@@ -884,6 +897,16 @@ func (s *stubListingRepo) FindByProductVariantAndConnection(_ context.Context, p
 }
 func (s *stubListingRepo) Update(_ context.Context, l *channelsDomain.ProductChannelListing) error {
 	s.updated = append(s.updated, *l)
+	// A listing can move to another product: it leaves its old one.
+	for pid, ls := range s.listByProduct {
+		for i, existing := range ls {
+			if existing.ID == l.ID && pid != l.ProductID {
+				s.listByProduct[pid] = append(ls[:i:i], ls[i+1:]...)
+				s.listByProduct[l.ProductID] = append(s.listByProduct[l.ProductID], *l)
+				return nil
+			}
+		}
+	}
 	for i, existing := range s.listByProduct[l.ProductID] {
 		if existing.ID == l.ID {
 			s.listByProduct[l.ProductID][i] = *l
@@ -893,6 +916,14 @@ func (s *stubListingRepo) Update(_ context.Context, l *channelsDomain.ProductCha
 }
 func (s *stubListingRepo) Delete(_ context.Context, id string) error {
 	s.deleted = append(s.deleted, id)
+	for pid, ls := range s.listByProduct {
+		for i, existing := range ls {
+			if existing.ID == id {
+				s.listByProduct[pid] = append(ls[:i:i], ls[i+1:]...)
+				break
+			}
+		}
+	}
 	return nil
 }
 func (s *stubListingRepo) ListAll(_ context.Context) ([]channelsDomain.ProductChannelListing, error) {

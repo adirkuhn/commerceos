@@ -596,3 +596,46 @@ describe('listBolOfferLinks', () => {
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/integrations/connections/conn-1/bol-offers/prod-1')
   })
 })
+
+describe('Bol offer actions', () => {
+  it('unlinks with the on_bol choice', async () => {
+    mockFetch(null)
+    await api.unlinkBolOffer(TOKEN, 'conn-1', 'l-1', 'delete')
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(url).toContain('/integrations/connections/conn-1/bol-listings/l-1?on_bol=delete')
+    expect((init as RequestInit).method).toBe('DELETE')
+  })
+
+  it('creates a new offer, moves and links, sending their bodies', async () => {
+    mockFetch({})
+    await api.createNewBolOffer(TOKEN, 'conn-1', 'l-1', 'zero_stock')
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/bol-listings/l-1/new-offer')
+    expect((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body).toBe(JSON.stringify({ old_offer: 'zero_stock' }))
+
+    mockFetch({})
+    await api.moveBolOffer(TOKEN, 'conn-1', 'l-1', 'prod-2')
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/bol-listings/l-1/move')
+    expect((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body).toBe(JSON.stringify({ product_id: 'prod-2' }))
+
+    mockFetch({})
+    await api.linkBolOffer(TOKEN, 'conn-1', 'prod-1', 'offer-a', 'v-1')
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/bol-offers/prod-1/link')
+    expect((vi.mocked(fetch).mock.calls[0][1] as RequestInit).body).toBe(JSON.stringify({ offer_id: 'offer-a', variant_id: 'v-1' }))
+  })
+
+  it('searches by EAN, else by reference', async () => {
+    mockFetch([])
+    await api.searchBolOffers(TOKEN, 'conn-1', { ean: '2000000000015' })
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/bol-offer-search?ean=2000000000015')
+    mockFetch([])
+    await api.searchBolOffers(TOKEN, 'conn-1', { reference: 'W 1' })
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/bol-offer-search?reference=W+1')
+  })
+
+  it('reads the live offer of a listing', async () => {
+    mockFetch({ offer_id: 'offer-a', ean: '2000000000015', reference: '', stock_amount: 3, prices: [], on_hold: false })
+    const offer = await api.getBolListingOffer(TOKEN, 'conn-1', 'l-1')
+    expect(offer.stock_amount).toBe(3)
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain('/bol-listings/l-1/offer')
+  })
+})

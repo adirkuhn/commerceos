@@ -95,6 +95,20 @@ var (
 	// variant) on the same connection -- one offer can feed only one
 	// listing. The detail names the other product.
 	ErrBolOfferLinkedElsewhere = errs.NewWithCause("BOL_OFFER_LINKED_ELSEWHERE", "the Bol offer for this EAN is linked to another product")
+	// ErrBolOfferEANMismatch: an offer can only be linked to (or moved to)
+	// a product variant carrying the EAN the offer was made for; the
+	// detail names both EANs.
+	ErrBolOfferEANMismatch = errs.NewWithCause("BOL_OFFER_EAN_MISMATCH", "the Bol offer belongs to another EAN than this product")
+	// ErrBolOfferRequestFailed wraps a Bol call of a Bol offer action
+	// (read, search, set stock, delete) that failed -- Bol's own reason is
+	// the detail. 502: it is Bol that did not answer as asked.
+	ErrBolOfferRequestFailed = errs.NewWithCause("BOL_OFFER_REQUEST_FAILED", "the request to Bol failed")
+	// ErrListingNotBol: a Bol offer action was asked for a listing of
+	// another channel.
+	ErrListingNotBol = errs.New("CHANNEL_LISTING_NOT_BOL", "this listing is not a Bol offer")
+	// ErrInvalidBolOfferRemoval: what to do with an offer on Bol must be
+	// zero_stock, delete or keep (see BolOfferRemoval).
+	ErrInvalidBolOfferRemoval = errs.New("BOL_OFFER_REMOVAL_INVALID", "choose to set the offer's stock to 0, delete it or keep it")
 	// ErrBolInvalidBundleTiers guards saving a product's Bol bulk prices
 	// (see ValidateBolBundleTiers); the detail names the tier.
 	ErrBolInvalidBundleTiers = errs.NewWithCause("BOL_BUNDLE_TIERS_INVALID", "Bol bulk prices allow at most 3 tiers, quantities from 2 to 24 in increasing order, prices between 1.00 and 9999.00, each lower than the tier before")

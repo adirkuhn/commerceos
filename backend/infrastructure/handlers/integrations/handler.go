@@ -104,6 +104,7 @@ type Handler struct {
 	setWhatsAppAIParsing            setWhatsAppAIParsingUC
 	bolVariantOverrides             bolVariantOverridesUC
 	bolOfferLinks                   bolOfferLinksUC
+	bolOfferActions                 bolOfferActionsUC
 }
 
 // WithBolVariantOverrides gives the handler the per-variant Bol override
@@ -117,6 +118,12 @@ func (h *Handler) WithBolVariantOverrides(uc bolVariantOverridesUC) *Handler {
 // links.
 func (h *Handler) WithBolOfferLinks(uc bolOfferLinksUC) *Handler {
 	h.bolOfferLinks = uc
+	return h
+}
+
+// WithBolOfferActions gives the handler the Bol offer link actions.
+func (h *Handler) WithBolOfferActions(uc bolOfferActionsUC) *Handler {
+	h.bolOfferActions = uc
 	return h
 }
 
@@ -473,6 +480,8 @@ func Register(
 	h.WithBolVariantOverrides(appchannels.NewBolVariantOverrides(db, repositories.NewBolVariantOverrideRepo(db), variantRepo, outboxRepo))
 	h.WithBolOfferLinks(appchannels.NewBolOfferLinks(db, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo,
 		repositories.NewBolVariantOverrideRepo(db), syncLogRepo, skuRepo))
+	h.WithBolOfferActions(appchannels.NewBolOfferActions(db, connRepo, bolinfra.NewClientFactory(), encryptionSecret,
+		productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo, repositories.NewBolVariantOverrideRepo(db), outboxRepo, pushProductToBolUC))
 	RegisterRoutes(rg, h)
 	RegisterPublicRoutes(root, h)
 }

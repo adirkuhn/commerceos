@@ -22,6 +22,9 @@ type stubResyncListingRepo struct {
 func (s *stubResyncListingRepo) Create(context.Context, *channelsDomain.ProductChannelListing) error {
 	return nil
 }
+func (s *stubResyncListingRepo) FindByID(context.Context, string) (*channelsDomain.ProductChannelListing, error) {
+	return nil, channelsDomain.ErrListingNotFound
+}
 func (s *stubResyncListingRepo) FindByExternalEAN(context.Context, string, string) (*channelsDomain.ProductChannelListing, error) {
 	return nil, channelsDomain.ErrListingNotFound
 }

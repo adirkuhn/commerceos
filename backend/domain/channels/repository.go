@@ -7,6 +7,8 @@ import (
 
 type ProductChannelListingRepository interface {
 	Create(ctx context.Context, l *ProductChannelListing) error
+	// FindByID returns ErrListingNotFound when no such listing exists.
+	FindByID(ctx context.Context, id string) (*ProductChannelListing, error)
 	FindByExternalID(ctx context.Context, connectionID, externalID string) (*ProductChannelListing, error)
 	// FindByExternalEAN returns the listing whose channel record was made
 	// for this EAN (ProductChannelListing.ExternalEAN) on this connection,
@@ -36,6 +38,9 @@ type ProductChannelListingRepository interface {
 	// when the actual shape on the channel no longer matches the product's
 	// current SyncVariantsAsWooVariations flag.
 	ListByProductAndConnection(ctx context.Context, productID, connectionID string) ([]ProductChannelListing, error)
+	// Update writes the listing's state and link: the product and variant
+	// it belongs to (a Bol offer can move to the product carrying its EAN),
+	// its external id and EAN, and its sync state.
 	Update(ctx context.Context, l *ProductChannelListing) error
 	// Delete removes one listing row — used to tear down a stale
 	// representation during a sync-mode migration.

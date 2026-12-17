@@ -286,6 +286,15 @@ type bolOfferLinksUC interface {
 	List(ctx context.Context, productID, connectionID string) ([]appchannels.BolOfferLink, error)
 }
 
+type bolOfferActionsUC interface {
+	Unlink(ctx context.Context, in appchannels.UnlinkBolOfferInput) error
+	NewOffer(ctx context.Context, in appchannels.NewBolOfferInput) (appchannels.BolOfferActionResult, error)
+	Move(ctx context.Context, in appchannels.MoveBolOfferInput) (appchannels.BolOfferActionResult, error)
+	Link(ctx context.Context, in appchannels.LinkBolOfferInput) (appchannels.BolOfferActionResult, error)
+	Search(ctx context.Context, connectionID string, filter integrationsDomain.BolOfferFilter) ([]appchannels.BolOfferMatch, error)
+	Offer(ctx context.Context, connectionID, listingID string) (integrationsDomain.BolOffer, error)
+}
+
 type bolVariantOverridesUC interface {
 	List(ctx context.Context, productID, connectionID string) ([]channelsDomain.BolVariantOverride, error)
 	Save(ctx context.Context, in appchannels.SaveBolVariantOverrideInput) (*channelsDomain.BolVariantOverride, error)

@@ -508,3 +508,28 @@ export interface BolOfferLink {
   offer_ean_products: BolOfferProductRef[]
   last_push?: SyncLogEntry | null
 }
+
+// What happens on Bol to an offer a listing lets go of.
+export type BolOfferRemoval = 'zero_stock' | 'delete' | 'keep'
+
+// The push run after a Bol offer action; push_error is set when it failed
+// (the action itself stands).
+export interface BolOfferActionResult {
+  push_error?: { code: string; message: string; detail?: string } | null
+}
+
+// An offer as Bol has it now.
+export interface BolLiveOffer {
+  offer_id: string
+  ean: string
+  reference: string
+  stock_amount: number
+  prices: { quantity: number; unit_price: number }[]
+  on_hold: boolean
+}
+
+export interface BolOfferSearchMatch {
+  offer: BolLiveOffer
+  // The product the offer is linked to here, if any.
+  linked_to?: BolOfferHolder | null
+}
