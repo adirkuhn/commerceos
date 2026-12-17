@@ -273,8 +273,8 @@ func TestUpdateSalesOrder_statusChangeEnqueuesSalesOrderStatusChangedEvent(t *te
 	_, err := uc.Execute(context.Background(), "sales-order-1", appoms.UpdateSalesOrderInput{Status: &status})
 
 	require.NoError(t, err)
-	require.Equal(t, []string{"oms.sales_order.status_changed", "oms.sales_order.updated"}, outboxRepo.calls,
-		"the status event, and the header update with its before/after")
+	require.Equal(t, []string{"oms.sales_order.status_changed"}, outboxRepo.calls,
+		"the status event carries its before/after; no header update for the status alone")
 	assert.Contains(t, string(outboxRepo.payloads[0]), `"sales_order_id":"sales-order-1"`)
 }
 

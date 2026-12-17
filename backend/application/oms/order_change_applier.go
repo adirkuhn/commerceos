@@ -393,12 +393,7 @@ func (a *OrderChangeApplier) markRefunded(ctx context.Context, order *omsDomain.
 	}
 	order.Status = omsDomain.SalesOrderStatusPartiallyRefunded
 	if before != order.Status {
-		if err := eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderUpdated, order.ID,
-			eventrecord.Data{"reason": OrderChangeReasonRefundIssued},
-			eventrecord.NewChanges().Set("status", string(before), string(order.Status))); err != nil {
-			return err
-		}
-		if err := enqueueSalesOrderStatusChanged(ctx, a.outboxRepo, order.ID); err != nil {
+		if err := enqueueSalesOrderStatusChanged(ctx, a.outboxRepo, order.ID, before, order.Status, OrderChangeReasonRefundIssued); err != nil {
 			return err
 		}
 	}
