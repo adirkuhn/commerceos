@@ -6,7 +6,9 @@ var (
 	SalesOrderCreated = defineAction("oms.sales_order.created",
 		"A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count.")
 	SalesOrderUpdated = defineAction("oms.sales_order.updated",
-		"A sales order's flags or totals changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair.")
+		"A sales order's flags, totals or header changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units; for header_updated also number, order_key, status, customer_id, billing_* and shipping_* address fields, customer_note, payment_method, payment_method_title, shipping_method, shipping_method_title, transaction_id, payment_provider, payment_external_id, date_paid, date_completed). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair, header_updated (a staff edit, a webshop re-import or a payment).")
+	SalesOrderDeliveryRebooked = defineAction("oms.sales_order.delivery_rebooked",
+		"A sales order's own delivery was booked, moved to another day or time range, or cleared, e.g. by a webshop re-import (changes: delivery_date, delivery_slot, delivery_presence_confirmed_at, ship_by_date; null when there is none).")
 	SalesOrderEdited = defineAction("oms.sales_order.edited",
 		"Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count.")
 	SalesOrderChargesLined = defineAction("oms.sales_order.charges_lined",

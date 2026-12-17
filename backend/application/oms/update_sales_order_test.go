@@ -273,8 +273,8 @@ func TestUpdateSalesOrder_statusChangeEnqueuesSalesOrderStatusChangedEvent(t *te
 	_, err := uc.Execute(context.Background(), "sales-order-1", appoms.UpdateSalesOrderInput{Status: &status})
 
 	require.NoError(t, err)
-	require.Len(t, outboxRepo.calls, 1)
-	assert.Equal(t, "oms.sales_order.status_changed", outboxRepo.calls[0])
+	require.Equal(t, []string{"oms.sales_order.status_changed", "oms.sales_order.updated"}, outboxRepo.calls,
+		"the status event, and the header update with its before/after")
 	assert.Contains(t, string(outboxRepo.payloads[0]), `"sales_order_id":"sales-order-1"`)
 }
 
@@ -293,7 +293,7 @@ func TestUpdateSalesOrder_noStatusChangeDoesNotEnqueueAnything(t *testing.T) {
 	assert.Empty(t, outboxRepo.calls)
 }
 
-func TestUpdateSalesOrder_nonStatusFieldChangeDoesNotEnqueueAnything(t *testing.T) {
+func TestUpdateSalesOrder_nonStatusFieldChangeRecordsOnlyTheUpdate(t *testing.T) {
 	db := newMockGormDB(t)
 	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: existingOrder(nil)}
 	outboxRepo := &stubOutboxRepo{}
@@ -303,7 +303,7 @@ func TestUpdateSalesOrder_nonStatusFieldChangeDoesNotEnqueueAnything(t *testing.
 	_, err := uc.Execute(context.Background(), "sales-order-1", appoms.UpdateSalesOrderInput{Number: &number})
 
 	require.NoError(t, err)
-	assert.Empty(t, outboxRepo.calls)
+	assert.Equal(t, []string{"oms.sales_order.updated"}, outboxRepo.calls, "no status event without a status change")
 }
 
 func TestUpdateSalesOrder_returnsNotFoundForAMissingOrder(t *testing.T) {

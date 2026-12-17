@@ -7,6 +7,8 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/events"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -97,12 +99,18 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 		updated = *existing
 
 		fields := map[string]any{}
+		var orderKeyBefore string
 		if in.Number != nil {
 			fields["number"] = *in.Number
 			updated.Number = *in.Number
 		}
 		// The order key lives on the order's origin (COM-15).
 		if in.OrderKey != nil {
+			origin, err := uc.origins.Of(ctx, id)
+			if err != nil {
+				return err
+			}
+			orderKeyBefore = origin.ExternalKey
 			if err := uc.origins.SetExternalKey(ctx, id, *in.OrderKey); err != nil {
 				return err
 			}
@@ -197,6 +205,19 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 		fields["updated_at"] = time.Now()
 		if err := uc.salesOrderRepo.Update(ctx, id, fields); err != nil {
 			return err
+		}
+
+		header := salesOrderHeaderChanges(*existing, updated)
+		if in.OrderKey != nil {
+			header.Set("order_key", orderKeyBefore, *in.OrderKey)
+		}
+		if err := recordSalesOrderUpdated(ctx, uc.outboxRepo, id, header, OrderChangeReasonHeaderUpdated); err != nil {
+			return err
+		}
+		if delivery := localDeliveryChanges(*existing, updated); len(delivery.Fields()) > 0 {
+			if err := eventrecord.Record(ctx, uc.outboxRepo, events.SalesOrderDeliveryRebooked, id, delivery); err != nil {
+				return err
+			}
 		}
 
 		// StockDecremented flips through its own conditional write, never
