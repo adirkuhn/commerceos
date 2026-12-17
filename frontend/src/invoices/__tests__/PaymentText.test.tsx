@@ -13,7 +13,7 @@ import type { DraftInput, InvoicePayment } from '../types'
 
 // A payment as read, not to be changed in place unless said otherwise.
 const paid = (p: Partial<InvoicePayment> & Pick<InvoicePayment, 'text' | 'reference' | 'provisional' | 'workflow_id' | 'workflow_name'>): InvoicePayment =>
-  ({ language: 'en', template: '', editable: false, ...p })
+  ({ language: 'en', template: '', editable: false, says_paid: false, ...p })
 
 const renderText = (version = 'v1', id: string | null = 'inv-1') =>
   render(<MemoryRouter><PaymentText token="tok" invoiceId={id} version={version} /></MemoryRouter>)

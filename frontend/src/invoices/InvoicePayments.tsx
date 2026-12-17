@@ -6,7 +6,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { deletePayment, getInvoice, recordPayment } from './api'
+import { deletePayment, getInvoice, invoicePayment, recordPayment } from './api'
 import { parseMinor } from './numbers'
 import type { Invoice, Settlement } from './types'
 import { EntityLink } from '../entities/EntityLink'
@@ -33,8 +33,20 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
   const money = (minor: number) => <Money minor={minor} currency={invoice.currency} />
   const viaBank = usePaidLinks(token, invoice.payments)
 
+  // An invoice issued with the paid text asks to be paid again once its
+  // payment is gone: the shop is told before it goes.
+  const saysPaid = async () => {
+    if (invoice.status !== 'issued') return false
+    try {
+      return (await invoicePayment(token, invoice.id)).says_paid === true
+    } catch {
+      return false
+    }
+  }
+
   const onRemove = async (paymentId: string) => {
-    const ok = await confirm({ title: t('payments.removeTitle'), message: t('payments.removeMessage'), confirmLabel: t('payments.removeConfirm'), destructive: true })
+    const message = await saysPaid() ? `${t('payments.removeMessage')} ${t('payments.removeSaysPaid')}` : t('payments.removeMessage')
+    const ok = await confirm({ title: t('payments.removeTitle'), message, confirmLabel: t('payments.removeConfirm'), destructive: true })
     if (!ok) return
     setError('')
     try {

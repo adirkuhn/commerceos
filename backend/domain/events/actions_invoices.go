@@ -37,6 +37,12 @@ var InvoiceExchangeRateSet = defineAction("invoices.invoice.exchange_rate_set",
 var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",
 	"The layout an invoice or credit note prints in was changed (changes: layout_id).")
 
+// InvoicePaymentTextChanged: an issued invoice's kept payment text was
+// switched, as when the payment of an invoice issued with the paid text is
+// deleted and it asks to be paid again.
+var InvoicePaymentTextChanged = defineAction("invoices.invoice.payment_text_changed",
+	"An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid (changes: says_paid).")
+
 // InvoiceWorkflowChanged: an issued invoice moved to another workflow,
 // which decides its emails and reminders from then on.
 var InvoiceWorkflowChanged = defineAction("invoices.invoice.workflow_changed",

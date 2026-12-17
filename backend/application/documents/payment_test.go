@@ -169,3 +169,34 @@ func TestInvoicePDF_aDraftShowsTheExpectedReference(t *testing.T) {
 	assert.Equal(t, "Betaal € 0,00 voor 27-12-2026 met kenmerk RF63 2026 0007.", f.r.doc.PaymentText)
 	assert.Empty(t, f.r.doc.Number, "the draft itself stays unnumbered")
 }
+
+// SaysPaid: an issued invoice whose kept text is its workflow's paid text
+// (issued with nothing left to pay). Derived from the text it keeps, not
+// stored apart.
+func TestInvoicePayment_saysPaid(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	due := day.AddDate(0, 0, 30)
+	issued := func(id, text string) *invoices.Invoice {
+		return &invoices.Invoice{ID: id, Number: "2026-0009", Status: invoices.Issued, Language: "nl", IssueDate: &day, DueDate: &due,
+			Currency: "EUR", WorkflowID: &trade.ID, PaymentText: text, BillTo: invoices.BillTo{Name: "Jan Voorbeeld"},
+			Lines: []invoices.Line{{Description: "Koffie", QuantityMilli: 1000, UnitPriceMinor: 1000, VATRateBasisPoints: 2100}}}
+	}
+	draft := issued("inv-d", "")
+	draft.Status, draft.Number = invoices.Draft, ""
+	all := stubInvoices{
+		"inv-paid": issued("inv-paid", workflows.StandardPaidPaymentText("nl")),
+		"inv-pay":  issued("inv-pay", "Betaal € 12,10 voor 27-12-2026 met kenmerk RF09 2026 0009."),
+		"inv-old":  issued("inv-old", ""),
+		"inv-d":    draft,
+	}
+	f := withWorkflows(t, stubWorkflows{trade}, all)
+	for id, want := range map[string]bool{"inv-paid": true, "inv-pay": false, "inv-old": false, "inv-d": false} {
+		got, err := f.svc.InvoicePayment(context.Background(), id)
+		require.NoError(t, err)
+		assert.Equal(t, want, got.SaysPaid, id)
+
+		says, err := f.svc.SaysPaid(context.Background(), *all[id])
+		require.NoError(t, err)
+		assert.Equal(t, want, says, id)
+	}
+}

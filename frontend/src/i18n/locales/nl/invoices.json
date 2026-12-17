@@ -157,6 +157,7 @@
     "remove": "Betaling van {{date}} verwijderen",
     "removeTitle": "Deze betaling verwijderen?",
     "removeMessage": "Alleen voor een betaling die per vergissing is geboekt; dat bedrag staat dan weer open.",
+    "removeSaysPaid": "Op deze factuur staat dat hij al betaald is. Als je de betaling verwijdert, krijgt de factuur weer de gewone tekst die om betaling vraagt.",
     "removeConfirm": "Betaling verwijderen",
     "removeFailed": "Kon de betaling niet verwijderen",
     "creditNotes": "Creditnota’s"

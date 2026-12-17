@@ -157,6 +157,7 @@
     "remove": "Remove payment of {{date}}",
     "removeTitle": "Remove this payment?",
     "removeMessage": "Only for a payment recorded by mistake; the invoice is open again for that amount.",
+    "removeSaysPaid": "This invoice says it was already paid. Deleting the payment switches it back to the normal text asking for payment.",
     "removeConfirm": "Remove payment",
     "removeFailed": "Could not remove the payment",
     "creditNotes": "Credit notes"

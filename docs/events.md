@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-450 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+451 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -351,6 +351,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |
+| `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid (changes: says_paid). | envelope |
 | `invoices.invoice.reissued` | action | An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
 | `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |

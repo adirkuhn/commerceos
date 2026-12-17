@@ -203,10 +203,28 @@ describe('InvoiceView', () => {
     renderAt(<InvoiceView {...p} invoice={paidPart()} />, '/invoices/inv-1')
 
     await userEvent.click(screen.getByRole('button', { name: /Remove payment/ }))
-    await acceptConfirm()
+    const dialog = await acceptConfirm()
 
+    expect(dialog).toHaveTextContent('Only for a payment recorded by mistake')
+    expect(dialog).not.toHaveTextContent('says it was already paid')
     await waitFor(() => expect(api.deletePayment).toHaveBeenCalledWith('t', 'inv-1', 'pay-1'))
     expect(p.onChange).toHaveBeenCalled()
+  })
+
+  it('warns that an invoice issued as paid asks to be paid again once its payment is removed', async () => {
+    vi.mocked(api.invoicePayment).mockResolvedValueOnce({ text: 'This invoice has already been paid. Thank you!', reference: 'RF3120260001', provisional: false,
+      workflow_id: 'wf-1', workflow_name: 'Standard', language: 'en', template: '', editable: false, says_paid: true })
+    vi.mocked(api.deletePayment).mockResolvedValue(issued())
+    renderAt(<InvoiceView {...props()} invoice={paidPart()} />, '/invoices/inv-1')
+    await waitFor(() => expect(api.invoicePayment).toHaveBeenCalled())
+    vi.mocked(api.invoicePayment).mockResolvedValueOnce({ text: 'This invoice has already been paid. Thank you!', reference: 'RF3120260001', provisional: false,
+      workflow_id: 'wf-1', workflow_name: 'Standard', language: 'en', template: '', editable: false, says_paid: true })
+
+    await userEvent.click(screen.getByRole('button', { name: /Remove payment/ }))
+    const dialog = await acceptConfirm()
+
+    expect(dialog).toHaveTextContent('This invoice says it was already paid. Deleting the payment switches it back to the normal text asking for payment.')
+    await waitFor(() => expect(api.deletePayment).toHaveBeenCalledWith('t', 'inv-1', 'pay-1'))
   })
 
   it('drafts a credit note and opens it', async () => {

@@ -802,6 +802,10 @@ paths:
     delete:
       operationId: deleteInvoicePayment
       summary: Remove a payment recorded by mistake
+      description: >
+        An invoice issued with the paid text (InvoicePayment.says_paid) that
+        is left with money to pay gets the text asking to be paid again, in
+        the same transaction, so its PDF no longer says it was paid.
       responses:
         '200':
           description: the invoice without the payment
@@ -1442,7 +1446,7 @@ components:
 
     InvoicePayment:
       type: object
-      required: [text, reference, provisional, workflow_id, workflow_name, language, template, editable]
+      required: [text, reference, provisional, workflow_id, workflow_name, language, template, editable, says_paid]
       properties:
         text: { type: string }
         reference: { type: string, description: What to mention when paying (an RF reference when the number allows one). }
@@ -1470,6 +1474,13 @@ components:
             can be changed in place (PUT
             /invoice-workflows/{id}/payment-texts/{language}); an issued
             invoice keeps its own.
+        says_paid:
+          type: boolean
+          description: >-
+            An issued invoice keeps its workflow's paid text: it was issued
+            with nothing left to pay. Deleting its payment switches it back
+            to the text asking to be paid (worked out from the text it
+            keeps, not stored apart).
     InvoicePaymentResponse:
       type: object
       properties:

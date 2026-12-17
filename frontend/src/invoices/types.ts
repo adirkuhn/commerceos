@@ -250,6 +250,8 @@ export interface InvoicePayment {
   template: string
   /** A draft follows its workflow's text, which can be changed in place; an issued invoice keeps its own. */
   editable: boolean
+  /** An issued invoice keeps its workflow's paid text; deleting its payment switches it back to the text asking for payment. */
+  says_paid: boolean
 }
 
 export interface PaymentInput { paid_on: string; amount_minor: number; note?: string }

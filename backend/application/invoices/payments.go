@@ -118,13 +118,21 @@ func (s *Service) recordPayment(ctx context.Context, invoiceID string, in Paymen
 }
 
 // DeletePayment removes a payment recorded by mistake and returns the
-// invoice without it.
+// invoice without it. An invoice issued with the paid text that is left
+// with money to pay asks to be paid again: its text is switched back in
+// the same transaction, so its PDF no longer says it was paid.
 func (s *Service) DeletePayment(ctx context.Context, invoiceID, paymentID string) (*invoices.Invoice, error) {
 	var out *invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, invoiceID)
 		if err != nil {
 			return err
+		}
+		saidPaid := false
+		if s.texts != nil {
+			if saidPaid, err = s.texts.SaysPaid(ctx, *inv); err != nil {
+				return err
+			}
 		}
 		var amount int64
 		var bankTx *string
@@ -149,12 +157,37 @@ func (s *Service) DeletePayment(ctx context.Context, invoiceID, paymentID string
 		if bankTx != nil {
 			data["bank_transaction_id"] = *bankTx
 		}
-		return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, paymentID, data)
+		if err := eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, paymentID, data); err != nil {
+			return err
+		}
+		if !saidPaid || out.Settlement(s.now().UTC()).Balance <= 0 {
+			return nil
+		}
+		return s.askToBePaid(ctx, out)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("deleteInvoicePayment: %w", err)
 	}
 	return out, nil
+}
+
+// askToBePaid gives an issued invoice that said it was paid the text
+// asking to be paid, filled in as when it was issued.
+func (s *Service) askToBePaid(ctx context.Context, inv *invoices.Invoice) error {
+	fresh := *inv
+	fresh.PaymentText = ""
+	text, err := s.texts.PaymentText(ctx, fresh, false)
+	if err != nil {
+		return err
+	}
+	if err := inv.FixPaymentText(text); err != nil {
+		return err
+	}
+	inv.UpdatedAt = s.now().UTC()
+	if err := s.repo.Update(ctx, inv); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentTextChanged, inv.ID, eventrecord.NewChanges().Set("says_paid", true, false))
 }
 
 // BookPaymentOn books a payment that waits for its bank transaction on the

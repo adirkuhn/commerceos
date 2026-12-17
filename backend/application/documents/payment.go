@@ -3,6 +3,7 @@ package documents
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
@@ -32,6 +33,9 @@ type Payment struct {
 	// Editable: the invoice follows its workflow's text (a draft), so the
 	// text can be changed in place; an issued one keeps its own.
 	Editable bool
+	// SaysPaid: an issued invoice keeps its workflow's paid text (see
+	// SaysPaid).
+	SaysPaid bool
 }
 
 // InvoicePayment is the payment text under an invoice, as on its PDF. An
@@ -75,8 +79,50 @@ func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, 
 	if err != nil {
 		return nil, err
 	}
+	says, err := s.saysPaid(ctx, inv, w)
+	if err != nil {
+		return nil, err
+	}
 	return &Payment{Text: d.PaymentText, Reference: values.PaymentReference, Provisional: values.Number != d.Number, Workflow: w,
-		Language: d.Language, Template: w.PaymentText(d.Language), Editable: d.Payable && inv.Status != invoices.Issued}, nil
+		Language: d.Language, Template: w.PaymentText(d.Language), Editable: d.Payable && inv.Status != invoices.Issued, SaysPaid: says}, nil
+}
+
+// SaysPaid reports whether an issued invoice keeps its workflow's paid
+// text: it was issued with nothing left to pay. Worked out from the text
+// it keeps -- it is the paid text filled in for it, and that differs from
+// the text asking to be paid -- so nothing is stored apart. A workflow
+// whose paid text was changed after the invoice was issued no longer
+// recognises it.
+func (s *Service) SaysPaid(ctx context.Context, inv invoices.Invoice) (bool, error) {
+	w, err := s.workflow(ctx, inv.WorkflowID)
+	if err != nil {
+		return false, fmt.Errorf("invoiceSaysPaid: %w", err)
+	}
+	says, err := s.saysPaid(ctx, inv, w)
+	if err != nil {
+		return false, fmt.Errorf("invoiceSaysPaid: %w", err)
+	}
+	return says, nil
+}
+
+func (s *Service) saysPaid(ctx context.Context, inv invoices.Invoice, w workflows.Workflow) (bool, error) {
+	if inv.Status != invoices.Issued || inv.PaymentText == "" || inv.External || inv.IsCreditNote() {
+		return false, nil
+	}
+	fresh := inv
+	fresh.PaymentText = ""
+	d, err := s.invoiceAsPrinted(ctx, fresh, w)
+	if err != nil {
+		return false, err
+	}
+	paid, asks := d, d
+	if _, err := s.fillPaymentText(ctx, &paid, fresh, w, true); err != nil {
+		return false, err
+	}
+	if _, err := s.fillPaymentText(ctx, &asks, fresh, w, false); err != nil {
+		return false, err
+	}
+	return paid.PaymentText != asks.PaymentText && strings.TrimSpace(paid.PaymentText) == inv.PaymentText, nil
 }
 
 // PaymentText is an issued invoice's payment text as printed, filled in
