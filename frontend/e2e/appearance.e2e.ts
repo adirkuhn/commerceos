@@ -4,6 +4,10 @@ import { test, expect, DEFAULT_APPEARANCE_RESPONSE, API_BASE_URL, keepSetting, m
 // live on the whole app, and a saved appearance survives a reload. Runs
 // without a look of one's own, so the shop default is what shows.
 // Screenshots land in e2e-screenshots/.
+// Both describes save the one shop-wide appearance: one after the other,
+// in one worker, not in parallel.
+test.describe.configure({ mode: 'default' })
+
 for (const appearance of ['light', 'dark'] as const) {
   test.describe(`appearance settings, ${appearance}`, () => {
     test.use({ appearance, look: null })
@@ -42,17 +46,17 @@ for (const appearance of ['light', 'dark'] as const) {
         await expect(page.getByRole('status')).toHaveText('Saved')
       }
       await expect(lookGroup.getByRole('radio', { name: 'Ticket Wallet' })).toBeChecked()
-      expect(await htmlHasClass('look-wallet')).toBe(true)
+      await expect.poll(() => htmlHasClass('look-wallet')).toBe(true)
       await page.screenshot({ path: `e2e-screenshots/appearance-${appearance}-default.png` })
 
       await lookGroup.getByRole('radio', { name: 'Graphite' }).check()
       await page.getByText('Round', { exact: true }).click()
       await page.getByText('Compact', { exact: true }).click()
 
-      expect(await htmlHasClass('look-graphite')).toBe(true)
-      expect(await htmlHasClass('look-wallet')).toBe(false)
-      expect(await cssVar('--radius-lg')).toBe('10px')
-      expect(await cssVar('--density')).toBe('0.8')
+      await expect.poll(() => htmlHasClass('look-graphite')).toBe(true)
+      await expect.poll(() => htmlHasClass('look-wallet')).toBe(false)
+      await expect.poll(() => cssVar('--radius-lg')).toBe('10px')
+      await expect.poll(() => cssVar('--density')).toBe('0.8')
       await page.screenshot({ path: `e2e-screenshots/appearance-${appearance}-graphite-preview.png` })
 
       await page.getByRole('button', { name: 'Save appearance' }).click()
@@ -60,11 +64,11 @@ for (const appearance of ['light', 'dark'] as const) {
 
       await page.reload()
       await expect(lookGroup.getByRole('radio', { name: 'Graphite' })).toBeChecked()
-      expect(await htmlHasClass('look-graphite')).toBe(true)
-      expect(await cssVar('--density')).toBe('0.8')
+      await expect.poll(() => htmlHasClass('look-graphite')).toBe(true)
+      await expect.poll(() => cssVar('--density')).toBe('0.8')
       await page.goto('/sales-orders')
       await page.waitForLoadState('networkidle')
-      expect(await htmlHasClass('look-graphite')).toBe(true)
+      await expect.poll(() => htmlHasClass('look-graphite')).toBe(true)
       await page.screenshot({ path: `e2e-screenshots/appearance-${appearance}-graphite-sales-orders.png` })
 
     })
