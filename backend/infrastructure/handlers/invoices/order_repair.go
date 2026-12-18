@@ -73,6 +73,7 @@ func (h *Handler) repairReport(c *gin.Context, report *appinvoices.RepairReport,
 	out := geninvoices.OrderTotalRepair{Checked: report.Checked, Cases: make([]geninvoices.OrderTotalRepairCase, 0, len(report.Cases))}
 	for _, x := range report.Cases {
 		out.Cases = append(out.Cases, geninvoices.OrderTotalRepairCase{
+			Reason:    geninvoices.OrderTotalRepairCaseReason(x.Reason),
 			InvoiceId: x.InvoiceID, InvoiceNumber: x.InvoiceNumber, SalesOrderId: x.SalesOrderID, OrderNumber: x.OrderNumber, Currency: x.Currency,
 			OrderTotalMinor: x.OrderTotal, InvoiceTotalMinor: x.InvoiceTotal, DifferenceMinor: x.Difference(), PaidMinor: x.Paid,
 			Sent: x.Sent, PeriodFiled: x.Filed, Action: geninvoices.OrderTotalRepairCaseAction(x.Action), SkipReason: geninvoices.OrderTotalRepairCaseSkipReason(x.Skip),

@@ -951,8 +951,9 @@ components:
           description: The invoices to repair, from the dry run; empty or left out repairs all it would.
     OrderTotalRepairCase:
       type: object
-      required: [invoice_id, invoice_number, sales_order_id, order_number, currency, order_total_minor, invoice_total_minor, difference_minor, paid_minor, sent, period_filed, action, skip_reason, applied, total_after_minor, credit_note_id, credit_note_number, new_invoice_id, new_invoice_number, error]
+      required: [reason, invoice_id, invoice_number, sales_order_id, order_number, currency, order_total_minor, invoice_total_minor, difference_minor, paid_minor, sent, period_filed, action, skip_reason, applied, total_after_minor, credit_note_id, credit_note_number, new_invoice_id, new_invoice_number, error]
       properties:
+        reason: { type: string, enum: [total, vat_code], description: "Why it is listed: total (it comes to another total than its order) or vat_code (the total is right, but a line is under another VAT code than its order line's)." }
         invoice_id: { type: string }
         invoice_number: { type: string }
         sales_order_id: { type: string }

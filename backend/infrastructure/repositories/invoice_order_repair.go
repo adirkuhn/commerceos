@@ -5,12 +5,13 @@ import (
 	"fmt"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
 // OrderInvoices pages through the issued invoices made here from a sales
 // order -- not recorded from elsewhere, not credit notes, not brought in
 // by the bookkeeping import -- in id order after after, at most limit,
-// each with its order's number, currency and total (application/
+// each with its order's number, currency, total and lines (application/
 // invoices.RepairOrderTotals).
 func (r *InvoiceRepo) OrderInvoices(ctx context.Context, after string, limit int) ([]invoices.OrderInvoice, error) {
 	tx, err := r.tx(ctx)
@@ -54,9 +55,31 @@ func (r *InvoiceRepo) OrderInvoices(ctx context.Context, after string, limit int
 	for _, inv := range list {
 		byID[inv.ID] = inv
 	}
+	orderIDs := make([]string, 0, len(list))
+	for _, inv := range list {
+		if inv.SalesOrderID != nil {
+			orderIDs = append(orderIDs, *inv.SalesOrderID)
+		}
+	}
+	// The page's order lines in one read, each order's in the order
+	// SalesOrderLineItemRepo.ListAllBySalesOrder gives them.
+	var lineRows []salesOrderLineItemModel
+	if err := tx.Where("sales_order_id IN ?", orderIDs).
+		Order("sales_order_id, kind IN ('shipping', 'fee') ASC, created_at ASC").Find(&lineRows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo.OrderInvoices: %w", err)
+	}
+	lines := map[string][]omsDomain.SalesOrderLineItem{}
+	for _, li := range toSalesOrderLineItemsDomain(lineRows) {
+		lines[li.SalesOrderID] = append(lines[li.SalesOrderID], li)
+	}
 	out := make([]invoices.OrderInvoice, 0, len(heads))
 	for _, h := range heads {
-		out = append(out, invoices.OrderInvoice{Invoice: byID[h.ID], OrderNumber: h.OrderNumber, OrderCurrency: h.OrderCurrency, OrderTotalMinor: h.OrderTotal})
+		inv := byID[h.ID]
+		oi := invoices.OrderInvoice{Invoice: inv, OrderNumber: h.OrderNumber, OrderCurrency: h.OrderCurrency, OrderTotalMinor: h.OrderTotal}
+		if inv.SalesOrderID != nil {
+			oi.OrderLines = lines[*inv.SalesOrderID]
+		}
+		out = append(out, oi)
 	}
 	return out, nil
 }

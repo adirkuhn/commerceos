@@ -176,3 +176,15 @@ func TestSalesCodes_UntaxedLine_noDefault(t *testing.T) {
 	_, ok := vat.NewSalesCodes(cs).ForUntaxed(vat.SoldLine{Net: 299, Quantity: 1, TaxKnown: true})
 	assert.False(t, ok)
 }
+
+// €0.05 at 9%: the VAT rounds to €0.00, which looks like 0%. The line's
+// own 9% code (its tax class, else its product's) fits what was charged
+// within rounding, so it stays 9%, not sales_zero (#177).
+func TestSalesCodes_fiveCentsAt9PercentKeepsItsCode(t *testing.T) {
+	cs := shopCodes()
+	five := vat.SoldLine{Net: 5, Tax: 0, Quantity: 1, TaxKnown: true}
+	withClass, withProduct := five, five
+	withClass.ClassCodeID, withProduct.ProductCodeID = ptr("sales_low"), ptr("sales_low")
+	assert.Equal(t, "sales_low", resolve(t, cs, withClass))
+	assert.Equal(t, "sales_low", resolve(t, cs, withProduct))
+}

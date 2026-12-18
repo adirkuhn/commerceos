@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
@@ -99,6 +100,34 @@ func TestPlanRepair(t *testing.T) {
 	action, skip := invoices.PlanRepair(match, "EUR", match.Totals().Gross, items, false, false)
 	assert.Equal(t, invoices.RepairNone, action, "nothing to repair when the totals agree")
 	assert.Empty(t, skip)
+	assert.Equal(t, invoices.RepairReason(""), invoices.RepairReasonOf(match, match.Totals().Gross, items))
+	assert.Equal(t, invoices.ReasonTotal, invoices.RepairReasonOf(open, total, items))
+}
+
+// €0.05 at 9% booked under sales_zero: the VAT rounds to €0.00 either
+// way, so the total agrees with the order, but the line is in the wrong
+// VAT box. The order line's code tells: it is repaired too (#177).
+func TestPlanRepair_aWrongVATCodeWithTheRightTotal(t *testing.T) {
+	low, zero := "sales_low", "sales_zero"
+	items := []oms.SalesOrderLineItem{{Name: "Sample", Quantity: 1, TotalMinorUnits: 5, TotalTaxMinorUnits: 0, VATCodeID: &low}}
+	inv := legacyFromOrder(items, false)
+	inv.Lines[0].VATCodeID, inv.Lines[0].VATRateBasisPoints = &zero, 0
+	require.Equal(t, int64(5), inv.Totals().Gross)
+
+	assert.Equal(t, invoices.ReasonVATCode, invoices.RepairReasonOf(inv, 5, items))
+	action, skip := invoices.PlanRepair(inv, "EUR", 5, items, false, false)
+	assert.Equal(t, invoices.RepairInPlace, action)
+	assert.Empty(t, skip)
+	sentAt := day
+	inv.SentAt = &sentAt
+	action, _ = invoices.PlanRepair(inv, "EUR", 5, items, false, false)
+	assert.Equal(t, invoices.RepairReissue, action, "sent: credited and issued again, as for a wrong total")
+
+	right := legacyFromOrder(items, false)
+	right.Lines[0].VATCodeID = &low
+	assert.Equal(t, invoices.RepairReason(""), invoices.RepairReasonOf(right, 5, items), "the order's code: nothing to repair")
+	noCode := []oms.SalesOrderLineItem{{Name: "Sample", Quantity: 1, TotalMinorUnits: 5}}
+	assert.Equal(t, invoices.RepairReason(""), invoices.RepairReasonOf(inv, 5, noCode), "an order line without a code says nothing")
 }
 
 func TestUnfoldedDescription(t *testing.T) {

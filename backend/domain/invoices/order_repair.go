@@ -7,12 +7,56 @@ import (
 )
 
 // Invoices made from a sales order before issue #116 worked the order out
-// again (VAT rounded once per rate) instead of copying it, so some came
-// to a cent or two more or less than the order. The repair finds them
-// and brings each to its order's total, the way the books allow.
+// again (VAT rounded once per rate, the VAT code from the rate the
+// amounts showed) instead of copying it, so some came to a cent or two
+// more or less than the order, and some put a line under another VAT
+// code than the order's (EUR 0.05 at 9% shows no VAT: booked as 0%, the
+// total right all the same, #177). The repair finds them and brings each
+// to its order's total and codes, the way the books allow.
 
-// RepairAction is what the repair does to an invoice whose total is not
-// its order's.
+// RepairReason is why an invoice is up for repair.
+type RepairReason string
+
+const (
+	// ReasonTotal: its total is not its order's.
+	ReasonTotal RepairReason = "total"
+	// ReasonVATCode: its total is its order's, but a line is under
+	// another VAT code than the order line it was made from.
+	ReasonVATCode RepairReason = "vat_code"
+)
+
+// RepairReasonOf is why inv, made from an order of orderTotal with lines
+// items, is up for repair; "" when it agrees with its order.
+func RepairReasonOf(inv Invoice, orderTotal int64, items []oms.SalesOrderLineItem) RepairReason {
+	switch {
+	case inv.Totals().Gross != orderTotal:
+		return ReasonTotal
+	case LineCodesDiffer(inv, items):
+		return ReasonVATCode
+	}
+	return ""
+}
+
+// LineCodesDiffer says whether a line of inv is under another VAT code
+// than the order line it was made from (one per order line, in order). An
+// order line without a code says nothing: the copy keeps the invoice's.
+func LineCodesDiffer(inv Invoice, items []oms.SalesOrderLineItem) bool {
+	if len(inv.Lines) != len(items) {
+		return false
+	}
+	for i, li := range items {
+		if li.VATCodeID == nil {
+			continue
+		}
+		if l := inv.Lines[i]; l.VATCodeID == nil || *l.VATCodeID != *li.VATCodeID {
+			return true
+		}
+	}
+	return false
+}
+
+// RepairAction is what the repair does to an invoice whose total (or a
+// line's VAT code) is not its order's.
 type RepairAction string
 
 const (
@@ -71,7 +115,7 @@ func MadeFromOrderLines(inv Invoice, items []oms.SalesOrderLineItem) bool {
 // is one of its payments.
 func PlanRepair(inv Invoice, orderCurrency string, orderTotal int64, items []oms.SalesOrderLineItem, filed, paymentLocked bool) (RepairAction, RepairSkip) {
 	switch {
-	case inv.Totals().Gross == orderTotal:
+	case RepairReasonOf(inv, orderTotal, items) == "":
 		return RepairNone, ""
 	case len(inv.CreditNotes) > 0:
 		return RepairNone, SkipCredited
@@ -104,4 +148,7 @@ type OrderInvoice struct {
 	OrderNumber     string
 	OrderCurrency   string
 	OrderTotalMinor int64
+	// OrderLines are the order's lines: its goods, then its charges, each
+	// in the order they were made (as the invoice was made from them).
+	OrderLines []oms.SalesOrderLineItem
 }

@@ -333,6 +333,8 @@ export type OrderTotalRepairSkip = '' | 'edited_by_hand' | 'credited' | 'currenc
 
 /** An invoice made from an order whose total is not the order's (GET/POST /invoices/order-total-repair). */
 export interface OrderTotalRepairCase {
+  /** total: another total than the order's; vat_code: the right total, a line under another VAT code. */
+  reason: 'total' | 'vat_code'
   invoice_id: string
   invoice_number: string
   sales_order_id: string

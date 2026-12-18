@@ -10,7 +10,7 @@ import type { OrderTotalRepair, OrderTotalRepairCase } from '../../invoices/type
 
 // Invoices made from an order before they copied its lines as charged
 // worked the VAT out again and may come to a cent or two more or less
-// than the order. Check lists them and what the repair would do (nothing
+// than the order, or put a line under another VAT code than the order's. Check lists them and what the repair would do (nothing
 // changes); Repair does it, after the shop confirms. Owner and admin only.
 export function OrderTotalRepairPanel({ token }: { token: string }) {
   const { t } = useTranslation('settings')
@@ -104,7 +104,8 @@ export function OrderTotalRepairPanel({ token }: { token: string }) {
                   <td className="px-2 py-1.5 text-right tabular-nums">{money(c.invoice_total_minor, c.currency)}</td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{money(c.paid_minor, c.currency)}</td>
                   <td className="px-2 py-1.5 text-ink-3">
-                    {[c.sent ? t('bookkeeping.orderRepair.sent') : '', c.period_filed ? t('bookkeeping.orderRepair.filed') : ''].filter(Boolean).join(' · ')}
+                    {[c.reason === 'vat_code' ? t('bookkeeping.orderRepair.vatCode') : '', c.sent ? t('bookkeeping.orderRepair.sent') : '',
+                      c.period_filed ? t('bookkeeping.orderRepair.filed') : ''].filter(Boolean).join(' · ')}
                   </td>
                   <td className="px-2 py-1.5">{what(c)}</td>
                 </tr>
