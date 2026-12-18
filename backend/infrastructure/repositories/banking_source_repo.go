@@ -113,7 +113,9 @@ func (r *BankingRepo) Unclaimed(ctx context.Context, accountID string, feed bank
 			string(feed.Source), feed.Format, providerOrNil(feed.Provider))
 	if feed.Source == banking.SourceManual {
 		// A bookkeeping import's rows are typed in; the key it gives a row
-		// it adopts is its own link to it.
+		// it adopts is its own link to it. It adopts only rows a statement
+		// or a connection brought: a row typed by hand is left to the
+		// duplicates list to propose (SuspectRows).
 		q = q.Where(`NOT EXISTS (SELECT 1 FROM moneybird_import_links l
 			WHERE l.tenant_id = t.tenant_id AND l.kind = ? AND l.target_id = t.id::text)`, importLinkTransaction)
 	}
@@ -135,15 +137,26 @@ func sameFeedSQL(row, imp string) string {
 		AND (` + row + `.source <> 'api' OR ` + imp + `.provider IS NOT DISTINCT FROM ?::text)`
 }
 
+// bookkeepingImportSQL tells whether a bookkeeping import's link points
+// at the row t (through moneybird_import_links_target_idx): of the rows
+// typed in, those an import brought are another feed than those typed by
+// hand (banking.SameFeed).
+func bookkeepingImportSQL(t string) string {
+	return `EXISTS (SELECT 1 FROM moneybird_import_links l
+		WHERE l.tenant_id = ` + t + `.tenant_id AND l.kind = '` + importLinkTransaction + `' AND l.target_id = ` + t + `.id::text)`
+}
+
 func (r *BankingRepo) SuspectRows(ctx context.Context, accountID string) ([]banking.Transaction, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	// Another feed's row (see banking.SameFeed): another source, another
-	// file format, another connection provider.
+	// file format, another connection provider, a typed row against one a
+	// bookkeeping import brought.
 	var rows []bankTransactionModel
-	if err := tx.Select(transactionColumns+", COALESCE(i.format, '') AS import_format, COALESCE(i.provider, '') AS import_provider").
+	if err := tx.Select(transactionColumns+", COALESCE(i.format, '') AS import_format, COALESCE(i.provider, '') AS import_provider, "+
+		bookkeepingImportSQL("bank_transactions")+" AS bookkeeping_import").
 		Joins("LEFT JOIN bank_imports i ON i.id = bank_transactions.import_id").
 		Where(`bank_transactions.account_id = ? AND bank_transactions.payout_of IS NULL AND EXISTS (
 			SELECT 1 FROM bank_transactions o LEFT JOIN bank_imports oi ON oi.id = o.import_id
@@ -152,7 +165,8 @@ func (r *BankingRepo) SuspectRows(ctx context.Context, accountID string) ([]bank
 			  AND o.amount_minor = bank_transactions.amount_minor AND o.payout_of IS NULL
 			  AND (o.source <> bank_transactions.source
 			    OR (o.source = 'file' AND oi.format IS DISTINCT FROM i.format)
-			    OR (o.source = 'api' AND oi.provider IS DISTINCT FROM i.provider)))`,
+			    OR (o.source = 'api' AND oi.provider IS DISTINCT FROM i.provider)
+			    OR (o.source = 'manual' AND `+bookkeepingImportSQL("o")+` <> `+bookkeepingImportSQL("bank_transactions")+`)))`,
 			accountID, banking.MatchDays, banking.MatchDays).
 		Order("bank_transactions.booking_date, bank_transactions.created_at, bank_transactions.id").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.SuspectRows: %w", err)

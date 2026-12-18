@@ -129,3 +129,49 @@ func TestBankingRepo_BalanceIsTheLedgerBalance(t *testing.T) {
 		return nil
 	}))
 }
+
+// An account without a ledger account counts from the day its opening
+// balance is dated (#74, #127): opened before the books start, the rows
+// and transfers between the two still count, or the balance would start
+// from the opening balance yet skip what moved after it. Without an
+// opening date its opening balance is taken as the books' start.
+func TestBankingRepo_BalanceWithoutLedgerCountsFromTheOpeningDate(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankingRepo(gdb)
+	tid, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		opened := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC)
+		cash := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Cash", Kind: banking.KindCash, Currency: "EUR", Active: true,
+			OpeningBalanceMinor: 1000, OpeningDate: &opened})
+		undated := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Drawer", Kind: banking.KindCash, Currency: "EUR", Active: true,
+			OpeningBalanceMinor: 700})
+		bank := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Bank", Kind: banking.KindBank, Currency: "EUR", Active: true})
+		txn := func(account, date string, amount int64) *banking.Transaction {
+			d, err := time.Parse(time.DateOnly, date)
+			require.NoError(t, err)
+			x := &banking.Transaction{TenantID: tid, AccountID: account, BookingDate: d, AmountMinor: amount, Source: banking.SourceManual}
+			require.NoError(t, repo.CreateTransaction(ctx, x))
+			return x
+		}
+		transfer := func(x *banking.Transaction, to string) {
+			require.NoError(t, repo.AddAllocation(ctx, &banking.Allocation{TenantID: tid, TransactionID: x.ID, AmountMinor: x.AmountMinor,
+				CounterAccountID: &to, Via: banking.ViaManual}))
+		}
+		txn(cash.ID, "2025-11-20", 9999) // before it opened: never counts
+		txn(cash.ID, "2025-12-10", 200)  // between the opening date and the books start
+		transfer(txn(bank.ID, "2025-12-15", -300), cash.ID)
+		txn(cash.ID, "2026-01-10", 50)
+		txn(undated.ID, "2025-12-10", 40) // before the books start: its opening balance is dated then
+		txn(undated.ID, "2026-01-10", 5)
+		require.NoError(t, tx(ctx).Exec(`INSERT INTO bookkeeping_settings (tenant_id, books_from) VALUES (?, '2026-01-01')`, tid).Error)
+
+		s, err := repo.GetAccount(ctx, cash.ID)
+		require.NoError(t, err)
+		assert.Equal(t, int64(1000+200+300+50), s.BalanceMinor, "everything since the opening date")
+		s, err = repo.GetAccount(ctx, undated.ID)
+		require.NoError(t, err)
+		assert.Equal(t, int64(700+5), s.BalanceMinor, "no opening date: from the books' start")
+		return nil
+	}))
+}

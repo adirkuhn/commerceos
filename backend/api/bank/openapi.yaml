@@ -210,9 +210,12 @@ paths:
         bookkeeping import or a hand-typed row, a statement file, a live
         connection) with the same amount, booked at most two days apart,
         and the same counterparty IBAN -- or, when one has none, alike
-        texts. Each row is in one pair at most; two equal rows of one
-        source are never paired (they can be genuine repeats). keep is the
-        row a merge keeps: the matched one, else the one stored first.
+        texts, or, when one has almost no text, nothing else (reason
+        amount_and_date). A row typed by hand and one a bookkeeping import
+        brought count as two sources. Each row is in one pair at most; two
+        equal rows of one source are never paired (they can be genuine
+        repeats). keep is the row a merge keeps: the matched one, else the
+        one stored first.
       responses:
         '200':
           description: ok
@@ -1378,10 +1381,18 @@ components:
         drop_id: { type: string }
     BankDuplicatePair:
       type: object
-      required: [keep, drop]
+      required: [keep, drop, reason]
       properties:
         keep: { $ref: '#/components/schemas/BankTransaction' }
         drop: { $ref: '#/components/schemas/BankTransaction' }
+        reason:
+          type: string
+          enum: [same_iban, alike_text, amount_and_date]
+          description: >
+            Why the two rows look alike: the same counterparty IBAN, alike
+            texts, or only the amount and the date (a weak pair: neither row
+            has an IBAN to compare and one has almost no text; offered only
+            when no other row could be either half).
     BankDuplicateListResponse:
       type: object
       required: [data]

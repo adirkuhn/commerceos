@@ -1,6 +1,7 @@
 package periods_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -65,4 +66,22 @@ func TestSetBooksStart_refused(t *testing.T) {
 	assert.Nil(t, st.books)
 	assert.Empty(t, st.removed)
 	assert.Empty(t, out.Events)
+}
+
+// A super admin works on the shop of their token like its owner: the
+// periods are read and changed for that shop only, never with the row
+// security bypassed, so another shop's closed years or filed periods can
+// neither block nor be counted (#14, #127).
+func TestSetBooksStart_superAdminWorksOnTheirShopOnly(t *testing.T) {
+	svc, st, _ := setUp(t, "2026-05-10")
+	admin := tenant.WithSuperAdmin(ctxAs(tenant.RoleSuperAdmin))
+
+	_, err := svc.SetBooksStart(admin, dp("2026-01-01"))
+
+	require.NoError(t, err)
+	assert.False(t, st.stateAsAdmin, "read as the shop, not with RLS bypassed")
+	assert.Equal(t, tenantID, st.stateTenant)
+
+	_, err = svc.SetBooksStart(tenant.WithSuperAdmin(tenant.WithRole(context.Background(), tenant.RoleSuperAdmin)), dp("2026-01-01"))
+	assert.ErrorIs(t, err, periodsapp.ErrNoShop, "no shop to work on")
 }

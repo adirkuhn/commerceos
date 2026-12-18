@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/posting"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -387,4 +388,52 @@ func TestBooksStart_Integration_atVolume(t *testing.T) {
 	t.Logf("removal: %v", time.Since(start))
 	assertNotSlow(t, time.Since(start), 20*time.Second)
 	assert.Zero(t, b.count(t, `SELECT COUNT(*) FROM journal_entries WHERE entry_date < '2026-01-01'`))
+}
+
+// A super admin starting a shop's books sees that shop only (#14, #127):
+// another shop's closed year, filed VAT period, OSS return and own books
+// start neither block it nor count, and nothing of the other shop is
+// removed. Read through a connection that ignores the row security, so
+// the queries' own tenant filters are what is tested.
+func TestBooksStart_Integration_superAdminSeesOneShop(t *testing.T) {
+	b := newStartBooks(t)
+	b.syncAll(t, false)
+	other := idgen.NewV4()
+	b.in(t, func(ctx context.Context) {
+		for _, q := range []string{
+			`INSERT INTO financial_years (tenant_id, start_date, end_date, closed_at) VALUES (?, '2025-01-01', '2025-12-31', NOW())`,
+			`INSERT INTO financial_years (tenant_id, start_date, end_date) VALUES (?, '2024-01-01', '2024-12-31')`,
+			`INSERT INTO vat_periods (tenant_id, start_date, end_date, frequency, filed_at, filed_boxes) VALUES (?, '2025-10-01', '2025-12-31', 'quarter', NOW(), '{}')`,
+			`INSERT INTO oss_returns (tenant_id, start_date, filed_at, lines) VALUES (?, '2025-10-01', NOW(), '[]')`,
+			`INSERT INTO bookkeeping_settings (tenant_id, books_from) VALUES (?, '2027-01-01')`,
+		} {
+			require.NoError(t, tx(ctx).Exec(q, other).Error)
+		}
+	})
+	admin := tenant.WithSuperAdmin(tenant.WithRole(b.ctx, tenant.RoleSuperAdmin))
+
+	books := repositories.NewBooksStartRepo(b.db)
+	b.in(t, func(ctx context.Context) {
+		ctx = tenant.WithSuperAdmin(ctx)
+		st, err := books.State(ctx, nil, onRef("2026-01-01"))
+		require.NoError(t, err)
+		assert.Empty(t, st.Blockers(), "the other shop's closed year and filed returns are not this shop's")
+		from, err := books.BooksFrom(ctx)
+		require.NoError(t, err)
+		assert.Nil(t, from, "the other shop's books start is not this shop's")
+		lock, err := books.Lock(ctx)
+		require.NoError(t, err)
+		assert.Nil(t, lock.YearsTo)
+		assert.Nil(t, lock.VATTo)
+	})
+
+	_, err := b.periods.SetBooksStart(admin, onRef("2026-01-01"))
+	require.NoError(t, err)
+	assert.EqualValues(t, 2, b.count(t, `SELECT COUNT(*) FROM financial_years WHERE tenant_id = ?`, other), "the other shop's years stay")
+	assert.EqualValues(t, 1, b.count(t, `SELECT COUNT(*) FROM vat_periods WHERE tenant_id = ?`, other))
+	var from time.Time
+	b.in(t, func(ctx context.Context) {
+		require.NoError(t, tx(ctx).Raw(`SELECT books_from FROM bookkeeping_settings WHERE tenant_id = ?`, other).Scan(&from).Error)
+	})
+	assert.Equal(t, "2027-01-01", from.Format(time.DateOnly))
 }

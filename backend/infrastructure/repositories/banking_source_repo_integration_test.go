@@ -328,3 +328,50 @@ func TestBankSources_StartFromAndReportedBalance(t *testing.T) {
 		return nil
 	}))
 }
+
+// A row typed in by hand and the same transaction a bookkeeping import
+// brought later (both "manual") are offered as a pair; rows with nothing
+// to compare but their amount and date are offered as a weak pair when
+// nothing else could be the other half (#73, #127).
+func TestBankSources_typedAndImportedRowsAndWeakPairs(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankingRepo(gdb)
+	tid, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		acc := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Main", Kind: banking.KindBank, Currency: "EUR", Active: true})
+		row := func(src banking.Source, date string, amount int64, name, desc string) *banking.Transaction {
+			d, err := time.Parse(time.DateOnly, date)
+			require.NoError(t, err)
+			x := &banking.Transaction{TenantID: tid, AccountID: acc.ID, BookingDate: d, AmountMinor: amount, Source: src,
+				CounterpartyName: name, Description: desc}
+			if src != banking.SourceManual {
+				x.DedupeKey = "key-" + date
+			}
+			require.NoError(t, repo.CreateTransaction(ctx, x))
+			return x
+		}
+		typed := row(banking.SourceManual, "2026-03-02", 2500, "Print shop", "flyers")
+		imported := row(banking.SourceManual, "2026-03-03", 2500, "PRINT SHOP", "flyers march")
+		require.NoError(t, tx(ctx).Exec(`INSERT INTO moneybird_import_links (tenant_id, administration_id, kind, source_id, target_id)
+			VALUES (?, 'adm', 'financial_mutation', 'fm-1', ?)`, tid, imported.ID).Error)
+		// Two typed rows alike are not offered: they can be genuine repeats.
+		row(banking.SourceManual, "2026-03-10", 700, "Cafe", "lunch")
+		row(banking.SourceManual, "2026-03-10", 700, "Cafe", "lunch")
+		// A bank row with no text against a typed one-word row.
+		bare := row(banking.SourceAPI, "2026-03-20", 1999, "", "")
+		short := row(banking.SourceManual, "2026-03-21", 1999, "", "ok")
+
+		rows, err := repo.SuspectRows(ctx, acc.ID)
+		require.NoError(t, err)
+		pairs := banking.SuspectedDuplicates(rows)
+		require.Len(t, pairs, 2)
+		byIDs := map[[2]string]string{}
+		for _, p := range pairs {
+			byIDs[[2]string{p.Keep.ID, p.Drop.ID}] = p.Reason
+		}
+		assert.Equal(t, banking.DuplicateAlikeText, byIDs[[2]string{typed.ID, imported.ID}], "the typed row was stored first")
+		assert.Equal(t, banking.DuplicateAmountDate, byIDs[[2]string{bare.ID, short.ID}])
+		return nil
+	}))
+}

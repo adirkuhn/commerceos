@@ -67,6 +67,11 @@ type store struct {
 	entries []journal.Entry
 	seq     int
 
+	// Who State was asked as: still a super admin (RLS bypassed), and
+	// for which shop.
+	stateAsAdmin bool
+	stateTenant  string
+
 	// The start of the books (periodsapp.BooksStart).
 	books   *time.Time
 	state   periods.BooksStartState
@@ -76,7 +81,8 @@ type store struct {
 
 func (s *store) BooksFrom(context.Context) (*time.Time, error) { return s.books, nil }
 func (s *store) LockPosting(context.Context) error             { s.locked++; return nil }
-func (s *store) State(context.Context, *time.Time, *time.Time) (periods.BooksStartState, error) {
+func (s *store) State(ctx context.Context, _ *time.Time, _ *time.Time) (periods.BooksStartState, error) {
+	s.stateAsAdmin, s.stateTenant = tenant.IsSuperAdmin(ctx), tenant.IDFromContext(ctx)
 	return s.state, nil
 }
 func (s *store) SetBooksFrom(_ context.Context, from *time.Time) error {

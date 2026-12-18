@@ -519,7 +519,12 @@
     "merge": "Merge",
     "confirmTitle": "Merge these two transactions?",
     "confirmText": "The row marked Remove is deleted. Its matches, import links and bank reference move to the row that is kept, and its journal entry is reversed.",
-    "failed": "The duplicates could not be loaded or merged."
+    "failed": "The duplicates could not be loaded or merged.",
+    "reason": {
+      "same_iban": "Same counterparty IBAN",
+      "alike_text": "Alike name and description",
+      "amount_and_date": "Only amount and date agree: check before merging"
+    }
   },
   "balanceCheck": {
     "title": "Balance differs from the bank.",

@@ -137,8 +137,8 @@ type Figures struct {
 	// StatementMinor sums its transactions from its opening date on.
 	StatementMinor int64
 	// SinceStartMinor sums its transactions less the transfers out of it
-	// to other accounts, both from its opening date and the books' start
-	// on.
+	// to other accounts, both from the day its opening balance is dated:
+	// its opening date, else the books' start.
 	SinceStartMinor int64
 	// Statements counts its own transactions; Booked the payments booked
 	// straight on its ledger account and the transfers to it.
@@ -237,6 +237,10 @@ type Transaction struct {
 	// provider (its import's): read with the row where a match needs it,
 	// else "". "" too on a row read before providers were recorded.
 	Provider FeedProvider
+	// BookkeepingImport is, on a row typed in ("manual"), whether a
+	// bookkeeping import brought it (it holds that import's link) rather
+	// than someone typing it: read with the row where a match needs it.
+	BookkeepingImport bool
 	// PayoutOf is, on a fee a payment provider kept, the payout (a bank
 	// transaction) it was booked with; nil on any other transaction.
 	PayoutOf *string

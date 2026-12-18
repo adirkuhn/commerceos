@@ -331,7 +331,7 @@ func (h *Handler) ListBankDuplicates(c *gin.Context, id string) {
 	}
 	out := make([]genbank.BankDuplicatePair, len(list))
 	for i, p := range list {
-		out[i] = genbank.BankDuplicatePair{Keep: toTransaction(p.Keep, a.Currency), Drop: toTransaction(p.Drop, a.Currency)}
+		out[i] = genbank.BankDuplicatePair{Keep: toTransaction(p.Keep, a.Currency), Drop: toTransaction(p.Drop, a.Currency), Reason: genbank.BankDuplicatePairReason(p.Reason)}
 	}
 	c.JSON(http.StatusOK, genbank.BankDuplicateListResponse{Data: out})
 }

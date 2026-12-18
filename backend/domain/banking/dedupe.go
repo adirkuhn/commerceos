@@ -69,11 +69,29 @@ func (s Span) Overlap(from, to time.Time) *Period {
 // Period is a range of booking days, both ends included.
 type Period struct{ From, To time.Time }
 
+// Why two rows look like one transaction (DuplicatePair.Reason).
+const (
+	// DuplicateSameIBAN: the same counterparty IBAN.
+	DuplicateSameIBAN = "same_iban"
+	// DuplicateAlikeText: alike counterparty names and descriptions.
+	DuplicateAlikeText = "alike_text"
+	// DuplicateAmountDate: only the amount and the date agree -- neither
+	// row has an IBAN to compare and one has (almost) no text. A weak
+	// pair: offered only when no other row of the account could be either
+	// half, and never adopted on that alone.
+	DuplicateAmountDate = "amount_and_date"
+)
+
 // DuplicatePair is two rows that look like one transaction stored twice,
-// with the one to keep: the matched one, else the one stored first.
+// with the one to keep: the matched one, else the one stored first, and
+// why they look alike (a Duplicate... reason).
 type DuplicatePair struct {
 	Keep, Drop Transaction
+	Reason     string
 }
+
+// Weak says the pair agrees on amount and date only.
+func (p DuplicatePair) Weak() bool { return p.Reason == DuplicateAmountDate }
 
 // pairing is how well an incoming row fits a stored one.
 type pairing struct {
@@ -81,6 +99,18 @@ type pairing struct {
 	days    int
 	iban    bool
 	similar float64
+	weak    bool
+}
+
+// reason is the pairing's DuplicatePair.Reason.
+func (p pairing) reason() string {
+	switch {
+	case p.iban:
+		return DuplicateSameIBAN
+	case p.weak:
+		return DuplicateAmountDate
+	}
+	return DuplicateAlikeText
 }
 
 // SameFeed says two rows came the same way: from the same source and, for
@@ -90,7 +120,8 @@ type pairing struct {
 // statement of the same days, or Revolut's API and Enable Banking reading
 // the same account, are two feeds telling the same transactions. A
 // connection's row read before providers were recorded ("") is another
-// feed than any provider's.
+// feed than any provider's. Of the rows typed in, those a bookkeeping
+// import brought are another feed than those typed by hand.
 func SameFeed(a, b Transaction) bool {
 	if a.Source != b.Source {
 		return false
@@ -100,14 +131,17 @@ func SameFeed(a, b Transaction) bool {
 		return a.Format == b.Format
 	case SourceAPI:
 		return a.Provider == b.Provider
+	case SourceManual:
+		return a.BookkeepingImport == b.BookkeepingImport
 	}
 	return true
 }
 
 // fits reports whether a and b can be one transaction, and how well:
 // same account, same amount, booked at most MatchDays apart, and the same
-// counterparty IBAN when both name one, else texts alike.
-func fits(a, b Transaction) (pairing, bool) {
+// counterparty IBAN when both name one, else texts alike. weakOK also lets
+// through a pair with nothing to compare (see tooLittleText), marked weak.
+func fits(a, b Transaction, weakOK bool) (pairing, bool) {
 	if a.AccountID != b.AccountID || a.AmountMinor != b.AmountMinor || SameFeed(a, b) || a.PayoutOf != nil || b.PayoutOf != nil {
 		return pairing{}, false
 	}
@@ -126,9 +160,21 @@ func fits(a, b Transaction) (pairing, bool) {
 		p.iban = true
 		return p, true
 	}
-	p.similar = Similarity(a.CounterpartyName+" "+a.Description, b.CounterpartyName+" "+b.Description)
-	return p, p.similar >= similarEnough
+	ta, tb := a.CounterpartyName+" "+a.Description, b.CounterpartyName+" "+b.Description
+	p.similar = Similarity(ta, tb)
+	if p.similar >= similarEnough {
+		return p, true
+	}
+	if weakOK && (tooLittleText(ta) || tooLittleText(tb)) {
+		p.weak = true
+		return p, true
+	}
+	return p, false
 }
+
+// tooLittleText: at most one word to compare (see Similarity) -- an empty
+// or one-word description tells nothing either way.
+func tooLittleText(s string) bool { return len(words(s)) <= 1 }
 
 // Similarity is the share of the shorter text's words found in the other
 // (case and punctuation ignored; a word cut short, as banks do, matches
@@ -168,24 +214,50 @@ func words(s string) []string {
 }
 
 // pairUp pairs rows of a with rows of b, each row at most once, best
-// fits first: closest booking day, then a shared IBAN, then the most
-// alike texts, then the order the rows came in.
-func pairUp(a, b []Transaction, same bool) []pairing {
+// fits first: not weak, then closest booking day, then a shared IBAN,
+// then the most alike texts, then the order the rows came in. weakOK
+// (same only: a list to read) also pairs rows that agree on amount and
+// date alone, where neither row has another row it could be.
+func pairUp(a, b []Transaction, same, weakOK bool) []pairing {
 	var all []pairing
+	// candidates counts each row's possible other halves (a's and b's
+	// share indexes when same), weak or not.
+	candA, candB := map[int]int{}, map[int]int{}
 	for i := range a {
 		for j := range b {
 			if same && j <= i {
 				continue
 			}
-			if p, ok := fits(a[i], b[j]); ok {
+			if p, ok := fits(a[i], b[j], weakOK); ok {
 				p.in, p.ex = i, j
 				all = append(all, p)
+				candA[i]++
+				if same {
+					candA[j]++
+				} else {
+					candB[j]++
+				}
 			}
 		}
+	}
+	if weakOK {
+		kept := all[:0]
+		for _, p := range all {
+			other := candB[p.ex]
+			if same {
+				other = candA[p.ex]
+			}
+			if !p.weak || (candA[p.in] == 1 && other == 1) {
+				kept = append(kept, p)
+			}
+		}
+		all = kept
 	}
 	sort.SliceStable(all, func(x, y int) bool {
 		p, q := all[x], all[y]
 		switch {
+		case p.weak != q.weak:
+			return q.weak
 		case p.days != q.days:
 			return p.days < q.days
 		case p.iban != q.iban:
@@ -223,7 +295,7 @@ func pairUp(a, b []Transaction, same bool) []pairing {
 // delivered yet.
 func MatchExisting(incoming, existing []Transaction) []dedupe.Match {
 	var out []dedupe.Match
-	for _, p := range pairUp(incoming, existing, false) {
+	for _, p := range pairUp(incoming, existing, false, false) {
 		out = append(out, dedupe.Match{Index: p.in, ID: existing[p.ex].ID})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Index < out[j].Index })
@@ -231,13 +303,16 @@ func MatchExisting(incoming, existing []Transaction) []dedupe.Match {
 }
 
 // SuspectedDuplicates pairs an account's rows that look like one
-// transaction stored from two sources (the rule MatchExisting adopts on),
-// each row in one pair at most. Rows from one source are never paired:
-// two equal rows from the same statement can be genuine repeats.
+// transaction stored from two feeds (the rule MatchExisting adopts on,
+// plus weak pairs on amount and date alone -- see DuplicateAmountDate),
+// each row in one pair at most. Rows from one feed are never paired: two
+// equal rows from the same statement can be genuine repeats.
 func SuspectedDuplicates(rows []Transaction) []DuplicatePair {
 	var out []DuplicatePair
-	for _, p := range pairUp(rows, rows, true) {
-		out = append(out, keepOf(rows[p.in], rows[p.ex]))
+	for _, p := range pairUp(rows, rows, true, true) {
+		pair := keepOf(rows[p.in], rows[p.ex])
+		pair.Reason = p.reason()
+		out = append(out, pair)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if !out[i].Keep.BookingDate.Equal(out[j].Keep.BookingDate) {

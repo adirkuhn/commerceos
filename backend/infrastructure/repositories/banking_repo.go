@@ -56,7 +56,10 @@ type bankTransactionModel struct {
 	// joins it.
 	Format    string `gorm:"->;column:import_format"`
 	Provider  string `gorm:"->;column:import_provider"`
-	CreatedAt time.Time
+	// BookkeepingImport is read only: whether a bookkeeping import's link
+	// points at the row, where a query reads it (bookkeepingImportSQL).
+	BookkeepingImport bool `gorm:"->;column:bookkeeping_import"`
+	CreatedAt         time.Time
 	UpdatedAt time.Time
 }
 
@@ -146,8 +149,11 @@ type accountSummaryRow struct {
 //     account.
 //   - statement_minor: its transactions from its opening date on.
 //   - since_start_minor: its transactions less the transfers out of it to
-//     other accounts (a provider's payouts), from its opening date and
-//     the books' start on.
+//     other accounts (a provider's payouts), from the day its opening
+//     balance is dated on: its opening date, else the books' start. An
+//     opening date before the books start still counts from that date --
+//     the opening balance is what it held then, so what moved since
+//     belongs to the balance (#74).
 //   - statements / booked: its transactions; the payments booked straight
 //     on its ledger account and the transfers to it.
 const summarySQL = `WITH before_start AS MATERIALIZED (
@@ -174,7 +180,7 @@ const summarySQL = `WITH before_start AS MATERIALIZED (
 		(SELECT MAX(i.created_at) FROM bank_imports i WHERE i.account_id = fa.id) AS last_import_at
 	FROM financial_accounts fa
 	LEFT JOIN bookkeeping_settings bs ON bs.tenant_id = fa.tenant_id
-	CROSS JOIN LATERAL (SELECT GREATEST(fa.opening_date, bs.books_from) AS day) since
+	CROSS JOIN LATERAL (SELECT COALESCE(fa.opening_date, bs.books_from) AS day) since
 	CROSS JOIN LATERAL (SELECT COUNT(*) AS n,
 			SUM(t.amount_minor) FILTER (WHERE fa.opening_date IS NULL OR t.booking_date >= fa.opening_date) AS statement_minor,
 			SUM(t.amount_minor) FILTER (WHERE since.day IS NULL OR t.booking_date >= since.day) AS since_start_minor
@@ -718,7 +724,7 @@ func transactionFromModel(m bankTransactionModel) banking.Transaction {
 	return banking.Transaction{ID: m.ID, TenantID: m.TenantID, AccountID: m.AccountID, BookingDate: m.BookingDate, ValueDate: m.ValueDate,
 		AmountMinor: m.AmountMinor, CounterpartyName: m.CounterpartyName, CounterpartyIBAN: m.CounterpartyIBAN, Description: m.Description,
 		BankReference: m.BankReference, Source: banking.Source(m.Source), ImportID: m.ImportID, DedupeKey: m.DedupeKey, PayoutOf: m.PayoutOf, LinkedMinor: m.LinkedMinor,
-		Format: m.Format, Provider: banking.FeedProvider(m.Provider), CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
+		Format: m.Format, Provider: banking.FeedProvider(m.Provider), BookkeepingImport: m.BookkeepingImport, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt}
 }
 
 // providerOrNil stores no provider ("", a file's import) as NULL.
