@@ -137,6 +137,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   // Fields filled in from the supplier's earlier documents as it was picked.
   const [hinted, setHinted] = useState<Set<'due_date' | 'line_categories'>>(new Set())
   const dirty = useRef(false)
+  // The form as on screen, for a reading that comes in while it changes.
+  const formNow = useRef(form)
+  useEffect(() => { formNow.current = form }, [form])
   const fieldId = useId()
   const filePicker = useRef<HTMLInputElement>(null)
 
@@ -186,6 +189,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     const timer = setTimeout(() => {
       getIncoming(token, id).then(d => {
         if (isReading(d.reading)) { setDoc(cur => cur && { ...cur, reading: d.reading }); return }
+        // Lines the reading filled into an empty draft show as read, like
+        // a draft opened with lines; lines typed meanwhile keep the editor.
+        const typedLines = JSON.stringify(formNow.current?.lines ?? before.lines) !== JSON.stringify(before.lines)
+        if (before.lines.length === 0 && d.lines.length > 0 && !typedLines) setLinesOpen(null)
         setDoc(d)
         setForm(f => f ? mergeReading(f, before, formOf(d, i18n.language)) : formOf(d, i18n.language))
         listIncomingDuplicates(token, id).then(setDups).catch(() => {})
