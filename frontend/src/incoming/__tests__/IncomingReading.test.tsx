@@ -22,7 +22,7 @@ import * as suppliers from '../../suppliers/api'
 import { IncomingDocumentPage } from '../IncomingDocumentPage'
 
 const reading = (over: Partial<IncomingReading> = {}): IncomingReading => ({
-  status: 'done', source: 'ocr', error_code: '', marks: {}, origins: {}, line_origins: [], touched: [], supplier: {}, ...over,
+  status: 'done', source: 'ocr', error_code: '', marks: {}, origins: {}, line_origins: [], touched: [], supplier: {}, ai_reads: 0, ai_reads_max: 3, ...over,
 })
 
 const empty = (r: IncomingReading) => incomingDoc({ supplier_id: null, supplier_name: '', reference: '', document_date: null, due_date: null, lines: [], reading: r })
@@ -70,6 +70,32 @@ describe('reading a document', () => {
     expect(document.querySelector('[data-mark="unsure"]')).not.toBeNull()
     await userEvent.type(screen.getByLabelText("Supplier's number"), 'X')
     expect(document.querySelector('[data-mark="unsure"]')).toBeNull()
+  })
+
+  it('says how often the AI read the document, and past the cap reads again with the rules only', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ source: 'ai', ai_reads: 1 }) }))
+    const { unmount } = page()
+    expect(await screen.findByText('AI reading used 1 of 3 for this document')).toBeInTheDocument()
+    expect(screen.getByTestId('incoming-read-again')).toBeEnabled()
+    unmount()
+
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ source: 'ai', ai_reads: 3 }) }))
+    vi.mocked(api.readIncomingAgain).mockResolvedValue(reading({ status: 'pending', ai_reads: 3 }))
+    page()
+    const note = 'AI reading used 3 of 3 for this document — reading again uses the rules only'
+    expect(await screen.findByText(note)).toBeInTheDocument()
+    const again = screen.getByTestId('incoming-read-again')
+    expect(again).toBeEnabled()
+    expect(again).toHaveAccessibleDescription(note)
+    await userEvent.click(again)
+    await waitFor(() => expect(api.readIncomingAgain).toHaveBeenCalledWith('t', 'doc-1'))
+  })
+
+  it('says nothing of AI reads when the AI never read the document', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading() }))
+    page()
+    expect(await screen.findByTestId('incoming-read-again')).toBeEnabled()
+    expect(screen.queryByText(/AI reading used/)).not.toBeInTheDocument()
   })
 
   it('says why a file could not be read and reads it again', async () => {

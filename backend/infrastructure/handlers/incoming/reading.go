@@ -124,6 +124,7 @@ func readingOut(r incoming.Recognition) genincoming.Reading {
 	out := genincoming.Reading{
 		Status: genincoming.ReadingStatus(r.Status), Source: genincoming.ReadingSource(r.Source), ErrorCode: r.ErrorCode,
 		Marks: map[string]genincoming.Mark{}, Origins: map[string]genincoming.FieldOrigin{}, LineOrigins: []genincoming.LineOrigin{}, Touched: []string{}, ReadTotalMinor: r.ReadTotalMinor, MemoryDocumentId: r.MemoryDocumentID, ReadAt: r.ReadAt,
+		AiReads: r.AIReads, AiReadsMax: incoming.MaxAIReads,
 	}
 	for f, m := range r.Marks {
 		out.Marks[string(f)] = genincoming.Mark(m)

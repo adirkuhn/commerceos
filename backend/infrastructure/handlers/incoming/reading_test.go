@@ -21,7 +21,7 @@ func (f *fakeSvc) Recognition(_ context.Context, id string) (*incoming.Recogniti
 		return nil, nil
 	}
 	total := int64(2420)
-	return &incoming.Recognition{DocumentID: id, Status: incoming.ReadDone, Source: "ocr", ReadTotalMinor: &total,
+	return &incoming.Recognition{DocumentID: id, Status: incoming.ReadDone, Source: "ocr", ReadTotalMinor: &total, AIReads: 2,
 		Marks: map[incoming.Field]incoming.Mark{incoming.FieldReference: incoming.MarkUnsure},
 		Origins: map[incoming.Field]incoming.Origin{incoming.FieldReference: {Source: "ocr"},
 			incoming.FieldSupplier: {Source: "ocr", Reason: incoming.ReasonSupplierMatch, Matched: []string{"iban"}}},
@@ -88,6 +88,8 @@ func TestGetIncomingDocument_CarriesItsReading(t *testing.T) {
 	assert.Equal(t, "d0", *r.LineOrigins[0].DocumentId)
 	assert.Equal(t, "NL91ABNA0417164300", *r.Supplier.Iban)
 	assert.Equal(t, int64(2420), *r.ReadTotalMinor)
+	assert.Equal(t, 2, r.AiReads, "how often the AI connection read the document")
+	assert.Equal(t, incoming.MaxAIReads, r.AiReadsMax, "and how often it may")
 }
 
 func TestReadAgain(t *testing.T) {

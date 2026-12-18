@@ -106,6 +106,10 @@ export interface IncomingReading {
   read_at?: string | null
   /** Other lines a new reading proposed; absent when there is nothing to choose. */
   line_choice?: LineChoice | null
+  /** How many times the shop's AI connection was asked to read the document. */
+  ai_reads: number
+  /** How many times it may be asked per document. */
+  ai_reads_max: number
 }
 
 /**

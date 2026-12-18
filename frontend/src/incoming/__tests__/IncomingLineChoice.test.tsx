@@ -35,7 +35,7 @@ const choice: LineChoice = {
 }
 
 const reading = (over: Partial<IncomingReading> = {}): IncomingReading => ({
-  status: 'done', source: 'ocr', error_code: '', marks: {}, origins: {}, line_origins: [], touched: ['lines'], supplier: {}, ...over,
+  status: 'done', source: 'ocr', error_code: '', marks: {}, origins: {}, line_origins: [], touched: ['lines'], supplier: {}, ai_reads: 0, ai_reads_max: 3, ...over,
 })
 
 beforeEach(() => {

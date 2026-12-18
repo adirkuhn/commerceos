@@ -197,6 +197,8 @@
     "pending": "Het bestand wordt gelezen…",
     "nothingNew": "Het bestand is gelezen; niets nieuws om in te vullen.",
     "again": "Opnieuw lezen",
+    "aiReads": "AI-lezing {{used}} van {{max}} keer gebruikt voor dit document",
+    "aiReadsUsedUp": "AI-lezing {{used}} van {{max}} keer gebruikt voor dit document — opnieuw lezen gebruikt alleen de regels",
     "source": {
       "e_invoice": "e-factuur",
       "text": "PDF-tekst",

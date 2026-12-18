@@ -197,6 +197,8 @@
     "pending": "Lendo o arquivo…",
     "nothingNew": "O arquivo foi lido; nada novo para preencher.",
     "again": "Ler de novo",
+    "aiReads": "Leitura por IA usada {{used}} de {{max}} vezes para este documento",
+    "aiReadsUsedUp": "Leitura por IA usada {{used}} de {{max}} vezes para este documento — ler de novo usa só as regras",
     "source": {
       "e_invoice": "fatura eletrônica",
       "text": "texto do PDF",

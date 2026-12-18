@@ -3,7 +3,7 @@ import { applyHints, descriptionKey, dueFromTerm, lineOriginsOf, markOf, mergeRe
 import type { IncomingReading } from '../types'
 
 const reading = (over: Partial<IncomingReading> = {}): IncomingReading => ({
-  status: 'done', source: 'text', error_code: '', marks: { reference: 'read', due_date: 'unsure' }, origins: {}, line_origins: [], touched: [], supplier: {}, ...over,
+  status: 'done', source: 'text', error_code: '', marks: { reference: 'read', due_date: 'unsure' }, origins: {}, line_origins: [], touched: [], supplier: {}, ai_reads: 0, ai_reads_max: 3, ...over,
 })
 
 describe('markOf', () => {
