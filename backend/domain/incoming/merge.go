@@ -34,7 +34,13 @@ var (
 // payable, of the same sign and currency, and not paid more than its
 // total once they are on it. Locks, batches and assets are the caller's
 // checks (CheckLocked, Merger).
+//
+// Documents of two shops are not found for each other: a super admin's
+// merge runs past row-level security, so the shop is compared here too.
 func CheckMerge(keep, drop Document, today time.Time) error {
+	if keep.TenantID != drop.TenantID {
+		return ErrNotFound
+	}
 	if keep.ID == drop.ID {
 		return ErrMergeSame
 	}

@@ -340,7 +340,13 @@ func keepOf(a, b Transaction) DuplicatePair {
 // CheckMerge allows folding drop into keep: two rows of one account with
 // the same amount at most MatchDays apart, not both matched (their
 // matches would then pay more than the transaction).
+//
+// Rows of two shops are not found for each other: a super admin's merge
+// runs past row-level security, so the shop is compared here too.
 func CheckMerge(keep, drop Transaction) error {
+	if keep.TenantID != drop.TenantID {
+		return ErrTransactionNotFound
+	}
 	if keep.ID == drop.ID {
 		return ErrMergeSame
 	}

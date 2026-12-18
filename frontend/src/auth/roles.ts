@@ -11,3 +11,10 @@ export function isTenantAdmin(role: string | undefined): boolean {
 export function isTenantOwner(role: string | undefined): boolean {
   return role === 'customer_owner' || role === 'super_admin'
 }
+
+// customer_user only reads unless an owner grants it rules; the backend's
+// role guard refuses its other writes (READ_ONLY_ROLE), so the UI leaves
+// out the actions it would only be refused.
+export function isReadOnlyRole(role: string | undefined): boolean {
+  return role === 'customer_user'
+}

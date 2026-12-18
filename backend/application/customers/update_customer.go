@@ -1,6 +1,7 @@
 package customers
 
 import (
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"context"
 	"fmt"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -108,6 +109,7 @@ func applyCompanyFields(c *customersDomain.Customer, in UpdateCustomerInput) {
 	setIfSent(&c.ClientNumber, in.ClientNumber)
 	setIfSent(&c.KVKNumber, in.KVKNumber)
 	setIfSent(&c.VATNumber, in.VATNumber)
+	c.VATNumber = vatnumber.Normalize(c.VATNumber)
 }
 
 func setIfSent(field *string, value *string) {

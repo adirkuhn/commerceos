@@ -127,8 +127,23 @@ func TestImportWooCustomers_aLinkedCustomerKeepsItsOwnCompanyName(t *testing.T) 
 }
 
 // The order import's own customer step does the same for a buyer it
-// creates.
+// creates, when the order shows a business: a VAT number with the company.
 func TestImportWooOrders_aNewCustomerFromTheOrderTakesTheBillingCompany(t *testing.T) {
+	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wooOrderWithVAT("Example BV", "XX000000001")}})
+
+	runWooOrderImport(t, h)
+
+	require.Len(t, h.customerRepo.created, 1)
+	c := h.customerRepo.byID["customer-1"]
+	assert.Equal(t, "Example BV", c.CompanyName)
+	assert.Equal(t, customersDomain.Type(""), c.Type, "never made a company by the import")
+	requireCompanyNameEvent(t, h.outbox, "customer-1", "Example BV")
+}
+
+// A company typed on an order without a VAT number may be a private
+// buyer's employer: the new customer gets no company name from it, so
+// its later invoices are not addressed to that company (#176).
+func TestImportWooOrders_aNewCustomerFromAnOrderWithOnlyACompanyGetsNoCompanyName(t *testing.T) {
 	wo := simpleWooOrder()
 	wo.Billing.Company = "Example BV"
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wo}})
@@ -137,9 +152,10 @@ func TestImportWooOrders_aNewCustomerFromTheOrderTakesTheBillingCompany(t *testi
 
 	require.Len(t, h.customerRepo.created, 1)
 	c := h.customerRepo.byID["customer-1"]
-	assert.Equal(t, "Example BV", c.CompanyName)
+	assert.Empty(t, c.CompanyName)
 	assert.Equal(t, customersDomain.Type(""), c.Type)
-	requireCompanyNameEvent(t, h.outbox, "customer-1", "Example BV")
+	assert.Equal(t, "Example BV", c.Billing.Company, "the billing address keeps what the buyer typed")
+	assert.Empty(t, companyNameEvents(h.outbox))
 }
 
 // A buyer the order finds (already a customer) is left alone: existing

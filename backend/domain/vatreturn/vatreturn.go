@@ -6,6 +6,7 @@ package vatreturn
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"sort"
 	"strings"
 	"time"
@@ -425,15 +426,7 @@ func ICP(rows []ICPRow) ([]ICPLine, []ICPMissing) {
 	return out, miss
 }
 
-func normaliseVATNumber(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToUpper(s) {
-		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
+func normaliseVATNumber(s string) string { return vatnumber.Normalize(s) }
 
 // Store reads the journal for the return and keeps filings. It runs in
 // the caller's tenant transaction.

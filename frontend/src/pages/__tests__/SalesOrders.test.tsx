@@ -2,14 +2,22 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { clearRulesCache } from '../../auth/useCanWrite'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import SalesOrders from '../SalesOrders'
 import i18next from 'i18next'
 import type { SalesOrder, SalesOrderDetail } from '../../oms/types'
 import { AmountVisibilityProvider, maskMoney } from '../../format/amountVisibility'
 
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
+vi.mock('../../iam/api', () => ({
+  getUserEffectivePermissions: vi.fn(async () => ({ permissions: auth.rules })),
+}))
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
+  useAuth: () => ({
+    token: 'test-token', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null,
+    login: vi.fn(), logout: vi.fn(), isAuthenticated: true,
+  }),
 }))
 
 vi.mock('../../oms/api', () => ({
@@ -148,6 +156,9 @@ function detail(overrides: Partial<SalesOrderDetail> = {}): SalesOrderDetail {
 }
 
 beforeEach(() => {
+  auth.role = undefined
+  auth.rules = []
+  clearRulesCache()
   draftStore.drafts = {}
   draftStore.next = 1
   vi.clearAllMocks()
@@ -189,6 +200,20 @@ function shipment(overrides: Partial<import('../../shipping/types').Shipment> = 
 }
 
 describe('Sales orders list', () => {
+  it('offers a read-only user holding the rule a new order', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['oms.sales_orders.create']
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'New sales order' })).toBeInTheDocument()
+  })
+
+  it('offers a read-only user no new order', async () => {
+    auth.role = 'customer_user'
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    expect(await screen.findByText('No sales orders yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New sales order' })).not.toBeInTheDocument()
+  })
+
   it('shows an empty state when there are no sales orders', async () => {
     render(<MemoryRouter><SalesOrders /></MemoryRouter>)
 

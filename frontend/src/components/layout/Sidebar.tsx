@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../auth/AuthContext'
+import { isReadOnlyRole } from '../../auth/roles'
 import { useProducts } from '../../pms/hooks/useProducts'
 import type { NavItem } from '../../types'
 import { appEnv } from '../../config/appEnv'
@@ -198,6 +199,7 @@ function AccountMenu({ role }: { role?: string }) {
           >
             <p className="px-2.5 pt-1.5 pb-1 text-2xs text-ink-4">{t('ui.signedInAs')}</p>
             <p className="px-2.5 pb-2 text-xs font-medium text-ink">{label}</p>
+            {isReadOnlyRole(role) && <p className="px-2.5 pb-2 text-2xs text-ink-4">{t('ui.viewOnly')}</p>}
             <div className="border-t border-line my-1" />
             <p className="px-2.5 pt-1 pb-1 caps-label-widest text-2xs font-semibold text-ink-4">{t('ui.look')}</p>
             {([null, ...LOOKS] as (Look | null)[]).map((option, i) => (
