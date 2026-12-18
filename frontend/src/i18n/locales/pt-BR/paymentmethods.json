@@ -16,6 +16,10 @@
     "title": "Não pago no checkout",
     "help": "Pago depois, fora do pedido: transferência, pagamento na entrega."
   },
+  "withoutMethod": {
+    "title": "Pedidos sem forma de pagamento",
+    "help": "Nada a nomear ou mapear: o pagamento deles não é registrado a partir do pedido. Registre-o na fatura manualmente."
+  },
   "ledgerCode": "Conta contábil {{code}}",
   "notBooked": "Ainda não está na contabilidade",
   "channel": {

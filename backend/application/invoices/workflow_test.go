@@ -364,6 +364,21 @@ func TestSetWorkflow_theSenderFollowsTheNewWorkflow(t *testing.T) {
 	assert.Equal(t, map[string][2]any{"workflow_id": {"wf-trade", "wf-shop"}, "sender_identity_id": {"si-trade", nil}}, lastEvent(t, d).Changes())
 }
 
+func TestSetWorkflow_toTheSameWorkflowChangesNothing(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t)
+	inv := issueIn(t, svc, str("wf-trade"))
+	events := len(d.outbox.Events)
+	updated := d.repo.byID[inv.ID].UpdatedAt
+
+	got, err := svc.SetWorkflow(shopCtx(), inv.ID, str("wf-trade"))
+
+	require.NoError(t, err)
+	assert.Equal(t, str("wf-trade"), got.WorkflowID)
+	assert.Len(t, d.outbox.Events, events, "no invoices.invoice.workflow_changed without a change")
+	assert.Equal(t, updated, d.repo.byID[inv.ID].UpdatedAt, "not saved again")
+}
+
 func TestSetWorkflow_aCreditNoteToo(t *testing.T) {
 	d := newDeps()
 	svc := d.manyWorkflows(t)

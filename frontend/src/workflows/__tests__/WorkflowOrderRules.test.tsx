@@ -139,6 +139,7 @@ describe('workflow order -> invoice rules', () => {
         { channel: 'woocommerce', code: 'bacs', name: '', kind: 'bank_transfer', account_id: null, not_paid_at_checkout: true,
           title: '', order_count: 1, last_seen_at: null, saved: true, suggestion: null },
       ],
+      without_method: [],
       accounts: [
         { id: 'fa-psp', name: 'Example Pay', kind: 'payment_provider', provider: 'other', active: true, ledger_code: '1105' },
         { id: 'fa-old', name: 'Closed till', kind: 'cash', provider: '', active: false, ledger_code: null },

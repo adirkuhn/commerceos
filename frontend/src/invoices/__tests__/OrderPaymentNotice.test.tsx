@@ -55,6 +55,16 @@ describe('OrderPaymentNotice', () => {
     expect(await screen.findByRole('region', { name: 'Order payment' })).toHaveTextContent('Order paid with Revolut card.')
   })
 
+  it('says an order without a payment method is recorded by hand, not mapped', async () => {
+    vi.mocked(api.invoiceOrderPayment).mockResolvedValue(payment({ state: 'no_account', method: '', channel: 'manual' }))
+    renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')
+
+    const notice = await screen.findByRole('region', { name: 'Order payment' })
+    expect(notice).toHaveTextContent("The order carries no payment method, so its payment can't be recorded by itself. Record it on the invoice by hand.")
+    expect(notice).not.toHaveTextContent('Order paid with .')
+    expect(screen.queryByRole('link', { name: 'Payment methods' })).not.toBeInTheDocument()
+  })
+
   it('says why amounts that differ are left', async () => {
     vi.mocked(api.invoiceOrderPayment).mockResolvedValue(payment({ state: 'amounts_differ', order_total_minor: 7300 }))
     renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')

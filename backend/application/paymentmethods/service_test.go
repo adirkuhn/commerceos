@@ -3,6 +3,7 @@ package paymentmethods_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -40,6 +41,7 @@ type stubRepo struct {
 	accounts []paymentmethods.Account
 	saves    int
 	saveErr  error
+	removed  []string
 
 	recent      []paymentmethods.RecentOrder
 	recentAsked string
@@ -68,6 +70,13 @@ next:
 			}
 		}
 		r.methods = append(r.methods, m)
+	}
+	return nil
+}
+func (r *stubRepo) Remove(_ context.Context, ms []paymentmethods.Method) error {
+	for _, m := range ms {
+		r.removed = append(r.removed, m.Channel+":"+m.Code)
+		r.methods = slices.DeleteFunc(r.methods, func(o paymentmethods.Method) bool { return o.Key() == m.Key() })
 	}
 	return nil
 }
@@ -137,7 +146,8 @@ func TestSave(t *testing.T) {
 			{Channel: "woocommerce", Code: "stripe_cc", AccountID: ptr("fa-stripe"), Kind: "card_online"},
 			{Channel: "woocommerce", Code: "bacs", NotPaidAtCheckout: true},
 			{Channel: "pos", Code: "CARD", Name: "Card terminal", Kind: "card_online", AccountID: ptr("fa-stripe")},
-		})
+			{Channel: "pos", Code: "voucher", Name: "Gift voucher", Kind: "voucher"},
+		}, nil)
 		require.NoError(t, err)
 		assert.Len(t, got.Methods, 4)
 		assert.True(t, got.Methods[2].NotPaidAtCheckout)
@@ -145,13 +155,22 @@ func TestSave(t *testing.T) {
 		ev, err := outbox.Only()
 		require.NoError(t, err)
 		assert.Equal(t, "settings.payment_methods.updated", ev.Subject)
-		assert.Equal(t, map[string]any{"changed": []any{"woocommerce:bacs", "woocommerce:stripe_cc"}}, ev.Data(), "the till's card did not change")
+		assert.Equal(t, map[string]any{"changed": []any{"pos:voucher", "woocommerce:bacs", "woocommerce:stripe_cc"}}, ev.Data(), "the till's card did not change")
+		assert.Equal(t, map[string][2]any{
+			"pos:voucher": {
+				map[string]any{"name": "Gift card", "kind": "voucher", "account_id": nil, "not_paid_at_checkout": false},
+				map[string]any{"name": "Gift voucher", "kind": "voucher", "account_id": nil, "not_paid_at_checkout": false}},
+			"woocommerce:bacs": {nil,
+				map[string]any{"name": "", "kind": "", "account_id": nil, "not_paid_at_checkout": true}},
+			"woocommerce:stripe_cc": {nil,
+				map[string]any{"name": "", "kind": "card_online", "account_id": "fa-stripe", "not_paid_at_checkout": false}},
+		}, ev.Changes(), "each changed method as it was (nil: never saved) and as it is")
 	})
 
 	t.Run("nothing changed: nothing saved", func(t *testing.T) {
 		repo, outbox := shop(), &eventrecordtest.Outbox{}
 		svc := apppm.NewService(mockDB(t, 1), repo, outbox)
-		_, err := svc.Save(ctx, []apppm.Input{{Channel: "pos", Code: "Voucher", Name: "Gift card", Kind: "voucher"}})
+		_, err := svc.Save(ctx, []apppm.Input{{Channel: "pos", Code: "Voucher", Name: "Gift card", Kind: "voucher"}}, nil)
 		require.NoError(t, err)
 		assert.Zero(t, repo.saves)
 		assert.Empty(t, outbox.Events)
@@ -159,16 +178,19 @@ func TestSave(t *testing.T) {
 
 	t.Run("invalid", func(t *testing.T) {
 		cases := map[string]struct {
-			in   []apppm.Input
-			want error
+			in    []apppm.Input
+			unset []apppm.Ref
+			want  error
 		}{
-			"unknown kind":   {[]apppm.Input{{Channel: "pos", Code: "cash", Kind: "gift"}}, paymentmethods.ErrKindInvalid},
-			"twice any case": {[]apppm.Input{{Channel: "pos", Code: "cash"}, {Channel: "pos", Code: "CASH"}}, paymentmethods.ErrTwice},
+			"unknown kind":     {[]apppm.Input{{Channel: "pos", Code: "cash", Kind: "gift"}}, nil, paymentmethods.ErrKindInvalid},
+			"twice any case":   {[]apppm.Input{{Channel: "pos", Code: "cash"}, {Channel: "pos", Code: "CASH"}}, nil, paymentmethods.ErrTwice},
+			"set and unset":    {[]apppm.Input{{Channel: "pos", Code: "cash"}}, []apppm.Ref{{Channel: "pos", Code: "Cash"}}, paymentmethods.ErrTwice},
+			"unset no channel": {nil, []apppm.Ref{{Channel: "till", Code: "cash"}}, paymentmethods.ErrInvalid},
 		}
 		for name, c := range cases {
 			t.Run(name, func(t *testing.T) {
 				repo := shop()
-				_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, c.in)
+				_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, c.in, c.unset)
 				assert.ErrorIs(t, err, c.want)
 				assert.Zero(t, repo.saves)
 			})
@@ -178,9 +200,44 @@ func TestSave(t *testing.T) {
 	t.Run("the store's error", func(t *testing.T) {
 		repo := shop()
 		repo.saveErr = paymentmethods.ErrAccountNotFound
-		_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, []apppm.Input{{Channel: "pos", Code: "cash", AccountID: ptr("nope")}})
+		_, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Save(ctx, []apppm.Input{{Channel: "pos", Code: "cash", AccountID: ptr("nope")}}, nil)
 		assert.True(t, errors.Is(err, paymentmethods.ErrAccountNotFound))
 	})
+}
+
+func TestSave_UnsetPutsAMethodBackToNeverSaved(t *testing.T) {
+	ctx := tenant.WithTenantID(context.Background(), "t-1")
+	repo, outbox := shop(), &eventrecordtest.Outbox{}
+	svc := apppm.NewService(mockDB(t, 2), repo, outbox)
+
+	// Mapped, then undone: the code goes back to only what orders carry.
+	_, err := svc.Save(ctx, []apppm.Input{{Channel: "woocommerce", Code: "stripe_cc", AccountID: ptr("fa-stripe")}}, nil)
+	require.NoError(t, err)
+	got, err := svc.Save(ctx, nil, []apppm.Ref{{Channel: "woocommerce", Code: "Stripe_CC"}, {Channel: "woocommerce", Code: "bacs"}})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"woocommerce:stripe_cc"}, repo.removed, "only a saved one is removed")
+	i := slices.IndexFunc(got.Methods, func(e apppm.Entry) bool { return e.Code == "stripe_cc" })
+	require.GreaterOrEqual(t, i, 0)
+	assert.False(t, got.Methods[i].Saved, "New again")
+	assert.Equal(t, &paymentmethods.Suggestion{AccountID: ptr("fa-stripe")}, got.Methods[i].Suggestion)
+	require.Len(t, outbox.Events, 2)
+	ev := outbox.Events[1]
+	assert.Equal(t, map[string]any{"changed": []any{"woocommerce:stripe_cc"}}, ev.Data())
+	assert.Equal(t, map[string][2]any{"woocommerce:stripe_cc": {
+		map[string]any{"name": "", "kind": "", "account_id": "fa-stripe", "not_paid_at_checkout": false}, nil}}, ev.Changes())
+}
+
+func TestOverview_OrdersWithoutAMethodAreCountedPerChannel(t *testing.T) {
+	repo := shop()
+	repo.seen = append(repo.seen,
+		paymentmethods.Seen{Channel: "manual", Code: "", Orders: 2, LastSeen: monday},
+		paymentmethods.Seen{Channel: "manual", Code: " ", Orders: 1, LastSeen: monday.Add(time.Hour)})
+	got, err := apppm.NewService(mockDB(t, 1), repo, &eventrecordtest.Outbox{}).Overview(tenant.WithTenantID(context.Background(), "t-1"))
+	require.NoError(t, err)
+	later := monday.Add(time.Hour)
+	assert.Equal(t, []apppm.WithoutMethod{{Channel: "manual", Orders: 3, LastSeen: &later}}, got.WithoutMethod)
+	assert.Len(t, got.Methods, 4, "not a method: nothing to name or map")
 }
 
 func TestMethod(t *testing.T) {

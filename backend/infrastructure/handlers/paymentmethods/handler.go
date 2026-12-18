@@ -21,7 +21,7 @@ import (
 
 type service interface {
 	Overview(ctx context.Context) (apppm.Overview, error)
-	Save(ctx context.Context, in []apppm.Input) (apppm.Overview, error)
+	Save(ctx context.Context, in []apppm.Input, unset []apppm.Ref) (apppm.Overview, error)
 	Method(ctx context.Context, channel, code string) (apppm.Detail, error)
 }
 
@@ -52,7 +52,15 @@ func (h *Handler) UpdatePaymentMethods(c *gin.Context) {
 		in[i] = apppm.Input{Channel: string(m.Channel), Code: m.Code, Name: m.Name, Kind: string(m.Kind),
 			AccountID: m.AccountId, NotPaidAtCheckout: m.NotPaidAtCheckout}
 	}
-	o, err := h.svc.Save(c.Request.Context(), in)
+	unset := make([]apppm.Ref, len(req.Unset))
+	for i, r := range req.Unset {
+		unset[i] = apppm.Ref{Channel: string(r.Channel), Code: r.Code}
+	}
+	if len(in)+len(unset) == 0 {
+		middleware.Fail(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "nothing to set or unset")
+		return
+	}
+	o, err := h.svc.Save(c.Request.Context(), in, unset)
 	answer(c, o, err)
 }
 
@@ -86,7 +94,11 @@ func answer(c *gin.Context, o apppm.Overview, err error) {
 		fail(c, err)
 		return
 	}
-	data := genpm.PaymentMethods{Methods: make([]genpm.PaymentMethod, len(o.Methods)), Accounts: make([]genpm.PaymentAccount, len(o.Accounts))}
+	data := genpm.PaymentMethods{Methods: make([]genpm.PaymentMethod, len(o.Methods)), Accounts: make([]genpm.PaymentAccount, len(o.Accounts)),
+		WithoutMethod: make([]genpm.PaymentMethodsWithout, len(o.WithoutMethod))}
+	for i, w := range o.WithoutMethod {
+		data.WithoutMethod[i] = genpm.PaymentMethodsWithout{Channel: genpm.PaymentChannel(w.Channel), OrderCount: w.Orders, LastSeenAt: w.LastSeen}
+	}
 	for i, e := range o.Methods {
 		data.Methods[i] = toGenMethod(e)
 	}

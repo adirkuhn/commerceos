@@ -27,11 +27,13 @@ paths:
               schema: { $ref: '#/components/schemas/PaymentMethodsResponse' }
     put:
       operationId: updatePaymentMethods
-      summary: Set the methods given, whole; the others stay as they are
+      summary: Set the methods given, whole, and unset those named; the others stay as they are
       description: >-
         Each method is matched by its channel and code, whatever the case.
-        One change, several at once, and undoing one all go through here.
-        422 PAYMENT_METHOD_INVALID, PAYMENT_METHOD_NAME_INVALID,
+        One change, several at once, and undoing one all go through here:
+        undoing the first change of a method never saved unsets it, so it
+        is new again. 422 VALIDATION_ERROR when both lists are empty,
+        PAYMENT_METHOD_INVALID, PAYMENT_METHOD_NAME_INVALID,
         PAYMENT_METHOD_KIND_INVALID, PAYMENT_METHOD_ACCOUNT_AND_NOT_PAID,
         PAYMENT_METHOD_ACCOUNT_NOT_FOUND, PAYMENT_METHOD_TWICE.
       requestBody:
@@ -103,13 +105,38 @@ components:
 
     PaymentMethodsInput:
       type: object
-      required: [methods]
+      required: [methods, unset]
       properties:
         methods:
           type: array
-          minItems: 1
           maxItems: 500
           items: { $ref: '#/components/schemas/PaymentMethodInput' }
+        unset:
+          type: array
+          maxItems: 500
+          description: >-
+            Methods to forget: back to never saved, only what their orders
+            carry. One the shop never saved is left as it is. Empty when none.
+          items: { $ref: '#/components/schemas/PaymentMethodRef' }
+
+    PaymentMethodRef:
+      type: object
+      required: [channel, code]
+      properties:
+        channel: { $ref: '#/components/schemas/PaymentChannel' }
+        code: { type: string, minLength: 1, maxLength: 100, description: As orders carry it; any case. }
+
+    PaymentMethodsWithout:
+      type: object
+      required: [channel, order_count, last_seen_at]
+      description: >-
+        The orders of a channel that carry no payment method. Not a method:
+        there is nothing to name or map, and their payment is not recorded
+        from the order -- record it on the invoice by hand.
+      properties:
+        channel: { $ref: '#/components/schemas/PaymentChannel' }
+        order_count: { type: integer }
+        last_seen_at: { type: string, format: date-time, nullable: true, description: When the last of those orders was placed. }
 
     PaymentMethodSuggestion:
       type: object
@@ -177,11 +204,15 @@ components:
 
     PaymentMethods:
       type: object
-      required: [methods, accounts]
+      required: [methods, without_method, accounts]
       properties:
         methods:
           type: array
           items: { $ref: '#/components/schemas/PaymentMethod' }
+        without_method:
+          type: array
+          description: Per channel, the orders that carry no payment method.
+          items: { $ref: '#/components/schemas/PaymentMethodsWithout' }
         accounts:
           type: array
           items: { $ref: '#/components/schemas/PaymentAccount' }

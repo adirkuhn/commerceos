@@ -192,7 +192,8 @@ type Booking struct {
 type Repository interface {
 	// Methods are those the shop set, by channel and code.
 	Methods(ctx context.Context) ([]Method, error)
-	// Seen are the methods the shop's orders carry, read from the orders.
+	// Seen are the methods the shop's orders carry, read from the orders;
+	// Code "" counts the orders of a channel that carry none.
 	Seen(ctx context.Context) ([]Seen, error)
 	// Recent are the last n orders of channel paid by code, newest first.
 	Recent(ctx context.Context, channel, code string, n int) ([]RecentOrder, error)
@@ -201,6 +202,8 @@ type Repository interface {
 	// Save adds or replaces each method, by its Key;
 	// ErrAccountNotFound when an account is not the shop's.
 	Save(ctx context.Context, methods []Method) error
+	// Remove forgets each method, by its Key: it is as if never saved.
+	Remove(ctx context.Context, methods []Method) error
 	// MethodFor is the method of code in channel as the shop set it; nil
 	// when not set.
 	MethodFor(ctx context.Context, channel, code string) (*Method, error)

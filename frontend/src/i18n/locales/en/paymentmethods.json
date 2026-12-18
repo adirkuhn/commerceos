@@ -16,6 +16,10 @@
     "title": "Not paid at checkout",
     "help": "Paid later, outside the order: bank transfer, cash on delivery."
   },
+  "withoutMethod": {
+    "title": "Orders without a payment method",
+    "help": "Nothing to name or map: their payment is not recorded from the order. Record it on the invoice by hand."
+  },
   "ledgerCode": "Ledger {{code}}",
   "notBooked": "Not in the bookkeeping yet",
   "channel": {

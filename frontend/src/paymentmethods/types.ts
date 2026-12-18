@@ -13,6 +13,20 @@ export interface PaymentMethodInput {
   not_paid_at_checkout: boolean
 }
 
+// A method by its channel and code (any case), to unset.
+export interface PaymentMethodRef {
+  channel: PaymentChannel
+  code: string
+}
+
+// The orders of a channel that carry no payment method: nothing to name
+// or map.
+export interface PaymentMethodsWithout {
+  channel: PaymentChannel
+  order_count: number
+  last_seen_at: string | null
+}
+
 export interface PaymentMethodSuggestion {
   account_id: string | null
   not_paid_at_checkout: boolean
@@ -37,6 +51,7 @@ export interface PaymentAccount {
 
 export interface PaymentMethods {
   methods: PaymentMethod[]
+  without_method: PaymentMethodsWithout[]
   accounts: PaymentAccount[]
 }
 

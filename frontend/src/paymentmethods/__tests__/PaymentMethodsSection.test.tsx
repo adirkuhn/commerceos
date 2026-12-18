@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CodedApiError } from '../../api/codedApiError'
-import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethods } from '../types'
+import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethodRef, PaymentMethods } from '../types'
 
 const auth = vi.hoisted(() => ({ role: 'customer_owner' }))
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't', user: { role: auth.role } }) }))
@@ -31,15 +31,18 @@ const card = method({ channel: 'pos', code: 'Card', name: 'Card terminal', kind:
 const stripe = method({ code: 'stripe_cc', title: 'Credit card', order_count: 3, suggestion: { account_id: 'fa-stripe', not_paid_at_checkout: false } })
 const bacs = method({ code: 'bacs', title: 'Bank transfer', suggestion: { account_id: null, not_paid_at_checkout: true } })
 const voucher = method({ channel: 'pos', code: 'voucher', title: 'Gift card' })
-const shop = (methods: PaymentMethod[]): PaymentMethods => ({ methods, accounts })
+const shop = (methods: PaymentMethod[]): PaymentMethods => ({ methods, without_method: [], accounts })
 
 // The API answers a save with every method, those sent changed.
 function answerSaves() {
   let current = shop([card, stripe, bacs, voucher])
   vi.mocked(api.listPaymentMethods).mockResolvedValue(current)
-  vi.mocked(api.updatePaymentMethods).mockImplementation(async (_t, sent: PaymentMethodInput[]) => {
+  const original = new Map([card, stripe, bacs, voucher].map(m => [`${m.channel}:${m.code.toLowerCase()}`, m]))
+  vi.mocked(api.updatePaymentMethods).mockImplementation(async (_t, sent: PaymentMethodInput[], unset: PaymentMethodRef[] = []) => {
     current = shop(current.methods.map(m => {
       const s = sent.find(x => x.channel === m.channel && x.code.toLowerCase() === m.code.toLowerCase())
+      const u = unset.some(x => x.channel === m.channel && x.code.toLowerCase() === m.code.toLowerCase())
+      if (u) return { ...original.get(`${m.channel}:${m.code.toLowerCase()}`)!, saved: false }
       return s ? { ...m, ...s, saved: true, suggestion: s.account_id || s.not_paid_at_checkout ? null : m.suggestion } : m
     }))
     return current
@@ -89,9 +92,32 @@ describe('PaymentMethodsSection', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saved.')
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
-    expect(api.updatePaymentMethods).toHaveBeenLastCalledWith('t', [
-      { channel: 'pos', code: 'voucher', name: '', kind: '', account_id: null, not_paid_at_checkout: false }])
+    expect(api.updatePaymentMethods).toHaveBeenLastCalledWith('t', [], [{ channel: 'pos', code: 'voucher' }])
     await waitFor(() => expect(within(group('Needs mapping')).getByText('voucher')).toBeInTheDocument())
+    expect(within(group('Needs mapping')).getAllByText('New')).toHaveLength(3)
+  })
+
+  it('undoes a saved method by putting back what it was', async () => {
+    answerSaves()
+    show()
+    await screen.findByRole('region', { name: 'Needs mapping' })
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Where the money of Card terminal goes' }), 'fa-stripe')
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }))
+
+    expect(api.updatePaymentMethods).toHaveBeenLastCalledWith('t', [inputOf(card)])
+  })
+
+  it('counts the orders of each channel without a payment method, which nothing maps', async () => {
+    vi.mocked(api.listPaymentMethods).mockResolvedValue({ ...shop([card]), without_method: [{ channel: 'manual', order_count: 4, last_seen_at: '2026-12-07T10:00:00Z' }] })
+    show()
+
+    const none = await screen.findByRole('region', { name: 'Orders without a payment method' })
+    expect(within(none).getByText('By hand')).toBeInTheDocument()
+    expect(within(none).getByText('4 orders')).toBeInTheDocument()
+    expect(within(none).queryByRole('combobox')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Every payment method has a place for its money.')
+    expect(screen.queryByText(/No payment methods yet/)).not.toBeInTheDocument()
   })
 
   it('applies every suggestion at once', async () => {

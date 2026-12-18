@@ -392,6 +392,7 @@
     "ready": "Pedido pago com {{method}} em {{date}}.",
     "record": "Registrar o pagamento do pedido",
     "noAccount": "Pedido pago com {{method}}. Defina para onde vai o dinheiro em Formas de pagamento para registrar esses pagamentos automaticamente.",
+    "noMethod": "O pedido não tem forma de pagamento, então o pagamento não pode ser registrado sozinho. Registre-o na fatura manualmente.",
     "settings": "Formas de pagamento",
     "notBooked": "Pedido pago com {{method}}. A conta ainda não está na contabilidade, então o pagamento não foi registrado.",
     "differs": "O pedido foi pago <0>{{paid}}</0>, a fatura soma <1>{{amount}}</1>. Registre o pagamento manualmente.",

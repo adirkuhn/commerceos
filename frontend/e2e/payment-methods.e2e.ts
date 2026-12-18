@@ -36,7 +36,7 @@ test.describe('payment methods', () => {
       const after = await api<Methods>(request, token, '/payment-methods', { method: 'GET' })
       expect(input(after.methods.find(x => x.channel === m.channel && x.code === m.code)!)).toEqual({ ...input(m), name: 'Renamed (e2e)' })
     } finally {
-      await api(request, mintToken(), '/payment-methods', { method: 'PUT', body: { methods: [input(m)] } })
+      await api(request, mintToken(), '/payment-methods', { method: 'PUT', body: { methods: [input(m)], unset: [] } })
     }
   })
 
@@ -45,10 +45,10 @@ test.describe('payment methods', () => {
       method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${as}` }, data: body })
     const one = { channel: 'pos', code: CODE, name: '', kind: '', account_id: null, not_paid_at_checkout: false }
 
-    expect((await put({ methods: [{ ...one, account_id: '00000000-0000-4000-8000-000000000000', not_paid_at_checkout: true }] })).status()).toBe(422)
-    expect((await put({ methods: [one, { ...one, code: CODE.toUpperCase() }] })).status()).toBe(422)
-    expect((await put({ methods: [{ ...one, channel: 'shop' }] })).status()).toBe(400)
-    expect((await put({ methods: [one] }, mintToken('customer_staff'))).status()).toBe(403)
+    expect((await put({ methods: [{ ...one, account_id: '00000000-0000-4000-8000-000000000000', not_paid_at_checkout: true }], unset: [] })).status()).toBe(422)
+    expect((await put({ methods: [one, { ...one, code: CODE.toUpperCase() }], unset: [] })).status()).toBe(422)
+    expect((await put({ methods: [{ ...one, channel: 'shop' }], unset: [] })).status()).toBe(400)
+    expect((await put({ methods: [one], unset: [] }, mintToken('customer_staff'))).status()).toBe(403)
     expect((await request.fetch(`${API_BASE_URL}/payment-methods`, { headers: { Authorization: `Bearer ${mintToken('customer_staff')}` } })).status()).toBe(200)
   })
 
