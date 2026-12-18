@@ -143,6 +143,18 @@ describe('reading a document', () => {
     expect(api.supplierSuggestions).not.toHaveBeenCalled()
   })
 
+  it('shows the lines it read as read, not in the editor the empty draft opened with', async () => {
+    vi.mocked(api.getIncoming)
+      .mockResolvedValueOnce(empty(reading({ status: 'pending' })))
+      .mockResolvedValue(incomingDoc({ reading: reading() }))
+    page()
+
+    expect(await screen.findByTestId('incoming-lines-editor')).toBeInTheDocument()
+    const details = await screen.findByTestId('incoming-details', {}, { timeout: 4000 })
+    expect(details).toHaveTextContent('Paper')
+    expect(screen.queryByTestId('incoming-lines-editor')).not.toBeInTheDocument()
+  })
+
   it('warns when the lines do not add up to the total on the file', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ read_total_minor: 9999 }) }))
     page()
