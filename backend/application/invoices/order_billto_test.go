@@ -203,3 +203,52 @@ func TestFromOrder_AnOrderWithoutACustomerCarriesItsVATNumber(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "XX000000003", inv.BillTo.VATNumber)
 }
+
+// A private buyer's stored company name (an employer typed once on an
+// order) does not address the invoices of its later orders: an order
+// without a billing company is billed to the person (#176).
+func TestFromOrder_APrivateCustomersStoredCompanyDoesNotNameAnOrderWithoutOne(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	c := d.customers["cust-1"]
+	c.CompanyName = "Example Employer B.V."
+	d.customers["cust-1"] = c
+	d.orders.order.Billing = oms.Address{FirstName: "Anna", LastName: "Bakker", Address1: "Kade 5", City: "Utrecht", Country: "NL"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Anna Bakker", inv.BillTo.Name)
+	assert.Empty(t, inv.BillTo.Attention)
+}
+
+// A customer never typed (read as private) is the same.
+func TestFromOrder_AnUntypedCustomersCompanyDoesNotNameAnOrderWithoutOne(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	c := d.customers["cust-1"]
+	c.Type, c.CompanyName = "", "Example Employer B.V."
+	d.customers["cust-1"] = c
+	d.orders.order.Billing = oms.Address{FirstName: "Anna", LastName: "Bakker", City: "Utrecht"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Anna Bakker", inv.BillTo.Name)
+}
+
+// The order's own billing company names it, for a private customer too.
+func TestFromOrder_APrivateCustomersOrderWithACompanyIsBilledToIt(t *testing.T) {
+	d := orderDeps()
+	privateBuyer(d)
+	c := d.customers["cust-1"]
+	c.CompanyName = "Example Employer B.V."
+	d.customers["cust-1"] = c
+	d.orders.order.Billing = oms.Address{FirstName: "Anna", LastName: "Bakker", Company: "Example Supplies B.V.", City: "Amsterdam"}
+
+	inv, err := d.service(t).FromOrder(shopCtx(), "order-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "Example Supplies B.V.", inv.BillTo.Name)
+	assert.Equal(t, "Anna Bakker", inv.BillTo.Attention)
+}

@@ -9,6 +9,7 @@
 package parties
 
 import (
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"strings"
 	"unicode"
 
@@ -32,17 +33,9 @@ func alnum(s string) string {
 	return b.String()
 }
 
-func hasDigit(s string) bool { return strings.IndexFunc(s, unicode.IsDigit) >= 0 }
-
 // NormVAT is a VAT number as it compares, "" for one too short or without
 // a digit to be one (n/a, a dash, a zero).
-func NormVAT(s string) string {
-	v := alnum(s)
-	if len(v) < 8 || !hasDigit(v) {
-		return ""
-	}
-	return v
-}
+func NormVAT(s string) string { return vatnumber.Key(s) }
 
 // NormKVK is a Chamber of Commerce number as it compares: its eight
 // digits; "" for anything else, and for one of only zeros.

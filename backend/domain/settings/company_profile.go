@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -99,8 +100,6 @@ var (
 	countryPattern = regexp.MustCompile(`^[A-Z]{2}$`)
 	// establishmentPattern is a KVK establishment number.
 	establishmentPattern = regexp.MustCompile(`^[0-9]{12}$`)
-	// VAT numbers are commonly written with spaces, dots or dashes.
-	separators = strings.NewReplacer(" ", "", ".", "", "-", "")
 )
 
 func NewCompanyProfile(tenantID string, in CompanyProfileInput, now time.Time) (*CompanyProfile, error) {
@@ -108,7 +107,7 @@ func NewCompanyProfile(tenantID string, in CompanyProfileInput, now time.Time) (
 		TenantID:          tenantID,
 		LegalName:         strings.TrimSpace(in.LegalName),
 		TradingName:       strings.TrimSpace(in.TradingName),
-		VATNumber:         strings.ToUpper(separators.Replace(in.VATNumber)),
+		VATNumber:         vatnumber.Normalize(in.VATNumber),
 		ChamberOfCommerce: strings.TrimSpace(in.ChamberOfCommerce),
 		Email:             strings.TrimSpace(in.Email),
 		Phone:             strings.TrimSpace(in.Phone),
@@ -162,9 +161,9 @@ func (p *CompanyProfile) validate() error {
 	return nil
 }
 
-// NormalizeVATNumber writes a VAT number as stored: upper case, without
-// spaces, dots or dashes.
-func NormalizeVATNumber(s string) string { return strings.ToUpper(separators.Replace(s)) }
+// NormalizeVATNumber writes a VAT number as stored (vatnumber.Normalize):
+// upper case, only its letters and digits.
+func NormalizeVATNumber(s string) string { return vatnumber.Normalize(s) }
 
 // ValidVATNumber: a 2-letter country prefix and 2-13 letters or digits
 // (a normalized number).
