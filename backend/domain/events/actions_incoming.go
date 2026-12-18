@@ -18,9 +18,9 @@ var (
 	IncomingDocumentExchangeRateSet = defineAction("incoming.document.exchange_rate_set",
 		"An exchange rate was typed in on a draft incoming document in another currency than the shop's, or cleared to take the rate of its date; entity_id is the document (data: currency, typed_in).")
 	IncomingDocumentReopened = defineAction("incoming.document.reopened",
-		"A booked incoming document without payments went back to draft; entity_id is the document (data: kind).")
+		"A booked incoming document without payments was unbooked: it went back to draft and posting reverses its entry; entity_id is the document (data: kind; changes: status booked -> draft).")
 	IncomingDocumentDeleted = defineAction("incoming.document.deleted",
-		"A draft incoming document was deleted with its files, or a document was merged into another (incoming.document.merged); entity_id is the document (data: kind; merged_into when merged).")
+		"A draft incoming document was deleted with its files (a booked one is unbooked first), or a document was merged into another (incoming.document.merged); entity_id is the document (data: kind; merged_into when merged).")
 	IncomingDocumentMerged = defineAction("incoming.document.merged",
 		"Two documents that were one stored twice were merged by the shop: the other one's payments, bank match proposals, payment batch items, files (not one this one has already), purchase order receiving, mail, import links, source ids, custom field values and supplier memories moved onto this one, its empty fields were filled from the other, and the other was deleted (incoming.document.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the document kept (data: merged_id, payments, files, repost: the documents posted again as type:id).")
 	IncomingDocumentMarkedNotDuplicate = defineAction("incoming.document.marked_not_duplicate",

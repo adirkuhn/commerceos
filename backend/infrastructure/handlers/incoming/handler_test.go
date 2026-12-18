@@ -112,7 +112,7 @@ func (f *fakeSvc) Book(_ context.Context, id string) (*incoming.Document, error)
 	}
 	return f.doc(id)
 }
-func (f *fakeSvc) Reopen(_ context.Context, id string) (*incoming.Document, error) { return f.doc(id) }
+func (f *fakeSvc) Unbook(_ context.Context, id string) (*incoming.Document, error) { return f.doc(id) }
 func (f *fakeSvc) Delete(_ context.Context, id string) error {
 	if id == "booked" {
 		return incoming.ErrNotDraft

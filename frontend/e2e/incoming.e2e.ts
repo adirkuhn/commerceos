@@ -62,7 +62,7 @@ test.describe('incoming documents', () => {
     await expect(page.getByText('Saved')).toBeVisible()
 
     await page.getByRole('button', { name: 'Book', exact: true }).click()
-    await expect(page.getByText('Booked documents are fixed. Reopen one to change it.')).toBeVisible()
+    await expect(page.getByText('Booked documents are fixed. Unbook one to change it.')).toBeVisible()
     await page.getByRole('button', { name: 'Record a payment' }).click()
     await page.getByRole('button', { name: 'Record', exact: true }).click()
     await expect(page.getByTestId('incoming-state')).toHaveText('Paid')

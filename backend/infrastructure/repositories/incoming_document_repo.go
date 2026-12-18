@@ -177,25 +177,42 @@ func (r *IncomingDocumentRepo) saveLines(tx *gorm.DB, d *incoming.Document) erro
 	return nil
 }
 
+// Held refuses taking the document out of the books while fixed assets
+// made from it or a payment batch item hang on it.
+func (r *IncomingDocumentRepo) Held(ctx context.Context, id string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	return held(tx, id)
+}
+
+func held(tx *gorm.DB, id string) error {
+	for _, h := range []struct {
+		q   string
+		err error
+	}{
+		{`SELECT EXISTS (SELECT 1 FROM fixed_assets WHERE incoming_document_id = ? AND deleted_at IS NULL)`, incoming.ErrUnbookHasAssets},
+		{`SELECT EXISTS (SELECT 1 FROM payment_batch_items WHERE document_id = ?)`, incoming.ErrUnbookInBatch},
+	} {
+		var yes bool
+		if err := tx.Raw(h.q, id).Scan(&yes).Error; err != nil {
+			return fmt.Errorf("incomingDocumentRepo.Held: %w", err)
+		}
+		if yes {
+			return h.err
+		}
+	}
+	return nil
+}
+
 func (r *IncomingDocumentRepo) Delete(ctx context.Context, id string) error {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return err
 	}
-	for _, held := range []struct {
-		q   string
-		err error
-	}{
-		{`SELECT EXISTS (SELECT 1 FROM fixed_assets WHERE incoming_document_id = ? AND deleted_at IS NULL)`, incoming.ErrDeleteHasAssets},
-		{`SELECT EXISTS (SELECT 1 FROM payment_batch_items WHERE document_id = ?)`, incoming.ErrDeleteInBatch},
-	} {
-		var yes bool
-		if err := tx.Raw(held.q, id).Scan(&yes).Error; err != nil {
-			return fmt.Errorf("incomingDocumentRepo.Delete: %w", err)
-		}
-		if yes {
-			return held.err
-		}
+	if err := held(tx, id); err != nil {
+		return err
 	}
 	res := tx.Where("id = ?", id).Delete(&incomingDocumentModel{})
 	if res.Error != nil {

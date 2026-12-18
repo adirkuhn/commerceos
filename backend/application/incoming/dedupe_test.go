@@ -356,30 +356,87 @@ func TestMerge_BeforeTheBooksStart(t *testing.T) {
 	assert.ErrorIs(t, err, incoming.ErrMergeLocked, "its payment is in the books")
 }
 
-func TestDelete_ABookedDocument(t *testing.T) {
+func TestUnbook_ReversesTheEntryWhileTheMonthIsOpen(t *testing.T) {
+	d := newDeps()
+	m := d.dedupe(t)
+	svc := withDedupe(m)
+	filedTo := time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC)
+	m.lock = periods.Lock{VATTo: &filedTo}
+	doc := bookedWith(t, d, svc, pdf)
+	m.booked["incoming_document:"+doc.ID] = today
+
+	got, err := svc.Unbook(shopCtx(), doc.ID)
+	require.NoError(t, err)
+	assert.Equal(t, incoming.Draft, got.Status)
+	var unbooked []eventrecordtest.Event
+	for _, e := range d.outbox.Events {
+		if e.Subject == events.IncomingDocumentReopened.Subject {
+			unbooked = append(unbooked, e)
+		}
+	}
+	require.Len(t, unbooked, 1)
+	assert.Equal(t, map[string][2]any{"status": {"booked", "draft"}}, unbooked[0].Changes())
+	require.NoError(t, svc.Delete(shopCtx(), doc.ID), "a draft again: it can go")
+}
+
+func TestUnbook_RefusedInALockedMonth(t *testing.T) {
+	d := newDeps()
+	m := d.dedupe(t)
+	svc := withDedupe(m)
+
+	filed := bookedWith(t, d, svc, pdf)
+	beforeTheBooks(t, d, m, filed, inFiledVAT)
+	m.booked["incoming_document:"+filed.ID] = inFiledVAT
+	_, err := svc.Unbook(shopCtx(), filed.ID)
+	assert.ErrorIs(t, err, incoming.ErrUnbookLocked, "in a filed VAT period")
+
+	got, err := svc.Get(shopCtx(), filed.ID)
+	require.NoError(t, err)
+	assert.Equal(t, incoming.Booked, got.Status, "nothing changed")
+	assert.Empty(t, eventsOf(d, events.IncomingDocumentReopened))
+}
+
+func TestUnbook_BeforeTheBooksStart(t *testing.T) {
 	d := newDeps()
 	m := d.dedupe(t)
 	svc := withDedupe(m)
 
 	old := bookedWith(t, d, svc, pdf)
 	beforeTheBooks(t, d, m, old, in2024)
-	require.NoError(t, svc.Delete(shopCtx(), old.ID), "never in these books: it can go")
-	_, err := svc.Get(shopCtx(), old.ID)
-	assert.ErrorIs(t, err, incoming.ErrNotFound)
-	deleted := eventsOf(d, events.IncomingDocumentDeleted)
-	require.Len(t, deleted, 1)
-	assert.Equal(t, old.ID, deleted[0].EntityID)
-
-	filed := bookedWith(t, d, svc, []byte("%PDF-1.4 filed"))
-	beforeTheBooks(t, d, m, filed, inFiledVAT)
-	assert.ErrorIs(t, svc.Delete(shopCtx(), filed.ID), incoming.ErrDeleteLocked, "in a filed VAT period")
+	_, err := svc.Unbook(shopCtx(), old.ID)
+	require.NoError(t, err, "never in these books: it can be unbooked")
+	require.NoError(t, svc.Delete(shopCtx(), old.ID))
 
 	posted := bookedWith(t, d, svc, []byte("%PDF-1.4 posted"))
 	beforeTheBooks(t, d, m, posted, in2024)
-	m.booked["incoming_document:"+posted.ID] = time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
-	assert.ErrorIs(t, svc.Delete(shopCtx(), posted.ID), incoming.ErrDeleteLocked, "it is in the books")
+	m.booked["incoming_document:"+posted.ID] = time.Date(2026, 5, 2, 0, 0, 0, 0, time.UTC)
+	_, err = svc.Unbook(shopCtx(), posted.ID)
+	assert.ErrorIs(t, err, incoming.ErrUnbookLocked, "its entry is in a filed period")
+}
 
-	paid := bookedWith(t, d, svc, []byte("%PDF-1.4 paid"), 2420)
-	beforeTheBooks(t, d, m, paid, in2024)
-	assert.ErrorIs(t, svc.Delete(shopCtx(), paid.ID), incoming.ErrHasPayments, "its payments are deleted or merged first")
+func TestUnbook_RefusedWithPaymentsAssetsOrBatch(t *testing.T) {
+	d := newDeps()
+	m := d.dedupe(t)
+	svc := withDedupe(m)
+
+	paid := bookedWith(t, d, svc, pdf, 2420)
+	_, err := svc.Unbook(shopCtx(), paid.ID)
+	assert.ErrorIs(t, err, incoming.ErrHasPayments)
+
+	doc := bookedWith(t, d, svc, []byte("%PDF-1.4 asset"))
+	d.repo.held = map[string]error{doc.ID: incoming.ErrUnbookHasAssets}
+	_, err = svc.Unbook(shopCtx(), doc.ID)
+	assert.ErrorIs(t, err, incoming.ErrUnbookHasAssets)
+	d.repo.held[doc.ID] = incoming.ErrUnbookInBatch
+	_, err = svc.Unbook(shopCtx(), doc.ID)
+	assert.ErrorIs(t, err, incoming.ErrUnbookInBatch)
+}
+
+func TestDelete_OnlyDrafts(t *testing.T) {
+	d := newDeps()
+	m := d.dedupe(t)
+	svc := withDedupe(m)
+	old := bookedWith(t, d, svc, pdf)
+	beforeTheBooks(t, d, m, old, in2024)
+	assert.ErrorIs(t, svc.Delete(shopCtx(), old.ID), incoming.ErrNotDraft, "unbook it first")
 }

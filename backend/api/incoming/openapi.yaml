@@ -176,13 +176,10 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteIncomingDocument
-      summary: Delete a draft, or a booked document without payments, and its own files
+      summary: Delete a draft and its own files
       description: >-
-        A booked document is refused (409) when it is dated in a closed year or a filed VAT period, or
-        when its entry is in a locked period (INCOMING_DELETE_LOCKED); one dated before the books start
-        with no entry goes. Also refused when fixed assets were made from it (INCOMING_DELETE_HAS_ASSETS),
-        when it is in a supplier payment batch (INCOMING_DELETE_IN_BATCH) or has payments
-        (INCOMING_HAS_PAYMENTS). The posting reverses its entry.
+        Only drafts are deleted; a booked document is refused (409 INCOMING_NOT_DRAFT): unbook it first
+        (POST /incoming-documents/{id}/reopen).
       responses:
         '204': { description: deleted }
         '404': { $ref: '#/components/responses/Error' }
@@ -241,7 +238,13 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     post:
       operationId: reopenIncomingDocument
-      summary: Turn a booked document without payments back into a draft
+      summary: Unbook a booked document without payments; it becomes a draft and its entry is reversed
+      description: >-
+        Refused (409) when the document has payments (INCOMING_HAS_PAYMENTS), when its entry or its date
+        is in a closed year or a filed VAT period (INCOMING_UNBOOK_LOCKED; book a correction instead),
+        when fixed assets were made from it (INCOMING_UNBOOK_HAS_ASSETS) or when it is in a supplier
+        payment batch (INCOMING_UNBOOK_IN_BATCH). A document dated before the books start with no journal
+        entry can be unbooked even before the VAT lock. Once a draft, it can be deleted.
       responses:
         '200':
           description: ok

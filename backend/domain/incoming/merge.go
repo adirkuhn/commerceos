@@ -11,12 +11,13 @@ import (
 var (
 	ErrMergeSame   = errs.New("INCOMING_MERGE_SAME", "a document cannot be merged with itself")
 	ErrMergeLocked = errs.New("INCOMING_MERGE_LOCKED", "the document to remove, or a payment of it, is booked in a closed year, a filed VAT period or before the books start; keep that one and merge the other into it")
-	// ErrDeleteLocked: removing a booked document is CheckLocked's call.
-	ErrDeleteLocked = errs.New("INCOMING_DELETE_LOCKED", "the document is booked in a closed year, a filed VAT period or before the books start; it cannot be deleted")
-	// ErrDeleteHasAssets: the assets would lose where they came from.
-	ErrDeleteHasAssets = errs.New("INCOMING_DELETE_HAS_ASSETS", "fixed assets were made from the lines of this document; it cannot be deleted")
-	// ErrDeleteInBatch: the batch would pay a document that is gone.
-	ErrDeleteInBatch = errs.New("INCOMING_DELETE_IN_BATCH", "the document is in a supplier payment batch; take it out of the batch first")
+	// ErrUnbookLocked: unbooking reverses the entry, which a locked period
+	// cannot take (CheckLocked's call).
+	ErrUnbookLocked = errs.New("INCOMING_UNBOOK_LOCKED", "the document is booked in a closed year or a filed VAT period; it cannot be unbooked: book a correction instead")
+	// ErrUnbookHasAssets: the assets would hang on a draft that can go.
+	ErrUnbookHasAssets = errs.New("INCOMING_UNBOOK_HAS_ASSETS", "fixed assets were made from the lines of this document; delete those assets first")
+	// ErrUnbookInBatch: the batch would pay a draft.
+	ErrUnbookInBatch = errs.New("INCOMING_UNBOOK_IN_BATCH", "the document is in a supplier payment batch; take it out of the batch first")
 	// ErrMergePaymentsOnDraft: payments need a booked document to pay.
 	ErrMergePaymentsOnDraft = errs.New("INCOMING_MERGE_PAYMENTS_ON_DRAFT", "the document to remove has payments and the one to keep is not a booked invoice, receipt or credit note; keep the other one")
 	ErrMergeKindsDiffer     = errs.New("INCOMING_MERGE_KINDS_DIFFER", "the document to remove has payments; they cannot move onto a credit note from an invoice or receipt, or the other way round")

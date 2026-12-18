@@ -463,14 +463,57 @@ func (s *Service) Book(ctx context.Context, id string) (*incoming.Document, erro
 	})
 }
 
-// Reopen turns a booked document without payments back into a draft.
-func (s *Service) Reopen(ctx context.Context, id string) (*incoming.Document, error) {
-	return s.change(ctx, id, "reopenIncoming", func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error) {
-		if err := d.Reopen(s.now().UTC()); err != nil {
-			return events.ActionType{}, nil, err
+// Unbook takes a booked document without payments out of the books: it
+// becomes a draft again, and posting reverses its entry on the event. A
+// document whose entry, or own date, is in a closed year or filed VAT
+// period is refused (ErrUnbookLocked: book a correction instead), except
+// one dated before the books start with nothing journaled; so is one that
+// fixed assets or a payment batch hang on. Delete takes drafts only.
+func (s *Service) Unbook(ctx context.Context, id string) (*incoming.Document, error) {
+	var out *incoming.Document
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
 		}
-		return events.IncomingDocumentReopened, eventrecord.Data{"kind": string(d.Kind)}, nil
+		before := d.Status
+		if err := d.Reopen(s.now().UTC()); err != nil {
+			return err
+		}
+		if err := s.checkUnbook(ctx, *d); err != nil {
+			return err
+		}
+		if err := s.repo.Update(ctx, d); err != nil {
+			return err
+		}
+		if out, err = s.repo.Get(ctx, id); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentReopened, id, eventrecord.Data{"kind": string(d.Kind)},
+			eventrecord.NewChanges().Set("status", string(before), string(d.Status)))
 	})
+	if err != nil {
+		return nil, fmt.Errorf("unbookIncoming: %w", err)
+	}
+	return out, nil
+}
+
+// checkUnbook: the locks come with the dedupe deps (incoming.CheckLocked
+// on the document as it was booked).
+func (s *Service) checkUnbook(ctx context.Context, d incoming.Document) error {
+	if err := s.repo.Held(ctx, d.ID); err != nil {
+		return err
+	}
+	if s.dedupe == nil {
+		return nil
+	}
+	d.Status = incoming.Booked
+	if err := s.checkRemovable(ctx, d, nil); errors.Is(err, incoming.ErrMergeLocked) {
+		return incoming.ErrUnbookLocked
+	} else if err != nil {
+		return err
+	}
+	return nil
 }
 
 func (s *Service) change(ctx context.Context, id, op string, f func(ctx context.Context, d *incoming.Document) (events.ActionType, eventrecord.Data, error)) (*incoming.Document, error) {
@@ -498,28 +541,6 @@ func (s *Service) change(ctx context.Context, id, op string, f func(ctx context.
 	return out, nil
 }
 
-// checkDelete allows deleting a draft, and a booked document without
-// payments when incoming.CheckLocked allows removing it (never one in a
-// closed year or filed VAT period; one dated before the books start only
-// when nothing of it is journaled). The posting consumer reverses its
-// entry on the deleted event.
-func (s *Service) checkDelete(ctx context.Context, d incoming.Document) error {
-	switch {
-	case d.Status == incoming.Draft:
-		return nil
-	case d.Status != incoming.Booked || s.dedupe == nil:
-		return incoming.ErrNotDraft
-	case len(d.Payments) > 0:
-		return incoming.ErrHasPayments
-	}
-	if err := s.checkRemovable(ctx, d, nil); errors.Is(err, incoming.ErrMergeLocked) {
-		return incoming.ErrDeleteLocked
-	} else if err != nil {
-		return err
-	}
-	return nil
-}
-
 // Delete removes a draft and its own files. The file of a purchase
 // order's receiving stays with the order.
 func (s *Service) Delete(ctx context.Context, id string) error {
@@ -529,8 +550,8 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		if err := s.checkDelete(ctx, *d); err != nil {
-			return err
+		if d.Status != incoming.Draft {
+			return incoming.ErrNotDraft
 		}
 		var own []incoming.Attachment
 		for _, a := range d.Attachments {
