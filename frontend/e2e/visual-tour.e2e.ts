@@ -1,6 +1,8 @@
 import { devices } from '@playwright/test'
 import { test, expect } from './fixtures'
 
+const LM2_HOST = new URL(process.env.VITE_LM2_LOGIN_URL ?? 'https://lm2.dev.localhost/app/app-login').host
+
 // Screenshot tour for human review (no pixel assertions): the main screens
 // in both appearances, plus the scanner at phone size. Images land in
 // e2e-screenshots/. Each page must render without console errors.
@@ -38,10 +40,11 @@ for (const look of ['wallet', 'graphite'] as const) for (const appearance of ['l
       test(`${name}`, async ({ page }) => {
         const errors: string[] = []
         page.on('pageerror', e => errors.push(e.message))
-        page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
-        // lm2 (team members) doesn't allow the dev-server origin -- an
-        // environment limit, not a page error.
-        const pageErrors = () => errors.filter(e => !e.includes('lm2.dev.localhost') && !e.includes('ERR_FAILED'))
+        // A failed load names its URL only in the message's location.
+        page.on('console', m => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`.trim()) })
+        // lm2 (team members) doesn't allow the dev-server origin, and isn't
+        // there at all on a CI runner -- an environment limit, not a page error.
+        const pageErrors = () => errors.filter(e => !e.includes(LM2_HOST) && !e.includes('ERR_FAILED'))
 
         // Until the backend image with GET /dashboard/today is deployed the
         // live API 404s it -- show sample counts then so Today still renders.
