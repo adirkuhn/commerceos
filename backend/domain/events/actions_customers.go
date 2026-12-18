@@ -8,7 +8,7 @@ var (
 	CustomerCreated = defineAction("customers.customer.created",
 		"A customer was created. data: woo_customer_id, role, customer_type, client_number.")
 	CustomerUpdated = defineAction("customers.customer.updated",
-		"A customer changed (changes: woo_customer_id, role, ship_to_billing, customer_type, company_name, client_number, kvk_number, vat_number). data.changed_fields: personal fields that changed (email, first_name, last_name, username, billing, shipping, avatar_url, customer_note), names only. data.reason from_order (with data.sales_order_id): a webshop order's VAT number was copied onto a customer that had none (changes: vat_number).")
+		"A customer changed (changes: woo_customer_id, role, ship_to_billing, customer_type, company_name, client_number, kvk_number, vat_number). data.changed_fields: personal fields that changed (email, first_name, last_name, username, billing, shipping, avatar_url, customer_note), names only. data.reason from_order (with data.sales_order_id): a webshop order's VAT number was copied onto a customer that had none (changes: vat_number). data.reason from_billing_company (with data.source: customers or orders, the webshop import, or repair, the shop's company-name repair): a customer without a company name took its billing company as one; its type is not changed (changes: company_name).")
 	CustomerDeleted = defineAction("customers.customer.deleted",
 		"A customer was deleted. data: woo_customer_id; merged_into when it was merged into another (customers.customer.merged).")
 	CustomerMerged = defineAction("customers.customer.merged",

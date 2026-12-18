@@ -20,7 +20,8 @@ import { apiErrorText } from '../api/apiErrorText'
 import { rowOpenProps } from '../components/common/rowOpen'
 import { entityPath } from '../entities/entityTypes'
 import { PartyDuplicates } from '../dedupe/PartyDuplicates'
-import { listCustomerDuplicates, mergeCustomers } from '../customers/api'
+import { fillCompanyNamesFromBilling, listCompanyNamesFromBilling, listCustomerDuplicates, mergeCustomers } from '../customers/api'
+import { CompanyNamesFromBilling } from '../customers/companyNames/CompanyNamesFromBilling'
 
 const PAGE_SIZE = 20
 
@@ -44,6 +45,8 @@ export default function Customers() {
   const { customers, loading, error, create, update, remove, refresh } = useCustomers(token ?? '')
   const loadDuplicates = useCallback(() => listCustomerDuplicates(token ?? ''), [token])
   const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeCustomers(token ?? '', keepId, dropId), [token])
+  const loadCompanyNames = useCallback(() => listCompanyNamesFromBilling(token ?? ''), [token])
+  const fillCompanyNames = useCallback((ids: string[]) => fillCompanyNamesFromBilling(token ?? '', ids), [token])
 
   // Search and page live in the URL (?q=, ?page=) -- refresh and Back keep them.
   const [searchParam, setSearch] = useQueryString('q', { resets: ['page'] })
@@ -74,7 +77,7 @@ export default function Customers() {
   }
 
   const filtered = customers.filter(c =>
-    [customerName(c), c.email, c.client_number ?? '', c.kvk_number ?? ''].some(v => v.toLowerCase().includes(search.toLowerCase())),
+    [customerName(c), c.company_name ?? '', c.email, c.client_number ?? '', c.kvk_number ?? ''].some(v => v.toLowerCase().includes(search.toLowerCase())),
   )
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
@@ -114,6 +117,7 @@ export default function Customers() {
         onEdit={() => openEditor(openId)}
         onClose={closeEditor}
         onSaveNote={note => update(openId, { ...customerToInput(existing!), customer_note: note })}
+        onMakeCompany={() => update(openId, { customer_type: 'company' })}
       />
     )
   }
@@ -151,6 +155,8 @@ export default function Customers() {
 
       <PartyDuplicates load={loadDuplicates} merge={mergeDuplicate} linkTo={id => entityPath('customer', id)}
         reload={customers.length} onMerged={refresh} />
+      <CompanyNamesFromBilling load={loadCompanyNames} fill={fillCompanyNames} linkTo={id => entityPath('customer', id)}
+        reload={customers.length} onFilled={refresh} />
 
       {/* Table */}
       <div className="flex-1 overflow-auto">
@@ -189,6 +195,7 @@ export default function Customers() {
                   </p>
                   <p className="text-2xs text-ink-4 truncate">
                     {c.customer_type === 'company' && <span className="mr-1.5">{t('identity.types.company')}</span>}
+                    {c.customer_type !== 'company' && c.company_name && <span className="mr-1.5">{c.company_name}</span>}
                     {c.email}
                   </p>
                 </td>

@@ -672,11 +672,46 @@
       "titleCount_one": "{{count}} par de contas pode ser uma conta em dobro",
       "titleCount_many": "{{count}} pares de contas podem ser uma conta em dobro",
       "titleCount_other": "{{count}} pares de contas podem ser uma conta em dobro",
-      "guidance": "Contas nunca são unidas: a contabilidade mantém cada lançamento onde foi lançado. Se duas contas são uma só, lance em uma delas daqui em diante, arquive a outra e, se precisar, mova um saldo entre elas com um lançamento manual.",
+      "guidance": "Duas contas que são uma só podem ser unidas enquanto a conta a remover não tiver lançamentos, pagamentos nem documentos emitidos: suas regras, padrões, rascunhos e outras configurações passam para a conta que você mantém. Caso contrário, lance em uma delas daqui em diante, arquive a outra e, se precisar, mova um saldo entre elas com um lançamento manual.",
       "archived": "arquivada",
       "reason": {
         "same_name": "mesmo nome",
         "same_taxonomy": "mesmo código RGS"
+      }
+    },
+    "merge": {
+      "button": "Unir",
+      "mergeOf": "Unir {{a}} e {{b}}",
+      "title": "Unir contas contábeis",
+      "keepLabel": "Conta a manter",
+      "intro": "{{drop}} é excluída, e o que aponta para ela passa para {{keep}}. Os lançamentos ficam onde estão, então só uma conta sem lançamentos, pagamentos ou documentos emitidos pode ser unida.",
+      "loading": "Verificando o que seria movido…",
+      "moves": "Passa para {{keep}}:",
+      "nothingMoves": "Nada aponta para {{drop}}; ela só é excluída.",
+      "blockedBy": "{{drop}} é usada em:",
+      "confirm": "Unir",
+      "cancel": "Cancelar",
+      "failed": "Não foi possível unir.",
+      "ref": {
+        "journal_lines": "Linhas de lançamento",
+        "order_lines": "Linhas de pedido",
+        "quote_lines": "Linhas de orçamento",
+        "invoice_lines": "Linhas de fatura",
+        "invoice_payments": "Pagamentos de faturas",
+        "recurring_invoice_lines": "Linhas de faturas recorrentes",
+        "incoming_lines": "Linhas de documentos de compra",
+        "incoming_payments": "Pagamentos de documentos de compra",
+        "supplier_memories": "Memória de reconhecimento",
+        "bank_accounts": "Contas bancárias",
+        "bank_rules": "Regras bancárias",
+        "bank_allocations": "Lançamentos de transações bancárias",
+        "supplier_defaults": "Categorias padrão de fornecedores",
+        "asset_accounts": "Ativos fixos (conta do ativo)",
+        "asset_depreciation_accounts": "Ativos fixos (depreciação acumulada)",
+        "asset_expense_accounts": "Ativos fixos (custo de depreciação)",
+        "asset_proceeds_accounts": "Ativos fixos (baixa)",
+        "vat_codes": "Códigos de IVA (conta de receita)",
+        "import_links": "Vínculos de importação"
       }
     }
   },

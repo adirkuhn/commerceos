@@ -145,28 +145,18 @@ func (r *LedgerRepo) Delete(ctx context.Context, id string) error {
 	return nil
 }
 
-// accountRefs is every column that refers to a ledger account; the first
-// is the journal (an account with lines is booked).
-var accountRefs = [][2]string{
-	{"journal_lines", "ledger_account_id"},
-	{"sales_order_line_items", "ledger_account_id"},
-	{"quote_lines", "ledger_account_id"},
-	{"invoice_lines", "ledger_account_id"},
-	{"invoice_payments", "ledger_account_id"},
-	{"recurring_invoice_lines", "ledger_account_id"},
-	{"incoming_document_lines", "ledger_account_id"},
-	{"incoming_document_payments", "ledger_account_id"},
-	{"supplier_memories", "ledger_account_id"},
-	{"financial_accounts", "ledger_account_id"},
-	{"bank_rules", "ledger_account_id"},
-	{"bank_allocations", "ledger_account_id"},
-	{"suppliers", "default_ledger_account_id"},
-	{"fixed_assets", "asset_account_id"},
-	{"fixed_assets", "depreciation_account_id"},
-	{"fixed_assets", "expense_account_id"},
-	{"fixed_assets", "proceeds_account_id"},
-	{"vat_codes", "revenue_account_id"},
-}
+// accountRefs is every column that refers to a ledger account (each
+// foreign key of ledgerAccountRefs); the first is the journal (an account
+// with lines is booked).
+var accountRefs = func() [][2]string {
+	var out [][2]string
+	for _, ref := range ledgerAccountRefs {
+		if ref.foreignKey {
+			out = append(out, [2]string{ref.table, ref.column})
+		}
+	}
+	return out
+}()
 
 // usageSQL is one semi-join per referring column: each is planned on its
 // own, so a big table is probed through its index per account and a

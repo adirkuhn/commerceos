@@ -51,7 +51,15 @@ describe('identityToInput', () => {
 
   it('sends a private customer by name, without company fields', () => {
     expect(identityToInput({ ...emptyIdentity('private'), first_name: 'Ana', company_name: 'old', kvk_number: '1' }, { withContactPerson: true }))
-      .toEqual({ customer_type: 'private', company_name: '', kvk_number: '', vat_number: '', first_name: 'Ana', last_name: '', email: '' })
+      .toEqual({ customer_type: 'private', kvk_number: '', vat_number: '', first_name: 'Ana', last_name: '', email: '' })
+  })
+
+  // The private form does not show the company name: saving it must not
+  // wipe one the webshop import or the repair took from the billing
+  // company (issue #146). Left out, the update keeps it.
+  it('leaves a private customer\'s company name out, so saving keeps it', () => {
+    const input = identityToInput({ ...emptyIdentity('private'), first_name: 'Ana', company_name: 'Example BV' }, { withContactPerson: false })
+    expect(input).not.toHaveProperty('company_name')
   })
 })
 

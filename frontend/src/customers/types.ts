@@ -53,6 +53,19 @@ export interface Customer {
   date_modified: string
 }
 
+// A customer without a company name whose billing address has a company:
+// what the company-name repair would fill (backend: CompanyNameCandidate).
+// After a fill, billing_company is the company name it took.
+export interface CompanyNameCandidate {
+  id: string
+  customer_type: CustomerType
+  client_number: string
+  // How the customer is named now.
+  display_name: string
+  email: string
+  billing_company: string
+}
+
 export type DocumentLanguage = '' | 'en' | 'nl' | 'pt-BR'
 
 // How a customer is invoiced. Invoices go to billing.email; empty fields

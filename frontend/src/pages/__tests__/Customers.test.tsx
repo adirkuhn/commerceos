@@ -34,6 +34,8 @@ vi.mock('../../customers/api', () => ({
   removeContactPerson: vi.fn(),
   listCustomerDuplicates: vi.fn(),
   mergeCustomers: vi.fn(),
+  listCompanyNamesFromBilling: vi.fn(),
+  fillCompanyNamesFromBilling: vi.fn(),
 }))
 
 vi.mock('../../oms/api', () => ({
@@ -70,6 +72,7 @@ beforeEach(() => {
   vi.mocked(customersApi.listCustomerWhatsAppMessages).mockResolvedValue([])
   vi.mocked(customersApi.listContactPersons).mockResolvedValue([])
   vi.mocked(customersApi.listCustomerDuplicates).mockResolvedValue([])
+  vi.mocked(customersApi.listCompanyNamesFromBilling).mockResolvedValue([])
 })
 
 describe('Customers list', () => {
@@ -93,6 +96,33 @@ describe('Customers list', () => {
     await acceptConfirm()
     await waitFor(() => expect(customersApi.mergeCustomers).toHaveBeenCalledWith('test-token', 'customer-1', 'customer-2'))
     await waitFor(() => expect(customersApi.listCustomers).toHaveBeenCalledTimes(2))
+  })
+
+  it('offers to fill company names from the billing company, then reads the list again', async () => {
+    vi.mocked(customersApi.listCompanyNamesFromBilling).mockResolvedValue([{ id: 'customer-1', customer_type: 'private',
+      client_number: '1', display_name: 'Jane Doe', email: 'jane@example.com', billing_company: 'Example BV' }])
+    vi.mocked(customersApi.fillCompanyNamesFromBilling).mockResolvedValue([])
+
+    render(<MemoryRouter><Customers /></MemoryRouter>)
+
+    expect(await screen.findByText('Company name from billing company (1)')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Fill 1 company name' }))
+    await waitFor(() => expect(customersApi.fillCompanyNamesFromBilling).toHaveBeenCalledWith('test-token', ['customer-1']))
+    await waitFor(() => expect(customersApi.listCustomers).toHaveBeenCalledTimes(2))
+  })
+
+  it('shows a private customer\'s company name, and finds it by it', async () => {
+    vi.mocked(customersApi.listCustomers).mockResolvedValue([
+      customer({ customer_type: 'private', company_name: 'Example BV' }),
+      customer({ id: 'customer-2', first_name: 'Bob', last_name: 'Smith', email: 'bob@example.com' }),
+    ])
+
+    render(<MemoryRouter initialEntries={['/customers?q=example bv']}><Customers /></MemoryRouter>)
+
+    expect(await screen.findByText('Example BV')).toBeInTheDocument()
+    expect(screen.getByText('Jane Doe')).toBeInTheDocument()
+    expect(screen.queryByText('Bob Smith')).not.toBeInTheDocument()
   })
 
   it('lists customers', async () => {
@@ -332,6 +362,16 @@ describe('Customer detail page', () => {
     await waitFor(() => expect(customersApi.updateCustomer).toHaveBeenCalledWith('test-token', 'customer-1', expect.objectContaining({
       email: 'jane@example.com', first_name: 'Jane', last_name: 'Doe', customer_note: 'VIP',
     })))
+  })
+  it('a private customer with a company name may be a company: the shop makes it one', async () => {
+    vi.mocked(customersApi.listCustomers).mockResolvedValue([customer({ customer_type: 'private', company_name: 'Example BV' })])
+    vi.mocked(customersApi.updateCustomer).mockResolvedValue(customer({ customer_type: 'company', company_name: 'Example BV' }))
+
+    render(<MemoryRouter initialEntries={['/customers/customer-1']}><Customers /></MemoryRouter>)
+
+    expect(await screen.findByText(/may be a company/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Make it a company' }))
+    await waitFor(() => expect(customersApi.updateCustomer).toHaveBeenCalledWith('test-token', 'customer-1', { customer_type: 'company' }))
   })
 })
 
