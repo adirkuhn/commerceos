@@ -915,7 +915,7 @@ components:
         document_id: { type: string, nullable: true, description: the earlier document }
     Reading:
       type: object
-      required: [status, source, error_code, marks, origins, line_origins, touched, supplier]
+      required: [status, source, error_code, marks, origins, line_origins, touched, supplier, ai_reads, ai_reads_max]
       description: What reading the document's file did to the draft.
       properties:
         status: { type: string, enum: [pending, done, failed, unreadable] }
@@ -942,6 +942,8 @@ components:
         memory_document_id: { type: string, nullable: true, description: the earlier document the categories came from }
         read_at: { type: string, format: date-time, nullable: true }
         line_choice: { $ref: '#/components/schemas/LineChoice' }
+        ai_reads: { type: integer, description: how many times the shop's AI connection was asked to read this document }
+        ai_reads_max: { type: integer, description: "how many times it may be asked per document; at ai_reads_max, reading again uses the rules only" }
     LineChoice:
       type: object
       required: [lines, prices_include_tax, totals]

@@ -10,7 +10,7 @@ vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () 
 vi.mock('../api', () => ({ getIncoming: vi.fn(() => new Promise(() => {})), fetchIncomingThumbnail: vi.fn(() => new Promise(() => {})) }))
 
 const reading: IncomingReading = {
-  status: 'done', source: 'ocr', error_code: '', marks: { line_categories: 'memory' }, origins: {}, line_origins: [], touched: [], supplier: {},
+  status: 'done', source: 'ocr', error_code: '', marks: { line_categories: 'memory' }, origins: {}, line_origins: [], touched: [], supplier: {}, ai_reads: 0, ai_reads_max: 3,
   memory_document_id: 'doc-0',
 }
 
