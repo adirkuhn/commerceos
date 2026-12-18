@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -84,7 +85,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 		repositories.NewNotificationPreferencesRepo(db), outbox)
 	svc := appbanking.NewService(db, repo, outbox).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithMatching(repo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox), repositories.NewIncomingDocumentRepo(db)).
 		WithProposals(repo).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
 		WithFeeds(feeds, conns, conns, notifier).

@@ -518,3 +518,51 @@ func TestPaidAtCheckout_notWhenUnpaidOrRecorded(t *testing.T) {
 		})
 	}
 }
+
+// A bank match unlinked in banking deletes the payment through the use
+// case, in banking's transaction (#173): the invoice issued with the paid
+// text asks to be paid again, as when deleted on the invoice page.
+func TestDeletePaymentInTx_anInvoiceIssuedPaidAsksToBePaidAgain(t *testing.T) {
+	s := paidWebshopOrder()
+	svc, inv := s.issuedByHand(t)
+	require.Equal(t, "Paid "+inv.Number, inv.PaymentText)
+	require.Len(t, inv.Payments, 1)
+
+	require.NoError(t, svc.DeletePaymentInTx(shopCtx(), inv.ID, inv.Payments[0].ID))
+
+	stored, err := s.d.repo.Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Empty(t, stored.Payments)
+	assert.Equal(t, "Pay "+inv.Number, stored.PaymentText)
+	assert.Equal(t, events.InvoicePaymentDeleted.Subject, s.d.outbox.Events[len(s.d.outbox.Events)-2].Subject)
+	assert.Equal(t, events.InvoicePaymentTextChanged.Subject, lastEvent(t, s.d).Subject)
+
+	assert.ErrorIs(t, svc.DeletePaymentInTx(shopCtx(), inv.ID, "gone"), invoices.ErrPaymentNotFound)
+}
+
+// A payment banking made from a bank transaction is recorded through the
+// use case, with its one event naming the transaction (#173).
+func TestAddPaymentInTx_recordsABankPaymentWithItsEvent(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "woocommerce:revolut_cc")
+	svc, inv := s.issuedByHand(t)
+	require.Empty(t, inv.Payments)
+	p, err := inv.NewPayment(today, orderGross, "", today)
+	require.NoError(t, err)
+	txID := "tx-1"
+	p.BankTransactionID, p.BankLink = &txID, "manual"
+	before := len(s.d.outbox.Events)
+
+	require.NoError(t, svc.AddPaymentInTx(shopCtx(), &p))
+
+	require.NotEmpty(t, p.ID)
+	stored, err := s.d.repo.Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	require.Len(t, stored.Payments, 1)
+	assert.Equal(t, "tx-1", *stored.Payments[0].BankTransactionID)
+	require.Len(t, s.d.outbox.Events, before+1, "one event")
+	e := lastEvent(t, s.d)
+	assert.Equal(t, events.InvoicePaymentRecorded.Subject, e.Subject)
+	assert.Equal(t, "tx-1", e.Data()["bank_transaction_id"])
+	assert.EqualValues(t, 0, e.Data()["balance_minor_units"])
+}

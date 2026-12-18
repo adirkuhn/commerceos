@@ -499,7 +499,7 @@ func main() {
 	bankConns := repositories.NewBankConnectionRepo()
 	jobRunners[schedulerDomain.JobBankSync] = bankingapp.NewService(db, bankRepo, outboxRepo).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outboxRepo), repositories.NewIncomingDocumentRepo(db)).
 		WithProposals(bankRepo).
 		WithFeeds(bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), bankConns, bankConns, notifyUC).
 		WithSources(bankRepo).
