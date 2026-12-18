@@ -133,6 +133,7 @@
   "FILE_REQUIRED": "Kies een bestand.",
   "FILE_REQUIRED_MAX_10MB": "Kies een bestand van maximaal 10 MB.",
   "FORBIDDEN": "Je hebt geen toestemming om dit te doen.",
+  "READ_ONLY_ROLE": "Je rol mag dit alleen bekijken. Vraag een eigenaar of beheerder om het te doen, of om je groep deze rechten te geven",
   "HTTP_ERROR": "De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
   "IAM_ALREADY_MEMBER": "Deze gebruiker zit al in de groep.",
   "IAM_GROUP_NAME_TAKEN": "Er bestaat al een groep met deze naam.",
