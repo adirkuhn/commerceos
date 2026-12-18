@@ -6,6 +6,7 @@ import { defineConfig, devices } from '@playwright/test'
 // Needs two env vars (see e2e/fixtures.ts):
 //   E2E_JWT_SECRET  backend JWT_SECRET  (docker exec commerceos-backend-1 printenv JWT_SECRET)
 //   E2E_TENANT_ID   a tenant with data  (select tenant_id from tenant_settings)
+//                   or E2E_TEST_SHOP=1 for a throwaway shop made for the run
 // Without them every spec skips with that explanation instead of failing.
 const PORT = 3200
 const BASE_URL = process.env.E2E_BASE_URL ?? `http://localhost:${PORT}`
@@ -14,9 +15,13 @@ export const API_BASE_URL = process.env.E2E_API_BASE_URL ?? 'https://api-commerc
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.e2e.ts',
+  // E2E_TEST_SHOP=1 runs the suite in a throwaway shop (e2e/global-setup.ts).
+  globalSetup: './e2e/global-setup.ts',
   // Purges any throwaway test shop a run left behind (e2e/test-shop.ts).
   globalTeardown: './e2e/global-teardown.ts',
-  timeout: 30_000,
+  // Many specs walk a whole flow over several pages; on a busy machine or
+  // a CI runner 30 s timed them out half way (GitHub issue 128).
+  timeout: 60_000,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

@@ -81,6 +81,15 @@ export E2E_TENANT_ID=<the dev shop id>   # the shared fixtures need it; this spe
 cd frontend && npx playwright test bookkeeping-flow --workers=1
 ```
 
+The whole suite can also run in one throwaway shop, leaving the dev shop alone: set `E2E_TEST_SHOP=1` and no `E2E_TENANT_ID`. `frontend/e2e/global-setup.ts` makes the shop, turns on every module but the assistant, sets a timezone, a company name and a warehouse, and global teardown purges it. Specs that need a Bol or WooCommerce connection, or orders from a sales channel, skip there.
+
+```bash
+export E2E_JWT_SECRET="$(docker exec commerceos-backend-1 printenv JWT_SECRET)"
+cd frontend && E2E_TEST_SHOP=1 npx playwright test
+```
+
+The `E2E` workflow (`.github/workflows/e2e.yml`) runs it that way in GitHub Actions, nightly and by hand: it builds the stack from the commit and starts it with `docker-compose.e2e.yml`, which brings its own Postgres and publishes the API on `localhost:8080` instead of the shared Traefik, Postgres and MinIO of a dev machine. It does not block pull requests.
+
 ## Moneybird importer
 
 CommerceOS can import an existing administration from Moneybird (Settings ▸ Data & import). CommerceOS is not affiliated with, endorsed by or connected to Moneybird B.V.; the importer only reads data from an administration the user connects with their own API token.

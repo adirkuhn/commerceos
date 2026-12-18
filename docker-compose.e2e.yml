@@ -1,0 +1,48 @@
+# The stack on its own, for the end-to-end tests in CI (.github/workflows/e2e.yml):
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.e2e.yml docker compose up -d --wait
+#
+# with the .env the workflow writes.
+#
+# On a dev machine the stack shares Postgres, MinIO and Traefik with other
+# projects (the external networks in docker-compose.yml). A CI runner has
+# none of them: this file brings its own Postgres, stores files on the
+# backend's volume instead of MinIO, and publishes the API on
+# localhost:8080 instead of behind Traefik. Nothing here is for production.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-commerceos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-commerceos}
+      POSTGRES_DB: ${POSTGRES_DB:-commerceos}
+    networks:
+      - database
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}" ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # No MinIO: STORAGE_DRIVER=local keeps files on the backend's volume.
+  createbuckets:
+    image: postgres:16-alpine
+    entrypoint: [ "true" ]
+    command: []
+
+  backend:
+    ports:
+      - "8080:8080"
+
+networks:
+  traefik-public:
+    external: false
+  minio:
+    external: false
+  database:
+    external: false
