@@ -354,6 +354,7 @@ func mustDay(t *testing.T, s string) time.Time {
 // transaction bypasses RLS, so the lookups by amount and date name the
 // shop themselves and never find another shop's payouts or rows (#180).
 func TestPayoutBooking_SuperAdminSeesOnlyTheShopInContext(t *testing.T) {
+	t.Parallel()
 	a, b := newPayoutShop(t), newPayoutShop(t)
 	for _, s := range []*payoutShop{a, b} {
 		_, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(bookedReport)})

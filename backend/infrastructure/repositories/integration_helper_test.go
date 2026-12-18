@@ -59,6 +59,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "disable ryuk:", err)
 		os.Exit(1)
 	}
+	// Start it before the tests: tests run in parallel, and those waiting
+	// for the start would each count it as their own time. A failed start
+	// fails each test that asks for a database.
+	startSharedPostgres()
 	code := m.Run()
 	if shared.admin != nil {
 		if err := shared.admin.Close(); err != nil {

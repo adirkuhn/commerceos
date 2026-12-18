@@ -20,6 +20,7 @@ import (
 // The role guard's checker: a user holds a rule through a group of their
 // own shop, and only there.
 func TestGroupPermissions_HasPermission(t *testing.T) {
+	t.Parallel()
 	// As the app role, so row-level security applies as in production.
 	_, dsn := newIntegrationDBAndDSN(t)
 	gdb := newAppRoleDB(t, dsn)
