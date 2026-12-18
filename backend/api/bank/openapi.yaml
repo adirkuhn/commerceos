@@ -147,7 +147,10 @@ paths:
         settlement export) reads with the account's CSV mapping, which then
         names the payout column (422 BANK_PAYOUTS_NEED_MAPPING without
         one). A payout the account already has, by the provider's payout
-        id, is left as it is: reading a report again adds nothing.
+        id, is left as it is: reading a report again adds nothing. Payouts
+        in another currency than the account's are skipped and listed in
+        skipped; a report with only those is refused (422
+        BANK_IMPORT_CURRENCY_MISMATCH).
       requestBody:
         required: true
         content:
@@ -1548,8 +1551,11 @@ components:
         column. A payment provider's payout CSV also names its payout column
         (the payout a row is settled in) and, when it has one, its fee
         column; the amount is then the movement's gross and the reference
-        the payment's id.
-      required: [delimiter, decimal_comma, date_format, skip_rows, date_column, amount_column, debit_column, credit_column, counterparty_column, iban_column, description_column, reference_column, payout_column, fee_column]
+        the payment's id. Its type column, when it has one, says what a row
+        is: a word with chargeback or dispute is a chargeback, with refund a
+        refund (a failed or reversed refund another movement), with fee a
+        fee; without it the amount's sign tells payments from refunds.
+      required: [delimiter, decimal_comma, date_format, skip_rows, date_column, amount_column, debit_column, credit_column, counterparty_column, iban_column, description_column, reference_column, payout_column, fee_column, type_column]
       properties:
         delimiter: { type: string, enum: [comma, semicolon, tab, pipe] }
         decimal_comma: { type: boolean }
@@ -1565,6 +1571,7 @@ components:
         reference_column: { type: integer, minimum: 0, nullable: true }
         payout_column: { type: integer, minimum: 0, nullable: true, description: "set: the CSV is a provider's payout report" }
         fee_column: { type: integer, minimum: 0, nullable: true }
+        type_column: { type: integer, minimum: 0, nullable: true, description: "a payout report's column saying what each row is" }
     CsvMappingResponse:
       type: object
       required: [data]
@@ -1670,7 +1677,7 @@ components:
           items: { type: string }
     PayoutImport:
       type: object
-      required: [import, added, known, payouts, booking]
+      required: [import, added, known, payouts, booking, skipped]
       properties:
         import: { $ref: '#/components/schemas/BankImport' }
         added: { type: integer, description: payouts added }
@@ -1682,6 +1689,16 @@ components:
         booking:
           allOf: [{ $ref: '#/components/schemas/PayoutBooking' }]
           nullable: true
+        skipped:
+          type: array
+          description: "the report's payouts in another currency than the account's: not read"
+          items: { $ref: '#/components/schemas/SkippedPayout' }
+    SkippedPayout:
+      type: object
+      required: [external_id, currency]
+      properties:
+        external_id: { type: string, description: the provider's id of the payout }
+        currency: { type: string }
     PayoutImportResponse:
       type: object
       required: [data]

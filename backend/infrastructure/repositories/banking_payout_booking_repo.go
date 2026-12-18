@@ -2,11 +2,15 @@ package repositories
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 // The provider payout booking part of BankingRepo
@@ -16,8 +20,23 @@ import (
 
 var _ banking.PayoutBookingRepository = (*BankingRepo)(nil)
 
-func (r *BankingRepo) PaymentCandidates(ctx context.Context, ledgerAccountID string, from, to time.Time) ([]banking.PaymentCandidate, error) {
+// payoutTx is the caller's transaction and its shop. Every query here
+// names the shop itself: a super admin's transaction bypasses RLS, and a
+// lookup by amount or date must still not find another shop's rows.
+func (r *BankingRepo) payoutTx(ctx context.Context) (*gorm.DB, string, error) {
 	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	tid := tenant.IDFromContext(ctx)
+	if tid == "" {
+		return nil, "", errors.New("bankingRepo: no shop in context")
+	}
+	return tx, tid, nil
+}
+
+func (r *BankingRepo) PaymentCandidates(ctx context.Context, ledgerAccountID string, from, to time.Time) ([]banking.PaymentCandidate, error) {
+	tx, tid, err := r.payoutTx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -35,10 +54,10 @@ func (r *BankingRepo) PaymentCandidates(ctx context.Context, ledgerAccountID str
 		FROM invoice_payments p
 		JOIN invoices i ON i.id = p.invoice_id
 		LEFT JOIN sales_orders so ON so.id = i.sales_order_id
-		WHERE p.ledger_account_id = ? AND p.paid_on BETWEEN ? AND ?
+		WHERE p.tenant_id = ? AND p.ledger_account_id = ? AND p.paid_on BETWEEN ? AND ?
 		  AND NOT EXISTS (SELECT 1 FROM provider_payout_lines l WHERE l.invoice_payment_id = p.id)
 		ORDER BY p.paid_on, p.created_at, p.id`,
-		ledgerAccountID, from.Format(time.DateOnly), to.Format(time.DateOnly)).Scan(&rows).Error; err != nil {
+		tid, ledgerAccountID, from.Format(time.DateOnly), to.Format(time.DateOnly)).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.PaymentCandidates: %w", err)
 	}
 	out := make([]banking.PaymentCandidate, len(rows))
@@ -58,7 +77,7 @@ func (r *BankingRepo) PayoutRowCandidates(ctx context.Context, providerAccountID
 	if len(amounts) == 0 {
 		return nil, nil
 	}
-	tx, err := r.tx(ctx)
+	tx, tid, err := r.payoutTx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -76,10 +95,10 @@ func (r *BankingRepo) PayoutRowCandidates(ctx context.Context, providerAccountID
 				AND a.counter_account_id = ? AND a.amount_minor = bank_transactions.amount_minor) AS allocated_to_provider,
 			EXISTS (SELECT 1 FROM provider_payouts pp WHERE pp.bank_transaction_id = bank_transactions.id) AS claimed
 		FROM bank_transactions
-		WHERE account_id IN (SELECT id FROM financial_accounts WHERE kind = 'bank' AND id <> ?)
+		WHERE tenant_id = ? AND account_id IN (SELECT id FROM financial_accounts WHERE tenant_id = ? AND kind = 'bank' AND id <> ?)
 		  AND booking_date BETWEEN ? AND ? AND amount_minor IN ? AND payout_of IS NULL
 		ORDER BY booking_date, created_at, id`,
-		providerAccountID, providerAccountID, from.Format(time.DateOnly), to.Format(time.DateOnly), amounts).Scan(&rows).Error; err != nil {
+		providerAccountID, tid, tid, providerAccountID, from.Format(time.DateOnly), to.Format(time.DateOnly), amounts).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.PayoutRowCandidates: %w", err)
 	}
 	out := make([]banking.PayoutRowCandidate, len(rows))
@@ -94,7 +113,7 @@ func (r *BankingRepo) UnmatchedPayouts(ctx context.Context, amounts []int64, fro
 	if len(amounts) == 0 {
 		return nil, nil
 	}
-	tx, err := r.tx(ctx)
+	tx, tid, err := r.payoutTx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -104,11 +123,11 @@ func (r *BankingRepo) UnmatchedPayouts(ctx context.Context, amounts []int64, fro
 	if err := tx.Raw(`SELECT p.id
 		FROM provider_payouts p
 		JOIN provider_payout_lines l ON l.payout_id = p.id
-		WHERE p.account_id IN (SELECT id FROM financial_accounts WHERE kind = 'payment_provider')
+		WHERE p.tenant_id = ? AND p.account_id IN (SELECT id FROM financial_accounts WHERE tenant_id = ? AND kind = 'payment_provider')
 		  AND p.paid_on BETWEEN ? AND ? AND p.bank_transaction_id IS NULL
 		GROUP BY p.id
 		HAVING SUM(l.gross_minor - l.fee_minor) IN ?
-		ORDER BY MIN(p.paid_on), p.id`, from.Format(time.DateOnly), to.Format(time.DateOnly), amounts).Scan(&ids).Error; err != nil {
+		ORDER BY MIN(p.paid_on), p.id`, tid, tid, from.Format(time.DateOnly), to.Format(time.DateOnly), amounts).Scan(&ids).Error; err != nil {
 		return nil, fmt.Errorf("bankingRepo.UnmatchedPayouts: %w", err)
 	}
 	return r.PayoutsByIDs(ctx, ids)
@@ -118,7 +137,7 @@ func (r *BankingRepo) LinkLines(ctx context.Context, links []banking.LineLink) e
 	if len(links) == 0 {
 		return nil
 	}
-	tx, err := r.tx(ctx)
+	tx, tid, err := r.payoutTx(ctx)
 	if err != nil {
 		return err
 	}
@@ -131,18 +150,18 @@ func (r *BankingRepo) LinkLines(ctx context.Context, links []banking.LineLink) e
 	if err := tx.Exec(`UPDATE provider_payout_lines l
 		SET invoice_payment_id = COALESCE(v.payment, l.invoice_payment_id), transaction_id = COALESCE(v.tx, l.transaction_id)
 		FROM (VALUES `+strings.Join(values, ", ")+`) AS v(id, payment, tx)
-		WHERE l.id = v.id`, args...).Error; err != nil {
+		WHERE l.tenant_id = ? AND l.id = v.id`, append(args, tid)...).Error; err != nil {
 		return fmt.Errorf("bankingRepo.LinkLines: %w", err)
 	}
 	return nil
 }
 
 func (r *BankingRepo) SetPayoutRows(ctx context.Context, payoutID string, bankTransactionID, feeTransactionID *string) error {
-	tx, err := r.tx(ctx)
+	tx, tid, err := r.payoutTx(ctx)
 	if err != nil {
 		return err
 	}
-	res := tx.Model(&providerPayoutModel{}).Where("id = ?", payoutID).
+	res := tx.Model(&providerPayoutModel{}).Where("tenant_id = ? AND id = ?", tid, payoutID).
 		Updates(map[string]any{"bank_transaction_id": bankTransactionID, "fee_transaction_id": feeTransactionID})
 	if res.Error != nil {
 		return fmt.Errorf("bankingRepo.SetPayoutRows: %w", res.Error)
@@ -154,7 +173,7 @@ func (r *BankingRepo) SetPayoutRows(ctx context.Context, payoutID string, bankTr
 }
 
 func (r *BankingRepo) RowsByKeys(ctx context.Context, accountID string, keys []string) (map[string]string, error) {
-	tx, err := r.tx(ctx)
+	tx, tid, err := r.payoutTx(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -162,9 +181,9 @@ func (r *BankingRepo) RowsByKeys(ctx context.Context, accountID string, keys []s
 	for start := 0; start < len(keys); start += keyChunk {
 		chunk := keys[start:min(start+keyChunk, len(keys))]
 		var rows []struct{ DedupeKey, ID string }
-		if err := tx.Raw(`SELECT dedupe_key, id FROM bank_transactions WHERE account_id = ? AND dedupe_key IN ?
-			UNION SELECT dedupe_key, transaction_id FROM bank_transaction_sources WHERE account_id = ? AND dedupe_key IN ?`,
-			accountID, chunk, accountID, chunk).Scan(&rows).Error; err != nil {
+		if err := tx.Raw(`SELECT dedupe_key, id FROM bank_transactions WHERE tenant_id = ? AND account_id = ? AND dedupe_key IN ?
+			UNION SELECT dedupe_key, transaction_id FROM bank_transaction_sources WHERE tenant_id = ? AND account_id = ? AND dedupe_key IN ?`,
+			tid, accountID, chunk, tid, accountID, chunk).Scan(&rows).Error; err != nil {
 			return nil, fmt.Errorf("bankingRepo.RowsByKeys: %w", err)
 		}
 		for _, row := range rows {
