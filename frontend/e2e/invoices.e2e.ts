@@ -1,5 +1,8 @@
 import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
 
+// A draft this old was left by an earlier run, not made by a spec running now.
+const LEFTOVER_AFTER_MS = 30 * 60_000
+
 // Sales invoices (Invoices module). Drafts are made and deleted for real;
 // issuing is answered by a stand-in, as an issued invoice can never be
 // deleted and would take a real number in the shop's series.
@@ -18,13 +21,16 @@ test.describe('sales invoices', () => {
     const list = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
     invoicesWasOn = list.find(m => m.id === 'invoices')?.enabled ?? false
     if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
-    // Drafts a failed earlier run left behind.
-    const leftovers = await api<(Inv & { bill_to: { name: string } })[]>(request, token, '/invoices?status=draft&q=(e2e)', { method: 'GET' })
-    for (const inv of leftovers.filter(i => i.bill_to.name.endsWith('(e2e)'))) {
+    // Drafts a failed earlier run left behind. Only old ones: other specs
+    // running at the same time make "(e2e)" drafts of their own.
+    type Listed = Inv & { bill_to: { name: string }; created_at: string }
+    const leftover = (i: Listed) => i.bill_to.name.endsWith('(e2e)') && Date.parse(i.created_at) < Date.now() - LEFTOVER_AFTER_MS
+    const leftovers = await api<Listed[]>(request, token, '/invoices?status=draft&q=(e2e)', { method: 'GET' })
+    for (const inv of leftovers.filter(leftover)) {
       await api(request, token, `/invoices/${inv.id}`, { method: 'DELETE' })
     }
-    const externals = await api<(Inv & { bill_to: { name: string } })[]>(request, token, '/invoices?external=true&q=(e2e)', { method: 'GET' })
-    for (const inv of externals.filter(i => i.bill_to.name.endsWith('(e2e)'))) {
+    const externals = await api<Listed[]>(request, token, '/invoices?external=true&q=(e2e)', { method: 'GET' })
+    for (const inv of externals.filter(leftover)) {
       await api(request, token, `/invoices/${inv.id}/external`, { method: 'DELETE' })
     }
   })
