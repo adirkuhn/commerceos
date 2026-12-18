@@ -70,7 +70,11 @@ func (uc *ImportWooOrdersUseCase) copyVATNumberToCustomer(ctx context.Context, o
 // Customer: no link on the order, no order history or lifetime-spend on
 // the Customer page. Must be called with a context already bound to an
 // open transaction (see tenant.WithTenant) -- it never opens its own.
-func (uc *ImportWooOrdersUseCase) resolveOrCreateCustomer(ctx context.Context, wo integrationsDomain.WooOrder) (*string, error) {
+// A new customer takes the order's billing company as its company name
+// only when the order shows a business (vatNumber, the VAT number given
+// on the order): a company typed alone may be a private buyer's employer.
+// Its type is never set: marking a customer a company is the shop's call.
+func (uc *ImportWooOrdersUseCase) resolveOrCreateCustomer(ctx context.Context, wo integrationsDomain.WooOrder, vatNumber string) (*string, error) {
 	var wooCustomerID *int64
 	switch {
 	case wo.CustomerID != 0:
@@ -127,7 +131,7 @@ func (uc *ImportWooOrdersUseCase) resolveOrCreateCustomer(ctx context.Context, w
 		Billing: wooAddressToCustomerAddress(wo.Billing), Shipping: wooAddressToCustomerAddress(wo.Shipping),
 		DateCreated: now, DateModified: now,
 	}
-	filled := customer.FillCompanyNameFromBilling()
+	filled := strings.TrimSpace(vatNumber) != "" && customer.FillCompanyNameFromBilling()
 	if err := uc.customerRepo.Create(ctx, &customer); err != nil {
 		return nil, err
 	}

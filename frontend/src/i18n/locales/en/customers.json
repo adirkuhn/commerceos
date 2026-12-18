@@ -188,6 +188,7 @@
     "intro": "These customers have no company name, but their billing address has a company.",
     "makeCompany": "Make it a company",
     "maybeCompany": "Company name {{company}}: may be a company, saved as a private customer.",
+    "orderSuggestsCompany": "Order {{number}} was billed to {{company}} with VAT number {{vatNumber}}: may be a company, saved as a private customer.",
     "review": "Review",
     "title": "Company name from billing company",
     "titleCount_one": "Company name from billing company ({{count}})",
