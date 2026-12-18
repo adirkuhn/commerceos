@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -45,6 +44,7 @@ func withOrigins(t *testing.T, db *gorm.DB, ctx context.Context, fn func(ctx con
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestSalesOrderOriginRepo_Integration_savesAndFindsAnOrdersOrigin(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	tenantID, ctx := newTestTenant()
@@ -101,6 +101,7 @@ func TestSalesOrderOriginRepo_Integration_savesAndFindsAnOrdersOrigin(t *testing
 }
 
 func TestSalesOrderOriginRepo_Integration_listsTheOriginsOfManyOrdersAtOnce(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -129,6 +130,7 @@ func TestSalesOrderOriginRepo_Integration_listsTheOriginsOfManyOrdersAtOnce(t *t
 
 // A second order claiming the same shop order is a lost import race.
 func TestSalesOrderOriginRepo_Integration_theSameShopOrderTwiceIsAlreadyImported(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -150,6 +152,7 @@ func TestSalesOrderOriginRepo_Integration_theSameShopOrderTwiceIsAlreadyImported
 }
 
 func TestSalesOrderOriginRepo_Integration_savingAgainReplacesTheOrdersOneRow(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -178,6 +181,7 @@ func TestSalesOrderOriginRepo_Integration_savingAgainReplacesTheOrdersOneRow(t *
 // keeps the origin row in step, so a deploy window or a rollback loses
 // nothing.
 func TestSalesOrderOrigins_Integration_anOrderWrittenTheOldWayGetsItsOrigin(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -205,6 +209,7 @@ func TestSalesOrderOrigins_Integration_anOrderWrittenTheOldWayGetsItsOrigin(t *t
 // connection was nulled take the tenant's only connection of that provider,
 // the rest stay (origin set, no connection) and are reported.
 func TestMigration246_Integration_backfillsAnOriginForEveryOrder(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -222,11 +227,8 @@ func TestMigration246_Integration_backfillsAnOriginForEveryOrder(t *testing.T) {
 	seedBolConnection("bol-account-1")
 	seedBolConnection("bol-account-2")
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 245))
-	t.Cleanup(func() { _ = goose.Up(sqlDB, migrationsDir) })
+	mig := newMigrator(t, dsn)
+	mig.DownTo(245)
 
 	wooLinked := insertLegacyOrder(t, db, ctx, warehouseID, "woocommerce", "1", &shop, "wc_1")
 	wooNulled := insertLegacyOrder(t, db, ctx, warehouseID, "woocommerce", "2", nil, "")
@@ -234,7 +236,7 @@ func TestMigration246_Integration_backfillsAnOriginForEveryOrder(t *testing.T) {
 	pos := insertLegacyOrder(t, db, ctx, warehouseID, "pos", "pos-1", nil, "")
 	manual := insertLegacyOrder(t, db, ctx, warehouseID, "manual", "random-uuid", nil, "")
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 246))
+	mig.UpTo(246)
 
 	type row struct {
 		SalesOrderID    string

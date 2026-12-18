@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -44,6 +43,7 @@ func seedTwoVariants(t *testing.T, db *gorm.DB, ctx context.Context) (productID 
 }
 
 func TestBolVariantOverrideRepo_Integration_SaveListDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewBolVariantOverrideRepo(db)
@@ -80,6 +80,7 @@ func TestBolVariantOverrideRepo_Integration_SaveListDelete(t *testing.T) {
 }
 
 func TestMigration900_Integration_rulesAndDown(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connID := seedConnectionOf(t, db, ctx, integrationsDomain.ProviderBol)
@@ -98,11 +99,9 @@ func TestMigration900_Integration_rulesAndDown(t *testing.T) {
 	assert.Error(t, insert(`DELETE FROM integration_connections WHERE id = ?`, connID), "a connection with overrides is not deleted with them")
 	require.NoError(t, insert(`DELETE FROM variants WHERE id = ?`, variants[0]), "a deleted variant takes its overrides along")
 
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 254))
+	mig := newMigratorOn(t, db)
+	mig.DownTo(254)
 	var exists bool
 	require.NoError(t, db.Raw(`SELECT to_regclass('bol_variant_overrides') IS NOT NULL`).Scan(&exists).Error)
 	assert.False(t, exists)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 900))
 }

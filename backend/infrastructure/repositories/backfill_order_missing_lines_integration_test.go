@@ -48,6 +48,7 @@ func (w *missingLinesWoo) ClientFor(context.Context, string) (integrationsDomain
 // and stock -- even when two runs overlap -- and leaves alone what it
 // cannot explain.
 func TestBackfillOrderMissingLines_Integration(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

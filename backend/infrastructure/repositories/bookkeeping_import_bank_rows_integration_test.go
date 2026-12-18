@@ -25,6 +25,7 @@ import (
 // balance counts each transaction once, and two equal rows on both sides
 // stay two. A run again changes nothing.
 func TestBookkeepingImport_AdoptsTheRowsALiveConnectionBrought(t *testing.T) {
+	t.Parallel()
 	srv := standInMoneybird(t,
 		`{"id": 60, "financial_account_id": 50, "date": "2026-02-10", "amount": "10.0", "message": "Invoice 2026-0001", "contra_account_name": "Example Shop B.V."}`,
 		`{"id": 61, "financial_account_id": 50, "date": "2026-02-12", "amount": "-4.5", "contra_account_name": "Bakery"}`,
@@ -107,6 +108,7 @@ func TestBookkeepingImport_AdoptsTheRowsALiveConnectionBrought(t *testing.T) {
 // TestBankingRepo_UnclaimedForABookkeepingImport: a row a bookkeeping
 // import linked already is not offered to it again.
 func TestBankingRepo_UnclaimedForABookkeepingImport(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()

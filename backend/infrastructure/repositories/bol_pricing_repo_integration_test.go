@@ -18,6 +18,7 @@ import (
 )
 
 func TestBolProductOverrideRepo_Integration_BundleTiersRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewBolProductOverrideRepo(db)
@@ -62,6 +63,7 @@ func TestBolProductOverrideRepo_Integration_BundleTiersRoundTrip(t *testing.T) {
 }
 
 func TestConnectionRepo_Integration_BolShippingCostRoundTripsAndRejectsNegative(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewConnectionRepo(db)
@@ -91,6 +93,7 @@ func TestConnectionRepo_Integration_BolShippingCostRoundTripsAndRejectsNegative(
 }
 
 func TestConnectionRepo_Integration_WooVATNumberMetaKeysRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewConnectionRepo(db)

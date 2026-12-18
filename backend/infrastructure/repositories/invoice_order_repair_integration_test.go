@@ -19,6 +19,7 @@ import (
 // not one recorded from elsewhere, a credit note or one the bookkeeping
 // import brought in.
 func TestInvoiceRepo_OrderInvoicesForTheRepair(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()

@@ -35,6 +35,7 @@ func signaturePNG(t *testing.T) []byte {
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestQuoteOnlineRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	quoteRepo, repo := repositories.NewQuoteRepo(db), repositories.NewQuoteOnlineRepo(db)
@@ -109,6 +110,7 @@ func TestQuoteOnlineRepo_Integration(t *testing.T) {
 }
 
 func TestQuoteRepo_Integration_listByStatus(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	quoteRepo, online, sends := repositories.NewQuoteRepo(db), repositories.NewQuoteOnlineRepo(db), repositories.NewQuoteSendRepo(db)
@@ -171,6 +173,7 @@ func TestQuoteRepo_Integration_listByStatus(t *testing.T) {
 }
 
 func TestWorkflowRepo_Integration_quoteSettings(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewWorkflowRepo(db)

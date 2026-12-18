@@ -29,6 +29,7 @@ import (
 // goods received with a price difference; the valuation equals the stock
 // account.
 func TestStockBooks_DaysPostAtCostAndTheValuationMatchesTheLedger(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, gdb, ctx)

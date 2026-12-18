@@ -255,6 +255,7 @@ func newDutchStandIn(t *testing.T) *dutchStandIn {
 // 6% rate gets a code, contacts need no request of their own, and the
 // invoices' PDFs come in last.
 func TestMoneybirdImport_ADutchShopWithNoChartYet(t *testing.T) {
+	t.Parallel()
 	srv := newDutchStandIn(t)
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	gdb := newIntegrationDB(t)

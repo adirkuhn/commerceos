@@ -46,6 +46,7 @@ func countTenantRows(t *testing.T, db *gorm.DB, tenantID string) int64 {
 }
 
 func TestTestTenantRepo_createMarksTheShopAsATest(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewTestTenantRepo(db)
 	id := uuid.NewString()
@@ -58,6 +59,7 @@ func TestTestTenantRepo_createMarksTheShopAsATest(t *testing.T) {
 }
 
 func TestTestTenantRepo_purgeRemovesEveryRowOfATestShopOnly(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewTestTenantRepo(db)
 	test, other := uuid.NewString(), uuid.NewString()
@@ -81,6 +83,7 @@ func TestTestTenantRepo_purgeRemovesEveryRowOfATestShopOnly(t *testing.T) {
 }
 
 func TestTestTenantRepo_dryRunChangesNothing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewTestTenantRepo(db)
 	id := uuid.NewString()
@@ -96,6 +99,7 @@ func TestTestTenantRepo_dryRunChangesNothing(t *testing.T) {
 }
 
 func TestTestTenantRepo_purgeRefusesARealShop(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewTestTenantRepo(db)
 	real := uuid.NewString()
@@ -112,6 +116,7 @@ func TestTestTenantRepo_purgeRefusesARealShop(t *testing.T) {
 }
 
 func TestTestTenantFlag_theAppRoleCannotSetIt(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	id := uuid.NewString()

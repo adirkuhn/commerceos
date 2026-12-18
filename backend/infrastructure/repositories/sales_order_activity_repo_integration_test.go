@@ -15,6 +15,7 @@ import (
 )
 
 func TestSalesOrderActivityRepo_Integration_CreateAndListBySalesOrderAndByUser(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -54,6 +55,7 @@ func TestSalesOrderActivityRepo_Integration_CreateAndListBySalesOrderAndByUser(t
 }
 
 func TestSalesOrderActivityRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()

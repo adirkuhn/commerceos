@@ -25,6 +25,7 @@ import (
 // string sent, not that unaccent() as a function actually exists and
 // behaves as expected in the target database.
 func TestProductRepo_Integration_SearchIsAccentInsensitive(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -71,6 +72,7 @@ func TestProductRepo_Integration_SearchIsAccentInsensitive(t *testing.T) {
 // (see applyProductFilter's doc comment) -- both categories' counts come
 // back even though the filter passed in is scoped to just one of them.
 func TestProductRepo_Integration_CountByCategory(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -122,6 +124,7 @@ func TestProductRepo_Integration_CountByCategory(t *testing.T) {
 // against the real updated_at column and picks up a real Update, not just
 // CreatedAt.
 func TestProductRepo_Integration_UpdatedAfterFiltersByRealUpdatedAtColumn(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -181,6 +184,7 @@ func TestProductRepo_Integration_UpdatedAfterFiltersByRealUpdatedAtColumn(t *tes
 // so a just-created or just-duplicated product is immediately visible at
 // the top of the list.
 func TestProductRepo_Integration_DefaultOrderIsMostRecentlyCreatedFirst(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -244,6 +248,7 @@ func TestProductRepo_Integration_DefaultOrderIsMostRecentlyCreatedFirst(t *testi
 // Postgres, and doesn't return a product more than once for a product with
 // several SKUs (a plain JOIN would duplicate rows here).
 func TestProductRepo_Integration_SearchMatchesSKUCodeAndBarcode(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -309,6 +314,7 @@ func TestProductRepo_Integration_SearchMatchesSKUCodeAndBarcode(t *testing.T) {
 // codes that could ever locate it, and applyProductFilter's search
 // originally only checked sku_code/barcode.
 func TestProductRepo_Integration_SearchMatchesScaleCodeAndItsAliases(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -366,6 +372,7 @@ func TestProductRepo_Integration_SearchMatchesScaleCodeAndItsAliases(t *testing.
 // function/gin_trgm_ops index exist and behave as expected in the target
 // database.
 func TestProductRepo_Integration_SearchIsTypoTolerant(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -428,6 +435,7 @@ func TestProductRepo_Integration_SearchIsTypoTolerant(t *testing.T) {
 // 077_pg_trgm_extension.sql's ORDER BY, which ranked by name similarity
 // alone.
 func TestProductRepo_Integration_SearchRanksBarcodeMatchAboveUnrelatedNameFuzzyMatch(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -488,6 +496,7 @@ func TestProductRepo_Integration_SearchRanksBarcodeMatchAboveUnrelatedNameFuzzyM
 // that the column is actually there with the right default in the target
 // schema.
 func TestProductRepo_Integration_SyncVariantsAsWooVariationsRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -542,6 +551,7 @@ func TestProductRepo_Integration_SyncVariantsAsWooVariationsRoundTrips(t *testin
 // would silently drop every slug edit with no error, exactly the "slug not
 // saved" bug this guards against.
 func TestProductRepo_Integration_SlugRoundTripsThroughUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -586,6 +596,7 @@ func TestProductRepo_Integration_SlugRoundTripsThroughUpdate(t *testing.T) {
 }
 
 func TestSKURepo_Integration_BulkPoolRoundTripsAndCascadesOnDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -663,6 +674,7 @@ func TestSKURepo_Integration_BulkPoolRoundTripsAndCascadesOnDelete(t *testing.T)
 // sqlmock can't prove the SQL expression itself is valid or behaves as
 // expected.
 func TestSKURepo_Integration_FindByExactProductName(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -724,6 +736,7 @@ func TestSKURepo_Integration_FindByExactProductName(t *testing.T) {
 // Postgres error, when a product's SKU was scanned into a purchase-order
 // booking.
 func TestProductRepo_Integration_DeleteBlockedByReceivingHistory(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -790,6 +803,7 @@ func TestProductRepo_Integration_DeleteBlockedByReceivingHistory(t *testing.T) {
 // pmsDomain.ErrProductHasSalesOrderHistory instead of leaking the raw
 // Postgres error, when a product's SKU was sold on a sales order.
 func TestProductRepo_Integration_DeleteBlockedBySalesOrderHistory(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -862,6 +876,7 @@ func TestProductRepo_Integration_DeleteBlockedBySalesOrderHistory(t *testing.T) 
 // SKU through Update must never wipe out a cost price the cron already
 // computed.
 func TestSKURepo_Integration_UpdateCostPriceIsIndependentOfUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -922,6 +937,7 @@ func TestSKURepo_Integration_UpdateCostPriceIsIndependentOfUpdate(t *testing.T) 
 // (tenant_id, sku_code) unique constraint still backstops the app-level
 // check -- surfacing as ErrDuplicateSKUCode, not a raw Postgres error.
 func TestSKURepo_Integration_UpdateRenamesSKUCodeAndEnforcesUniqueness(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -988,6 +1004,7 @@ func TestSKURepo_Integration_UpdateRenamesSKUCodeAndEnforcesUniqueness(t *testin
 // nil (falls back to the tenant default -- see
 // application/pms.EffectiveTargetMarkupBasisPoints).
 func TestCategoryRepo_Integration_TargetMarkupBasisPointsRoundTripsAndClears(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	categoryRepo := repositories.NewCategoryRepo(db)
@@ -1036,6 +1053,7 @@ func TestCategoryRepo_Integration_TargetMarkupBasisPointsRoundTripsAndClears(t *
 // Upsert for the same (sku_id, occurred_on) overwrites rather than
 // duplicating.
 func TestSKUCostPriceHistoryRepo_Integration_UpsertIsIdempotentPerDay(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -1100,6 +1118,7 @@ func TestSKUCostPriceHistoryRepo_Integration_UpsertIsIdempotentPerDay(t *testing
 // this test only means something over the same non-superuser connection
 // production actually uses.
 func TestSKUCostPriceHistoryRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -1153,6 +1172,7 @@ func TestSKUCostPriceHistoryRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 // opens a fresh interval -- the sequence UpdateSKUUseCase/
 // ExpireSKUSalePriceUseCase rely on.
 func TestSKUPriceHistoryRepo_Integration_CloseOpenEndsThePreviousIntervalOnly(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -1229,6 +1249,7 @@ func TestSKUPriceHistoryRepo_Integration_CloseOpenEndsThePreviousIntervalOnly(t 
 // non-superuser app role, same reasoning as
 // TestSKUCostPriceHistoryRepo_Integration_RLSIsolatesTenants.
 func TestSKUPriceHistoryRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -1278,6 +1299,7 @@ func TestSKUPriceHistoryRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 }
 
 func TestProductHistoryRepo_Integration_ListByEntityOrdersMostRecentFirst(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -1325,6 +1347,7 @@ func TestProductHistoryRepo_Integration_ListByEntityOrdersMostRecentFirst(t *tes
 }
 
 func TestProductHistoryRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -1379,6 +1402,7 @@ func seedProductForFilterTest(t *testing.T, ctx context.Context, repo *repositor
 // tags @> ?::jsonb clause actually matches real Postgres JSONB rows, not
 // just parses -- sqlmock can't catch a wrong containment operator/cast.
 func TestProductRepo_Integration_ListByTagUsesJSONBContainment(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -1410,6 +1434,7 @@ func TestProductRepo_Integration_ListByTagUsesJSONBContainment(t *testing.T) {
 // shape application/storefront's enrollment-aware listing depends on for
 // exact pagination.
 func TestProductRepo_Integration_ListCombinesCategoryOrIncludeIDsThenExcludes(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -1458,6 +1483,7 @@ func TestProductRepo_Integration_ListCombinesCategoryOrIncludeIDsThenExcludes(t 
 // listing hits for a channel with EnrollmentModeManual and no products
 // added to it yet.
 func TestProductRepo_Integration_ListManualModeWithNoIncludesMatchesNothing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -1487,6 +1513,7 @@ func TestProductRepo_Integration_ListManualModeWithNoIncludesMatchesNothing(t *t
 // category, and a non-nil-but-empty list matches nothing rather than
 // falling through to "unconstrained".
 func TestProductRepo_Integration_AndIncludeIDsNarrowsRegardlessOfCategory(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)

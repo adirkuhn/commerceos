@@ -4,11 +4,11 @@ package repositories_test
 
 import (
 	"context"
-	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
+	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -20,6 +20,7 @@ import (
 // Migration 232 marks which line totals contain their VAT and computes the
 // VAT that items added while packing never had.
 func TestMigration232_Integration_marksTaxInclusiveLinesAndTaxesAddedItems(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -63,16 +64,14 @@ func TestMigration232_Integration_marksTaxInclusiveLinesAndTaxesAddedItems(t *te
 	})
 	require.NoError(t, err)
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 	// Tax classes existed until migration 263.
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 262))
+	mig.DownTo(262)
 	require.NoError(t, db.Exec(`INSERT INTO tax_classes (tenant_id, name, is_default) VALUES (?, 'Reduced', true)`, tenantID).Error)
 	require.NoError(t, db.Exec(`INSERT INTO tax_rates (tenant_id, tax_class_id, country, rate_basis_points)
 		SELECT tenant_id, id, 'nl', 900 FROM tax_classes WHERE tenant_id = ?`, tenantID).Error)
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 231))
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 232))
+	mig.DownTo(231)
+	mig.UpTo(232)
 
 	type line struct {
 		TotalIncludesTax   bool
@@ -94,6 +93,7 @@ func TestMigration232_Integration_marksTaxInclusiveLinesAndTaxesAddedItems(t *te
 }
 
 func TestSalesOrderLineItemRepo_Integration_TotalIncludesTaxRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

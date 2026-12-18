@@ -28,6 +28,7 @@ type vatLayout struct{ svc *periodsapp.Service }
 func (l vatLayout) LayOut(ctx context.Context) error { _, err := l.svc.Overview(ctx); return err }
 
 func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(ctx, tenant.RoleCustomerOwner)

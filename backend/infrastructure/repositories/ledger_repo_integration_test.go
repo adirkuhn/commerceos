@@ -17,6 +17,7 @@ import (
 )
 
 func TestLedgerRepo_SetUpADutchChartThenList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	accounts := repositories.NewLedgerRepo(db)
 	setups := repositories.NewLedgerSetupRepo(db)
@@ -49,6 +50,7 @@ func TestLedgerRepo_SetUpADutchChartThenList(t *testing.T) {
 }
 
 func TestLedgerSetupRepo_OnlyOncePerShop(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	setups := repositories.NewLedgerSetupRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -62,6 +64,7 @@ func TestLedgerSetupRepo_OnlyOncePerShop(t *testing.T) {
 }
 
 func TestLedgerRepo_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	accounts := repositories.NewLedgerRepo(db)

@@ -38,6 +38,7 @@ func seedSalesOrderForPickingDB(t *testing.T, db *gorm.DB, ctx context.Context, 
 }
 
 func TestPickingSessionRepo_Integration_CreateFindActiveUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -96,6 +97,7 @@ func TestPickingSessionRepo_Integration_CreateFindActiveUpdate(t *testing.T) {
 }
 
 func TestPickingSessionRepo_Integration_FindActiveMatchesPausedTooButNotCompleted(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -124,6 +126,7 @@ func TestPickingSessionRepo_Integration_FindActiveMatchesPausedTooButNotComplete
 }
 
 func TestPickingSessionRepo_Integration_NotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -136,6 +139,7 @@ func TestPickingSessionRepo_Integration_NotFound(t *testing.T) {
 }
 
 func TestPickScanRepo_Integration_CreateListBySessionOrdersByScannedAt(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -190,6 +194,7 @@ func TestPickScanRepo_Integration_CreateListBySessionOrdersByScannedAt(t *testin
 }
 
 func TestPickScanRepo_Integration_SubstituteRoundTripsOriginalQtyCoveredAndReturnToStock(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -232,6 +237,7 @@ func TestPickScanRepo_Integration_SubstituteRoundTripsOriginalQtyCoveredAndRetur
 }
 
 func TestPickScanRepo_Integration_MarkReplayed(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -281,6 +287,7 @@ func TestPickScanRepo_Integration_MarkReplayed(t *testing.T) {
 }
 
 func TestPickScanRepo_Integration_Delete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -327,6 +334,7 @@ func TestPickScanRepo_Integration_Delete(t *testing.T) {
 }
 
 func TestPickingSessionRepo_Integration_AcquireAndReleaseLock(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)
@@ -390,6 +398,7 @@ func TestPickingSessionRepo_Integration_AcquireAndReleaseLock(t *testing.T) {
 // migration-owning superuser, same reasoning as
 // TestSKUCostPriceHistoryRepo_Integration_RLSIsolatesTenants.
 func TestPickingSessionRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -425,6 +434,7 @@ func TestPickingSessionRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 }
 
 func TestPickScanRepo_Integration_ListAppliedBySalesOrderSkipsPlainPicks(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPickingSessionRepo(db)

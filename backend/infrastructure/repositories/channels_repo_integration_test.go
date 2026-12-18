@@ -66,6 +66,7 @@ func seedListingWithStoreURL(t *testing.T, db *gorm.DB, ctx context.Context, pro
 // once exhausted), proven separately here since ImportJobRepo has its own
 // model/table.
 func TestImportJobRepo_Integration_RecoverOrphanedRunning(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connRepo := repositories.NewConnectionRepo(db)
@@ -175,6 +176,7 @@ func TestImportJobRepo_Integration_RecoverOrphanedRunning(t *testing.T) {
 }
 
 func TestSyncLogRepo_Integration_CreateAndListByListing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -215,6 +217,7 @@ func TestSyncLogRepo_Integration_CreateAndListByListing(t *testing.T) {
 }
 
 func TestSyncLogRepo_Integration_ListAllPaginatesAndCountsAcrossTenant(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -256,6 +259,7 @@ func TestSyncLogRepo_Integration_ListAllPaginatesAndCountsAcrossTenant(t *testin
 // listing whose latest entry is error but dismissed is excluded; only a
 // listing whose latest entry is a live, undismissed error shows up.
 func TestSyncLogRepo_Integration_ListNeedingAttentionFindsOnlyLatestErrorAndUndismissed(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -320,6 +324,7 @@ func TestSyncLogRepo_Integration_ListNeedingAttentionFindsOnlyLatestErrorAndUndi
 }
 
 func TestSyncLogRepo_Integration_FindByIDAndDismiss(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -365,6 +370,7 @@ func TestSyncLogRepo_Integration_FindByIDAndDismiss(t *testing.T) {
 }
 
 func TestSyncLogRepo_Integration_FindByIDReturnsTypedNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	syncLogRepo := repositories.NewSyncLogRepo(db)
@@ -424,6 +430,7 @@ func skuIDToVariantID(t *testing.T, db *gorm.DB, ctx context.Context, skuID stri
 // through the real repo -- both the nil-VariantID "parent" lookup and the
 // specific-Variant lookup FindByProductVariantAndConnection promises.
 func TestProductChannelListingRepo_Integration_VariantRowsRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -498,6 +505,7 @@ func TestProductChannelListingRepo_Integration_VariantRowsRoundTrip(t *testing.T
 // Variant a per-variant listing row points at removes that row too,
 // without touching the sibling product-level (parent) row.
 func TestProductChannelListingRepo_Integration_VariantDeleteCascadesListingRow(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -562,6 +570,7 @@ func TestProductChannelListingRepo_Integration_VariantDeleteCascadesListingRow(t
 // update regardless, so a failing run still stays visible and still retries
 // on schedule.
 func TestSyncScheduleRepo_Integration_RecordRunResult_OnlyAdvancesLastRunAtWhenTold(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connRepo := repositories.NewConnectionRepo(db)
@@ -656,6 +665,7 @@ func TestSyncScheduleRepo_Integration_RecordRunResult_OnlyAdvancesLastRunAtWhenT
 // needs to be Woo's own date_modified_gmt, not this process's wall-clock
 // time, so the two must be able to diverge.
 func TestSyncScheduleRepo_Integration_RecordRunResult_CursorAtIsIndependentOfRanAt(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connRepo := repositories.NewConnectionRepo(db)
@@ -710,6 +720,7 @@ func TestSyncScheduleRepo_Integration_RecordRunResult_CursorAtIsIndependentOfRan
 }
 
 func TestExternalCategoryLinkRepo_Integration_UpsertFindListDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	categoryRepo := repositories.NewCategoryRepo(db)
@@ -816,6 +827,7 @@ func TestExternalCategoryLinkRepo_Integration_UpsertFindListDelete(t *testing.T)
 // the failing streak survives a reload and an Upsert (editing the schedule
 // must not silently reset it), and clears on a healthy write.
 func TestSyncScheduleRepo_Integration_RecordHealth_RoundTripsTheFailureStreak(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connRepo := repositories.NewConnectionRepo(db)

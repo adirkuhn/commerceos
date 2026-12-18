@@ -81,6 +81,7 @@ func sampleTree() theme.Node {
 }
 
 func TestThemeRepos_Integration_roundTripThemeVersionAndDocument(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	r := newThemeRepos(db)
@@ -117,6 +118,7 @@ func TestThemeRepos_Integration_roundTripThemeVersionAndDocument(t *testing.T) {
 }
 
 func TestThemeRepos_Integration_publishSealsAndDatabaseKeepsSealedImmutable(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	r := newThemeRepos(db)
@@ -161,6 +163,7 @@ func TestThemeRepos_Integration_publishSealsAndDatabaseKeepsSealedImmutable(t *t
 }
 
 func TestThemeRepos_Integration_copyAllClonesDocumentsIntoNextDraft(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	r := newThemeRepos(db)
@@ -192,6 +195,7 @@ func TestThemeRepos_Integration_copyAllClonesDocumentsIntoNextDraft(t *testing.T
 }
 
 func TestThemeRepos_Integration_oneDraftAndOneLiveThemeEnforced(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	r := newThemeRepos(db)
@@ -237,6 +241,7 @@ func TestThemeRepos_Integration_oneDraftAndOneLiveThemeEnforced(t *testing.T) {
 }
 
 func TestThemeRepos_Integration_sessionsResolveByHashAcrossTenants(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	r := newThemeRepos(db)
@@ -265,6 +270,7 @@ func TestThemeRepos_Integration_sessionsResolveByHashAcrossTenants(t *testing.T)
 }
 
 func TestThemeRepos_Integration_rlsIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, dsn := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, dsn)
 	_, ctxA := newTestTenant()
@@ -284,6 +290,7 @@ func TestThemeRepos_Integration_rlsIsolatesTenants(t *testing.T) {
 }
 
 func TestThemeRepos_Integration_pruneSealedKeepsNewestAndProtected(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	r := newThemeRepos(db)

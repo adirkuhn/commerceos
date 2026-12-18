@@ -28,6 +28,7 @@ import (
 // the VAT return reclaims less. The money the supplier pays back clears
 // the creditors.
 func TestCreditNote_Integration_BookedReversed(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	day := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)

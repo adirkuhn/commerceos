@@ -29,6 +29,7 @@ func (f revenueFixture) setOccurredAt(t *testing.T, extID string, at time.Time) 
 // 23:30 UTC on Friday 2026-03-06 was placed at 00:30 on Saturday in
 // Amsterdam (CET, UTC+1), so every day/weekday view must put it on Saturday.
 func TestSalesOrderRepo_Integration_TrendBucketsUseTheTenantTimezone(t *testing.T) {
+	t.Parallel()
 	const tz = "Europe/Amsterdam"
 	ams, err := time.LoadLocation(tz)
 	require.NoError(t, err)
@@ -66,6 +67,7 @@ func TestSalesOrderRepo_Integration_TrendBucketsUseTheTenantTimezone(t *testing.
 // Cohort months are local months too: 22:30 UTC on 2026-03-31 is already
 // 00:30 on April 1 in Amsterdam (CEST, UTC+2).
 func TestSalesOrderRepo_Integration_CohortMonthsUseTheTenantTimezone(t *testing.T) {
+	t.Parallel()
 	const tz = "Europe/Amsterdam"
 	ams, err := time.LoadLocation(tz)
 	require.NoError(t, err)
@@ -92,6 +94,7 @@ func TestSalesOrderRepo_Integration_CohortMonthsUseTheTenantTimezone(t *testing.
 // The dashboard's daily stock flow uses local days: a movement at 00:30
 // yesterday in Tokyo (UTC+9, no DST) is 15:30 UTC the day before that.
 func TestStockMovementRepo_Integration_DailyFlowUsesTheTenantTimezone(t *testing.T) {
+	t.Parallel()
 	const tz = "Asia/Tokyo"
 	tokyo, err := time.LoadLocation(tz)
 	require.NoError(t, err)

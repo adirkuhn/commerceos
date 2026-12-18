@@ -22,6 +22,7 @@ import (
 // another tenant's -- with Count matching List, read as the RLS-bound app
 // role.
 func TestSalesOrderRepo_Integration_ShipDueOnOrBefore(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	appRepo := repositories.NewSalesOrderRepo(appDB)

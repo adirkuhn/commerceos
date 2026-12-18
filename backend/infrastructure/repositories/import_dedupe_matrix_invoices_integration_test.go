@@ -280,6 +280,7 @@ func (e *invoiceMatrixEnv) journal() (debtors, revenue int64) {
 var saleDay0 = time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
 
 func TestDedupeMatrix_SalesInvoices(t *testing.T) {
+	t.Parallel()
 	type variant struct {
 		name     string
 		external bool
@@ -295,6 +296,7 @@ func TestDedupeMatrix_SalesInvoices(t *testing.T) {
 		for _, a := range sources {
 			for _, b := range sources {
 				t.Run(v.name+": "+a+" then "+b, func(t *testing.T) {
+					t.Parallel()
 					e := newInvoiceMatrixEnv(t, false, v.external, v.sale)
 					e.deliver(a)
 					e.deliver(b)
@@ -323,6 +325,7 @@ func TestDedupeMatrix_SalesInvoices(t *testing.T) {
 	for _, a := range sources {
 		for _, b := range sources {
 			t.Run("two alike sales: "+a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				e := newInvoiceMatrixEnv(t, false, false, alike...)
 				e.deliver(a)
 				e.deliver(b)
@@ -336,11 +339,13 @@ func TestDedupeMatrix_SalesInvoices(t *testing.T) {
 }
 
 func TestDedupeMatrix_InvoicePayments(t *testing.T) {
+	t.Parallel()
 	sale := saleRecord{order: "CO-2001", number: "2026-0001", reference: "Order #CO-2001", day: saleDay0, paid: true}
 	sources := []string{"bookkeeping import", "order rule", "bank matching"}
 	for _, a := range sources {
 		for _, b := range sources {
 			t.Run(a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				if (a == "order rule" && b == "bank matching") || (a == "bank matching" && b == "order rule") {
 					t.Skip("an order rule settles a till sale paid by card on the card provider's account; " +
 						"that money never reaches the bank as this sale's own transaction, so the two never meet")
@@ -376,6 +381,7 @@ func TestDedupeMatrix_InvoicePayments(t *testing.T) {
 	// Two genuine part payments of one amount, each with its own bank
 	// transaction: both stay.
 	t.Run("two equal part payments each with its own transaction", func(t *testing.T) {
+		t.Parallel()
 		e := newInvoiceMatrixEnv(t, false, false, saleRecord{order: "CO-4001", number: "2026-0021", reference: "Order #CO-4001", day: saleDay0})
 		e.importBooks()
 		inv := e.invoiceOf(e.sales[0])

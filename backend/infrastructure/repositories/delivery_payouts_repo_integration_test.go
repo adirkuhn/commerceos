@@ -24,6 +24,7 @@ import (
 // can't be paid again until that payout is voided. Read and written as
 // the RLS-bound app role; another tenant sees none of it.
 func TestDeliveryPayoutRepos_Integration(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	couriers := repositories.NewCourierRepo(appDB)

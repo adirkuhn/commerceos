@@ -20,6 +20,7 @@ import (
 // A payment recorded before its bank transaction came is matched with it
 // afterwards; one paid from another account is booked there.
 func TestBookPayment_matchesLaterOrBooksOnTheAccountPaidFrom(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	bank := repositories.NewBankingRepo(gdb)
 	invRepo := repositories.NewInvoiceRepo(gdb)

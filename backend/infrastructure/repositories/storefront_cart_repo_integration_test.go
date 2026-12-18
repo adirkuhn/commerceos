@@ -37,6 +37,7 @@ func seedInternalSalesChannel(t *testing.T, db *gorm.DB, ctx context.Context) st
 // same reasoning as every other JSONB-backed repo's integration coverage
 // in this file.
 func TestStorefrontCartRepo_Integration_CreateFindUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	channelID := seedInternalSalesChannel(t, db, ctx)
@@ -112,6 +113,7 @@ func TestStorefrontCartRepo_Integration_CreateFindUpdate(t *testing.T) {
 // token returns (nil, nil), not an error -- see CartRepository.FindByToken's
 // doc comment.
 func TestStorefrontCartRepo_Integration_FindByTokenNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewStorefrontCartRepo(db)
@@ -134,6 +136,7 @@ func TestStorefrontCartRepo_Integration_FindByTokenNotFound(t *testing.T) {
 // SECURITY, so this test would pass even with RLS completely broken if it
 // used that connection instead.
 func TestStorefrontCartRepo_Integration_TenantIsolation(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()

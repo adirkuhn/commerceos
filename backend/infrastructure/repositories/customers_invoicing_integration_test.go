@@ -16,6 +16,7 @@ import (
 )
 
 func TestCustomerRepo_Integration_InvoicingRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewCustomerRepo(db)

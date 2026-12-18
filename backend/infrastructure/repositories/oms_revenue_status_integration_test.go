@@ -270,6 +270,7 @@ func sumChannel(rows []omsDomain.ChannelRevenue) int64 {
 // used to be missing from every report because each query hard-coded its
 // own copy of the revenue status list, and those copies predated "shipped".
 func TestSalesOrderRepo_Integration_ShippedOrderCountsInEveryRevenueReport(t *testing.T) {
+	t.Parallel()
 	f := newRevenueFixture(t)
 	f.seedOrder(t, "rev-shipped", omsDomain.SalesOrderStatusShipped, 2, 1000)
 

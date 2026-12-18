@@ -35,6 +35,7 @@ func yearSpans(ys []periods.Year) []string {
 // a month that would split a filed VAT period is refused, and a closed
 // year keeps its days when the month changes again.
 func TestBookkeepingSettings_fiscalYearStartMonth(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(ctx, tenant.RoleCustomerOwner)
@@ -122,6 +123,7 @@ func periodsRepoStartMonth(ctx context.Context, gdb *gorm.DB, repo *repositories
 // Ledger roles on a real chart: a role whose account has entries stays,
 // a free one moves, one account holds one role.
 func TestBookkeepingSettings_ledgerRoles(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(ctx, tenant.RoleCustomerOwner)

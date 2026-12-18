@@ -303,9 +303,11 @@ func oneBankRecord() bankRecord {
 }
 
 func TestDedupeMatrix_BankTransactions(t *testing.T) {
+	t.Parallel()
 	for _, a := range bankSources {
 		for _, b := range bankSources {
 			t.Run(a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				e := newBankMatrixEnv(t, oneBankRecord())
 				e.deliver(a)
 				e.deliver(b)
@@ -324,6 +326,7 @@ func TestDedupeMatrix_BankTransactions(t *testing.T) {
 	for _, a := range bankSources {
 		for _, b := range bankSources {
 			t.Run("two equal rows: "+a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				e := newBankMatrixEnv(t, bakery, bakery)
 				e.deliver(a)
 				e.deliver(b)
@@ -344,11 +347,13 @@ func TestDedupeMatrix_BankTransactions(t *testing.T) {
 // (#119): the new provider's rows adopt the old one's, one row each with
 // both keys, and two genuine equal transactions stay two.
 func TestDedupeMatrix_BankProviderSwitch(t *testing.T) {
+	t.Parallel()
 	bakery := bankRecord{booksDay: time.Date(2026, 2, 12, 0, 0, 0, 0, time.UTC), bankDay: time.Date(2026, 2, 12, 0, 0, 0, 0, time.UTC),
 		amountMinor: -450, booksName: "Bakery", bankName: "Bakery"}
 	for _, order := range [][2]string{{"Revolut connection", "live connection"}, {"live connection", "Revolut connection"}} {
 		a, b := order[0], order[1]
 		t.Run(a+" then "+b, func(t *testing.T) {
+			t.Parallel()
 			e := newBankMatrixEnv(t, oneBankRecord())
 			e.deliver(a)
 			e.deliver(b)
@@ -365,6 +370,7 @@ func TestDedupeMatrix_BankProviderSwitch(t *testing.T) {
 			assert.Len(t, e.rows(), 1)
 		})
 		t.Run("two equal rows: "+a+" then "+b, func(t *testing.T) {
+			t.Parallel()
 			e := newBankMatrixEnv(t, bakery, bakery)
 			e.deliver(a)
 			e.deliver(b)
@@ -381,6 +387,7 @@ func TestDedupeMatrix_BankProviderSwitch(t *testing.T) {
 	// The same provider read again through a new connection is one feed:
 	// its own keys skip what it brought before.
 	t.Run("Revolut connection, reconnected", func(t *testing.T) {
+		t.Parallel()
 		e := newBankMatrixEnv(t, bakery, bakery)
 		e.deliver("Revolut connection")
 		e.disconnect(&e.keyConn)
@@ -394,6 +401,7 @@ func TestDedupeMatrix_BankProviderSwitch(t *testing.T) {
 // (#119) are offered on the duplicates page, as two file formats' are;
 // two rows of one provider are not.
 func TestBankDuplicates_acrossProvidersAndFormats(t *testing.T) {
+	t.Parallel()
 	r := oneBankRecord()
 	env := func() (*bankMatrixEnv, func(string, banking.FeedProvider, string), func() int) {
 		e := newBankMatrixEnv(t, r)

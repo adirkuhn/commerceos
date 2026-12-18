@@ -118,6 +118,7 @@ func (b *startBooks) count(t *testing.T, q string, args ...any) (n int64) {
 }
 
 func TestBooksStart_Integration_olderDocumentsStayAsRecords(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	b.syncAll(t, false)
 	require.ElementsMatch(t, []string{b.invoice, b.old, b.oldPaid, b.newPaid, b.oldTx, b.newTx}, b.sources(t))
@@ -165,6 +166,7 @@ func TestBooksStart_Integration_olderDocumentsStayAsRecords(t *testing.T) {
 }
 
 func TestBooksStart_Integration_entriesBookedLaterAndReversalsGoToo(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	b.syncAll(t, false)
 	b.in(t, func(ctx context.Context) {
@@ -192,6 +194,7 @@ func TestBooksStart_Integration_entriesBookedLaterAndReversalsGoToo(t *testing.T
 }
 
 func TestBooksStart_Integration_nothingIsPostedBeforeIt(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	_, err := b.periods.SetBooksStart(b.owner, onRef("2026-01-01"))
 	require.NoError(t, err)
@@ -227,6 +230,7 @@ func TestBooksStart_Integration_nothingIsPostedBeforeIt(t *testing.T) {
 }
 
 func TestBooksStart_Integration_periodsFiledElsewhereGo(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	b.syncAll(t, false)
 	b.in(t, func(ctx context.Context) {
@@ -248,6 +252,7 @@ func TestBooksStart_Integration_periodsFiledElsewhereGo(t *testing.T) {
 }
 
 func TestBooksStart_Integration_refused(t *testing.T) {
+	t.Parallel()
 	exec := func(q string) func(*testing.T, *startBooks) {
 		return func(t *testing.T, b *startBooks) {
 			b.in(t, func(ctx context.Context) { require.NoError(t, tx(ctx).Exec(q, b.tid).Error) })
@@ -315,6 +320,7 @@ func TestBooksStart_Integration_refused(t *testing.T) {
 // purchase and earlier months are not posted, its months from the start
 // on are. Stock kept in the books before the start counts from the start.
 func TestBooksStart_Integration_assetsAndStock(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	var asset string
 	b.in(t, func(ctx context.Context) {
@@ -360,15 +366,16 @@ func TestBooksStart_Integration_assetsAndStock(t *testing.T) {
 
 // At volume, the preview and the removal stay fast.
 func TestBooksStart_Integration_atVolume(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	b.in(t, func(ctx context.Context) {
 		require.NoError(t, tx(ctx).Exec(`WITH e AS (
 				INSERT INTO journal_entries (tenant_id, kind, entry_date, source_type, source_id, source_version)
-				SELECT ?, 'auto', DATE '2023-01-01' + (g % 1400), 'sales_invoice', gen_random_uuid(), 1 FROM generate_series(1, 30000) g
+				SELECT ?, 'auto', DATE '2023-01-01' + (g % 1400), 'sales_invoice', gen_random_uuid(), 1 FROM generate_series(1, ?) g
 				RETURNING id)
 			INSERT INTO journal_lines (tenant_id, entry_id, position, ledger_account_id, amount_minor)
 			SELECT ?, e.id, p.pos, CASE p.pos WHEN 0 THEN ?::uuid ELSE ?::uuid END, CASE p.pos WHEN 0 THEN 100 ELSE -100 END
-			FROM e CROSS JOIN (VALUES (0), (1)) AS p(pos)`, b.tid, b.tid, b.roles[ledger.RoleDebtors], b.roles[ledger.RoleSales]).Error)
+			FROM e CROSS JOIN (VALUES (0), (1)) AS p(pos)`, b.tid, volume(30000, 500), b.tid, b.roles[ledger.RoleDebtors], b.roles[ledger.RoleSales]).Error)
 		for _, q := range []string{`ANALYZE journal_entries`, `ANALYZE journal_lines`} {
 			require.NoError(t, tx(ctx).Exec(q).Error)
 		}
@@ -379,7 +386,7 @@ func TestBooksStart_Integration_atVolume(t *testing.T) {
 	start := time.Now()
 	p, err := b.periods.PreviewBooksStart(b.owner, onRef("2026-01-01"))
 	require.NoError(t, err)
-	assert.Greater(t, p.State.Entries, 20000)
+	assert.Greater(t, p.State.Entries, volume(20000, 300))
 	t.Logf("preview of %d entries: %v", p.State.Entries, time.Since(start))
 	assertNotSlow(t, time.Since(start), 2*time.Second)
 	start = time.Now()
@@ -396,6 +403,7 @@ func TestBooksStart_Integration_atVolume(t *testing.T) {
 // removed. Read through a connection that ignores the row security, so
 // the queries' own tenant filters are what is tested.
 func TestBooksStart_Integration_superAdminSeesOneShop(t *testing.T) {
+	t.Parallel()
 	b := newStartBooks(t)
 	b.syncAll(t, false)
 	other := idgen.NewV4()

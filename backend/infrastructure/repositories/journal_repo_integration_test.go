@@ -45,6 +45,7 @@ func entry(tid string, kind journal.Kind, date time.Time, lines ...journal.Line)
 }
 
 func TestJournal_PostReadAndReverse(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -127,6 +128,7 @@ func TestJournal_PostReadAndReverse(t *testing.T) {
 }
 
 func TestJournal_DatabaseKeepsTheBooksBalancedAndAppendOnly(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -181,6 +183,7 @@ func TestJournal_DatabaseKeepsTheBooksBalancedAndAppendOnly(t *testing.T) {
 }
 
 func TestJournal_SourceAndOpening(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -230,6 +233,7 @@ func TestJournal_SourceAndOpening(t *testing.T) {
 }
 
 func TestJournal_AccountLinesAndTrialBalance(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -304,6 +308,7 @@ func TestJournal_AccountLinesAndTrialBalance(t *testing.T) {
 }
 
 func TestJournal_BalancesOnAndMovementsInReadEveryColumnInOnePass(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -377,11 +382,12 @@ func ptrTime(t time.Time) *time.Time { return &t }
 // the year before is one pass over two years of journal, and gives the
 // figures the one-column reads give.
 func TestJournal_StatementColumnsFastAtVolume(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
 	c := seedJournalChart(t, gdb, ctx, tid)
-	const n = 20000
+	n := volume(20000, 500)
 
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		return tx(ctx).Exec(`WITH e AS (
@@ -403,6 +409,19 @@ func TestJournal_StatementColumnsFastAtVolume(t *testing.T) {
 		}
 	}
 	spans = append(spans, journal.Span{From: jday(1, 1), To: jday(12, 31)}, journal.Span{From: jday(1, 1).AddDate(-1, 0, 0), To: jday(12, 31).AddDate(-1, 0, 0)})
+
+	// One query per kind of column, each through the journal's indexes.
+	plans := queryPlans(t, ctx, gdb, func(ctx context.Context) error {
+		if _, err := repo.BalancesOn(ctx, dates); err != nil {
+			return err
+		}
+		if _, err := repo.MovementsIn(ctx, spans); err != nil {
+			return err
+		}
+		_, err := repo.ResultsByYear(ctx, dates)
+		return err
+	})
+	assertNoSeqScan(t, plans, "journal_lines", "journal_entries")
 
 	var cols, mv [][]journal.Balance
 	var years []journal.YearResult

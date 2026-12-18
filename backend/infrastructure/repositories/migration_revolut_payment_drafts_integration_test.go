@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,11 +14,10 @@ import (
 // forgotten, not the settings, when the account goes. Down drops the
 // Revolut batches and the columns.
 func TestMigrationRevolutPaymentDrafts_Integration(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tid, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 	exec := func(q string, args ...any) error { return db.Exec(q, args...).Error }
 	scalar := func(q string, args ...any) string {
 		var s string
@@ -53,11 +51,9 @@ func TestMigrationRevolutPaymentDrafts_Integration(t *testing.T) {
 	acc = scalar(`INSERT INTO financial_accounts (tenant_id, name, kind, currency) VALUES (?, 'Revolut EUR', 'bank', 'EUR') RETURNING id`, tid)
 	require.NoError(t, batch("revolut_draft", "draft-1", true))
 	require.NoError(t, batch("sepa_file", "", false))
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 20261214191500, goose.WithAllowMissing()))
+	mig.DownTo(20261214191500)
 	require.NoError(t, exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`))
 	assert.Equal(t, "1", scalar(`SELECT count(*)::text FROM payment_batches WHERE tenant_id = ?`, tid), "the Revolut batch is gone, the file stays")
 	assert.Equal(t, "0", scalar(`SELECT count(*)::text FROM information_schema.columns WHERE table_name IN ('payment_batches', 'bank_connection_settings')
 		AND column_name IN ('method', 'revolut_draft_id', 'revolut_drafts', 'revolut_drafts_account_id')`))
-
-	require.NoError(t, goose.Up(sqlDB, migrationsDir, goose.WithAllowMissing()))
 }

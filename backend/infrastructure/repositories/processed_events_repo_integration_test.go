@@ -12,6 +12,7 @@ import (
 )
 
 func TestProcessedEventRepo_Integration_MarkAndCheck(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewProcessedEventRepo(db)
 	ctx := context.Background()
@@ -36,6 +37,7 @@ func TestProcessedEventRepo_Integration_MarkAndCheck(t *testing.T) {
 }
 
 func TestProcessedEventRepo_Integration_MarkProcessedIsIdempotent(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewProcessedEventRepo(db)
 	ctx := context.Background()

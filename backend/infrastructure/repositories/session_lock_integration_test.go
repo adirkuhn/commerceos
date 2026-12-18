@@ -19,6 +19,7 @@ import (
 // holder changes, and clear on release -- the packing queue shows it as
 // "how long has this person had the order".
 func TestPickingSessionRepo_Integration_LockedSinceTracksHolderNotHeartbeat(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewPickingSessionRepo(db)
@@ -63,6 +64,7 @@ func TestPickingSessionRepo_Integration_LockedSinceTracksHolderNotHeartbeat(t *t
 }
 
 func TestPickingSessionRepo_Integration_ListOpenBySalesOrdersAndAbandonedStatus(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewPickingSessionRepo(db)
@@ -104,6 +106,7 @@ func TestPickingSessionRepo_Integration_ListOpenBySalesOrdersAndAbandonedStatus(
 }
 
 func TestPackingSessionRepo_Integration_ListActiveBySalesOrdersAndLockedSince(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewPackingSessionRepo(db)

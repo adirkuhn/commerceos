@@ -31,6 +31,7 @@ func (noOwnMethods) OwnDeliveryMethods(context.Context) (omsDomain.OwnDeliveryMe
 // connection, printed through the usual label use case, cancelled through
 // the usual cancel one, then made again with the next barcode.
 func TestOwnDeliveryLabel_Integration_makePrintCancel(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	const secret = "integration-secret"

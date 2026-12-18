@@ -43,6 +43,7 @@ func backfillStatements(t *testing.T) []string {
 // becomes one row whose landed cost matches AllocateLandedUnitCost; and
 // re-running adds nothing.
 func TestSupplierCostBackfill_Integration(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

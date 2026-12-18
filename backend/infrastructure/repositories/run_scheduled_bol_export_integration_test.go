@@ -43,6 +43,7 @@ func (f *fakeBolPusher) Execute(_ context.Context, in appchannels.PushProductToB
 // real repos' queries interact -- something sqlmock structurally can't
 // catch (same class as the CHECK-constraint bugs found earlier).
 func TestRunScheduledBolExportUseCase_Integration_PushesAManuallyEnrolledProduct(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 

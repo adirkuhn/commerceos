@@ -36,6 +36,7 @@ func (a receiptCostAdapter) Execute(ctx context.Context, in appinventory.SKUCost
 // last purchase order receipt, the inventory cost the moving average of
 // the stock, and a free receipt lowers only the average.
 func TestReceiveStock_Integration_CostPriceIsTheLastReceipt(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

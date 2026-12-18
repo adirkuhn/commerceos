@@ -16,6 +16,7 @@ import (
 )
 
 func TestLookupRepo_SettingsRoundTrip(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewLookupRepo()
 	_, ctx := newTestTenant()
@@ -52,6 +53,7 @@ func TestLookupRepo_SettingsRoundTrip(t *testing.T) {
 }
 
 func TestLookupRepo_ChecksPerNumber(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewLookupRepo()
 	tid, ctx := newTestTenant()
@@ -93,6 +95,7 @@ func TestLookupRepo_ChecksPerNumber(t *testing.T) {
 }
 
 func TestLookupRepo_DatabaseRefusesNameOnAnInvalidNumber(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewLookupRepo()
 	tid, ctx := newTestTenant()

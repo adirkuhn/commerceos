@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,6 +18,7 @@ import (
 // A payout's fee is a transaction on the provider account that points at
 // the payout; the payment fees role names its account.
 func TestBankingRepo_Integration_payoutFee(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -61,14 +61,13 @@ func TestBankingRepo_Integration_payoutFee(t *testing.T) {
 // Migration 312 gives charts set up before it a payment fees account: an
 // RGS chart's own bank costs account when it has one, else a new one.
 func TestMigration312_Integration_paymentFeesForExistingCharts(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	plain, _ := newTestTenant()
 	rgs, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 311))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(311)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -77,7 +76,7 @@ func TestMigration312_Integration_paymentFeesForExistingCharts(t *testing.T) {
 	var own string
 	require.NoError(t, db.Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type, taxonomy) VALUES (?, '4210040', 'Bankkosten', 'expenses', 'WBedAdlBan') RETURNING id`, rgs).Scan(&own).Error)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 312))
+	mig.UpTo(312)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	var got struct {
@@ -90,10 +89,9 @@ func TestMigration312_Integration_paymentFeesForExistingCharts(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT id FROM ledger_accounts WHERE tenant_id = ? AND role = 'payment_fees'`, rgs).Scan(&got.ID).Error)
 	assert.Equal(t, own, got.ID, "the RGS chart's own account")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 311))
+	mig.DownTo(311)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 	var roles int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM ledger_accounts WHERE role = 'payment_fees'`).Scan(&roles).Error)
 	assert.Zero(t, roles)
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }

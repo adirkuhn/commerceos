@@ -22,6 +22,7 @@ import (
 // labels not assigned to another courier), newest packing first; a label
 // goes out once; another tenant sees nothing. Run as the RLS-bound role.
 func TestHandoverRepos_Integration(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, superDSN)
 	tenantID, ctx := newTestTenant()

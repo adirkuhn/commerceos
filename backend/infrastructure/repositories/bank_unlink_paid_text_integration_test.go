@@ -22,6 +22,7 @@ import (
 // invoice asks to be paid again -- as deleting the payment on the invoice
 // page does -- with one payment-deleted event (#173).
 func TestBankUnlink_Integration_AnInvoiceIssuedPaidAsksToBePaidAgain(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	texts := dochttp.NewService(s.db, s.outbox, nil, "")
 	invSvc := invoicehandler.NewService(s.db, s.outbox)
@@ -85,6 +86,7 @@ func TestBankUnlink_Integration_AnInvoiceIssuedPaidAsksToBePaidAgain(t *testing.
 // (#180), and back when the match is undone (#173/#145). A partial match
 // changes nothing.
 func TestBankMatch_Integration_SettlingInFullSaysPaid(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	texts := dochttp.NewService(s.db, s.outbox, nil, "")
 	invSvc := invoicehandler.NewService(s.db, s.outbox)

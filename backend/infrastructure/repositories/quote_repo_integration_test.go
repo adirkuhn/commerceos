@@ -46,6 +46,7 @@ func quoteLine(qty, price int64) quotes.Line {
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestQuoteRepo_Integration_CRUDNumberingAndIsolation(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewQuoteRepo(db)
@@ -138,6 +139,7 @@ func TestQuoteRepo_Integration_CRUDNumberingAndIsolation(t *testing.T) {
 }
 
 func TestQuoteRepo_Integration_aDraftHasNoNumberUntilFinal(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewQuoteRepo(db)
@@ -168,6 +170,7 @@ func TestQuoteRepo_Integration_aDraftHasNoNumberUntilFinal(t *testing.T) {
 }
 
 func TestQuoteRepo_Integration_UpdateMissingIsNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewQuoteRepo(db)
@@ -181,6 +184,7 @@ func TestQuoteRepo_Integration_UpdateMissingIsNotFound(t *testing.T) {
 }
 
 func TestQuoteRepo_Integration_Customer(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewQuoteRepo(db)
@@ -213,6 +217,7 @@ func TestQuoteRepo_Integration_Customer(t *testing.T) {
 }
 
 func TestQuoteRepo_Integration_aFreeLineRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewQuoteRepo(db)

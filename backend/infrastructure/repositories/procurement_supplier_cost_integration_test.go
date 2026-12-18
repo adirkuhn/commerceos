@@ -22,6 +22,7 @@ import (
 // event twice adds one row, and rows read back oldest first per SKU and
 // per line.
 func TestRecordGoodsReceivedCost_Integration(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

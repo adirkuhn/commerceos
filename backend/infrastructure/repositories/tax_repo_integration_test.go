@@ -32,6 +32,7 @@ func salesCode(t *testing.T, db *gorm.DB, ctx context.Context, name string, rate
 }
 
 func TestExternalTaxClassLinkRepo_Integration_UpsertFindListDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	linkRepo := repositories.NewExternalTaxClassLinkRepo(db)
@@ -99,6 +100,7 @@ func TestExternalTaxClassLinkRepo_Integration_UpsertFindListDelete(t *testing.T)
 }
 
 func TestExternalTaxClassLinkRepo_Integration_FindByProviderAndSlug_emptySlugIsValid(t *testing.T) {
+	t.Parallel()
 	// "" represents WooCommerce's own Standard rate -- must be a distinct,
 	// findable row, not treated as "no slug"/skipped.
 	db := newIntegrationDB(t)

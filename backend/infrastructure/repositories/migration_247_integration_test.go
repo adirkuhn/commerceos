@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -37,6 +36,7 @@ func readLegacyColumns(t *testing.T, ctx context.Context, salesOrderID string) l
 // The previous release still reads sales_orders.source & co: an order this
 // release writes (no such columns in its model) gets them from its origin.
 func TestMigration247_Integration_anOrderWrittenNowStillFillsTheOldColumns(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -76,6 +76,7 @@ func TestMigration247_Integration_anOrderWrittenNowStillFillsTheOldColumns(t *te
 // Order #1001 from two Woo shops: both import (the old per-source unique
 // key would have refused the second).
 func TestMigration247_Integration_twoShopsMayHaveTheSameOrderNumber(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -100,14 +101,12 @@ func TestMigration247_Integration_twoShopsMayHaveTheSameOrderNumber(t *testing.T
 // An order without a number showed its external id instead; the number
 // takes it, so DisplayNumber reads the same.
 func TestMigration247_Integration_anOrderWithoutANumberTakesItsExternalID(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 246))
-	t.Cleanup(func() { _ = goose.Up(sqlDB, migrationsDir) })
+	mig := newMigrator(t, dsn)
+	mig.DownTo(246)
 
 	insert := func(source, ext, number string) string {
 		var id string
@@ -120,7 +119,7 @@ func TestMigration247_Integration_anOrderWithoutANumberTakesItsExternalID(t *tes
 	numbered := insert("bol", "B-1", "B-1-own")
 	manual := insert("manual", "random-uuid", "")
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 247))
+	mig.UpTo(247)
 
 	number := func(id string) string {
 		var n string

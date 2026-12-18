@@ -18,6 +18,7 @@ import (
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestOrderDraftRepo_Integration_CRUDAndIsolation(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewOrderDraftRepo(db)

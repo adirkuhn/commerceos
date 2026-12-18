@@ -125,6 +125,7 @@ func (f *stockFixture) list(filter pmsDomain.ProductFilter) (names []string, tot
 }
 
 func TestProductRepo_Integration_StockFilterOutOfStock(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := newStockFixture(t, db, ctx)
@@ -147,6 +148,7 @@ func TestProductRepo_Integration_StockFilterOutOfStock(t *testing.T) {
 }
 
 func TestProductRepo_Integration_StockFilterLowUsesTenantThreshold(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := newStockFixture(t, db, ctx)
@@ -172,6 +174,7 @@ func TestProductRepo_Integration_StockFilterLowUsesTenantThreshold(t *testing.T)
 }
 
 func TestProductRepo_Integration_StockFilterLowPrefersProductThreshold(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := newStockFixture(t, db, ctx)
@@ -197,6 +200,7 @@ func TestProductRepo_Integration_StockFilterLowPrefersProductThreshold(t *testin
 // products in the browser, so page 1 showed only the few low ones that
 // happened to be on it. The filter, count and paging are now one query.
 func TestProductRepo_Integration_StockFilterPaginatesOverMatchesOnly(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := newStockFixture(t, db, ctx)
@@ -215,6 +219,7 @@ func TestProductRepo_Integration_StockFilterPaginatesOverMatchesOnly(t *testing.
 }
 
 func TestProductRepo_Integration_StockFilterCombinesWithSearch(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := newStockFixture(t, db, ctx)
@@ -231,6 +236,7 @@ func TestProductRepo_Integration_StockFilterCombinesWithSearch(t *testing.T) {
 }
 
 func TestProductRepo_Integration_StockFilterIsTenantIsolated(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	_, ctxA := newTestTenant()
@@ -246,6 +252,7 @@ func TestProductRepo_Integration_StockFilterIsTenantIsolated(t *testing.T) {
 }
 
 func TestProductRepo_Integration_LowStockThresholdRoundTripsAndSurvivesUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := newStockFixture(t, db, ctx)
@@ -281,6 +288,7 @@ func TestProductRepo_Integration_LowStockThresholdRoundTripsAndSurvivesUpdate(t 
 }
 
 func TestProductRepo_Integration_SetLowStockThresholdUnknownProduct(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	one := 1

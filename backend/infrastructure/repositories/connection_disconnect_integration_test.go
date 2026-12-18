@@ -48,6 +48,7 @@ func disconnect(t *testing.T, db *gorm.DB, ctx context.Context, id string) {
 // COM-15: disconnecting keeps the row (no cascade) but hides it from every
 // ordinary lookup; FindByStore finds it again for a reconnect.
 func TestConnectionRepo_Integration_DisconnectedIsHiddenButFoundForReconnect(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewConnectionRepo(db)
@@ -90,6 +91,7 @@ func TestConnectionRepo_Integration_DisconnectedIsHiddenButFoundForReconnect(t *
 // channel, listings and schedules and nulled sales_orders.connection_id.
 // Disconnect + reconnect must leave all of them in place, under the same id.
 func TestConnectionRepo_Integration_DisconnectAndReconnectKeepEverythingReferencingIt(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewConnectionRepo(db)
@@ -161,6 +163,7 @@ func TestConnectionRepo_Integration_DisconnectAndReconnectKeepEverythingReferenc
 // connected used to hit UNIQUE (tenant, provider, store_url). It now
 // replaces the keys on the same row, and the row's settings stay.
 func TestConnectionRepo_Integration_ConnectingALiveStoreReplacesItsKeys(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewConnectionRepo(db)

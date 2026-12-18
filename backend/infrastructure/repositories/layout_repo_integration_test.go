@@ -17,6 +17,7 @@ import (
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestLayoutRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewLayoutRepo(db)
@@ -87,6 +88,7 @@ func TestLayoutRepo_Integration(t *testing.T) {
 
 // Names are unique per kind, not across kinds.
 func TestLayoutRepo_Integration_namesPerKind(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewLayoutRepo(db)
@@ -106,6 +108,7 @@ func TestLayoutRepo_Integration_namesPerKind(t *testing.T) {
 }
 
 func TestLayoutRepo_Integration_printOptions(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewLayoutRepo(db)

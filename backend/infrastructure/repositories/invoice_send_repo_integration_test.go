@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,6 +18,7 @@ import (
 )
 
 func TestInvoiceSendRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -140,9 +140,12 @@ func mustCreateSend(t *testing.T, ctx context.Context, repo *repositories.Invoic
 // the first send back, two scheduler runs take a planned email once, a
 // taken email cannot be cancelled, and an ended send ends once.
 func TestInvoiceSendRepo_Integration_sendsOnce(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
-	run := func(ctx context.Context, fn func(ctx context.Context) error) error { return tenant.WithTenant(ctx, db, fn) }
+	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
+		return tenant.WithTenant(ctx, db, fn)
+	}
 	invRepo, vatRepo, repo := repositories.NewInvoiceRepo(db), repositories.NewVATCodeRepo(db), repositories.NewInvoiceSendRepo(db)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	a, b := newReminderShop(t, run), newReminderShop(t, run)
@@ -288,11 +291,10 @@ func TestInvoiceSendRepo_Integration_sendsOnce(t *testing.T) {
 
 // Migration 280 adds sends and email texts; Down drops them.
 func TestMigration280_Integration_sends(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
 	bypass()
@@ -304,24 +306,22 @@ func TestMigration280_Integration_sends(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM scheduled_jobs WHERE job_key = 'invoice_scheduled_sends'`).Scan(&job).Error)
 	assert.Equal(t, 1, job)
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 279))
+	mig.DownTo(279)
 	bypass()
 	var texts, tables int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM invoice_workflow_texts WHERE workflow_id = ?`, id).Scan(&texts).Error)
 	assert.Zero(t, texts, "email texts go")
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'invoice_sends'`).Scan(&tables).Error)
 	assert.Zero(t, tables)
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }
 
 // Migration 308 adds the claim, failure and key to all three send tables;
 // Down drops them, and with them the sends that never ended as sent.
 func TestMigration308_Integration_sendOnce(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
 	bypass()
@@ -335,15 +335,15 @@ func TestMigration308_Integration_sendOnce(t *testing.T) {
 	assert.Error(t, db.Exec(`INSERT INTO invoice_sends (tenant_id, invoice_id, method, sent_at, idempotency_key) VALUES (?, ?, 'manual', now(), 'k-1')`,
 		tenantID, inv).Error, "a key is used once per shop")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 307))
+	mig.DownTo(307)
 	bypass()
 	var left int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM invoice_sends WHERE invoice_id = ?`, inv).Scan(&left).Error)
 	assert.Equal(t, 1, left, "the send that never ended goes; the sent one stays")
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }
 
 func TestInvoiceSendRepo_Integration_retextWaiting(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	run := func(ctx context.Context, fn func(ctx context.Context) error) error {

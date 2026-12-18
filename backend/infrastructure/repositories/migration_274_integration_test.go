@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,13 +14,12 @@ import (
 // default for none is dropped, and documents lose their own pick. Down
 // brings back the defaults.
 func TestMigration274_Integration_aLayoutPerKind(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 273))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(273)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -35,7 +33,7 @@ func TestMigration274_Integration_aLayoutPerKind(t *testing.T) {
 	exec(`INSERT INTO document_layout_defaults (tenant_id, kind, layout_id) VALUES (?, 'quote', ?), (?, 'invoice', ?), (?, 'order', ?)`,
 		tenantID, shared, tenantID, shared, tenantID, own)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 274))
+	mig.UpTo(274)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	var rows []struct {
@@ -57,14 +55,14 @@ func TestMigration274_Integration_aLayoutPerKind(t *testing.T) {
 		WHERE column_name = 'layout_id' AND table_name IN ('invoices', 'quotes', 'sales_orders', 'recurring_invoices')`).Scan(&columns).Error)
 	assert.Zero(t, columns)
 
-	err = db.Exec(`INSERT INTO document_layouts (tenant_id, kind, style, accent_color, font, logo_side, address_side)
+	err := db.Exec(`INSERT INTO document_layouts (tenant_id, kind, style, accent_color, font, logo_side, address_side)
 		VALUES (?, 'order', 'classic', '#000000', 'sans', 'left', 'left')`, tenantID).Error
 	assert.Error(t, err, "one layout per kind")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 273))
+	mig.DownTo(273)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 	var defaults int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM document_layout_defaults WHERE tenant_id = ?`, tenantID).Scan(&defaults).Error)
 	assert.Equal(t, 3, defaults)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 274))
+	mig.UpTo(274)
 }

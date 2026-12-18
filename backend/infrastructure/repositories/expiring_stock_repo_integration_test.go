@@ -17,6 +17,7 @@ import (
 )
 
 func TestExpiringStockRepo_Integration_ListExpiringStock(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -90,6 +91,7 @@ func TestExpiringStockRepo_Integration_ListExpiringStock(t *testing.T) {
 }
 
 func TestExpiringStockRepo_Integration_RequiresTransaction(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, err := repositories.NewExpiringStockRepo(db).ListExpiringStock(context.Background(), time.Now(), time.Now(), 30)
 	assert.Error(t, err)

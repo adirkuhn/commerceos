@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,13 +13,12 @@ import (
 // it was last posted, so the first catch-up of changed documents after it
 // does not look at all of them again.
 func TestMigration315_Integration_postedDocumentsCountAsChecked(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tid, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 314))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(314)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -50,7 +48,7 @@ func TestMigration315_Integration_postedDocumentsCountAsChecked(t *testing.T) {
 	post("auto", "sales_invoice", 2, "2026-01-06 10:00Z")
 	post("manual", "", 0, "2026-01-07 10:00Z")
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 315))
+	mig.UpTo(315)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 	var rows []struct {
 		SourceType string
@@ -62,21 +60,20 @@ func TestMigration315_Integration_postedDocumentsCountAsChecked(t *testing.T) {
 	assert.Equal(t, "sales_invoice", rows[0].SourceType)
 	assert.Equal(t, "2026-01-06 10:00", rows[0].CheckedAt, "its last posting")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 314))
+	mig.DownTo(314)
 	var exists bool
 	require.NoError(t, db.Raw(`SELECT to_regclass('posting_checks') IS NOT NULL`).Scan(&exists).Error)
 	assert.False(t, exists)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 315))
+	mig.UpTo(315)
 }
 
 // Migration 317 adds journal_entries.document_date, kept only on an
 // automatic entry booked after its document's date; down drops it.
 func TestMigration317_Integration_documentDate(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tid, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 
 	insert := func(kind, entry, document string) error {
 		tx := db.Begin()
@@ -95,9 +92,9 @@ func TestMigration317_Integration_documentDate(t *testing.T) {
 	assert.Error(t, insert("auto", "2026-04-01", "2026-04-01"), "only when the entry is booked after it")
 	assert.Error(t, insert("manual", "2026-04-01", "2026-03-20"), "only on an automatic entry")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 316))
+	mig.DownTo(316)
 	var has bool
 	require.NoError(t, db.Raw(`SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'journal_entries' AND column_name = 'document_date')`).Scan(&has).Error)
 	assert.False(t, has)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 317))
+	mig.UpTo(317)
 }

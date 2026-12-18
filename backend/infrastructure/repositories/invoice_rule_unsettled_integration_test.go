@@ -19,6 +19,7 @@ import (
 // (#121) is listed, and counted on the Today page, until it has a payment
 // or is credited.
 func TestInvoiceRepo_RulePaymentFailedListsWhatARuleCouldNotSettle(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	counts := repositories.NewFinancialOverviewRepo(gdb)

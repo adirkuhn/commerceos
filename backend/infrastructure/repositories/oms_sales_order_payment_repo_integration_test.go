@@ -47,6 +47,7 @@ func listPayments(t *testing.T, db *gorm.DB, ctx context.Context, orderID string
 }
 
 func TestSalesOrderPaymentRepo_Integration_StoresAndListsPaymentsInOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -58,6 +59,7 @@ func TestSalesOrderPaymentRepo_Integration_StoresAndListsPaymentsInOrder(t *test
 }
 
 func TestSalesOrderPaymentRepo_Integration_ListsNoPaymentsForAnOrderWithout(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -67,6 +69,7 @@ func TestSalesOrderPaymentRepo_Integration_ListsNoPaymentsForAnOrderWithout(t *t
 }
 
 func TestSalesOrderPaymentRepo_Integration_DeletingTheOrderDeletesItsPayments(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -82,6 +85,7 @@ func TestSalesOrderPaymentRepo_Integration_DeletingTheOrderDeletesItsPayments(t 
 }
 
 func TestSalesOrderPaymentRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()

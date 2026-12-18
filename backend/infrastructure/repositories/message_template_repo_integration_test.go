@@ -17,6 +17,7 @@ import (
 )
 
 func TestMessageTemplateRepo_Integration_CreateFindUpdateDeleteRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewMessageTemplateRepo(db)
@@ -75,6 +76,7 @@ func TestMessageTemplateRepo_Integration_CreateFindUpdateDeleteRoundTrip(t *test
 }
 
 func TestMessageTemplateRepo_Integration_RoundTripsTextBodyDesignAndDefaultKey(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewMessageTemplateRepo(db)

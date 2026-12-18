@@ -16,6 +16,7 @@ import (
 )
 
 func TestNotificationRepo_Integration_RoundTripsParams(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewNotificationRepo(db)

@@ -67,6 +67,7 @@ func seedProductSKUWarehouse(t *testing.T, db *gorm.DB, ctx context.Context) (sk
 }
 
 func TestBatchRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -130,6 +131,7 @@ func TestBatchRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
 }
 
 func TestBatchRepo_Integration_ListBySKUs(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -157,6 +159,7 @@ func TestBatchRepo_Integration_ListBySKUs(t *testing.T) {
 }
 
 func TestBatchRepo_Integration_FindByIDNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	batchRepo := repositories.NewBatchRepo(db)
@@ -169,6 +172,7 @@ func TestBatchRepo_Integration_FindByIDNotFound(t *testing.T) {
 }
 
 func TestBatchRepo_Integration_RLSHidesOtherTenantsBatches(t *testing.T) {
+	t.Parallel()
 	// Deliberately routed through commerceos_app, not the migration-owning
 	// superuser: RLS policies are never enforced against a superuser (or
 	// any BYPASSRLS role) regardless of what they say, so exercising this
@@ -208,6 +212,7 @@ func TestBatchRepo_Integration_RLSHidesOtherTenantsBatches(t *testing.T) {
 }
 
 func TestStockMovementRepo_Integration_CreateAndList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -267,6 +272,7 @@ func TestStockMovementRepo_Integration_CreateAndList(t *testing.T) {
 // against real Postgres: changed_since actually filters on created_at, and
 // the bulk ListBySKUs/BatchRepo.ListBySKUs fetch the right rows.
 func TestStockMovementRepo_Integration_ListDistinctSKUIDsAndBulkFetch(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -317,6 +323,7 @@ func TestStockMovementRepo_Integration_ListDistinctSKUIDsAndBulkFetch(t *testing
 }
 
 func TestStockMovementRepo_Integration_DBRejectsZeroDeltaAndBadType(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -341,6 +348,7 @@ func TestStockMovementRepo_Integration_DBRejectsZeroDeltaAndBadType(t *testing.T
 // split_out/split_in (SplitCaseIntoUnitsUseCase's pair), same as it already
 // accepts every other MovementType.
 func TestStockMovementRepo_Integration_SplitTypesPassDBCheckConstraint(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	caseSKUID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -364,6 +372,7 @@ func TestStockMovementRepo_Integration_SplitTypesPassDBCheckConstraint(t *testin
 }
 
 func TestBatchRepo_Integration_ListExpiringSoon(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -442,6 +451,7 @@ func TestBatchRepo_Integration_ListExpiringSoon(t *testing.T) {
 // all actually work against real Postgres -- a sqlmock test can only assert
 // the SQL string sent, not that the migration and join are correct.
 func TestDiscardRecordRepo_Integration_CreateAndList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -539,6 +549,7 @@ func TestDiscardRecordRepo_Integration_CreateAndList(t *testing.T) {
 }
 
 func TestStockMovementRepo_Integration_TotalOnHand_SumsAllMovements(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -571,6 +582,7 @@ func TestStockMovementRepo_Integration_TotalOnHand_SumsAllMovements(t *testing.T
 }
 
 func TestStockMovementRepo_Integration_TotalOnHand_ZeroWithNoMovements(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	movementRepo := repositories.NewStockMovementRepo(db)
@@ -586,6 +598,7 @@ func TestStockMovementRepo_Integration_TotalOnHand_ZeroWithNoMovements(t *testin
 }
 
 func TestStockMovementRepo_Integration_DailyFlow_SplitsInAndOutByDayIncludingZeroDays(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

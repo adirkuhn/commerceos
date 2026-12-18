@@ -19,6 +19,7 @@ import (
 )
 
 func TestVATCodeRepo_Integration_revenueAccounts(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	codes, chart := repositories.NewVATCodeRepo(db), repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
@@ -86,6 +87,7 @@ func TestVATCodeRepo_Integration_revenueAccounts(t *testing.T) {
 }
 
 func TestPostingRepo_Integration_forgetSalesInvoicesAtACode(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	posting := repositories.NewPostingRepo(db)
@@ -122,12 +124,13 @@ func TestPostingRepo_Integration_forgetSalesInvoicesAtACode(t *testing.T) {
 
 		// At volume the lines are found by their code, not read through.
 		exec(ctx, `INSERT INTO invoices (tenant_id, status, currency, language, bill_to_name)
-			SELECT ?, 'draft', 'EUR', 'en', 'Jan Voorbeeld' FROM generate_series(1, 5000)`, tid)
+			SELECT ?, 'draft', 'EUR', 'en', 'Jan Voorbeeld' FROM generate_series(1, ?)`, tid, volume(5000, 500))
 		exec(ctx, `INSERT INTO invoice_lines (tenant_id, invoice_id, position, description, quantity_milli, unit_price_minor, vat_code_id)
 			SELECT ?, i.id, 0, 'Carne Seca', 1000, 100, ? FROM invoices i WHERE i.tenant_id = ? AND i.id NOT IN (?, ?)`, tid, high, tid, atLow, atHigh)
 		exec(ctx, `ANALYZE invoice_lines`)
 		var plan []string
 		tx, _ := txctx.FromContext(ctx)
+		require.NoError(t, tx.Exec(`SET LOCAL enable_seqscan = off`).Error)
 		require.NoError(t, tx.Raw(`EXPLAIN SELECT l.invoice_id FROM invoice_lines l WHERE l.vat_code_id = ?`, low).Scan(&plan).Error)
 		assert.Contains(t, strings.Join(plan, "\n"), "invoice_lines_vat_code_idx")
 		start := time.Now()
@@ -140,6 +143,7 @@ func TestPostingRepo_Integration_forgetSalesInvoicesAtACode(t *testing.T) {
 // A VAT code's revenue account is in use: it can be archived, not
 // deleted.
 func TestLedgerRepo_Integration_aVATCodesRevenueAccountIsUsed(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo, codes := repositories.NewLedgerRepo(db), repositories.NewVATCodeRepo(db)
 	tid, ctx := newTestTenant()

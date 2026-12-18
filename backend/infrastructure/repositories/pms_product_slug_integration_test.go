@@ -19,6 +19,7 @@ import (
 // case's slug check; the second insert must still answer "slug taken", not
 // an internal error.
 func TestProductRepo_Integration_CreateWithATakenSlugIsDuplicateSlug(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewProductRepo(db)

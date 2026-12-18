@@ -16,6 +16,7 @@ import (
 )
 
 func TestWhatsAppMessageRepo_Integration_ListConversations(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)
@@ -78,6 +79,7 @@ func TestWhatsAppMessageRepo_Integration_ListConversations(t *testing.T) {
 }
 
 func TestWhatsAppMessageRepo_Integration_ListConversations_isolatesTenants(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	tenantA, ctxA := newTestTenant()

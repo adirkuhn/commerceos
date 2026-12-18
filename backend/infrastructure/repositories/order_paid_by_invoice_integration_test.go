@@ -19,6 +19,7 @@ import (
 // An order waiting for its payment is paid when its invoice is paid in
 // full, once, and opened again when that payment is deleted.
 func TestOrderPaidByInvoice_followsTheInvoicesPayments(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	var orderID, invoiceID string

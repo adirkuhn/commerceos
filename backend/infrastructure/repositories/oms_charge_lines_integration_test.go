@@ -20,6 +20,7 @@ import (
 // no change), the full listing puts the charges after the goods, and a
 // page of orders reads its charge totals in one query.
 func TestSalesOrderLineItemRepo_Integration_chargeLines(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -77,6 +78,7 @@ func TestSalesOrderLineItemRepo_Integration_chargeLines(t *testing.T) {
 
 // A product line names its SKU; no other kind may, and a charge is one.
 func TestSalesOrderLineItemRepo_Integration_chargeConstraints(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -105,16 +107,17 @@ func TestSalesOrderLineItemRepo_Integration_chargeConstraints(t *testing.T) {
 // index, fast among a large table of other shops' lines. Run as the app
 // role, so RLS scopes the read as in production.
 func TestSalesOrderLineItemRepo_Integration_chargeTotalsFastAtVolume(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	tid, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, super, ctx)
 	require.NoError(t, super.Exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`).Error)
-	// 2000 shops of 100 orders, each with two goods lines and a shipping
-	// line: 600k lines.
+	// 2000 shops of 100 orders (at volume), each with two goods lines and
+	// a shipping line: 600k lines.
 	require.NoError(t, super.Exec(`INSERT INTO sales_orders (id, tenant_id, warehouse_id, status, currency_code, occurred_at)
 		SELECT gen_random_uuid(), t, ?, 'completed', 'EUR', now()
-		FROM (SELECT gen_random_uuid() t FROM generate_series(1, 2000)) shops CROSS JOIN generate_series(1, 100)`, warehouseID).Error)
+		FROM (SELECT gen_random_uuid() t FROM generate_series(1, ?)) shops CROSS JOIN generate_series(1, 100)`, warehouseID, volume(2000, 3)).Error)
 	require.NoError(t, super.Exec(`INSERT INTO sales_order_line_items (tenant_id, sales_order_id, name, quantity, kind, total_minor_units)
 		SELECT o.tenant_id, o.id, k.name, 1, k.kind, 100 FROM sales_orders o
 		CROSS JOIN (VALUES ('A', 'product'), ('B', 'free'), ('PostNL', 'shipping')) k(name, kind)`).Error)
@@ -126,15 +129,14 @@ func TestSalesOrderLineItemRepo_Integration_chargeTotalsFastAtVolume(t *testing.
 		SELECT tenant_id, id, 'PostNL', 1, 'shipping', 495 FROM sales_orders WHERE tenant_id = ?`, tid).Error)
 	require.NoError(t, super.Exec(`ANALYZE sales_order_line_items; ANALYZE sales_orders`).Error)
 
-	var plan []string
-	require.NoError(t, super.Raw(`EXPLAIN SELECT sales_order_id, kind, SUM(total_minor_units) FROM sales_order_line_items
-		WHERE tenant_id = ? AND sales_order_id IN ? AND kind IN ('shipping', 'fee') GROUP BY sales_order_id, kind`, tid, ids).Scan(&plan).Error)
-	t.Logf("plan:\n%s", joinLines(plan))
-	assert.NotContains(t, joinLines(plan), "Seq Scan on sales_order_line_items", "reads by index")
+	plan := explainNoSeqScan(t, super, `SELECT sales_order_id, kind, SUM(total_minor_units) FROM sales_order_line_items
+		WHERE tenant_id = ? AND sales_order_id IN ? AND kind IN ('shipping', 'fee') GROUP BY sales_order_id, kind`, tid, ids)
+	t.Logf("plan:\n%s", plan)
+	assert.NotContains(t, plan, "Seq Scan on sales_order_line_items", "reads by index")
 
 	lines := repositories.NewSalesOrderLineItemRepo(db)
 	start := time.Now()
-	for range 200 {
+	for range volume(200, 2) {
 		require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 			totals, err := lines.ChargeTotalsBySalesOrders(ctx, ids)
 			require.NoError(t, err)
@@ -143,7 +145,7 @@ func TestSalesOrderLineItemRepo_Integration_chargeTotalsFastAtVolume(t *testing.
 		}))
 	}
 	took := time.Since(start)
-	t.Logf("200 pages of 50 orders' charge totals: %s", took)
+	t.Logf("pages of 50 orders' charge totals: %s", took)
 	assertNotSlow(t, took, 5*time.Second)
 }
 

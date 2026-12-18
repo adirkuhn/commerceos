@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -17,6 +16,7 @@ import (
 )
 
 func TestShippingAddressRepo_Integration_bookLifecycle(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, ctx := newTestTenant()
 	customers := repositories.NewCustomerRepo(db)
@@ -34,7 +34,7 @@ func TestShippingAddressRepo_Integration_bookLifecycle(t *testing.T) {
 		for i, line := range []string{"Main 1", "Dock 2"} {
 			a := &customersDomain.ShippingAddress{
 				TenantID: tenantID, CustomerID: customerID, Label: line, IsDefault: i == 0, Position: i,
-				Address: customersDomain.Address{FirstName: "Ana", Address1: line, City: "Utrecht", Postcode: "3511", Country: "NL", Phone: "06"},
+				Address:   customersDomain.Address{FirstName: "Ana", Address1: line, City: "Utrecht", Postcode: "3511", Country: "NL", Phone: "06"},
 				CreatedAt: now, UpdatedAt: now,
 			}
 			if err := repo.Create(ctx, a); err != nil {
@@ -94,6 +94,7 @@ func TestShippingAddressRepo_Integration_bookLifecycle(t *testing.T) {
 // so every way a customer is made (admin, storefront, WhatsApp, Woo
 // import) starts with a book.
 func TestCustomerRepo_Integration_createSeedsTheDefaultShippingAddress(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	customers := repositories.NewCustomerRepo(db)
@@ -151,13 +152,11 @@ func TestCustomerRepo_Integration_createSeedsTheDefaultShippingAddress(t *testin
 // Migration 253 turns every customer's shipping address into their
 // default one.
 func TestMigration253_Integration_existingShippingBecomesTheDefault(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, ctx := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 252))
-	t.Cleanup(func() { _ = goose.Up(sqlDB, migrationsDir) })
+	mig := newMigrator(t, dsn)
+	mig.DownTo(252)
 
 	var withShipping, withoutShipping string
 	require.NoError(t, db.Raw(`INSERT INTO customers (tenant_id, first_name, client_number, shipping_address_1, shipping_city, date_created, date_modified)
@@ -165,7 +164,7 @@ func TestMigration253_Integration_existingShippingBecomesTheDefault(t *testing.T
 	require.NoError(t, db.Raw(`INSERT INTO customers (tenant_id, first_name, client_number, date_created, date_modified)
 		VALUES (?, 'Bo', 'm-2', now(), now()) RETURNING id`, tenantID).Scan(&withoutShipping).Error)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 253))
+	mig.UpTo(253)
 
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		repo := repositories.NewCustomerShippingAddressRepo(db)

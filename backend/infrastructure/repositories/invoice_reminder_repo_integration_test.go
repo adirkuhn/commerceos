@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -63,6 +62,7 @@ func (s reminderShop) invoice(repo *repositories.InvoiceRepo, vat *repositories.
 }
 
 func TestInvoiceReminderRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -140,11 +140,10 @@ func TestInvoiceReminderRepo_Integration(t *testing.T) {
 
 // Migration 277 adds reminders; Down drops them and the reminder texts.
 func TestMigration277_Integration_reminders(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
@@ -168,19 +167,19 @@ func TestMigration277_Integration_reminders(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM scheduled_jobs WHERE job_key = 'invoice_reminders'`).Scan(&job).Error)
 	assert.Equal(t, 1, job, "the daily job is there")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 276))
+	mig.DownTo(276)
 	bypass()
 	var texts, tables int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM invoice_workflow_texts WHERE workflow_id = ?`, id).Scan(&texts).Error)
 	assert.Zero(t, texts, "reminder texts go")
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'invoice_reminders'`).Scan(&tables).Error)
 	assert.Zero(t, tables)
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }
 
 // An issued invoice moved to another workflow is reminded by that one's
 // schedule from then on.
 func TestInvoiceReminderRepo_Integration_followsAMovedInvoice(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	run := func(ctx context.Context, fn func(ctx context.Context) error) error {

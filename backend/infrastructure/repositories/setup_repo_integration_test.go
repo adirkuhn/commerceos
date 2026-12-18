@@ -37,6 +37,7 @@ func stepStatus(c setup.Checklist, s setup.Step) setup.Status {
 }
 
 func TestSetupChecklist_ReadsTheShopsRealState(t *testing.T) {
+	t.Parallel()
 	gdb, dsn := newIntegrationDBAndDSN(t)
 	// The service runs as the app role, so row level security keeps the
 	// shops apart as in production; fixtures go in as the owner.
@@ -141,6 +142,7 @@ func TestSetupChecklist_ReadsTheShopsRealState(t *testing.T) {
 // money: an account or not paid at checkout. Older orders and other
 // channels' methods do not count.
 func TestSetupChecklist_PaymentMethodsUsedLately(t *testing.T) {
+	t.Parallel()
 	gdb, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	svc := setupService(app, &eventrecordtest.Outbox{})

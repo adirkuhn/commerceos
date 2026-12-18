@@ -17,6 +17,7 @@ import (
 )
 
 func TestBankConnectionRepo_ConsentLinkSyncAndDelete(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	accounts := repositories.NewBankingRepo(gdb)
 	repo := repositories.NewBankConnectionRepo()
@@ -76,6 +77,7 @@ func TestBankConnectionRepo_ConsentLinkSyncAndDelete(t *testing.T) {
 }
 
 func TestBankConnectionRepo_ListAllCrossesShopsWithPending(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankConnectionRepo()
 	tid, ctx := newTestTenant()
@@ -115,6 +117,7 @@ func TestBankConnectionRepo_ListAllCrossesShopsWithPending(t *testing.T) {
 }
 
 func TestBankConnectionRepo_Offers(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankConnectionRepo()
 	tid, ctx := newTestTenant()
@@ -143,6 +146,7 @@ func TestBankConnectionRepo_Offers(t *testing.T) {
 }
 
 func TestBankConnectionRepo_SettingsPerShop(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankConnectionRepo()
 	tid, ctx := newTestTenant()
@@ -186,6 +190,7 @@ func TestBankConnectionRepo_SettingsPerShop(t *testing.T) {
 }
 
 func TestBankConnectionRepo_SigningKey(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankConnectionRepo()
 	tid, ctx := newTestTenant()

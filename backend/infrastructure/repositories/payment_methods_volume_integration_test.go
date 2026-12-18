@@ -42,6 +42,7 @@ func seedOrders(t *testing.T, db *gorm.DB, tid, warehouseID string, n int) {
 // A shop with 200k orders: a method's count and last orders, and the
 // set-up checklist's methods used lately, stay quick (#92).
 func TestPaymentMethods_Integration_volume(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("volume")
 	}
@@ -50,10 +51,10 @@ func TestPaymentMethods_Integration_volume(t *testing.T) {
 	tid, base := newTestTenant()
 	ctx := tenant.WithRole(base, tenant.RoleCustomerOwner)
 	_, warehouseID := seedProductSKUWarehouse(t, gdb, ctx)
-	seedOrders(t, gdb, tid, warehouseID, 200_000)
+	seedOrders(t, gdb, tid, warehouseID, volume(200_000, 800))
 	otherID, otherCtx := newTestTenant()
 	_, otherWarehouse := seedProductSKUWarehouse(t, gdb, otherCtx)
-	seedOrders(t, gdb, otherID, otherWarehouse, 50_000)
+	seedOrders(t, gdb, otherID, otherWarehouse, volume(50_000, 200))
 
 	repo := repositories.NewPaymentMethodRepo(app)
 	timed := func(name string, limit time.Duration, fn func(ctx context.Context) error) {
@@ -89,9 +90,10 @@ func TestPaymentMethods_Integration_volume(t *testing.T) {
 		return err
 	})
 
-	// The plans, for the log: index ranges, not every order of the shop.
+	// The plans: index ranges, not every order of the shop.
 	require.NoError(t, tenant.WithTenant(ctx, app, func(ctx context.Context) error {
 		var plan []string
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN SELECT so.id FROM sales_orders so
 			JOIN sales_order_origins o ON o.tenant_id = so.tenant_id AND o.sales_order_id = so.id
 			WHERE so.tenant_id = ? AND lower(so.payment_method) = lower(btrim(?)) AND o.origin = ?

@@ -28,6 +28,7 @@ import (
 // its own entry has the 20.00 price difference; the April invoice clears
 // its delivery exactly; goods received ends at zero.
 func TestDeliveryInvoices_EachInvoiceClearsItsOwnDelivery(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, gdb, ctx)

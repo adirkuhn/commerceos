@@ -19,6 +19,7 @@ import (
 // (127_search_trigram_indexes.sql) actually works against real Postgres
 // for suppliers too -- powers global search (Cmd+K).
 func TestSupplierRepo_Integration_SearchIsAccentInsensitiveAndTypoTolerant(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -60,6 +61,7 @@ func TestSupplierRepo_Integration_SearchIsAccentInsensitiveAndTypoTolerant(t *te
 }
 
 func TestSupplierRepo_Integration_SearchEmptyQuery_returnsNil(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -75,6 +77,7 @@ func TestSupplierRepo_Integration_SearchEmptyQuery_returnsNil(t *testing.T) {
 }
 
 func TestSupplierRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -137,6 +140,7 @@ func TestSupplierRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
 }
 
 func TestSupplierRepo_Integration_FindByNameIsCaseInsensitiveAndTrimmed(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -165,6 +169,7 @@ func TestSupplierRepo_Integration_FindByNameIsCaseInsensitiveAndTrimmed(t *testi
 // on the legal-suffix abbreviation ("LDA.") that the manually-typed
 // supplier record never had ("LDA") -- must still match.
 func TestSupplierRepo_Integration_FindByNameTruncatesTrailingPunctuationDifferences(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -190,6 +195,7 @@ func TestSupplierRepo_Integration_FindByNameTruncatesTrailingPunctuationDifferen
 }
 
 func TestSupplierRepo_Integration_FindByNameNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -202,6 +208,7 @@ func TestSupplierRepo_Integration_FindByNameNotFound(t *testing.T) {
 }
 
 func TestSupplierRepo_Integration_FindByIDNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)
@@ -218,6 +225,7 @@ func TestSupplierRepo_Integration_FindByIDNotFound(t *testing.T) {
 // never enforced against a superuser regardless of policy, so this only
 // means something exercised through the same role production connects as.
 func TestSupplierRepo_Integration_RLSHidesOtherTenantsSuppliers(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()

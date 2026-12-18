@@ -20,6 +20,7 @@ import (
 // (omsDomain.SalesOrder.MakesPayingCustomer) -- worked out on every read,
 // never stored, so it can't drift from the orders.
 func TestCustomerRepo_Integration_payingCustomerComesFromTheOrders(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

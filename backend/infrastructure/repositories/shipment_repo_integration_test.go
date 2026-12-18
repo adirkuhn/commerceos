@@ -38,6 +38,7 @@ func seedMyParcelConnection(t *testing.T, db *gorm.DB, ctx context.Context) stri
 }
 
 func TestShipmentRepo_Integration_CreateFindByIDAndByExternalShipmentID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -87,6 +88,7 @@ func TestShipmentRepo_Integration_CreateFindByIDAndByExternalShipmentID(t *testi
 }
 
 func TestShipmentRepo_Integration_UpdateStatusAndFindStaleNonTerminal(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -176,6 +178,7 @@ func TestShipmentRepo_Integration_UpdateStatusAndFindStaleNonTerminal(t *testing
 }
 
 func TestShipmentRepo_Integration_MarkCancelled(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -219,6 +222,7 @@ func TestShipmentRepo_Integration_MarkCancelled(t *testing.T) {
 }
 
 func TestShipmentStatusEventRepo_Integration_Append(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -247,6 +251,7 @@ func TestShipmentStatusEventRepo_Integration_Append(t *testing.T) {
 }
 
 func TestShipmentStatusEventRepo_Integration_ListByShipmentID_newestFirstAndScopedToShipment(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -299,6 +304,7 @@ func TestShipmentStatusEventRepo_Integration_ListByShipmentID_newestFirstAndScop
 }
 
 func TestShipmentRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -332,6 +338,7 @@ func TestShipmentRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 }
 
 func TestShippingConnectionSettingsRepo_Integration_UpsertAndFind(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connectionID := seedMyParcelConnection(t, db, ctx)
@@ -381,6 +388,7 @@ func TestShippingConnectionSettingsRepo_Integration_UpsertAndFind(t *testing.T) 
 }
 
 func TestShippingConnectionSettingsRepo_Integration_NotFoundReturnsNilNotError(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewShippingConnectionSettingsRepo(db)
@@ -396,6 +404,7 @@ func TestShippingConnectionSettingsRepo_Integration_NotFoundReturnsNilNotError(t
 }
 
 func TestShippingCarrierOverrideRepo_Integration_UpsertListAndFind(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connectionID := seedMyParcelConnection(t, db, ctx)
@@ -457,6 +466,7 @@ func TestShippingCarrierOverrideRepo_Integration_UpsertListAndFind(t *testing.T)
 }
 
 func TestShipmentRepo_Integration_MarkCancelledKeepsLabelKeptOutcome(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

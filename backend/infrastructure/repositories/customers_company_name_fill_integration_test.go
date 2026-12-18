@@ -18,6 +18,7 @@ import (
 // The company-name repair lists the customers without a company name whose
 // billing address has a company, and fills only those, in one statement.
 func TestCustomerRepo_Integration_CompanyNamesFromBilling(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, otherCtx := newTestTenant()

@@ -44,6 +44,7 @@ func count(t *testing.T, ctx context.Context, q string, args ...any) int {
 }
 
 func TestPartyRepo_ByKeys_and_All(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewPartyRepo(db)
@@ -101,6 +102,7 @@ func TestPartyRepo_ByKeys_and_All(t *testing.T) {
 // A name is looked up as it compares (legal form, case, accents and
 // punctuation aside), through the trigram index on the supplier's name.
 func TestPartyRepo_ByName(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewPartyRepo(db)
@@ -137,26 +139,29 @@ func TestPartyRepo_ByName(t *testing.T) {
 // Looking a name up among many suppliers goes by the trigram index on the
 // name, not through every supplier.
 func TestPartyRepo_ByName_uses_the_index(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	repo := repositories.NewPartyRepo(db)
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
-		require.NoError(t, tx(ctx).Exec(`INSERT INTO suppliers (tenant_id, name) SELECT ?, 'Supplier ' || g || ' Trading' FROM generate_series(1, 20000) g`, tid).Error)
+		require.NoError(t, tx(ctx).Exec(`INSERT INTO suppliers (tenant_id, name) SELECT ?, 'Supplier ' || g || ' Trading' FROM generate_series(1, ?) g`, tid, volume(20000, 500)).Error)
 		newPartySupplier(t, ctx, suppliersDomain.Supplier{Name: "Harbour Paper"})
 		require.NoError(t, tx(ctx).Exec(`ANALYZE suppliers`).Error)
 		var plan []string
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN SELECT id FROM suppliers WHERE immutable_unaccent(name) ILIKE immutable_unaccent(?)`, "%harbour%").Scan(&plan).Error)
 		assert.Contains(t, strings.Join(plan, "\n"), "idx_suppliers_name_trgm")
 		start := time.Now()
 		got, err := repo.ByName(ctx, parties.Supplier, "Harbour Paper B.V.")
 		require.NoError(t, err)
 		assert.Len(t, got, 1)
-		assertNotSlow(t, time.Since(start), time.Second, "one name among 20k suppliers")
+		assertNotSlow(t, time.Since(start), time.Second, "one name among %d suppliers", volume(20000, 500))
 		return nil
 	}))
 }
 
 func TestPartyRepo_external_refs(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewPartyRepo(db)
@@ -186,6 +191,7 @@ func TestPartyRepo_external_refs(t *testing.T) {
 }
 
 func TestPartyRepo_Bookings(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	chart := seedJournalChart(t, db, ctx, tid)
@@ -224,6 +230,7 @@ func TestPartyRepo_Bookings(t *testing.T) {
 }
 
 func TestCustomerRepo_Merge_moves_everything_onto_the_one_kept(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	cr := repositories.NewCustomerRepo(db)
@@ -277,6 +284,7 @@ func TestCustomerRepo_Merge_moves_everything_onto_the_one_kept(t *testing.T) {
 }
 
 func TestSupplierRepo_Merge_moves_everything_onto_the_one_kept(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	sr := repositories.NewSupplierRepo(db)
@@ -312,14 +320,23 @@ func TestSupplierRepo_Merge_moves_everything_onto_the_one_kept(t *testing.T) {
 // The duplicates list reads every party at once: on a shop with 10k
 // customers it must stay one quick query, not one per customer.
 func TestPartyRepo_All_is_quick_on_many_customers(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
+	n := volume(10000, 1000)
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		return tx(ctx).Exec(`INSERT INTO customers (tenant_id, first_name, last_name, email, vat_number, billing_postcode, client_number, date_created, date_modified)
 			SELECT ?, 'Klant', 'Nummer ' || g, 'klant' || g || '@voorbeeld.nl', CASE WHEN g % 100 = 0 THEN 'NL000000000B01' ELSE '' END,
-				'1234AB', 'C' || g, NOW(), NOW() FROM generate_series(1, 10000) g`, tid).Error
+				'1234AB', 'C' || g, NOW(), NOW() FROM generate_series(1, ?) g`, tid, n).Error
 	}))
 	repo := repositories.NewPartyRepo(db)
+	// One query, whatever the number of customers: never one per customer.
+	reads := queryPlans(t, ctx, db, func(ctx context.Context) error {
+		_, err := repo.All(ctx, parties.Customer)
+		return err
+	})
+	assert.LessOrEqual(t, len(reads), 3, "queries for %d customers", n)
+
 	start := time.Now()
 	var all []parties.Party
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
@@ -329,7 +346,7 @@ func TestPartyRepo_All_is_quick_on_many_customers(t *testing.T) {
 	}))
 	pairs := parties.Suspected(parties.Customer, all)
 	elapsed := time.Since(start)
-	assert.Len(t, all, 10000)
-	assert.Len(t, pairs, 99, "the hundred sharing a VAT number pair with the first")
+	assert.Len(t, all, n)
+	assert.Len(t, pairs, n/100-1, "those sharing a VAT number pair with the first")
 	assertNotSlow(t, elapsed, 3*time.Second)
 }

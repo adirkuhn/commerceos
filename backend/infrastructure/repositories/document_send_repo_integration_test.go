@@ -18,6 +18,7 @@ import (
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestQuoteSendRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	quoteRepo, repo := repositories.NewQuoteRepo(db), repositories.NewQuoteSendRepo(db)
@@ -152,6 +153,7 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 
 // Order confirmations keep their sends the same way, in sales_order_sends.
 func TestSalesOrderSendRepo_Integration(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	_, ctx := newTestTenant()

@@ -28,6 +28,7 @@ func seedVATCode(t *testing.T, ctx context.Context, db repositories.VATCodeRepo,
 }
 
 func TestInvoiceRepo_DraftRoundTripsThenIssues(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -75,6 +76,7 @@ func TestInvoiceRepo_DraftRoundTripsThenIssues(t *testing.T) {
 // A line copied from an order keeps the amounts it was charged, and a
 // line saved again keeps its id (issue #116).
 func TestInvoiceRepo_CopiedAmountsAndLineIDsStay(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -119,6 +121,7 @@ func TestInvoiceRepo_CopiedAmountsAndLineIDsStay(t *testing.T) {
 }
 
 func TestInvoiceRepo_NumbersCountUpPerYear(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	_, ctx := newTestTenant()
@@ -151,6 +154,7 @@ func TestInvoiceRepo_NumbersCountUpPerYear(t *testing.T) {
 }
 
 func TestInvoiceRepo_ListFiltersAndSearches(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -180,6 +184,7 @@ func TestInvoiceRepo_ListFiltersAndSearches(t *testing.T) {
 }
 
 func TestInvoiceRepo_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	gdb := newAppRoleDB(t, dsn)
 	repo := repositories.NewInvoiceRepo(gdb)
@@ -204,6 +209,7 @@ func TestInvoiceRepo_TenantsCannotSeeEachOther(t *testing.T) {
 }
 
 func TestInvoiceRepo_PaymentsAndCreditNotes(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -264,6 +270,7 @@ func TestInvoiceRepo_PaymentsAndCreditNotes(t *testing.T) {
 }
 
 func TestInvoiceRepo_ExternalInvoices(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -334,6 +341,7 @@ func TestInvoiceRepo_ExternalInvoices(t *testing.T) {
 }
 
 func TestInvoiceRepo_ANumberTwoSeriesGiveIsRefused(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()

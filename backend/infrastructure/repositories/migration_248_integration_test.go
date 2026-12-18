@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -33,11 +32,13 @@ func cascadingToConnections(t *testing.T, db *gorm.DB) []string {
 // The 2026-11-03 incident: one deleted connection row took 664 product
 // links, the sales channel and its schedules with it. Nothing cascades now.
 func TestMigration248_Integration_noForeignKeyCascadesFromAConnection(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	assert.Empty(t, cascadingToConnections(t, db))
 }
 
 func TestMigration248_Integration_aConnectionWithLinksCannotBeDeleted(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	id := seedWooConnection(t, db, ctx, "https://shop.example")
@@ -66,13 +67,13 @@ func TestMigration248_Integration_aConnectionWithLinksCannotBeDeleted(t *testing
 }
 
 func TestMigration248_Integration_goingDownRestoresTheCascades(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
+	mig := newMigratorOn(t, db)
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 247))
+	mig.DownTo(247)
 	assert.Len(t, cascadingToConnections(t, db), 8)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 248))
+	mig.UpTo(248)
 	assert.Empty(t, cascadingToConnections(t, db))
 }

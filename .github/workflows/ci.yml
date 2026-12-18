@@ -64,11 +64,16 @@ jobs:
           done
           exit 1
       # One Postgres container per package; each test gets its own copy of
-      # a migrated template database (see integration_helper_test.go).
-      # The repositories package takes ~3 min here but up to 10 on a busy
-      # machine, Go's default limit: give it room (GitHub issue 128).
+      # a migrated template database (see integration_helper_test.go) and
+      # runs in parallel. Volume tests seed a few rows here and their real
+      # volume nightly (volume.yml). The job summary lists the slowest
+      # tests; one over 5 s gets a warning (GitHub issue 168).
       - name: Integration tests (real Postgres via testcontainers)
-        run: go test -tags integration -timeout 30m ./...
+        run: |
+          status=0
+          go test -tags integration -timeout 30m -json ./... > "$RUNNER_TEMP/integration.json" || status=$?
+          python3 ../scripts/go_test_report.py "$RUNNER_TEMP/integration.json" || status=1
+          exit $status
 
   frontend:
     name: Admin frontend (i18n, type check, build)

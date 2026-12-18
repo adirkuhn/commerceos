@@ -20,6 +20,7 @@ import (
 // range filter: only this tenant's orders booked inside the range, read as
 // the RLS-bound app role.
 func TestSalesOrderRepo_Integration_LocalDelivery(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	appRepo := repositories.NewSalesOrderRepo(appDB)

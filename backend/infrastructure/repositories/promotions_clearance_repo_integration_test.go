@@ -42,6 +42,7 @@ func lineIDs(lines []promotionsDomain.PromotionSKU) []string {
 // that a finished line is never due for activation but is due for reversal
 // while still applied -- even though its promotion is still in its window.
 func TestPromotionSKURepo_Integration_ClearanceLifecycle(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)

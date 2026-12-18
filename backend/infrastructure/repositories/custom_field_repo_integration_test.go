@@ -24,6 +24,7 @@ import (
 // values per shop, values in their type's column, fixed on an issued
 // invoice and gone with their record.
 func TestCustomFields_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewCustomFieldRepo(db)

@@ -192,6 +192,7 @@ func newImportShop(t *testing.T, srv *httptest.Server, now time.Time) importTest
 }
 
 func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
+	t.Parallel()
 	srv := standInMoneybird(t)
 	defer srv.Close()
 	now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
@@ -237,6 +238,7 @@ func TestMoneybirdImport_TakesAnAdministrationInThroughTheShop(t *testing.T) {
 }
 
 func TestMoneybirdImport_MergesContactsAndHoldsSameNames(t *testing.T) {
+	t.Parallel()
 	srv := standInMoneybird(t)
 	defer srv.Close()
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)

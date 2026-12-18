@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,6 +18,7 @@ import (
 // A reading's other lines are kept on the recognition until the user
 // chooses; whether a line's VAT is self-assessed is read from its code.
 func TestIncomingRecognition_KeepsTheLineChoice(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -69,24 +69,24 @@ func TestIncomingRecognition_KeepsTheLineChoice(t *testing.T) {
 
 // Migration 20261214180000 adds the line_choice column; down drops it.
 func TestMigrationIncomingLineChoice_Integration(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 	has := func() bool {
 		var n int
 		require.NoError(t, db.Raw(`SELECT count(*) FROM information_schema.columns WHERE table_name = 'incoming_recognitions' AND column_name = 'line_choice'`).Scan(&n).Error)
 		return n == 1
 	}
 	assert.True(t, has())
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 20261214150000, goose.WithAllowMissing()))
+	mig.DownTo(20261214150000)
 	assert.False(t, has())
-	require.NoError(t, goose.Up(sqlDB, migrationsDir, goose.WithAllowMissing()))
+	mig.Up()
 	assert.True(t, has())
 }
 
 // Deleting a draft takes its recognition, choice included, along.
 func TestIncomingRecognition_GoesWithItsDocument(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()

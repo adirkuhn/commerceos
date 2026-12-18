@@ -17,6 +17,7 @@ import (
 // A new offer's for-sale recheck is written by Update, found by the job
 // once due (across tenants, as super admin), and cleared by Update.
 func TestProductChannelListingRepo_Integration_ForSaleRechecksDue(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)

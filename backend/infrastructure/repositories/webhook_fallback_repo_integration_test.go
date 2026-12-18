@@ -16,6 +16,7 @@ import (
 )
 
 func TestWebhookFallbackRepo_Integration_SaveGetListUpdateStatus(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWebhookFallbackRepo(db)
@@ -85,6 +86,7 @@ func TestWebhookFallbackRepo_Integration_SaveGetListUpdateStatus(t *testing.T) {
 // "Undelivered webhooks" admin list's pagination: total reflects every
 // matching row regardless of page, while the returned slice is windowed.
 func TestWebhookFallbackRepo_Integration_List_respectsLimitAndOffset(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWebhookFallbackRepo(db)
@@ -123,6 +125,7 @@ func TestWebhookFallbackRepo_Integration_List_respectsLimitAndOffset(t *testing.
 }
 
 func TestWebhookFallbackRepo_Integration_UpdateStatusNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewWebhookFallbackRepo(db)

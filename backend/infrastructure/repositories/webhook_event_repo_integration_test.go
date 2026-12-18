@@ -32,6 +32,7 @@ func saveWebhookEvent(t *testing.T, db *gorm.DB, ctx context.Context, provider, 
 }
 
 func TestWebhookEventRepo_Integration_List_filtersByProviderNewestFirst(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctxA := newTestTenant()
 	repo := repositories.NewWebhookEventRepo(db)
@@ -65,6 +66,7 @@ func TestWebhookEventRepo_Integration_List_filtersByProviderNewestFirst(t *testi
 }
 
 func TestWebhookEventRepo_Integration_List_respectsLimit(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewWebhookEventRepo(db)
@@ -85,6 +87,7 @@ func TestWebhookEventRepo_Integration_List_respectsLimit(t *testing.T) {
 }
 
 func TestWebhookEventRepo_Integration_Save_defaultsStatusToReceived(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewWebhookEventRepo(db)
@@ -104,6 +107,7 @@ func TestWebhookEventRepo_Integration_Save_defaultsStatusToReceived(t *testing.T
 }
 
 func TestWebhookEventRepo_Integration_MarkDispatchResult_updatesStatusAndError(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewWebhookEventRepo(db)
@@ -144,6 +148,7 @@ func TestWebhookEventRepo_Integration_MarkDispatchResult_updatesStatusAndError(t
 }
 
 func TestWebhookEventRepo_Integration_FindByID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewWebhookEventRepo(db)
@@ -173,6 +178,7 @@ func TestWebhookEventRepo_Integration_FindByID(t *testing.T) {
 // non-superuser role backend/relay/scheduler actually connect as in
 // production (see migration 020_app_role_and_force_rls.sql).
 func TestWebhookEventRepo_Integration_List_RLSHidesOtherTenantsEvents(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()

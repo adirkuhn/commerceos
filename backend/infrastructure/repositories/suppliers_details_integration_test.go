@@ -16,6 +16,7 @@ import (
 )
 
 func TestSupplierRepo_Integration_DetailsRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierRepo(db)

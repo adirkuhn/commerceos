@@ -16,6 +16,7 @@ import (
 )
 
 func TestCompanyProfileRepo_GetBeforeSaveIsEmpty(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewCompanyProfileRepo(db)
 	_, ctx := newTestTenant()
@@ -31,6 +32,7 @@ func TestCompanyProfileRepo_GetBeforeSaveIsEmpty(t *testing.T) {
 }
 
 func TestCompanyProfileRepo_UpsertThenGet(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewCompanyProfileRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -62,6 +64,7 @@ func TestCompanyProfileRepo_UpsertThenGet(t *testing.T) {
 }
 
 func TestCompanyProfileRepo_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewCompanyProfileRepo(db)
@@ -81,6 +84,7 @@ func TestCompanyProfileRepo_TenantsCannotSeeEachOther(t *testing.T) {
 }
 
 func TestCompanyProfileRepo_RequiresTransaction(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewCompanyProfileRepo(db)
 	_, err := repo.Get(context.Background())

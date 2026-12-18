@@ -18,6 +18,7 @@ import (
 // TestDeliveryPlacesRepo_Integration covers: places are kept by key,
 // updated in place, read in bulk, and per tenant.
 func TestDeliveryPlacesRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	repo := repositories.NewDeliveryPlacesRepo(appDB)

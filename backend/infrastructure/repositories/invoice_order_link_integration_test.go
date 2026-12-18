@@ -17,6 +17,7 @@ import (
 )
 
 func TestInvoiceRepo_LinksAnOrderToTheSaleRecordedForIt(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -89,10 +90,11 @@ func TestInvoiceRepo_LinksAnOrderToTheSaleRecordedForIt(t *testing.T) {
 // asks for a batch of 100 references at a time over thousands of orders
 // and invoices, and every new order asks for its recorded sale.
 func TestInvoiceRepo_OrderLookupsFastAtVolume(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
-	const n = 8000
+	n := volume(8000, 600)
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		_, warehouseID := seedProductSKUWarehouse(t, gdb, ctx)
 		require.NoError(t, tx(ctx).Exec(`INSERT INTO sales_orders (tenant_id, source, external_order_id, number, warehouse_id, currency_code,
@@ -104,7 +106,7 @@ func TestInvoiceRepo_OrderLookupsFastAtVolume(t *testing.T) {
 	}))
 	keys := make([]string, 100)
 	for i := range keys {
-		keys[i] = fmt.Sprintf("POS-%d", i*50+1)
+		keys[i] = fmt.Sprintf("POS-%d", i*(n/100)+1)
 	}
 
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {

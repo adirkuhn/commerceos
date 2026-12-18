@@ -78,6 +78,7 @@ func smart(match collections.Match, sort collections.Sort, rules ...collections.
 }
 
 func TestCollectionRepo_Integration_smartRules(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := seedCatalog(t, ctx, db)
@@ -104,6 +105,7 @@ func TestCollectionRepo_Integration_smartRules(t *testing.T) {
 }
 
 func TestCollectionRepo_Integration_manualCrudAndOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := seedCatalog(t, ctx, db)
@@ -154,6 +156,7 @@ func TestCollectionRepo_Integration_manualCrudAndOrder(t *testing.T) {
 }
 
 func TestCollectionRepo_Integration_rlsIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	_, ctxA := newTestTenant()
@@ -176,6 +179,7 @@ func TestCollectionRepo_Integration_rlsIsolatesTenants(t *testing.T) {
 }
 
 func TestProductRepo_Integration_orderByIDs(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	f := seedCatalog(t, ctx, db)

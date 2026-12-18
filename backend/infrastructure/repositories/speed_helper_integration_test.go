@@ -29,10 +29,38 @@ const slowFactor = 10
 
 // assertNotSlow fails when took is more than slowFactor times usual, the
 // duration of the work on a quiet machine; it always logs how long it took.
+// It only holds at volume (atVolume): on a few rows the plans guard speed.
 func assertNotSlow(t *testing.T, took, usual time.Duration, msgAndArgs ...any) {
 	t.Helper()
 	t.Logf("took %s (usual under %s)", took, usual)
-	assert.Less(t, took, slowFactor*usual, msgAndArgs...)
+	if atVolume {
+		assert.Less(t, took, slowFactor*usual, msgAndArgs...)
+	}
+}
+
+// volume is full at volume (atVolume) and few otherwise: how many rows a
+// volume test seeds. A pull request's run seeds few, enough to plan the
+// queries and check the answers; the nightly run seeds them all.
+func volume(full, few int) int {
+	if atVolume {
+		return full
+	}
+	return few
+}
+
+// explainNoSeqScan returns the plan of query with sequential scans off, so
+// a few rows plan as a big table would: through an index when one serves
+// the query, else still a sequential scan.
+func explainNoSeqScan(t *testing.T, db *gorm.DB, query string, args ...any) string {
+	t.Helper()
+	var lines []string
+	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`SET LOCAL enable_seqscan = off`).Error; err != nil {
+			return err
+		}
+		return tx.Raw("EXPLAIN "+query, args...).Scan(&lines).Error
+	}))
+	return strings.Join(lines, "\n")
 }
 
 // queryPlans runs fn in a tenant transaction and returns the plans

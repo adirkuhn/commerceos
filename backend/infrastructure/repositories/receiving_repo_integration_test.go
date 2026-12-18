@@ -16,6 +16,7 @@ import (
 )
 
 func TestReceivingRecordRepo_Integration_CreateFindListUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -89,6 +90,7 @@ func TestReceivingRecordRepo_Integration_CreateFindListUpdate(t *testing.T) {
 }
 
 func TestReceivingRecordRepo_Integration_NotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	recRepo := repositories.NewReceivingRecordRepo(db)
@@ -101,6 +103,7 @@ func TestReceivingRecordRepo_Integration_NotFound(t *testing.T) {
 }
 
 func TestReceivingDiscrepancyRepo_Integration_CreateAndList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -212,6 +215,7 @@ func TestReceivingDiscrepancyRepo_Integration_CreateAndList(t *testing.T) {
 }
 
 func TestReceivingDiscrepancyRepo_Integration_FindByIDNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	discRepo := repositories.NewReceivingDiscrepancyRepo(db)
@@ -224,6 +228,7 @@ func TestReceivingDiscrepancyRepo_Integration_FindByIDNotFound(t *testing.T) {
 }
 
 func TestReceivingParsingJobRepo_Integration_Lifecycle(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 

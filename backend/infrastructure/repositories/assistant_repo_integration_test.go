@@ -38,6 +38,7 @@ func createAssistantRequests(t *testing.T, db *gorm.DB, ctx context.Context, rs 
 }
 
 func TestAssistantRequestRepo_CreateGetUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAssistantRequestRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -68,6 +69,7 @@ func TestAssistantRequestRepo_CreateGetUpdate(t *testing.T) {
 }
 
 func TestAssistantRequestRepo_GetMissing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -80,6 +82,7 @@ func TestAssistantRequestRepo_GetMissing(t *testing.T) {
 }
 
 func TestAssistantRequestRepo_ListNewestFirstWithCursorAndStatus(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAssistantRequestRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -111,6 +114,7 @@ func TestAssistantRequestRepo_ListNewestFirstWithCursorAndStatus(t *testing.T) {
 }
 
 func TestAssistantMessageRepo_AppendAndListInOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	r := newAssistantRequest(t, tenantID, "hi", time.Now().UTC())
@@ -147,6 +151,7 @@ func TestAssistantMessageRepo_AppendAndListInOrder(t *testing.T) {
 }
 
 func TestAssistantRequestRepo_LockDueAcrossTenantsSkipsLockedRows(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAssistantRequestRepo(db)
 	now := time.Now().UTC().Truncate(time.Microsecond)
@@ -195,6 +200,7 @@ func TestAssistantRequestRepo_LockDueAcrossTenantsSkipsLockedRows(t *testing.T) 
 }
 
 func TestAssistantRequestRepo_RequeueStale(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAssistantRequestRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -223,6 +229,7 @@ func TestAssistantRequestRepo_RequeueStale(t *testing.T) {
 }
 
 func TestAssistantRepos_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	tenantA, ctxA := newTestTenant()
@@ -249,6 +256,7 @@ func TestAssistantRepos_TenantsCannotSeeEachOther(t *testing.T) {
 }
 
 func TestAssistantProposalRepo_CreateLockUpdateList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	at := time.Now().UTC().Truncate(time.Microsecond)
@@ -304,6 +312,7 @@ func TestAssistantProposalRepo_CreateLockUpdateList(t *testing.T) {
 
 // Migration 313: the table takes every kind the assistant can propose.
 func TestAssistantProposalRepo_Integration_storesEveryKind(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	at := time.Now().UTC().Truncate(time.Microsecond)

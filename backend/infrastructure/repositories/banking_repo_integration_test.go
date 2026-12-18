@@ -27,6 +27,7 @@ func bankAccount(t *testing.T, ctx context.Context, repo *repositories.BankingRe
 }
 
 func TestBankingRepo_ImportSkipsWhatIsThereAndSumsTheBalance(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -103,6 +104,7 @@ func TestBankingRepo_ImportSkipsWhatIsThereAndSumsTheBalance(t *testing.T) {
 }
 
 func TestBankingRepo_IBANIsOneAccountAndManualRowsChange(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -144,6 +146,7 @@ func TestBankingRepo_IBANIsOneAccountAndManualRowsChange(t *testing.T) {
 }
 
 func TestBankingRepo_LinkLedgerWaitsForTheChart(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -184,6 +187,7 @@ func TestBankingRepo_LinkLedgerWaitsForTheChart(t *testing.T) {
 }
 
 func TestBankingRepo_CSVMapping(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -214,6 +218,7 @@ func tx(ctx context.Context) *gorm.DB {
 // HasBookings looks at the ledger account deleting the account would
 // remove: the one made for it, not the chart's own bank account.
 func TestBankingRepo_HasBookingsOnItsOwnLedgerAccount(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()

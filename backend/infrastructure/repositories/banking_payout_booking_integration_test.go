@@ -141,6 +141,7 @@ const bookedReport = "automatic_payout_id,automatic_payout_effective_at,balance_
 // account's ledger moves by the fees and the payouts only, and a second
 // reading adds nothing.
 func TestPayoutBooking_LinksPaymentsBooksFeesMatchesTheNet(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	p1 := s.paid(t, "2026-0001", "2026-11-01", 10000, "pi_1")
 	p2 := s.paid(t, "2026-0002", "2026-11-02", 5000, "")
@@ -203,6 +204,7 @@ var PayoutBookingNone = bankingapp.PayoutBooking{}
 // as a payout by hand (with a typed fee); the reading adopts both and
 // books no second fee.
 func TestPayoutBooking_AdoptsAPayoutMatchedByHand(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	s.paid(t, "2026-0003", "2026-11-08", 8000, "pi_3")
 	row := s.bankRow(t, "2026-11-12", 7863)
@@ -228,6 +230,7 @@ func TestPayoutBooking_AdoptsAPayoutMatchedByHand(t *testing.T) {
 // TestPayoutBooking_LockedPeriodIsReportedNotBooked: a payout dated in a
 // closed year is kept and reported, and nothing of it is booked.
 func TestPayoutBooking_LockedPeriodIsReportedNotBooked(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	s.bankRow(t, "2026-11-05", 12740)
 	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
@@ -248,6 +251,7 @@ func TestPayoutBooking_LockedPeriodIsReportedNotBooked(t *testing.T) {
 // books becomes a row on the provider account, left to match; its fee is
 // in the payout's fees.
 func TestPayoutBooking_ChargebackBecomesARowToMatch(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(
 		"automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,reporting_category,description\n" +
@@ -271,6 +275,7 @@ func TestPayoutBooking_ChargebackBecomesARowToMatch(t *testing.T) {
 // of a payout's net is matched to it; a payout whose amount comes in
 // twice is left alone; reading the statement again changes nothing.
 func TestPayoutBooking_StatementAfterTheReportMatchesThePayouts(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	s.paid(t, "2026-0001", "2026-11-01", 10000, "pi_1")
 	s.paid(t, "2026-0002", "2026-11-02", 5000, "")
@@ -316,6 +321,7 @@ func TestPayoutBooking_StatementAfterTheReportMatchesThePayouts(t *testing.T) {
 // TestPayoutBooking_UnmatchedPayouts reads the payouts without a bank row
 // by their net and day only.
 func TestPayoutBooking_UnmatchedPayouts(t *testing.T) {
+	t.Parallel()
 	s := newPayoutShop(t)
 	row := s.bankRow(t, "2026-11-05", 12740)
 	_, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(bookedReport)})

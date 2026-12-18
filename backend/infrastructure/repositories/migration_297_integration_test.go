@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,15 +15,14 @@ import (
 // services had a code of their own that code, named in the shop's
 // language, after their other codes. Other shops are left alone.
 func TestMigration297_Integration_euServicesCode(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	dutch, _ := newTestTenant()
 	other, _ := newTestTenant()
 	done, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 296))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(296)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
@@ -36,7 +34,7 @@ func TestMigration297_Integration_euServicesCode(t *testing.T) {
 	exec(`INSERT INTO vat_codes (tenant_id, key, name, kind, rate_basis_points, boxes, position)
 		VALUES (?, 'sales_eu', 'x', 'sales', 0, '["3b"]', 0), (?, 'sales_eu_services', 'Kept', 'sales', 0, '["3b"]', 1)`, done, done)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 297))
+	mig.UpTo(297)
 	bypass()
 
 	var got []struct {
@@ -64,6 +62,4 @@ func TestMigration297_Integration_euServicesCode(t *testing.T) {
 	}
 	assert.Zero(t, count(other), "a shop without the Dutch codes gets none")
 	assert.Equal(t, int64(1), count(done), "a shop that has it keeps its own")
-
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }

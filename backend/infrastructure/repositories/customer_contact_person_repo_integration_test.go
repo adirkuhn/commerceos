@@ -16,6 +16,7 @@ import (
 )
 
 func TestCustomerContactPersonRepo_Integration_CreateListUpdateDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customers := repositories.NewCustomerRepo(db)
@@ -77,6 +78,7 @@ func TestCustomerContactPersonRepo_Integration_CreateListUpdateDelete(t *testing
 }
 
 func TestCustomerContactPersonRepo_Integration_RLSHidesOtherTenants(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	_, ctxA := newTestTenant()
@@ -105,6 +107,7 @@ func TestCustomerContactPersonRepo_Integration_RLSHidesOtherTenants(t *testing.T
 }
 
 func TestCustomerRepo_Integration_SearchFindsACompanyByItsContactPerson(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customers := repositories.NewCustomerRepo(db)

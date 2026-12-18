@@ -28,6 +28,7 @@ func revenueAndExpense(t *testing.T, ctx context.Context, repo *repositories.Led
 }
 
 func TestLineCategory_Integration_quoteLines(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewQuoteRepo(db)
@@ -60,6 +61,7 @@ func TestLineCategory_Integration_quoteLines(t *testing.T) {
 }
 
 func TestLineCategory_Integration_invoiceLines(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(db)
 	tenantID, ctx := newTestTenant()

@@ -15,6 +15,7 @@ import (
 )
 
 func TestSupplierIssueStateRepo_Integration_UpsertAndList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSupplierIssueStateRepo(db)
@@ -67,6 +68,7 @@ func TestSupplierIssueStateRepo_Integration_UpsertAndList(t *testing.T) {
 
 // Runs as commerceos_app: the superuser test connection ignores RLS.
 func TestSupplierIssueStateRepo_Integration_OtherTenantSeesNothing(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, dsn)
 	_, ctx := newTestTenant()

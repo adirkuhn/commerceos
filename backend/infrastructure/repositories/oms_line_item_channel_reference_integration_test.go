@@ -19,6 +19,7 @@ import (
 // is kept on the line as it was at sale time; a line without one reads
 // back empty.
 func TestSalesOrderLineItemRepo_Integration_ChannelReferenceRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

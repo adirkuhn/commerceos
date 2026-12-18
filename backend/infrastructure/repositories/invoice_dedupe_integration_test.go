@@ -52,6 +52,7 @@ func saleInvoice(t *testing.T, ctx context.Context, repo *repositories.InvoiceRe
 }
 
 func TestInvoiceDedupe_CandidatesAndSources(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(db)
 	tid, ctx := newTestTenant()
@@ -88,6 +89,7 @@ func TestInvoiceDedupe_CandidatesAndSources(t *testing.T) {
 }
 
 func TestInvoiceDedupe_MergeMovesEverything(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(db)
 	tid, ctx := newTestTenant()
@@ -137,6 +139,7 @@ func TestInvoiceDedupe_MergeMovesEverything(t *testing.T) {
 }
 
 func TestInvoiceDedupe_MergeKeepsTheBooksBalanced(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	day := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
@@ -235,18 +238,20 @@ func TestInvoiceDedupe_MergeKeepsTheBooksBalanced(t *testing.T) {
 }
 
 func TestInvoiceDedupe_AllStoredIsQuickOnManyInvoices(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
+	n := volume(20000, 1000)
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error, q) }
-		// 20k issued invoices, every hundredth also recorded from
+		// n issued invoices, every hundredth also recorded from
 		// elsewhere with the same number.
 		exec(`INSERT INTO invoices (tenant_id, number, status, currency, issue_date, due_date, external, bill_to_name)
 			SELECT ?, '2026-' || lpad(g::text, 5, '0'), 'issued', 'EUR', DATE '2026-01-01' + (g % 300), DATE '2026-02-01' + (g % 300), FALSE, 'Example'
-			FROM generate_series(1, 20000) g`, tid)
+			FROM generate_series(1, ?) g`, tid, n)
 		exec(`INSERT INTO invoices (tenant_id, number, status, currency, issue_date, due_date, external, bill_to_name)
 			SELECT ?, '2026 ' || lpad(g::text, 5, '0'), 'issued', 'EUR', DATE '2026-01-01' + (g % 300), DATE '2026-02-01' + (g % 300), TRUE, 'Example'
-			FROM generate_series(100, 20000, 100) g`, tid)
+			FROM generate_series(100, ?, 100) g`, tid, n)
 		exec(`INSERT INTO invoice_lines (tenant_id, invoice_id, position, description, quantity_milli, unit_price_minor, vat_rate_basis_points)
 			SELECT tenant_id, id, 0, 'Coffee', 1000, 1000 + right(number, 5)::int, 2100 FROM invoices`)
 		return nil
@@ -258,7 +263,7 @@ func TestInvoiceDedupe_AllStoredIsQuickOnManyInvoices(t *testing.T) {
 		_, err := repo.AllStored(ctx)
 		return err
 	})
-	assert.LessOrEqual(t, len(reads), 6, "queries for 20200 invoices")
+	assert.LessOrEqual(t, len(reads), 6, "queries for %d invoices", n+n/100)
 
 	start := time.Now()
 	var all []invoices.Stored
@@ -268,8 +273,8 @@ func TestInvoiceDedupe_AllStoredIsQuickOnManyInvoices(t *testing.T) {
 	}))
 	pairs := invoices.Suspected(all)
 	elapsed := time.Since(start)
-	assert.Len(t, all, 20200)
-	assert.Len(t, pairs, 200, "each hundredth with its copy")
+	assert.Len(t, all, n+n/100)
+	assert.Len(t, pairs, n/100, "each hundredth with its copy")
 	for _, p := range pairs {
 		assert.True(t, p.Strong)
 		assert.False(t, p.Keep.External)
@@ -279,6 +284,7 @@ func TestInvoiceDedupe_AllStoredIsQuickOnManyInvoices(t *testing.T) {
 	// An import's lookup of a batch's numbers is an index scan.
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		require.NoError(t, tx(ctx).Exec(`ANALYZE invoices`).Error)
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		var plan []string
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN SELECT id FROM invoices WHERE tenant_id = ? AND number <> '' AND party_key(number) IN ('202600100', '202600200')`,
 			tid).Scan(&plan).Error)

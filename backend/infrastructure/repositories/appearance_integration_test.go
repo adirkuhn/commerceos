@@ -16,6 +16,7 @@ import (
 )
 
 func TestAppearanceRepo_GetBeforeSaveIsNil(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAppearanceRepo(db)
 	_, ctx := newTestTenant()
@@ -30,6 +31,7 @@ func TestAppearanceRepo_GetBeforeSaveIsNil(t *testing.T) {
 }
 
 func TestAppearanceRepo_UpsertThenGet(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAppearanceRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -58,6 +60,7 @@ func TestAppearanceRepo_UpsertThenGet(t *testing.T) {
 }
 
 func TestAppearanceRepo_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewAppearanceRepo(db)
@@ -79,6 +82,7 @@ func TestAppearanceRepo_TenantsCannotSeeEachOther(t *testing.T) {
 }
 
 func TestAppearanceRepo_RequiresTransaction(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAppearanceRepo(db)
 

@@ -16,6 +16,7 @@ import (
 )
 
 func TestJournal_ResultsByYearSplitsTheResultNotClosedYet(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()

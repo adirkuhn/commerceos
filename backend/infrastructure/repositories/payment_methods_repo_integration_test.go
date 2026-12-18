@@ -32,6 +32,7 @@ func seedPaidOrder(t *testing.T, ctx context.Context, db *gorm.DB, warehouseID, 
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestPaymentMethodRepo_Integration(t *testing.T) {
+	t.Parallel()
 	superDB, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo, bank := repositories.NewPaymentMethodRepo(db), repositories.NewBankingRepo(db)

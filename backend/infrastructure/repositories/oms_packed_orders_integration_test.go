@@ -20,6 +20,7 @@ import (
 // packed first, with who packed them; open sessions and other tenants'
 // orders stay out. Read as the RLS-bound app role.
 func TestSalesOrderRepo_Integration_ListPacked(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	appRepo := repositories.NewSalesOrderRepo(appDB)

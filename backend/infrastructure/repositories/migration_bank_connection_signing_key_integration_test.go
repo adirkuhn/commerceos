@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,11 +13,10 @@ import (
 // alone while it waits for the API key; a consent never holds a key. Down
 // drops the column and the connections still waiting for a key.
 func TestMigrationBankConnectionSigningKey_Integration(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tid, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 	exec := func(q string, args ...any) error { return db.Exec(q, args...).Error }
 	count := func(q string, args ...any) int64 {
 		var n int64
@@ -39,13 +37,13 @@ func TestMigrationBankConnectionSigningKey_Integration(t *testing.T) {
 		VALUES (?, 'enablebanking', 'Example Bank', 'NL', 's')`, tid), "a consent holds no key")
 	assert.NoError(t, exec(`INSERT INTO bank_connections (tenant_id, provider, bank_name, country) VALUES (?, 'enablebanking', 'Example Bank', 'NL')`, tid))
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 20261214180000, goose.WithAllowMissing()))
+	mig.DownTo(20261214180000)
 	require.NoError(t, exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`))
 	assert.Zero(t, count(`SELECT count(*) FROM information_schema.columns WHERE table_name = 'bank_connections' AND column_name = 'signing_key_encrypted'`))
 	assert.Equal(t, int64(2), count(`SELECT count(*) FROM bank_connections WHERE tenant_id = ? AND provider = 'revolut'`, tid), "the one waiting for its key is gone")
 	assert.Error(t, exec(`INSERT INTO bank_connections (tenant_id, provider, bank_name) VALUES (?, 'revolut', 'Revolut Business')`, tid))
 
-	require.NoError(t, goose.Up(sqlDB, migrationsDir, goose.WithAllowMissing()))
+	mig.Up()
 	require.NoError(t, exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`))
 	assert.NoError(t, revolut("", "s"))
 }

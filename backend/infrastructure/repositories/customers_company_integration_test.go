@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -17,6 +16,7 @@ import (
 )
 
 func TestCustomerRepo_Integration_CompanyFieldsRoundTripAndClientNumbersCountUp(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewCustomerRepo(db)
@@ -46,6 +46,7 @@ func TestCustomerRepo_Integration_CompanyFieldsRoundTripAndClientNumbersCountUp(
 }
 
 func TestCustomerRepo_Integration_ClientNumberIsUniquePerTenant(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewCustomerRepo(db)
@@ -78,6 +79,7 @@ func TestCustomerRepo_Integration_ClientNumberIsUniquePerTenant(t *testing.T) {
 }
 
 func TestCustomerRepo_Integration_SearchFindsCompaniesByNameNumberAndKVK(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewCustomerRepo(db)
@@ -112,17 +114,16 @@ func TestCustomerRepo_Integration_SearchFindsCompaniesByNameNumberAndKVK(t *test
 // Migration 233 makes customers known only by a billing company companies
 // and numbers every customer per tenant, oldest first.
 func TestMigration233_Integration_backfillsCompaniesAndClientNumbers(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 232))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(232)
 
 	require.NoError(t, db.Exec(`INSERT INTO customers (tenant_id, first_name, billing_company, date_created, date_modified) VALUES
 		(?, '', 'Sabor B.V.', now() - interval '2 day', now()),
 		(?, 'Ana', 'Ana''s Shop', now() - interval '1 day', now())`, tenantID, tenantID).Error)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 233))
+	mig.UpTo(233)
 
 	type row struct{ CustomerType, CompanyName, ClientNumber string }
 	var rows []row

@@ -22,6 +22,7 @@ import (
 func pday(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
 
 func TestPeriods_closeLockReopenAndTrialBalance(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(ctx, tenant.RoleCustomerOwner)
@@ -148,6 +149,7 @@ func TestPeriods_closeLockReopenAndTrialBalance(t *testing.T) {
 }
 
 func TestPeriods_frequencyChangeKeepsFiledPeriods(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {

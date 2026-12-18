@@ -17,6 +17,7 @@ import (
 )
 
 func TestBankingProposals_keepListRejectAndDrop(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	invRepo := repositories.NewInvoiceRepo(gdb)

@@ -27,6 +27,7 @@ import (
 // (127_search_trigram_indexes.sql) actually works against real Postgres
 // for sales orders too -- powers global search (Cmd+K).
 func TestSalesOrderRepo_Integration_SearchByNumberAndBillingName(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -79,6 +80,7 @@ func TestSalesOrderRepo_Integration_SearchByNumberAndBillingName(t *testing.T) {
 }
 
 func TestSalesOrderRepo_Integration_CreateAndFindByID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -137,6 +139,7 @@ func TestSalesOrderRepo_Integration_CreateAndFindByID(t *testing.T) {
 // still persist and round-trip with a real, nil sku_id column, not error
 // on the now-relaxed NOT NULL constraint (079_sales_order_line_item_sku_optional.sql).
 func TestSalesOrderLineItemRepo_Integration_RoundTripsANilSKUID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -184,6 +187,7 @@ func TestSalesOrderLineItemRepo_Integration_RoundTripsANilSKUID(t *testing.T) {
 // that the explicit billing_address_1/shipping_address_1 column tags
 // (GORM's default snake-casing of "Address1" is ambiguous) map correctly.
 func TestSalesOrderRepo_Integration_WooFieldsRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -258,6 +262,7 @@ func TestSalesOrderRepo_Integration_WooFieldsRoundTrip(t *testing.T) {
 // value -- real Postgres, so it also catches the CHECK constraint actually
 // accepting the new status.
 func TestSalesOrderRepo_Integration_RefundFieldsRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -318,6 +323,7 @@ func TestSalesOrderRepo_Integration_RefundFieldsRoundTrip(t *testing.T) {
 // new refunded_quantity/refunded_amount_minor_units columns
 // (143_sales_order_line_items_refund_fields.sql).
 func TestSalesOrderLineItemRepo_Integration_RefundedFieldsRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -367,6 +373,7 @@ func TestSalesOrderLineItemRepo_Integration_RefundedFieldsRoundTrip(t *testing.T
 }
 
 func TestSalesOrderLineItemRepo_Integration_SoldExpiryDateRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -426,6 +433,7 @@ func TestSalesOrderLineItemRepo_Integration_SoldExpiryDateRoundTrips(t *testing.
 }
 
 func TestSalesOrderRepo_Integration_List(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -465,6 +473,7 @@ func TestSalesOrderRepo_Integration_List(t *testing.T) {
 // leak in, since "delete all imported products" trusts this to scope
 // exactly which orders belong to the connection being cleared.
 func TestSalesOrderRepo_Integration_ListByConnection(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -537,6 +546,7 @@ func TestSalesOrderRepo_Integration_ListByConnection(t *testing.T) {
 // Postgres for both an explicit sort field (total) and the default
 // (occurred_at desc, newest first) when SortBy/SortDir are left unset.
 func TestSalesOrderRepo_Integration_ListSortsByTotalAndDefaultsToOccurredAtDesc(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -597,6 +607,7 @@ func TestSalesOrderRepo_Integration_ListSortsByTotalAndDefaultsToOccurredAtDesc(
 
 
 func TestSalesOrderRepo_Integration_FindByNumberReturnsNilNotErrorWhenMissing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
@@ -612,6 +623,7 @@ func TestSalesOrderRepo_Integration_FindByNumberReturnsNilNotErrorWhenMissing(t 
 }
 
 func TestSalesOrderRepo_Integration_FindByNumberFindsTheOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -640,6 +652,7 @@ func TestSalesOrderRepo_Integration_FindByNumberFindsTheOrder(t *testing.T) {
 
 
 func TestSalesOrderRepo_Integration_Update(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -683,6 +696,7 @@ func TestSalesOrderRepo_Integration_Update(t *testing.T) {
 }
 
 func TestSalesOrderRepo_Integration_UpdateReturnsNotFoundForAMissingOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
@@ -694,6 +708,7 @@ func TestSalesOrderRepo_Integration_UpdateReturnsNotFoundForAMissingOrder(t *tes
 }
 
 func TestSalesOrderRepo_Integration_DeleteCascadesLineItems(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -736,6 +751,7 @@ func TestSalesOrderRepo_Integration_DeleteCascadesLineItems(t *testing.T) {
 }
 
 func TestSalesOrderLineItemStockMovementRepo_Integration_Create(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -806,6 +822,7 @@ func TestSalesOrderLineItemStockMovementRepo_Integration_Create(t *testing.T) {
 // actually decrementing stock; the other gets swapped=false and must treat
 // it as a no-op.
 func TestSalesOrderRepo_Integration_TrySetStockDecrementedOnlyOneOfTwoConcurrentCallersWins(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -874,6 +891,7 @@ func TestSalesOrderRepo_Integration_TrySetStockDecrementedOnlyOneOfTwoConcurrent
 // LinkLineItemSKUUseCase and RetryStockDecrementUseCase both depend on
 // Update to move a line item's stock_status/sku_id.
 func TestSalesOrderLineItemRepo_Integration_StockStatusRoundTripsAndUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -940,6 +958,7 @@ func TestSalesOrderLineItemRepo_Integration_StockStatusRoundTripsAndUpdate(t *te
 // Postgres -- the "Stock Issues"/"Unmatched SKUs" admin pages depend on
 // these to only show flagged orders.
 func TestSalesOrderRepo_Integration_ListFiltersByNeedsStockReviewAndNeedsSKUReview(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -998,6 +1017,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByNeedsStockReviewAndNeedsSKURevi
 }
 
 func TestSalesOrderRepo_Integration_FulfilledRoundTripsAndFilters(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1069,6 +1089,7 @@ func TestSalesOrderRepo_Integration_FulfilledRoundTripsAndFilters(t *testing.T) 
 // the query against real Postgres -- the picking screens depend on this to
 // exclude completed/cancelled/refunded/failed orders from the pick list.
 func TestSalesOrderRepo_Integration_ListFiltersByStatus(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1123,6 +1144,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByStatus(t *testing.T) {
 // included, the queue shows them locked), and not a POS sale. A completed or
 // shipped order is out even though it's fulfilled and was never packed.
 func TestSalesOrderRepo_Integration_ListFiltersByAwaitingPacking(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1199,6 +1221,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByAwaitingPacking(t *testing.T) {
 }
 
 func TestSalesOrderRepo_Integration_ListFiltersBySource(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1247,6 +1270,7 @@ func TestSalesOrderRepo_Integration_ListFiltersBySource(t *testing.T) {
 }
 
 func TestSalesOrderRepo_Integration_ListFiltersByCustomerID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1344,6 +1368,7 @@ func seedDashboardOrder(
 }
 
 func TestSalesOrderRepo_Integration_RevenueSince_CountsOnlyStockReducingStatusAndMatchingCurrency(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1372,6 +1397,7 @@ func TestSalesOrderRepo_Integration_RevenueSince_CountsOnlyStockReducingStatusAn
 }
 
 func TestSalesOrderRepo_Integration_RevenueByChannelSince_GroupsBySource(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1400,6 +1426,7 @@ func TestSalesOrderRepo_Integration_RevenueByChannelSince_GroupsBySource(t *test
 }
 
 func TestSalesOrderRepo_Integration_RevenueByChannelBetween_GroupsBySourceWithinBoundedWindow(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1430,6 +1457,7 @@ func TestSalesOrderRepo_Integration_RevenueByChannelBetween_GroupsBySourceWithin
 }
 
 func TestSalesOrderRepo_Integration_RevenueByChannelTrendBetween_BucketsByDayAndSource(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1458,6 +1486,7 @@ func TestSalesOrderRepo_Integration_RevenueByChannelTrendBetween_BucketsByDayAnd
 }
 
 func TestSalesOrderRepo_Integration_TopProductsSince_RanksByQuantityDescLimited(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1489,6 +1518,7 @@ func TestSalesOrderRepo_Integration_TopProductsSince_RanksByQuantityDescLimited(
 }
 
 func TestSalesOrderRepo_Integration_SalesSummaryBetween_AggregatesRevenueOrdersUnitsAndAOV(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1520,6 +1550,7 @@ func TestSalesOrderRepo_Integration_SalesSummaryBetween_AggregatesRevenueOrdersU
 }
 
 func TestSalesOrderRepo_Integration_SalesSummaryBetween_ZeroOrdersDoesNotDivideByZero(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
@@ -1535,6 +1566,7 @@ func TestSalesOrderRepo_Integration_SalesSummaryBetween_ZeroOrdersDoesNotDivideB
 }
 
 func TestSalesOrderRepo_Integration_ProductPerformanceBetween_GroupsBySKUWithOrderCountAndSaleDates(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1569,6 +1601,7 @@ func TestSalesOrderRepo_Integration_ProductPerformanceBetween_GroupsBySKUWithOrd
 }
 
 func TestSalesOrderRepo_Integration_ProductPerformanceBetween_OrdersByRevenueDesc(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1592,6 +1625,7 @@ func TestSalesOrderRepo_Integration_ProductPerformanceBetween_OrdersByRevenueDes
 }
 
 func TestSalesOrderRepo_Integration_CustomerPerformanceBetween_AggregatesPerCustomerExcludingGuests(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1660,6 +1694,7 @@ func TestSalesOrderRepo_Integration_CustomerPerformanceBetween_AggregatesPerCust
 }
 
 func TestSalesOrderRepo_Integration_CustomerPerformanceBetween_OrdersByRevenueDesc(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1708,6 +1743,7 @@ func TestSalesOrderRepo_Integration_CustomerPerformanceBetween_OrdersByRevenueDe
 }
 
 func TestSalesOrderRepo_Integration_CategoryPerformanceBetween_GroupsByCategoryAndRollsUpUncategorized(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1798,6 +1834,7 @@ func TestSalesOrderRepo_Integration_CategoryPerformanceBetween_GroupsByCategoryA
 }
 
 func TestSalesOrderRepo_Integration_ProfitabilityBetween_ComputesProfitOnlyOverKnownCostRevenue(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1881,6 +1918,7 @@ func TestSalesOrderRepo_Integration_ProfitabilityBetween_ComputesProfitOnlyOverK
 }
 
 func TestSalesOrderRepo_Integration_ProfitabilityBetween_ZeroKnownCostRevenueGivesZeroMargin(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
@@ -1896,6 +1934,7 @@ func TestSalesOrderRepo_Integration_ProfitabilityBetween_ZeroKnownCostRevenueGiv
 }
 
 func TestSalesOrderRepo_Integration_ProfitabilityTrendBetween_BucketsByDayComputingProfitOnlyOverKnownCostRevenue(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -1984,6 +2023,7 @@ func TestSalesOrderRepo_Integration_ProfitabilityTrendBetween_BucketsByDayComput
 }
 
 func TestSalesOrderRepo_Integration_SalesTrendBetween_BucketsByDay(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2038,6 +2078,7 @@ func TestSalesOrderRepo_Integration_SalesTrendBetween_BucketsByDay(t *testing.T)
 }
 
 func TestSalesOrderRepo_Integration_SalesTrendBetween_RejectsEmptyPeriod(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
@@ -2053,6 +2094,7 @@ func TestSalesOrderRepo_Integration_SalesTrendBetween_RejectsEmptyPeriod(t *test
 }
 
 func TestSalesOrderRepo_Integration_SalesByWeekdayBetween_SumsAcrossOccurrencesOfSameWeekday(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2106,6 +2148,7 @@ func firstOfMonth(t time.Time) time.Time {
 }
 
 func TestSalesOrderRepo_Integration_CohortSizesBetween_CountsCustomersByFirstOrderMonth(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2171,6 +2214,7 @@ func TestSalesOrderRepo_Integration_CohortSizesBetween_CountsCustomersByFirstOrd
 }
 
 func TestSalesOrderRepo_Integration_CohortRetentionBetween_TracksRepeatOrdersAcrossMonths(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2225,6 +2269,7 @@ func TestSalesOrderRepo_Integration_CohortRetentionBetween_TracksRepeatOrdersAcr
 }
 
 func TestSalesOrderRepo_Integration_SKUSetSalesBetween_SumsOnlyGivenSKUsWithinWindow(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -2299,6 +2344,7 @@ func TestSalesOrderRepo_Integration_SKUSetSalesBetween_SumsOnlyGivenSKUsWithinWi
 }
 
 func TestSalesOrderRepo_Integration_SKUSetSalesBetween_EmptySKUSetGivesZero(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	salesOrderRepo := repositories.NewSalesOrderRepo(db)
@@ -2314,6 +2360,7 @@ func TestSalesOrderRepo_Integration_SKUSetSalesBetween_EmptySKUSetGivesZero(t *t
 }
 
 func TestSalesOrderRepo_Integration_ListOrderSKUsBetween_ReturnsDistinctSKUsPerQualifyingOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -2411,6 +2458,7 @@ func TestSalesOrderRepo_Integration_ListOrderSKUsBetween_ReturnsDistinctSKUsPerQ
 // picking queue's filter against real Postgres: not yet picked, still
 // pending/processing/on-hold, and not a POS sale.
 func TestSalesOrderRepo_Integration_ListFiltersByAwaitingPicking(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2460,6 +2508,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByAwaitingPicking(t *testing.T) {
 }
 
 func TestSalesOrderRepo_Integration_ListMissingPaymentInfo(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2549,6 +2598,7 @@ func seedConnectionOf(t *testing.T, db *gorm.DB, ctx context.Context, provider i
 }
 
 func TestSalesOrderRepo_Integration_QuoteLinkAndFilter(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -2584,6 +2634,7 @@ func TestSalesOrderRepo_Integration_QuoteLinkAndFilter(t *testing.T) {
 }
 
 func TestSalesOrderRepo_Integration_FeeRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

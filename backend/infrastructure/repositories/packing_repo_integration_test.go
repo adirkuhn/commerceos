@@ -55,6 +55,7 @@ func seedSalesOrderWithLineItemForPackingDB(t *testing.T, db *gorm.DB, ctx conte
 }
 
 func TestPackingSessionRepo_Integration_CreateFindActiveUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)
@@ -113,6 +114,7 @@ func TestPackingSessionRepo_Integration_CreateFindActiveUpdate(t *testing.T) {
 }
 
 func TestPackingSessionRepo_Integration_NotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)
@@ -125,6 +127,7 @@ func TestPackingSessionRepo_Integration_NotFound(t *testing.T) {
 }
 
 func TestPackingSessionRepo_Integration_AcquireAndReleaseLock(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)
@@ -180,6 +183,7 @@ func TestPackingSessionRepo_Integration_AcquireAndReleaseLock(t *testing.T) {
 }
 
 func TestPackScanRepo_Integration_CreateListBySessionOrdersByScannedAtAndDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)
@@ -245,6 +249,7 @@ func TestPackScanRepo_Integration_CreateListBySessionOrdersByScannedAtAndDelete(
 // tables' tenant_isolation policy actually enforces isolation, same
 // reasoning as TestPickingSessionRepo_Integration_RLSIsolatesTenants.
 func TestPackingSessionRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -282,6 +287,7 @@ func TestPackingSessionRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 // Order changes recorded while packing round-trip every field, a freebie
 // stores no line item, and MarkReplayed stamps a row once applied.
 func TestPackScanRepo_Integration_OrderChangesRoundTripAndMarkReplayed(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)
@@ -350,6 +356,7 @@ func TestPackScanRepo_Integration_OrderChangesRoundTripAndMarkReplayed(t *testin
 }
 
 func TestPackScanRepo_Integration_SessionIDsWithScans(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)
@@ -394,6 +401,7 @@ func TestPackScanRepo_Integration_SessionIDsWithScans(t *testing.T) {
 }
 
 func TestPackScanRepo_Integration_ListAppliedBySalesOrderReturnsOnlyAppliedChanges(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	sessionRepo := repositories.NewPackingSessionRepo(db)

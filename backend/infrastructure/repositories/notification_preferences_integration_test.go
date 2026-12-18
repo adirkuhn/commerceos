@@ -16,6 +16,7 @@ import (
 )
 
 func TestNotificationPreferencesRepo_NilBeforeSave(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewNotificationPreferencesRepo(db)
 	_, ctx := newTestTenant()
@@ -29,6 +30,7 @@ func TestNotificationPreferencesRepo_NilBeforeSave(t *testing.T) {
 }
 
 func TestNotificationPreferencesRepo_UpsertThenGet(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewNotificationPreferencesRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -55,6 +57,7 @@ func TestNotificationPreferencesRepo_UpsertThenGet(t *testing.T) {
 }
 
 func TestNotificationPreferencesRepo_TenantIsolation(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewNotificationPreferencesRepo(db)
