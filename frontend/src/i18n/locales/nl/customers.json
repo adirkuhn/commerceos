@@ -178,5 +178,20 @@
       "country": "Land",
       "phone": "Telefoon"
     }
+  },
+  "companyNames": {
+    "colCompany": "Bedrijfsnaam die het krijgt",
+    "failed": "De bedrijfsnamen konden niet worden ingevuld",
+    "fill_one": "{{count}} bedrijfsnaam invullen",
+    "fill_other": "{{count}} bedrijfsnamen invullen",
+    "hide": "Verbergen",
+    "intro": "Deze klanten hebben geen bedrijfsnaam, maar hun factuuradres heeft wel een bedrijf.",
+    "makeCompany": "Maak er een bedrijf van",
+    "maybeCompany": "Bedrijfsnaam {{company}}: mogelijk een bedrijf, opgeslagen als particulier.",
+    "review": "Bekijken",
+    "title": "Bedrijfsnaam uit factuurbedrijf",
+    "titleCount_one": "Bedrijfsnaam uit factuurbedrijf ({{count}})",
+    "titleCount_other": "Bedrijfsnaam uit factuurbedrijf ({{count}})",
+    "typeStays": "Vink een klant uit die geen bedrijf is (een koper kan de naam van zijn werkgever opgeven). Elke klant houdt zijn soort; pas die aan bij de klant als het een bedrijf is."
   }
 }

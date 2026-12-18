@@ -304,6 +304,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/CustomerDuplicateListResponse'
 
+  /customers/company-names-from-billing:
+    get:
+      operationId: listCompanyNamesFromBilling
+      summary: Customers whose billing company could become their company name
+      description: >
+        Read-only, the repair's dry run. Customers without a company name
+        whose billing address has a company (what a webshop buyer fills in
+        at checkout), newest first. The webshop import fills new customers
+        itself; these were stored before it did.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyNameCandidateListResponse'
+    post:
+      operationId: fillCompanyNamesFromBilling
+      summary: Give the chosen customers their billing company as company name
+      description: >
+        Fills the company name of each of customer_ids that is still a
+        candidate (see the list; any other id is skipped) with its billing
+        company, trimmed, and records customers.customer.updated for each
+        (changes company_name; data reason from_billing_company, source
+        repair). The customer type is never changed. Returns the customers
+        filled, billing_company being the name each took.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FillCompanyNamesInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompanyNameCandidateListResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /customers/{id}/merge:
     post:
       operationId: mergeCustomers
@@ -697,6 +739,35 @@ components:
           type: array
           items: { $ref: '#/components/schemas/CustomerDuplicatePair' }
         error: { nullable: true }
+
+    CompanyNameCandidate:
+      type: object
+      required: [id, customer_type, client_number, display_name, email, billing_company]
+      properties:
+        id: { type: string, format: uuid }
+        customer_type: { $ref: '#/components/schemas/CustomerType' }
+        client_number: { type: string }
+        display_name: { type: string, description: how the customer is named now }
+        email: { type: string }
+        billing_company: { type: string, description: the company name it would take (or took) }
+
+    CompanyNameCandidateListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/CompanyNameCandidate' }
+        error: { nullable: true }
+
+    FillCompanyNamesInput:
+      type: object
+      required: [customer_ids]
+      properties:
+        customer_ids:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items: { type: string, format: uuid }
 
     PartyMergeInput:
       type: object

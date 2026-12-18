@@ -127,11 +127,17 @@ func (uc *ImportWooOrdersUseCase) resolveOrCreateCustomer(ctx context.Context, w
 		Billing: wooAddressToCustomerAddress(wo.Billing), Shipping: wooAddressToCustomerAddress(wo.Shipping),
 		DateCreated: now, DateModified: now,
 	}
+	filled := customer.FillCompanyNameFromBilling()
 	if err := uc.customerRepo.Create(ctx, &customer); err != nil {
 		return nil, err
 	}
 	if err := recordCustomerImported(ctx, uc.outbox, customer, CustomerImportSourceOrders); err != nil {
 		return nil, err
+	}
+	if filled {
+		if err := recordCompanyNameFromBilling(ctx, uc.outbox, customer, CustomerImportSourceOrders); err != nil {
+			return nil, err
+		}
 	}
 	return &customer.ID, nil
 }

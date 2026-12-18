@@ -1,4 +1,4 @@
-import type { ContactPerson, ContactPersonInput, Customer, CustomerInput, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse } from './types'
+import type { CompanyNameCandidate, ContactPerson, ContactPersonInput, Customer, CustomerInput, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
@@ -57,6 +57,19 @@ export function listCustomerDuplicates(token: string): Promise<DuplicatePair<Par
 export function mergeCustomers(token: string, keepId: string, duplicateId: string): Promise<Customer> {
   return saved('customer', keepId)(request<Customer>(`${base()}/${keepId}/merge`,
     { method: 'POST', body: JSON.stringify({ duplicate_id: duplicateId }) }, token))
+}
+
+// Customers whose billing company could become their company name (the
+// repair's dry run; changes nothing).
+export function listCompanyNamesFromBilling(token: string): Promise<CompanyNameCandidate[]> {
+  return request<CompanyNameCandidate[]>(`${base()}/company-names-from-billing`, { method: 'GET' }, token)
+}
+
+// Gives the chosen customers their billing company as company name; returns
+// the ones filled. Their type stays as it is.
+export function fillCompanyNamesFromBilling(token: string, customerIds: string[]): Promise<CompanyNameCandidate[]> {
+  return request<CompanyNameCandidate[]>(`${base()}/company-names-from-billing`,
+    { method: 'POST', body: JSON.stringify({ customer_ids: customerIds }) }, token)
 }
 
 export function listCustomerWhatsAppMessages(token: string, id: string): Promise<WhatsAppMessage[]> {
