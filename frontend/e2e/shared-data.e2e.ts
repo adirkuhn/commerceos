@@ -1,4 +1,5 @@
-import { test, expect, api, mintToken } from './fixtures'
+import { test, expect, api, mintToken, CONFIGURED } from './fixtures'
+import { createTestShop, purgeTestShop } from './test-shop'
 
 // Stage 2 of the merge: the data invoices and bookkeeping need from the
 // company, customers and suppliers, plus the VAT (set up per country) and
@@ -82,22 +83,29 @@ test.describe('supplier details', () => {
   })
 })
 
-test.describe('VAT codes and chart of accounts', () => {
-  let before: Record<string, boolean> = {}
-  test.beforeEach(async ({ request }) => {
-    const list = await api<{ id: string; enabled: boolean }[]>(request, mintToken(), '/settings/modules', { method: 'GET' })
-    before = Object.fromEntries(list.map(m => [m.id, m.enabled]))
-  })
-  test.afterEach(async ({ request }) => {
-    const token = mintToken()
-    await api(request, token, '/settings/modules/financial', { method: 'PUT', body: { enabled: before.financial } })
-    await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: before.invoices } })
-  })
+// Turning Invoices and Financial off would pull them from under every spec
+// running at the same time, so this runs in a throwaway shop of its own,
+// where both start off.
+const ownShop = test.extend<object, { shopId: string }>({
+  shopId: [async ({}, use) => {
+    if (!CONFIGURED) {
+      await use('')
+      return
+    }
+    const id = createTestShop()
+    try {
+      await use(id)
+    } finally {
+      purgeTestShop(id)
+    }
+  }, { scope: 'worker' }],
+  token: async ({ shopId }, use) => { await use(shopId ? mintToken('customer_owner', shopId) : '') },
+})
 
-  test('VAT is set up by country; Financial brings the chart of accounts', async ({ page, request }) => {
-    const token = mintToken()
-    await api(request, token, '/settings/modules/financial', { method: 'PUT', body: { enabled: false } })
-    await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
+ownShop.describe('VAT codes and chart of accounts', () => {
+  ownShop('VAT is set up by country; Financial brings the chart of accounts', async ({ page, request, token }) => {
+    const modules = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
+    expect(modules.filter(m => m.id === 'invoices' || m.id === 'financial').map(m => m.enabled)).toEqual([false, false])
 
     // VAT needs no module: pick the country and import (again is harmless).
     await page.goto('/settings/vat-codes')
