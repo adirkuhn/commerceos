@@ -100,7 +100,7 @@ var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, bank
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrHasBookings, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
-	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
+	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutAmbiguous, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
 	banking.ErrBatchRevolutDraft, banking.ErrProposalStale, banking.ErrMergeBothMatched}
 
 func fail(c *gin.Context, err error) {

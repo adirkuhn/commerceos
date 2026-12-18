@@ -9,6 +9,9 @@ var (
 	ErrPayoutAlreadyBooked   = errs.New("BANK_PAYOUT_ALREADY_BOOKED", "this payout is already booked; undo its match first")
 	ErrPayoutProviderMissing = errs.New("BANK_PAYOUT_PROVIDER_ACCOUNT", "choose the payment provider account the payout comes from")
 	ErrPayoutFeePart         = errs.New("BANK_PAYOUT_FEE_PART", "this fee belongs to a payout; undo the payout's match instead")
+	// ErrPayoutAmbiguous: more than one payout read from the provider's
+	// reports fits the bank row; the wrapped text names them.
+	ErrPayoutAmbiguous = errs.NewWithCause("BANK_PAYOUT_AMBIGUOUS", "more than one payout from the provider's reports fits this row")
 )
 
 // FeeDetail says where a payout's fee comes from.
@@ -23,6 +26,9 @@ const (
 	// FeeUnknown: no orders explain the payout, so only the net amount is
 	// booked.
 	FeeUnknown FeeDetail = "unknown"
+	// FeeReport is the fee the provider's payout report gave, booked when
+	// the report was read.
+	FeeReport FeeDetail = "report"
 )
 
 // PayoutSplit is a payout as gross sales, the fee the provider kept and
