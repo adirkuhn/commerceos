@@ -7,7 +7,11 @@
           "title": "Bol: \"{{product}}\" não está à venda"
         },
         "push_refused": {
-          "message": "O EAN mudou de {{offer_ean}} para {{ean}}, e uma oferta da Bol não pode mudar de EAN. A oferta de {{offer_ean}} continua à venda na Bol com o estoque e o preço antigos. Abra a aba Bol do produto para criar uma nova oferta ou mover a antiga.",
+          "message": "O EAN mudou de {{offer_ean}} para {{ean}}, e uma oferta da Bol não pode mudar de EAN. A oferta antiga foi zerada até você corrigir o EAN (a Bol pode demorar um pouco para mostrar). Abra a aba Bol do produto para corrigir o EAN, criar uma nova oferta ou mover a antiga; a sincronização de estoque volta quando o envio der certo.",
+          "title": "Bol: \"{{product}}\" não foi atualizado"
+        },
+        "push_refused_stock_kept": {
+          "message": "O EAN mudou de {{offer_ean}} para {{ean}}, e uma oferta da Bol não pode mudar de EAN. Não foi possível zerar a oferta antiga, então ela continua à venda na Bol com o estoque e o preço antigos; vamos continuar tentando. Abra a aba Bol do produto para corrigir o EAN, criar uma nova oferta ou mover a antiga.",
           "title": "Bol: \"{{product}}\" não foi atualizado"
         }
       }
