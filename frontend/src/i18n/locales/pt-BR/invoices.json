@@ -336,6 +336,12 @@
     "deleteTitle_other": "Excluir {{count}} rascunhos?",
     "deleteMessage": "Só rascunhos são excluídos; faturas emitidas permanecem. Isso não pode ser desfeito.",
     "notPrinted": "Não pôde ser impressa.",
+    "orderPaid": {
+      "ready": "Não enviada: o cliente pagou no checkout. Registre primeiro o pagamento do pedido na fatura.",
+      "no_account": "Não enviada: o cliente pagou no checkout, mas o método de pagamento não tem conta, então o pagamento não foi registrado.",
+      "not_booked": "Não enviada: o cliente pagou no checkout, mas a conta do método ainda não está na contabilidade, então o pagamento não foi registrado.",
+      "amounts_differ": "Não enviada: o cliente pagou no checkout um valor diferente do da fatura. Registre o pagamento manualmente."
+    },
     "skipped_one": "{{count}} fatura ficou de fora:",
     "skipped_other": "{{count}} faturas ficaram de fora:",
     "done": {

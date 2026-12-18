@@ -70,6 +70,23 @@ describe('invoice list selection', () => {
     expect(onOpen).toHaveBeenCalledWith('inv-2')
   })
 
+  it('says why an invoice paid at checkout was held back, with where to set its payment method', async () => {
+    vi.mocked(api.bulkInvoices).mockResolvedValue([
+      { id: 'inv-2', ok: false, error_code: 'INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED', reason: 'no_account' },
+      { id: 'inv-3', ok: false, error_code: 'INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED', reason: 'amounts_differ' },
+    ])
+    renderList()
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Select 2026-0001' }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select 2026-0002' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Send by email' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Send 2 invoices by email?' })).getByRole('button', { name: 'Send 2 invoices' }))
+
+    const summary = await screen.findByRole('dialog', { name: '0 invoices sent' })
+    expect(within(summary).getByText(/the payment method has no account/)).toBeInTheDocument()
+    expect(within(summary).getByText(/another amount than the invoice/)).toBeInTheDocument()
+    expect(within(summary).getByRole('link', { name: 'Payment methods' })).toHaveAttribute('href', '/settings/payment-methods')
+  })
+
   it('records as paid after a confirm', async () => {
     vi.mocked(api.bulkInvoices).mockResolvedValue([{ id: 'inv-2', ok: true }])
     renderList()

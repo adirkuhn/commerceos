@@ -610,6 +610,7 @@
   "INVOICE_BULK_EMPTY": "Select at least one invoice.",
   "INVOICE_BULK_TOO_MANY": "Select at most 200 invoices at a time.",
   "INVOICE_BULK_NO_EMAIL": "No email address to send it to.",
+  "INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED": "Paid at checkout, but the payment is not recorded on the invoice, so it was not sent.",
   "INVOICE_NOTHING_TO_PAY": "Nothing left to pay.",
   "INVOICE_BULK_NO_PDF": "None of the selected invoices could be printed.",
   "TAX_CLASS_DEFAULT_UNDELETABLE": "The default tax class can’t be deleted.",

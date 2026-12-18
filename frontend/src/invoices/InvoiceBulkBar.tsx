@@ -5,6 +5,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { Dialog } from '../components/common/Dialog'
 import { useConfirm } from '../components/common/useConfirm'
 import { downloadBlob } from '../newsletter/download'
+import { PAYMENT_METHODS_PATH } from '../paymentmethods/paths'
 import { BulkSummaryDialog, bulkReason as reason, type BulkSkipped } from '../documents/BulkSummaryDialog'
 import { bulkInvoicePdfs, bulkInvoices } from './api'
 import type { BulkAction, BulkOutcome, Invoice } from './types'
@@ -46,6 +47,19 @@ export function InvoiceBulkBar({ token, selected, onDone, onClear, onOpen }: {
     return inv ? `${inv.number || t('list.draftNumber')} · ${inv.bill_to.name || '—'}` : id
   }
 
+  // Why an invoice was left out. One whose order was paid at checkout
+  // without its payment recorded says why, as its sheet does, with where
+  // to set the payment method's account.
+  const why = (o: BulkOutcome): Pick<BulkSkipped, 'reason' | 'fix'> => {
+    if (o.error_code === 'INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED' && o.reason) {
+      return {
+        reason: t(`bulk.orderPaid.${o.reason}`),
+        fix: o.reason === 'no_account' ? { to: PAYMENT_METHODS_PATH, label: t('orderPayment.settings') } : undefined,
+      }
+    }
+    return { reason: reason(o.error_code) }
+  }
+
   async function run(action: BulkAction, extra: { attach_ubl?: boolean; issue_drafts?: boolean } = {}) {
     setBusy(true)
     setError('')
@@ -54,7 +68,7 @@ export function InvoiceBulkBar({ token, selected, onDone, onClear, onOpen }: {
       setSummary({
         action,
         done: outcomes.filter(o => o.ok).length,
-        skipped: outcomes.filter(o => !o.ok).map(o => ({ id: o.id, label: label(o.id), reason: reason(o.error_code) })),
+        skipped: outcomes.filter(o => !o.ok).map(o => ({ id: o.id, label: label(o.id), ...why(o) })),
       })
       onDone()
     } catch (e) {

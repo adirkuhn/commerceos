@@ -610,6 +610,7 @@
   "INVOICE_BULK_EMPTY": "Selecione pelo menos uma fatura.",
   "INVOICE_BULK_TOO_MANY": "Selecione no máximo 200 faturas por vez.",
   "INVOICE_BULK_NO_EMAIL": "Sem endereço de e-mail para enviar.",
+  "INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED": "Pago no checkout, mas o pagamento não está registrado na fatura, por isso ela não foi enviada.",
   "INVOICE_NOTHING_TO_PAY": "Não há nada a pagar.",
   "INVOICE_BULK_NO_PDF": "Nenhuma das faturas selecionadas pôde ser impressa.",
   "TAX_CLASS_DEFAULT_UNDELETABLE": "A classe de imposto padrão não pode ser excluída.",

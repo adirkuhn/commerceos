@@ -28,10 +28,14 @@ type fake struct {
 	paid     map[string]int64
 	deleted  []string
 	pdfNames map[string]string
+	// orderPay is the state of each invoice's order payment; none when
+	// not set. Issuing a ready one records it.
+	orderPay map[string]appinvoices.OrderPaymentState
 }
 
 func newFake(list ...invoices.Invoice) *fake {
-	f := &fake{byID: map[string]*invoices.Invoice{}, emails: map[string][]string{}, paid: map[string]int64{}, pdfNames: map[string]string{}}
+	f := &fake{byID: map[string]*invoices.Invoice{}, emails: map[string][]string{}, paid: map[string]int64{}, pdfNames: map[string]string{},
+		orderPay: map[string]appinvoices.OrderPaymentState{}}
 	for i := range list {
 		inv := list[i]
 		f.byID[inv.ID] = &inv
@@ -52,7 +56,21 @@ func (f *fake) IssueByHand(_ context.Context, id string) (*invoices.Invoice, err
 	inv := f.byID[id]
 	inv.Status = invoices.Issued
 	f.issued = append(f.issued, id)
+	if f.orderPay[id] == appinvoices.OrderPaymentReady {
+		f.orderPay[id] = appinvoices.OrderPaymentRecorded
+	}
 	return inv, nil
+}
+
+func (f *fake) OrderPayment(_ context.Context, id string) (*appinvoices.OrderPayment, error) {
+	if _, ok := f.byID[id]; !ok {
+		return nil, invoices.ErrNotFound
+	}
+	st, ok := f.orderPay[id]
+	if !ok {
+		st = appinvoices.OrderPaymentNone
+	}
+	return &appinvoices.OrderPayment{State: st}, nil
 }
 
 func (f *fake) DeleteDraft(_ context.Context, id string) error {
@@ -139,6 +157,36 @@ func TestSend_DraftsOnlyWhenAsked(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, out[0].OK())
 	assert.Equal(t, []string{"1"}, f.issued)
+}
+
+// An order paid at checkout whose payment cannot be recorded leaves its
+// invoice open, asking to be paid: bulk sending holds it back and says
+// why, so the customer is not asked to pay again (#174). Paid and
+// recorded, or not paid at checkout, it is sent.
+func TestSend_HoldsBackAnInvoiceWhoseCheckoutPaymentIsNotRecorded(t *testing.T) {
+	f := newFake(invoice("unmapped", invoices.Draft), invoice("mapped", invoices.Draft), invoice("unpaid", invoices.Draft),
+		invoice("old", invoices.Issued), invoice("differs", invoices.Issued))
+	for _, id := range []string{"unmapped", "mapped", "unpaid", "old", "differs"} {
+		f.emails[id] = []string{"billing@example.com"}
+	}
+	f.orderPay["unmapped"] = appinvoices.OrderPaymentNoAccount
+	f.orderPay["mapped"] = appinvoices.OrderPaymentReady
+	f.orderPay["unpaid"] = appinvoices.OrderPaymentNotPaid
+	f.orderPay["old"] = appinvoices.OrderPaymentNotBooked
+	f.orderPay["differs"] = appinvoices.OrderPaymentDiffers
+
+	out, err := service(f).Send(context.Background(), []string{"unmapped", "mapped", "unpaid", "old", "differs"}, invoicebulk.SendInput{IssueDrafts: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"unmapped": "INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED", "mapped": "", "unpaid": "",
+		"old": "INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED", "differs": "INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED"}, codes(out))
+	reasons := map[string]string{}
+	for _, o := range out {
+		reasons[o.InvoiceID] = o.Reason()
+	}
+	assert.Equal(t, map[string]string{"unmapped": "no_account", "mapped": "", "unpaid": "", "old": "not_booked", "differs": "amounts_differ"}, reasons)
+	assert.Equal(t, []string{"unmapped", "mapped", "unpaid"}, f.issued, "issued all the same, as by hand")
+	assert.Len(t, f.sent, 2, "only the paid-and-recorded and the unpaid one are emailed")
 }
 
 func TestMarkSent(t *testing.T) {
