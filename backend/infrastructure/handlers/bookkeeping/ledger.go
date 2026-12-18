@@ -14,6 +14,7 @@ import (
 	genledger "github.com/adirkuhn/commerceos/api/ledger"
 	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -36,6 +37,8 @@ type editLedgerAccountsUC interface {
 	Restore(ctx context.Context, id string) (ledger.Account, error)
 	Delete(ctx context.Context, id string) error
 	Duplicates(ctx context.Context) ([]ledger.DuplicatePair, error)
+	MergePreview(ctx context.Context, fromID, intoID string) (ledger.MergePlan, error)
+	Merge(ctx context.Context, fromID, intoID string) (ledger.MergePlan, error)
 }
 
 type chartActionUC interface {
@@ -256,11 +259,14 @@ func failLedger(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, ledger.ErrAccountCodeTaken), errors.Is(err, ledger.ErrAccountTypeBooked),
 		errors.Is(err, ledger.ErrAccountHasRole), errors.Is(err, ledger.ErrAccountInUse), errors.Is(err, ledger.ErrNotSetUp),
-		errors.Is(err, ledger.ErrChartConfirmed), errors.Is(err, ledger.ErrResetBlocked):
+		errors.Is(err, ledger.ErrChartConfirmed), errors.Is(err, ledger.ErrResetBlocked),
+		errors.Is(err, ledger.ErrMergeNotDuplicate), errors.Is(err, ledger.ErrMergeIntoArchived),
+		errors.Is(err, ledger.ErrMergeAccountUsed), errors.Is(err, ledger.ErrMergeBothBankAccounts):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, ledger.ErrUnknownScheme), errors.Is(err, ledger.ErrUnknownSection),
 		errors.Is(err, ledger.ErrAccountCodeRequired), errors.Is(err, ledger.ErrAccountNameRequired),
-		errors.Is(err, ledger.ErrAccountTypeInvalid), errors.Is(err, ledger.ErrRoleAccountType):
+		errors.Is(err, ledger.ErrAccountTypeInvalid), errors.Is(err, ledger.ErrRoleAccountType),
+		errors.Is(err, ledger.ErrMergeSameAccount):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("bookkeeping: chart: %v", err)
@@ -269,7 +275,8 @@ func failLedger(c *gin.Context, err error) {
 }
 
 // ListLedgerAccountDuplicates lists the accounts that look like one
-// account twice; read-only (they are never merged).
+// account twice; one of a pair may be merged into the other
+// (MergeLedgerAccount).
 func (h *LedgerHandler) ListLedgerAccountDuplicates(c *gin.Context) {
 	out := []genledger.LedgerAccountDuplicatePair{}
 	if h.edit == nil {
@@ -289,4 +296,52 @@ func (h *LedgerHandler) ListLedgerAccountDuplicates(c *gin.Context) {
 		out = append(out, genledger.LedgerAccountDuplicatePair{A: toGenAccount(p.A), B: toGenAccount(p.B), Reasons: reasons})
 	}
 	c.JSON(http.StatusOK, genledger.LedgerAccountDuplicateListResponse{Data: out})
+}
+
+// PreviewLedgerAccountMerge says what merging id into params.Into would
+// move, and what refuses it.
+func (h *LedgerHandler) PreviewLedgerAccountMerge(c *gin.Context, id openapi_types.UUID, params genledger.PreviewLedgerAccountMergeParams) {
+	plan, err := h.edit.MergePreview(c.Request.Context(), id.String(), params.Into.String())
+	if err != nil {
+		failLedger(c, err)
+		return
+	}
+	refusal := ""
+	if err := plan.Check(); err != nil {
+		refusal, _, _ = errs.CodeOf(err)
+	}
+	out := toGenMergePlan(plan, refusal)
+	c.JSON(http.StatusOK, genledger.LedgerAccountMergePlanResponse{Data: out})
+}
+
+// MergeLedgerAccount merges id into the account to keep.
+func (h *LedgerHandler) MergeLedgerAccount(c *gin.Context, id openapi_types.UUID) {
+	var req genledger.LedgerAccountMergeRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	plan, err := h.edit.Merge(c.Request.Context(), id.String(), req.Into.String())
+	if err != nil {
+		failLedger(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, genledger.LedgerAccountMergePlanResponse{Data: toGenMergePlan(plan, "")})
+}
+
+func toGenMergePlan(p ledger.MergePlan, refusal string) genledger.LedgerAccountMergePlan {
+	out := genledger.LedgerAccountMergePlan{
+		From: toGenAccount(p.From), Into: toGenAccount(p.Into), Refusal: refusal,
+		Moves: []genledger.LedgerAccountMergeCount{}, Blocks: []genledger.LedgerAccountMergeCount{},
+	}
+	for _, u := range p.Uses {
+		ref := genledger.LedgerAccountMergeRef(u.Ref)
+		if u.Moves > 0 {
+			out.Moves = append(out.Moves, genledger.LedgerAccountMergeCount{Ref: ref, Count: u.Moves})
+		}
+		if u.Blocks > 0 {
+			out.Blocks = append(out.Blocks, genledger.LedgerAccountMergeCount{Ref: ref, Count: u.Blocks})
+		}
+	}
+	return out
 }

@@ -26,6 +26,12 @@ type AccountStore interface {
 	// Usage says, per account of ids, what refers to it; unused accounts
 	// are left out.
 	Usage(ctx context.Context, ids []string) (map[string]ledger.Usage, error)
+	// ReferencesForMerge is what refers to fromID, per kind of reference, and
+	// whether a bank account is booked on intoID.
+	ReferencesForMerge(ctx context.Context, fromID, intoID string) ([]ledger.MergeUse, bool, error)
+	// Merge re-points what is not booked or issued from fromID to intoID
+	// and deletes fromID; what moved.
+	Merge(ctx context.Context, fromID, intoID string) ([]ledger.MergeUse, error)
 }
 
 // LedgerAccountsUseCase edits a shop's chart of accounts once it is set
@@ -233,8 +239,8 @@ func (uc *LedgerAccountsUseCase) Delete(ctx context.Context, id string) error {
 }
 
 // Duplicates lists the chart's accounts that look like one stored twice
-// (ledger.SuspectedDuplicates); read-only: the journal has no
-// reclassification, so accounts with entries are never merged.
+// (ledger.SuspectedDuplicates); one nothing booked or issued names can be
+// merged into the other (Merge).
 func (uc *LedgerAccountsUseCase) Duplicates(ctx context.Context) ([]ledger.DuplicatePair, error) {
 	var out []ledger.DuplicatePair
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {

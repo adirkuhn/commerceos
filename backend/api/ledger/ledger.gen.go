@@ -140,6 +140,75 @@ func (e LedgerAccountDuplicateReason) Valid() bool {
 	}
 }
 
+// Defines values for LedgerAccountMergeRef.
+const (
+	AssetAccounts             LedgerAccountMergeRef = "asset_accounts"
+	AssetDepreciationAccounts LedgerAccountMergeRef = "asset_depreciation_accounts"
+	AssetExpenseAccounts      LedgerAccountMergeRef = "asset_expense_accounts"
+	AssetProceedsAccounts     LedgerAccountMergeRef = "asset_proceeds_accounts"
+	BankAccounts              LedgerAccountMergeRef = "bank_accounts"
+	BankAllocations           LedgerAccountMergeRef = "bank_allocations"
+	BankRules                 LedgerAccountMergeRef = "bank_rules"
+	ImportLinks               LedgerAccountMergeRef = "import_links"
+	IncomingLines             LedgerAccountMergeRef = "incoming_lines"
+	IncomingPayments          LedgerAccountMergeRef = "incoming_payments"
+	InvoiceLines              LedgerAccountMergeRef = "invoice_lines"
+	InvoicePayments           LedgerAccountMergeRef = "invoice_payments"
+	JournalLines              LedgerAccountMergeRef = "journal_lines"
+	OrderLines                LedgerAccountMergeRef = "order_lines"
+	QuoteLines                LedgerAccountMergeRef = "quote_lines"
+	RecurringInvoiceLines     LedgerAccountMergeRef = "recurring_invoice_lines"
+	SupplierDefaults          LedgerAccountMergeRef = "supplier_defaults"
+	SupplierMemories          LedgerAccountMergeRef = "supplier_memories"
+	VatCodes                  LedgerAccountMergeRef = "vat_codes"
+)
+
+// Valid indicates whether the value is a known member of the LedgerAccountMergeRef enum.
+func (e LedgerAccountMergeRef) Valid() bool {
+	switch e {
+	case AssetAccounts:
+		return true
+	case AssetDepreciationAccounts:
+		return true
+	case AssetExpenseAccounts:
+		return true
+	case AssetProceedsAccounts:
+		return true
+	case BankAccounts:
+		return true
+	case BankAllocations:
+		return true
+	case BankRules:
+		return true
+	case ImportLinks:
+		return true
+	case IncomingLines:
+		return true
+	case IncomingPayments:
+		return true
+	case InvoiceLines:
+		return true
+	case InvoicePayments:
+		return true
+	case JournalLines:
+		return true
+	case OrderLines:
+		return true
+	case QuoteLines:
+		return true
+	case RecurringInvoiceLines:
+		return true
+	case SupplierDefaults:
+		return true
+	case SupplierMemories:
+		return true
+	case VatCodes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerAccountType.
 const (
 	LedgerAccountTypeCostOfSales         LedgerAccountType = "cost_of_sales"
@@ -304,6 +373,42 @@ type LedgerAccountListResponse struct {
 	Error interface{}      `json:"error,omitempty"`
 }
 
+// LedgerAccountMergeCount defines model for LedgerAccountMergeCount.
+type LedgerAccountMergeCount struct {
+	Count int `json:"count"`
+
+	// Ref A kind of reference to a ledger account.
+	Ref LedgerAccountMergeRef `json:"ref"`
+}
+
+// LedgerAccountMergePlan defines model for LedgerAccountMergePlan.
+type LedgerAccountMergePlan struct {
+	// Blocks Rows that refuse the merge (bookings, payments, issued documents), per kind.
+	Blocks []LedgerAccountMergeCount `json:"blocks"`
+	From   LedgerAccount             `json:"from"`
+	Into   LedgerAccount             `json:"into"`
+
+	// Moves Rows that move (moved, after a merge) to the kept account, per kind.
+	Moves []LedgerAccountMergeCount `json:"moves"`
+
+	// Refusal The error code the merge fails with (LEDGER_MERGE_ACCOUNT_USED, LEDGER_MERGE_BOTH_BANK_ACCOUNTS), empty when it can go ahead.
+	Refusal string `json:"refusal"`
+}
+
+// LedgerAccountMergePlanResponse defines model for LedgerAccountMergePlanResponse.
+type LedgerAccountMergePlanResponse struct {
+	Data LedgerAccountMergePlan `json:"data"`
+}
+
+// LedgerAccountMergeRef A kind of reference to a ledger account.
+type LedgerAccountMergeRef string
+
+// LedgerAccountMergeRequest defines model for LedgerAccountMergeRequest.
+type LedgerAccountMergeRequest struct {
+	// Into The account to keep.
+	Into openapi_types.UUID `json:"into"`
+}
+
 // LedgerAccountPatch defines model for LedgerAccountPatch.
 type LedgerAccountPatch struct {
 	Code *string            `json:"code,omitempty"`
@@ -351,6 +456,12 @@ type ListLedgerAccountsParams struct {
 	Usage *bool `form:"usage,omitempty" json:"usage,omitempty"`
 }
 
+// PreviewLedgerAccountMergeParams defines parameters for PreviewLedgerAccountMerge.
+type PreviewLedgerAccountMergeParams struct {
+	// Into The account to keep.
+	Into openapi_types.UUID `form:"into" json:"into"`
+}
+
 // SetUpChartJSONRequestBody defines body for SetUpChart for application/json ContentType.
 type SetUpChartJSONRequestBody = SetUpChartRequest
 
@@ -359,6 +470,9 @@ type CreateLedgerAccountJSONRequestBody = NewLedgerAccount
 
 // UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
 type UpdateLedgerAccountJSONRequestBody = LedgerAccountPatch
+
+// MergeLedgerAccountJSONRequestBody defines body for MergeLedgerAccount for application/json ContentType.
+type MergeLedgerAccountJSONRequestBody = LedgerAccountMergeRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -392,6 +506,12 @@ type ServerInterface interface {
 	// ArchiveLedgerAccount Archive an account (owner/admin)
 	// (POST /ledger-accounts/{id}/archive)
 	ArchiveLedgerAccount(c *gin.Context, id openapi_types.UUID)
+	// MergeLedgerAccount Merge an account into its duplicate (owner/admin)
+	// (POST /ledger-accounts/{id}/merge)
+	MergeLedgerAccount(c *gin.Context, id openapi_types.UUID)
+	// PreviewLedgerAccountMerge What merging an account into its duplicate would move
+	// (GET /ledger-accounts/{id}/merge-preview)
+	PreviewLedgerAccountMerge(c *gin.Context, id openapi_types.UUID, params PreviewLedgerAccountMergeParams)
 	// RestoreLedgerAccount Take an account out of the archive (owner/admin)
 	// (POST /ledger-accounts/{id}/restore)
 	RestoreLedgerAccount(c *gin.Context, id openapi_types.UUID)
@@ -586,6 +706,67 @@ func (siw *ServerInterfaceWrapper) ArchiveLedgerAccount(c *gin.Context) {
 	siw.Handler.ArchiveLedgerAccount(c, id)
 }
 
+// MergeLedgerAccount operation middleware
+func (siw *ServerInterfaceWrapper) MergeLedgerAccount(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.MergeLedgerAccount(c, id)
+}
+
+// PreviewLedgerAccountMerge operation middleware
+func (siw *ServerInterfaceWrapper) PreviewLedgerAccountMerge(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewLedgerAccountMergeParams
+
+	// ------------- Required query parameter "into" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "into", c.Request.URL.Query(), &params.Into, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter into: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.PreviewLedgerAccountMerge(c, id, params)
+}
+
 // RestoreLedgerAccount operation middleware
 func (siw *ServerInterfaceWrapper) RestoreLedgerAccount(c *gin.Context) {
 
@@ -649,6 +830,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.PATCH(options.BaseURL+"/ledger-accounts/:id", wrapper.UpdateLedgerAccount)
 	router.POST(options.BaseURL+"/ledger-accounts/:id/archive", wrapper.ArchiveLedgerAccount)
 	router.POST(options.BaseURL+"/ledger-accounts/:id/restore", wrapper.RestoreLedgerAccount)
+	router.GET(options.BaseURL+"/ledger-accounts/:id/merge-preview", wrapper.PreviewLedgerAccountMerge)
+	router.POST(options.BaseURL+"/ledger-accounts/:id/merge", wrapper.MergeLedgerAccount)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -656,60 +839,74 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

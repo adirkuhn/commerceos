@@ -20,6 +20,10 @@ type accountStore struct {
 	usage    map[string]ledger.Usage
 	deleted  []string
 	usageFor [][]string
+	// What a merge finds and did (MergePlan, Merge).
+	mergeUses []ledger.MergeUse
+	intoBank  bool
+	merged    [][2]string
 }
 
 func (s *accountStore) List(context.Context) ([]ledger.Account, error) { return s.accounts, nil }

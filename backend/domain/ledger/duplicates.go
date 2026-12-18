@@ -13,10 +13,11 @@ const (
 	DuplicateSameTaxonomy = "same_taxonomy"
 )
 
-// DuplicatePair is two accounts of the chart that look like one. They are
-// never merged: the journal is append-only and has no reclassification,
-// so their entries stay where they were booked. The shop books on one
-// from now on and archives the other.
+// DuplicatePair is two accounts of the chart that look like one. One that
+// nothing booked or issued names may be merged into the other
+// (CheckMerge, MergePlan); otherwise their entries stay where they were
+// booked (the journal is append-only): the shop books on one from now on
+// and archives the other.
 type DuplicatePair struct {
 	A, B    Account
 	Reasons []string

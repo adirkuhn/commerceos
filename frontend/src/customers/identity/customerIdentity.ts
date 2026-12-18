@@ -46,12 +46,14 @@ export function identityComplete(d: IdentityDraft): boolean {
 // personal name -- the person is sent as its first contact person when
 // withContactPerson (on create). Phone goes in the address, by the caller.
 // An empty client number is left out: the backend numbers a new customer
-// and keeps an existing one's.
+// and keeps an existing one's. A private customer's company name is left
+// out too: the private form does not show it, and the update keeps one the
+// webshop import or the repair took from the billing company.
 export function identityToInput(d: IdentityDraft, opts: { withContactPerson: boolean }): CustomerInput {
   const clientNumber = d.client_number.trim() ? { client_number: d.client_number.trim() } : {}
   if (d.type === 'private') {
     return {
-      customer_type: 'private', company_name: '', kvk_number: '', vat_number: '', ...clientNumber,
+      customer_type: 'private', kvk_number: '', vat_number: '', ...clientNumber,
       first_name: d.first_name.trim(), last_name: d.last_name.trim(), email: d.email.trim(),
     }
   }

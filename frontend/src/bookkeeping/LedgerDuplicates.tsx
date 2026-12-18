@@ -1,20 +1,27 @@
 import { useEffect, useState } from 'react'
-import { Copy } from 'lucide-react'
+import { Copy, Merge } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { listLedgerAccountDuplicates, type LedgerAccountDuplicatePair } from './api'
+import { LedgerMergeDialog } from './LedgerMergeDialog'
 import type { LedgerAccount } from './types'
 
-// LedgerDuplicates lists, read-only, the chart's accounts that look like
-// one account twice (an import that added an account the chart scheme had
-// already). They are never merged: the journal is append-only and has no
-// reclassification, so each keeps the entries booked on it; the shop
-// books on one from now on and archives the other. accounts: the chart as
-// shown, to look again after it changed.
-export function LedgerDuplicates({ accounts }: { accounts: LedgerAccount[] }) {
+// LedgerDuplicates lists the chart's accounts that look like one account
+// twice (an import that added an account the chart scheme had already).
+// With canEdit, each pair has a Merge: one account is folded into the
+// other (LedgerMergeDialog) while nothing booked or issued names it;
+// otherwise the shop books on one from now on and archives the other.
+// accounts: the chart as shown, to look again after it changed; onMerged:
+// the chart changed by a merge.
+export function LedgerDuplicates({ accounts, canEdit = false, onMerged }: {
+  accounts: LedgerAccount[]
+  canEdit?: boolean
+  onMerged?: () => void
+}) {
   const { t } = useTranslation('settings')
   const { token } = useAuth()
   const [pairs, setPairs] = useState<LedgerAccountDuplicatePair[]>([])
+  const [merging, setMerging] = useState<LedgerAccountDuplicatePair | null>(null)
 
   useEffect(() => {
     let live = true
@@ -34,14 +41,24 @@ export function LedgerDuplicates({ accounts }: { accounts: LedgerAccount[] }) {
       <p className="text-ink-3">{t('chart.duplicates.guidance')}</p>
       <ul className="space-y-1">
         {pairs.map(p => (
-          <li key={`${p.a.id}:${p.b.id}`} className="flex flex-wrap gap-2" data-testid="ledger-duplicate">
+          <li key={`${p.a.id}:${p.b.id}`} className="flex flex-wrap items-center gap-2" data-testid="ledger-duplicate">
             <span className="text-ink-2">{label(p.a)}</span>
             <span className="text-ink-4">·</span>
             <span className="text-ink-2">{label(p.b)}</span>
             <span className="text-ink-4">{p.reasons.map(r => t(`chart.duplicates.reason.${r}`)).join(', ')}</span>
+            {canEdit && (
+              <button type="button" onClick={() => setMerging(p)}
+                className="ml-auto flex items-center gap-1 rounded-md border border-line bg-raised px-2 py-0.5 text-2xs font-medium text-ink-2 hover:bg-hover"
+                aria-label={t('chart.merge.mergeOf', { a: `${p.a.code} ${p.a.name}`, b: `${p.b.code} ${p.b.name}` })}>
+                <Merge size={11} /> {t('chart.merge.button')}
+              </button>
+            )}
           </li>
         ))}
       </ul>
+      {merging && (
+        <LedgerMergeDialog a={merging.a} b={merging.b} onClose={() => setMerging(null)} onMerged={() => onMerged?.()} />
+      )}
     </section>
   )
 }

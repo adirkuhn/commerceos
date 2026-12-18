@@ -184,5 +184,22 @@
       "country": "País",
       "phone": "Telefone"
     }
+  },
+  "companyNames": {
+    "colCompany": "Nome da empresa que recebe",
+    "failed": "Não foi possível preencher os nomes das empresas",
+    "fill_many": "Preencher {{count}} nomes de empresa",
+    "fill_one": "Preencher {{count}} nome de empresa",
+    "fill_other": "Preencher {{count}} nomes de empresa",
+    "hide": "Ocultar",
+    "intro": "Estes clientes não têm nome de empresa, mas o endereço de cobrança tem uma empresa.",
+    "makeCompany": "Tornar empresa",
+    "maybeCompany": "Nome da empresa {{company}}: pode ser uma empresa, salvo como cliente particular.",
+    "review": "Revisar",
+    "title": "Nome da empresa a partir da empresa de cobrança",
+    "titleCount_many": "Nome da empresa a partir da empresa de cobrança ({{count}})",
+    "titleCount_one": "Nome da empresa a partir da empresa de cobrança ({{count}})",
+    "titleCount_other": "Nome da empresa a partir da empresa de cobrança ({{count}})",
+    "typeStays": "Desmarque um cliente que não seja empresa (um comprador pode informar o nome do empregador). Cada cliente mantém seu tipo; altere-o no cliente se for uma empresa."
   }
 }
