@@ -268,9 +268,10 @@ func (uc *PushProductToBolUseCase) pushOne(
 // offer: nothing is sent to Bol, the listing is marked as failed with the
 // reason (it keeps its offer until the user decides what to do with it)
 // and the attempt is logged as failed. A new refusal also raises
-// channels.bol_offer.push_refused in the same transaction, which tells
-// the shop that the old offer is still on sale (GitHub issue 178); a push
-// meeting the refusal the listing already shows raises nothing again.
+// channels.bol_offer.push_refused in the same transaction; acting on it,
+// HandleBolPushRefusedUseCase sets the old offer to stock 0 and tells the
+// shop (GitHub issue 178). A push meeting the refusal the listing already
+// shows raises nothing again.
 func (uc *PushProductToBolUseCase) refuseEANChange(ctx context.Context, product pmsDomain.Product, pu variantPush,
 	original, listing channelsDomain.ProductChannelListing, connectionID, ean string) (channelsDomain.ProductChannelListing, error) {
 	cause := fmt.Errorf("%w: from %s to %s", channelsDomain.ErrBolOfferEANChanged, listing.ExternalEAN, ean)
