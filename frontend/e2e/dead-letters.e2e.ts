@@ -38,8 +38,10 @@ test('dead letters: inspect one, retry it for its consumer, discard another', as
   // Detail: failure details + the event data, pretty-printed.
   await rows.first().getByRole('link').click()
   await expect(page).toHaveURL(/\/dead-letters\/events\/\d+$/)
-  await expect(page.getByText('woo: 403 forbidden (e2e)')).toBeVisible()
+  // The list can still be on screen for a moment after the URL changed, with
+  // the same error in both rows: wait for the detail first.
   await expect(page.getByTestId('dead-letter-data')).toContainText(`"event_id": "${retried}"`)
+  await expect(page.getByText('woo: 403 forbidden (e2e)')).toBeVisible()
   await expect(page.getByText(/re-read the current state/).first()).toBeVisible()
 
   // Refresh keeps the dead letter open (own URL).
