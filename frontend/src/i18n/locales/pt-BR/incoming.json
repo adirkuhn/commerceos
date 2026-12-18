@@ -112,6 +112,8 @@
     "reopen": "Reabrir",
     "delete": "Excluir rascunho",
     "confirmDelete": "Excluir este rascunho e seus arquivos?",
+    "deleteBooked": "Excluir documento",
+    "confirmDeleteBooked": "Excluir este documento lançado e seus arquivos? O lançamento dele na contabilidade é estornado.",
     "confirmReopen": "Reabrir este documento para alterá-lo?",
     "fixed": "Documentos lançados ficam fixos. Reabra um para alterá-lo.",
     "purchaseOrder": "Pedido de compra",

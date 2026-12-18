@@ -319,3 +319,44 @@ func TestIncomingDedupe_AllStoredIsQuickOnManyDocuments(t *testing.T) {
 type noFiles struct{ pms.FileStorage }
 
 func (noFiles) Delete(context.Context, string) error { return nil }
+
+func TestIncomingDedupe_SharedCountsTheDocumentsHoldingEachFile(t *testing.T) {
+	db := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(db)
+	_, ctx := newTestTenant()
+	day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		s := seedIncoming(t, ctx, db)
+		a := bookedIncoming(t, ctx, repo, s, "F-1", 1000, day, sha('a'))
+		bookedIncoming(t, ctx, repo, s, "F-2", 1000, day, sha('a'))
+		require.NoError(t, repo.AddAttachment(ctx, &incoming.Attachment{DocumentID: a.ID, FileName: "again.pdf", ContentType: "application/pdf",
+			SizeBytes: 10, SHA256: sha('a'), URL: "mem://again", CreatedAt: day}))
+		bookedIncoming(t, ctx, repo, s, "F-3", 1000, day, sha('c'))
+
+		got, err := repo.Shared(ctx, []string{sha('a'), sha('c'), sha('z')})
+		require.NoError(t, err)
+		assert.Equal(t, incoming.Shared{sha('a'): 2, sha('c'): 1}, got, "documents, not files")
+		return nil
+	}))
+}
+
+func TestIncomingDedupe_DeleteRefusesAssets(t *testing.T) {
+	db := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(db)
+	tid, ctx := newTestTenant()
+	day := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		s := seedIncoming(t, ctx, db)
+		doc := bookedIncoming(t, ctx, repo, s, "F-1", 1000, day, "")
+		var asset, depreciation string
+		require.NoError(t, tx(ctx).Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '0100', 'Equipment', 'fixed_assets') RETURNING id`, tid).Scan(&asset).Error)
+		require.NoError(t, tx(ctx).Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '0109', 'Depreciation', 'fixed_assets') RETURNING id`, tid).Scan(&depreciation).Error)
+		require.NoError(t, tx(ctx).Exec(`INSERT INTO fixed_assets (tenant_id, name, purchase_date, cost_minor, life_months, start_month,
+				asset_account_id, depreciation_account_id, expense_account_id, incoming_document_id, incoming_line_position)
+			VALUES (?, 'Laptop', ?, 1000, 36, ?, ?, ?, ?, ?, 0)`, tid, day, time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), asset, depreciation, s.expense, doc.ID).Error)
+		plain := bookedIncoming(t, ctx, repo, s, "F-2", 1000, day, "")
+		require.NoError(t, repo.Delete(ctx, plain.ID))
+		return repo.Delete(ctx, doc.ID)
+	})
+	assert.ErrorIs(t, err, incoming.ErrDeleteHasAssets)
+}

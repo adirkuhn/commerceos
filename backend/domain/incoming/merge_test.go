@@ -102,3 +102,22 @@ func TestMergedWith(t *testing.T) {
 	_, changed = bookedDoc("k", 500).MergedWith(bookedDoc("d", 500), now)
 	assert.False(t, changed)
 }
+
+func TestCheckLocked_BeforeTheBooksStart(t *testing.T) {
+	booksFrom := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	vatTo := time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)
+	lock := periods.Lock{BooksFrom: &booksFrom, VATTo: &vatTo}
+	old := time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)
+	drop := bookedDoc("d", 1000)
+	drop.DocumentDate = &old
+
+	assert.NoError(t, incoming.CheckLocked(drop, nil, lock), "never in the books: nothing filed changes")
+
+	inFiled := time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+	filed := drop
+	filed.DocumentDate = &inFiled
+	assert.ErrorIs(t, incoming.CheckLocked(filed, nil, lock), incoming.ErrMergeLocked, "dated in a filed VAT period")
+
+	paidOn := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) // an open period
+	assert.ErrorIs(t, incoming.CheckLocked(drop, []time.Time{paidOn}, lock), incoming.ErrMergeLocked, "a payment of it is in the books")
+}

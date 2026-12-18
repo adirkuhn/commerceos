@@ -112,6 +112,8 @@
     "reopen": "Heropenen",
     "delete": "Concept verwijderen",
     "confirmDelete": "Dit concept en zijn bestanden verwijderen?",
+    "deleteBooked": "Document verwijderen",
+    "confirmDeleteBooked": "Dit geboekte document en zijn bestanden verwijderen? De boeking ervan wordt teruggedraaid.",
     "confirmReopen": "Dit document heropenen om het te wijzigen?",
     "fixed": "Geboekte documenten liggen vast. Heropen er een om het te wijzigen.",
     "purchaseOrder": "Inkooporder",

@@ -178,7 +178,7 @@ func TestIncomingDocumentRepo_DuplicateCandidatesAndReceivingLink(t *testing.T) 
 		require.NoError(t, err)
 		require.Len(t, candidates, 1)
 		assert.Equal(t, linked.ID, candidates[0].ID)
-		assert.Equal(t, []incoming.Reason{incoming.SameFile}, incoming.Duplicates(*again, candidates)[0].Reasons)
+		assert.Equal(t, []incoming.Reason{incoming.SameFile}, incoming.Duplicates(*again, candidates, nil)[0].Reasons)
 
 		// A second document for the same receiving is refused.
 		twice := &incoming.Document{TenantID: tenantID, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, Currency: "EUR", ReceivingRecordID: &rec.ID, CreatedAt: now, UpdatedAt: now}

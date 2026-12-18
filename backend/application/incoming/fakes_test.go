@@ -170,6 +170,24 @@ func (m *memDocs) Candidates(_ context.Context, d incoming.Document) ([]incoming
 	return out, nil
 }
 
+func (m *memDocs) Shared(_ context.Context, files []string) (incoming.Shared, error) {
+	want := map[string]bool{}
+	for _, f := range files {
+		want[f] = true
+	}
+	out := incoming.Shared{}
+	for _, d := range m.byID {
+		seen := map[string]bool{}
+		for _, a := range d.Attachments {
+			if want[a.SHA256] && !seen[a.SHA256] {
+				seen[a.SHA256] = true
+				out[a.SHA256]++
+			}
+		}
+	}
+	return out, nil
+}
+
 func (m *memDocs) FindByReceivingRecord(_ context.Context, rec string) (*incoming.Document, error) {
 	for _, d := range m.byID {
 		if d.ReceivingRecordID != nil && *d.ReceivingRecordID == rec {

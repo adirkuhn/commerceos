@@ -267,22 +267,8 @@ func (s *Service) Merge(ctx context.Context, keepID, dropID string) (*incoming.D
 			return err
 		}
 		repost := []string{source(posting.IncomingDocument, drop.ID), source(posting.IncomingDocument, keep.ID)}
-		var moved []string
-		for _, p := range drop.Payments {
-			moved = append(moved, source(posting.IncomingPayment, p.ID))
-			if p.BankTransactionID != nil {
-				moved = append(moved, source(posting.BankTransaction, *p.BankTransactionID))
-			}
-		}
-		booked, err := s.dedupe.Bookings.BookedOn(ctx, append([]string{repost[0]}, moved...))
-		if err != nil {
-			return err
-		}
-		lock, err := s.dedupe.Locks.Lock(ctx)
-		if err != nil {
-			return err
-		}
-		if err := incoming.CheckLocked(*drop, booked, lock); err != nil {
+		moved := movedOff(*drop)
+		if err := s.checkRemovable(ctx, *drop, moved); err != nil {
 			return err
 		}
 		if m, changed := keep.MergedWith(*drop, now); changed {
@@ -320,6 +306,34 @@ func (s *Service) Merge(ctx context.Context, keepID, dropID string) (*incoming.D
 		s.deleteFile(ctx, u)
 	}
 	return out, nil
+}
+
+// movedOff are the posting sources of what hangs on d: its payments and
+// their bank transactions.
+func movedOff(d incoming.Document) []string {
+	var out []string
+	for _, p := range d.Payments {
+		out = append(out, source(posting.IncomingPayment, p.ID))
+		if p.BankTransactionID != nil {
+			out = append(out, source(posting.BankTransaction, *p.BankTransactionID))
+		}
+	}
+	return out
+}
+
+// checkRemovable refuses removing d (incoming.CheckLocked) when its own
+// entry, or one of moved's, is locked. Runs in the caller's tenant
+// transaction.
+func (s *Service) checkRemovable(ctx context.Context, d incoming.Document, moved []string) error {
+	booked, err := s.dedupe.Bookings.BookedOn(ctx, append([]string{source(posting.IncomingDocument, d.ID)}, moved...))
+	if err != nil {
+		return err
+	}
+	lock, err := s.dedupe.Locks.Lock(ctx)
+	if err != nil {
+		return err
+	}
+	return incoming.CheckLocked(d, booked, lock)
 }
 
 func source(t posting.SourceType, id string) string { return string(t) + ":" + id }
