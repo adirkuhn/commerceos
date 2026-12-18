@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { apiErrorText } from '../../api/apiErrorText'
 import { input, label, primary, secondary } from '../../bank/ui'
+import { MonthYearSelect } from '../../components/common/MonthYearSelect'
 import { useConfirm } from '../../components/common/useConfirm'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { previewBooksStart, setBooksStart } from '../../journal/api'
@@ -73,9 +74,9 @@ export function BooksStartPanel({ token, from, isOwner, onPeriods }: {
         <Link to="/bookkeeping/opening-balance" className="text-accent hover:underline">{t('bookkeeping.booksStart.openingLink')}</Link>
       </p>
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-        <div className="w-44">
-          <label htmlFor="bk-books-from" className={label}>{t('bookkeeping.booksStart.date')}</label>
-          <input id="bk-books-from" type="month" required value={month(date)} disabled={!isOwner || busy} onChange={e => setDate(e.target.value ? `${e.target.value}-01` : '')} className={input} />
+        <div>
+          <span id="bk-books-from" className={label}>{t('bookkeeping.booksStart.date')}</span>
+          <MonthYearSelect labelledBy="bk-books-from" value={month(date)} disabled={!isOwner || busy} onChange={m => setDate(m ? `${m}-01` : '')} className={input} />
         </div>
         {isOwner && <button type="submit" disabled={busy || !date || date === from} className={primary}>{t('bookkeeping.booksStart.save')}</button>}
         {isOwner && from && <button type="button" disabled={busy} onClick={() => { void change(null) }} className={secondary}>{t('bookkeeping.booksStart.clear')}</button>}

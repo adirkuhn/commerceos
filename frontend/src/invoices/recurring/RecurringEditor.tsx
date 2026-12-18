@@ -26,6 +26,7 @@ import { formFrom, toRecurringInput, tomorrow, type RecurringForm } from './form
 import type { RecurringInvoice, RecurringUnit } from './types'
 import { EntityHoverCard } from '../../entities/EntityHoverCard'
 import { EntityLink } from '../../entities/EntityLink'
+import { showApiError } from '../../components/common/errorToast'
 
 const UNITS: RecurringUnit[] = ['week', 'month', 'quarter', 'year']
 const field = 'w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus'
@@ -59,13 +60,13 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
   const vatVersion = useVatCodesVersion()
   useEffect(() => {
     let live = true
-    listVatCodes(token).then(c => { if (live) setVatCodes(c.filter(x => x.kind === 'sales' && x.active)) }).catch(() => {})
+    listVatCodes(token).then(c => { if (live) setVatCodes(c.filter(x => x.kind === 'sales' && x.active)) }).catch(showApiError)
     return () => { live = false }
   }, [token, vatVersion])
 
   useEffect(() => {
     let live = true
-    if (recurring) listInvoices(token, { recurring_invoice_id: recurring.id }).then(l => { if (live) setMade(l) }).catch(() => {})
+    if (recurring) listInvoices(token, { recurring_invoice_id: recurring.id }).then(l => { if (live) setMade(l) }).catch(showApiError)
     return () => { live = false }
   }, [token, recurring])
 
@@ -75,7 +76,7 @@ export function RecurringEditor({ token, recurring, onSaved, onDeleted, onClose,
   useEffect(() => {
     if (!customerId) return
     let live = true
-    getCustomer(token, customerId).then(c => { if (live) setEmail(c.billing?.email || c.email || '') }).catch(() => {})
+    getCustomer(token, customerId).then(c => { if (live) setEmail(c.billing?.email || c.email || '') }).catch(showApiError)
     return () => { live = false }
   }, [token, customerId])
 

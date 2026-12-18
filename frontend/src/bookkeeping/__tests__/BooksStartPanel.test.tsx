@@ -17,7 +17,12 @@ const onPeriods = vi.fn()
 function show(from = '', isOwner = true) {
   renderAt(<BooksStartPanel token="t" from={from} isOwner={isOwner} onPeriods={onPeriods} />, '/settings/bookkeeping')
 }
-const pick = (month: string) => fireEvent.change(screen.getByLabelText('Books start on the 1st of'), { target: { value: month } })
+// pick chooses month ('YYYY-MM') in the month and year selects.
+const pick = (month: string) => {
+  const field = screen.getByRole('group', { name: 'Books start on the 1st of' })
+  fireEvent.change(within(field).getByRole('combobox', { name: 'Month' }), { target: { value: month.slice(5, 7) } })
+  fireEvent.change(within(field).getByRole('combobox', { name: 'Year' }), { target: { value: month.slice(0, 4) } })
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -43,9 +48,12 @@ describe('BooksStartPanel', () => {
   it('only offers the first day of a month', async () => {
     vi.mocked(api.previewBooksStart).mockResolvedValue(preview())
     show('2026-01-01')
-    const field = screen.getByLabelText('Books start on the 1st of')
-    expect(field).toHaveAttribute('type', 'month')
-    expect(field).toHaveValue('2026-01')
+    // A month and a year, not a type="month" input: Safari and Firefox
+    // show that as a text box that takes any text (#180).
+    const field = screen.getByRole('group', { name: 'Books start on the 1st of' })
+    expect(field.querySelector('input')).toBeNull()
+    expect(within(field).getByRole('combobox', { name: 'Month' })).toHaveValue('01')
+    expect(within(field).getByRole('combobox', { name: 'Year' })).toHaveValue('2026')
     pick('2026-07')
     await userEvent.click(screen.getByRole('button', { name: 'Set start date' }))
     await waitFor(() => expect(api.previewBooksStart).toHaveBeenCalledWith('t', '2026-07-01'))
@@ -84,7 +92,7 @@ describe('BooksStartPanel', () => {
 
   it('is for the owner only', () => {
     show('2026-01-01', false)
-    expect(screen.getByLabelText('Books start on the 1st of')).toBeDisabled()
+    for (const select of within(screen.getByRole('group', { name: 'Books start on the 1st of' })).getAllByRole('combobox')) expect(select).toBeDisabled()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(screen.getByText("Only the shop's owner can change the day the books start.")).toBeInTheDocument()
   })

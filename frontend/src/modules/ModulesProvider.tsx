@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { listModules, updateModule } from './api'
 import { isOnFor, type IsModuleOn, type ModuleId, type ModuleState } from './modules'
+import { showApiError } from '../components/common/errorToast'
 
 export interface ModulesState {
   // The shop's modules; null until loaded.
@@ -24,7 +25,7 @@ export function ModulesProvider({ token, children }: { token: string; children: 
     // Until (or if never) loaded, the defaults stand; pages still work.
     listModules(token)
       .then(list => { if (!cancelled) setModules(list) })
-      .catch(() => {})
+      .catch(showApiError)
       .finally(() => { if (!cancelled) setReady(true) })
     return () => { cancelled = true }
   }, [token])

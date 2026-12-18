@@ -6,6 +6,7 @@ import { useTenantSettings } from '../settings/hooks/useTenantSettings'
 import { importVatCodes, listLedgerAccounts, listTaxCountries, listVatCodes, setVatCodeRevenueAccount } from './api'
 import { formatRate } from './format'
 import { offered, type LedgerAccount, type TaxCountry, type VatCode, type VatCodeKind } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 const KINDS: VatCodeKind[] = ['sales', 'purchase', 'journal']
 
@@ -36,11 +37,11 @@ export function VatCodesSection() {
     listVatCodes(token ?? '')
       .then(c => { if (live) setCodes(c) })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('vatCodes.loadFailed')) })
-    listTaxCountries(token ?? '').then(c => { if (live) setCountries(c) }).catch(() => {})
+    listTaxCountries(token ?? '').then(c => { if (live) setCountries(c) }).catch(showApiError)
     // Without Financial or a chart there are no accounts: no column.
     listLedgerAccounts(token ?? '')
       .then(list => { if (live) setRevenue(list.filter(a => a.type === 'revenue')) })
-      .catch(() => {})
+      .catch(showApiError)
     return () => { live = false }
   }, [token, t])
 

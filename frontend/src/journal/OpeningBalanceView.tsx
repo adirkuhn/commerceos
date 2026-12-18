@@ -12,6 +12,7 @@ import { BooksHeader } from './BooksHeader'
 import { LinesEditor } from './LinesEditor'
 import { draftFrom, emptyLine, today, toInput, yearOf, type DraftLine } from './lines'
 import type { JournalEntry } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 const startLines = (e: JournalEntry | null): DraftLine[] => (e ? [...draftFrom(e.lines), emptyLine()] : [emptyLine(), emptyLine()])
 
@@ -56,7 +57,7 @@ export function OpeningBalanceView({ token, accounts, currency, canPost }: {
 
   useEffect(() => {
     let live = true
-    listSuppliers(token).then(l => { if (live) setSuppliers(l) }).catch(() => {})
+    listSuppliers(token).then(l => { if (live) setSuppliers(l) }).catch(showApiError)
     return () => { live = false }
   }, [token])
 

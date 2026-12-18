@@ -63,6 +63,7 @@ function addDays(iso: string, days: number): string {
 import type { PriceListRow } from '../pricelist/types'
 import type { SavedQuote } from './types'
 import { EntityLink } from '../entities/EntityLink'
+import { showApiError } from '../components/common/errorToast'
 
 // A B2B quote, edited on its sheet as the customer will see it: lines at
 // the discounted price (each one can be typed over) and the total; the
@@ -213,7 +214,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
 
   async function startNew() {
     // What is still waiting belongs to the quote being left.
-    await autosave.flush().catch(() => {})
+    await autosave.flush().catch(showApiError)
     navigate('/quotes/new')
     setReferenceText('')
     setCustomer(null)
@@ -294,7 +295,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
     const ok = await confirm({ title: t('menu.deleteTitle'), message: t('menu.deleteMessage'), confirmLabel: t('menu.deleteDraft'), destructive: true })
     if (!ok) return
     try {
-      await autosave.flush().catch(() => {})
+      await autosave.flush().catch(() => { /* the draft is deleted next */ })
       await deleteQuote(token, id)
       onClose()
     } catch (e) {
@@ -347,7 +348,7 @@ export function QuoteEditor({ token, quoteId: openedId, onClose, onCreated }: {
       <QuoteSaveBar
         reference={doc?.reference ?? null} saved={doc !== null} finalising={finalising}
         canFinalise={exportLines.length > 0 && blocked === null}
-        status={<SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} final={!isDraft} onRetry={() => { autosave.flush().catch(() => {}) }} />}
+        status={<SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} final={!isDraft} onRetry={() => { autosave.flush().catch(() => { /* SaveStatus shows the error */ }) }} />}
         error={saveError || (openedId && saved.error) || ''}
         onFinalise={() => { finalise() }} onNew={() => { startNew() }} onClose={onClose}
         actions={<>

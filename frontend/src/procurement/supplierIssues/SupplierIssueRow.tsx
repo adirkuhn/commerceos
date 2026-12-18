@@ -66,7 +66,7 @@ export function SupplierIssueRow({ issue, selected, onToggle, onUpdate }: Suppli
       <td className="px-3 py-2 space-y-1">
         <select
           value={issue.status}
-          onChange={e => { onUpdate(e.target.value as SupplierIssueStatus, issue.status_note).catch(() => {}) }}
+          onChange={e => { onUpdate(e.target.value as SupplierIssueStatus, issue.status_note).catch(() => { /* the section shows the error */ }) }}
           aria-label={t('supplierIssues.statusLabel', { item: name })}
           className="w-full rounded-lg border border-line bg-raised px-2 py-1 text-2xs text-ink"
         >

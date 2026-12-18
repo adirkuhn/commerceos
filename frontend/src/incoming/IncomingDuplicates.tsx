@@ -86,7 +86,7 @@ function Thumbnail({ token, doc }: { token: string; doc: IncomingDuplicateSummar
       if (!live || !blob) return
       made = URL.createObjectURL(blob)
       setUrl(made)
-    }).catch(() => {})
+    }).catch(() => { /* without a picture the pair still shows its details */ })
     return () => { live = false; if (made) URL.revokeObjectURL(made) }
   }, [token, doc.id, doc.has_preview])
   if (!url) {

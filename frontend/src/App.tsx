@@ -27,6 +27,7 @@ import { LineChoicesProvider } from './documents/lines/LineChoices'
 import { isTenantAdmin } from './auth/roles'
 import { QuoteAnswerPage, quoteToken } from './quoteonline/QuoteAnswerPage'
 import { TimezoneBanner } from './setup/TimezoneBanner'
+import { ErrorToasts } from './components/common/errorToast'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
 const SCANNER_CALLBACK_PATH = '/scanner/auth/callback'
@@ -77,6 +78,7 @@ function AppContent() {
         </main>
       </div>
       <PageShortcuts />
+      <ErrorToasts />
     </div>
   )
 }

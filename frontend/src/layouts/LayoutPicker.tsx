@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { listLayouts } from './api'
 import type { Layout, LayoutKind } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 // The layout a document prints in: one of its type's layouts, or (empty)
 // the type's default -- with the way to the layouts beside it.
@@ -19,7 +20,7 @@ export function LayoutPicker({ token, kind, value, onChange, id = 'document-layo
   const [layouts, setLayouts] = useState<Layout[]>([])
   useEffect(() => {
     let live = true
-    listLayouts(token).then(l => { if (live) setLayouts(l.filter(x => x.kind === kind)) }).catch(() => {})
+    listLayouts(token).then(l => { if (live) setLayouts(l.filter(x => x.kind === kind)) }).catch(showApiError)
     return () => { live = false }
   }, [token, kind])
 

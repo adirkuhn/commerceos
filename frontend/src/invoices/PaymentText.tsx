@@ -7,6 +7,7 @@ import { listWorkflows, setWorkflowPaymentText } from '../workflows/api'
 import { PLACEHOLDERS, unknownPlaceholders } from '../workflows/types'
 import { invoicePayment, previewInvoicePayment } from './api'
 import type { DraftInput, InvoicePayment } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 // The payment text at the foot of an invoice's sheet, as its PDF prints it
 // (the server fills in its workflow's text), with a way to its workflow.
@@ -42,7 +43,7 @@ export function PaymentText({ token, invoiceId, version, draft }: {
     if (!draftKey) return
     let live = true
     const timer = setTimeout(() => {
-      previewInvoicePayment(token, JSON.parse(draftKey) as DraftInput).then(p => { if (live) setPayment(p) }).catch(() => {})
+      previewInvoicePayment(token, JSON.parse(draftKey) as DraftInput).then(p => { if (live) setPayment(p) }).catch(showApiError)
     }, revision > 0 ? 0 : 300)
     return () => { live = false; clearTimeout(timer) }
   }, [token, draftKey, revision])

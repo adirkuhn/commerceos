@@ -18,6 +18,7 @@ import { billingLines, useCustomerBilling } from '../documents/useCustomerBillin
 import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead, paperInput } from '../documents/DocumentSheet'
 import { parseMinor, parseQuantity, totals } from './numbers'
 import type { ExternalInput, Invoice } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 const MAX_FILE = 10 * 1024 * 1024
 const KINDS = ['application/pdf', 'image/png', 'image/jpeg']
@@ -53,7 +54,7 @@ export function ExternalInvoiceEditor({ token, invoice, onSaved, onDeleted, onCl
   const vatVersion = useVatCodesVersion()
   useEffect(() => {
     let live = true
-    listVatCodes(token).then(codes => { if (live) setVatCodes(codes.filter(c => c.kind === 'sales' && c.active)) }).catch(() => {})
+    listVatCodes(token).then(codes => { if (live) setVatCodes(codes.filter(c => c.kind === 'sales' && c.active)) }).catch(showApiError)
     return () => { live = false }
   }, [token, vatVersion])
 

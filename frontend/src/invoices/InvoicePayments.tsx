@@ -12,6 +12,7 @@ import type { Invoice, Settlement } from './types'
 import { EntityLink } from '../entities/EntityLink'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 import { PaidTwice } from '../bank/PaymentDuplicates'
+import { showApiError } from '../components/common/errorToast'
 
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
@@ -87,7 +88,7 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
 
       {balance < 0 && (
         <PaidTwice token={token} kind="invoice" documentId={invoice.id} reload={invoice.payments}
-          onMerged={() => { getInvoice(token, invoice.id).then(onChange).catch(() => undefined) }} />
+          onMerged={() => { getInvoice(token, invoice.id).then(onChange).catch(showApiError) }} />
       )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       {adding && (

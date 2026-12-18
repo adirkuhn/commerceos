@@ -26,6 +26,10 @@
     "view": "Bekijken",
     "yes": "Ja"
   },
+  "errorToast": {
+    "dismiss": "Sluiten",
+    "loadFailed": "Dit kon niet geladen worden. Probeer het zo opnieuw."
+  },
   "fields": {
     "actions": "Acties",
     "created": "Aangemaakt",
@@ -49,6 +53,10 @@
   },
   "language": {
     "label": "Taal"
+  },
+  "monthPicker": {
+    "month": "Maand",
+    "year": "Jaar"
   },
   "pagination": {
     "nextPage": "Volgende pagina",

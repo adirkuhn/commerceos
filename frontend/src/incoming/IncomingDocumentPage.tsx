@@ -36,6 +36,7 @@ import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { BookedAs } from '../journal/BookedAs'
 import { CreditNoteBadge, IncomingStateBadge } from './IncomingStateBadge'
 import { KINDS, type IncomingDocument, type IncomingDuplicate, type IncomingInput, type IncomingKind, type ReadingMark, type SupplierSuggestion } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
 
@@ -155,10 +156,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   useEffect(() => {
     let live = true
     getIncoming(token, id).then(d => { if (live) show(d) }).catch(e => { if (live) setError(apiErrorText(e) ?? t('doc.loadFailed')) })
-    listIncomingDuplicates(token, id).then(l => { if (live) setDups(l) }).catch(() => {})
-    listVatCodes(token).then(l => { if (live) setCodes(l.filter(c => c.kind === 'purchase' && c.active)) }).catch(() => {})
-    listLedgerAccounts(token).then(l => { if (live) setAccounts(l.filter(a => COST_TYPES.has(a.type))) }).catch(() => {})
-    listSuppliers(token).then(l => { if (live) setSuppliers(l) }).catch(() => {})
+    listIncomingDuplicates(token, id).then(l => { if (live) setDups(l) }).catch(showApiError)
+    listVatCodes(token).then(l => { if (live) setCodes(l.filter(c => c.kind === 'purchase' && c.active)) }).catch(showApiError)
+    listLedgerAccounts(token).then(l => { if (live) setAccounts(l.filter(a => COST_TYPES.has(a.type))) }).catch(showApiError)
+    listSuppliers(token).then(l => { if (live) setSuppliers(l) }).catch(showApiError)
     return () => { live = false }
   }, [token, id, show, t])
 
@@ -195,9 +196,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         if (before.lines.length === 0 && d.lines.length > 0 && !typedLines) setLinesOpen(null)
         setDoc(d)
         setForm(f => f ? mergeReading(f, before, formOf(d, i18n.language)) : formOf(d, i18n.language))
-        listIncomingDuplicates(token, id).then(setDups).catch(() => {})
+        listIncomingDuplicates(token, id).then(setDups).catch(showApiError)
         setDupsRead(n => n + 1)
-      }).catch(() => {})
+      }).catch(showApiError)
     }, READING_POLL_MS)
     return () => clearTimeout(timer)
   }, [doc, token, id, i18n.language])
@@ -232,7 +233,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         setHinted(s => new Set([...s, ...(lines.changed ? ['line_categories' as const] : []), ...(due ? ['due_date' as const] : [])]))
         return { ...f, lines: lines.lines, due_date: due || f.due_date }
       })
-    }).catch(() => {})
+    }).catch(showApiError)
   }
 
   async function readAgain() {
@@ -253,7 +254,7 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     try {
       await act(async () => {
         const d = await supplierFromReading(token, id)
-        listSuppliers(token).then(setSuppliers).catch(() => {})
+        listSuppliers(token).then(setSuppliers).catch(showApiError)
         return d
       })
     } finally {
@@ -407,9 +408,9 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
       )}
       <IncomingDuplicates token={token} only={id} reload={dupsRead} onMerged={(keepId, dropId) => {
         if (dropId === id) { onOpen(keepId); return }
-        getIncoming(token, id).then(show).catch(() => {})
-        listIncomingDuplicates(token, id).then(setDups).catch(() => {})
-      }} onNotDuplicate={() => { listIncomingDuplicates(token, id).then(setDups).catch(() => {}) }} />
+        getIncoming(token, id).then(show).catch(showApiError)
+        listIncomingDuplicates(token, id).then(setDups).catch(showApiError)
+      }} onNotDuplicate={() => { listIncomingDuplicates(token, id).then(setDups).catch(showApiError) }} />
       {doc.reading && (
         <IncomingReadingPanel reading={doc.reading} hasSupplier={!!form.supplier_id} grossMinor={payable ? live?.gross_minor ?? null : null}
           currency={form.currency} draft={draft} busy={readingBusy} onMakeSupplier={() => { void makeSupplier() }}

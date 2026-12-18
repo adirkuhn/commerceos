@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Money } from '../../format/amountVisibility'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { listOrderDrafts, type OrderDraftSummary } from './draftsApi'
+import { showApiError } from '../../components/common/errorToast'
 
 // The draft orders at the top of the orders list, marked Draft: orders
 // still being typed. They have no number and no stock yet; a click opens
@@ -15,7 +16,7 @@ export function DraftOrderRows({ token, columns, onOpen }: { token: string; colu
 
   useEffect(() => {
     let live = true
-    listOrderDrafts(token).then(d => { if (live) setDrafts(d) }).catch(() => {})
+    listOrderDrafts(token).then(d => { if (live) setDrafts(d) }).catch(showApiError)
     return () => { live = false }
   }, [token])
 
