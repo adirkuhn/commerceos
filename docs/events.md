@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-457 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+458 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -158,6 +158,7 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
+| `channels.bol_offer.push_refused` | action | A product's push to its Bol offer was refused because the product's EAN is no longer the offer's (a Bol offer cannot change EAN); nothing was sent and the old offer stays on sale on Bol until someone acts on it. Raised once per refusal, not again on later pushes that meet the same refusal; entity_id is the listing. data: product_id, product_name, connection_id, offer_id, offer_ean, ean, reason. | envelope |
 | `channels.bol_shipment_confirmation.resolved` | action | Bol finished processing a shipment confirmation. changes: status (pending -> success, failure or timeout). data: sales_order_id, external_order_id, process_status_id, error_message. | envelope |
 | `channels.bol_shipment_confirmation.sent` | action | Once the carrier scanned a Bol order's parcel, its transporter + track & trace was sent to Bol so the order closes there (action create_shipment), or -- when the parcel Bol was told about had been cancelled and replaced -- the shipment on Bol was corrected (action update_transport, one per Bol transport). Status pending while Bol processes it; failure when it could not be sent (Bol refused it, or the carrier has no Bol transporter code) and must be fixed by hand in Bol. data: sales_order_id, shipment_id, connection_id, external_order_id, action, transport_id, transporter_code, track_and_trace, process_status_id, status (pending, success, failure, timeout), error_message. | envelope |
 | `channels.category.imported` | action | A category was created from an external shop's category while importing its products. data: provider, external_id, name, slug, parent_id. | envelope |
