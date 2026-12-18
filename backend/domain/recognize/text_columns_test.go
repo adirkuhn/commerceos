@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -244,12 +243,15 @@ func TestColumnLinesThatDoNotAddUp(t *testing.T) {
 
 // bigInvoice is a synthetic wide invoice of about 150,000 characters: many
 // pages of rows of a column table.
-func bigInvoice() (string, int) {
+func bigInvoice() (string, int) { return bigInvoiceOf(150_000) }
+
+// bigInvoiceOf is bigInvoice of about size characters before its margin.
+func bigInvoiceOf(size int) (string, int) {
 	head := "Lote        Validade       Referência    Descrição                    Quant.  Uni   Preço S/IVA    Desc.   IVA    Valor Liquido"
 	var b strings.Builder
 	b.WriteString("EXEMPLO DISTRIBUICAO, LDA.\nContribuinte: 123456789\nData de Emissão: 2026-11-05\n")
 	rows, cents := 0, 0
-	for page := 0; b.Len() < 150_000; page++ {
+	for page := 0; b.Len() < size; page++ {
 		b.WriteString(head + strings.Repeat(" ", 150) + "\n")
 		if page > 0 {
 			fmt.Fprintf(&b, "%s Transporte %s %d,%02d €\n", strings.Repeat(" ", 150), strings.Repeat(" ", 100), cents/100, cents%100)
@@ -269,25 +271,23 @@ func bigInvoice() (string, int) {
 	return margin + strings.ReplaceAll(b.String(), "\n", "\n"+margin), rows
 }
 
-func TestParseTextBigColumnTableIsFast(t *testing.T) {
-	text, rows := bigInvoice()
-	// The fastest of three runs, so a busy machine (tests of other packages
-	// running alongside) does not fail it; a slow parse is slow every time.
-	var took time.Duration
-	for i := range 3 {
-		start := time.Now()
-		got := ParseText(text, today)
-		if d := time.Since(start); i == 0 || d < took {
-			took = d
-		}
-		if len(got.Lines) != rows {
+// A big column table is read in full, and the work grows with the text,
+// not faster: twice the text takes about twice the allocations. Counting
+// allocations instead of timing the parse keeps the test steady on a busy
+// machine (#180); BenchmarkParseTextBigColumnTable measures the time.
+func TestParseTextBigColumnTableGrowsWithTheText(t *testing.T) {
+	work := func(size int) float64 {
+		text, rows := bigInvoiceOf(size)
+		if got := ParseText(text, today); len(got.Lines) != rows {
 			t.Fatalf("lines = %d, want %d", len(got.Lines), rows)
 		}
+		return testing.AllocsPerRun(1, func() { ParseText(text, today) })
 	}
-	// It takes about 100 ms on an idle machine; the budget leaves room for a
-	// loaded one and still catches a parse that grows faster than the text.
-	if budget := time.Second; !raceEnabled && took > budget {
-		t.Errorf("ParseText of %d characters took %v, want under %v", len(text), took, budget)
+	single, double := work(75_000), work(150_000)
+	// About 1.85 today; a parse that compares every row with every other
+	// row would be near 4.
+	if ratio := double / single; ratio > 2.5 {
+		t.Errorf("twice the text took %.0f allocations against %.0f (%.2fx), want under 2.5x", double, single, ratio)
 	}
 }
 

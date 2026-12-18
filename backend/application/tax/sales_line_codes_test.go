@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -119,17 +118,21 @@ func TestSalesLineCodes_readErrorsPropagate(t *testing.T) {
 	require.Error(t, err)
 }
 
-// One read of the codes for a whole order, however many lines it has.
+// One read of the codes for a whole order, however many lines it has: the
+// work is counted (reads of the codes), not timed, so a busy machine
+// cannot fail it (#180).
 func TestSalesLineCodes_bulkOrderReadsTheCodesOnce(t *testing.T) {
 	codes := &countingCodes{stubVATCodes: dutchCodes()}
 	o, err := apptax.NewSalesLineCodes(codes, wooLinks(), &stubOrderProblems{}).ForOrder(context.Background(), "woocommerce")
 	require.NoError(t, err)
-	start := time.Now()
+	picked := 0
 	for i := 0; i < 100000; i++ {
-		require.NotNil(t, o.Pick(vat.SoldLine{Net: int64(100 + i), Tax: int64(100+i) * 9 / 100, Quantity: 1, TaxKnown: true, ClassCodeID: o.Class("standard")}))
+		if o.Pick(vat.SoldLine{Net: int64(100 + i), Tax: int64(100+i) * 9 / 100, Quantity: 1, TaxKnown: true, ClassCodeID: o.Class("standard")}) != nil {
+			picked++
+		}
 	}
-	assert.Less(t, time.Since(start), 2*time.Second, "100k lines")
-	assert.Equal(t, 1, codes.calls)
+	assert.Equal(t, 100000, picked, "every line gets a code")
+	assert.Equal(t, 1, codes.calls, "100k lines, one read of the codes")
 }
 
 // ── FillMissing: what trying an order's problem again does ──────────────────
