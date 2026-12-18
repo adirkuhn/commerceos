@@ -56,7 +56,22 @@ export default async function globalSetup() {
     address: { ...profile.address, postal_code: '1000 AA', city: 'Amsterdam', country: 'NL' },
   })
   // Specs that need stock use the shop's first warehouse.
-  await call('/inventory/warehouses', 'POST', { name: 'Main warehouse' })
+  const warehouse = await call('/inventory/warehouses', 'POST', { name: 'Main warehouse' }) as { id: string }
+
+  // Specs that open "the shop's first" customer, product or order skip in
+  // an empty shop: give it one of each, like a shop in use. Not named
+  // "(e2e)", so the specs' leftover sweeps keep them.
+  const customer = await call('/customers', 'POST', { first_name: 'Sample', last_name: 'Customer' }) as { id: string }
+  const product = await call('/pms/products', 'POST', { name: 'Sample product', status: 'active' }) as { id: string }
+  const variant = await call(`/pms/products/${product.id}/variants`, 'POST', { name: 'Default' }) as { id: string }
+  const sku = await call(`/pms/variants/${variant.id}/skus`, 'POST', {
+    sku_code: 'SAMPLE-1', price_minor_units: 1000, currency_code: 'EUR', status: 'active', tracks_expiry: false,
+  }) as { id: string }
+  await call('/sales-orders', 'POST', {
+    status: 'processing', warehouse_id: warehouse.id, customer_id: customer.id, currency_code: 'EUR', occurred_at: new Date().toISOString(),
+    billing: { first_name: 'Sample', last_name: 'Customer', address_1: 'Voorbeeldstraat 1', postcode: '1000 AA', city: 'Amsterdam', country: 'NL', email: 'sample@example.com' },
+    line_items: [{ sku_id: sku.id, name: 'Sample product', quantity: 1, price_minor_units: 1000 }],
+  })
 
   await ctx.dispose()
 
