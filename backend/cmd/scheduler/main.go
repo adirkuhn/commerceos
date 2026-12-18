@@ -352,6 +352,13 @@ func main() {
 		defer sub.Unsubscribe()
 	}
 
+	// A refused Bol push tells the shop the old offer is still on sale (GitHub issue 178).
+	bolPushRefusedConsumer := consumers.NewBolPushRefusedConsumer(processedEventRepo, channelsapp.NewNotifyBolPushRefusedUseCase(notifyUC), js)
+	if sub := subscribeConsumer(js, events.BolOfferPushRefused.Subject, consumers.BolPushRefusedConsumerName,
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, bolPushRefusedConsumer.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
+
 	ensureStockExpiryDefaultsUC := messagecenterapp.NewEnsureStockExpiryDefaultsUseCase(db, repositories.NewAutomationRuleRepo(db), repositories.NewMessageTemplateRepo(db),
 		outboxRepo, settingsapp.NewGetTenantSettingsUseCase(db, settingsRepo))
 	stockExpiryDefaultsConsumer := consumers.NewStockExpiryDefaultsConsumer(processedEventRepo, ensureStockExpiryDefaultsUC, js)

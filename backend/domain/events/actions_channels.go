@@ -41,6 +41,8 @@ var (
 		"A listing was taken off sale on its channel because the product is no longer active (Woo status pushed, Bol offer put on hold). data: product_id, connection_id, provider, external_id.")
 	ProductListingUngated = defineAction("channels.product_listing.ungated",
 		"A gated listing went back on sale after the product became active again. data: product_id, connection_id, provider, external_id.")
+	BolOfferPushRefused = defineAction("channels.bol_offer.push_refused",
+		"A product's push to its Bol offer was refused because the product's EAN is no longer the offer's (a Bol offer cannot change EAN); nothing was sent and the old offer stays on sale on Bol until someone acts on it. Raised once per refusal, not again on later pushes that meet the same refusal; entity_id is the listing. data: product_id, product_name, connection_id, offer_id, offer_ean, ean, reason.")
 )
 
 // Imports from external channels -- records created in other modules

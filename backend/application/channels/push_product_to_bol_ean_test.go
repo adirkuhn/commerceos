@@ -8,7 +8,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appchannels "github.com/adirkuhn/commerceos/application/channels"
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
+	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 )
@@ -176,4 +178,60 @@ func TestPushProductToBol_linkedByEAN_storesItsEAN(t *testing.T) {
 	require.Len(t, h.listingRepo.created, 1)
 	assert.Equal(t, "offer-a", h.listingRepo.created[0].ExternalID)
 	assert.Equal(t, eanA, h.listingRepo.created[0].ExternalEAN)
+}
+
+func newBolUseCaseWithOutbox(t *testing.T, h *pushHarness, client integrationsDomain.BolClient, mockTxCount int, outbox *eventrecordtest.Outbox) *appchannels.PushProductToBolUseCase {
+	t.Helper()
+	return appchannels.NewPushProductToBolUseCase(
+		newMockGormDB(t, mockTxCount), h.connRepo, &fakeBolClientFactory{client: client}, testEncryptionSecret,
+		h.productRepo, h.variantRepo, h.skuRepo, h.listingRepo, h.overrideRepo, h.variantOvr, h.contentRepo, h.syncLogRepo, h.stockLevel,
+		&fakeNotifier{}, outbox, h.vatRates,
+	)
+}
+
+func TestPushProductToBol_eanChanged_raisesPushRefused(t *testing.T) {
+	h := newBolPushHarness(singleBolProduct(eanB))
+	h.listingRepo.listByProduct["prod-1"] = []channelsDomain.ProductChannelListing{
+		{ID: "listing-1", ProductID: "prod-1", ConnectionID: "conn-1", Provider: "bol", ExternalID: "offer-a", ExternalEAN: eanA, SyncStatus: channelsDomain.SyncStatusSynced},
+	}
+	outbox := &eventrecordtest.Outbox{}
+
+	_, err := newBolUseCaseWithOutbox(t, h, failOnWrite(t), 10, outbox).Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
+	require.ErrorIs(t, err, channelsDomain.ErrBolOfferEANChanged)
+
+	var refused []eventrecordtest.Event
+	for _, e := range outbox.Events {
+		if e.Subject == events.BolOfferPushRefused.Subject {
+			refused = append(refused, e)
+		}
+	}
+	require.Len(t, refused, 1, "got %v", outbox.Subjects())
+	assert.Equal(t, "listing-1", refused[0].Payload["entity_id"])
+	data := refused[0].Data()
+	assert.Equal(t, "prod-1", data["product_id"])
+	assert.Equal(t, "Widget", data["product_name"])
+	assert.Equal(t, "conn-1", data["connection_id"])
+	assert.Equal(t, "offer-a", data["offer_id"])
+	assert.Equal(t, eanA, data["offer_ean"])
+	assert.Equal(t, eanB, data["ean"])
+	assert.Contains(t, data["reason"], channelsDomain.ErrBolOfferEANChanged.Error())
+	assert.Contains(t, outbox.Subjects(), events.ProductListingUpdated.Subject, "the listing's error state has its own event")
+}
+
+// Every later push of the same product meets the same refusal: the shop
+// was told already, so it is not told again on each push.
+func TestPushProductToBol_eanChanged_alreadyRefused_raisesNothingNew(t *testing.T) {
+	h := newBolPushHarness(singleBolProduct(eanB))
+	refusal := channelsDomain.ErrBolOfferEANChanged.Error() + ": from " + eanA + " to " + eanB
+	h.listingRepo.listByProduct["prod-1"] = []channelsDomain.ProductChannelListing{
+		{ID: "listing-1", ProductID: "prod-1", ConnectionID: "conn-1", Provider: "bol", ExternalID: "offer-a", ExternalEAN: eanA,
+			SyncStatus: channelsDomain.SyncStatusError, LastSyncError: refusal},
+	}
+	outbox := &eventrecordtest.Outbox{}
+
+	_, err := newBolUseCaseWithOutbox(t, h, failOnWrite(t), 10, outbox).Execute(context.Background(), appchannels.PushProductToBolInput{ProductID: "prod-1", ConnectionID: "conn-1"})
+	require.ErrorIs(t, err, channelsDomain.ErrBolOfferEANChanged)
+
+	assert.NotContains(t, outbox.Subjects(), events.BolOfferPushRefused.Subject)
+	assert.Empty(t, h.listingRepo.updated)
 }

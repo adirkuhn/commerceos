@@ -39,6 +39,10 @@ const (
 	// the offer still isn't for sale -- see
 	// application/channels/push_product_to_bol.go.
 	TypeBolNotForSale Type = "bol.offer.not_for_sale"
+	// TypeBolPushRefused: a product's push to its Bol offer was refused
+	// (its EAN changed and a Bol offer cannot change EAN), so the old offer
+	// is still on sale -- see application/channels.NotifyBolPushRefusedUseCase.
+	TypeBolPushRefused Type = "bol.offer.push_refused"
 
 	// TypeStockCloseToExpiry is the daily stock-close-to-expiry report's
 	// bell entry. Its email is a Message Center template + rule (merchant
