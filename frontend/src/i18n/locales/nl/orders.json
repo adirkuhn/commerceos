@@ -177,7 +177,8 @@
     "orderDate": "Orderdatum",
     "yourReference": "Uw referentie",
     "channel": "Kanaal",
-    "paymentFact": "Betaling"
+    "paymentFact": "Betaling",
+    "vatRatesFailed": "De btw-codes konden niet worden gelezen; de tarieven van de regels zijn uit de bedragen berekend."
   },
   "errors": {
     "loadOrders": "Orders laden mislukt",

@@ -23,13 +23,25 @@ export function OrderPaymentNotice({ token, invoice, onChange }: {
   const [payment, setPayment] = useState<OrderPayment | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Why the payment could not be read: said, as the notice it may hide.
+  const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     let live = true
-    invoiceOrderPayment(token, invoice.id).then(p => { if (live) setPayment(p) }).catch(() => { if (live) setPayment(null) })
+    invoiceOrderPayment(token, invoice.id)
+      .then(p => { if (live) { setPayment(p); setLoadError('') } })
+      .catch(e => { if (live) { setPayment(null); setLoadError(apiErrorText(e) ?? t('orderPayment.loadFailed')) } })
     return () => { live = false }
-  }, [token, invoice.id, invoice.updated_at])
+  }, [token, invoice.id, invoice.updated_at, t])
 
+  if (loadError) {
+    return (
+      <section aria-label={t('orderPayment.title')} className="rounded-xl border border-danger/40 bg-danger/5 p-4 space-y-2 text-xs">
+        <h2 className="font-semibold text-ink">{t('orderPayment.title')}</h2>
+        <p role="alert" className="text-danger">{loadError}</p>
+      </section>
+    )
+  }
   if (!payment || ['none', 'not_paid', 'recorded'].includes(payment.state)) return null
 
   async function record() {

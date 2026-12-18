@@ -395,6 +395,7 @@
     "settings": "Formas de pagamento",
     "notBooked": "Pedido pago com {{method}}. A conta ainda não está na contabilidade, então o pagamento não foi registrado.",
     "differs": "O pedido foi pago <0>{{paid}}</0>, a fatura soma <1>{{amount}}</1>. Registre o pagamento manualmente.",
-    "failed": "Não foi possível registrar o pagamento do pedido."
+    "failed": "Não foi possível registrar o pagamento do pedido.",
+    "loadFailed": "Não foi possível ler o pagamento do pedido."
   }
 }

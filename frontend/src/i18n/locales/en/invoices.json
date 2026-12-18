@@ -395,6 +395,7 @@
     "settings": "Payment methods",
     "notBooked": "Order paid with {{method}}. Its account is not in the bookkeeping yet, so the payment is not recorded.",
     "differs": "The order was paid <0>{{paid}}</0>, the invoice comes to <1>{{amount}}</1>. Record the payment by hand.",
-    "failed": "The order's payment could not be recorded."
+    "failed": "The order's payment could not be recorded.",
+    "loadFailed": "The order's payment could not be read."
   }
 }

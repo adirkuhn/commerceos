@@ -177,7 +177,8 @@
     "orderDate": "Data do pedido",
     "yourReference": "Sua referência",
     "channel": "Canal",
-    "paymentFact": "Pagamento"
+    "paymentFact": "Pagamento",
+    "vatRatesFailed": "Não foi possível ler os códigos de IVA; as taxas das linhas são calculadas a partir dos valores."
   },
   "errors": {
     "loadOrders": "Não foi possível carregar os pedidos",

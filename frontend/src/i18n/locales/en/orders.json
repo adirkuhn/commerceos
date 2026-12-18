@@ -177,7 +177,8 @@
     "orderDate": "Order date",
     "yourReference": "Your reference",
     "channel": "Channel",
-    "paymentFact": "Payment"
+    "paymentFact": "Payment",
+    "vatRatesFailed": "The VAT codes could not be read; line rates are worked out from the amounts."
   },
   "errors": {
     "loadOrders": "Failed to load orders",

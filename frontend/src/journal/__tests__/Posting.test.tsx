@@ -165,4 +165,17 @@ describe('BookedAs', () => {
     await waitFor(() => expect(api.listEntries).toHaveBeenCalled())
     expect(container).toBeEmptyDOMElement()
   })
+
+  it('says when it could not look the entry up', async () => {
+    vi.mocked(api.listEntries).mockRejectedValue(new CodedApiError('INTERNAL', 'boom'))
+    renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" />, '/invoices')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Booked as: Something went wrong on our side. Please try again.')
+  })
+
+  it('says when it could not read where the books start', async () => {
+    vi.mocked(api.listEntries).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 20 } })
+    vi.mocked(api.getPeriodLock).mockRejectedValue(new CodedApiError('INTERNAL', 'boom'))
+    renderAt(<BookedAs token="t" sourceType="sales_invoice" sourceId="inv1" currency="EUR" date="2025-12-31" />, '/invoices')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on our side.')
+  })
 })
