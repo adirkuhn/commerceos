@@ -167,6 +167,7 @@ func parseISODate(s string) *time.Time {
 
 func (p *OpenAIDocumentParser) ExtractLineItems(ctx context.Context, doc procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
 	client := openai.NewClient(option.WithAPIKey(p.apiKey), option.WithBaseURL(p.baseURL))
+	ask := askFor(doc)
 
 	resp, err := client.Responses.New(ctx, responses.ResponseNewParams{
 		Model: p.model,
@@ -174,7 +175,7 @@ func (p *OpenAIDocumentParser) ExtractLineItems(ctx context.Context, doc procure
 			OfInputItemList: responses.ResponseInputParam{
 				responses.ResponseInputItemParamOfMessage(responses.ResponseInputMessageContentListParam{
 					{OfInputText: &responses.ResponseInputTextParam{
-						Text: extractLineItemsPrompt,
+						Text: ask.prompt,
 					}},
 					{OfInputFile: &responses.ResponseInputFileParam{
 						Filename: openai.String(doc.FileName),
@@ -186,7 +187,7 @@ func (p *OpenAIDocumentParser) ExtractLineItems(ctx context.Context, doc procure
 		Text: responses.ResponseTextConfigParam{
 			Format: responses.ResponseFormatTextConfigUnionParam{
 				OfJSONSchema: &responses.ResponseFormatTextJSONSchemaConfigParam{
-					Name: "extracted_line_items", Schema: lineItemsJSONSchema, Strict: openai.Bool(true),
+					Name: "extracted_line_items", Schema: ask.schema, Strict: openai.Bool(true),
 				},
 			},
 		},

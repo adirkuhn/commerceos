@@ -15,6 +15,10 @@ type DocumentInput struct {
 	// support, so its adapter prompts on this instead. Empty when the PDF
 	// had no extractable text layer.
 	ExtractedText string
+	// SupplierOnly asks for the supplier's name only: the adapter prompts
+	// for no line items (a reading whose lines are already good only needs
+	// its supplier named), so the reply is short and cheap.
+	SupplierOnly bool
 }
 
 // DocumentExtractionResult is what an AIDocumentParser pulls out of an

@@ -36,7 +36,7 @@ var (
 	IncomingDocumentReadRequested = defineAction("incoming.document.read_requested",
 		"A draft incoming document's file is to be read (again); entity_id is the document.")
 	IncomingDocumentRead = defineAction("incoming.document.read",
-		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled).")
+		"An incoming document's file was read and its draft filled in where it may be; entity_id is the document (data: status, source, filled, ai_reads = how often the document was sent to the AI connection so far).")
 	IncomingDocumentReadLinesChosen = defineAction("incoming.document.read_lines_chosen",
 		"The user chose between a draft incoming document's lines and the other lines a new reading of its file proposed; entity_id is the document (data: use = mine or reading, lines).")
 	IncomingDocumentReadSupplierChosen = defineAction("incoming.document.read_supplier_chosen",

@@ -197,7 +197,9 @@ func TestImportWooOrders_reimportWithAnInvalidPresenceKeepsTheKnownPresence(t *t
 	assert.Empty(t, h.updateOrder.calls)
 }
 
-func TestImportWooOrders_reimportOfANewDayWithAnInvalidSlotKeepsTheKnownSlot(t *testing.T) {
+// #180: the known slot belongs to the old day, so a move to a new day
+// with an invalid slot clears the slot instead of carrying it over.
+func TestImportWooOrders_reimportOfANewDayWithAnInvalidSlotClearsTheSlot(t *testing.T) {
 	known := knownFrozenBooking()
 	known.Date = dec12.AddDate(0, 0, -7)
 	wo := frozenWooOrder()
@@ -212,8 +214,8 @@ func TestImportWooOrders_reimportOfANewDayWithAnInvalidSlotKeepsTheKnownSlot(t *
 	require.NotNil(t, call.LocalDelivery)
 	require.NotNil(t, call.LocalDelivery.Delivery)
 	assert.Equal(t, dec12, call.LocalDelivery.Delivery.Date, "the valid new day is taken")
-	assert.Equal(t, "09:00-22:00", call.LocalDelivery.Delivery.Slot.String(), "the known slot is kept")
-	require.NotNil(t, call.LocalDelivery.Delivery.PresenceConfirmedAt)
+	assert.True(t, call.LocalDelivery.Delivery.Slot.IsZero(), "the old day's slot is not carried to the new day")
+	require.NotNil(t, call.LocalDelivery.Delivery.PresenceConfirmedAt, "a valid presence from Woo is taken")
 }
 
 func TestImportWooOrders_reimportWithoutASlotOrPresenceStillClearsThem(t *testing.T) {

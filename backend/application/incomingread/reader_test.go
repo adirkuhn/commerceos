@@ -582,3 +582,63 @@ func TestRead_AgainOffersOtherLinesAsAChoice(t *testing.T) {
 	assert.Equal(t, "Printer paper", c.Lines[0].Description)
 	assert.Equal(t, int64(12100), c.Totals().Gross)
 }
+
+// #180: a good reading whose name nothing backs asks the AI model for the
+// supplier only, not for a full extraction.
+func TestRead_AnUnbackedNameAsksTheAIForTheSupplierOnly(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	d := w.docs.docs["doc-1"]
+	d.Kind = incoming.Receipt
+	w.docs.docs["doc-1"] = d
+	w.deps.TextLayer = fakeText{text: goodReceipt}
+	ai := &fakeAI{res: procurementDomain.DocumentExtractionResult{SupplierName: "Example Office Supplies"}}
+	w.deps.AI = ai
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	require.Equal(t, 1, ai.calls)
+	assert.True(t, ai.got.SupplierOnly, "only the supplier is asked for")
+}
+
+func TestRead_AReadingWithoutLinesAsksTheAIForEverything(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+	ai := &fakeAI{}
+	w.deps.AI = ai
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	require.Equal(t, 1, ai.calls)
+	assert.False(t, ai.got.SupplierOnly)
+	assert.Equal(t, 1, w.recs.recs["doc-1"].AIReads, "the ask is counted on the document")
+}
+
+// #180: reading a document again asks the AI model at most
+// incoming.MaxAIReads times; after that the rules' reading stands.
+func TestRead_AsksTheAIAtMostMaxAIReadsTimesPerDocument(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+	ai := &fakeAI{}
+	w.deps.AI = ai
+
+	for i := 0; i < incoming.MaxAIReads+2; i++ {
+		rec := w.recs.recs["doc-1"]
+		rec.DocumentID, rec.Status = "doc-1", incoming.ReadPending
+		w.recs.recs["doc-1"] = rec
+		w.deps.DB = mockDB(t)
+		require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+	}
+
+	assert.Equal(t, incoming.MaxAIReads, ai.calls)
+	assert.Equal(t, incoming.MaxAIReads, w.recs.recs["doc-1"].AIReads)
+	assert.Equal(t, incoming.ReadDone, w.recs.recs["doc-1"].Status, "the reading still finishes without the AI")
+}
+
+func TestRead_NoAIConnectionIsNotCountedAsAnAsk(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Zero(t, w.recs.recs["doc-1"].AIReads)
+}
