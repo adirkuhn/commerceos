@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import Pagination from '../components/common/Pagination'
 import { listPayouts } from './api'
-import { EntityLink } from '../entities/EntityLink'
+import { entityPath } from '../entities/entityTypes'
 import type { ProviderPayout } from './types'
 
 const PER_PAGE = 20
+// PAGE_PARAM keeps the page in the URL, beside the account page's own.
+const PAGE_PARAM = 'payouts_page'
 const TH = 'px-3 py-2 font-medium text-ink-4 caps-label'
 
 // A payment provider account's payouts (from its payout reports), latest
 // first: per payout what it collected, the refunds and chargebacks, the
-// fees the provider kept and the net paid out. Each opens its own page.
+// fees the provider kept and the net paid out. Each opens its own page by
+// a plain link: the list does not hover-card its own records.
 export function PayoutsSection({ token, accountId, currency, reload }: {
   token: string
   accountId: string
@@ -22,7 +26,14 @@ export function PayoutsSection({ token, accountId, currency, reload }: {
 }) {
   const { t } = useTranslation('bank')
   const { formatDate } = useDateFormat()
-  const [page, setPage] = useState(1)
+  const [params, setParams] = useSearchParams()
+  const page = Math.max(1, Math.floor(Number(params.get(PAGE_PARAM))) || 1)
+  const setPage = (n: number) => setParams(p => {
+    const next = new URLSearchParams(p)
+    if (n > 1) next.set(PAGE_PARAM, String(n))
+    else next.delete(PAGE_PARAM)
+    return next
+  })
   const [payouts, setPayouts] = useState<ProviderPayout[] | null>(null)
   const [total, setTotal] = useState(0)
   const [error, setError] = useState('')
@@ -57,7 +68,7 @@ export function PayoutsSection({ token, accountId, currency, reload }: {
             <tr key={p.id} className="border-b border-line/60 hover:bg-hover/50">
               <td className="px-3 py-2 whitespace-nowrap text-ink-2">{formatDate(p.paid_on)}</td>
               <td className="px-3 py-2">
-                <EntityLink type="provider-payout" id={p.id} className="font-mono text-accent hover:underline">{p.external_id}</EntityLink>
+                <Link to={entityPath('provider-payout', p.id)} className="font-mono text-accent hover:underline">{p.external_id}</Link>
               </td>
               <td className="px-3 py-2 text-right tabular-nums"><Money minor={p.totals.charges_minor} currency={currency} /></td>
               <td className="px-3 py-2 text-right tabular-nums hidden md:table-cell">

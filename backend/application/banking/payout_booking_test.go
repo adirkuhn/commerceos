@@ -418,3 +418,15 @@ func TestImportPayouts_ARowThatFitsAnEarlierPayoutTooIsNotMatched(t *testing.T) 
 	assert.Zero(t, got.Booking.RowsMatched)
 	assert.Zero(t, d.repo.txs[row].LinkedMinor)
 }
+
+// A report holding payouts in two currencies reads those in the
+// account's and names the others (#180).
+func TestImportPayouts_PayoutsInAnotherCurrencyAreSkippedAndNamed(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	report := bookingReport + "po_USD,2026-11-04 00:00:00,txn_u,2026-11-01 10:00:00,usd,40.00,1.00,charge,Order 9,pi_9\n"
+	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(report)})
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Added)
+	assert.Equal(t, []banking.SkippedPayout{{ExternalID: "po_USD", Currency: "USD"}}, got.Skipped)
+	assert.Len(t, d.payouts.all, 1)
+}

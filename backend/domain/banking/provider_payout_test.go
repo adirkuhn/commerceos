@@ -37,9 +37,12 @@ func TestPayoutsFromFile(t *testing.T) {
 			{ID: "txn_1", Kind: bankfile.PayoutCharge, Date: d, Gross: 1000, Fee: 30, Description: "  Order\n 1 ", PaymentRef: "pi_1"}}},
 		{ID: "po_empty", Date: d},
 	}
-	got, err := PayoutsFromFile(provider, in, d)
+	got, skipped, err := PayoutsFromFile(provider, in, d)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(skipped) != 0 {
+		t.Errorf("skipped = %+v", skipped)
 	}
 	if len(got) != 1 {
 		t.Fatalf("payouts = %d", len(got))
@@ -68,14 +71,39 @@ func TestPayoutsFromFile_Refusals(t *testing.T) {
 	}{
 		{"bank account", bank, []bankfile.Payout{{ID: "p", Lines: []bankfile.PayoutLine{line}}}, ErrPayoutsNotProvider},
 		{"inactive", inactive, []bankfile.Payout{{ID: "p", Lines: []bankfile.PayoutLine{line}}}, ErrInactive},
-		{"payout currency", provider, []bankfile.Payout{{ID: "p", Currency: "USD", Lines: []bankfile.PayoutLine{line}}}, ErrCurrencyMismatch},
+		{"only another currency", provider, []bankfile.Payout{{ID: "p", Currency: "USD", Lines: []bankfile.PayoutLine{line}}}, ErrCurrencyMismatch},
 		{"line currency", provider, []bankfile.Payout{{ID: "p", Lines: []bankfile.PayoutLine{{ID: "x", Currency: "GBP", Gross: 1}}}}, ErrCurrencyMismatch},
 		{"nothing", provider, nil, ErrPayoutsEmpty},
 	}
 	for _, c := range cases {
-		if _, err := PayoutsFromFile(c.a, c.in, d); !errors.Is(err, c.want) {
+		if _, _, err := PayoutsFromFile(c.a, c.in, d); !errors.Is(err, c.want) {
 			t.Errorf("%s: err = %v, want %v", c.name, err, c.want)
 		}
+	}
+}
+
+// A report with payouts in several currencies: those in the account's
+// are read, the others skipped and named (#180).
+func TestPayoutsFromFile_SkipsPayoutsInOtherCurrencies(t *testing.T) {
+	d := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	line := func(id, ccy string) bankfile.PayoutLine {
+		return bankfile.PayoutLine{ID: id, Kind: bankfile.PayoutCharge, Date: d, Gross: 1000, Currency: ccy}
+	}
+	in := []bankfile.Payout{
+		{ID: "po_eur", Date: d, Currency: "EUR", Lines: []bankfile.PayoutLine{line("a", "EUR")}},
+		{ID: "po_usd", Date: d, Currency: "USD", Lines: []bankfile.PayoutLine{line("b", "USD")}},
+		{ID: "po_mixed", Date: d, Lines: []bankfile.PayoutLine{line("c", "EUR"), line("d", "GBP")}},
+	}
+	got, skipped, err := PayoutsFromFile(provider, in, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ExternalID != "po_eur" {
+		t.Fatalf("payouts = %+v", got)
+	}
+	want := []SkippedPayout{{ExternalID: "po_usd", Currency: "USD"}, {ExternalID: "po_mixed", Currency: "GBP"}}
+	if len(skipped) != 2 || skipped[0] != want[0] || skipped[1] != want[1] {
+		t.Errorf("skipped = %+v, want %+v", skipped, want)
 	}
 }
 

@@ -512,7 +512,7 @@ func fromMapping(b genbank.CsvMapping) bankfile.CSVMapping {
 	return bankfile.CSVMapping{Delimiter: delimiters[string(b.Delimiter)], DecimalComma: b.DecimalComma, DateFormat: string(b.DateFormat),
 		SkipRows: b.SkipRows, Date: b.DateColumn, Amount: b.AmountColumn, Debit: b.DebitColumn, Credit: b.CreditColumn,
 		Counterparty: b.CounterpartyColumn, IBAN: b.IbanColumn, Description: b.DescriptionColumn, Reference: b.ReferenceColumn,
-		Payout: b.PayoutColumn, Fee: b.FeeColumn}
+		Payout: b.PayoutColumn, Fee: b.FeeColumn, Type: b.TypeColumn}
 }
 
 func toMapping(m *bankfile.CSVMapping) *genbank.CsvMapping {
@@ -522,5 +522,5 @@ func toMapping(m *bankfile.CSVMapping) *genbank.CsvMapping {
 	return &genbank.CsvMapping{Delimiter: genbank.CsvMappingDelimiter(delimiterName(string(m.Delimiter))), DecimalComma: m.DecimalComma,
 		DateFormat: genbank.DateFormat(m.DateFormat), SkipRows: m.SkipRows, DateColumn: m.Date, AmountColumn: m.Amount,
 		DebitColumn: m.Debit, CreditColumn: m.Credit, CounterpartyColumn: m.Counterparty, IbanColumn: m.IBAN,
-		DescriptionColumn: m.Description, ReferenceColumn: m.Reference, PayoutColumn: m.Payout, FeeColumn: m.Fee}
+		DescriptionColumn: m.Description, ReferenceColumn: m.Reference, PayoutColumn: m.Payout, FeeColumn: m.Fee, TypeColumn: m.Type}
 }

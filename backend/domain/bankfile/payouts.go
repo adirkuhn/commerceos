@@ -73,9 +73,11 @@ func isStripePayouts(data []byte) bool {
 }
 
 // stripeCategories maps Stripe's reporting categories onto payout kinds;
-// the rest are other movements. The payout itself is left out.
+// the rest are other movements. The payout itself is left out. A failed
+// refund (refund_failure) is money back on the balance, neither the
+// refund nor a payment: another movement, for the shop to match.
 var stripeCategories = map[string]PayoutKind{
-	"charge": PayoutCharge, "refund": PayoutRefund, "refund_failure": PayoutRefund,
+	"charge": PayoutCharge, "refund": PayoutRefund,
 	"dispute": PayoutDispute, "dispute_reversal": PayoutDispute,
 	"fee": PayoutFee, "network_cost": PayoutFee,
 }
@@ -174,8 +176,10 @@ func dateTime(s string) (time.Time, error) {
 // ParseMappedPayouts reads a provider's payout report with the shop's
 // mapping: Payout names the payout each row is settled in (rows without
 // one are not paid out yet and left out), the amount is the movement's
-// gross and Fee what the provider kept on it. A row with a positive gross
-// is a payment, a negative one a refund, and one with only a fee a fee.
+// gross and Fee what the provider kept on it. The Type column, when
+// mapped, says what a row is (see mappedKind); otherwise a row with a
+// positive gross is a payment, a negative one a refund, and one with only
+// a fee a fee.
 // A payout's date is its latest row's.
 func ParseMappedPayouts(data []byte, m CSVMapping) ([]Payout, error) {
 	if m.Payout == nil {
@@ -241,16 +245,11 @@ func ParseMappedPayouts(data []byte, m CSVMapping) ([]Payout, error) {
 		}
 		ref, ok1 := cell(m.Reference)
 		desc, ok2 := cell(m.Description)
-		if !ok1 || !ok2 {
+		typ, ok3 := cell(m.Type)
+		if !ok1 || !ok2 || !ok3 {
 			return nil, &RowError{n, "column missing"}
 		}
-		kind := PayoutCharge
-		switch {
-		case gross == 0:
-			kind = PayoutFee
-		case gross < 0:
-			kind = PayoutRefund
-		}
+		kind := mappedKind(typ, gross)
 		raw := fmt.Sprintf("%s|%s|%d|%d|%s|%s", payout, d.Format(time.DateOnly), gross, fee, ref, desc)
 		seen[raw]++
 		sum := sha256.Sum256([]byte(fmt.Sprintf("%s|%d", raw, seen[raw])))
@@ -258,6 +257,30 @@ func ParseMappedPayouts(data []byte, m CSVMapping) ([]Payout, error) {
 			Description: desc, PaymentRef: ref})
 	}
 	return g.list(), nil
+}
+
+// mappedKind is what a mapped report's row is, by its type (a provider's
+// word for it, e.g. Revolut's PAYMENT, REFUND, CHARGEBACK, FEE), else by
+// its gross: positive a payment, negative a refund, none a fee.
+func mappedKind(typ string, gross int64) PayoutKind {
+	t := strings.ToLower(typ)
+	switch {
+	case strings.Contains(t, "chargeback"), strings.Contains(t, "dispute"):
+		return PayoutDispute
+	case strings.Contains(t, "refund") && (strings.Contains(t, "fail") || strings.Contains(t, "revers")):
+		return PayoutOther
+	case strings.Contains(t, "refund"):
+		return PayoutRefund
+	case strings.Contains(t, "fee"):
+		return PayoutFee
+	}
+	switch {
+	case gross == 0:
+		return PayoutFee
+	case gross < 0:
+		return PayoutRefund
+	}
+	return PayoutCharge
 }
 
 // payoutGroups gathers lines into payouts in the order they first come.
