@@ -591,7 +591,7 @@
     "notMatched": "Ainda não conciliado",
     "paidOn": "Pago em {{date}}",
     "bankRow": "Recebido no banco",
-    "noBankRow": "Ainda não conciliado com um lançamento bancário: importe o extrato e depois este relatório de novo.",
+    "noBankRow": "Ainda não conciliado com um lançamento bancário. Isso acontece quando chegar o lançamento com este valor; se dois lançamentos servirem, concilie o certo manualmente.",
     "feeRow": "Tarifas lançadas",
     "kind": {
       "charge": "Pagamento",

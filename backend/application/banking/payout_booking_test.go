@@ -21,6 +21,8 @@ type memBooking struct {
 	match    *memMatch
 	payouts  *memPayouts
 	payments []banking.PaymentCandidate
+	// unmatchedCalls counts the reads of payouts without a bank row.
+	unmatchedCalls int
 }
 
 func (m *memBooking) linked() map[string]bool {
@@ -70,6 +72,23 @@ func (m *memBooking) PayoutRowCandidates(_ context.Context, provider string, amo
 			}
 			out = append(out, c)
 			break
+		}
+	}
+	return out, nil
+}
+
+func (m *memBooking) UnmatchedPayouts(_ context.Context, amounts []int64, from, to time.Time) ([]banking.ProviderPayout, error) {
+	m.unmatchedCalls++
+	var out []banking.ProviderPayout
+	for _, p := range m.payouts.all {
+		if p.BankTransactionID != nil || p.PaidOn.Before(from) || p.PaidOn.After(to) {
+			continue
+		}
+		for _, a := range amounts {
+			if a == p.Totals().NetMinor {
+				out = append(out, p)
+				break
+			}
 		}
 	}
 	return out, nil
@@ -244,4 +263,130 @@ func TestImportPayouts_BookingRefusals(t *testing.T) {
 	svc, d = setupBooking(t, fixedLock{err: boom})
 	_, err = svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
 	assert.ErrorIs(t, err, boom)
+}
+
+// bookingNet is the net of bookingReport's payout.
+const bookingNet = int64(10000 - 165 - 2000 - 3000 - 1500)
+
+// statement imports a CSV statement of the bank account with rows of
+// day,amount (in cents).
+func (d bookingDeps) statement(t *testing.T, svc *bankingapp.Service, rows ...string) banking.Import {
+	t.Helper()
+	require.NoError(t, svc.SaveMapping(shopCtx(), d.bank.ID, csvMapping()))
+	csv := "Date,Amount,Name,Description\n"
+	for _, r := range rows {
+		csv += r + ",STRIPE,STRIPE PAYOUT\n"
+	}
+	imps, err := svc.Import(shopCtx(), bankingapp.Upload{Name: "s.csv", Data: []byte(csv)}, d.bank.ID)
+	require.NoError(t, err)
+	require.Len(t, imps, 1)
+	return imps[0]
+}
+
+func (d bookingDeps) rowOn(on string, amount int64) *banking.Transaction {
+	for _, t := range d.repo.txs {
+		if t.AccountID == d.bank.ID && t.BookingDate.Format(time.DateOnly) == on && t.AmountMinor == amount {
+			return &t
+		}
+	}
+	return nil
+}
+
+func TestImport_StatementAfterPayoutReportMatchesThePayout(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Zero(t, report.Booking.RowsMatched, "no bank row yet")
+	po := report.Payouts[0].ID
+
+	d.outbox.Events = nil
+	d.booking.unmatchedCalls = 0
+	d.statement(t, svc, "2026-11-06,33.35", "2026-11-06,-4.50", "2026-11-07,12.00")
+	assert.Equal(t, 1, d.booking.unmatchedCalls, "one read of the payouts per import")
+	row := d.rowOn("2026-11-06", bookingNet)
+	require.NotNil(t, row)
+	require.NotNil(t, d.payouts.all[po].BankTransactionID)
+	assert.Equal(t, row.ID, *d.payouts.all[po].BankTransactionID)
+	assert.Equal(t, bookingNet, row.LinkedMinor, "the net matched as a transfer from the provider")
+	var booked []map[string][2]any
+	for _, e := range d.outbox.Events {
+		if e.Subject == "bank.provider_payout.booked" {
+			booked = append(booked, e.Changes())
+		}
+	}
+	require.Len(t, booked, 1)
+	assert.Equal(t, [2]any{nil, row.ID}, booked[0]["bank_transaction_id"], "before -> after")
+
+	// The same statement again adds nothing and books nothing.
+	d.outbox.Events = nil
+	again := d.statement(t, svc, "2026-11-06,33.35", "2026-11-06,-4.50", "2026-11-07,12.00")
+	assert.Zero(t, again.Added)
+	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+}
+
+func TestCreateTransaction_ManualRowMatchesThePayout(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	tx, err := svc.CreateTransaction(shopCtx(), d.bank.ID, banking.TransactionInput{BookingDate: time.Date(2026, 11, 5, 0, 0, 0, 0, time.UTC),
+		AmountMinor: bookingNet, Description: "payout"})
+	require.NoError(t, err)
+	assert.Equal(t, tx.ID, *d.payouts.all[report.Payouts[0].ID].BankTransactionID)
+}
+
+func TestImport_StatementWithTwoRowsOfThePayoutsAmountLeavesItUnmatched(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+
+	d.outbox.Events = nil
+	d.statement(t, svc, "2026-11-05,33.35", "2026-11-06,33.35")
+	assert.Nil(t, d.payouts.all[report.Payouts[0].ID].BankTransactionID, "never guess")
+	for _, tx := range d.repo.txs {
+		if tx.AccountID == d.bank.ID {
+			assert.Zero(t, tx.LinkedMinor)
+		}
+	}
+	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+}
+
+func TestImport_StatementLeavesAMatchedPayoutAlone(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	first := d.bankRow("2026-11-05", bookingNet)
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Booking.RowsMatched)
+
+	d.outbox.Events = nil
+	d.statement(t, svc, "2026-11-06,33.35")
+	assert.Equal(t, first, *d.payouts.all[report.Payouts[0].ID].BankTransactionID, "the payout keeps its row")
+	assert.Zero(t, d.rowOn("2026-11-06", bookingNet).LinkedMinor, "the new row is left for the shop")
+	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+}
+
+func TestImport_StatementRowInALockedPeriodIsNotMatched(t *testing.T) {
+	filed := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)
+	svc, d := setupBooking(t, fixedLock{lock: periods.Lock{VATTo: &filed}})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Empty(t, report.Booking.Locked, "the payout itself is open")
+
+	d.outbox.Events = nil
+	d.statement(t, svc, "2026-11-03,33.35")
+	assert.Nil(t, d.payouts.all[report.Payouts[0].ID].BankTransactionID)
+	assert.Zero(t, d.rowOn("2026-11-03", bookingNet).LinkedMinor)
+	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+}
+
+func TestImport_StatementLeavesALockedPayoutAlone(t *testing.T) {
+	closed := time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)
+	svc, d := setupBooking(t, fixedLock{lock: periods.Lock{YearsTo: &closed}})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Equal(t, []string{"po_U1"}, report.Booking.Locked)
+
+	d.outbox.Events = nil
+	d.statement(t, svc, "2026-11-05,33.35")
+	assert.Nil(t, d.payouts.all[report.Payouts[0].ID].BankTransactionID)
+	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
 }

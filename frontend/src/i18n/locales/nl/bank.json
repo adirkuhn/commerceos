@@ -591,7 +591,7 @@
     "notMatched": "Nog niet gekoppeld",
     "paidOn": "Uitbetaald op {{date}}",
     "bankRow": "Ontvangen op de bank",
-    "noBankRow": "Nog niet aan een bankregel gekoppeld: importeer het bankafschrift en daarna dit rapport opnieuw.",
+    "noBankRow": "Nog niet aan een bankregel gekoppeld. Dat gebeurt zodra de bankregel met dit bedrag binnenkomt; passen er twee regels, koppel dan zelf de juiste.",
     "feeRow": "Kosten geboekt",
     "kind": {
       "charge": "Betaling",

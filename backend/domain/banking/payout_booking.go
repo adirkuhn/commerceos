@@ -175,7 +175,6 @@ func FindPayoutRow(net int64, paidOn time.Time, cands []PayoutRowCandidate, used
 	if net <= 0 {
 		return nil
 	}
-	from, to := dateOf(paidOn).AddDate(0, 0, -PayoutDaysBefore), dateOf(paidOn).AddDate(0, 0, PayoutDaysAfter)
 	var best *PayoutRowCandidate
 	better := func(c, b PayoutRowCandidate) bool {
 		if c.AllocatedToProvider != b.AllocatedToProvider {
@@ -192,10 +191,7 @@ func FindPayoutRow(net int64, paidOn time.Time, cands []PayoutRowCandidate, used
 	}
 	for i := range cands {
 		c := cands[i]
-		if c.Claimed || used[c.ID] || c.AmountMinor != net || c.BookingDate.Before(from) || c.BookingDate.After(to) {
-			continue
-		}
-		if !c.AllocatedToProvider && c.LinkedMinor != 0 {
+		if used[c.ID] || !fitsPayout(paidOn, net, c) {
 			continue
 		}
 		if best == nil || better(c, *best) {
@@ -203,6 +199,47 @@ func FindPayoutRow(net int64, paidOn time.Time, cands []PayoutRowCandidate, used
 		}
 	}
 	return best
+}
+
+// fitsPayout says whether bank row c could have received a payout of net
+// paid out on paidOn: not another payout's, the net, booked within the
+// payout's arrival days, and unmatched or matched whole to the provider
+// by hand.
+func fitsPayout(paidOn time.Time, net int64, c PayoutRowCandidate) bool {
+	from, to := dateOf(paidOn).AddDate(0, 0, -PayoutDaysBefore), dateOf(paidOn).AddDate(0, 0, PayoutDaysAfter)
+	return !c.Claimed && c.AmountMinor == net && !c.BookingDate.Before(from) && !c.BookingDate.After(to) &&
+		(c.AllocatedToProvider || c.LinkedMinor == 0)
+}
+
+// PairArrivedRows pairs bank rows that just arrived (arrived, by id) with
+// payouts that have no bank row yet: the same rule as FindPayoutRow, but
+// a payout only gets a row when it is sure. That is when the arrived
+// row is the only row that fits the payout and the payout the only one
+// the row fits; otherwise both are left for the shop. rows are the
+// candidate rows per provider account (AllocatedToProvider is relative to
+// it). It returns the row per payout index.
+func PairArrivedRows(payouts []ProviderPayout, rows map[string][]PayoutRowCandidate, arrived map[string]bool) map[int]PayoutRowCandidate {
+	fits := map[int][]PayoutRowCandidate{}
+	perRow := map[string]int{}
+	for i, p := range payouts {
+		net := p.Totals().NetMinor
+		if p.BankTransactionID != nil || net <= 0 {
+			continue
+		}
+		for _, c := range rows[p.AccountID] {
+			if fitsPayout(p.PaidOn, net, c) {
+				fits[i] = append(fits[i], c)
+				perRow[c.ID]++
+			}
+		}
+	}
+	out := map[int]PayoutRowCandidate{}
+	for i, cs := range fits {
+		if c := cs[0]; len(cs) == 1 && arrived[c.ID] && !c.AllocatedToProvider && perRow[c.ID] == 1 {
+			out[i] = c
+		}
+	}
+	return out
 }
 
 // PayoutBookingRepository is what booking payouts reads and writes beyond
@@ -216,6 +253,10 @@ type PayoutBookingRepository interface {
 	// PayoutRowCandidates are the rows on the shop's accounts other than
 	// providerAccountID, booked from..to, with one of amounts.
 	PayoutRowCandidates(ctx context.Context, providerAccountID string, amounts []int64, from, to time.Time) ([]PayoutRowCandidate, error)
+	// UnmatchedPayouts are the payouts, with their lines, of every
+	// provider account that have no bank row yet, paid out from..to,
+	// whose net is one of amounts.
+	UnmatchedPayouts(ctx context.Context, amounts []int64, from, to time.Time) ([]ProviderPayout, error)
 	// LinkLines sets the lines' payment and row links (nil leaves one as
 	// it is).
 	LinkLines(ctx context.Context, links []LineLink) error

@@ -77,12 +77,28 @@ type Payout struct {
 const suggestionsShown = 8
 
 // matchNew matches newly added transactions that can be matched beyond
-// doubt: a sales invoice's RF reference with its exact open balance, or
-// one of the shop's rules set to apply by itself. For the rest it
+// doubt: a provider payout that has no bank row yet (matchArrivedPayouts),
+// a sales invoice's RF reference with its exact open balance, or one of
+// the shop's rules set to apply by itself. For the rest it
 // proposes the document one clearly pays, for the shop to confirm.
 func (s *Service) matchNew(ctx context.Context, a banking.Account, added []banking.Transaction) error {
 	if s.match == nil || len(added) == 0 {
 		return nil
+	}
+	// A provider's payout that came in is a transfer from the provider:
+	// the payout report may have been read before the statement.
+	payouts, err := s.matchArrivedPayouts(ctx, a, added)
+	if err != nil {
+		return err
+	}
+	if len(payouts) > 0 {
+		var left []banking.Transaction
+		for _, t := range added {
+			if !payouts[t.ID] {
+				left = append(left, t)
+			}
+		}
+		added = left
 	}
 	rules, err := s.match.ListRules(ctx)
 	if err != nil {
