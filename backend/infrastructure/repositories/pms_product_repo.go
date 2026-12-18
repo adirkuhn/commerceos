@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -72,6 +73,9 @@ func (r *ProductRepo) Create(ctx context.Context, p *pmsDomain.Product) error {
 		UpdatedAt:                   p.UpdatedAt,
 	}
 	if err := tx.Create(&m).Error; err != nil {
+		if slugTaken(err) {
+			return pmsDomain.ErrDuplicateSlug
+		}
 		return fmt.Errorf("productRepo.Create: %w", err)
 	}
 	p.ID = m.ID
@@ -390,6 +394,9 @@ func (r *ProductRepo) Update(ctx context.Context, p *pmsDomain.Product) error {
 			"sync_variants_as_woo_variations": p.SyncVariantsAsWooVariations,
 			"updated_at":                      p.UpdatedAt,
 		}).Error; err != nil {
+		if slugTaken(err) {
+			return pmsDomain.ErrDuplicateSlug
+		}
 		return fmt.Errorf("productRepo.Update: %w", err)
 	}
 	return nil
@@ -508,4 +515,11 @@ func (p *productTranslations) Scan(value any) error {
 	default:
 		return fmt.Errorf("productTranslations.Scan: unsupported type %T", value)
 	}
+}
+
+// slugTaken: another product of the shop got the slug between the use
+// case's check and this write (two made at the same moment).
+func slugTaken(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "products_tenant_id_slug_key"
 }
