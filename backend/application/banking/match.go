@@ -13,13 +13,20 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-// Invoices is what matching needs of the sales invoices.
+// Invoices is what matching reads of the sales invoices.
 type Invoices interface {
 	Get(ctx context.Context, id string) (*invoices.Invoice, error)
 	List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error)
-	AddPayment(ctx context.Context, p *invoices.Payment) error
-	DeletePayment(ctx context.Context, invoiceID, paymentID string) error
 	BookPayment(ctx context.Context, p invoices.Payment) error
+}
+
+// InvoicePayments records and deletes a sales invoice's payment through
+// the invoices use case, in matching's transaction: the invoice's rules
+// apply (an invoice that said it was paid asks to be paid again when its
+// payment goes) and it records the payment's events.
+type InvoicePayments interface {
+	AddPaymentInTx(ctx context.Context, p *invoices.Payment) error
+	DeletePaymentInTx(ctx context.Context, invoiceID, paymentID string) error
 }
 
 // Incoming is what matching needs of the incoming documents.
@@ -33,8 +40,8 @@ type Incoming interface {
 
 // WithMatching gives the service what it needs to match transactions;
 // without it imported transactions are left unmatched.
-func (s *Service) WithMatching(m banking.MatchRepository, inv Invoices, inc Incoming) *Service {
-	s.match, s.invoices, s.incoming = m, inv, inc
+func (s *Service) WithMatching(m banking.MatchRepository, inv Invoices, pays InvoicePayments, inc Incoming) *Service {
+	s.match, s.invoices, s.invoicePays, s.incoming = m, inv, pays, inc
 	return s
 }
 
@@ -305,16 +312,10 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 		return err
 	}
 	p.BankTransactionID, p.BankLink, p.CreatedAt = &t.ID, string(via), today
-	if err := s.invoices.AddPayment(ctx, &p); err != nil {
+	if err := s.invoicePays.AddPaymentInTx(ctx, &p); err != nil {
 		return err
 	}
 	if err := s.dropProposals(ctx, t.ID, banking.TargetInvoice, inv.ID); err != nil {
-		return err
-	}
-	if err := eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, eventrecord.Data{
-		"invoice_id": inv.ID, "amount_minor_units": p.AmountMinor, "currency": inv.Currency,
-		"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": inv.Settlement(today).Balance - p.AmountMinor,
-	}); err != nil {
 		return err
 	}
 	return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{
@@ -803,11 +804,7 @@ func (s *Service) Unlink(ctx context.Context, transactionID string, in UnlinkInp
 			}
 			target, amount = string(found.Kind), found.AmountMinor
 			if found.Kind == banking.TargetInvoice {
-				err = s.invoices.DeletePayment(ctx, found.TargetID, found.PaymentID)
-				if err == nil {
-					err = eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, found.PaymentID, eventrecord.Data{
-						"invoice_id": found.TargetID, "amount_minor_units": found.AmountMinor})
-				}
+				err = s.invoicePays.DeletePaymentInTx(ctx, found.TargetID, found.PaymentID)
 			} else {
 				err = s.incoming.DeletePayment(ctx, found.TargetID, found.PaymentID)
 				if err == nil {

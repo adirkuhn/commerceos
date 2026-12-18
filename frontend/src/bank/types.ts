@@ -238,7 +238,7 @@ export interface LinkInput {
 export interface ProviderOrder { order_id: string; number: string; paid_at: string; total_minor: number; currency: string }
 
 /** estimated: orders less the payout; typed: from the provider's statement; unknown: no orders explain it. */
-export type FeeDetail = 'estimated' | 'typed' | 'unknown'
+export type FeeDetail = 'estimated' | 'typed' | 'unknown' | 'report'
 
 export interface Payout {
   from: string | null

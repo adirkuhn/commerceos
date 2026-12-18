@@ -200,3 +200,30 @@ func TestInvoicePayment_saysPaid(t *testing.T) {
 		assert.Equal(t, want, says, id)
 	}
 }
+
+// SaysPaid with a workflow whose paid text the shop wrote itself: an
+// invoice keeping that text says paid, and so does one issued with the
+// standard paid text before the shop wrote its own (#180).
+func TestInvoicePayment_saysPaidWithTheWorkflowsOwnPaidText(t *testing.T) {
+	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
+	due := day.AddDate(0, 0, 30)
+	own := trade
+	own.PaidPaymentTexts = map[string]string{"nl": "Factuur {invoice_number} is al betaald, dank je!"}
+	issued := func(id, text string) *invoices.Invoice {
+		return &invoices.Invoice{ID: id, Number: "2026-0009", Status: invoices.Issued, Language: "nl", IssueDate: &day, DueDate: &due,
+			Currency: "EUR", WorkflowID: &own.ID, PaymentText: text, BillTo: invoices.BillTo{Name: "Jan Voorbeeld"},
+			Lines: []invoices.Line{{Description: "Koffie", QuantityMilli: 1000, UnitPriceMinor: 1000, VATRateBasisPoints: 2100}}}
+	}
+	all := stubInvoices{
+		"inv-own":      issued("inv-own", "Factuur 2026-0009 is al betaald, dank je!"),
+		"inv-standard": issued("inv-standard", workflows.StandardPaidPaymentText("nl")),
+		"inv-pay":      issued("inv-pay", "Betaal € 12,10 voor 27-12-2026 met kenmerk RF09 2026 0009."),
+		"inv-other":    issued("inv-other", "Factuur 2026-0001 is al betaald, dank je!"),
+	}
+	f := withWorkflows(t, stubWorkflows{own}, all)
+	for id, want := range map[string]bool{"inv-own": true, "inv-standard": true, "inv-pay": false, "inv-other": false} {
+		says, err := f.svc.SaysPaid(context.Background(), *all[id])
+		require.NoError(t, err)
+		assert.Equal(t, want, says, id)
+	}
+}
