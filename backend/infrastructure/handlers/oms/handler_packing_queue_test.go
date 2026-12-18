@@ -23,10 +23,11 @@ type stubListPackingQueue struct {
 	gotPage    int
 	gotPerPage int
 	gotView    omsDomain.QueueView
+	gotDay     omsDomain.QueueDay
 }
 
-func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int, view omsDomain.QueueView) (*appoms.ListQueueResult, error) {
-	s.gotPage, s.gotPerPage, s.gotView = page, perPage, view
+func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*appoms.ListQueueResult, error) {
+	s.gotPage, s.gotPerPage, s.gotView, s.gotDay = page, perPage, view, day
 	if s.err != nil {
 		return nil, s.err
 	}
@@ -169,6 +170,44 @@ func TestListQueues_passTheView(t *testing.T) {
 	assert.Equal(t, omsDomain.QueueViewFrozen, s.queue.gotView)
 	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=regular", nil).Code)
 	assert.Equal(t, omsDomain.QueueViewRegular, s.pickingQueue.gotView)
+}
+
+func TestListQueues_passTheDeliveryDay(t *testing.T) {
+	s := newLockStubs()
+	r := newTestRouterAs(middleware.RoleCustomerUser, s)
+
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/packing-queue?view=frozen&date=next", nil).Code)
+	assert.True(t, s.queue.gotDay.Next)
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=frozen&date=2026-12-12", nil).Code)
+	assert.Equal(t, "2026-12-12", s.pickingQueue.gotDay.String())
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=frozen", nil).Code)
+	assert.Equal(t, omsDomain.QueueDay{}, s.pickingQueue.gotDay, "no date: every day")
+
+	w := doRequest(r, "GET", "/api/v1/packing-queue?view=frozen&date=someday", nil)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "QUEUE_DAY_INVALID")
+}
+
+func TestListQueues_returnTabCountsAndDays(t *testing.T) {
+	sat := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	s := newLockStubs()
+	s.queue.out = &appoms.ListQueueResult{Total: 2, Counts: &appoms.QueueCounts{Regular: 130, Frozen: 9},
+		Days: []omsDomain.DeliveryDayCount{{Date: &sat, Count: 2}, {Count: 7}}, Day: &omsDomain.QueueDay{Date: &sat}}
+
+	w := doRequest(newTestRouterAs(middleware.RoleCustomerUser, s), "GET", "/api/v1/packing-queue?view=frozen&date=next", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var resp genoms.OrderQueueResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.NotNil(t, resp.Data.Counts)
+	assert.Equal(t, genoms.QueueTabCounts{Regular: 130, Frozen: 9}, *resp.Data.Counts)
+	require.NotNil(t, resp.Data.Days)
+	require.Len(t, *resp.Data.Days, 2)
+	assert.Equal(t, "2026-12-12", (*resp.Data.Days)[0].Date.String())
+	assert.Nil(t, (*resp.Data.Days)[1].Date)
+	assert.Equal(t, int64(7), (*resp.Data.Days)[1].Count)
+	require.NotNil(t, resp.Data.Date)
+	assert.Equal(t, "2026-12-12", *resp.Data.Date)
 }
 
 func TestListQueues_refuseAnUnknownView(t *testing.T) {

@@ -13,7 +13,8 @@ import { filterPickingQueue } from './pickingQueueFilter'
 import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
 import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
 import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
-import { onAppointmentDay } from '../oms/queueView/queueView'
+import { QueueLoadMore } from '../oms/queueView/QueueLoadMore'
+import type { QueueSummary } from '../oms/hooks/usePackingQueue'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 
@@ -30,23 +31,26 @@ interface PickingQueueSidebarProps {
   onSelect: (entry: QueueEntry) => void
   // Regular / Frozen tabs (frozen grouped by delivery appointment).
   queueView?: QueueViewState
+  // The server's counts, day chips and next page (absent: entries is the
+  // whole queue).
+  summary?: QueueSummary
 }
 
 // The picking queue: orders still to pick, searchable, with who is working
 // each and whether packing already has it.
-export function PickingQueueSidebar({ entries, loading, error, activeOrderId, activeInProgress, viewId, nameFor, onSelect, queueView = WHOLE_QUEUE }: PickingQueueSidebarProps) {
+export function PickingQueueSidebar({ entries, loading, error, activeOrderId, activeInProgress, viewId, nameFor, onSelect, queueView = WHOLE_QUEUE, summary }: PickingQueueSidebarProps) {
   const { t } = useTranslation(['picking', 'common', 'orders'])
   const [search, setSearch] = useState('')
-  const filteredEntries = filterPickingQueue(onAppointmentDay(entries, queueView.day), search)
+  const filteredEntries = filterPickingQueue(entries, search)
 
   return (
     <div className="w-64 border-r border-line bg-sunken flex flex-col overflow-hidden shrink-0">
       <div className="px-4 py-3 border-b border-line">
         <h2 className="caps-label-widest text-2xs font-bold text-ink">{t('queue.title')}</h2>
-        <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: entries.length })}</p>
+        <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: summary?.total ?? entries.length })}</p>
       </div>
-      <QueueViewTabs state={queueView} />
-      <AppointmentDayFilter state={queueView} entries={entries} />
+      <QueueViewTabs state={queueView} counts={summary?.counts} />
+      <AppointmentDayFilter state={queueView} days={summary?.days ?? null} listed={summary?.listedDay ?? null} />
       <div className="px-3 py-2 border-b border-line">
         <div className="relative">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4" />
@@ -94,6 +98,7 @@ export function PickingQueueSidebar({ entries, loading, error, activeOrderId, ac
             </button>
           )
         }}</AppointmentGroups>
+        {summary && <QueueLoadMore shown={entries.length} total={summary.total} hasMore={summary.hasMore} onLoadMore={summary.loadMore} />}
       </div>
     </div>
   )

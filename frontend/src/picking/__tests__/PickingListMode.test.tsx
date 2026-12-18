@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { WHOLE_QUEUE } from '../../oms/queueView/useQueueView'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -41,7 +42,7 @@ beforeEach(() => {
 
 describe('PickingListMode', () => {
   it('lists the picking queue (unpicked, pickable status, no POS -- backend rule)', async () => {
-    renderAt(<PickingListMode token="tok" />, '/picking')
+    renderAt(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking')
 
     expect(await screen.findByText('#1001')).toBeInTheDocument()
     expect(omsApi.listPickingQueue).toHaveBeenCalledWith('tok', { perPage: 100, view: 'all' })
@@ -49,7 +50,7 @@ describe('PickingListMode', () => {
 
   it('opening an order shows what to pick, in the URL', async () => {
     const user = userEvent.setup()
-    const { router } = renderAt(<PickingListMode token="tok" />, '/picking')
+    const { router } = renderAt(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking')
 
     await user.click(await screen.findByRole('button', { name: /#1001/ }))
 
@@ -66,7 +67,7 @@ describe('PickingListMode', () => {
   it('mark as picked removes the order from the list and says where it went', async () => {
     vi.mocked(omsApi.markOrderPicked).mockResolvedValue(null)
     const user = userEvent.setup()
-    const { router } = renderAt(<PickingListMode token="tok" />, '/picking', '/picking?order=so-1')
+    const { router } = renderAt(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking', '/picking?order=so-1')
     vi.mocked(omsApi.listPickingQueue).mockResolvedValue(queue(order({ id: 'so-2', number: '1002' })))
 
     await user.click(await screen.findByRole('button', { name: 'Mark as picked' }))
@@ -80,7 +81,7 @@ describe('PickingListMode', () => {
   it('shows why an order could not be marked picked', async () => {
     vi.mocked(omsApi.markOrderPicked).mockRejectedValue(new Error('sales order has a packing session in progress'))
     const user = userEvent.setup()
-    renderAt(<PickingListMode token="tok" />, '/picking', '/picking?order=so-1')
+    renderAt(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking', '/picking?order=so-1')
 
     await user.click(await screen.findByRole('button', { name: 'Mark as picked' }))
 
@@ -89,7 +90,7 @@ describe('PickingListMode', () => {
 
   it('Back closes the open order', async () => {
     const user = userEvent.setup()
-    const { router } = renderAt(<PickingListMode token="tok" />, '/picking')
+    const { router } = renderAt(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking')
     await user.click(await screen.findByRole('button', { name: /#1001/ }))
     await screen.findByRole('list', { name: 'Items to pick' })
 
@@ -103,7 +104,7 @@ describe('PickingListMode', () => {
       { sales_order: order(), lock: { activity: 'packing', user_id: 'u-9', since: new Date().toISOString() }, in_packing: true },
     ], total: 1 })
     const user = userEvent.setup()
-    renderAt(<PickingListMode token="tok" />, '/picking')
+    renderAt(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking')
 
     const row = await screen.findByRole('button', { name: /#1001/ })
     expect(row).toHaveTextContent('Packing')

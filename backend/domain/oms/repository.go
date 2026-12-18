@@ -100,6 +100,10 @@ type ListSalesOrdersFilter struct {
 	// matter. Either end may be open.
 	DeliveryFrom *time.Time
 	DeliveryTo   *time.Time
+	// DeliveryUnscheduled true narrows to orders without a booked own
+	// delivery day (the frozen queue's "not scheduled" orders). false
+	// means "don't filter on this".
+	DeliveryUnscheduled bool
 	// Frozen nil means "don't filter on this" -- see FrozenFilter;
 	// powers the picking/packing queues' regular and frozen views.
 	Frozen *FrozenFilter
@@ -149,6 +153,14 @@ type SalesOrderRepository interface {
 // NeedsStockReview, NeedsSKUReview).
 type SalesOrderCounter interface {
 	Count(ctx context.Context, filter ListSalesOrdersFilter) (int64, error)
+}
+
+// SalesOrderDayCounter counts the orders a ListSalesOrdersFilter matches
+// per booked delivery day, earliest first, the orders without one last
+// (Date nil) -- the frozen queue's day chips. Days without orders are
+// left out.
+type SalesOrderDayCounter interface {
+	CountByDeliveryDay(ctx context.Context, filter ListSalesOrdersFilter) ([]DeliveryDayCount, error)
 }
 
 // ChannelRevenue is one row of DashboardSalesReportRepository.RevenueByChannelSince

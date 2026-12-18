@@ -90,4 +90,39 @@ func TestSalesOrderRepo_Integration_FrozenFilter(t *testing.T) {
 	assert.ElementsMatch(t, []string{"first", "early", "late"}, booked, "no own-delivery methods: an appointment alone counts")
 	rest, _ := list(&omsDomain.FrozenFilter{Has: false}, "")
 	assert.ElementsMatch(t, []string{"unbooked", "postnl", "blank"}, rest)
+
+	// The frozen queue's day chips and one day's list (#127): counted on
+	// the server, so a queue past one page still counts every day.
+	frozenOnly := &omsDomain.FrozenFilter{OwnDeliveryMethods: []string{own}, Has: true}
+	var days []omsDomain.DeliveryDayCount
+	var unscheduled, sat []string
+	require.NoError(t, tenant.WithTenant(ctx, appDB, func(ctx context.Context) error {
+		var err error
+		if days, err = appRepo.CountByDeliveryDay(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true, Frozen: frozenOnly}); err != nil {
+			return err
+		}
+		orders, _, err := appRepo.List(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true, Frozen: frozenOnly, DeliveryUnscheduled: true})
+		if err != nil {
+			return err
+		}
+		for _, o := range orders {
+			unscheduled = append(unscheduled, o.Number)
+		}
+		d := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+		orders, _, err = appRepo.List(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true, Frozen: frozenOnly, DeliveryFrom: &d, DeliveryTo: &d})
+		for _, o := range orders {
+			sat = append(sat, o.Number)
+		}
+		return err
+	}))
+	require.Len(t, days, 3)
+	require.NotNil(t, days[0].Date)
+	assert.Equal(t, "2026-12-12", days[0].Date.Format(time.DateOnly))
+	assert.Equal(t, int64(2), days[0].Count)
+	assert.Equal(t, "2026-12-13", days[1].Date.Format(time.DateOnly))
+	assert.Equal(t, int64(1), days[1].Count)
+	assert.Nil(t, days[2].Date, "not booked yet last")
+	assert.Equal(t, int64(1), days[2].Count)
+	assert.Equal(t, []string{"unbooked"}, unscheduled)
+	assert.ElementsMatch(t, []string{"first", "early"}, sat)
 }

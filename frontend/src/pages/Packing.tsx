@@ -56,7 +56,7 @@ export default function Packing() {
   const queueView = useQueueView({ withPacked: true })
   const showPacked = queueView.tab === 'packed'
   // No token: the queue isn't read while the Packed tab shows.
-  const queue = usePackingQueue(showPacked ? '' : token ?? '', queueView.view)
+  const queue = usePackingQueue(showPacked ? '' : token ?? '', queueView.view, queueView.day)
   const nameFor = useMemberNames(token ?? '')
   // Frozen tab (only offered with Deliveries on): who delivers each order.
   const onFrozen = queueView.view === 'frozen' && !showPacked
@@ -128,7 +128,7 @@ export default function Packing() {
         currentUserId={user?.user_id ?? ''} isAdmin={isAdmin} nameFor={nameFor}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
         onSelect={pack.selectOrder} onOpenPickList={ids => setPickParam(ids.join(','))} queueView={{ ...queueView, setTab }}
-        couriers={onFrozen ? { token: token ?? '', ...orderCouriers } : undefined}
+        couriers={onFrozen ? { token: token ?? '', ...orderCouriers } : undefined} summary={queue}
       />
 
       {/* Main pack area */}

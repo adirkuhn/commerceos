@@ -12,6 +12,8 @@ import (
 
 type queueOrderLister interface {
 	List(ctx context.Context, filter omsDomain.ListSalesOrdersFilter) ([]omsDomain.SalesOrder, int64, error)
+	omsDomain.SalesOrderCounter
+	omsDomain.SalesOrderDayCounter
 }
 
 type openPickingSessionLister interface {
@@ -36,7 +38,24 @@ type packSessionScanChecker interface {
 // ListQueueResult is one page of the picking or packing queue.
 type ListQueueResult struct {
 	Entries []omsDomain.QueueEntry
-	Total   int64
+	// Total: every order the page is from (the view, on the frozen view
+	// narrowed to Day).
+	Total int64
+	// Counts: each tab's whole queue, on the regular and frozen views
+	// (nil on all).
+	Counts *QueueCounts
+	// Days: the frozen view's delivery days with their orders (every
+	// day, not only Day); nil on the other views.
+	Days []omsDomain.DeliveryDayCount
+	// Day: the delivery day the frozen view was narrowed to, next
+	// resolved; nil on the other views.
+	Day *omsDomain.QueueDay
+}
+
+// QueueCounts is how many orders each split queue tab holds.
+type QueueCounts struct {
+	Regular int64
+	Frozen  int64
 }
 
 // orderQueue lists one page of orders matching a queue filter, each with
@@ -51,17 +70,16 @@ type orderQueue struct {
 	ownDelivery ownDeliveryMethods
 }
 
-func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
-	if view != omsDomain.QueueViewAll {
-		var own omsDomain.OwnDeliveryMethods
-		if q.ownDelivery != nil {
-			var err error
-			if own, err = q.ownDelivery.OwnDeliveryMethods(ctx); err != nil {
-				return nil, err
-			}
+func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*ListQueueResult, error) {
+	var own omsDomain.OwnDeliveryMethods
+	if view != omsDomain.QueueViewAll && q.ownDelivery != nil {
+		var err error
+		if own, err = q.ownDelivery.OwnDeliveryMethods(ctx); err != nil {
+			return nil, err
 		}
-		view.Narrow(&filter, own)
 	}
+	queue := filter
+	view.Narrow(&filter, own)
 	if page <= 0 {
 		page = 1
 	}
@@ -75,6 +93,22 @@ func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFi
 
 	result := &ListQueueResult{}
 	err := tenant.WithTenant(ctx, q.db, func(ctx context.Context) error {
+		if view != omsDomain.QueueViewAll {
+			counts, err := q.tabCounts(ctx, queue, own)
+			if err != nil {
+				return err
+			}
+			result.Counts = counts
+		}
+		if view == omsDomain.QueueViewFrozen {
+			days, err := q.orderRepo.CountByDeliveryDay(ctx, filter)
+			if err != nil {
+				return err
+			}
+			resolved := day.Resolve(days)
+			resolved.Narrow(&filter)
+			result.Days, result.Day = days, &resolved
+		}
 		orders, total, err := q.orderRepo.List(ctx, filter)
 		if err != nil {
 			return err
@@ -131,6 +165,23 @@ func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFi
 	return result, nil
 }
 
+// tabCounts counts the regular and frozen tabs of queue (the queue's
+// own filter, no view applied).
+func (q orderQueue) tabCounts(ctx context.Context, queue omsDomain.ListSalesOrdersFilter, own omsDomain.OwnDeliveryMethods) (*QueueCounts, error) {
+	regular, frozen := queue, queue
+	omsDomain.QueueViewRegular.Narrow(&regular, own)
+	omsDomain.QueueViewFrozen.Narrow(&frozen, own)
+	var counts QueueCounts
+	var err error
+	if counts.Regular, err = q.orderRepo.Count(ctx, regular); err != nil {
+		return nil, err
+	}
+	if counts.Frozen, err = q.orderRepo.Count(ctx, frozen); err != nil {
+		return nil, err
+	}
+	return &counts, nil
+}
+
 // ListPackingQueueUseCase is the packing screens' order queue: every order
 // still to be packed (see ListSalesOrdersFilter.AwaitingPacking), each with
 // whoever is actively working it -- the UI shows those read-only to
@@ -148,8 +199,8 @@ func (uc *ListPackingQueueUseCase) WithOwnDelivery(o ownDeliveryMethods) *ListPa
 	return uc
 }
 
-func (uc *ListPackingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
-	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}, page, perPage, view)
+func (uc *ListPackingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*ListQueueResult, error) {
+	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}, page, perPage, view, day)
 	if err != nil {
 		return nil, fmt.Errorf("listPackingQueue: %w", err)
 	}
@@ -172,8 +223,8 @@ func (uc *ListPickingQueueUseCase) WithOwnDelivery(o ownDeliveryMethods) *ListPi
 	return uc
 }
 
-func (uc *ListPickingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView) (*ListQueueResult, error) {
-	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPicking: true}, page, perPage, view)
+func (uc *ListPickingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*ListQueueResult, error) {
+	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPicking: true}, page, perPage, view, day)
 	if err != nil {
 		return nil, fmt.Errorf("listPickingQueue: %w", err)
 	}

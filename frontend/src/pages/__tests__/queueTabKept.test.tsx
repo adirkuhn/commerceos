@@ -120,6 +120,18 @@ describe('packing', () => {
 })
 
 describe('picking', () => {
+  it('has a Packed tab too: it closes the open session and shows the packed list (#127)', async () => {
+    const { router } = renderAt(<Picking />, '/picking', `/picking/s-so-1${FROZEN}`)
+    await screen.findByText('Items of s-so-1')
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Packed' }))
+
+    expect(router.state.location.pathname + router.state.location.search).toBe('/picking?queue=packed')
+    expect(await screen.findByText('Packed orders')).toBeInTheDocument()
+    expect(screen.queryByText('Items of s-so-1')).not.toBeInTheDocument()
+    expect(omsApi.listPackedOrders).toHaveBeenCalled()
+  })
+
   it('pausing goes back to the Frozen tab', async () => {
     vi.mocked(scannerApi.pausePicking).mockResolvedValue(sessionOf('s-so-1').session as PickingSessionDetail['session'])
     const { router } = renderAt(<Picking />, '/picking', `/picking/s-so-1${FROZEN}`)

@@ -186,6 +186,9 @@ func salesOrdersMatching(tx *gorm.DB, filter omsDomain.ListSalesOrdersFilter) *g
 	if filter.DeliveryTo != nil {
 		q = q.Where("delivery_date <= ?::date", filter.DeliveryTo.Format(time.DateOnly))
 	}
+	if filter.DeliveryUnscheduled {
+		q = q.Where("delivery_date IS NULL")
+	}
 	if filter.Frozen != nil {
 		q = withFrozen(q, *filter.Frozen)
 	}
@@ -287,6 +290,31 @@ func (r *SalesOrderRepo) Count(ctx context.Context, filter omsDomain.ListSalesOr
 		return 0, fmt.Errorf("salesOrderRepo.Count: %w", err)
 	}
 	return total, nil
+}
+
+var _ omsDomain.SalesOrderDayCounter = (*SalesOrderRepo)(nil)
+
+// CountByDeliveryDay -- see omsDomain.SalesOrderDayCounter.
+func (r *SalesOrderRepo) CountByDeliveryDay(ctx context.Context, filter omsDomain.ListSalesOrdersFilter) ([]omsDomain.DeliveryDayCount, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Day   *time.Time `gorm:"column:day"`
+		Count int64      `gorm:"column:count"`
+	}
+	if err := salesOrdersMatching(tx, filter).
+		Select("delivery_date AS day, COUNT(*) AS count").
+		Group("delivery_date").Order("delivery_date ASC NULLS LAST").
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderRepo.CountByDeliveryDay: %w", err)
+	}
+	out := make([]omsDomain.DeliveryDayCount, len(rows))
+	for i, row := range rows {
+		out[i] = omsDomain.DeliveryDayCount{Date: row.Day, Count: row.Count}
+	}
+	return out, nil
 }
 
 func (r *SalesOrderRepo) List(ctx context.Context, filter omsDomain.ListSalesOrdersFilter) ([]omsDomain.SalesOrder, int64, error) {

@@ -104,11 +104,26 @@ export async function listSalesOrders(token: string, params: ListSalesOrdersPara
 
 // The packing screens' queue: every unpacked order with who is working it.
 // Lives outside /sales-orders on the backend, hence the separate base.
-export function listPackingQueue(token: string, params: { page?: number; perPage?: number; view?: QueueView } = {}): Promise<OrderQueue> {
+// A queue page: view, and on the frozen view a delivery day (a date,
+// 'none', 'next' or 'all' -- see QueueDay).
+export interface QueueParams {
+  page?: number
+  perPage?: number
+  view?: QueueView
+  day?: string | null
+}
+
+function queueQuery(params: QueueParams): URLSearchParams {
   const qs = new URLSearchParams()
   if (params.page) qs.set('page', String(params.page))
   if (params.perPage) qs.set('per_page', String(params.perPage))
   if (params.view && params.view !== 'all') qs.set('view', params.view)
+  if (params.view === 'frozen' && params.day) qs.set('date', params.day)
+  return qs
+}
+
+export function listPackingQueue(token: string, params: QueueParams = {}): Promise<OrderQueue> {
+  const qs = queueQuery(params)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/packing-queue${query ? `?${query}` : ''}`, token)
 }
@@ -144,11 +159,8 @@ export function markOrderPicked(token: string, id: string): Promise<null> {
 
 // The picking screens' queue: every order still to be picked, with who is
 // working it and whether packing has it (in_packing).
-export function listPickingQueue(token: string, params: { page?: number; perPage?: number; view?: QueueView } = {}): Promise<OrderQueue> {
-  const qs = new URLSearchParams()
-  if (params.page) qs.set('page', String(params.page))
-  if (params.perPage) qs.set('per_page', String(params.perPage))
-  if (params.view && params.view !== 'all') qs.set('view', params.view)
+export function listPickingQueue(token: string, params: QueueParams = {}): Promise<OrderQueue> {
+  const qs = queueQuery(params)
   const query = qs.toString()
   return request<OrderQueue>(`${appEnv().VITE_API_BASE_URL}/picking-queue${query ? `?${query}` : ''}`, token)
 }

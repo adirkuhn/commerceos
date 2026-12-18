@@ -1055,6 +1055,7 @@
   "MAPPING_PROVIDER_UNKNOWN": "Kies een van de verzendproviders van de winkel.",
   "MAPPING_PROVIDER_REPEATED": "Een provider kan maar één keer in de lijst staan.",
   "MAPPING_PROVIDER_CANT_SHIP": "Deze provider kan niet met de gekozen vervoerder verzenden.",
+  "QUEUE_DAY_INVALID": "Kies een bezorgdag: een datum, niet ingepland, de volgende of alle dagen.",
   "QUEUE_VIEW_UNKNOWN": "Kies een wachtrijweergave: alle, gewoon of diepvries.",
   "PACKED_DAY_INVALID": "Kies een dag als datum, zoals 2026-12-10.",
   "SHIPPING_OWN_DELIVERY_OFF": "Eigen bezorging staat uit. Zet het aan onder Verzending, Providers, of kies een andere provider.",
