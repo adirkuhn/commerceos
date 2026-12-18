@@ -459,8 +459,9 @@ func TestDeletePayment_anInvoiceAskingToBePaidKeepsItsText(t *testing.T) {
 	delete(s.bookings, "woocommerce:revolut_cc")
 	svc, inv := s.issuedByHand(t)
 	require.Equal(t, "Pay "+inv.Number, inv.PaymentText)
-	paid, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: orderGross})
+	paid, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: orderGross - 100})
 	require.NoError(t, err)
+	require.Equal(t, "Pay "+inv.Number, paid.PaymentText, "paid in part: still asks")
 
 	got, err := svc.DeletePayment(shopCtx(), inv.ID, paid.Payments[0].ID)
 
@@ -560,9 +561,78 @@ func TestAddPaymentInTx_recordsABankPaymentWithItsEvent(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, stored.Payments, 1)
 	assert.Equal(t, "tx-1", *stored.Payments[0].BankTransactionID)
-	require.Len(t, s.d.outbox.Events, before+1, "one event")
-	e := lastEvent(t, s.d)
+	require.Len(t, s.d.outbox.Events, before+2, "the payment, then the text it now says paid with (#180)")
+	e := s.d.outbox.Events[before]
 	assert.Equal(t, events.InvoicePaymentRecorded.Subject, e.Subject)
 	assert.Equal(t, "tx-1", e.Data()["bank_transaction_id"])
 	assert.EqualValues(t, 0, e.Data()["balance_minor_units"])
+}
+
+// A payment recorded later that settles the invoice in full switches its
+// text to the paid one, in the same transaction, with the change as an
+// event (#180, the mirror of #145). The PDF is printed from the text.
+func TestRecordPayment_settlingInFullSwitchesToThePaidText(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "woocommerce:revolut_cc")
+	svc, inv := s.issuedByHand(t)
+	require.Equal(t, "Pay "+inv.Number, inv.PaymentText)
+
+	got, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: orderGross})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Paid "+inv.Number, got.PaymentText)
+	assert.Equal(t, "Paid "+inv.Number, s.d.repo.byID[inv.ID].PaymentText, "stored with it")
+	e := lastEvent(t, s.d)
+	assert.Equal(t, events.InvoicePaymentTextChanged.Subject, e.Subject)
+	assert.Equal(t, map[string][2]any{"says_paid": {false, true}}, e.Changes())
+	assert.Equal(t, events.InvoicePaymentRecorded.Subject, s.d.outbox.Events[len(s.d.outbox.Events)-2].Subject)
+
+	// Deleting it again asks to be paid again (#145): the two mirror.
+	got, err = svc.DeletePayment(shopCtx(), inv.ID, got.Payments[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Pay "+inv.Number, got.PaymentText)
+}
+
+func TestRecordPayment_aPartialPaymentChangesNothing(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "woocommerce:revolut_cc")
+	svc, inv := s.issuedByHand(t)
+
+	got, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: orderGross - 1})
+
+	require.NoError(t, err)
+	assert.Equal(t, "Pay "+inv.Number, got.PaymentText)
+	assert.Equal(t, events.InvoicePaymentRecorded.Subject, lastEvent(t, s.d).Subject)
+
+	// The rest settles it.
+	got, err = svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 1})
+	require.NoError(t, err)
+	assert.Equal(t, "Paid "+inv.Number, got.PaymentText)
+}
+
+// A bank match recorded through the use case settles in the same way.
+func TestAddPaymentInTx_settlingInFullSwitchesToThePaidText(t *testing.T) {
+	s := paidWebshopOrder()
+	delete(s.bookings, "woocommerce:revolut_cc")
+	svc, inv := s.issuedByHand(t)
+	p, err := inv.NewPayment(today, orderGross, "", today)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.AddPaymentInTx(shopCtx(), &p))
+
+	assert.Equal(t, "Paid "+inv.Number, s.d.repo.byID[inv.ID].PaymentText)
+	assert.Equal(t, events.InvoicePaymentTextChanged.Subject, lastEvent(t, s.d).Subject)
+}
+
+// An invoice issued paid keeps its text when paid twice over.
+func TestRecordPayment_anInvoiceSayingPaidKeepsItsText(t *testing.T) {
+	s := paidWebshopOrder()
+	svc, inv := s.issuedByHand(t)
+	require.Equal(t, "Paid "+inv.Number, inv.PaymentText)
+	before := len(s.d.outbox.Events)
+
+	_, err := svc.RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 100})
+
+	require.NoError(t, err)
+	assert.Len(t, s.d.outbox.Events, before+1, "only the payment")
 }

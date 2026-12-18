@@ -41,9 +41,10 @@ var InvoiceLayoutChanged = defineAction("invoices.invoice.layout_changed",
 
 // InvoicePaymentTextChanged: an issued invoice's kept payment text was
 // switched, as when the payment of an invoice issued with the paid text is
-// deleted and it asks to be paid again.
+// deleted and it asks to be paid again, or a payment settles it in full
+// and it says it was paid.
 var InvoicePaymentTextChanged = defineAction("invoices.invoice.payment_text_changed",
-	"An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid (changes: says_paid).")
+	"An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid; a payment that settles it in full gives it the paid text (changes: says_paid).")
 
 // InvoiceWorkflowChanged: an issued invoice moved to another workflow,
 // which decides its emails and reminders from then on.
