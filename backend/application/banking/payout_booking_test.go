@@ -3,6 +3,7 @@ package banking_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -389,4 +390,31 @@ func TestImport_StatementLeavesALockedPayoutAlone(t *testing.T) {
 	d.statement(t, svc, "2026-11-05,33.35")
 	assert.Nil(t, d.payouts.all[report.Payouts[0].ID].BankTransactionID)
 	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+}
+
+func TestImportPayouts_TwoBankRowsOfTheNetLeaveThePayoutUnmatched(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	d.bankRow("2026-11-05", bookingNet)
+	d.bankRow("2026-11-06", bookingNet)
+
+	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	assert.Zero(t, got.Booking.RowsMatched, "never guess, not even the closest row")
+	assert.Nil(t, d.payouts.all[got.Payouts[0].ID].BankTransactionID)
+	assert.Equal(t, 1, got.Booking.FeesBooked, "the rest is booked")
+}
+
+func TestImportPayouts_ARowThatFitsAnEarlierPayoutTooIsNotMatched(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	_, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	row := d.bankRow("2026-11-06", bookingNet)
+
+	// A second payout of the same net two days later: the row fits both.
+	later := strings.ReplaceAll(strings.ReplaceAll(bookingReport, "po_U1", "po_U2"), "2026-11-04 00:00:00", "2026-11-06 00:00:00")
+	later = strings.ReplaceAll(later, "txn_", "txn_b")
+	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(later)})
+	require.NoError(t, err)
+	assert.Zero(t, got.Booking.RowsMatched)
+	assert.Zero(t, d.repo.txs[row].LinkedMinor)
 }
