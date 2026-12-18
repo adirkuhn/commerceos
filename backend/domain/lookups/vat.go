@@ -2,6 +2,7 @@ package lookups
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"strings"
 	"time"
 )
@@ -16,16 +17,9 @@ var viesCountries = map[string]bool{
 }
 
 // NormalizeVATNumber is a VAT number in capitals with only its letters
-// and digits: the form the EU sales listing keys customers on.
-func NormalizeVATNumber(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToUpper(s) {
-		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
-}
+// and digits (vatnumber.Normalize): the form the EU sales listing keys
+// customers on.
+func NormalizeVATNumber(s string) string { return vatnumber.Normalize(s) }
 
 // VATNumber is an EU VAT number VIES can check.
 type VATNumber struct {

@@ -3,6 +3,7 @@ package channels
 import (
 	"context"
 	"errors"
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"strings"
 	"time"
 
@@ -53,7 +54,7 @@ func (uc *ImportWooOrdersUseCase) copyVATNumberToCustomer(ctx context.Context, o
 		return nil
 	}
 	before := c.VATNumber
-	c.VATNumber = strings.TrimSpace(billing.VATNumber)
+	c.VATNumber = vatnumber.Normalize(billing.VATNumber)
 	c.DateModified = time.Now()
 	if err := uc.customerRepo.Update(ctx, c); err != nil {
 		return err

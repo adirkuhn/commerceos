@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"strings"
 	"time"
 
@@ -1028,7 +1029,7 @@ func trimBillTo(b invoices.BillTo) invoices.BillTo {
 	t := strings.TrimSpace
 	return invoices.BillTo{
 		Name: t(b.Name), Attention: t(b.Attention), Address1: t(b.Address1), Address2: t(b.Address2), Postcode: t(b.Postcode),
-		City: t(b.City), Country: strings.ToUpper(t(b.Country)), Email: t(b.Email), VATNumber: t(b.VATNumber),
+		City: t(b.City), Country: strings.ToUpper(t(b.Country)), Email: t(b.Email), VATNumber: vatnumber.Normalize(b.VATNumber),
 	}
 }
 
