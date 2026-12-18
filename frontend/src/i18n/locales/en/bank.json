@@ -147,7 +147,8 @@
       "description": "Description",
       "reference": "Reference",
       "payout": "Payout id",
-      "fee": "Fee"
+      "fee": "Fee",
+      "type": "Type (payment, refund, chargeback)"
     },
     "delimiterName": {
       "comma": "Comma",
@@ -613,6 +614,7 @@
     "unlinkedCount_other": "{{count}} payments or refunds have no matching payment in the shop: listed, not booked.",
     "rowsAdded_one": "{{count}} chargeback or other movement added to the account to match.",
     "rowsAdded_other": "{{count}} chargebacks or other movements added to the account to match.",
-    "locked": "In a closed year or filed VAT period, kept but not booked: {{payouts}}."
+    "locked": "In a closed year or filed VAT period, kept but not booked: {{payouts}}.",
+    "skippedCurrency": "In another currency than the account's, not read: {{payouts}}."
   }
 }

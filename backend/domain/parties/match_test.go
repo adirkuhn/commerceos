@@ -241,7 +241,7 @@ func TestSameName_suggests_what_the_duplicates_list_would_propose(t *testing.T) 
 	older := parties.Party{ID: "old", CreatedAt: day(1), Keys: parties.Keys{Name: "Harbour Páper"}}
 
 	got := parties.SameName(read, []parties.Party{bare, older})
-	require.Len(t, got, 2)
+	require.Len(t, got, 2, "a VAT number read, none here: the one here may be it, typed by name")
 	assert.Equal(t, "old", got[0].ID, "the one stored first first")
 	assert.Equal(t, "po", got[1].ID)
 
@@ -254,6 +254,10 @@ func TestSameName_suggests_what_the_duplicates_list_would_propose(t *testing.T) 
 		{"an email that differs", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", Email: "sales@other.example.com"}}}},
 		{"a postcode that differs", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", Postcode: "9999 ZZ"}}}},
 		{"a VAT number that differs", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", VATNumber: "NL999999999B01"}}}},
+		// A supplier here known by its VAT number is found by it: a
+		// sender read without one is not suggested it on name alone.
+		{"a VAT number only the one here has", parties.Candidate{Keys: parties.Keys{Name: "Harbour Paper B.V."}},
+			[]parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", VATNumber: "NL123456782B01"}}}},
 		// The same email or postcode is a stronger reason already: the
 		// list proposes them on that, not on name.
 		{"the same postcode", read, []parties.Party{{ID: "x", Keys: parties.Keys{Name: "Harbour Paper", Postcode: "1011AB"}}}},

@@ -188,6 +188,7 @@
     "intro": "Deze klanten hebben geen bedrijfsnaam, maar hun factuuradres heeft wel een bedrijf.",
     "makeCompany": "Maak er een bedrijf van",
     "maybeCompany": "Bedrijfsnaam {{company}}: mogelijk een bedrijf, opgeslagen als particulier.",
+    "orderSuggestsCompany": "Bestelling {{number}} is gefactureerd aan {{company}} met btw-nummer {{vatNumber}}: mogelijk een bedrijf, opgeslagen als particulier.",
     "review": "Bekijken",
     "title": "Bedrijfsnaam uit factuurbedrijf",
     "titleCount_one": "Bedrijfsnaam uit factuurbedrijf ({{count}})",

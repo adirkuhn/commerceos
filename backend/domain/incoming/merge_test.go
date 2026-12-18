@@ -121,3 +121,11 @@ func TestCheckLocked_BeforeTheBooksStart(t *testing.T) {
 	paidOn := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC) // an open period
 	assert.ErrorIs(t, incoming.CheckLocked(drop, []time.Time{paidOn}, lock), incoming.ErrMergeLocked, "a payment of it is in the books")
 }
+
+// A super admin's merge runs past row-level security: documents of two
+// shops are refused as not found.
+func TestCheckMerge_otherShop(t *testing.T) {
+	keep, drop := bookedDoc("k", 1000), bookedDoc("d", 1000)
+	keep.TenantID, drop.TenantID = "shop-1", "shop-2"
+	assert.ErrorIs(t, incoming.CheckMerge(keep, drop, day), incoming.ErrNotFound)
+}

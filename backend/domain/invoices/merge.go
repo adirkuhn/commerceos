@@ -34,8 +34,13 @@ var (
 // invoices or both credit notes, of one customer and at most one order.
 // drop's payments must be in keep's currency and, once on it, not pay it
 // more than it is owed. Locks are the caller's check (CheckLocked).
+//
+// Invoices of two shops are not found for each other: a super admin's
+// merge runs past row-level security, so the shop is compared here too.
 func CheckMerge(keep, drop Invoice, today time.Time) error {
 	switch {
+	case keep.TenantID != drop.TenantID:
+		return ErrNotFound
 	case keep.ID == drop.ID:
 		return ErrMergeSame
 	case keep.IsCreditNote() != drop.IsCreditNote():

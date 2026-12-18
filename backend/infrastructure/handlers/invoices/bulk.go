@@ -87,6 +87,10 @@ func (h *Handler) runBulk(c *gin.Context, run func(geninvoices.InvoiceBulkInput)
 		if code := o.Code(); code != "" {
 			data[i].ErrorCode = &code
 		}
+		if r := o.Reason(); r != "" {
+			reason := geninvoices.InvoiceBulkOutcomeReason(r)
+			data[i].Reason = &reason
+		}
 	}
 	c.JSON(http.StatusOK, geninvoices.InvoiceBulkResponse{Data: data})
 }

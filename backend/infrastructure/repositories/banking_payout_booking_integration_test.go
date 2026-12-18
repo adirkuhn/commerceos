@@ -343,3 +343,48 @@ func mustDay(t *testing.T, s string) time.Time {
 	require.NoError(t, err)
 	return d
 }
+
+// TestPayoutBooking_SuperAdminSeesOnlyTheShopInContext: a super admin's
+// transaction bypasses RLS, so the lookups by amount and date name the
+// shop themselves and never find another shop's payouts or rows (#180).
+func TestPayoutBooking_SuperAdminSeesOnlyTheShopInContext(t *testing.T) {
+	a, b := newPayoutShop(t), newPayoutShop(t)
+	for _, s := range []*payoutShop{a, b} {
+		_, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(bookedReport)})
+		require.NoError(t, err)
+	}
+	rowA, rowB := a.bankRow(t, "2026-11-05", 12740), b.bankRow(t, "2026-11-05", 12740)
+	pay := b.paid(t, "2026-0001", "2026-11-01", 10000, "pi_9")
+
+	admin := tenant.WithSuperAdmin(a.ctx)
+	require.NoError(t, tenant.WithTenant(admin, a.db, func(ctx context.Context) error {
+		payouts, err := a.repo.UnmatchedPayouts(ctx, []int64{12740, 7863}, mustDay(t, "2026-11-01"), mustDay(t, "2026-11-30"))
+		require.NoError(t, err)
+		require.Len(t, payouts, 2)
+		for _, p := range payouts {
+			assert.Equal(t, a.tid, p.TenantID, p.ExternalID)
+		}
+
+		rows, err := a.repo.PayoutRowCandidates(ctx, a.stripeID, []int64{12740}, mustDay(t, "2026-11-01"), mustDay(t, "2026-11-30"))
+		require.NoError(t, err)
+		require.Len(t, rows, 1)
+		assert.Equal(t, rowA, rows[0].ID)
+		assert.NotEqual(t, rowB, rows[0].ID)
+
+		pays, err := a.repo.PaymentCandidates(ctx, b.stripeLA, mustDay(t, "2026-11-01"), mustDay(t, "2026-11-30"))
+		require.NoError(t, err)
+		assert.Empty(t, pays, "another shop's payment %s", pay)
+
+		assert.ErrorIs(t, a.repo.SetPayoutRows(ctx, payoutOf(t, b), &rowA, nil), banking.ErrProviderPayoutNotFound)
+		return nil
+	}))
+}
+
+// payoutOf is one of the shop's payouts.
+func payoutOf(t *testing.T, s *payoutShop) string {
+	t.Helper()
+	list, _, err := s.svc.ListProviderPayouts(s.ctx, s.stripeID, 1, 1)
+	require.NoError(t, err)
+	require.NotEmpty(t, list)
+	return list[0].ID
+}

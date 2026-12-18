@@ -55,6 +55,9 @@ type CSVMapping struct {
 	// in, and the fee the provider kept on it. Unused for a statement.
 	Payout *int
 	Fee    *int
+	// Type is a payout report's column saying what a row is (payment,
+	// refund, chargeback, fee); optional.
+	Type *int
 }
 
 // Validate checks the mapping can read a file.
@@ -71,7 +74,7 @@ func (m CSVMapping) Validate() error {
 	case (m.Amount != nil) == split, m.Amount == nil && (m.Debit == nil) != (m.Credit == nil):
 		return ErrInvalidMapping
 	}
-	for _, c := range []*int{m.Amount, m.Debit, m.Credit, m.Counterparty, m.IBAN, m.Description, m.Reference, m.Payout, m.Fee} {
+	for _, c := range []*int{m.Amount, m.Debit, m.Credit, m.Counterparty, m.IBAN, m.Description, m.Reference, m.Payout, m.Fee, m.Type} {
 		if c != nil && *c < 0 {
 			return ErrInvalidMapping
 		}

@@ -34,6 +34,9 @@ type PayoutImport struct {
 	// Booking is what booking the payouts did; nil when the service does
 	// not book them.
 	Booking *PayoutBooking
+	// Skipped are the report's payouts in another currency than the
+	// account's: not read.
+	Skipped []banking.SkippedPayout
 }
 
 // payoutsPerPage bounds a page of an account's payouts.
@@ -65,7 +68,7 @@ func (s *Service) ImportPayouts(ctx context.Context, accountID string, file Uplo
 			return err
 		}
 		now := s.now().UTC()
-		payouts, err := banking.PayoutsFromFile(a.Account, read, now)
+		payouts, skipped, err := banking.PayoutsFromFile(a.Account, read, now)
 		if err != nil {
 			return err
 		}
@@ -147,7 +150,7 @@ func (s *Service) ImportPayouts(ctx context.Context, accountID string, file Uplo
 		}); err != nil {
 			return err
 		}
-		out = &PayoutImport{Import: *imp, Added: len(fresh), Known: len(known), Booking: booking}
+		out = &PayoutImport{Import: *imp, Added: len(fresh), Known: len(known), Booking: booking, Skipped: skipped}
 		byID := map[string]banking.ProviderPayout{}
 		for _, p := range work {
 			byID[p.ID] = *p

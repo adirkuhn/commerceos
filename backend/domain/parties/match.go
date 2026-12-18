@@ -215,8 +215,11 @@ func Suspected(kind Kind, all []Party) []Pair {
 // name of (ByName): the same name as it compares, nothing else they both
 // have to compare, and with the candidate a few parties at most holding
 // it. These are the pairs the duplicates list would propose on name once
-// the candidate is stored, the one stored first first. Only a suggestion:
-// a name alone never links (MatchExisting).
+// the candidate is stored, the one stored first first; except a stored
+// party with a VAT number when the candidate has none: a party known by
+// its VAT number is found by it, so a name alone would suggest another
+// company of that name. Only a suggestion: a name alone never links
+// (MatchExisting).
 func SameName(c Candidate, stored []Party) []Party {
 	n := c.normal()
 	if n.name == "" {
@@ -233,7 +236,11 @@ func SameName(c Candidate, stored []Party) []Party {
 	}
 	out := holders[:0]
 	for _, p := range holders {
-		if !comparable(n, p.normal()) {
+		pn := p.normal()
+		if n.vat == "" && pn.vat != "" {
+			continue
+		}
+		if !comparable(n, pn) {
 			out = append(out, p)
 		}
 	}

@@ -336,6 +336,12 @@
     "deleteTitle_other": "Delete {{count}} drafts?",
     "deleteMessage": "Only drafts are deleted; issued invoices are kept. This cannot be undone.",
     "notPrinted": "Could not be printed.",
+    "orderPaid": {
+      "ready": "Not sent: the customer paid at checkout. Record the order's payment on the invoice first.",
+      "no_account": "Not sent: the customer paid at checkout, but the payment method has no account, so the payment is not recorded.",
+      "not_booked": "Not sent: the customer paid at checkout, but the method's account is not in the bookkeeping yet, so the payment is not recorded.",
+      "amounts_differ": "Not sent: the customer paid at checkout another amount than the invoice. Record the payment by hand."
+    },
     "skipped_one": "{{count}} invoice was left out:",
     "skipped_other": "{{count}} invoices were left out:",
     "done": {

@@ -136,3 +136,49 @@ func TestCSVMapping_PayoutColumnsMustNotBeNegative(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A failed refund puts money back on the balance: it is not the refund
+// (nor a payment) and is left for the shop to match, never linked by
+// amount (#180).
+func TestParsePayouts_StripeRefundFailureIsNoRefund(t *testing.T) {
+	data := "automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,reporting_category,description,payment_intent_id\n" +
+		"po_F,2026-11-04,txn_r,2026-11-01,eur,-20.00,0.00,refund,Refund,pi_1\n" +
+		"po_F,2026-11-04,txn_f,2026-11-02,eur,20.00,0.00,refund_failure,Refund failed,pi_1\n"
+	got, _, err := ParsePayouts([]byte(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k := got[0].Lines[0].Kind; k != PayoutRefund {
+		t.Errorf("refund kind = %q", k)
+	}
+	if k := got[0].Lines[1].Kind; k != PayoutOther {
+		t.Errorf("refund_failure kind = %q, want other", k)
+	}
+}
+
+// A mapped report's type column tells chargebacks, refunds and fees from
+// payments; without it the amount's sign does (#180).
+func TestParseMappedPayouts_TypeColumn(t *testing.T) {
+	data := []byte("Settlement,Date,Amount,Fee,Type\n" +
+		"S-1,2026-11-01,100.00,1.50,PAYMENT\n" +
+		"S-1,2026-11-02,-30.00,15.00,CHARGEBACK\n" +
+		"S-1,2026-11-02,30.00,0.00,Chargeback reversal\n" +
+		"S-1,2026-11-02,-20.00,0.00,REFUND\n" +
+		"S-1,2026-11-03,-2.00,0.00,FEE\n" +
+		"S-1,2026-11-03,-5.00,0.00,Dispute\n")
+	m := CSVMapping{Delimiter: ',', DateFormat: "yyyy-mm-dd", SkipRows: 1, Date: 1, Amount: col(2), Payout: col(0), Fee: col(3), Type: col(4)}
+	got, err := ParseMappedPayouts(data, m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []PayoutKind{PayoutCharge, PayoutDispute, PayoutDispute, PayoutRefund, PayoutFee, PayoutDispute}
+	for i, l := range got[0].Lines {
+		if l.Kind != want[i] {
+			t.Errorf("line %d kind = %q, want %q", i, l.Kind, want[i])
+		}
+	}
+	m.Type = col(-1)
+	if err := m.Validate(); !errors.Is(err, ErrInvalidMapping) {
+		t.Errorf("negative type column: err = %v", err)
+	}
+}

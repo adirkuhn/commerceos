@@ -1,6 +1,7 @@
 package integrations
 
 import (
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -93,7 +94,7 @@ func WooVATNumber(meta []WooMetaData, keys []string) string {
 			if m.Key != key {
 				continue
 			}
-			if v := strings.TrimSpace(m.Value); v != "" {
+			if v := vatnumber.Key(m.Value); v != "" {
 				return v
 			}
 		}

@@ -129,39 +129,63 @@ type PayoutSummary struct {
 	Totals PayoutTotals
 }
 
+// SkippedPayout is a payout of a report left out because its movements
+// are in another currency than the account's.
+type SkippedPayout struct {
+	ExternalID string
+	Currency   string
+}
+
 // PayoutsFromFile turns a payout report's payouts into the provider
-// account's. Every movement is in the account's currency (a report that
-// names none is taken to be).
-func PayoutsFromFile(a Account, in []bankfile.Payout, now time.Time) ([]ProviderPayout, error) {
+// account's: those in the account's currency (a report that names none
+// is taken to be). A payout with a movement in another currency is
+// skipped and returned as such; a report with only those is refused.
+func PayoutsFromFile(a Account, in []bankfile.Payout, now time.Time) ([]ProviderPayout, []SkippedPayout, error) {
 	if a.Kind != KindPaymentProvider {
-		return nil, ErrPayoutsNotProvider
+		return nil, nil, ErrPayoutsNotProvider
 	}
 	if !a.Active {
-		return nil, ErrInactive
+		return nil, nil, ErrInactive
 	}
 	out := make([]ProviderPayout, 0, len(in))
+	var skipped []SkippedPayout
 	for _, p := range in {
 		if len(p.Lines) == 0 {
 			continue
 		}
-		if p.Currency != "" && p.Currency != a.Currency {
-			return nil, ErrCurrencyMismatch
+		if other := otherCurrency(a.Currency, p); other != "" {
+			skipped = append(skipped, SkippedPayout{ExternalID: clipTo(p.ID, 200), Currency: other})
+			continue
 		}
 		pp := ProviderPayout{TenantID: a.TenantID, AccountID: a.ID, ExternalID: clipTo(p.ID, 200), PaidOn: dateOf(p.Date), CreatedAt: now}
 		for _, l := range p.Lines {
-			if l.Currency != "" && l.Currency != a.Currency {
-				return nil, ErrCurrencyMismatch
-			}
 			pp.Lines = append(pp.Lines, PayoutLine{ExternalID: clipTo(l.ID, 200), Kind: l.Kind, OccurredOn: dateOf(l.Date),
 				GrossMinor: l.Gross, FeeMinor: l.Fee, PaymentRef: clipTo(l.PaymentRef, 200), ChargeRef: clipTo(l.ChargeRef, 200),
 				Description: clip(strings.Join(strings.Fields(l.Description), " "))})
 		}
 		out = append(out, pp)
 	}
-	if len(out) == 0 {
-		return nil, ErrPayoutsEmpty
+	switch {
+	case len(out) == 0 && len(skipped) > 0:
+		return nil, nil, ErrCurrencyMismatch
+	case len(out) == 0:
+		return nil, nil, ErrPayoutsEmpty
 	}
-	return out, nil
+	return out, skipped, nil
+}
+
+// otherCurrency is the currency of payout p, or of one of its movements,
+// that is not ccy; "" when all are in ccy (or name none).
+func otherCurrency(ccy string, p bankfile.Payout) string {
+	if p.Currency != "" && p.Currency != ccy {
+		return p.Currency
+	}
+	for _, l := range p.Lines {
+		if l.Currency != "" && l.Currency != ccy {
+			return l.Currency
+		}
+	}
+	return ""
 }
 
 func clipTo(s string, n int) string {
