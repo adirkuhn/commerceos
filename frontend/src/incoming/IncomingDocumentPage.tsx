@@ -314,14 +314,13 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     })
   }
 
-  async function reopen() {
-    if (!(await confirm({ title: t('doc.confirmReopen'), confirmLabel: t('doc.reopen') }))) return
+  async function unbook() {
+    if (!(await confirm({ title: t('doc.confirmUnbook'), confirmLabel: t('doc.unbook') }))) return
     await act(() => reopenIncoming(token, id))
   }
 
   async function remove() {
-    const booked = doc?.status !== 'draft'
-    if (!(await confirm({ title: t(booked ? 'doc.confirmDeleteBooked' : 'doc.confirmDelete'), confirmLabel: t(booked ? 'doc.deleteBooked' : 'doc.delete'), destructive: true }))) return
+    if (!(await confirm({ title: t('doc.confirmDelete'), confirmLabel: t('doc.delete'), destructive: true }))) return
     try {
       await deleteIncoming(token, id)
       onBack()
@@ -391,16 +390,16 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
               <RotateCw size={13} aria-hidden /> {t('reading.again')}
             </button>
           )}
-          {(draft || doc.payments.length === 0) && (
+          {draft && (
             <button type="button" onClick={() => { void remove() }}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-danger hover:bg-hover">
-              <Trash2 size={13} /> {t(draft ? 'doc.delete' : 'doc.deleteBooked')}
+              <Trash2 size={13} /> {t('doc.delete')}
             </button>
           )}
           {draft
             ? <button type="button" onClick={() => { void book() }} className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">{t('doc.book')}</button>
-            : <button type="button" onClick={() => { void reopen() }} disabled={doc.payments.length > 0}
-                className="px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover disabled:opacity-50">{t('doc.reopen')}</button>}
+            : <button type="button" onClick={() => { void unbook() }} disabled={doc.payments.length > 0} title={doc.payments.length > 0 ? t('doc.unbookHasPayments') : undefined}
+                className="px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover disabled:opacity-50">{t('doc.unbook')}</button>}
         </div>
       </header>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger border-b border-line">{error}</p>}

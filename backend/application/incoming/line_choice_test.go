@@ -94,7 +94,7 @@ func TestChooseReadLines_Refusals(t *testing.T) {
 		doc := withLineChoice(t, d)
 		_, err := d.svc(t).Book(shopCtx(), doc.ID)
 		require.NoError(t, err)
-		_, err = d.svc(t).Reopen(shopCtx(), doc.ID)
+		_, err = d.svc(t).Unbook(shopCtx(), doc.ID)
 		require.NoError(t, err)
 		_, err = d.svc(t).ChooseReadLines(shopCtx(), doc.ID, true)
 		assert.ErrorIs(t, err, incoming.ErrNoLineChoice, "booking dropped it for good")

@@ -153,7 +153,7 @@ func TestBook_ThenPayByHand(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, incoming.StatePaid, got.Settlement(today).State)
 
-	_, err = d.svc(t).Reopen(shopCtx(), doc.ID)
+	_, err = d.svc(t).Unbook(shopCtx(), doc.ID)
 	assert.ErrorIs(t, err, incoming.ErrHasPayments)
 
 	got, err = d.svc(t).DeletePayment(shopCtx(), doc.ID, got.Payments[0].ID)
@@ -173,7 +173,7 @@ func TestDelete_OnlyDraftsAndTheirFiles(t *testing.T) {
 	doc := bookedDoc(t, d)
 	assert.ErrorIs(t, d.svc(t).Delete(shopCtx(), doc.ID), incoming.ErrNotDraft)
 
-	_, err := d.svc(t).Reopen(shopCtx(), doc.ID)
+	_, err := d.svc(t).Unbook(shopCtx(), doc.ID)
 	require.NoError(t, err)
 	require.NoError(t, d.svc(t).Delete(shopCtx(), doc.ID))
 	assert.Empty(t, d.repo.byID)

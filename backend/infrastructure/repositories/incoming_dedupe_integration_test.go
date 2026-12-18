@@ -355,7 +355,7 @@ func TestIncomingDedupe_SharedCountsTheDocumentsHoldingEachFile(t *testing.T) {
 	}))
 }
 
-func TestIncomingDedupe_DeleteRefusesAssets(t *testing.T) {
+func TestIncomingDedupe_HeldByAssets(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(db)
@@ -371,8 +371,10 @@ func TestIncomingDedupe_DeleteRefusesAssets(t *testing.T) {
 				asset_account_id, depreciation_account_id, expense_account_id, incoming_document_id, incoming_line_position)
 			VALUES (?, 'Laptop', ?, 1000, 36, ?, ?, ?, ?, ?, 0)`, tid, day, time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), asset, depreciation, s.expense, doc.ID).Error)
 		plain := bookedIncoming(t, ctx, repo, s, "F-2", 1000, day, "")
+		require.NoError(t, repo.Held(ctx, plain.ID))
 		require.NoError(t, repo.Delete(ctx, plain.ID))
+		assert.ErrorIs(t, repo.Held(ctx, doc.ID), incoming.ErrUnbookHasAssets)
 		return repo.Delete(ctx, doc.ID)
 	})
-	assert.ErrorIs(t, err, incoming.ErrDeleteHasAssets)
+	assert.ErrorIs(t, err, incoming.ErrUnbookHasAssets)
 }

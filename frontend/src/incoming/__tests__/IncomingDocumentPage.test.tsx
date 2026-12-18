@@ -146,7 +146,7 @@ describe('IncomingDocumentPage', () => {
     page()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Book' }))
-    expect(await screen.findByText('Booked documents are fixed. Reopen one to change it.')).toBeInTheDocument()
+    expect(await screen.findByText('Booked documents are fixed. Unbook one to change it.')).toBeInTheDocument()
     expect(screen.getByLabelText("Supplier's number")).toBeDisabled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Record a payment' }))
@@ -154,27 +154,35 @@ describe('IncomingDocumentPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Record' }))
     await waitFor(() => expect(api.recordIncomingPayment).toHaveBeenCalledWith('t', 'doc-1', expect.objectContaining({ amount_minor: 2420 })))
     expect(await screen.findByText('Paid')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reopen' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Unbook' })).toBeDisabled()
   })
 
-  it('deletes a booked document without payments, and shows why when the books refuse', async () => {
+  it('unbooks a booked document, saying its entry is reversed, and shows why when the books refuse', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ status: 'booked' }))
-    vi.mocked(api.deleteIncoming).mockRejectedValueOnce(new CodedApiError('INCOMING_DELETE_LOCKED', 'locked'))
+    vi.mocked(api.reopenIncoming).mockRejectedValueOnce(new CodedApiError('INCOMING_UNBOOK_LOCKED', 'locked'))
+      .mockResolvedValueOnce(incomingDoc())
     page()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete document' }))
-    const dialog = await screen.findByRole('alertdialog')
-    expect(dialog).toHaveTextContent('Its entry in the books is reversed.')
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete document' }))
-    await waitFor(() => expect(api.deleteIncoming).toHaveBeenCalledWith('t', 'doc-1'))
-    expect(await screen.findByText(/booked in a closed year, a filed VAT period or before the books start/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Unbook' })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: /^Delete (draft|document)$/ })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Unbook' }))
+    let dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Its entry in the books is reversed')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Unbook' }))
+    await waitFor(() => expect(api.reopenIncoming).toHaveBeenCalledWith('t', 'doc-1'))
+    expect(await screen.findByText(/Book a correction instead/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Unbook' }))
+    dialog = await screen.findByRole('alertdialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Unbook' }))
+    expect(await screen.findByRole('button', { name: 'Delete draft' })).toBeInTheDocument()
   })
 
-  it('offers no delete for a booked document with payments', async () => {
+  it('offers no delete for a booked document with payments, and no unbook either', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ status: 'booked',
       payments: [{ id: 'p1', paid_on: '2026-03-05', amount_minor: 2420, note: '', bank_transaction_id: null, bank_link: '' }] }))
     page()
-    expect(await screen.findByRole('button', { name: 'Reopen' })).toBeDisabled()
+    expect(await screen.findByRole('button', { name: 'Unbook' })).toBeDisabled()
     expect(screen.queryByRole('button', { name: /^Delete (draft|document)$/ })).not.toBeInTheDocument()
   })
 

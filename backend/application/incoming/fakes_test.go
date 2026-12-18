@@ -46,6 +46,8 @@ type memDocs struct {
 	order []string
 	seq   int
 	err   error
+	// held are Held's refusals, by document.
+	held map[string]error
 }
 
 func newMemDocs() *memDocs { return &memDocs{byID: map[string]incoming.Document{}} }
@@ -80,6 +82,8 @@ func (m *memDocs) Delete(_ context.Context, id string) error {
 	delete(m.byID, id)
 	return nil
 }
+
+func (m *memDocs) Held(_ context.Context, id string) error { return m.held[id] }
 
 func (m *memDocs) Get(_ context.Context, id string) (*incoming.Document, error) {
 	d, ok := m.byID[id]

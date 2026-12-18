@@ -4,6 +4,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { amountText, input, label, primary, secondary } from '../bank/ui'
 import type { LedgerAccount } from '../bookkeeping/types'
 import { parseMinor } from '../invoices/numbers'
+import { MonthYearSelect } from '../components/common/MonthYearSelect'
 import { AccountSelect } from '../journal/AccountSelect'
 import { createAsset, updateAsset, type AssetInput, type FixedAsset, type FixedAssetDetail, type PurchaseLine } from './api'
 
@@ -103,8 +104,8 @@ export function AssetForm({ token, accounts, asset, draft, onSaved, onCancel }: 
           {months >= 12 && <p className="mt-0.5 text-2xs text-ink-4">{t('assets.form.years', { count: Math.round((months / 12) * 10) / 10 })}</p>}
         </div>
         <div>
-          <label htmlFor="asset-start" className={label}>{t('assets.form.start')}</label>
-          <input id="asset-start" type="month" value={start} min={purchaseDate ? month(purchaseDate) : undefined} onChange={e => setStart(e.target.value)} className={input} />
+          <span id="asset-start" className={label}>{t('assets.form.start')}</span>
+          <MonthYearSelect labelledBy="asset-start" value={start} min={purchaseDate ? month(purchaseDate) : undefined} onChange={setStart} className={input} />
           <p className="mt-0.5 text-2xs text-ink-4">{t('assets.form.startHelp')}</p>
         </div>
         <div className="self-center text-xs text-ink-3" data-testid="asset-monthly">
