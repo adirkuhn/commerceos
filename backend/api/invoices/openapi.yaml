@@ -781,7 +781,10 @@ paths:
       description: >
         409 INVOICE_NOT_ISSUED on a draft, INVOICE_PAYMENT_ON_CREDIT_NOTE on a
         credit note (refunds go on the credited invoice); 422
-        INVOICE_PAYMENT_ZERO or INVOICE_PAYMENT_IN_FUTURE.
+        INVOICE_PAYMENT_ZERO or INVOICE_PAYMENT_IN_FUTURE. A payment that
+        settles an issued invoice in full gives it its workflow's paid text,
+        in the same transaction, so its PDF says it was paid; a partial
+        payment changes no text.
       requestBody:
         required: true
         content:
@@ -1479,10 +1482,11 @@ components:
         says_paid:
           type: boolean
           description: >-
-            An issued invoice keeps its workflow's paid text: it was issued
-            with nothing left to pay. Deleting its payment switches it back
-            to the text asking to be paid (worked out from the text it
-            keeps, not stored apart).
+            An issued invoice keeps its workflow's paid text (its own as it
+            is now, or the standard one): it was issued with nothing left to
+            pay, or a payment settled it later. Deleting its payment
+            switches it back to the text asking to be paid (worked out from
+            the text it keeps, not stored apart).
     InvoicePaymentResponse:
       type: object
       properties:

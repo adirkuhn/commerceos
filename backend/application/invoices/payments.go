@@ -140,7 +140,43 @@ func (s *Service) addPayment(ctx context.Context, inv *invoices.Invoice, p *invo
 	if p.BankTransactionID != nil {
 		data["bank_transaction_id"] = *p.BankTransactionID
 	}
-	return out, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, data)
+	if err := eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, data); err != nil {
+		return nil, err
+	}
+	if inv.Settlement(today).Balance <= 0 || out.Settlement(today).Balance > 0 {
+		return out, nil
+	}
+	return out, s.sayPaidOnceSettled(ctx, out)
+}
+
+// sayPaidOnceSettled gives an issued invoice that a payment just settled
+// in full its workflow's paid text, filled in as when it was issued, in
+// the same transaction: the mirror of askToBePaid. Its PDF is printed from
+// that text. An invoice that says so already, keeps no text of its own
+// (issued before payment texts), is a credit note or was recorded from
+// elsewhere is left as it is.
+func (s *Service) sayPaidOnceSettled(ctx context.Context, inv *invoices.Invoice) error {
+	if s.texts == nil || inv.Status != invoices.Issued || inv.PaymentText == "" || inv.External || inv.IsCreditNote() {
+		return nil
+	}
+	says, err := s.texts.SaysPaid(ctx, *inv)
+	if err != nil || says {
+		return err
+	}
+	fresh := *inv
+	fresh.PaymentText = ""
+	text, err := s.texts.PaymentText(ctx, fresh, true)
+	if err != nil {
+		return err
+	}
+	if err := inv.FixPaymentText(text); err != nil {
+		return err
+	}
+	inv.UpdatedAt = s.now().UTC()
+	if err := s.repo.Update(ctx, inv); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentTextChanged, inv.ID, eventrecord.NewChanges().Set("says_paid", false, true))
 }
 
 // DeletePayment removes a payment recorded by mistake and returns the
