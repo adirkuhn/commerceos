@@ -122,9 +122,10 @@ func (r *Reader) locally(f File, self recognize.Self, today time.Time) (recogniz
 }
 
 // AskAI has the shop's AI connection read a file, of which text is what was
-// read. Only a shop that set up a connection has its file sent to it; without
-// one it returns ErrNoAI. What came of it is logged, without any content.
-func (r *Reader) AskAI(ctx context.Context, f File, text string) (procurementDomain.DocumentExtractionResult, error) {
+// read; supplierOnly asks for the supplier's name only, no lines. Only a shop
+// that set up a connection has its file sent to it; without one it returns
+// ErrNoAI. What came of it is logged, without any content.
+func (r *Reader) AskAI(ctx context.Context, f File, text string, supplierOnly bool) (procurementDomain.DocumentExtractionResult, error) {
 	var none procurementDomain.DocumentExtractionResult
 	if r.d.AI == nil {
 		return none, ErrNoAI
@@ -138,7 +139,7 @@ func (r *Reader) AskAI(ctx context.Context, f File, text string) (procurementDom
 		log.Printf("docread: ai: file %s: no AI connection set up", f.Ref)
 		return none, ErrNoAI
 	}
-	res, err := parser.ExtractLineItems(ctx, procurementDomain.DocumentInput{FileName: f.Name, ContentType: f.ContentType, Data: f.Data, ExtractedText: text})
+	res, err := parser.ExtractLineItems(ctx, procurementDomain.DocumentInput{FileName: f.Name, ContentType: f.ContentType, Data: f.Data, ExtractedText: text, SupplierOnly: supplierOnly})
 	if err != nil {
 		log.Printf("docread: ai: file %s: %v", f.Ref, err)
 		return none, fmt.Errorf("docread: ai: %w", err)

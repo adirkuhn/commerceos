@@ -86,6 +86,9 @@ type reading struct {
 	source string
 	// aiLines and aiName tell what the AI read (proposalInput).
 	aiLines, aiName bool
+	// askedAI is set when the AI connection was asked (counted against
+	// incoming.MaxAIReads).
+	askedAI bool
 	// status and code are set when nothing could be read.
 	status incoming.ReadStatus
 	code   string
@@ -103,6 +106,9 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		// backs (docread.Unidentified) before the AI may be asked.
 		known []suppliersDomain.Supplier
 		skip  bool
+		// mayAskAI is false once the document was sent to the AI
+		// connection incoming.MaxAIReads times.
+		mayAskAI bool
 	)
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.load(ctx, documentID)
@@ -110,7 +116,7 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 			skip = d == nil || rec != nil && rec.Status != incoming.ReadPending
 			return err
 		}
-		kind = d.Kind
+		kind, mayAskAI = d.Kind, rec.MayAskAI()
 		a, ok := readable(d.Attachments)
 		if !ok {
 			skip = true
@@ -127,7 +133,7 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		return err
 	}
 
-	rd := r.readFile(ctx, att, kind, self, known)
+	rd := r.readFile(ctx, att, kind, self, known, mayAskAI)
 
 	return tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.load(ctx, documentID)
@@ -186,7 +192,7 @@ func (r *Reader) self(ctx context.Context) (recognize.Self, error) {
 
 // readFile reads one file; it never fails, a reading that did not work
 // says so in its status.
-func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind incoming.Kind, self recognize.Self, known []suppliersDomain.Supplier) reading {
+func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind incoming.Kind, self recognize.Self, known []suppliersDomain.Supplier, mayAskAI bool) reading {
 	data, err := r.fetch(ctx, att.URL)
 	if err != nil {
 		log.Printf("incomingread: get file: %v", err)
@@ -202,7 +208,12 @@ func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind inc
 		return rd
 	}
 	unidentified := kind.Payable() && docread.Unidentified(rd.e.Supplier, known, self)
+	wantsAI := !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable() || unidentified
+	if wantsAI && !mayAskAI {
+		log.Printf("incomingread: file %s: asked the AI model %d times already, not again", att.ID, incoming.MaxAIReads)
+	}
 	switch {
+	case !mayAskAI:
 	case !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable():
 		r.askAI(ctx, f, &rd, unidentified, false)
 	case unidentified:
@@ -240,7 +251,10 @@ func (r *Reader) fetch(ctx context.Context, url string) ([]byte, error) {
 // when they found none or an unbacked one. A failing model changes nothing
 // (docread logs it).
 func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading, unidentified, supplierOnly bool) {
-	res, err := r.docs.AskAI(ctx, f, rd.e.Text)
+	res, err := r.docs.AskAI(ctx, f, rd.e.Text, supplierOnly)
+	// Without a connection nothing was sent; a model that failed was
+	// still asked.
+	rd.askedAI = !errors.Is(err, docread.ErrNoAI)
 	if err != nil {
 		return
 	}
@@ -344,12 +358,15 @@ func (r *Reader) finish(ctx context.Context, d *incoming.Document, rec *incoming
 			rec.MemoryDocumentID = &src
 		}
 	}
+	if rd.askedAI {
+		rec.AIReads++
+	}
 	rec.ReadAt, rec.UpdatedAt = &now, now
 	if err := r.d.Recognitions.SaveRecognition(ctx, rec); err != nil {
 		return err
 	}
 	return eventrecord.Record(ctx, r.d.Outbox, events.IncomingDocumentRead, d.ID,
-		eventrecord.Data{"status": string(rec.Status), "source": rec.Source, "filled": filled})
+		eventrecord.Data{"status": string(rec.Status), "source": rec.Source, "filled": filled, "ai_reads": rec.AIReads})
 }
 
 func firstOf(vs ...string) string {

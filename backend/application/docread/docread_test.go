@@ -110,7 +110,7 @@ func TestAskAI(t *testing.T) {
 			var out bytes.Buffer
 			log.SetOutput(&out)
 			t.Cleanup(func() { log.SetOutput(os.Stderr) })
-			res, err := docread.NewReader(docread.Deps{AI: tc.ai}).AskAI(context.Background(), docread.File{Ref: "doc-1", Name: "secret.pdf"}, "text")
+			res, err := docread.NewReader(docread.Deps{AI: tc.ai}).AskAI(context.Background(), docread.File{Ref: "doc-1", Name: "secret.pdf"}, "text", false)
 			if tc.want == nil {
 				require.NoError(t, err)
 				assert.Equal(t, lines, res)

@@ -46,8 +46,10 @@ func (p *NVIDIADocumentParser) ExtractLineItems(ctx context.Context, doc procure
 		return procurementDomain.DocumentExtractionResult{}, fmt.Errorf("nvidiaDocumentParser: document has no extracted text -- NVIDIA's hosted models have no native PDF input")
 	}
 	var payload extractedLineItemsPayload
-	prompt := extractLineItemsPrompt + "\n\nDocument text:\n" + doc.ExtractedText
-	if err := p.chat.completeJSON(ctx, prompt, lineItemsJSONSchema, nvidiaDocumentMaxTokens, &payload); err != nil {
+	ask := askFor(doc)
+	maxTokens := min(ask.maxTokens, nvidiaDocumentMaxTokens)
+	prompt := ask.prompt + "\n\nDocument text:\n" + doc.ExtractedText
+	if err := p.chat.completeJSON(ctx, prompt, ask.schema, maxTokens, &payload); err != nil {
 		return procurementDomain.DocumentExtractionResult{}, fmt.Errorf("nvidiaDocumentParser: %w", err)
 	}
 	return procurementDomain.DocumentExtractionResult{LineItems: toExtractedLineItems(payload.LineItems), SupplierName: payload.SupplierName}, nil

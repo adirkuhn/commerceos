@@ -108,3 +108,30 @@ func TestIncomingRecognition_GoesWithItsDocument(t *testing.T) {
 		return nil
 	}))
 }
+
+// #180: how often a document was sent to the AI connection is kept, so
+// reading it again can stop at incoming.MaxAIReads.
+func TestIncomingRecognition_KeepsTheAIReads(t *testing.T) {
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(gdb)
+	tenantID, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		now := time.Now().UTC().Truncate(time.Second)
+		d := &incoming.Document{TenantID: tenantID, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, Currency: "EUR", CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, repo.Create(ctx, d))
+
+		rec := incoming.NewRecognition(*d, now)
+		require.NoError(t, repo.SaveRecognition(ctx, rec))
+		got, err := repo.GetRecognition(ctx, d.ID)
+		require.NoError(t, err)
+		assert.Zero(t, got.AIReads)
+
+		rec.AIReads = 2
+		require.NoError(t, repo.SaveRecognition(ctx, rec))
+		got, err = repo.GetRecognition(ctx, d.ID)
+		require.NoError(t, err)
+		assert.Equal(t, 2, got.AIReads)
+		return nil
+	}))
+}

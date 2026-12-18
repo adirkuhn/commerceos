@@ -54,13 +54,14 @@ func (p *AnthropicDocumentParser) ExtractLineItems(ctx context.Context, doc proc
 		opts = append(opts, option.WithBaseURL(p.baseURL))
 	}
 	client := anthropic.NewClient(opts...)
+	ask := askFor(doc)
 
 	message, err := client.Messages.New(ctx, anthropic.MessageNewParams{
 		Model:     p.model,
-		MaxTokens: 4096,
+		MaxTokens: ask.maxTokens,
 		Messages: []anthropic.MessageParam{
 			anthropic.NewUserMessage(
-				anthropic.NewTextBlock(extractLineItemsPrompt+" Call the extract_line_items tool with the result."),
+				anthropic.NewTextBlock(ask.prompt+" Call the extract_line_items tool with the result."),
 				anthropic.NewDocumentBlock(anthropic.Base64PDFSourceParam{Data: base64.StdEncoding.EncodeToString(doc.Data)}),
 			),
 		},
@@ -68,8 +69,8 @@ func (p *AnthropicDocumentParser) ExtractLineItems(ctx context.Context, doc proc
 			OfTool: &anthropic.ToolParam{
 				Name: extractLineItemsToolName,
 				InputSchema: anthropic.ToolInputSchemaParam{
-					Properties: lineItemsJSONSchema["properties"],
-					Required:   []string{"line_items", "supplier_name"},
+					Properties: ask.schema["properties"],
+					Required:   ask.required,
 				},
 			},
 		}},

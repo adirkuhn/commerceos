@@ -66,7 +66,7 @@ func extractLineItemsFromDocument(ctx context.Context, docs *docread.Reader, par
 		return out, nil
 	}
 
-	result, err := docs.AskAI(ctx, f, read.Text)
+	result, err := docs.AskAI(ctx, f, read.Text, false)
 	if len(result.LineItems) > 0 {
 		items = result.LineItems
 	}

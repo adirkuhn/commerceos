@@ -97,6 +97,19 @@ type Recognition struct {
 	LineChoice *LineChoice
 	ReadAt     *time.Time
 	UpdatedAt  time.Time
+	// AIReads is how many times the shop's AI connection was asked to
+	// read this document; reading it again stops asking at MaxAIReads.
+	AIReads int
+}
+
+// MaxAIReads caps how often one document is sent to the shop's AI
+// connection, however often it is read again: each ask costs the shop.
+const MaxAIReads = 3
+
+// MayAskAI says whether the AI connection may still be asked to read the
+// document of r; a nil r (never read) may.
+func (r *Recognition) MayAskAI() bool {
+	return r == nil || r.AIReads < MaxAIReads
 }
 
 // NewRecognition starts a pending reading of a document.

@@ -50,13 +50,14 @@ func (p *OllamaDocumentParser) ExtractLineItems(ctx context.Context, doc procure
 	}
 	client := api.NewClient(base, http.DefaultClient)
 
-	schema, err := json.Marshal(lineItemsJSONSchema)
+	ask := askFor(doc)
+	schema, err := json.Marshal(ask.schema)
 	if err != nil {
 		return procurementDomain.DocumentExtractionResult{}, fmt.Errorf("ollamaDocumentParser: marshal schema: %w", err)
 	}
 
 	stream := false
-	prompt := extractLineItemsPrompt + "\n\nDocument text:\n" + doc.ExtractedText
+	prompt := ask.prompt + "\n\nDocument text:\n" + doc.ExtractedText
 
 	var payload extractedLineItemsPayload
 	var chatErr error

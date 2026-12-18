@@ -30,6 +30,7 @@ type incomingRecognitionModel struct {
 	LineChoice []byte `gorm:"type:jsonb"`
 	ReadAt     *time.Time
 	UpdatedAt  time.Time
+	AIReads    int `gorm:"column:ai_reads"`
 }
 
 // recognitionOrigins is the origins column.
@@ -87,7 +88,7 @@ func (r *IncomingDocumentRepo) GetRecognition(ctx context.Context, documentID st
 	}
 	rec := &incoming.Recognition{
 		DocumentID: m.DocumentID, TenantID: m.TenantID, Status: incoming.ReadStatus(m.Status), Source: m.Source, ErrorCode: m.ErrorCode,
-		ReadTotalMinor: m.ReadTotalMinor, MemoryDocumentID: m.MemoryDocumentID, ReadAt: m.ReadAt, UpdatedAt: m.UpdatedAt, Marks: map[incoming.Field]incoming.Mark{},
+		ReadTotalMinor: m.ReadTotalMinor, MemoryDocumentID: m.MemoryDocumentID, ReadAt: m.ReadAt, UpdatedAt: m.UpdatedAt, AIReads: m.AIReads, Marks: map[incoming.Field]incoming.Mark{},
 	}
 	for _, f := range m.Touched {
 		rec.Touched = append(rec.Touched, incoming.Field(f))
@@ -201,7 +202,7 @@ func (r *IncomingDocumentRepo) SaveRecognition(ctx context.Context, rec *incomin
 	m := incomingRecognitionModel{
 		DocumentID: rec.DocumentID, TenantID: rec.TenantID, Status: string(rec.Status), Source: rec.Source, ErrorCode: rec.ErrorCode,
 		Marks: mj, Origins: oj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
-		LineChoice: cj, ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt,
+		LineChoice: cj, ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt, AIReads: rec.AIReads,
 	}
 	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "document_id"}}, UpdateAll: true}).Create(&m).Error; err != nil {
 		return fmt.Errorf("save recognition: %w", err)

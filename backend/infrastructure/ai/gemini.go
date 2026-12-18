@@ -53,14 +53,15 @@ func (p *GeminiDocumentParser) ExtractLineItems(ctx context.Context, doc procure
 		return procurementDomain.DocumentExtractionResult{}, fmt.Errorf("geminiDocumentParser: build client: %w", err)
 	}
 
+	ask := askFor(doc)
 	resp, err := client.Models.GenerateContent(ctx, p.model,
 		[]*genai.Content{genai.NewContentFromParts([]*genai.Part{
-			genai.NewPartFromText(extractLineItemsPrompt),
+			genai.NewPartFromText(ask.prompt),
 			genai.NewPartFromBytes(doc.Data, doc.ContentType),
 		}, genai.RoleUser)},
 		&genai.GenerateContentConfig{
 			ResponseMIMEType:   "application/json",
-			ResponseJsonSchema: lineItemsJSONSchema,
+			ResponseJsonSchema: ask.schema,
 		},
 	)
 	if err != nil {
