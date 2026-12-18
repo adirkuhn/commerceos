@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
-	bankingapp "github.com/adirkuhn/commerceos/application/banking"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	emailinapp "github.com/adirkuhn/commerceos/application/emailin"
 	fxapp "github.com/adirkuhn/commerceos/application/fx"
@@ -54,6 +53,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/costhistory"
 	"github.com/adirkuhn/commerceos/infrastructure/dlq"
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
+	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
@@ -502,16 +502,10 @@ func main() {
 
 	// Live bank connections: read once a day, consents warned of a week
 	// before they end, for each shop that switched them on in its settings.
-	bankRepo := repositories.NewBankingRepo(db)
-	bankConns := repositories.NewBankConnectionRepo()
-	jobRunners[schedulerDomain.JobBankSync] = bankingapp.NewService(db, bankRepo, outboxRepo).
-		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
-		WithProposals(bankRepo).
-		WithFeeds(bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), bankConns, bankConns, notifyUC).
-		WithSources(bankRepo).
-		WithBalances(bankRepo).
-		Syncer()
+	// Built where the API builds it, so the daily sync also matches the
+	// payouts that providers' reports booked when their bank row arrives.
+	jobRunners[schedulerDomain.JobBankSync] = bankhandler.NewService(db, outboxRepo,
+		bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), notifyUC).Syncer()
 
 	// The journal: documents post as their events arrive, and once a day
 	// whatever was missed; a document that cannot post waits as a problem

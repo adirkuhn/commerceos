@@ -24,6 +24,10 @@ func (s *Service) WithPayoutBooking(r banking.PayoutBookingRepository, locks Per
 	return s
 }
 
+// BooksPayouts says whether the service books payouts: reading a report
+// books them, and a bank row that arrives is matched to its payout.
+func (s *Service) BooksPayouts() bool { return s.payoutBooking != nil && s.locks != nil }
+
 // PayoutBooking is what booking a reading's payouts did.
 type PayoutBooking struct {
 	// FeesBooked counts payouts whose fees were booked now, RowsMatched
