@@ -217,6 +217,13 @@ func PairPayoutRows(payouts []ProviderPayout, rows map[string][]PayoutRowCandida
 	return out
 }
 
+// PayoutFitsRow says whether payout p, which has no bank row yet, could
+// have been received by bank row c (see PairPayoutRows).
+func PayoutFitsRow(p ProviderPayout, c PayoutRowCandidate) bool {
+	net := p.Totals().NetMinor
+	return p.BankTransactionID == nil && net > 0 && fitsPayout(p.PaidOn, net, c)
+}
+
 // PairArrivedRows pairs bank rows that just arrived (arrived, by id) with
 // payouts that have no bank row yet, by PairPayoutRows: a payout whose
 // sure row is not one that arrived (an older one, or one matched by

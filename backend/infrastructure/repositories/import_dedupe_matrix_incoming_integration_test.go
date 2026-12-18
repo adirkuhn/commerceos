@@ -23,6 +23,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/infrastructure/storage"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -101,7 +102,7 @@ func newIncomingMatrixEnv(t *testing.T, kind incoming.Kind, records []string, fi
 	bankRepo := repositories.NewBankingRepo(db)
 	bank := bankingapp.NewService(db, bankRepo, shop.outbox).WithClock(func() time.Time { return now }).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repo).WithSources(bankRepo)
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, shop.outbox), repo).WithSources(bankRepo)
 	journal := repositories.NewJournalRepo(db)
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	post := postingapp.NewService(postingapp.Deps{

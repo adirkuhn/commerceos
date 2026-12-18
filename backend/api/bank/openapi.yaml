@@ -504,8 +504,13 @@ paths:
         null -- is booked as a transaction on the provider account, dated
         the payout's day, on the account with the payment fees role. With
         no orders and no fee typed in, only the net is booked (fee_detail
-        unknown). Undoing the payout's match removes its fee. 409
-        BANK_PAYOUT_ALREADY_BOOKED; 422 BANK_PAYOUT_NOT_INCOMING,
+        unknown). Undoing the payout's match removes its fee. When a
+        payout read from the provider's report fits the transaction, the
+        transaction is linked to that payout instead and its fee, booked
+        when the report was read, is not booked again (fee_detail report;
+        fee_minor is ignored). 409 BANK_PAYOUT_ALREADY_BOOKED,
+        BANK_PAYOUT_AMBIGUOUS (more than one report payout fits; the
+        message names them); 422 BANK_PAYOUT_NOT_INCOMING,
         BANK_PAYOUT_FEE, BANK_PAYOUT_FEE_ACCOUNT_MISSING,
         BANK_ACCOUNT_INVALID_PROVIDER.
       requestBody:
@@ -2006,11 +2011,12 @@ components:
         fee_detail: { $ref: '#/components/schemas/BankFeeDetail' }
     BankFeeDetail:
       type: string
-      enum: [estimated, typed, unknown]
+      enum: [estimated, typed, unknown, report]
       description: >
         estimated: the orders paid through the provider less the payout;
         typed: read off the provider's statement; unknown: no orders explain
-        the payout, so only the net amount is booked.
+        the payout, so only the net amount is booked; report: the fees the
+        provider's payout report gave, booked when it was read.
     BankPayoutBookingInput:
       type: object
       required: [provider_account_id, fee_minor]

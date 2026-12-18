@@ -768,6 +768,7 @@
   "BANK_PAYOUT_FEE": "De ingehouden kosten zijn nul of meer.",
   "BANK_PAYOUT_FEE_ACCOUNT_MISSING": "Het rekeningschema heeft geen rekening voor betaalkosten; kies er een in Instellingen > Boekhouding.",
   "BANK_PAYOUT_ALREADY_BOOKED": "Deze uitbetaling is al geboekt; maak eerst de koppeling ongedaan.",
+  "BANK_PAYOUT_AMBIGUOUS": "Meer dan één uitbetaling uit de rapporten van de provider past bij deze regel, dus hij is niet geboekt. Controleer de uitbetalingen op de providerrekening.",
   "BANK_PAYOUT_PROVIDER_ACCOUNT": "Kies de rekening van de betaalprovider waar de uitbetaling vandaan komt.",
   "BANK_PROVIDER_PAYOUT_NOT_FOUND": "Uitbetaling niet gevonden.",
   "BANK_PAYOUTS_NOT_PROVIDER": "Een uitbetalingsrapport wordt ingelezen op een rekening van een betaalprovider.",

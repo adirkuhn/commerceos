@@ -14,8 +14,9 @@ import (
 )
 
 // The VAT number a buyer gives on a webshop order is copied onto the
-// order's customer when the customer has none, and the customer has no
-// company name or is the order's billing company. An existing number is
+// order's customer when the customer has none and is the order's billing
+// company. A customer without a company name never takes one: the number
+// would be another company's under a person's name. An existing number is
 // never overwritten.
 
 func wooOrderWithVAT(company, vatNumber string) integrationsDomain.WooOrder {
@@ -63,24 +64,48 @@ func TestImportWooOrders_copiesTheVATNumberOntoACustomerUnderTheSameCompany(t *t
 	requireVATCopiedEvent(t, h, "cust-1", "XX000000001", "sales-order-1")
 }
 
-func TestImportWooOrders_copiesTheVATNumberOntoACustomerWithoutACompanyName(t *testing.T) {
+func TestImportWooOrders_neverCopiesTheVATNumberOntoACustomerWithoutACompanyName(t *testing.T) {
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wooOrderWithVAT("Example Supplies B.V.", "XX000000002")}})
 	knownBuyer(h, customersDomain.Customer{FirstName: "Jane", LastName: "Doe"})
 
 	runWooOrderImport(t, h)
 
-	assert.Equal(t, "XX000000002", h.customerRepo.byID["cust-1"].VATNumber)
-	requireVATCopiedEvent(t, h, "cust-1", "XX000000002", "sales-order-1")
+	assert.Empty(t, h.customerRepo.byID["cust-1"].VATNumber)
+	assert.Empty(t, h.customerRepo.updated)
+	assert.Empty(t, customerVATEvents(h.outbox))
+}
+
+func TestImportWooOrders_anOrderWithoutABillingCompanyGivesNoVATNumber(t *testing.T) {
+	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wooOrderWithVAT("", "XX000000002")}})
+	knownBuyer(h, customersDomain.Customer{Type: customersDomain.TypeCompany, CompanyName: "Example Shop B.V."})
+
+	runWooOrderImport(t, h)
+
+	assert.Empty(t, h.customerRepo.byID["cust-1"].VATNumber)
+	assert.Empty(t, customerVATEvents(h.outbox))
 }
 
 func TestImportWooOrders_aNewCustomerFromTheOrderGetsItsVATNumber(t *testing.T) {
-	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wooOrderWithVAT("", " XX000000003 ")}})
+	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wooOrderWithVAT("Example Shop B.V.", " XX000000003 ")}})
 
 	runWooOrderImport(t, h)
 
 	require.Len(t, h.customerRepo.created, 1)
+	assert.Equal(t, "Example Shop B.V.", h.customerRepo.byID["customer-1"].CompanyName)
 	assert.Equal(t, "XX000000003", h.customerRepo.byID["customer-1"].VATNumber)
-	requireVATCopiedEvent(t, h, "customer-1", "XX000000003", "sales-order-1")
+	got := customerVATEvents(h.outbox)
+	require.NotEmpty(t, got)
+	assert.Equal(t, map[string][2]any{"vat_number": {"", "XX000000003"}}, got[len(got)-1].Changes())
+}
+
+func TestImportWooOrders_aNewCustomerFromAnOrderWithoutACompanyGetsNoVATNumber(t *testing.T) {
+	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wooOrderWithVAT("", "XX000000003")}})
+
+	runWooOrderImport(t, h)
+
+	require.Len(t, h.customerRepo.created, 1)
+	assert.Empty(t, h.customerRepo.byID["customer-1"].VATNumber)
+	assert.Empty(t, customerVATEvents(h.outbox))
 }
 
 func TestImportWooOrders_neverCopiesTheVATNumberOntoAnotherCompany(t *testing.T) {
@@ -118,9 +143,9 @@ func TestImportWooOrders_anOrderWithoutAVATNumberLeavesTheCustomerAlone(t *testi
 // An order synced again with a VAT number it did not have before passes
 // it on to its customer too.
 func TestImportWooOrders_aReSyncCopiesTheVATNumberOntoTheOrdersCustomer(t *testing.T) {
-	wo := wooOrderWithVAT("", "XX000000006")
+	wo := wooOrderWithVAT("Example Shop B.V.", "XX000000006")
 	h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wo}})
-	h.customerRepo.byID = map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", LastName: "Doe"}}
+	h.customerRepo.byID = map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", CompanyName: "Example Shop B.V."}}
 	h.salesOrderRepo.byExternalID["501"] = omsDomain.SalesOrder{
 		ID: "so-1", Status: omsDomain.SalesOrderStatusProcessing, CustomerID: strPtr("cust-1"),
 		Billing: matchingBilling, Shipping: matchingShipping, ShippingMethod: matchingShippingMethod, ShippingMethodTitle: matchingShippingMethodTitle,

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-457 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+458 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -158,6 +158,7 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
+| `channels.bol_offer.push_refused` | action | A product's push to its Bol offer was refused because the product's EAN is no longer the offer's (a Bol offer cannot change EAN); nothing was sent and the old offer stays on sale on Bol until someone acts on it. Raised once per refusal, not again on later pushes that meet the same refusal; entity_id is the listing. data: product_id, product_name, connection_id, offer_id, offer_ean, ean, reason. | envelope |
 | `channels.bol_shipment_confirmation.resolved` | action | Bol finished processing a shipment confirmation. changes: status (pending -> success, failure or timeout). data: sales_order_id, external_order_id, process_status_id, error_message. | envelope |
 | `channels.bol_shipment_confirmation.sent` | action | Once the carrier scanned a Bol order's parcel, its transporter + track & trace was sent to Bol so the order closes there (action create_shipment), or -- when the parcel Bol was told about had been cancelled and replaced -- the shipment on Bol was corrected (action update_transport, one per Bol transport). Status pending while Bol processes it; failure when it could not be sent (Bol refused it, or the carrier has no Bol transporter code) and must be fixed by hand in Bol. data: sales_order_id, shipment_id, connection_id, external_order_id, action, transport_id, transporter_code, track_and_trace, process_status_id, status (pending, success, failure, timeout), error_message. | envelope |
 | `channels.category.imported` | action | A category was created from an external shop's category while importing its products. data: provider, external_id, name, slug, parent_id. | envelope |
@@ -356,7 +357,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |
-| `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid (changes: says_paid). | envelope |
+| `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid; a payment that settles it in full gives it the paid text (changes: says_paid). | envelope |
 | `invoices.invoice.reissued` | action | An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
 | `invoices.invoice.send_failed` | action | An invoice's email could not go out; why is kept with the send and shown in the Message Center's Sent list (to whom and the mail server's words are not recorded here). data: number, planned (it waited for its time). | envelope |

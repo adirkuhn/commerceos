@@ -149,10 +149,22 @@ func (m *memMatch) PayoutFee(_ context.Context, payoutID string) (*banking.Trans
 	return nil, nil
 }
 
-// memInvoices holds sales invoices.
+// memInvoices holds sales invoices; its *InTx methods stand in for the
+// invoices use case and note each call.
 type memInvoices struct {
-	m    *memMatch
-	byID map[string]*invoices.Invoice
+	m       *memMatch
+	byID    map[string]*invoices.Invoice
+	useCase []string
+}
+
+func (f *memInvoices) AddPaymentInTx(ctx context.Context, p *invoices.Payment) error {
+	f.useCase = append(f.useCase, "add "+p.InvoiceID)
+	return f.AddPayment(ctx, p)
+}
+
+func (f *memInvoices) DeletePaymentInTx(ctx context.Context, invoiceID, paymentID string) error {
+	f.useCase = append(f.useCase, "delete "+invoiceID+" "+paymentID)
+	return f.DeletePayment(ctx, invoiceID, paymentID)
 }
 
 func (f *memInvoices) Get(_ context.Context, id string) (*invoices.Invoice, error) {
@@ -300,7 +312,7 @@ func setupMatch(t *testing.T) (*bankingapp.Service, matchDeps) {
 		payments: map[string]banking.LinkedPayment{}, payTx: map[string]string{}, ibans: map[string]string{}}
 	inv := &memInvoices{m: m, byID: map[string]*invoices.Invoice{}}
 	inc := &memIncoming{m: m, byID: map[string]*incoming.Document{}}
-	return svc.WithMatching(m, inv, inc), matchDeps{deps: d, match: m, inv: inv, inc: inc}
+	return svc.WithMatching(m, inv, inv, inc), matchDeps{deps: d, match: m, inv: inv, inc: inc}
 }
 
 func vat21() *string { s := "vat-21"; return &s }
@@ -347,7 +359,8 @@ func TestAutoMatch_ByRFOnCreate(t *testing.T) {
 	assert.Equal(t, banking.Matched, m.Transaction.State())
 	assert.Equal(t, invoices.StatePaid, d.inv.byID["inv-1"].Settlement(now).State)
 	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.matched")
-	assert.Contains(t, d.outbox.Subjects(), "invoices.payment.recorded")
+	assert.Equal(t, []string{"add inv-1"}, d.inv.useCase, "recorded through the invoices use case, which records its event")
+	assert.NotContains(t, d.outbox.Subjects(), "invoices.payment.recorded", "not twice")
 }
 
 func TestAutoMatch_NotWithoutExactAmount(t *testing.T) {
@@ -434,11 +447,15 @@ func TestLink_SplitOverInvoicesAndUnlink(t *testing.T) {
 	_, err = svc.Link(shopCtx(), tx.ID, bankingapp.LinkInput{InvoiceID: "inv-2", AmountMinor: 1})
 	assert.ErrorIs(t, err, banking.ErrLinkTooMuch)
 
-	m, err = svc.Unlink(shopCtx(), tx.ID, bankingapp.UnlinkInput{PaymentID: m.Payments[0].PaymentID})
+	unlinked := m.Payments[0]
+	m, err = svc.Unlink(shopCtx(), tx.ID, bankingapp.UnlinkInput{PaymentID: unlinked.PaymentID})
 	require.NoError(t, err)
 	assert.Len(t, m.Payments, 1)
 	assert.Equal(t, banking.Partly, m.Transaction.State())
 	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.unmatched")
+	assert.Equal(t, "delete "+unlinked.TargetID+" "+unlinked.PaymentID, d.inv.useCase[len(d.inv.useCase)-1],
+		"deleted through the invoices use case (#173): its rules apply, its payment text follows")
+	assert.NotContains(t, d.outbox.Subjects(), "invoices.payment.deleted", "the use case records it, not banking")
 }
 
 func TestLink_IncomingDocument(t *testing.T) {

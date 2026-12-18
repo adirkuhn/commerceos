@@ -7,8 +7,10 @@ import (
 	"log"
 	"strings"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
+	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -265,14 +267,34 @@ func (uc *PushProductToBolUseCase) pushOne(
 // refuseEANChange keeps a product whose EAN changed away from its old
 // offer: nothing is sent to Bol, the listing is marked as failed with the
 // reason (it keeps its offer until the user decides what to do with it)
-// and the attempt is logged as failed.
+// and the attempt is logged as failed. A new refusal also raises
+// channels.bol_offer.push_refused in the same transaction, which tells
+// the shop that the old offer is still on sale (GitHub issue 178); a push
+// meeting the refusal the listing already shows raises nothing again.
 func (uc *PushProductToBolUseCase) refuseEANChange(ctx context.Context, product pmsDomain.Product, pu variantPush,
 	original, listing channelsDomain.ProductChannelListing, connectionID, ean string) (channelsDomain.ProductChannelListing, error) {
 	cause := fmt.Errorf("%w: from %s to %s", channelsDomain.ErrBolOfferEANChanged, listing.ExternalEAN, ean)
 	listing.SyncStatus = channelsDomain.SyncStatusError
 	listing.LastSyncError = cause.Error()
-	if listing.SyncStatus != original.SyncStatus || listing.LastSyncError != original.LastSyncError || listing.ExternalEAN != original.ExternalEAN {
-		if err := uc.saveListing(ctx, &listing, &original); err != nil {
+	newRefusal := listing.SyncStatus != original.SyncStatus || listing.LastSyncError != original.LastSyncError
+	if newRefusal || listing.ExternalEAN != original.ExternalEAN {
+		err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+			listing.TenantID = tenant.IDFromContext(ctx)
+			if err := uc.listingRepo.Update(ctx, &listing); err != nil {
+				return err
+			}
+			if err := recordListingUpdated(ctx, uc.outbox, original, listing); err != nil {
+				return err
+			}
+			if !newRefusal {
+				return nil
+			}
+			return eventrecord.Record(ctx, uc.outbox, events.BolOfferPushRefused, listing.ID, eventrecord.Data{
+				"product_id": product.ID, "product_name": product.Name, "connection_id": connectionID,
+				"offer_id": listing.ExternalID, "offer_ean": listing.ExternalEAN, "ean": ean, "reason": cause.Error(),
+			})
+		})
+		if err != nil {
 			return channelsDomain.ProductChannelListing{}, err
 		}
 	}

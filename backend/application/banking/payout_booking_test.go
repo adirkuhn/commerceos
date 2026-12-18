@@ -430,3 +430,112 @@ func TestImportPayouts_PayoutsInAnotherCurrencyAreSkippedAndNamed(t *testing.T) 
 	assert.Equal(t, []banking.SkippedPayout{{ExternalID: "po_USD", Currency: "USD"}}, got.Skipped)
 	assert.Len(t, d.payouts.all, 1)
 }
+
+// feesBooked is the amount booked on the payment fees account.
+func (d bookingDeps) feesBooked() int64 {
+	var sum int64
+	for _, a := range d.match.allocs {
+		if a.LedgerAccountID != nil && *a.LedgerAccountID == d.match.feeAccount {
+			sum += a.AmountMinor
+		}
+	}
+	return sum
+}
+
+// providerBalance is the sum of the rows on the provider account and of
+// the transfers matched to it from other accounts.
+func (d bookingDeps) providerBalance() int64 {
+	var sum int64
+	for _, t := range d.repo.txs {
+		if t.AccountID == d.stripe.ID {
+			sum += t.AmountMinor
+		}
+	}
+	for _, a := range d.match.allocs {
+		if a.CounterAccountID != nil && *a.CounterAccountID == d.stripe.ID {
+			sum -= a.AmountMinor
+		}
+	}
+	return sum
+}
+
+// #172: the bank row of a payout booked from its report, booked by hand
+// afterwards, is linked to that payout and its fee is not booked again.
+func TestBookPayout_PayoutBookedFromItsReportIsLinkedNotBookedAgain(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Booking.FeesBooked)
+	po := report.Payouts[0].ID
+	feeBefore := *d.payouts.all[po].FeeTransactionID
+	row := d.bankRow("2026-11-05", bookingNet) // not seen by the arrival matcher
+	balance := d.providerBalance()
+
+	d.outbox.Events = nil
+	fee := int64(500)
+	r, err := svc.BookPayout(shopCtx(), row, bankingapp.PayoutInput{ProviderAccountID: d.stripe.ID, FeeMinor: &fee})
+	require.NoError(t, err)
+
+	assert.Equal(t, int64(-1665), d.feesBooked(), "the report's fee, once")
+	assert.Nil(t, feeTxOf(matchDeps{deps: d.deps, match: d.match}, row), "no fee row of the hand booking")
+	p := d.payouts.all[po]
+	require.NotNil(t, p.BankTransactionID)
+	assert.Equal(t, row, *p.BankTransactionID, "the row is the payout's")
+	assert.Equal(t, feeBefore, *p.FeeTransactionID)
+	assert.Equal(t, bookingNet, d.repo.txs[row].LinkedMinor, "the net moves from the provider account")
+	assert.Equal(t, balance-bookingNet, d.providerBalance(), "the provider account pays out the net only")
+	assert.Equal(t, banking.PayoutSplit{GrossMinor: bookingNet + 1665, FeeMinor: 1665, NetMinor: bookingNet, Detail: banking.FeeReport}, r.Split)
+	assert.Contains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+	assert.NotContains(t, d.outbox.Subjects(), "bank.payout.booked")
+}
+
+// #172, the other order: a payout booked by hand, then its report read,
+// keeps the hand-booked fee row and books no second fee.
+func TestImportPayouts_PayoutBookedByHandFirstBooksNoSecondFee(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	row := d.bankRow("2026-11-05", bookingNet)
+	fee := int64(1665)
+	_, err := svc.BookPayout(shopCtx(), row, bankingapp.PayoutInput{ProviderAccountID: d.stripe.ID, FeeMinor: &fee})
+	require.NoError(t, err)
+	handFee := feeTxOf(matchDeps{deps: d.deps, match: d.match}, row)
+	require.NotNil(t, handFee)
+
+	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Booking.RowsAdopted)
+	assert.Zero(t, got.Booking.FeesBooked)
+	p := d.payouts.all[got.Payouts[0].ID]
+	assert.Equal(t, row, *p.BankTransactionID)
+	assert.Equal(t, handFee.ID, *p.FeeTransactionID, "the hand-booked fee row is the payout's")
+	assert.Equal(t, int64(-1665), d.feesBooked(), "the fee, once")
+}
+
+func TestBookPayout_TwoReportPayoutsFitTheRowRefuses(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	_, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	later := strings.ReplaceAll(strings.ReplaceAll(bookingReport, "po_U1", "po_U2"), "2026-11-04 00:00:00", "2026-11-06 00:00:00")
+	later = strings.ReplaceAll(later, "txn_", "txn_b")
+	_, err = svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(later)})
+	require.NoError(t, err)
+	row := d.bankRow("2026-11-06", bookingNet)
+	fees := d.feesBooked()
+
+	_, err = svc.BookPayout(shopCtx(), row, bankingapp.PayoutInput{ProviderAccountID: d.stripe.ID})
+	require.ErrorIs(t, err, banking.ErrPayoutAmbiguous)
+	assert.Contains(t, err.Error(), "po_U1")
+	assert.Contains(t, err.Error(), "po_U2")
+	assert.Zero(t, d.repo.txs[row].LinkedMinor, "never guess")
+	assert.Equal(t, fees, d.feesBooked())
+}
+
+func TestBookPayout_NoReportPayoutBooksAsBefore(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	row := d.bankRow("2026-11-05", bookingNet)
+	fee := int64(400)
+	r, err := svc.BookPayout(shopCtx(), row, bankingapp.PayoutInput{ProviderAccountID: d.stripe.ID, FeeMinor: &fee})
+	require.NoError(t, err)
+	assert.Equal(t, banking.FeeTyped, r.Split.Detail)
+	assert.Equal(t, int64(-400), d.feesBooked())
+	assert.NotNil(t, feeTxOf(matchDeps{deps: d.deps, match: d.match}, row))
+}
