@@ -138,7 +138,7 @@ test.describe('a fresh shop keeps its books for a year', () => {
       await page.getByRole('listbox', { name: 'Category 1' }).getByRole('option').nth(1).click()
       await expect(page.getByText('Saved')).toBeVisible()
       await page.getByRole('button', { name: 'Book', exact: true }).click()
-      await expect(page.getByText('Booked documents are fixed. Reopen one to change it.')).toBeVisible()
+      await expect(page.getByText('Booked documents are fixed. Unbook one to change it.')).toBeVisible()
       const docs = await call<Doc[]>(`/incoming-documents?q=${SUPPLIER_NUMBER}`)
       expect(docs).toHaveLength(1)
       purchaseId = docs[0].id

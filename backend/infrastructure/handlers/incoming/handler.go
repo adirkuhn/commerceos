@@ -39,7 +39,7 @@ type service interface {
 	Update(ctx context.Context, id string, in appincoming.UpdateInput) (*incoming.Document, error)
 	Book(ctx context.Context, id string) (*incoming.Document, error)
 	SetExchangeRate(ctx context.Context, id string, micros *int64) (*incoming.Document, error)
-	Reopen(ctx context.Context, id string) (*incoming.Document, error)
+	Unbook(ctx context.Context, id string) (*incoming.Document, error)
 	Delete(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*incoming.Document, error)
 	List(ctx context.Context, f incoming.Filter, state incoming.PaymentState) ([]appincoming.Listed, error)
@@ -301,7 +301,7 @@ func (h *Handler) BookIncomingDocument(c *gin.Context, id string) {
 }
 
 func (h *Handler) ReopenIncomingDocument(c *gin.Context, id string) {
-	d, err := h.svc.Reopen(c.Request.Context(), id)
+	d, err := h.svc.Unbook(c.Request.Context(), id)
 	h.answer(c, http.StatusOK, d, err)
 }
 

@@ -613,9 +613,11 @@ type Repository interface {
 	Create(ctx context.Context, d *Document) error
 	// Update saves a document's fields and replaces its lines.
 	Update(ctx context.Context, d *Document) error
-	// Delete removes a document; ErrDeleteHasAssets, ErrDeleteInBatch
-	// refuse it.
+	// Delete removes a document; Held refusals refuse it too.
 	Delete(ctx context.Context, id string) error
+	// Held refuses taking a document out of the books while something
+	// hangs on it: ErrUnbookHasAssets, ErrUnbookInBatch.
+	Held(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*Document, error)
 	List(ctx context.Context, f Filter) ([]Document, error)
 	AddPayment(ctx context.Context, p *Payment) error
