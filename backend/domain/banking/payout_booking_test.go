@@ -1,6 +1,7 @@
 package banking
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -81,31 +82,109 @@ func TestFeeAndLineRows(t *testing.T) {
 	}
 }
 
-func TestFindPayoutRow(t *testing.T) {
+func TestPairPayoutRows(t *testing.T) {
+	payout := func(id string, day int, net int64) ProviderPayout {
+		return ProviderPayout{ID: id, AccountID: "stripe", PaidOn: d(day), Lines: []PayoutLine{{GrossMinor: net}}}
+	}
 	row := func(id string, day int, amount, linked int64) PayoutRowCandidate {
 		return PayoutRowCandidate{Transaction: Transaction{ID: id, BookingDate: d(day), AmountMinor: amount, LinkedMinor: linked, CreatedAt: d(day)}}
 	}
-	cands := []PayoutRowCandidate{
-		row("far", 20, 7835, 0),
-		row("other-amount", 5, 7800, 0),
-		row("matched-elsewhere", 5, 7835, 7835),
-		row("later", 7, 7835, 0),
-		row("next-day", 5, 7835, 0),
+	pair := func(ps []ProviderPayout, rs ...PayoutRowCandidate) map[int]string {
+		out := map[int]string{}
+		for i, c := range PairPayoutRows(ps, map[string][]PayoutRowCandidate{"stripe": rs}) {
+			out[i] = c.ID
+		}
+		return out
 	}
-	if got := FindPayoutRow(7835, d(4), cands, map[string]bool{}); got == nil || got.ID != "next-day" {
-		t.Errorf("got %+v", got)
+	one := []ProviderPayout{payout("p1", 4, 7835)}
+	far, other, elsewhere := row("far", 20, 7835, 0), row("other-amount", 5, 7800, 0), row("matched-elsewhere", 5, 7835, 7835)
+	if got := pair(one, far, other, elsewhere, row("next-day", 5, 7835, 0)); !reflect.DeepEqual(got, map[int]string{0: "next-day"}) {
+		t.Errorf("the one row that fits: %v", got)
 	}
-	if got := FindPayoutRow(7835, d(4), cands, map[string]bool{"next-day": true}); got == nil || got.ID != "later" {
-		t.Errorf("used rows are skipped: %+v", got)
+	if got := pair(one, row("next-day", 5, 7835, 0), row("later", 7, 7835, 0)); len(got) != 0 {
+		t.Errorf("two rows fit: never guess, not even the closest: %v", got)
 	}
+	two := []ProviderPayout{payout("p1", 4, 7835), payout("p2", 6, 7835)}
+	if got := pair(two, row("a", 6, 7835, 0)); len(got) != 0 {
+		t.Errorf("a row that fits two payouts: %v", got)
+	}
+
 	byHand := row("by-hand", 8, 7835, 7835)
 	byHand.AllocatedToProvider = true
 	claimed := row("claimed", 5, 7835, 7835)
 	claimed.AllocatedToProvider, claimed.Claimed = true, true
-	if got := FindPayoutRow(7835, d(4), append(cands, byHand, claimed), map[string]bool{}); got == nil || got.ID != "by-hand" {
-		t.Errorf("a row matched by hand to the provider is adopted first: %+v", got)
+	if got := pair(one, row("next-day", 5, 7835, 0), byHand, claimed); !reflect.DeepEqual(got, map[int]string{0: "by-hand"}) {
+		t.Errorf("the row matched by hand to the provider is the shop's own pick: adopted: %v", got)
 	}
-	if got := FindPayoutRow(0, d(4), cands, nil); got != nil {
-		t.Errorf("no net, no row: %+v", got)
+	byHand2 := byHand
+	byHand2.ID = "by-hand-2"
+	if got := pair(one, byHand, byHand2); len(got) != 0 {
+		t.Errorf("two rows matched by hand: %v", got)
+	}
+	if got := pair([]ProviderPayout{payout("p0", 4, 0)}, row("zero", 4, 0, 0)); len(got) != 0 {
+		t.Errorf("no net, no row: %v", got)
+	}
+}
+
+func TestPairArrivedRows(t *testing.T) {
+	payout := func(id, account string, day int, net int64) ProviderPayout {
+		return ProviderPayout{ID: id, AccountID: account, PaidOn: d(day), Lines: []PayoutLine{{GrossMinor: net}}}
+	}
+	row := func(id string, day int, amount, linked int64) PayoutRowCandidate {
+		return PayoutRowCandidate{Transaction: Transaction{ID: id, BookingDate: d(day), AmountMinor: amount, LinkedMinor: linked}}
+	}
+	ids := func(got map[int]PayoutRowCandidate) map[int]string {
+		out := map[int]string{}
+		for i, c := range got {
+			out[i] = c.ID
+		}
+		return out
+	}
+
+	ps := []ProviderPayout{payout("p1", "stripe", 4, 7835), payout("p2", "stripe", 10, 5000)}
+	rows := map[string][]PayoutRowCandidate{"stripe": {row("new", 5, 7835, 0), row("old", 11, 5000, 0), row("far", 20, 7835, 0)}}
+	got := PairArrivedRows(ps, rows, map[string]bool{"new": true, "far": true})
+	if want := map[int]string{0: "new"}; !reflect.DeepEqual(ids(got), want) {
+		t.Errorf("only arrived rows are matched: got %v, want %v", ids(got), want)
+	}
+
+	// Two arrived rows fit one payout: never guess.
+	rows = map[string][]PayoutRowCandidate{"stripe": {row("a", 5, 7835, 0), row("b", 6, 7835, 0)}}
+	if got := PairArrivedRows(ps[:1], rows, map[string]bool{"a": true, "b": true}); len(got) != 0 {
+		t.Errorf("two rows for one payout: %v", ids(got))
+	}
+	// An older row that fits too makes it as unsure.
+	rows = map[string][]PayoutRowCandidate{"stripe": {row("a", 5, 7835, 0), row("older", 3, 7835, 0)}}
+	if got := PairArrivedRows(ps[:1], rows, map[string]bool{"a": true}); len(got) != 0 {
+		t.Errorf("an older row fits too: %v", ids(got))
+	}
+	// One row fits two payouts (another provider's too): never guess.
+	two := []ProviderPayout{payout("p1", "stripe", 4, 7835), payout("p3", "revolut", 5, 7835)}
+	rows = map[string][]PayoutRowCandidate{"stripe": {row("a", 6, 7835, 0)}, "revolut": {row("a", 6, 7835, 0)}}
+	if got := PairArrivedRows(two, rows, map[string]bool{"a": true}); len(got) != 0 {
+		t.Errorf("one row for two payouts: %v", ids(got))
+	}
+
+	// Rows matched elsewhere or claimed by another payout don't fit; a
+	// row matched by hand to the provider does (it is the payout's).
+	claimed := row("claimed", 5, 7835, 7835)
+	claimed.AllocatedToProvider, claimed.Claimed = true, true
+	rows = map[string][]PayoutRowCandidate{"stripe": {row("a", 5, 7835, 0), row("elsewhere", 5, 7835, 7835), claimed}}
+	if got := PairArrivedRows(ps[:1], rows, map[string]bool{"a": true}); !reflect.DeepEqual(ids(got), map[int]string{0: "a"}) {
+		t.Errorf("rows matched elsewhere don't count: %v", ids(got))
+	}
+	byHand := row("by-hand", 5, 7835, 7835)
+	byHand.AllocatedToProvider = true
+	rows = map[string][]PayoutRowCandidate{"stripe": {row("a", 5, 7835, 0), byHand}}
+	if got := PairArrivedRows(ps[:1], rows, map[string]bool{"a": true}); len(got) != 0 {
+		t.Errorf("a row matched by hand fits too: %v", ids(got))
+	}
+
+	// A payout with a bank row, or no net, is not matched.
+	done := payout("p1", "stripe", 4, 7835)
+	done.BankTransactionID = new(string)
+	rows = map[string][]PayoutRowCandidate{"stripe": {row("a", 5, 7835, 0)}}
+	if got := PairArrivedRows([]ProviderPayout{done, payout("p0", "stripe", 4, 0)}, rows, map[string]bool{"a": true}); len(got) != 0 {
+		t.Errorf("payouts already matched: %v", ids(got))
 	}
 }

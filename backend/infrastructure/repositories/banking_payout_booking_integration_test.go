@@ -15,6 +15,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	journalapp "github.com/adirkuhn/commerceos/application/journal"
 	postingapp "github.com/adirkuhn/commerceos/application/posting"
+	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -262,4 +263,82 @@ func TestPayoutBooking_ChargebackBecomesARowToMatch(t *testing.T) {
 		amounts = append(amounts, x.AmountMinor)
 	}
 	assert.ElementsMatch(t, []int64{-3000, -1637}, amounts)
+}
+
+// TestPayoutBooking_StatementAfterTheReportMatchesThePayouts: the payout
+// report is read first, the bank statement after. The statement's row
+// of a payout's net is matched to it; a payout whose amount comes in
+// twice is left alone; reading the statement again changes nothing.
+func TestPayoutBooking_StatementAfterTheReportMatchesThePayouts(t *testing.T) {
+	s := newPayoutShop(t)
+	s.paid(t, "2026-0001", "2026-11-01", 10000, "pi_1")
+	s.paid(t, "2026-0002", "2026-11-02", 5000, "")
+	s.paid(t, "2026-0001", "2026-11-03", -2000, "")
+	s.paid(t, "2026-0003", "2026-11-08", 8000, "pi_3")
+	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Name: "r.csv", Data: []byte(bookedReport)})
+	require.NoError(t, err)
+	require.Zero(t, got.Booking.RowsMatched, "no bank rows yet")
+	before := s.balance(t, s.stripeLA)
+
+	amount, name, desc := 1, 2, 3
+	require.NoError(t, s.svc.SaveMapping(s.ctx, s.bankID, bankfile.CSVMapping{Delimiter: ',', DateFormat: "yyyy-mm-dd", SkipRows: 1,
+		Date: 0, Amount: &amount, Counterparty: &name, Description: &desc}))
+	statement := []byte("Date,Amount,Name,Description\n" +
+		"2026-11-05,127.40,STRIPE,STRIPE PAYOUT\n" +
+		"2026-11-12,78.63,STRIPE,STRIPE PAYOUT\n" +
+		"2026-11-13,78.63,STRIPE,STRIPE PAYOUT\n")
+	s.outbox.Events = nil
+	_, err = s.svc.Import(s.ctx, bankingapp.Upload{Name: "s.csv", Data: statement}, s.bankID)
+	require.NoError(t, err)
+
+	list, _, err := s.svc.ListProviderPayouts(s.ctx, s.stripeID, 1, 10)
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+	require.NotNil(t, list[1].BankTransactionID, "po_B1 matched")
+	assert.Nil(t, list[0].BankTransactionID, "po_B2: two rows of its amount, never guess")
+	assert.Equal(t, before-12740, s.balance(t, s.stripeLA), "the net moved from the provider to the bank")
+	assert.Equal(t, int64(12740+2*7863), s.balance(t, s.bankLedger), "every row is on the bank; the two unsure ones wait in suspense")
+	assert.Equal(t, int64(-2*7863), s.balance(t, s.suspenseLA))
+	booked := 0
+	for _, e := range s.outbox.Events {
+		if e.Subject == "bank.provider_payout.booked" {
+			booked++
+		}
+	}
+	assert.Equal(t, 1, booked)
+
+	_, err = s.svc.Import(s.ctx, bankingapp.Upload{Name: "s.csv", Data: statement}, s.bankID)
+	require.NoError(t, err)
+	assert.Equal(t, before-12740, s.balance(t, s.stripeLA), "the same statement again changes nothing")
+}
+
+// TestPayoutBooking_UnmatchedPayouts reads the payouts without a bank row
+// by their net and day only.
+func TestPayoutBooking_UnmatchedPayouts(t *testing.T) {
+	s := newPayoutShop(t)
+	row := s.bankRow(t, "2026-11-05", 12740)
+	_, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(bookedReport)})
+	require.NoError(t, err)
+	var got []banking.ProviderPayout
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		var err error
+		got, err = s.repo.UnmatchedPayouts(ctx, []int64{12740, 7863, 1}, mustDay(t, "2026-11-01"), mustDay(t, "2026-11-30"))
+		return err
+	}))
+	require.Len(t, got, 1, "po_B1 has its row %s", row)
+	assert.Equal(t, "po_B2", got[0].ExternalID)
+	assert.Len(t, got[0].Lines, 1, "with its lines")
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		var err error
+		got, err = s.repo.UnmatchedPayouts(ctx, []int64{7863}, mustDay(t, "2026-11-12"), mustDay(t, "2026-11-30"))
+		return err
+	}))
+	assert.Empty(t, got, "paid out before the days asked")
+}
+
+func mustDay(t *testing.T, s string) time.Time {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, s)
+	require.NoError(t, err)
+	return d
 }

@@ -141,18 +141,35 @@ func (s *Service) planPayouts(ctx context.Context, a banking.Account, ps []*bank
 		if err != nil {
 			return nil, nil, nil, err
 		}
-		used := map[string]bool{}
+		// The provider's stored payouts still without a bank row that
+		// could take one of these rows too: a row that fits two payouts
+		// is left alone (never guess).
+		others, err := s.payoutBooking.UnmatchedPayouts(ctx, amounts,
+			from.AddDate(0, 0, -banking.PayoutDaysAfter), to.AddDate(0, 0, banking.PayoutDaysBefore))
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		all := make([]banking.ProviderPayout, 0, len(plans)+len(others))
+		inReading := map[string]bool{}
+		for _, pl := range plans {
+			all = append(all, *pl.p)
+			if pl.p.ID != "" {
+				inReading[pl.p.ID] = true
+			}
+		}
+		for _, o := range others {
+			if o.AccountID == a.ID && !inReading[o.ID] {
+				all = append(all, o)
+			}
+		}
+		pairs := banking.PairPayoutRows(all, map[string][]banking.PayoutRowCandidate{a.ID: rows})
 		for i := range plans {
 			pl := &plans[i]
-			if pl.locked || pl.p.BankTransactionID != nil {
+			c, ok := pairs[i]
+			if !ok || pl.locked || (!c.AllocatedToProvider && lock.Locked(c.BookingDate)) {
 				continue
 			}
-			c := banking.FindPayoutRow(pl.p.Totals().NetMinor, pl.p.PaidOn, rows, used)
-			if c == nil || (!c.AllocatedToProvider && lock.Locked(c.BookingDate)) {
-				continue
-			}
-			used[c.ID] = true
-			pl.bankRow = c
+			pl.bankRow = &c
 		}
 	}
 

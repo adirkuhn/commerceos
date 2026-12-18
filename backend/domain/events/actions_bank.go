@@ -75,5 +75,5 @@ var (
 	BankProviderPayoutDeleted = defineAction("bank.provider_payout.deleted",
 		"A provider payout was removed with the import that brought it; entity_id is the payout (data: account_id, import_id).")
 	BankProviderPayoutBooked = defineAction("bank.provider_payout.booked",
-		"A provider payout was booked: its payments linked to the shop's payments booked on the provider account, its fees booked on the payment fees account, a chargeback made a row to match, its net matched to (or adopted from) the bank row that received it; entity_id is the payout (changes: bank_transaction_id, fee_transaction_id, lines_linked, lines_with_row; data: account_id, adopted).")
+		"A provider payout was booked: its payments linked to the shop's payments booked on the provider account, its fees booked on the payment fees account, a chargeback made a row to match, its net matched to (or adopted from) the bank row that received it, when the payout report is read or when that bank row arrives later (a statement, a feed, a row typed by hand); entity_id is the payout (changes: bank_transaction_id, fee_transaction_id, lines_linked, lines_with_row; data: account_id, adopted).")
 )

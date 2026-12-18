@@ -90,6 +90,30 @@ func (r *BankingRepo) PayoutRowCandidates(ctx context.Context, providerAccountID
 	return out, nil
 }
 
+func (r *BankingRepo) UnmatchedPayouts(ctx context.Context, amounts []int64, from, to time.Time) ([]banking.ProviderPayout, error) {
+	if len(amounts) == 0 {
+		return nil, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// Per provider account, its payouts of the days
+	// (provider_payouts_account_idx), their lines summed once.
+	var ids []string
+	if err := tx.Raw(`SELECT p.id
+		FROM provider_payouts p
+		JOIN provider_payout_lines l ON l.payout_id = p.id
+		WHERE p.account_id IN (SELECT id FROM financial_accounts WHERE kind = 'payment_provider')
+		  AND p.paid_on BETWEEN ? AND ? AND p.bank_transaction_id IS NULL
+		GROUP BY p.id
+		HAVING SUM(l.gross_minor - l.fee_minor) IN ?
+		ORDER BY MIN(p.paid_on), p.id`, from.Format(time.DateOnly), to.Format(time.DateOnly), amounts).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.UnmatchedPayouts: %w", err)
+	}
+	return r.PayoutsByIDs(ctx, ids)
+}
+
 func (r *BankingRepo) LinkLines(ctx context.Context, links []banking.LineLink) error {
 	if len(links) == 0 {
 		return nil
