@@ -88,7 +88,7 @@ paths:
         entry is reversed and this one's, the payments' and their bank transactions' are posted again. Refused (409)
         when the other's payments do not fit this one (INCOMING_MERGE_PAYMENTS_ON_DRAFT, INCOMING_MERGE_KINDS_DIFFER,
         INCOMING_MERGE_CURRENCIES_DIFFER, INCOMING_MERGE_OVERPAID), when the other or what moves off it is booked in a
-        locked period (INCOMING_MERGE_LOCKED: keep the other one instead), when both are a purchase order's invoice
+        locked period (INCOMING_MERGE_LOCKED: keep the other one instead; one dated before the books start with no entries is not locked), when both are a purchase order's invoice
         (INCOMING_MERGE_TWO_ORDERS) or in one payment batch (INCOMING_MERGE_SAME_BATCH), or fixed assets were made from
         the other's lines (INCOMING_MERGE_HAS_ASSETS).
       requestBody:
