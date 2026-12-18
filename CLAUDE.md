@@ -58,6 +58,20 @@ internal/        ← shared plumbing (config, tenant, txctx) — imported by inf
 ### No AutoMigrate
 Never call `db.AutoMigrate()`. All schema changes live in versioned migration files.
 
+### Index migrations
+A plain `CREATE INDEX` on an existing table locks the table against writes while the index builds. A new migration that adds an index to a table it does not create itself builds the index concurrently, outside a transaction, and puts that index in a migration of its own:
+
+```sql
+-- +goose NO TRANSACTION
+-- +goose Up
+CREATE INDEX CONCURRENTLY IF NOT EXISTS orders_x_idx ON orders (tenant_id, x);
+
+-- +goose Down
+DROP INDEX CONCURRENTLY IF EXISTS orders_x_idx;
+```
+
+If a concurrent build fails, it leaves an INVALID index behind, and `IF NOT EXISTS` will then skip it. Drop that index before you run the migration again. An index on a table the same migration creates needs none of this. `backend/infrastructure/db/migration_index_test.go` enforces this rule for migrations newer than `20261219100000`. Older migrations are never rewritten.
+
 ### Multi-tenancy via PostgreSQL Row Level Security (RLS)
 
 Every tenant-scoped table has a `tenant_id UUID NOT NULL` column with an RLS policy:
