@@ -14,6 +14,7 @@ import (
 
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/periods"
 )
 
@@ -52,7 +53,8 @@ func (r *repairStore) OrderInvoices(_ context.Context, after string, limit int) 
 			continue
 		}
 		o := r.d.orders.order
-		out = append(out, invoices.OrderInvoice{Invoice: r.d.repo.read(inv), OrderNumber: o.Number, OrderCurrency: o.CurrencyCode, OrderTotalMinor: o.TotalMinorUnits})
+		out = append(out, invoices.OrderInvoice{Invoice: r.d.repo.read(inv), OrderNumber: o.Number, OrderCurrency: o.CurrencyCode, OrderTotalMinor: o.TotalMinorUnits,
+			OrderLines: r.d.orders.lines})
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Invoice.ID < out[b].Invoice.ID })
 	if len(out) > limit {
@@ -270,6 +272,50 @@ func TestRepairOrderTotals_OnlyTheInvoicesNamed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got.Cases)
 	assert.Equal(t, int64(7725), r.d.repo.byID["inv-a"].Totals().Gross)
+}
+
+// An old invoice whose EUR 0.05 line at 9% was booked under sales_zero
+// (its VAT rounds to EUR 0.00, so the rate looked like 0%): the total is
+// the order's, the VAT code is not. The dry run lists it, applying it
+// puts the line under the order line's code, and a run again finds
+// nothing (#177).
+func TestRepairOrderTotals_AWrongVATCodeWithTheRightTotal(t *testing.T) {
+	d := newDeps()
+	d.orders = stubOrders{
+		order: oms.SalesOrder{ID: "order-1", Number: "1002", CustomerID: str("cust-1"), CurrencyCode: "EUR", TotalMinorUnits: 5},
+		lines: []oms.SalesOrderLineItem{{Name: "Sample", Quantity: 1, PriceMinorUnits: 5, TotalMinorUnits: 5, TotalTaxMinorUnits: 0, VATCodeID: str("sales_low")}},
+	}
+	issuedOn := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
+	d.repo.byID["inv-a"] = invoices.Invoice{ID: "inv-a", TenantID: tenantID, Number: "2026-0043", Status: invoices.Issued, CustomerID: str("cust-1"),
+		SalesOrderID: str("order-1"), BillTo: invoices.BillTo{Name: "Example Shop B.V."}, Currency: "EUR", Language: "en", IssueDate: &issuedOn,
+		Lines: []invoices.Line{{ID: "line-1", Description: "Sample", QuantityMilli: 1000, UnitPriceMinor: 5, VATCodeID: str("sales_zero")}}}
+	r := &repairSetup{d: d, store: &repairStore{d: d, booked: map[string]time.Time{}}}
+
+	dry, err := r.service(t).OrderTotalRepair(shopCtx())
+	require.NoError(t, err)
+	require.Len(t, dry.Cases, 1, "listed although the total is right")
+	c := dry.Cases[0]
+	assert.Equal(t, invoices.ReasonVATCode, c.Reason)
+	assert.Equal(t, int64(0), c.Difference())
+	assert.Equal(t, invoices.RepairInPlace, c.Action)
+	assert.Equal(t, "sales_zero", *r.d.repo.byID["inv-a"].Lines[0].VATCodeID, "a dry run changes nothing")
+
+	got, err := r.service(t).RepairOrderTotals(shopCtx(), nil)
+	require.NoError(t, err)
+	require.Len(t, got.Cases, 1)
+	require.Empty(t, got.Cases[0].Error)
+	assert.True(t, got.Cases[0].Applied)
+	inv := r.d.repo.byID["inv-a"]
+	assert.Equal(t, "sales_low", *inv.Lines[0].VATCodeID, "the order line's code: the 9% box")
+	assert.Equal(t, int64(5), inv.Totals().Gross)
+	assert.Equal(t, int64(0), inv.Totals().VAT, "the VAT as charged")
+	e := r.d.outbox.Events[len(r.d.outbox.Events)-1]
+	assert.Equal(t, "invoices.invoice.corrected", e.Subject)
+	assert.Equal(t, "vat_code", e.Data()["reason"])
+
+	again, err := r.service(t).OrderTotalRepair(shopCtx())
+	require.NoError(t, err)
+	assert.Empty(t, again.Cases, "run again: nothing left")
 }
 
 func TestOrderTotalRepair_Off(t *testing.T) {

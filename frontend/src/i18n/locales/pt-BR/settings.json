@@ -914,7 +914,7 @@
     "rebooks": "Só tem lançamentos automáticos: mover lança esses documentos de novo na nova conta.",
     "orderRepair": {
       "title": "Faturas que diferem do pedido",
-      "hint": "Faturas mais antigas feitas a partir de um pedido recalculavam o IVA e podem diferir do pedido em um ou dois centavos. Verificar lista essas faturas e o que a correção faria; nada muda até você corrigir. Nunca enviada e em período aberto: corrigida no lugar. Enviada ou em período de IVA declarado: creditada por inteiro e emitida de novo a partir do pedido, com os pagamentos transferidos. Faturas alteradas à mão, já creditadas ou importadas ficam como estão.",
+      "hint": "Faturas mais antigas feitas a partir de um pedido recalculavam o IVA e podem diferir do pedido em um ou dois centavos, ou colocar uma linha num código de IVA diferente do pedido (poucos centavos a 9% não mostram IVA e pareciam 0%). Verificar lista essas faturas e o que a correção faria; nada muda até você corrigir. Nunca enviada e em período aberto: corrigida no lugar. Enviada ou em período de IVA declarado: creditada por inteiro e emitida de novo a partir do pedido, com os pagamentos transferidos. Faturas alteradas à mão, já creditadas ou importadas ficam como estão.",
       "check": "Verificar faturas",
       "repair_one": "Corrigir {{count}} fatura",
       "repair_other": "Corrigir {{count}} faturas",
@@ -938,6 +938,7 @@
       "what": "Correção",
       "sent": "Enviada",
       "filed": "Período declarado",
+      "vatCode": "Código de IVA errado",
       "action": {
         "correct_in_place": "Corrigir no lugar",
         "credit_and_reissue": "Creditar e emitir de novo"

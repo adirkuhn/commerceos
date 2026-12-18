@@ -909,7 +909,7 @@
     "rebooks": "Heeft alleen automatische boekingen: verplaatsen boekt die documenten opnieuw op de nieuwe rekening.",
     "orderRepair": {
       "title": "Facturen die afwijken van hun order",
-      "hint": "Oudere facturen die van een order zijn gemaakt, rekenden de btw opnieuw uit en kunnen een cent of twee van de order afwijken. Controleren toont ze en wat het herstel zou doen; er verandert niets tot je herstelt. Nooit verstuurd en in een open periode: ter plekke gecorrigeerd. Verstuurd of in een aangegeven btw-periode: volledig gecrediteerd en opnieuw uitgegeven vanuit de order, met de betalingen meeverhuisd. Facturen die je met de hand hebt aangepast, gecrediteerd of geïmporteerd blijven ongemoeid.",
+      "hint": "Oudere facturen die van een order zijn gemaakt, rekenden de btw opnieuw uit en kunnen een cent of twee van de order afwijken, of een regel onder een andere btw-code zetten dan de order (een paar cent tegen 9% toont geen btw en leek 0%). Controleren toont ze en wat het herstel zou doen; er verandert niets tot je herstelt. Nooit verstuurd en in een open periode: ter plekke gecorrigeerd. Verstuurd of in een aangegeven btw-periode: volledig gecrediteerd en opnieuw uitgegeven vanuit de order, met de betalingen meeverhuisd. Facturen die je met de hand hebt aangepast, gecrediteerd of geïmporteerd blijven ongemoeid.",
       "check": "Facturen controleren",
       "repair_one": "{{count}} factuur herstellen",
       "repair_other": "{{count}} facturen herstellen",
@@ -933,6 +933,7 @@
       "what": "Herstel",
       "sent": "Verstuurd",
       "filed": "Aangegeven periode",
+      "vatCode": "Verkeerde btw-code",
       "action": {
         "correct_in_place": "Ter plekke corrigeren",
         "credit_and_reissue": "Crediteren en opnieuw uitgeven"

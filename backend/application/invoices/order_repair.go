@@ -16,11 +16,11 @@ import (
 )
 
 // The repair of invoices made from a sales order before issue #116, whose
-// total is not the order's (invoices.PlanRepair): a dry run lists them
-// and what it would do; applying it does that, one invoice per
-// transaction. Run again it finds nothing left to do: a corrected invoice
-// agrees with its order, a reissued one is credited and no longer the
-// order's.
+// total is not the order's or a line's VAT code not the order line's
+// (invoices.PlanRepair): a dry run lists them and what it would do;
+// applying it does that, one invoice per transaction. Run again it finds
+// nothing left to do: a corrected invoice agrees with its order, a
+// reissued one is credited and no longer the order's.
 
 // RepairStore is what the repair reads and changes besides the invoices
 // (infrastructure/repositories.InvoiceRepo).
@@ -53,9 +53,12 @@ var ErrRepairOff = errors.New("invoices: the order total repair is not set up in
 // repairPage is how many invoices are read at a time.
 const repairPage = 500
 
-// RepairCase is an invoice whose total is not its order's: what it is and
-// what the repair does (or did) to it.
+// RepairCase is an invoice whose total (or a line's VAT code) is not its
+// order's: what it is and what the repair does (or did) to it.
 type RepairCase struct {
+	// Reason is why it is up for repair: its total, or a VAT code with
+	// the right total.
+	Reason        invoices.RepairReason
 	InvoiceID     string
 	InvoiceNumber string
 	SalesOrderID  string
@@ -93,8 +96,8 @@ type RepairReport struct {
 }
 
 // OrderTotalRepair is the dry run: every invoice made here from an order
-// whose total is not the order's, and what the repair would do. Nothing
-// changes.
+// whose total is not the order's, or whose line is under another VAT code
+// than its order line, and what the repair would do. Nothing changes.
 func (s *Service) OrderTotalRepair(ctx context.Context) (*RepairReport, error) {
 	if s.repair == nil {
 		return nil, ErrRepairOff
@@ -113,10 +116,10 @@ func (s *Service) OrderTotalRepair(ctx context.Context) (*RepairReport, error) {
 			}
 			for _, oi := range page {
 				out.Checked++
-				if oi.Invoice.Totals().Gross == oi.OrderTotalMinor {
+				if invoices.RepairReasonOf(oi.Invoice, oi.OrderTotalMinor, oi.OrderLines) == "" {
 					continue
 				}
-				c, _, err := s.repairCase(ctx, oi, lock)
+				c, err := s.repairCase(ctx, oi, lock)
 				if err != nil {
 					return err
 				}
@@ -165,20 +168,16 @@ func (s *Service) RepairOrderTotals(ctx context.Context, ids []string) (*RepairR
 	return &out, nil
 }
 
-// repairCase reads what deciding needs (the order's lines, where the
-// invoice and its payments are booked) and plans the repair.
-func (s *Service) repairCase(ctx context.Context, oi invoices.OrderInvoice, lock periods.Lock) (RepairCase, []oms.SalesOrderLineItem, error) {
+// repairCase reads what deciding needs besides the order's lines (where
+// the invoice and its payments are booked) and plans the repair.
+func (s *Service) repairCase(ctx context.Context, oi invoices.OrderInvoice, lock periods.Lock) (RepairCase, error) {
 	inv := oi.Invoice
 	c := RepairCase{InvoiceID: inv.ID, InvoiceNumber: inv.Number, SalesOrderID: deref(inv.SalesOrderID), OrderNumber: oi.OrderNumber,
 		Currency: inv.Currency, OrderTotal: oi.OrderTotalMinor, InvoiceTotal: inv.Totals().Gross, Paid: inv.Settlement(s.now()).Paid,
-		Sent: inv.SentAt != nil}
-	items, err := s.orders.ListAllBySalesOrder(ctx, c.SalesOrderID)
-	if err != nil {
-		return c, nil, err
-	}
+		Sent: inv.SentAt != nil, Reason: invoices.RepairReasonOf(inv, oi.OrderTotalMinor, oi.OrderLines)}
 	booked, err := s.repair.Bookings.BookedOn(ctx, []string{source(posting.SalesInvoice, inv.ID)})
 	if err != nil {
-		return c, nil, err
+		return c, err
 	}
 	filed := periods.Lock{YearsTo: lock.YearsTo, VATTo: lock.VATTo}
 	c.Filed = inv.IssueDate != nil && filed.Locked(*inv.IssueDate)
@@ -194,14 +193,14 @@ func (s *Service) repairCase(ctx context.Context, oi invoices.OrderInvoice, lock
 		}
 		dates, err := s.repair.Bookings.BookedOn(ctx, sources)
 		if err != nil {
-			return c, nil, err
+			return c, err
 		}
 		for _, d := range dates {
 			paymentLocked = paymentLocked || lock.Locked(d)
 		}
 	}
-	c.Action, c.Skip = invoices.PlanRepair(inv, oi.OrderCurrency, oi.OrderTotalMinor, items, c.Filed, paymentLocked)
-	return c, items, nil
+	c.Action, c.Skip = invoices.PlanRepair(inv, oi.OrderCurrency, oi.OrderTotalMinor, oi.OrderLines, c.Filed, paymentLocked)
+	return c, nil
 }
 
 // repairOne looks at one invoice again and repairs it as planned.
@@ -223,14 +222,19 @@ func (s *Service) repairOne(ctx context.Context, invoiceID string) (RepairCase, 
 		if err != nil {
 			return err
 		}
-		oi := invoices.OrderInvoice{Invoice: *inv, OrderNumber: order.Number, OrderCurrency: order.CurrencyCode, OrderTotalMinor: order.TotalMinorUnits}
-		c, items, err := s.repairCase(ctx, oi, lock)
+		items, err := s.orders.ListAllBySalesOrder(ctx, *inv.SalesOrderID)
+		if err != nil {
+			return err
+		}
+		oi := invoices.OrderInvoice{Invoice: *inv, OrderNumber: order.Number, OrderCurrency: order.CurrencyCode, OrderTotalMinor: order.TotalMinorUnits,
+			OrderLines: items}
+		c, err := s.repairCase(ctx, oi, lock)
 		if err != nil {
 			return err
 		}
 		switch c.Action {
 		case invoices.RepairInPlace:
-			err = s.correctInPlace(ctx, inv, items)
+			err = s.correctInPlace(ctx, inv, items, c.Reason)
 		case invoices.RepairReissue:
 			err = s.reissue(ctx, inv, items, &c)
 		}
@@ -269,8 +273,9 @@ func (s *Service) copiedLines(ctx context.Context, old []invoices.Line, items []
 // correctInPlace gives an invoice never sent, in an open period, the
 // order's amounts as charged. Its number, dates and wording stay; its
 // entry is posted again (the journal reverses the old one).
-func (s *Service) correctInPlace(ctx context.Context, inv *invoices.Invoice, items []oms.SalesOrderLineItem) error {
+func (s *Service) correctInPlace(ctx context.Context, inv *invoices.Invoice, items []oms.SalesOrderLineItem, reason invoices.RepairReason) error {
 	before := inv.Totals()
+	codesBefore := lineCodes(inv.Lines)
 	lines, err := s.copiedLines(ctx, inv.Lines, items, inv.PricesIncludeTax)
 	if err != nil {
 		return err
@@ -295,9 +300,19 @@ func (s *Service) correctInPlace(ctx context.Context, inv *invoices.Invoice, ite
 	}
 	after := inv.Totals()
 	return eventrecord.Record(ctx, s.outbox, events.InvoiceCorrected, inv.ID, eventrecord.Data{
-		"sales_order_id": deref(inv.SalesOrderID), "gross_before_minor_units": before.Gross, "gross_minor_units": after.Gross,
+		"sales_order_id": deref(inv.SalesOrderID), "reason": string(reason), "gross_before_minor_units": before.Gross, "gross_minor_units": after.Gross,
 		"vat_before_minor_units": before.VAT, "vat_minor_units": after.VAT,
+		"vat_codes_before": codesBefore, "vat_codes": lineCodes(inv.Lines),
 	})
+}
+
+// lineCodes are the lines' VAT codes in order ("" for a line without).
+func lineCodes(lines []invoices.Line) []string {
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = deref(l.VATCodeID)
+	}
+	return out
 }
 
 // reissue cancels a sent (or filed) invoice with a credit note in full
@@ -359,7 +374,7 @@ func (s *Service) reissue(ctx context.Context, inv *invoices.Invoice, items []om
 	c.CreditNoteID, c.CreditNoteNumber, c.NewInvoiceID, c.NewInvoiceNumber = note.ID, note.Number, next.ID, next.Number
 	*inv = next // what the order is invoiced by now
 	return eventrecord.Record(ctx, s.outbox, events.InvoiceReissued, c.InvoiceID, eventrecord.Data{
-		"sales_order_id": deref(next.SalesOrderID), "credit_note_id": note.ID, "invoice_id": next.ID, "payments": moved, "repost": repost,
+		"sales_order_id": deref(next.SalesOrderID), "reason": string(c.Reason), "credit_note_id": note.ID, "invoice_id": next.ID, "payments": moved, "repost": repost,
 	})
 }
 
