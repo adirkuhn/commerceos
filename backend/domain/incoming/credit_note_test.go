@@ -95,7 +95,7 @@ func TestDuplicates_CreditNoteIsNotItsInvoice(t *testing.T) {
 	inv := booked(t, line("Rice", 1000, 10000, 0))
 	cn := creditNote(t, line("Rice", 1000, 10000, 0))
 	cn.ID, cn.Reference = "doc-2", "NC-1"
-	assert.Empty(t, incoming.Duplicates(*cn, []incoming.Document{*inv}))
+	assert.Empty(t, incoming.Duplicates(*cn, []incoming.Document{*inv}, nil))
 }
 
 func TestLessons_CreditNoteTeachesAsAPurchaseInvoice(t *testing.T) {

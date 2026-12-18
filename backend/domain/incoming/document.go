@@ -613,6 +613,8 @@ type Repository interface {
 	Create(ctx context.Context, d *Document) error
 	// Update saves a document's fields and replaces its lines.
 	Update(ctx context.Context, d *Document) error
+	// Delete removes a document; ErrDeleteHasAssets, ErrDeleteInBatch
+	// refuse it.
 	Delete(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*Document, error)
 	List(ctx context.Context, f Filter) ([]Document, error)
@@ -625,6 +627,10 @@ type Repository interface {
 	// Candidates are the shop's other documents that could duplicate d:
 	// any with a file of the same hashes, or of the same supplier.
 	Candidates(ctx context.Context, d Document) ([]Document, error)
+	// Shared counts, for each of the files (sha256), the shop's documents
+	// holding it, their own or their purchase order receiving's; in one
+	// query by index. A file no document holds is left out.
+	Shared(ctx context.Context, files []string) (Shared, error)
 	// FindByReceivingRecord is the purchase invoice of a PO's receiving.
 	FindByReceivingRecord(ctx context.Context, receivingRecordID string) (*Document, error)
 }

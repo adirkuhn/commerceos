@@ -88,7 +88,7 @@ paths:
         entry is reversed and this one's, the payments' and their bank transactions' are posted again. Refused (409)
         when the other's payments do not fit this one (INCOMING_MERGE_PAYMENTS_ON_DRAFT, INCOMING_MERGE_KINDS_DIFFER,
         INCOMING_MERGE_CURRENCIES_DIFFER, INCOMING_MERGE_OVERPAID), when the other or what moves off it is booked in a
-        locked period (INCOMING_MERGE_LOCKED: keep the other one instead), when both are a purchase order's invoice
+        locked period (INCOMING_MERGE_LOCKED: keep the other one instead; one dated before the books start with no entries is not locked), when both are a purchase order's invoice
         (INCOMING_MERGE_TWO_ORDERS) or in one payment batch (INCOMING_MERGE_SAME_BATCH), or fixed assets were made from
         the other's lines (INCOMING_MERGE_HAS_ASSETS).
       requestBody:
@@ -176,7 +176,13 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteIncomingDocument
-      summary: Delete a draft and its own files
+      summary: Delete a draft, or a booked document without payments, and its own files
+      description: >-
+        A booked document is refused (409) when it is dated in a closed year or a filed VAT period, or
+        when its entry is in a locked period (INCOMING_DELETE_LOCKED); one dated before the books start
+        with no entry goes. Also refused when fixed assets were made from it (INCOMING_DELETE_HAS_ASSETS),
+        when it is in a supplier payment batch (INCOMING_DELETE_IN_BATCH) or has payments
+        (INCOMING_HAS_PAYMENTS). The posting reverses its entry.
       responses:
         '204': { description: deleted }
         '404': { $ref: '#/components/responses/Error' }

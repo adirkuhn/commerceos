@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { CodedApiError } from '../../api/codedApiError'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
@@ -155,6 +155,27 @@ describe('IncomingDocumentPage', () => {
     await waitFor(() => expect(api.recordIncomingPayment).toHaveBeenCalledWith('t', 'doc-1', expect.objectContaining({ amount_minor: 2420 })))
     expect(await screen.findByText('Paid')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reopen' })).toBeDisabled()
+  })
+
+  it('deletes a booked document without payments, and shows why when the books refuse', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ status: 'booked' }))
+    vi.mocked(api.deleteIncoming).mockRejectedValueOnce(new CodedApiError('INCOMING_DELETE_LOCKED', 'locked'))
+    page()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete document' }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent('Its entry in the books is reversed.')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete document' }))
+    await waitFor(() => expect(api.deleteIncoming).toHaveBeenCalledWith('t', 'doc-1'))
+    expect(await screen.findByText(/booked in a closed year, a filed VAT period or before the books start/)).toBeInTheDocument()
+  })
+
+  it('offers no delete for a booked document with payments', async () => {
+    vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ status: 'booked',
+      payments: [{ id: 'p1', paid_on: '2026-03-05', amount_minor: 2420, note: '', bank_transaction_id: null, bank_link: '' }] }))
+    page()
+    expect(await screen.findByRole('button', { name: 'Reopen' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /^Delete (draft|document)$/ })).not.toBeInTheDocument()
   })
 
   it('books a document in another currency at a rate typed in, or says where to add one', async () => {

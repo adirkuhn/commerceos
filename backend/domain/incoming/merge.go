@@ -11,6 +11,12 @@ import (
 var (
 	ErrMergeSame   = errs.New("INCOMING_MERGE_SAME", "a document cannot be merged with itself")
 	ErrMergeLocked = errs.New("INCOMING_MERGE_LOCKED", "the document to remove, or a payment of it, is booked in a closed year, a filed VAT period or before the books start; keep that one and merge the other into it")
+	// ErrDeleteLocked: removing a booked document is CheckLocked's call.
+	ErrDeleteLocked = errs.New("INCOMING_DELETE_LOCKED", "the document is booked in a closed year, a filed VAT period or before the books start; it cannot be deleted")
+	// ErrDeleteHasAssets: the assets would lose where they came from.
+	ErrDeleteHasAssets = errs.New("INCOMING_DELETE_HAS_ASSETS", "fixed assets were made from the lines of this document; it cannot be deleted")
+	// ErrDeleteInBatch: the batch would pay a document that is gone.
+	ErrDeleteInBatch = errs.New("INCOMING_DELETE_IN_BATCH", "the document is in a supplier payment batch; take it out of the batch first")
 	// ErrMergePaymentsOnDraft: payments need a booked document to pay.
 	ErrMergePaymentsOnDraft = errs.New("INCOMING_MERGE_PAYMENTS_ON_DRAFT", "the document to remove has payments and the one to keep is not a booked invoice, receipt or credit note; keep the other one")
 	ErrMergeKindsDiffer     = errs.New("INCOMING_MERGE_KINDS_DIFFER", "the document to remove has payments; they cannot move onto a credit note from an invoice or receipt, or the other way round")
@@ -59,8 +65,13 @@ func CheckMerge(keep, drop Document, today time.Time) error {
 // dated in a closed year, a filed VAT period or before the books start.
 // bookedOn are the dates of those entries, not reversed. A booked drop
 // dated in a closed year or filed VAT period is refused too, posted or
-// not: the filed return counted it.
+// not: the filed return counted it. A drop dated before the books start
+// with no entries at all (none of its own, none of what moves off it) is
+// not refused: no return of these books counted it.
 func CheckLocked(drop Document, bookedOn []time.Time, lock periods.Lock) error {
+	if len(bookedOn) == 0 && drop.DocumentDate != nil && lock.BooksFrom != nil && drop.DocumentDate.Before(*lock.BooksFrom) {
+		return nil
+	}
 	for _, d := range bookedOn {
 		if lock.Locked(d) {
 			return ErrMergeLocked

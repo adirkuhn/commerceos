@@ -498,6 +498,28 @@ func (s *Service) change(ctx context.Context, id, op string, f func(ctx context.
 	return out, nil
 }
 
+// checkDelete allows deleting a draft, and a booked document without
+// payments when incoming.CheckLocked allows removing it (never one in a
+// closed year or filed VAT period; one dated before the books start only
+// when nothing of it is journaled). The posting consumer reverses its
+// entry on the deleted event.
+func (s *Service) checkDelete(ctx context.Context, d incoming.Document) error {
+	switch {
+	case d.Status == incoming.Draft:
+		return nil
+	case d.Status != incoming.Booked || s.dedupe == nil:
+		return incoming.ErrNotDraft
+	case len(d.Payments) > 0:
+		return incoming.ErrHasPayments
+	}
+	if err := s.checkRemovable(ctx, d, nil); errors.Is(err, incoming.ErrMergeLocked) {
+		return incoming.ErrDeleteLocked
+	} else if err != nil {
+		return err
+	}
+	return nil
+}
+
 // Delete removes a draft and its own files. The file of a purchase
 // order's receiving stays with the order.
 func (s *Service) Delete(ctx context.Context, id string) error {
@@ -507,8 +529,8 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		if d.Status != incoming.Draft {
-			return incoming.ErrNotDraft
+		if err := s.checkDelete(ctx, *d); err != nil {
+			return err
 		}
 		var own []incoming.Attachment
 		for _, a := range d.Attachments {
@@ -563,13 +585,17 @@ func (s *Service) List(ctx context.Context, f incoming.Filter, state incoming.Pa
 		if err != nil {
 			return err
 		}
+		shared, err := s.repo.Shared(ctx, filesOf(list, recent))
+		if err != nil {
+			return err
+		}
 		today := s.now().UTC()
 		out = make([]Listed, 0, len(list))
 		for _, d := range list {
 			if state != incoming.StateNone && d.Settlement(today).State != state {
 				continue
 			}
-			out = append(out, Listed{Document: d, PossibleDuplicate: len(apart(d.ID, incoming.Duplicates(d, recent), not)) > 0})
+			out = append(out, Listed{Document: d, PossibleDuplicate: len(apart(d.ID, incoming.Duplicates(d, recent, shared), not)) > 0})
 		}
 		return nil
 	})
@@ -577,6 +603,24 @@ func (s *Service) List(ctx context.Context, f incoming.Filter, state incoming.Pa
 		return nil, fmt.Errorf("listIncoming: %w", err)
 	}
 	return out, nil
+}
+
+// filesOf are the hashes of the documents' files, each once: what to count
+// the documents holding them of (Repository.Shared), in one query.
+func filesOf(lists ...[]incoming.Document) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, l := range lists {
+		for _, d := range l {
+			for _, a := range d.Attachments {
+				if a.SHA256 != "" && !seen[a.SHA256] {
+					seen[a.SHA256] = true
+					out = append(out, a.SHA256)
+				}
+			}
+		}
+	}
+	return out
 }
 
 // Duplicates are the shop's documents that may be the same as this one.
@@ -595,7 +639,11 @@ func (s *Service) Duplicates(ctx context.Context, id string) ([]incoming.Duplica
 		if err != nil {
 			return err
 		}
-		out = apart(d.ID, incoming.Duplicates(*d, candidates), not)
+		shared, err := s.repo.Shared(ctx, filesOf([]incoming.Document{*d}, candidates))
+		if err != nil {
+			return err
+		}
+		out = apart(d.ID, incoming.Duplicates(*d, candidates, shared), not)
 		return nil
 	})
 	if err != nil {

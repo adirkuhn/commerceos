@@ -182,6 +182,21 @@ func (r *IncomingDocumentRepo) Delete(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	for _, held := range []struct {
+		q   string
+		err error
+	}{
+		{`SELECT EXISTS (SELECT 1 FROM fixed_assets WHERE incoming_document_id = ? AND deleted_at IS NULL)`, incoming.ErrDeleteHasAssets},
+		{`SELECT EXISTS (SELECT 1 FROM payment_batch_items WHERE document_id = ?)`, incoming.ErrDeleteInBatch},
+	} {
+		var yes bool
+		if err := tx.Raw(held.q, id).Scan(&yes).Error; err != nil {
+			return fmt.Errorf("incomingDocumentRepo.Delete: %w", err)
+		}
+		if yes {
+			return held.err
+		}
+	}
 	res := tx.Where("id = ?", id).Delete(&incomingDocumentModel{})
 	if res.Error != nil {
 		return fmt.Errorf("incomingDocumentRepo.Delete: %w", res.Error)
@@ -287,6 +302,36 @@ func (r *IncomingDocumentRepo) Candidates(ctx context.Context, d incoming.Docume
 		return nil, fmt.Errorf("incomingDocumentRepo.Candidates: %w", err)
 	}
 	return r.load(tx, rows)
+}
+
+// Shared counts the documents holding each file, their own or their
+// purchase order receiving's, in one query (sha256 and content hash
+// indexes).
+func (r *IncomingDocumentRepo) Shared(ctx context.Context, files []string) (incoming.Shared, error) {
+	out := incoming.Shared{}
+	if len(files) == 0 {
+		return out, nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		SHA256 string
+		N      int
+	}
+	if err := tx.Raw(`SELECT sha256, count(DISTINCT document_id) AS n FROM (
+			SELECT document_id, sha256 FROM incoming_document_attachments WHERE sha256 IN ?
+			UNION ALL
+			SELECT d.id, r.content_hash FROM receiving_records r JOIN incoming_documents d ON d.receiving_record_id = r.id
+			WHERE r.content_hash IN ?
+		) f GROUP BY sha256`, files, files).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("incomingDocumentRepo.Shared: %w", err)
+	}
+	for _, x := range rows {
+		out[x.SHA256] = x.N
+	}
+	return out, nil
 }
 
 func sameFile(tx *gorm.DB, hashes []string) *gorm.DB {

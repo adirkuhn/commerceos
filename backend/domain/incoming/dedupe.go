@@ -44,7 +44,7 @@ type Stored struct {
 }
 
 // HasTotal says the document's total is known: a payable one with lines.
-func (s Stored) HasTotal() bool { return s.Kind.Payable() && len(s.Lines) > 0 }
+func (s Stored) HasTotal() bool { return hasTotal(s.Document) }
 
 // files are the hashes of the document's files, each once.
 func (s Stored) files() map[string]bool {
@@ -235,9 +235,8 @@ func byReference(c Candidate, stored []Stored, byRef map[string][]int) int {
 	return same[0]
 }
 
-// maxShared is how many documents can share a file, or a supplier,
-// amount and week, before it stops telling them apart: the supplier's
-// terms attached to every mail, a daily coffee.
+// maxShared is how many documents can share a main file, or a supplier,
+// amount and week, before it stops telling them apart: a daily coffee.
 const maxShared = 3
 
 // Pair is two stored documents that look like one: Keep is the one a
@@ -266,7 +265,9 @@ func keepFirst(a, b Stored) bool {
 }
 
 // Suspected lists the stored documents that look stored twice, read-only:
-// pairs sharing a file; of one supplier with the same reference; or of
+// pairs sharing their main file (see mainFiles; boilerplate counted over
+// all) whose values agree (valuesAgree); of one supplier with the same
+// reference; or of
 // one supplier, currency and total dated within a week of each other,
 // unless both have references and they differ. A file or an amount many
 // documents share pairs none of them. It never merges anything.
@@ -294,11 +295,17 @@ func Suspected(all []Stored) []Pair {
 		p.Reasons = append(p.Reasons, r)
 	}
 
+	shared := Shared{}
+	for _, s := range all {
+		for f := range s.files() {
+			shared[f]++
+		}
+	}
 	byFile := map[string][]int{}
 	byRef := map[string][]int{}
 	byAmount := map[string][]int{}
 	for i, s := range all {
-		for f := range s.files() {
+		for f := range mainFiles(s.Attachments, shared) {
 			byFile[f] = append(byFile[f], i)
 		}
 		if s.SupplierID == nil {
@@ -317,8 +324,12 @@ func Suspected(all []Stored) []Pair {
 		if len(g) < 2 || len(g) > maxShared {
 			continue
 		}
-		for _, j := range g[1:] {
-			add(all[g[0]], all[j], SameFile)
+		for x := 0; x < len(g); x++ {
+			for y := x + 1; y < len(g); y++ {
+				if valuesAgree(all[g[x]].Document, all[g[y]].Document) {
+					add(all[g[x]], all[g[y]], SameFile)
+				}
+			}
 		}
 	}
 	for _, g := range byRef {

@@ -112,6 +112,8 @@
     "reopen": "Reopen",
     "delete": "Delete draft",
     "confirmDelete": "Delete this draft and its files?",
+    "deleteBooked": "Delete document",
+    "confirmDeleteBooked": "Delete this booked document and its files? Its entry in the books is reversed.",
     "confirmReopen": "Reopen this document to change it?",
     "fixed": "Booked documents are fixed. Reopen one to change it.",
     "purchaseOrder": "Purchase order",

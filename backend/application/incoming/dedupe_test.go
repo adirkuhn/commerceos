@@ -316,3 +316,70 @@ func TestSuspectedDuplicates(t *testing.T) {
 	assert.Equal(t, b.ID, pairs[0].Drop.ID)
 	assert.True(t, pairs[0].Strong)
 }
+
+// beforeTheBooks: the books start on 2026-01-01, VAT is filed up to
+// 2026-09-30; doc is booked, dated on, and nothing of it is journaled.
+func beforeTheBooks(t *testing.T, d deps, m *memDedupe, doc *incoming.Document, on time.Time) {
+	t.Helper()
+	from := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	filed := time.Date(2026, 9, 30, 0, 0, 0, 0, time.UTC)
+	m.lock = periods.Lock{BooksFrom: &from, VATTo: &filed}
+	doc.DocumentDate = &on
+	require.NoError(t, d.repo.Update(shopCtx(), doc))
+}
+
+var (
+	in2024     = time.Date(2024, 6, 1, 0, 0, 0, 0, time.UTC)
+	inFiledVAT = time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC)
+)
+
+func TestMerge_BeforeTheBooksStart(t *testing.T) {
+	d := newDeps()
+	m := d.dedupe(t)
+	svc := withDedupe(m)
+	keep := bookedWith(t, d, svc, pdf)
+	drop := bookedWith(t, d, svc, []byte("%PDF-1.4 old"))
+	beforeTheBooks(t, d, m, drop, in2024)
+	_, err := svc.Merge(shopCtx(), keep.ID, drop.ID)
+	require.NoError(t, err, "never in these books: it can go")
+	assert.Equal(t, [][2]string{{keep.ID, drop.ID}}, m.merged)
+
+	filed := bookedWith(t, d, svc, []byte("%PDF-1.4 filed"))
+	beforeTheBooks(t, d, m, filed, inFiledVAT)
+	_, err = svc.Merge(shopCtx(), keep.ID, filed.ID)
+	assert.ErrorIs(t, err, incoming.ErrMergeLocked, "in a filed VAT period")
+
+	paid := bookedWith(t, d, svc, []byte("%PDF-1.4 paid"), 2420)
+	beforeTheBooks(t, d, m, paid, in2024)
+	m.booked["incoming_payment:"+paid.Payments[0].ID] = time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	_, err = svc.Merge(shopCtx(), keep.ID, paid.ID)
+	assert.ErrorIs(t, err, incoming.ErrMergeLocked, "its payment is in the books")
+}
+
+func TestDelete_ABookedDocument(t *testing.T) {
+	d := newDeps()
+	m := d.dedupe(t)
+	svc := withDedupe(m)
+
+	old := bookedWith(t, d, svc, pdf)
+	beforeTheBooks(t, d, m, old, in2024)
+	require.NoError(t, svc.Delete(shopCtx(), old.ID), "never in these books: it can go")
+	_, err := svc.Get(shopCtx(), old.ID)
+	assert.ErrorIs(t, err, incoming.ErrNotFound)
+	deleted := eventsOf(d, events.IncomingDocumentDeleted)
+	require.Len(t, deleted, 1)
+	assert.Equal(t, old.ID, deleted[0].EntityID)
+
+	filed := bookedWith(t, d, svc, []byte("%PDF-1.4 filed"))
+	beforeTheBooks(t, d, m, filed, inFiledVAT)
+	assert.ErrorIs(t, svc.Delete(shopCtx(), filed.ID), incoming.ErrDeleteLocked, "in a filed VAT period")
+
+	posted := bookedWith(t, d, svc, []byte("%PDF-1.4 posted"))
+	beforeTheBooks(t, d, m, posted, in2024)
+	m.booked["incoming_document:"+posted.ID] = time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	assert.ErrorIs(t, svc.Delete(shopCtx(), posted.ID), incoming.ErrDeleteLocked, "it is in the books")
+
+	paid := bookedWith(t, d, svc, []byte("%PDF-1.4 paid"), 2420)
+	beforeTheBooks(t, d, m, paid, in2024)
+	assert.ErrorIs(t, svc.Delete(shopCtx(), paid.ID), incoming.ErrHasPayments, "its payments are deleted or merged first")
+}

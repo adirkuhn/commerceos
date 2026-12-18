@@ -319,7 +319,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   }
 
   async function remove() {
-    if (!(await confirm({ title: t('doc.confirmDelete'), confirmLabel: t('doc.delete'), destructive: true }))) return
+    const booked = doc?.status !== 'draft'
+    if (!(await confirm({ title: t(booked ? 'doc.confirmDeleteBooked' : 'doc.confirmDelete'), confirmLabel: t(booked ? 'doc.deleteBooked' : 'doc.delete'), destructive: true }))) return
     try {
       await deleteIncoming(token, id)
       onBack()
@@ -378,10 +379,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
               <RotateCw size={13} aria-hidden /> {t('reading.again')}
             </button>
           )}
-          {draft && (
+          {(draft || doc.payments.length === 0) && (
             <button type="button" onClick={() => { void remove() }}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-danger hover:bg-hover">
-              <Trash2 size={13} /> {t('doc.delete')}
+              <Trash2 size={13} /> {t(draft ? 'doc.delete' : 'doc.deleteBooked')}
             </button>
           )}
           {draft
