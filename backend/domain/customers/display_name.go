@@ -6,8 +6,8 @@ import "strings"
 // company by its company name; otherwise the person's name, else the
 // billing company, else the email.
 func (c Customer) DisplayName() string {
-	if company := strings.TrimSpace(c.CompanyName); c.Type == TypeCompany && company != "" {
-		return company
+	if c.NamedByCompany() {
+		return strings.TrimSpace(c.CompanyName)
 	}
 	if name := strings.TrimSpace(strings.TrimSpace(c.FirstName) + " " + strings.TrimSpace(c.LastName)); name != "" {
 		return name
@@ -16,6 +16,13 @@ func (c Customer) DisplayName() string {
 		return company
 	}
 	return c.Email
+}
+
+// NamedByCompany is whether DisplayName is the customer's company name: a
+// company customer with one. Only then does its VAT number belong under
+// that name on a document.
+func (c Customer) NamedByCompany() bool {
+	return c.Type == TypeCompany && strings.TrimSpace(c.CompanyName) != ""
 }
 
 // Identifiable is whether there's anything to tell this customer apart by:

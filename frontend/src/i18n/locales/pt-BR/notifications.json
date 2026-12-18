@@ -5,6 +5,10 @@
         "not_for_sale": {
           "message": "{{reason}}",
           "title": "Bol: \"{{product}}\" não está à venda"
+        },
+        "push_refused": {
+          "message": "O EAN mudou de {{offer_ean}} para {{ean}}, e uma oferta da Bol não pode mudar de EAN. A oferta de {{offer_ean}} continua à venda na Bol com o estoque e o preço antigos. Abra a aba Bol do produto para criar uma nova oferta ou mover a antiga.",
+          "title": "Bol: \"{{product}}\" não foi atualizado"
         }
       }
     },
