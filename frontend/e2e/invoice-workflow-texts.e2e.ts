@@ -63,7 +63,7 @@ test.describe('invoice emails follow the workflow and whether the invoice is pai
       const email = page.getByRole('region', { name: 'Invoice email' })
       await email.getByRole('tab', { name: 'English' }).click()
       await expect(email.getByLabel('Subject')).toHaveValue(TRADE_UNPAID)
-      await email.getByRole('tab', { name: 'Paid' }).click()
+      await email.getByRole('tab', { name: 'Paid', exact: true }).click()
       await email.getByRole('tab', { name: 'English' }).click()
       await expect(email.getByLabel('Subject')).toHaveValue(TRADE_PAID)
       await page.screenshot({ path: 'e2e-screenshots/workflow-paid-email.png', fullPage: true })

@@ -29,7 +29,9 @@ test('merge a duplicate product into the existing one', async ({ page, request, 
   const probe = await request.post(`${API_BASE_URL}/pms/products/none/merge-preview`, {
     headers: { Authorization: `Bearer ${token}` }, data: { target_product_id: 'none' },
   })
-  test.skip(probe.status() === 404 && !(await probe.text()).includes('product'), 'backend predates product merge -- rebuild the local stack')
+  // An unknown route answers a plain-text 404; an unknown product a JSON error.
+  const routeMissing = probe.status() === 404 && !(probe.headers()['content-type'] ?? '').includes('json')
+  test.skip(routeMissing, 'backend predates product merge -- rebuild the local stack')
 
   const [warehouse] = await api<Warehouse[]>(request, token, '/inventory/warehouses', { method: 'GET' })
   test.skip(!warehouse, 'tenant needs a warehouse')

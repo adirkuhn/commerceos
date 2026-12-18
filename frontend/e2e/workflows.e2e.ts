@@ -109,7 +109,8 @@ test.describe('invoice workflows', () => {
     await expect(payment).toContainText('Please pay', { timeout: 10000 })
     await expect(payment).toContainText(/mentioning RF\d\d /, { timeout: 10000 })
     await page.getByRole('combobox', { name: 'Workflow' }).selectOption({ label: 'Trade (e2e)' })
-    await expect(payment).toContainText('Trade terms: pay €10.00 by', { timeout: 10000 })
+    // The amount is the invoice total: with or without VAT, by the shop's VAT set-up.
+    await expect(payment).toContainText(/Trade terms: pay €\d+\.\d\d by \d\d-\d\d-\d{4}\./, { timeout: 10000 })
     await expect(sheet.getByRole('link', { name: 'Edit in workflow Trade (e2e)' })).toHaveAttribute('href', `/settings/workflows/${trade.id}`)
     await payment.scrollIntoViewIfNeeded()
     await page.screenshot({ path: 'e2e-screenshots/invoice-payment-text.png' })

@@ -46,6 +46,10 @@ test('split one case from a batch row: units keep the lot and the unit row refre
     await expect(unitRow.getByRole('cell').nth(5)).toHaveText('0')
 
     await page.getByText(`${prefix} case`).click()
+    // The pointer rests on the name, which opens its hover card over the
+    // batch rows: move away, as a person would, before picking the lot.
+    await page.mouse.move(0, 0)
+    await expect(page.getByRole('dialog', { name: `${prefix} case` })).toBeHidden()
     await page.getByRole('cell', { name: lot, exact: true }).click()
     await page.getByRole('button', { name: 'Split case into units' }).click()
 
