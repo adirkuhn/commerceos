@@ -21,15 +21,17 @@ const CustomerVATNumberFromOrder = "from_order"
 
 // takesOrderVATNumber tells whether a customer takes the VAT number the
 // buyer gave on one of its orders: only a customer without a VAT number
-// of its own (one it has is never replaced), and only when it has no
-// company name or is the order's billing company (parties.SameCompany:
-// case, spaces, punctuation and legal form aside). Another company's
-// number would make the customer's invoices business sales under it.
+// of its own (one it has is never replaced), and only when the order has
+// a billing company and the customer is that company (parties.SameCompany:
+// case, spaces, punctuation and legal form aside). A customer without a
+// company name takes none: a private buyer ordering for work once would
+// otherwise carry that company's number, and another company's number
+// would make the customer's invoices business sales under it.
 func takesOrderVATNumber(c customersDomain.Customer, billing omsDomain.Address) bool {
 	if strings.TrimSpace(billing.VATNumber) == "" || strings.TrimSpace(c.VATNumber) != "" {
 		return false
 	}
-	return strings.TrimSpace(c.CompanyName) == "" || parties.SameCompany(c.CompanyName, billing.Company)
+	return parties.SameCompany(c.CompanyName, billing.Company)
 }
 
 // copyVATNumberToCustomer copies the VAT number of the order (orderID,
