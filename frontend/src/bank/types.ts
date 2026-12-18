@@ -351,13 +351,15 @@ export interface CsvMapping {
   // A provider's payout CSV: the payout a row is settled in, the fee kept.
   payout_column: number | null
   fee_column: number | null
+  type_column: number | null
 }
 
 // What a column of a CSV to map can hold.
 export const COLUMN_ROLES = ['date', 'amount', 'debit', 'credit', 'counterparty', 'iban', 'description', 'reference'] as const
 // A payout report's columns: the date and amount (gross) of each movement,
-// the provider's payout it is in and the fee kept on it, and what names it.
-export const PAYOUT_COLUMN_ROLES = ['date', 'amount', 'fee', 'payout', 'description', 'reference'] as const
+// the provider's payout it is in and the fee kept on it, what kind of row it
+// is (payment, refund, chargeback, fee), and what names it.
+export const PAYOUT_COLUMN_ROLES = ['date', 'amount', 'fee', 'payout', 'type', 'description', 'reference'] as const
 export type ColumnRole = typeof COLUMN_ROLES[number] | typeof PAYOUT_COLUMN_ROLES[number]
 
 /** Live bank connections (/bank/connections). */
@@ -565,4 +567,6 @@ export interface PayoutImportResult {
   known: number
   payouts: ProviderPayout[]
   booking: PayoutBookingResult | null
+  /** Payouts in another currency than the account's: not read. */
+  skipped: { external_id: string; currency: string }[]
 }

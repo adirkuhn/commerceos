@@ -1,6 +1,7 @@
 package recognize
 
 import (
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"regexp"
 	"strings"
 
@@ -81,9 +82,9 @@ func ibanAt(text string, i int) string {
 	return ""
 }
 
-// NormalizeVAT upper-cases a VAT identification number and removes spaces,
-// dots and dashes.
-func NormalizeVAT(s string) string { return strings.ToUpper(stripSeparators(s)) }
+// NormalizeVAT is a VAT identification number as stored and compared
+// (vatnumber.Normalize): upper case, only its letters and digits.
+func NormalizeVAT(s string) string { return vatnumber.Normalize(s) }
 
 // vatFormats are the EU (and UK, Swiss) VAT number shapes after the prefix.
 var vatFormats = map[string]*regexp.Regexp{}

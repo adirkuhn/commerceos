@@ -126,6 +126,15 @@ func TestCheckMerge(t *testing.T) {
 	assert.ErrorIs(t, banking.CheckMerge(a, b), banking.ErrMergeBothMatched)
 }
 
+// A super admin's merge runs past row-level security: two rows of
+// different shops are refused as not found, whatever else they share.
+func TestCheckMerge_otherShop(t *testing.T) {
+	a := drow("a", banking.SourceManual, 10, 700, "", "")
+	b := drow("b", banking.SourceAPI, 11, 700, "", "")
+	a.TenantID, b.TenantID = "shop-1", "shop-2"
+	assert.ErrorIs(t, banking.CheckMerge(a, b), banking.ErrTransactionNotFound)
+}
+
 func TestSpanOverlap(t *testing.T) {
 	first, last := oct(5), oct(20)
 	s := banking.Span{First: &first, Last: &last, Count: 9}

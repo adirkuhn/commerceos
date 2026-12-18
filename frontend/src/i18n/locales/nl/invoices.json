@@ -336,6 +336,12 @@
     "deleteTitle_other": "{{count}} concepten verwijderen?",
     "deleteMessage": "Alleen concepten worden verwijderd; definitieve facturen blijven staan. Dit kan niet ongedaan worden gemaakt.",
     "notPrinted": "Kon niet worden afgedrukt.",
+    "orderPaid": {
+      "ready": "Niet verstuurd: de klant betaalde bij het afrekenen. Leg eerst de betaling van de bestelling vast op de factuur.",
+      "no_account": "Niet verstuurd: de klant betaalde bij het afrekenen, maar de betaalmethode heeft geen rekening, dus de betaling is niet vastgelegd.",
+      "not_booked": "Niet verstuurd: de klant betaalde bij het afrekenen, maar de rekening van de methode staat nog niet in de boekhouding, dus de betaling is niet vastgelegd.",
+      "amounts_differ": "Niet verstuurd: de klant betaalde bij het afrekenen een ander bedrag dan de factuur. Leg de betaling met de hand vast."
+    },
     "skipped_one": "{{count}} factuur is overgeslagen:",
     "skipped_other": "{{count}} facturen zijn overgeslagen:",
     "done": {

@@ -1059,6 +1059,13 @@ components:
         id: { type: string }
         ok: { type: boolean }
         error_code: { type: string, description: why the invoice was not handled }
+        reason:
+          type: string
+          enum: [ready, no_account, not_booked, amounts_differ]
+          description: >-
+            With INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED: why the payment of the order, paid at checkout, is not recorded
+            on the invoice (as the invoice's order payment says it): ready (it can be recorded), no_account (the payment
+            method has no account), not_booked (its account is not in the books yet), amounts_differ.
     InvoiceBulkResponse:
       type: object
       required: [data]

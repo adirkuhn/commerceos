@@ -147,7 +147,8 @@
       "description": "Omschrijving",
       "reference": "Kenmerk",
       "payout": "Uitbetalings-id",
-      "fee": "Kosten"
+      "fee": "Kosten",
+      "type": "Soort (betaling, terugbetaling, chargeback)"
     },
     "delimiterName": {
       "comma": "Komma",
@@ -613,6 +614,7 @@
     "unlinkedCount_other": "{{count}} betalingen of terugbetalingen hebben geen bijbehorende betaling in de winkel: getoond, niet geboekt.",
     "rowsAdded_one": "{{count}} terugboeking of andere mutatie aan de rekening toegevoegd om te koppelen.",
     "rowsAdded_other": "{{count}} terugboekingen of andere mutaties aan de rekening toegevoegd om te koppelen.",
-    "locked": "In een afgesloten jaar of aangegeven btw-periode, bewaard maar niet geboekt: {{payouts}}."
+    "locked": "In een afgesloten jaar of aangegeven btw-periode, bewaard maar niet geboekt: {{payouts}}.",
+    "skippedCurrency": "In een andere valuta dan die van de rekening, niet ingelezen: {{payouts}}."
   }
 }

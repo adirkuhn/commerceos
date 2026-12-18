@@ -33,7 +33,7 @@ export function mappingOf(roles: Roles, delimiter: Delimiter, decimalComma: bool
     delimiter, decimal_comma: decimalComma, date_format: dateFormat, skip_rows: skipRows, date_column: date,
     amount_column: amount, debit_column: debit, credit_column: credit, counterparty_column: col('counterparty'),
     iban_column: col('iban'), description_column: col('description'), reference_column: col('reference'),
-    payout_column: payout, fee_column: col('fee'),
+    payout_column: payout, fee_column: col('fee'), type_column: payouts ? col('type') : null,
   }
 }
 
@@ -238,6 +238,11 @@ function PayoutImportSummary({ result }: { result: PayoutImportResult }) {
       {b && b.unlinked > 0 && <li className="text-warning">{t('payouts.unlinkedCount', { count: b.unlinked })}</li>}
       {b && b.rows_added > 0 && <li>{t('payouts.rowsAdded', { count: b.rows_added })}</li>}
       {b && b.locked.length > 0 && <li className="text-warning">{t('payouts.locked', { payouts: b.locked.join(', ') })}</li>}
+      {result.skipped.length > 0 && (
+        <li className="text-warning">
+          {t('payouts.skippedCurrency', { payouts: result.skipped.map(s => `${s.external_id} (${s.currency})`).join(', ') })}
+        </li>
+      )}
     </ul>
   )
 }

@@ -16,7 +16,7 @@ import { CompanyDetailsCard } from './contactPersons/CompanyDetailsCard'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
-import { MaybeCompanyHint } from './companyNames/MaybeCompanyHint'
+import { MaybeCompanyHint, type CompanyFields } from './companyNames/MaybeCompanyHint'
 
 // "3 days ago" style formatting for the "Last order placed" stat -- no
 // shared relative-time utility exists elsewhere in the app to reuse.
@@ -93,9 +93,9 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
   onEdit: () => void
   onClose: () => void
   onSaveNote: (note: string) => Promise<Customer>
-  // Makes a private customer with a company name a company (MaybeCompanyHint);
-  // without it the hint is not shown.
-  onMakeCompany?: () => Promise<Customer>
+  // Makes a private customer a company (MaybeCompanyHint), with the fields
+  // an order suggested; without it the hint is not shown.
+  onMakeCompany?: (fields: CompanyFields) => Promise<Customer>
 }) {
   const { formatDateTime } = useDateFormat()
   const { t } = useTranslation(['customers', 'common'])
@@ -171,7 +171,7 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
           {customer?.client_number && (
             <p className="text-2xs text-ink-4 tabular-nums">{t('detail.clientNumber', { number: customer.client_number })}</p>
           )}
-          {customer && onMakeCompany && <MaybeCompanyHint customer={customer} onMakeCompany={onMakeCompany} />}
+          {customer && onMakeCompany && <MaybeCompanyHint customer={customer} orders={orders} onMakeCompany={onMakeCompany} />}
         </div>
         {customer && (
           <button

@@ -314,7 +314,7 @@ func (uc *ImportWooOrdersUseCase) importOne(ctx context.Context, in ImportWooOrd
 		// needs no lookup at all, so a routine re-poll of a fully-synced
 		// store doesn't pay for one on every single order every time.
 		if existing == nil || existing.CustomerID == nil {
-			customerID, err = uc.resolveOrCreateCustomer(ctx, wo)
+			customerID, err = uc.resolveOrCreateCustomer(ctx, wo, integrationsDomain.WooVATNumber(wo.MetaData, in.vatNumberMetaKeys))
 		}
 		return err
 	})

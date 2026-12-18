@@ -293,6 +293,8 @@ export interface BulkOutcome {
   id: string
   ok: boolean
   error_code?: string
+  /** With INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED: why the order's checkout payment is not recorded. */
+  reason?: 'ready' | 'no_account' | 'not_booked' | 'amounts_differ'
 }
 
 /** Why two invoices look like one stored twice. */
