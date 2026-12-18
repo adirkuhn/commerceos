@@ -129,6 +129,21 @@ describe('Sidebar account menu', () => {
     expect(within(menu).getByText('Owner')).toBeInTheDocument()
   })
 
+  it('tells a read-only user their role can only view', async () => {
+    auth.role = 'customer_user'
+    renderSidebar()
+    await userEvent.click(screen.getByRole('button', { name: 'Account: User' }))
+
+    expect(within(screen.getByRole('menu')).getByText('View only: ask an owner or admin for changes')).toBeInTheDocument()
+  })
+
+  it('shows no view-only note to an owner', async () => {
+    renderSidebar()
+    await userEvent.click(screen.getByRole('button', { name: 'Account: Owner' }))
+
+    expect(screen.queryByText('View only: ask an owner or admin for changes')).not.toBeInTheDocument()
+  })
+
   it('signs out from the menu', async () => {
     renderSidebar()
     await userEvent.click(screen.getByRole('button', { name: 'Account: Owner' }))

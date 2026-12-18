@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
@@ -12,6 +12,7 @@ vi.mock('../api', () => ({
 }))
 import * as api from '../api'
 import { CodedApiError } from '../../api/codedApiError'
+import { OPEN_DELAY } from '../../entities/EntityHoverCard'
 import { ImportDialog } from '../ImportDialog'
 import { PayoutsSection } from '../PayoutsSection'
 import { ProviderPayoutPage } from '../ProviderPayoutPage'
@@ -36,6 +37,29 @@ describe('PayoutsSection', () => {
     expect(row).toHaveTextContent('Matched')
     expect(within(table).getByRole('link', { name: 'po_TEST1' })).toHaveAttribute('href', '/bank/payouts/po-1')
     expect(within(table).getByRole('link', { name: 'po_TEST2' }).closest('tr')).toHaveTextContent('Not matched yet')
+  })
+
+  // The list of payouts opens each by its link: no card for the payout
+  // itself (it would offer the same page again).
+  it('shows no hover card for its own payouts', async () => {
+    vi.mocked(api.listPayouts).mockResolvedValue({ data: [providerPayout()], meta: { total: 1, page: 1, per_page: 20 } })
+    renderAt(<PayoutsSection token="t" accountId="acc-s" currency="EUR" reload={0} />, '/bank/acc-s')
+    const link = await screen.findByRole('link', { name: 'po_TEST1' })
+    act(() => link.focus())
+    await new Promise(r => setTimeout(r, OPEN_DELAY + 50))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(link.closest('[aria-describedby]')).toBeNull()
+  })
+
+  it('keeps its page in the URL, so Back and a reload come back to it', async () => {
+    vi.mocked(api.listPayouts).mockResolvedValue({ data: [providerPayout()], meta: { total: 45, page: 1, per_page: 20 } })
+    const { router } = renderAt(<PayoutsSection token="t" accountId="acc-s" currency="EUR" reload={0} />, '/bank/acc-s', '/bank/acc-s?payouts_page=2')
+    await screen.findByRole('table')
+    expect(api.listPayouts).toHaveBeenLastCalledWith('t', 'acc-s', { page: 2, per_page: 20 })
+
+    await userEvent.click(screen.getByRole('button', { name: /next/i }))
+    await waitFor(() => expect(router.state.location.search).toContain('payouts_page=3'))
+    expect(api.listPayouts).toHaveBeenLastCalledWith('t', 'acc-s', { page: 3, per_page: 20 })
   })
 
   it('shows nothing for an account without payouts, and the API error when the list fails', async () => {
@@ -91,6 +115,7 @@ describe('ImportDialog for payouts', () => {
       import: { id: 'imp-1', account_id: 'acc-s', format: 'stripe_payouts', file_name: 'r.csv', added: 2, skipped: 0, adopted: 0, created_at: '' },
       added: 2, known: 1, payouts: [providerPayout()],
       booking: { fees_booked: 2, rows_matched: 1, rows_adopted: 1, lines_linked: 5, unlinked: 1, rows_added: 1, locked: ['po_OLD'] },
+      skipped: [{ external_id: 'po_USD', currency: 'USD' }],
     })
     const onImported = vi.fn()
     renderAt(<ImportDialog token="t" accounts={[stripe]} accountId="acc-s" payouts onImported={onImported} onClose={vi.fn()} />, '/bank/acc-s')
@@ -107,16 +132,17 @@ describe('ImportDialog for payouts', () => {
     expect(screen.getByText(/1 payment or refund has no matching payment/)).toBeInTheDocument()
     expect(screen.getByText(/1 chargeback or other movement added/)).toBeInTheDocument()
     expect(screen.getByText(/kept but not booked: po_OLD/)).toBeInTheDocument()
+    expect(screen.getByText(/another currency than the account's, not read: po_USD \(USD\)/)).toBeInTheDocument()
     expect(onImported).toHaveBeenCalled()
   })
 
-  it("maps another provider's CSV with its payout and fee columns", async () => {
+  it("maps another provider's CSV with its payout, fee and type columns", async () => {
     vi.mocked(api.previewStatement).mockResolvedValue({ format: 'csv', delimiter: 'comma', mapped: false,
-      rows: [['Date', 'Payout', 'Amount', 'Fee'], ['01-11-2026', 'P1', '10.00', '0.20']] })
+      rows: [['Date', 'Payout', 'Amount', 'Fee', 'Type'], ['01-11-2026', 'P1', '10.00', '0.20', 'PAYMENT']] })
     vi.mocked(api.saveMapping).mockImplementation(async (_t, _a, m) => m)
     vi.mocked(api.importPayouts).mockResolvedValue({
       import: { id: 'imp-1', account_id: 'acc-s', format: 'payouts_csv', file_name: 'r.csv', added: 0, skipped: 0, adopted: 0, created_at: '' },
-      added: 1, known: 0, payouts: [], booking: null,
+      added: 1, known: 0, payouts: [], booking: null, skipped: [],
     })
     renderAt(<ImportDialog token="t" accounts={[stripe]} accountId="acc-s" payouts onImported={vi.fn()} onClose={vi.fn()} />, '/bank/acc-s')
 
@@ -128,11 +154,12 @@ describe('ImportDialog for payouts', () => {
     expect(save).toBeDisabled()
     await userEvent.selectOptions(within(map).getByLabelText('Column 2'), 'payout')
     await userEvent.selectOptions(within(map).getByLabelText('Column 4'), 'fee')
+    await userEvent.selectOptions(within(map).getByLabelText('Column 5'), 'type')
     expect(save).toBeEnabled()
     await userEvent.click(save)
 
     await waitFor(() => expect(api.saveMapping).toHaveBeenCalledWith('t', 'acc-s', expect.objectContaining({
-      date_column: 0, payout_column: 1, amount_column: 2, fee_column: 3, debit_column: null, credit_column: null,
+      date_column: 0, payout_column: 1, amount_column: 2, fee_column: 3, type_column: 4, debit_column: null, credit_column: null,
     })))
     expect(await screen.findByText('1 payouts added, 0 already there.')).toBeInTheDocument()
   })

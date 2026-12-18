@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"slices"
 	"strings"
 	"unicode"
@@ -278,15 +279,8 @@ func digits(s string) string {
 	}, s)
 }
 
-// vatKey is a VAT number without spaces or dots, upper case.
-func vatKey(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
-			return unicode.ToUpper(r)
-		}
-		return -1
-	}, s)
-}
+// vatKey is a VAT number as stored (vatnumber.Normalize).
+func vatKey(s string) string { return vatnumber.Normalize(s) }
 
 func (a *CreateCustomerAction) Execute(ctx context.Context, payload json.RawMessage, _ appassistant.ConfirmChoices) (appassistant.ActionResult, error) {
 	var p customerPayload

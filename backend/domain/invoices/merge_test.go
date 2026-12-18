@@ -90,3 +90,11 @@ func TestMergedWith(t *testing.T) {
 	assert.Equal(t, "mine", got.Notes, "its own fields win")
 	assert.Equal(t, now, got.UpdatedAt)
 }
+
+// A super admin's merge runs past row-level security: invoices of two
+// shops are refused as not found.
+func TestCheckMerge_otherShop(t *testing.T) {
+	keep, drop := draft("a"), draft("b")
+	keep.TenantID, drop.TenantID = "shop-1", "shop-2"
+	assert.ErrorIs(t, CheckMerge(keep, drop, dd), ErrNotFound)
+}

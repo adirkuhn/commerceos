@@ -1,6 +1,7 @@
 package customers
 
 import (
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"context"
 	"errors"
 	"fmt"
@@ -81,7 +82,7 @@ func (uc *CreateCustomerUseCase) Execute(ctx context.Context, in CreateCustomerI
 		now := time.Now()
 		customer = customersDomain.Customer{
 			TenantID: tenant.IDFromContext(ctx), WooCustomerID: in.WooCustomerID,
-			Type: probe.TypeOrPrivate(), CompanyName: in.CompanyName, ClientNumber: in.ClientNumber, KVKNumber: in.KVKNumber, VATNumber: in.VATNumber,
+			Type: probe.TypeOrPrivate(), CompanyName: in.CompanyName, ClientNumber: in.ClientNumber, KVKNumber: in.KVKNumber, VATNumber: vatnumber.Normalize(in.VATNumber),
 			Email: in.Email, FirstName: in.FirstName, LastName: in.LastName, PhoneE164: in.PhoneE164,
 			Username: in.Username, Role: in.Role, Billing: in.Billing, Shipping: in.Shipping, ShipToBilling: in.ShipToBilling,
 			AvatarURL: in.AvatarURL, CustomerNote: in.CustomerNote, Invoicing: probe.Invoicing,

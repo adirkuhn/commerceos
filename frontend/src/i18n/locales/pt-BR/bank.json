@@ -147,7 +147,8 @@
       "description": "Descrição",
       "reference": "Referência",
       "payout": "ID do repasse",
-      "fee": "Tarifa"
+      "fee": "Tarifa",
+      "type": "Tipo (pagamento, reembolso, chargeback)"
     },
     "delimiterName": {
       "comma": "Vírgula",
@@ -615,6 +616,7 @@
     "rowsAdded_one": "{{count}} estorno ou outro movimento adicionado à conta para conciliar.",
     "rowsAdded_many": "{{count}} estornos ou outros movimentos adicionados à conta para conciliar.",
     "rowsAdded_other": "{{count}} estornos ou outros movimentos adicionados à conta para conciliar.",
-    "locked": "Em um ano fechado ou período de IVA declarado, mantidos mas não lançados: {{payouts}}."
+    "locked": "Em um ano fechado ou período de IVA declarado, mantidos mas não lançados: {{payouts}}.",
+    "skippedCurrency": "Em outra moeda que a da conta, não lidos: {{payouts}}."
   }
 }

@@ -1,6 +1,7 @@
 package suppliers
 
 import (
+	"github.com/adirkuhn/commerceos/domain/vatnumber"
 	"strings"
 
 	"github.com/adirkuhn/commerceos/domain/bank"
@@ -27,7 +28,6 @@ type Details struct {
 }
 
 // VAT numbers are written with spaces and dots too.
-var vatSeparators = strings.NewReplacer(" ", "", ".", "", "-", "")
 
 // Normalized trims the fields and normalizes the VAT number, IBAN and BIC.
 func (d Details) Normalized() Details {
@@ -36,7 +36,7 @@ func (d Details) Normalized() Details {
 		Address2:  strings.TrimSpace(d.Address2),
 		Postcode:  strings.TrimSpace(d.Postcode),
 		City:      strings.TrimSpace(d.City),
-		VATNumber: strings.ToUpper(vatSeparators.Replace(d.VATNumber)),
+		VATNumber: vatnumber.Normalize(d.VATNumber),
 		KVKNumber: strings.TrimSpace(d.KVKNumber),
 		IBAN:      bank.NormalizeIBAN(d.IBAN),
 		BIC:       bank.NormalizeBIC(d.BIC),

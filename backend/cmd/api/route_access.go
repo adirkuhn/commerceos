@@ -1,0 +1,252 @@
+package main
+
+import "github.com/adirkuhn/commerceos/infrastructure/middleware"
+
+// routeAccess is the one place that says who may change state through
+// which route (issue #170). middleware.RoleGuard applies it to every route
+// behind the JWT: reads are open to every role, every write not listed
+// below is owner/admin only, and a customer_user (read-only by default)
+// may make such a write only while holding its rule (see
+// middleware.RouteAccess.Rule) through one of their groups.
+//
+// route_access_test.go walks every registered route: a new write route
+// fails the test until its first path segment has a system here, and a
+// route outside the JWT fails until it is listed in publicWrites.
+var routeAccess = middleware.RouteAccess{
+	Systems: map[string]middleware.System{
+		// Products and the catalogue.
+		"pms":         {Name: "pms", Namespace: true},
+		"collections": {Name: "pms"},
+
+		// Sales: orders, quotes, invoices and what goes out with them.
+		"sales-orders":                {Name: "oms"},
+		"sales-order-drafts":          {Name: "oms"},
+		"sales-order-backfills":       {Name: "oms"},
+		"quotes":                      {Name: "oms"},
+		"invoices":                    {Name: "oms"},
+		"recurring-invoices":          {Name: "oms"},
+		"invoice-workflows":           {Name: "oms"},
+		"order-invoice-rules":         {Name: "oms"},
+		"order-invoice-rule-settings": {Name: "oms"},
+		"sent-emails":                 {Name: "oms"},
+
+		// Warehouse.
+		"inventory":        {Name: "wms", Namespace: true},
+		"picking-sessions": {Name: "wms"},
+		"packing-sessions": {Name: "wms"},
+		"handovers":        {Name: "wms"},
+
+		// Buying.
+		"procurement": {Name: "buying", Namespace: true},
+
+		// Contacts.
+		"customers":           {Name: "contacts"},
+		"suppliers":           {Name: "contacts"},
+		"custom-field-values": {Name: "contacts"},
+
+		// Shipping and own deliveries.
+		"shipping":   {Name: "shipping", Namespace: true},
+		"deliveries": {Name: "deliveries", Namespace: true},
+
+		// Books, bank, VAT and incoming documents.
+		"bank-accounts":            {Name: "finance"},
+		"bank-connection-settings": {Name: "finance"},
+		"bank-connections":         {Name: "finance"},
+		"bank-imports":             {Name: "finance"},
+		"bank-match-proposals":     {Name: "finance"},
+		"bank-payment-duplicates":  {Name: "finance"},
+		"bank-rules":               {Name: "finance"},
+		"bank-transactions":        {Name: "finance"},
+		"automation-rules":         {Name: "finance"},
+		"payment-batches":          {Name: "finance"},
+		"books-start":              {Name: "finance"},
+		"chart":                    {Name: "finance"},
+		"financial-years":          {Name: "finance"},
+		"fiscal-year-start":        {Name: "finance"},
+		"fixed-asset-accounts":     {Name: "finance"},
+		"fixed-assets":             {Name: "finance"},
+		"journal-entries":          {Name: "finance"},
+		"ledger-accounts":          {Name: "finance"},
+		"ledger-roles":             {Name: "finance"},
+		"opening-balance":          {Name: "finance"},
+		"posting-catch-up":         {Name: "finance"},
+		"posting-problems":         {Name: "finance"},
+		"stock-books":              {Name: "finance"},
+		"oss":                      {Name: "finance"},
+		"vat-codes":                {Name: "finance"},
+		"vat-frequency":            {Name: "finance"},
+		"vat-returns":              {Name: "finance"},
+		"vat-checks":               {Name: "finance"},
+		"tax":                      {Name: "finance", Namespace: true},
+		"fx":                       {Name: "finance", Namespace: true},
+		"incoming-documents":       {Name: "finance"},
+		"incoming-mailbox":         {Name: "finance"},
+		"moneybird-import":         {Name: "finance"},
+
+		// Marketing.
+		"promotions": {Name: "marketing"},
+		"coupons":    {Name: "marketing"},
+		"reviews":    {Name: "marketing"},
+		"newsletter": {Name: "marketing", Namespace: true},
+
+		// Messages.
+		"message-templates": {Name: "messages"},
+		"notifications":     {Name: "messages"},
+		"whatsapp":          {Name: "messages", Namespace: true},
+
+		// Settings.
+		"settings":          {Name: "settings", Namespace: true},
+		"sender-identities": {Name: "settings"},
+		"payment-methods":   {Name: "settings"},
+		"document-layouts":  {Name: "settings"},
+		"custom-fields":     {Name: "settings"},
+		"lookup-settings":   {Name: "settings"},
+		"setup-checklist":   {Name: "settings"},
+
+		// Integrations, users, the assistant, the storefront and the
+		// platform.
+		"integrations": {Name: "integrations", Namespace: true},
+		"iam":          {Name: "iam", Namespace: true},
+		"assistant":    {Name: "assistant"},
+		"theme":        {Name: "storefront", Namespace: true},
+		"admin":        {Name: "platform", Namespace: true},
+		"scheduler":    {Name: "platform", Namespace: true},
+	},
+
+	// What every signed-in role may write (owner's decisions on #170,
+	// 2026-12-18): the warehouse floor -- scanning, picking, packing
+	// (labels from packing included), receiving goods and handing packages
+	// over -- plus marking notifications read and working quotes.
+	Staff: []string{
+		// Pairing one's own scanner.
+		"POST /api/v1/iam/scanner-pairing",
+		"POST /api/v1/iam/scanner-pairing/claim-token",
+		"POST /api/v1/iam/scanner-pairing/refresh",
+
+		// Picking.
+		"POST /api/v1/sales-orders/:id/picking",
+		"POST /api/v1/sales-orders/:id/mark-picked",
+		"POST /api/v1/picking-sessions/:id/scan",
+		"POST /api/v1/picking-sessions/:id/resolve-scan",
+		"DELETE /api/v1/picking-sessions/:id/scans/:scanId",
+		"POST /api/v1/picking-sessions/:id/pause",
+		"POST /api/v1/picking-sessions/:id/complete",
+		"POST /api/v1/picking-sessions/:id/release",
+		"POST /api/v1/picking-sessions/:id/reset",
+		"POST /api/v1/picking-sessions/:id/take-over",
+		"POST /api/v1/picking-sessions/:id/touch",
+
+		// Packing, and the labels printed while packing.
+		"POST /api/v1/sales-orders/:id/packing",
+		"POST /api/v1/packing-sessions/:id/scan",
+		"POST /api/v1/packing-sessions/:id/resolve-scan",
+		"DELETE /api/v1/packing-sessions/:id/scans/:scanId",
+		"POST /api/v1/packing-sessions/:id/substitute-batch",
+		"POST /api/v1/packing-sessions/:id/complete",
+		"POST /api/v1/packing-sessions/:id/release",
+		"POST /api/v1/packing-sessions/:id/reset",
+		"POST /api/v1/packing-sessions/:id/take-over",
+		"POST /api/v1/packing-sessions/:id/touch",
+		// A refund while packing: its use case still asks a customer_user
+		// for the oms.line_item.refund rule.
+		"POST /api/v1/packing-sessions/:id/refund",
+		"POST /api/v1/shipping/shipments",
+		"POST /api/v1/shipping/shipments/:shipmentId/cancel",
+		"POST /api/v1/shipping/sales-orders/:salesOrderId/own-delivery-label",
+
+		// Receiving goods: booking a purchase order in by scanning.
+		"POST /api/v1/procurement/purchase-orders/:id/booking",
+		"POST /api/v1/procurement/bookings/:id/scan",
+		"POST /api/v1/procurement/bookings/:id/resolve-scan",
+		"DELETE /api/v1/procurement/bookings/:id/scans/:scanId",
+		"POST /api/v1/procurement/bookings/:id/pause",
+		"POST /api/v1/procurement/bookings/:id/complete",
+		"POST /api/v1/procurement/receiving-records/:id/complete",
+		"POST /api/v1/procurement/receiving-records/:id/line-items/:lineItemId/damaged",
+		"POST /api/v1/inventory/skus/:skuId/receive",
+
+		// Handing packed orders over to a courier or a carrier.
+		"POST /api/v1/handovers",
+		"POST /api/v1/handovers/scan",
+
+		// Notifications.
+		"POST /api/v1/notifications/:id/read",
+		"POST /api/v1/notifications/read-all",
+
+		// Quotes: every role works them, as before the guard.
+		"POST /api/v1/quotes",
+		"PUT /api/v1/quotes/:id",
+		"DELETE /api/v1/quotes/:id",
+		"POST /api/v1/quotes/:id/finalise",
+		"POST /api/v1/quotes/:id/sales-orders",
+		"POST /api/v1/quotes/:id/send",
+		"PUT /api/v1/quotes/:id/sender-identity",
+		"DELETE /api/v1/quotes/:id/sends/:sendId",
+		"POST /api/v1/quotes/:id/shop-signature",
+		"POST /api/v1/quotes/bulk/delete",
+		"POST /api/v1/quotes/bulk/finalise",
+		"POST /api/v1/quotes/bulk/mark-sent",
+		"POST /api/v1/quotes/bulk/send",
+	},
+
+	// Sent as POST because the list of ids is long, but they only read.
+	Read: []string{
+		"POST /api/v1/invoices/bulk/pdf",
+		"POST /api/v1/quotes/bulk/pdf",
+		"POST /api/v1/sales-orders/bulk/pdf",
+	},
+}
+
+// publicWrites are the write routes outside the JWT, so outside the role
+// guard: each authenticates its own caller (or is meant for anyone).
+// Only route_access_test.go reads this list; adding a route here is a
+// security decision, give the reason.
+var publicWrites = []string{
+	// Provider webhooks: verified by the connection's own secret.
+	"POST /api/v1/webhooks/v1/:tenant_id/:provider",
+	"POST /api/v1/webhooks/v1/:tenant_id/:provider/:token",
+	// WooCommerce posts the keys back after the owner approved the
+	// connection; the signed state token from the owner's own connect call
+	// is the credential.
+	"POST /api/v1/integrations/woocommerce/connect/callback",
+	// A scanner claims its pairing with the one-time code an already
+	// signed-in user created; no token exists yet.
+	"POST /api/v1/iam/scanner-pairing/claim",
+	// The POS desktop app, authenticated by its lm2 licence.
+	"POST /api/v1/pos/sales-orders",
+	// A customer answering a quote online: the link's token is the
+	// credential (rate limited per IP).
+	"POST /api/v1/public/quotes/:token/accept",
+	"POST /api/v1/public/quotes/:token/reject",
+	// The storefront API, called by the shopper's browser with the
+	// channel's storefront key (and the cart / account / wishlist token).
+	"POST /api/v1/storefront/v1/carts",
+	"PUT /api/v1/storefront/v1/carts/:token/items",
+	"PUT /api/v1/storefront/v1/carts/:token/coupon",
+	"POST /api/v1/storefront/v1/carts/:token/shipping-options",
+	"POST /api/v1/storefront/v1/carts/:token/payment-intent",
+	"POST /api/v1/storefront/v1/carts/:token/checkout",
+	"POST /api/v1/storefront/v1/newsletter/subscriptions",
+	"POST /api/v1/storefront/v1/newsletter/confirmations",
+	"POST /api/v1/storefront/v1/newsletter/unsubscriptions",
+	"POST /api/v1/storefront/v1/auth/magic-link",
+	"POST /api/v1/storefront/v1/auth/session",
+	"DELETE /api/v1/storefront/v1/account/:token",
+	"POST /api/v1/storefront/v1/recommendations/cart",
+	"POST /api/v1/storefront/v1/wishlists",
+	"PUT /api/v1/storefront/v1/wishlists/:token/items",
+	"POST /api/v1/storefront/v1/products/:id/reviews",
+	// The storefront-hosted theme editor, authenticated by the edit
+	// session an owner or admin opened (POST /theme/themes/:themeId/
+	// sessions, which the role guard covers).
+	"POST /api/v1/theme-editor/draft",
+	"PUT /api/v1/theme-editor/draft/settings",
+	"PUT /api/v1/theme-editor/draft/documents/:kind/:key",
+	"POST /api/v1/theme-editor/draft/pages",
+	"DELETE /api/v1/theme-editor/draft/pages/:key",
+	"POST /api/v1/theme-editor/publish",
+	"POST /api/v1/theme-editor/preview-sessions",
+	"POST /api/v1/theme-editor/assets",
+	"PATCH /api/v1/theme-editor/assets/:assetId",
+	"DELETE /api/v1/theme-editor/assets/:assetId",
+}

@@ -61,3 +61,12 @@ func TestNormalizeWooVATNumberMetaKeys(t *testing.T) {
 		})
 	}
 }
+
+// A VAT number is taken normalised however the buyer typed it; what is no
+// VAT number (n/a, a dash) is none.
+func TestWooVATNumber_isNormalised(t *testing.T) {
+	keys := []string{"_billing_vat_number"}
+	assert.Equal(t, "NL123456789B01", integrations.WooVATNumber([]integrations.WooMetaData{{Key: keys[0], Value: " nl 1234.56.789.b01 "}}, keys))
+	assert.Empty(t, integrations.WooVATNumber([]integrations.WooMetaData{{Key: keys[0], Value: "n/a"}}, keys))
+	assert.Empty(t, integrations.WooVATNumber([]integrations.WooMetaData{{Key: keys[0], Value: "-"}}, keys))
+}
