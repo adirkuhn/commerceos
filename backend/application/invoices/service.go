@@ -411,8 +411,10 @@ func (s *Service) SetLayout(ctx context.Context, id string, layoutID *string) (*
 // workflow; nil is the shop's default. Only what the workflow decides
 // after issue follows it -- the email it is sent with, its reminders and
 // the sender identity it goes out as (the new workflow's). Its number,
-// dates, term, payment text and amounts stay as issued. A
-// draft changes its workflow in the editor, with its payment term.
+// dates, term, payment text and amounts stay as issued: an invoice
+// issued before its payment text was kept keeps the one it showed
+// (keepPaymentText). A draft changes its workflow in the editor, with
+// its payment term.
 func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
@@ -433,6 +435,10 @@ func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string
 		if err := s.retextPlanned(ctx, *inv, w); err != nil {
 			return err
 		}
+		kept, err := s.keepPaymentText(ctx, inv)
+		if err != nil {
+			return err
+		}
 		before, beforeSender := inv.WorkflowID, inv.SenderIdentityID
 		inv.WorkflowID, inv.SenderIdentityID = workflowID, w.SenderIdentityID
 		inv.UpdatedAt = s.now().UTC()
@@ -441,12 +447,31 @@ func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string
 		}
 		out = *inv
 		return eventrecord.Record(ctx, s.outbox, events.InvoiceWorkflowChanged, inv.ID, eventrecord.NewChanges().
-			Set("workflow_id", before, workflowID).Set("sender_identity_id", beforeSender, w.SenderIdentityID))
+			Set("workflow_id", before, workflowID).Set("sender_identity_id", beforeSender, w.SenderIdentityID).
+			Set("payment_text_kept", false, kept))
 	})
 	if err != nil {
 		return nil, fmt.Errorf("setInvoiceWorkflow: %w", err)
 	}
 	return &out, nil
+}
+
+// keepPaymentText keeps, on an invoice issued before payment texts were
+// kept with it, the text it shows now -- filled in from the workflow it
+// is leaving, as asking to be paid, as its PDF does -- so moving it to
+// another workflow leaves its PDF as issued. kept reports it did.
+func (s *Service) keepPaymentText(ctx context.Context, inv *invoices.Invoice) (kept bool, err error) {
+	if s.texts == nil || inv.IsCreditNote() || inv.PaymentText != "" {
+		return false, nil
+	}
+	text, err := s.texts.PaymentText(ctx, *inv, false)
+	if err != nil {
+		return false, err
+	}
+	if err := inv.FixPaymentText(text); err != nil {
+		return false, err
+	}
+	return inv.PaymentText != "", nil
 }
 
 // retextPlanned gives inv's planned emails that still say what its

@@ -3,6 +3,7 @@ package invoices
 import (
 	"context"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -77,9 +78,11 @@ type Send struct {
 	ScheduledFor *time.Time
 	// ClaimedAt is when its email started going out; SentAt or FailedAt
 	// ends it.
-	ClaimedAt      *time.Time
-	SentAt         *time.Time
-	FailedAt       *time.Time
+	ClaimedAt *time.Time
+	SentAt    *time.Time
+	FailedAt  *time.Time
+	// Error is why its email failed (FailReason); "" unless it did.
+	Error          string
 	CancelledAt    *time.Time
 	IdempotencyKey string
 	CreatedBy      string
@@ -233,9 +236,33 @@ func (s *Send) AsSent(subject, body string) { s.Subject, s.Body = subject, body 
 // MarkSent records that the email went out at now; its email is kept.
 func (s *Send) MarkSent(now time.Time) { s.SentAt = &now }
 
-// MarkFailed records that the email could not go out; it is kept and
-// not tried again by itself.
-func (s *Send) MarkFailed(now time.Time) { s.FailedAt = &now }
+// MarkFailed records that the email could not go out, and why; it is
+// kept and not tried again by itself.
+func (s *Send) MarkFailed(now time.Time, why error) {
+	s.FailedAt, s.Error = &now, FailReason(why)
+}
+
+// MaxFailReason is the most characters of a failed email's reason kept.
+const MaxFailReason = 500
+
+// credentialsInURL is the user and password part of an address
+// (scheme://user:password@host).
+var credentialsInURL = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@`)
+
+// FailReason is err as kept with a failed email, for the shop to read:
+// the mail server's (or the app's) words on one line, without any
+// user:password in an address, and at most MaxFailReason characters.
+// The mail client never puts its password in an error; this makes sure.
+func FailReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	text := credentialsInURL.ReplaceAllString(strings.Join(strings.Fields(err.Error()), " "), "${1}***@")
+	if r := []rune(text); len(r) > MaxFailReason {
+		text = string(r[:MaxFailReason-1]) + "…"
+	}
+	return text
+}
 
 // Cancel stops a waiting email from going out.
 func (s *Send) Cancel(now time.Time) error {

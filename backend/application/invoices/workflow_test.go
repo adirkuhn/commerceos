@@ -2,6 +2,8 @@ package invoices_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -294,6 +296,58 @@ func TestSetWorkflow_anIssuedInvoiceFollowsAnotherFromNowOn(t *testing.T) {
 	assert.Nil(t, got.WorkflowID, "back to the shop's default")
 }
 
+// workflowTexts fills a payment text in from the invoice's workflow, as
+// the PDF does for an invoice issued before its text was kept.
+type workflowTexts struct{ fixedTexts }
+
+func (f *workflowTexts) PaymentText(_ context.Context, inv invoices.Invoice, paid bool) (string, error) {
+	f.asked++
+	w := "default"
+	if inv.WorkflowID != nil {
+		w = *inv.WorkflowID
+	}
+	return fmt.Sprintf("Pay %s (%s, paid %t)", inv.Number, w, paid), nil
+}
+
+func TestSetWorkflow_anInvoiceIssuedWithoutItsTextKeepsTheTextItShowed(t *testing.T) {
+	d := newDeps()
+	texts := &workflowTexts{}
+	svc := d.manyWorkflows(t).WithPaymentTexts(texts)
+	inv := issueIn(t, svc, str("wf-trade"))
+	stored := d.repo.byID[inv.ID]
+	stored.PaymentText = "" // issued before payment texts were kept
+	d.repo.byID[inv.ID] = stored
+
+	got, err := svc.SetWorkflow(shopCtx(), inv.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	assert.Equal(t, "Pay T2026/001 (wf-trade, paid false)", got.PaymentText, "the text it showed under its old workflow")
+	assert.Equal(t, "Pay T2026/001 (wf-trade, paid false)", d.repo.byID[inv.ID].PaymentText, "stored")
+	assert.Equal(t, map[string][2]any{"workflow_id": {"wf-trade", "wf-shop"}, "payment_text_kept": {false, true}}, lastEvent(t, d).Changes())
+
+	asked := texts.asked
+	_, err = svc.SetWorkflow(shopCtx(), inv.ID, nil)
+	require.NoError(t, err)
+	assert.Equal(t, "Pay T2026/001 (wf-trade, paid false)", d.repo.byID[inv.ID].PaymentText, "kept as it was")
+	assert.Equal(t, asked, texts.asked, "a kept text is not filled in again")
+	assert.NotContains(t, lastEvent(t, d).Changes(), "payment_text_kept")
+}
+
+func TestSetWorkflow_aCreditNoteKeepsNoPaymentText(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t).WithPaymentTexts(&workflowTexts{})
+	inv := issueIn(t, svc, str("wf-trade"))
+	note, err := svc.CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	note, err = svc.Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+
+	got, err := svc.SetWorkflow(shopCtx(), note.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	assert.Empty(t, got.PaymentText, "a credit note asks for no payment")
+}
+
 func TestSetWorkflow_theSenderFollowsTheNewWorkflow(t *testing.T) {
 	d := newDeps()
 	sender := "si-trade"
@@ -376,4 +430,24 @@ func TestSetWorkflow_plannedEmailsInTheOldWorkflowsWordsTakeTheNewOnes(t *testin
 		{inv.ID, text(flows[1], true), text(flows[2], true)},
 	}, sends.calls, "what the shop typed itself stays as it is: only the old workflow's own words are swapped")
 	assert.Equal(t, "Shop, please pay.", text(flows[2], false).Body)
+}
+
+// finishes takes how a send ended.
+type finishes struct{ invoices.SendRepository }
+
+func (finishes) Update(context.Context, *invoices.Send) error { return nil }
+
+func TestFinishSend_aFailedEmailIsAnnouncedWithoutItsError(t *testing.T) {
+	d := newDeps()
+	svc := d.manyWorkflows(t).WithSends(finishes{})
+	inv := issueIn(t, svc, str("wf-trade"))
+	snd, err := invoices.NewSend(inv.ID, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"billing@example.com"}, Subject: "Invoice"}, "user-1", today)
+	require.NoError(t, err)
+	snd.MarkFailed(today, errors.New("550 billing@example.com: mailbox unavailable"))
+
+	require.NoError(t, svc.FinishSend(shopCtx(), snd))
+
+	e := lastEvent(t, d)
+	assert.Equal(t, "invoices.invoice.send_failed", e.Subject)
+	assert.Equal(t, map[string]any{"number": "T2026/001", "planned": false}, e.Data(), "not to whom, nor the mail server's words")
 }

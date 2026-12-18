@@ -21,6 +21,8 @@ var (
 		"An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time).")
 	InvoiceSendScheduled = defineAction("invoices.invoice.send_scheduled",
 		"An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl.")
+	InvoiceSendFailed = defineAction("invoices.invoice.send_failed",
+		"An invoice's email could not go out; why is kept with the send and shown in the Message Center's Sent list (to whom and the mail server's words are not recorded here). data: number, planned (it waited for its time).")
 	InvoiceSendCancelled = defineAction("invoices.invoice.send_cancelled",
 		"A planned email of an invoice was cancelled before it went out. data: number.")
 	InvoiceReminderSent = defineAction("invoices.reminder.sent",
@@ -46,7 +48,7 @@ var InvoicePaymentTextChanged = defineAction("invoices.invoice.payment_text_chan
 // InvoiceWorkflowChanged: an issued invoice moved to another workflow,
 // which decides its emails and reminders from then on.
 var InvoiceWorkflowChanged = defineAction("invoices.invoice.workflow_changed",
-	"An issued invoice or credit note was moved to another workflow: its emails, reminders and sender identity follow that one from now on; its number, dates and payment text stay as issued (changes: workflow_id, sender_identity_id).")
+	"An issued invoice or credit note was moved to another workflow: its emails, reminders and sender identity follow that one from now on; its number, dates and payment text stay as issued (changes: workflow_id, sender_identity_id; payment_text_kept when an invoice issued before payment texts were kept with it now keeps the one it showed).")
 
 // Recurring invoices (application/invoices/recurring.go). Who is billed is
 // personal data and never part of these events.

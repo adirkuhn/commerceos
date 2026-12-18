@@ -3,6 +3,7 @@ package documents
 //events:delegated application/invoices Service.RecordSend records invoices.invoice.sent
 //events:delegated application/invoices Service.RecordSend records invoices.invoice.send_scheduled
 //events:delegated application/invoices Service.FinishSend records invoices.invoice.send_cancelled
+//events:delegated application/invoices Service.FinishSend records invoices.invoice.send_failed
 
 import (
 	"context"
@@ -146,7 +147,7 @@ func asNow(snd *invoices.Send, w workflows.Workflow, d documents.Document) {
 // again by itself -- rather than reported failed and sent twice.
 func (s *Service) finishInvoiceEmail(ctx context.Context, snd *invoices.Send, sent error) error {
 	if sent != nil {
-		snd.MarkFailed(s.now())
+		snd.MarkFailed(s.now(), sent)
 		if err := s.d.Sends.FinishSend(ctx, snd); err != nil {
 			log.Printf("invoice send %s: failed, not recorded: %v", snd.ID, err)
 		}

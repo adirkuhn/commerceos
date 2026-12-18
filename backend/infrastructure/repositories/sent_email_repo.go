@@ -91,12 +91,13 @@ type sentEmailRow struct {
 // (RLS keeps both to the tenant). An invoice email is read from its send,
 // not copied: listed when it went or failed, else when it started going
 // or is planned for; a cancelled one never went and a send marked by
-// hand was no email. body is the history's HTML, an invoice email's text.
+// hand was no email. body is the history's HTML, an invoice email's text;
+// reason a failed invoice email's error.
 var sentEmailsSQL = fmt.Sprintf(`
 SELECT id, tenant_id, source, recipient, subject, %%[1]s AS html_body, status, reason, rule_id, template_id, trigger_subject,
        NULL::uuid AS invoice_id, '' AS invoice_number, FALSE AS credit_note, created_at
 FROM sent_emails
-WHERE tenant_id = ?
+WHERE tenant_id = NULLIF(?, '')::uuid
 UNION ALL
 SELECT s.id, s.tenant_id, 'invoice', COALESCE(array_to_string(s.recipients, ', '), ''), COALESCE(s.subject, ''), %%[2]s,
        CASE WHEN s.sent_at IS NOT NULL THEN 'sent'
@@ -104,13 +105,17 @@ SELECT s.id, s.tenant_id, 'invoice', COALESCE(array_to_string(s.recipients, ', '
             WHEN s.claimed_at IS NULL THEN 'scheduled'
             WHEN s.claimed_at < now() - interval '%d seconds' THEN 'unknown'
             ELSE 'sending' END,
-       '', NULL::uuid, NULL::uuid, '',
+       COALESCE(s.error, ''), NULL::uuid, NULL::uuid, '',
        s.invoice_id, i.number, i.credits_invoice_id IS NOT NULL, COALESCE(s.sent_at, s.failed_at, s.claimed_at, s.scheduled_for)
 FROM invoice_sends s JOIN invoices i ON i.tenant_id = s.tenant_id AND i.id = s.invoice_id
-WHERE s.tenant_id = ? AND s.method = 'email' AND s.cancelled_at IS NULL`, int(sendstate.StuckAfter.Seconds()))
+WHERE s.tenant_id = NULLIF(?, '')::uuid AND s.method = 'email' AND s.cancelled_at IS NULL`, int(sendstate.StuckAfter.Seconds()))
 
 // sentEmails is that list, with or without bodies. The tenant is named
-// as well as kept by RLS, so each side reads its tenant index.
+// as well as kept by RLS, so each side reads its tenant index -- and a
+// super admin, whom RLS lets through, sees the shop of their token only.
+// Without a tenant there is no shop: the list is empty (NULL matches no
+// row), not an error from an empty id read as a uuid, nor every
+// shop's emails.
 func sentEmails(ctx context.Context, tx *gorm.DB, bodies bool) *gorm.DB {
 	q := fmt.Sprintf(sentEmailsSQL, "''", "''")
 	if bodies {
