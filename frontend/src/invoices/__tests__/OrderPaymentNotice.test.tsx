@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderAt } from '../../test/renderAt'
@@ -84,5 +84,14 @@ describe('OrderPaymentNotice', () => {
     await userEvent.click(await screen.findByRole('button', { name: "Record the order's payment" }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The order was paid a different amount than the invoice comes to.')
+  })
+
+  it('says when the order payment could not be read', async () => {
+    vi.mocked(api.invoiceOrderPayment).mockRejectedValue(new CodedApiError('INTERNAL', 'boom'))
+    renderAt(<OrderPaymentNotice token="t" invoice={issued()} onChange={vi.fn()} />, '/invoices/inv-1')
+
+    const notice = await screen.findByRole('region', { name: 'Order payment' })
+    expect(within(notice).getByRole('alert')).toHaveTextContent('Something went wrong on our side. Please try again.')
+    expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
   })
 })

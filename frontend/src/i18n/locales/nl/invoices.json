@@ -395,6 +395,7 @@
     "settings": "Betaalmethoden",
     "notBooked": "Order betaald met {{method}}. De rekening staat nog niet in de boekhouding, dus de betaling is niet vastgelegd.",
     "differs": "De order is <0>{{paid}}</0> betaald, de factuur komt op <1>{{amount}}</1>. Leg de betaling met de hand vast.",
-    "failed": "De orderbetaling kon niet worden vastgelegd."
+    "failed": "De orderbetaling kon niet worden vastgelegd.",
+    "loadFailed": "De betaling van de bestelling kon niet worden gelezen."
   }
 }

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { BookOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
+import { isModuleOff } from '../modules/moduleOff'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { getPeriodLock, listEntries } from './api'
 import { EntityLink } from '../entities/EntityLink'
@@ -10,7 +12,8 @@ import type { JournalEntry, PostingSourceType } from './types'
 // "Booked as": the journal entry a document is posted as, linked to it.
 // Shows nothing when the shop keeps no books here (no chart, Financial
 // off) or the document is not posted (yet) -- except when it is dated
-// before the books start: it never will be, and this says so.
+// before the books start: it never will be, and this says so. When the
+// books cannot be read it says why.
 export function BookedAs({ token, sourceType, sourceId, currency, date, version }: {
   token: string
   sourceType: PostingSourceType
@@ -25,6 +28,7 @@ export function BookedAs({ token, sourceType, sourceId, currency, date, version 
   const { formatDate } = useDateFormat()
   const [current, setCurrent] = useState<JournalEntry | null>(null)
   const [booksFrom, setBooksFrom] = useState('')
+  const [error, setError] = useState('')
 
   useEffect(() => {
     let live = true
@@ -35,14 +39,26 @@ export function BookedAs({ token, sourceType, sourceId, currency, date, version 
         if (!live) return
         setCurrent(found)
         setBooksFrom(from && date && date.slice(0, 10) < from ? from : '')
+        setError('')
       })
-      .catch(() => {
+      .catch(e => {
         if (!live) return
         setCurrent(null)
         setBooksFrom('')
+        // Financial off: there are no books to be booked in.
+        setError(isModuleOff(e) ? '' : apiErrorText(e) ?? t('bookedAs.loadFailed'))
       })
     return () => { live = false }
-  }, [token, sourceType, sourceId, date, version])
+  }, [token, sourceType, sourceId, date, version, t])
+
+  if (error) {
+    return (
+      <p role="alert" className="flex items-center gap-1.5 text-xs text-danger" data-testid="booked-as-error">
+        <BookOpen size={13} className="shrink-0" />
+        {t('bookedAs.label')}: {error}
+      </p>
+    )
+  }
 
   if (!current && booksFrom) {
     return (

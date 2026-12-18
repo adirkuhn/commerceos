@@ -6,6 +6,8 @@ import type { SalesOrder, SalesOrderLineItem } from '../types'
 
 vi.mock('../../settings/company/api', () => ({ getCompanyProfile: vi.fn(async () => ({ legal_name: 'Example Shop B.V.', trading_name: '', address: { street: 'Hoofdstraat', house_number: '1', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' }, chamber_of_commerce: '12345678', vat_number: 'NL123456782B01', iban: 'NL91ABNA0417164300', email: '', phone: '', website: '' })) }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn(async () => []) }))
+import * as bookkeeping from '../../bookkeeping/api'
+import { CodedApiError } from '../../api/codedApiError'
 import { OrderSheet } from '../OrderSheet'
 
 const billing = { first_name: 'Jan', last_name: 'Voorbeeld', company: 'Beispiel GmbH', address_1: 'Marktplatz 2', city: 'Berlin', postcode: '10115', country: 'DE', email: 'jan@example.com' }
@@ -86,5 +88,15 @@ describe('OrderSheet', () => {
 
     show(order({ shipping: { ...billing, address_1: 'Bahnhofstraße 9' } }))
     expect(screen.getByRole('region', { name: 'Ship to' })).toHaveTextContent('Bahnhofstraße 9')
+  })
+
+  it('says when the VAT rates could not be read, and shows the rate from the amounts meanwhile', async () => {
+    vi.mocked(bookkeeping.listVatCodes).mockRejectedValueOnce(new CodedApiError('INTERNAL', 'boom'))
+    show(order())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The VAT codes could not be read; line rates are worked out from the amounts. Something went wrong on our side. Please try again.')
+    const row = screen.getByRole('row', { name: /Coffee beans/ })
+    expect(within(row).getAllByRole('cell')[3]).toHaveTextContent('21%')
   })
 })

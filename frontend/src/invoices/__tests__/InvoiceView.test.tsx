@@ -25,7 +25,7 @@ vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
 vi.mock('../../workflows/api', async importOriginal => ({ ...await importOriginal<object>(), listWorkflows: vi.fn(async () => [
   { id: 'wf-1', name: 'Standard', is_default: true }, { id: 'wf-2', name: 'Trade', is_default: false }]) }))
 vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
-vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })) }))
+vi.mock('../../journal/api', () => ({ listEntries: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })), getPeriodLock: vi.fn(async () => ({})) }))
 import * as api from '../api'
 import * as recurringApi from '../recurring/api'
 import { CodedApiError } from '../../api/codedApiError'
