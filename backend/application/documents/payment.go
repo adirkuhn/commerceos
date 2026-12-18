@@ -88,11 +88,13 @@ func (s *Service) payment(ctx context.Context, inv invoices.Invoice) (*Payment, 
 }
 
 // SaysPaid reports whether an issued invoice keeps its workflow's paid
-// text: it was issued with nothing left to pay. Worked out from the text
-// it keeps -- it is the paid text filled in for it, and that differs from
-// the text asking to be paid -- so nothing is stored apart. A workflow
-// whose paid text was changed after the invoice was issued no longer
-// recognises it.
+// text: it was issued with nothing left to pay (or paid in full later).
+// Worked out from the text it keeps -- a paid text filled in for it, which
+// differs from the text asking to be paid -- so nothing is stored apart.
+// The paid texts it may keep are the workflow's own as it is now and the
+// standard one: an invoice that took the standard text before the shop
+// wrote its own still says paid. One whose own paid text the shop changed
+// since is no longer recognised.
 func (s *Service) SaysPaid(ctx context.Context, inv invoices.Invoice) (bool, error) {
 	w, err := s.workflow(ctx, inv.WorkflowID)
 	if err != nil {
@@ -111,18 +113,24 @@ func (s *Service) saysPaid(ctx context.Context, inv invoices.Invoice, w workflow
 	}
 	fresh := inv
 	fresh.PaymentText = ""
-	d, err := s.invoiceAsPrinted(ctx, fresh, w)
+	asks, err := s.invoiceAsPrinted(ctx, fresh, w)
 	if err != nil {
 		return false, err
 	}
-	paid, asks := d, d
-	if _, err := s.fillPaymentText(ctx, &paid, fresh, w, true); err != nil {
+	if !asks.Payable {
+		return false, nil
+	}
+	values, err := s.fillPaymentText(ctx, &asks, fresh, w, false)
+	if err != nil {
 		return false, err
 	}
-	if _, err := s.fillPaymentText(ctx, &asks, fresh, w, false); err != nil {
-		return false, err
+	for _, text := range []string{w.PaymentTextFor(asks.Language, true), workflows.StandardPaidPaymentText(asks.Language)} {
+		paid := documents.FillPaymentText(values, text)
+		if paid != asks.PaymentText && strings.TrimSpace(paid) == inv.PaymentText {
+			return true, nil
+		}
 	}
-	return paid.PaymentText != asks.PaymentText && strings.TrimSpace(paid.PaymentText) == inv.PaymentText, nil
+	return false, nil
 }
 
 // PaymentText is an issued invoice's payment text as printed, filled in

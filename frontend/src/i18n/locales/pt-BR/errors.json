@@ -769,6 +769,7 @@
   "BANK_PAYOUT_FEE": "A taxa retida é zero ou mais.",
   "BANK_PAYOUT_FEE_ACCOUNT_MISSING": "O plano de contas não tem conta para tarifas de pagamento; escolha uma em Configurações > Contabilidade.",
   "BANK_PAYOUT_ALREADY_BOOKED": "Este repasse já foi lançado; desfaça a conciliação primeiro.",
+  "BANK_PAYOUT_AMBIGUOUS": "Mais de um repasse dos relatórios do provedor corresponde a esta linha, então ela não foi lançada. Confira os repasses na conta do provedor.",
   "BANK_PAYOUT_PROVIDER_ACCOUNT": "Escolha a conta do provedor de pagamento de onde vem o repasse.",
   "BANK_PROVIDER_PAYOUT_NOT_FOUND": "Repasse não encontrado.",
   "BANK_PAYOUTS_NOT_PROVIDER": "Um relatório de repasses é importado em uma conta de provedor de pagamento.",

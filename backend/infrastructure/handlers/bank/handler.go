@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -92,7 +93,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds
 	conns := repositories.NewBankConnectionRepo()
 	return appbanking.NewService(db, repo, outbox).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(repo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).
+		WithMatching(repo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox), repositories.NewIncomingDocumentRepo(db)).
 		WithProposals(repo).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
 		WithFeeds(feeds, conns, conns, notifier).
@@ -107,7 +108,7 @@ var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, bank
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrHasBookings, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
-	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
+	banking.ErrPayoutAlreadyBooked, banking.ErrPayoutAmbiguous, banking.ErrPayoutFeePart, banking.ErrBatchRevolutSent, banking.ErrBatchNotRevolut,
 	banking.ErrBatchRevolutDraft, banking.ErrProposalStale, banking.ErrMergeBothMatched}
 
 func fail(c *gin.Context, err error) {
