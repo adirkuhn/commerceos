@@ -83,6 +83,23 @@ describe('AssetForm', () => {
     expect(saved).toHaveBeenCalledWith(van)
   })
 
+  it('picks the first month written off from month and year lists, none before the month it was bought', async () => {
+    vi.mocked(api.createAsset).mockResolvedValue(van)
+    render(<AssetForm token="t" accounts={accounts} onSaved={vi.fn()} onCancel={vi.fn()}
+      draft={{ name: 'Delivery van', purchaseDate: '2026-03-15', costMinor: 1000000 }} />)
+
+    const start = screen.getByRole('group', { name: 'First month written off' })
+    expect(start.querySelector('input')).toBeNull()
+    const month = within(start).getByRole('combobox', { name: 'Month' })
+    const year = within(start).getByRole('combobox', { name: 'Year' })
+    expect(within(year).queryByRole('option', { name: '2025' })).toBeNull()
+    await userEvent.selectOptions(year, '2026')
+    expect(within(month).getByRole('option', { name: 'February' })).toBeDisabled()
+    await userEvent.selectOptions(month, 'May')
+    await userEvent.click(screen.getByRole('button', { name: 'Add asset' }))
+    await waitFor(() => expect(api.createAsset).toHaveBeenCalledWith('t', expect.objectContaining({ start_month: '2026-05-01' })))
+  })
+
   it('says why the server refused', async () => {
     vi.mocked(api.createAsset).mockRejectedValue(new Error('boom'))
     render(<AssetForm token="t" accounts={accounts} onSaved={vi.fn()} onCancel={vi.fn()} />)
