@@ -523,9 +523,11 @@ components:
         reason:
           type: string
           description: >-
-            For failed, the mail server's error (as given, not translated).
-            For skipped, a code -- no_recipient or template_disabled. Empty
-            for sent.
+            For failed, the mail server's error (as given, not translated);
+            for a failed invoice email, the error kept with its send (one
+            line, at most 500 characters; empty for one that failed before
+            errors were kept). For skipped, a code -- no_recipient or
+            template_disabled. Empty for sent.
         rule_id: { type: string, description: The automation rule (automation emails only). }
         template_id: { type: string, description: The message template (automation emails only). }
         trigger_subject: { type: string, description: The event that triggered it (automation emails only). }

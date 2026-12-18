@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Search, Trash2, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
@@ -15,7 +15,7 @@ import { SentEmailDetail } from './SentEmailDetail'
 import {
   SENT_EMAIL_SOURCES, SENT_EMAIL_STATUSES, STATUS_CLASSES, dayEnd, dayStart, invoiceLabel, sentReason, sentSourceLabels, sentStatusLabels,
 } from './sentLabels'
-import { invoicePath } from '../../assistant/format'
+import { EntityLink } from '../../entities/EntityLink'
 
 const PER_PAGE = 50
 const ALL = 'all'
@@ -161,7 +161,9 @@ export default function SentEmailsPanel() {
                   <td className="px-3 py-2.5 max-w-[320px] truncate text-ink">{e.subject || '—'}</td>
                   <td className="px-3 py-2.5 text-ink-3">
                     {invoice
-                      ? <Link to={invoicePath(e.invoice_id)} onClick={ev => ev.stopPropagation()} className="text-accent hover:underline">{invoiceLabel(t, e)}</Link>
+                      ? <span onClick={ev => ev.stopPropagation()}>
+                          <EntityLink type="invoice" id={e.invoice_id} className="text-accent hover:underline">{invoiceLabel(t, e)}</EntityLink>
+                        </span>
                       : sourceLabels[e.source]}
                   </td>
                   <td className="px-3 py-2.5">

@@ -252,6 +252,7 @@ func TestSendIssued_aFailedEmailIsKeptAsFailed(t *testing.T) {
 	assert.NotNil(t, f.sends.finished[0].FailedAt)
 	assert.Nil(t, f.sends.finished[0].SentAt)
 	assert.Equal(t, []string{"a@example.com"}, f.sends.finished[0].Recipients, "a failed email is kept")
+	assert.Equal(t, "smtp down", f.sends.finished[0].Error, "with why it failed")
 }
 
 func TestSendPlanned_aClaimedEmailCannotBeCancelled(t *testing.T) {

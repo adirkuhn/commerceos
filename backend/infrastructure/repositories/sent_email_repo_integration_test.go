@@ -4,6 +4,7 @@ package repositories_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -155,7 +156,7 @@ func TestSentEmailRepo_Integration_listsInvoiceEmails(t *testing.T) {
 	failedAt := now.Add(-2 * time.Hour)
 	failed := email(credit, []string{"billing@example.com"}, nil, failedAt)
 	create(shop, failed)
-	failed.MarkFailed(failedAt)
+	failed.MarkFailed(failedAt, errors.New("smtp.Client.Send: 550 mailbox unavailable"))
 	finish(shop, failed)
 
 	stuck := email(inv, []string{"stuck@example.com"}, nil, now.Add(-time.Hour))
@@ -228,6 +229,8 @@ func TestSentEmailRepo_Integration_listsInvoiceEmails(t *testing.T) {
 	assert.Empty(t, got.HTMLBody, "the list leaves bodies out")
 
 	assert.Equal(t, mcDomain.SentEmailFailed, byID[failed.ID].Status)
+	assert.Equal(t, "smtp.Client.Send: 550 mailbox unavailable", byID[failed.ID].Reason, "why it failed")
+	assert.Empty(t, byID[sent.ID].Reason)
 	assert.True(t, byID[failed.ID].CreditNote)
 	assert.Equal(t, "2026-0002", byID[failed.ID].InvoiceNumber)
 	assert.Equal(t, mcDomain.SentEmailScheduled, byID[planned.ID].Status)
@@ -298,4 +301,55 @@ func TestSentEmailRepo_Integration_listsInvoiceEmails(t *testing.T) {
 func inTx(ctx context.Context) *gorm.DB {
 	tx, _ := txctx.FromContext(ctx)
 	return tx.WithContext(ctx)
+}
+
+// A super admin's token names its shop: the Sent list is that shop's,
+// although RLS lets a super admin through. Without a shop there is no
+// list to show -- not an error, and not every shop's emails.
+func TestSentEmailRepo_Integration_superAdmin(t *testing.T) {
+	_, superDSN := newIntegrationDBAndDSN(t)
+	db := newAppRoleDB(t, superDSN)
+	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
+		return tenant.WithTenant(ctx, db, fn)
+	}
+	invRepo, vatRepo, sends, repo := repositories.NewInvoiceRepo(db), repositories.NewVATCodeRepo(db), repositories.NewInvoiceSendRepo(db), repositories.NewSentEmailRepo(db)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	shop, other := newReminderShop(t, run), newReminderShop(t, run)
+	for _, sh := range []reminderShop{shop, other} {
+		inv := sh.invoice(invRepo, vatRepo, "2026-0001", now.AddDate(0, 0, 14), nil)
+		s, err := invoices.NewSend(inv, invoices.SendRequest{Method: invoices.SendEmail, Recipients: []string{"billing@example.com"}, Subject: "Factuur"}, "user-1", now)
+		require.NoError(t, err)
+		sh.db(func(ctx context.Context) error {
+			s.TenantID = sh.id
+			mustCreateSend(t, ctx, sends, s)
+			return repo.Create(ctx, &mcDomain.SentEmail{TenantID: sh.id, Source: mcDomain.SentEmailSourceAutomation, Recipient: "ana@example.com",
+				Subject: "Order confirmed", Status: mcDomain.SentEmailSent, CreatedAt: now})
+		})
+	}
+	list := func(ctx context.Context) ([]mcDomain.SentEmail, int) {
+		var out []mcDomain.SentEmail
+		var total int
+		require.NoError(t, run(ctx, func(ctx context.Context) error {
+			var err error
+			out, total, err = repo.List(ctx, mcDomain.SentEmailFilter{})
+			return err
+		}))
+		return out, total
+	}
+
+	got, total := list(tenant.WithSuperAdmin(shop.ctx))
+	assert.Equal(t, 2, total, "its own shop's invoice and automation emails")
+	require.Len(t, got, 2)
+	for _, e := range got {
+		assert.Equal(t, shop.id, e.TenantID)
+	}
+
+	none, total := list(tenant.WithSuperAdmin(context.Background()))
+	assert.Zero(t, total, "no shop, no list")
+	assert.Empty(t, none)
+	require.NoError(t, run(tenant.WithSuperAdmin(context.Background()), func(ctx context.Context) error {
+		_, err := repo.FindByID(ctx, got[0].ID)
+		assert.ErrorIs(t, err, mcDomain.ErrSentEmailNotFound)
+		return nil
+	}))
 }

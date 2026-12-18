@@ -1,6 +1,6 @@
 package invoices
 
-//events:none claiming a planned email for sending is send bookkeeping; how it ends raises invoices.invoice.sent (FinishSend)
+//events:none claiming a planned email for sending is send bookkeeping; how it ends raises invoices.invoice.sent, send_failed or send_cancelled (FinishSend)
 
 import (
 	"context"
@@ -75,6 +75,11 @@ func (s *Service) RecordSend(ctx context.Context, snd *invoices.Send) (*invoices
 				eventrecord.Data{"number": inv.Number, "attach_ubl": snd.AttachUBL})
 		case snd.SentAt != nil:
 			return recordSent(ctx, s.outbox, inv.ID, inv.Number, *snd)
+		case snd.FailedAt != nil:
+			// The mail server's words may name whom it went to: kept with
+			// the send, not in the event.
+			return eventrecord.Record(ctx, s.outbox, events.InvoiceSendFailed, inv.ID, eventrecord.Data{
+				"number": inv.Number, "planned": snd.ScheduledFor != nil})
 		}
 		return nil
 	})
@@ -104,7 +109,7 @@ func (s *Service) ClaimSend(ctx context.Context, invoiceID, id string, now time.
 }
 
 // FinishSend stores how a send ended -- its email went out, failed, or
-// (planned) was cancelled -- and announces a sent or cancelled one.
+// (planned) was cancelled -- and announces how.
 func (s *Service) FinishSend(ctx context.Context, snd *invoices.Send) error {
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		inv, err := s.repo.Get(ctx, snd.InvoiceID)
@@ -119,6 +124,11 @@ func (s *Service) FinishSend(ctx context.Context, snd *invoices.Send) error {
 			return eventrecord.Record(ctx, s.outbox, events.InvoiceSendCancelled, inv.ID, eventrecord.Data{"number": inv.Number})
 		case snd.SentAt != nil:
 			return recordSent(ctx, s.outbox, inv.ID, inv.Number, *snd)
+		case snd.FailedAt != nil:
+			// The mail server's words may name whom it went to: kept with
+			// the send, not in the event.
+			return eventrecord.Record(ctx, s.outbox, events.InvoiceSendFailed, inv.ID, eventrecord.Data{
+				"number": inv.Number, "planned": snd.ScheduledFor != nil})
 		}
 		return nil
 	})

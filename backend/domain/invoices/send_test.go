@@ -1,6 +1,7 @@
 package invoices_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -53,10 +54,22 @@ func TestNewSend_EmailNowCanFail(t *testing.T) {
 	s, err := invoices.NewSend("inv-1", emailRequest(), "user-1", sendNow)
 	require.NoError(t, err)
 
-	s.MarkFailed(sendNow)
+	s.MarkFailed(sendNow, errors.New("smtp.Client.Send: 550 5.1.1 mailbox unavailable"))
 
 	assert.Equal(t, sendstate.Failed, s.State(sendNow))
 	assert.Nil(t, s.SentAt)
+	assert.Equal(t, "smtp.Client.Send: 550 5.1.1 mailbox unavailable", s.Error, "why, shown with it")
+}
+
+func TestSend_FailReasonKeepsNoSecretsAndStaysShort(t *testing.T) {
+	assert.Equal(t, "dial tcp: lookup smtp://***@mail.example.com: no such host",
+		invoices.FailReason(errors.New("dial tcp: lookup smtp://shop:hunter2@mail.example.com: no such host")), "credentials in an address are dropped")
+	assert.Equal(t, "535 5.7.8 authentication failed", invoices.FailReason(errors.New("535 5.7.8\n  authentication   failed")))
+	assert.Equal(t, "line one line two", invoices.FailReason(errors.New("line one\nline two")))
+	long := invoices.FailReason(errors.New(strings.Repeat("é", 2000)))
+	assert.Equal(t, invoices.MaxFailReason, len([]rune(long)))
+	assert.True(t, strings.HasSuffix(long, "…"))
+	assert.Empty(t, invoices.FailReason(nil))
 }
 
 func TestNewSend_KeepsItsKey(t *testing.T) {
@@ -96,7 +109,7 @@ func TestSend_ClaimPlanned(t *testing.T) {
 	assert.ErrorIs(t, s.Claim(at), invoices.ErrSendNotWaiting, "claimed once")
 	assert.ErrorIs(t, s.Cancel(at), invoices.ErrSendNotWaiting, "a claimed email cannot be cancelled")
 
-	s.MarkFailed(at)
+	s.MarkFailed(at, errors.New("smtp down"))
 	assert.Equal(t, []string{"billing@example.com", "jan@example.com"}, s.Recipients, "a failed email is kept")
 }
 

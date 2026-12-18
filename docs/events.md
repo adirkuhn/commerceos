@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-452 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+453 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -355,11 +355,12 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid (changes: says_paid). | envelope |
 | `invoices.invoice.reissued` | action | An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
+| `invoices.invoice.send_failed` | action | An invoice's email could not go out; why is kept with the send and shown in the Message Center's Sent list (to whom and the mail server's words are not recorded here). data: number, planned (it waited for its time). | envelope |
 | `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |
 | `invoices.invoice.sent` | action | An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time). | envelope |
 | `invoices.invoice.source_linked` | action | A source delivered an invoice already stored (the same number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the invoice (data: source). | envelope |
 | `invoices.invoice.updated` | action | A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id). | envelope |
-| `invoices.invoice.workflow_changed` | action | An issued invoice or credit note was moved to another workflow: its emails, reminders and sender identity follow that one from now on; its number, dates and payment text stay as issued (changes: workflow_id, sender_identity_id). | envelope |
+| `invoices.invoice.workflow_changed` | action | An issued invoice or credit note was moved to another workflow: its emails, reminders and sender identity follow that one from now on; its number, dates and payment text stay as issued (changes: workflow_id, sender_identity_id; payment_text_kept when an invoice issued before payment texts were kept with it now keeps the one it showed). | envelope |
 | `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed. | envelope |
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |
 | `invoices.order_rule.held` | action | A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many). | envelope |

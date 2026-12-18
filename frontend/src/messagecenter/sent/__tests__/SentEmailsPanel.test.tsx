@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { renderAt } from '../../../test/renderAt'
 import { acceptConfirm } from '../../../test/confirm'
+import { expectHoverCard } from '../../../test/hoverCard'
 import SentEmailsPanel from '../SentEmailsPanel'
 import type { SentEmail, SentEmailList, SentEmailSummary } from '../../types'
 
@@ -17,6 +18,9 @@ vi.mock('../../api', () => ({
   deleteSentEmail: vi.fn(),
   deleteSentEmails: vi.fn(),
 }))
+
+vi.mock('../../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
+vi.mock('../../../invoices/api', () => ({ getInvoice: vi.fn(() => new Promise(() => {})) }))
 
 import * as api from '../../api'
 
@@ -155,6 +159,26 @@ describe('SentEmailsPanel', () => {
       expect(within(legacy).getAllByText('—').length).toBeGreaterThan(0)
     })
 
+    it("shows an invoice's card on its link, without opening the email", async () => {
+      const { router } = renderAt(<SentEmailsPanel />, '/message-center/sent')
+      const row = (await screen.findByText('Factuur 2026-0001')).closest('tr') as HTMLElement
+      const link = within(row).getByRole('link', { name: 'Invoice 2026-0001' })
+
+      await expectHoverCard(link, '/invoices/inv-1')
+      await userEvent.click(link)
+      expect(router.state.location.pathname).toBe('/invoices/inv-1')
+    })
+
+    it('says why one failed', async () => {
+      vi.mocked(api.listSentEmails).mockResolvedValue(page([
+        invoiceEmail({ id: 's2', status: 'failed', subject: 'Factuur 2026-0002', reason: 'smtp.Client.Send: 550 mailbox unavailable' }),
+      ]))
+      renderAt(<SentEmailsPanel />, '/message-center/sent')
+
+      const failed = (await screen.findByText('Factuur 2026-0002')).closest('tr') as HTMLElement
+      expect(within(failed).getByText('smtp.Client.Send: 550 mailbox unavailable')).toBeInTheDocument()
+    })
+
     it('cannot be selected for deleting: they stay with the invoice', async () => {
       renderAt(<SentEmailsPanel />, '/message-center/sent')
       await screen.findByText('Factuur 2026-0001')
@@ -180,7 +204,7 @@ describe('SentEmailsPanel', () => {
 
       expect(router.state.location.pathname).toBe('/message-center/sent/s1')
       expect(await screen.findByTitle('Email as sent')).toHaveAttribute('srcdoc', '<p>Hallo</p>')
-      expect(screen.getByRole('link', { name: 'Invoice 2026-0001' })).toHaveAttribute('href', '/invoices/inv-1')
+      await expectHoverCard(screen.getByRole('link', { name: 'Invoice 2026-0001' }), '/invoices/inv-1')
       expect(screen.getByText('The invoice PDF was attached.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
     })

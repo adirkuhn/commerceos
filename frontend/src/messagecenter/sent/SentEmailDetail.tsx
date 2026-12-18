@@ -1,8 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { invoicePath } from '../../assistant/format'
+import { EntityLink } from '../../entities/EntityLink'
 import { useAuth } from '../../auth/AuthContext'
 import { apiErrorText } from '../../api/apiErrorText'
 import { useDateFormat } from '../../format/DateFormatProvider'
@@ -65,7 +64,7 @@ export function SentEmailDetail({ id, onBack, onDeleted }: Props) {
             <dd className="text-ink-2">
               {sentSourceLabels(t)[email.source]}
               {email.trigger_subject && ` · ${triggers[email.trigger_subject as TriggerSubject] ?? email.trigger_subject}`}
-              {invoice && <>{' · '}<Link to={invoicePath(email.invoice_id)} className="text-accent hover:underline">{invoiceLabel(t, email)}</Link></>}
+              {invoice && <>{' · '}<EntityLink type="invoice" id={email.invoice_id} className="text-accent hover:underline">{invoiceLabel(t, email)}</EntityLink></>}
             </dd>
             <dt className="text-ink-4">{t('sent.colStatus')}</dt>
             <dd>

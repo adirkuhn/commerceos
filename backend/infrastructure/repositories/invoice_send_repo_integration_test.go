@@ -4,6 +4,7 @@ package repositories_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -253,11 +254,12 @@ func TestInvoiceSendRepo_Integration_sendsOnce(t *testing.T) {
 			claimed, err := repo.Claim(ctx, invA, planned.ID, at)
 			require.NoError(t, err)
 			require.NotNil(t, claimed)
-			claimed.MarkFailed(at)
+			claimed.MarkFailed(at, errors.New("550 mailbox unavailable"))
 			require.NoError(t, repo.Update(ctx, claimed))
 			got, err := repo.Get(ctx, invA, planned.ID)
 			require.NoError(t, err)
 			assert.NotNil(t, got.FailedAt)
+			assert.Equal(t, "550 mailbox unavailable", got.Error, "and why")
 			assert.Equal(t, planned.Recipients, got.Recipients, "a failed email is kept")
 			claimed.MarkSent(at)
 			assert.ErrorIs(t, repo.Update(ctx, claimed), invoices.ErrSendNotWaiting, "ended once")

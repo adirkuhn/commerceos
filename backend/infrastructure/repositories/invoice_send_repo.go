@@ -36,6 +36,7 @@ type invoiceSendModel struct {
 	ClaimedAt    *time.Time `gorm:"column:claimed_at"`
 	SentAt       *time.Time `gorm:"column:sent_at"`
 	FailedAt     *time.Time `gorm:"column:failed_at"`
+	Error        *string    `gorm:"column:error"`
 	CancelledAt  *time.Time `gorm:"column:cancelled_at"`
 	Key          *string    `gorm:"column:idempotency_key"`
 	CreatedBy    string     `gorm:"column:created_by"`
@@ -60,7 +61,7 @@ func (r *InvoiceSendRepo) tx(ctx context.Context) (*gorm.DB, error) {
 func toSendModel(s invoices.Send) invoiceSendModel {
 	m := invoiceSendModel{ID: s.ID, TenantID: s.TenantID, InvoiceID: s.InvoiceID, Method: string(s.Method), AttachUBL: s.AttachUBL,
 		ScheduledFor: s.ScheduledFor, ClaimedAt: s.ClaimedAt, SentAt: s.SentAt, FailedAt: s.FailedAt, CancelledAt: s.CancelledAt,
-		Key: optional(s.IdempotencyKey), CreatedBy: s.CreatedBy, CreatedAt: s.CreatedAt}
+		Error: optional(s.Error), Key: optional(s.IdempotencyKey), CreatedBy: s.CreatedBy, CreatedAt: s.CreatedAt}
 	if s.Method == invoices.SendEmail && s.CancelledAt == nil {
 		subject, body := s.Subject, s.Body
 		m.Recipients, m.Subject, m.Body = textArray(s.Recipients), &subject, &body
@@ -74,6 +75,9 @@ func fromSendModel(m invoiceSendModel) invoices.Send {
 		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC()}
 	if m.Key != nil {
 		s.IdempotencyKey = *m.Key
+	}
+	if m.Error != nil {
+		s.Error = *m.Error
 	}
 	if m.Subject != nil {
 		s.Subject = *m.Subject
@@ -204,7 +208,7 @@ func (r *InvoiceSendRepo) Update(ctx context.Context, s *invoices.Send) error {
 		q = q.Where("claimed_at IS NULL") // a claimed email is going: too late to cancel
 	}
 	res := q.Updates(map[string]any{"recipients": m.Recipients, "subject": m.Subject, "body": m.Body,
-		"sent_at": m.SentAt, "failed_at": m.FailedAt, "cancelled_at": m.CancelledAt})
+		"sent_at": m.SentAt, "failed_at": m.FailedAt, "error": m.Error, "cancelled_at": m.CancelledAt})
 	if res.Error != nil {
 		return fmt.Errorf("invoiceSendRepo.Update: %w", res.Error)
 	}

@@ -183,3 +183,34 @@ func TestReceivePOSSalesOrder_tillDiscountAndShippingAreLinesWithVAT(t *testing.
 	assert.Equal(t, int64(207), orders.created[0].TaxTotalMinorUnits)
 	assert.Equal(t, int64(2507), orders.created[0].TotalMinorUnits, "what was paid stands")
 }
+
+// A taxed till line keeps its product's own code when the till charged
+// that code's rate: of two codes at 9%, the SKU's, not the shop's
+// default. Only a rate the product's code does not charge picks another
+// code, by the rate (what was charged stands).
+func TestReceivePOSSalesOrder_taxedLineKeepsTheProductsCodeAtTheRateCharged(t *testing.T) {
+	codes := append(dutchSalesCodes(),
+		vat.Code{ID: "sales-low-books", Key: "sales_low_books", Kind: vat.Sales, RateBasisPoints: 900, Boxes: []string{"1b"}, Active: true})
+	books, high := "sales-low-books", "sales-high"
+	lineItemRepo := &stubSalesOrderLineItemRepo{}
+	uc := appoms.NewReceivePOSSalesOrderUseCase(newMockGormDBN(t, 1), &stubSalesOrderRepo{}, &stubOrigins{}, lineItemRepo,
+		&stubSalesOrderLineItemStockMovementRepo{}, &stubSalesOrderPaymentRepo{},
+		&stubSKURepo{byID: map[string]*pmsDomain.SKU{"sku-book": {ID: "sku-book", VATCodeID: &books}, "sku-wine": {ID: "sku-wine", VATCodeID: &high}}},
+		&stubRecordMovement{}, &eventrecordtest.Outbox{}, apptax.NewSalesLineCodes(&stubVATCodes{codes: codes}, nil, &stubVATProblems{}))
+
+	_, err := uc.Execute(context.Background(), appoms.ReceivePOSSalesOrderInput{
+		ExternalOrderID: "pos-1", WarehouseID: "warehouse-1", CurrencyCode: "EUR", OccurredAt: time.Now(), Status: "pending", TotalMinorUnits: 200 + 109,
+		LineItems: []appoms.ReceivePOSSalesOrderLineItemInput{
+			// 2 × €1.00 incl. 9%: €0.18 VAT, 9.9% of the net by the amounts.
+			{SKUID: strPtr("sku-book"), Name: "Book", Quantity: 2, PriceMinorUnits: 100, SubtotalMinorUnits: 200, TotalMinorUnits: 200, TotalTaxMinorUnits: 18},
+			// Coded 21%, the till charged 9%.
+			{SKUID: strPtr("sku-wine"), Name: "Wine", Quantity: 1, PriceMinorUnits: 109, SubtotalMinorUnits: 109, TotalMinorUnits: 109, TotalTaxMinorUnits: 9},
+		},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, lineItemRepo.created, 2)
+	assert.Equal(t, "sales-low-books", *lineItemRepo.created[0].VATCodeID, "the product's code: it charges what the till did")
+	assert.Equal(t, "sales-low", *lineItemRepo.created[1].VATCodeID, "the code of the rate charged")
+	assert.Equal(t, int64(9), lineItemRepo.created[1].TotalTaxMinorUnits, "what was charged stands")
+}
