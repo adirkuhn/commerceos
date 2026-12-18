@@ -254,6 +254,15 @@ type PaymentMethodInput struct {
 // PaymentMethodKind What sort of payment it is; empty when not set.
 type PaymentMethodKind string
 
+// PaymentMethodRef defines model for PaymentMethodRef.
+type PaymentMethodRef struct {
+	// Channel Where orders come from; pos is the till.
+	Channel PaymentChannel `json:"channel"`
+
+	// Code As orders carry it; any case.
+	Code string `json:"code"`
+}
+
 // PaymentMethodSuggestion defines model for PaymentMethodSuggestion.
 type PaymentMethodSuggestion struct {
 	AccountId         *string `json:"account_id"`
@@ -264,17 +273,33 @@ type PaymentMethodSuggestion struct {
 type PaymentMethods struct {
 	Accounts []PaymentAccount `json:"accounts"`
 	Methods  []PaymentMethod  `json:"methods"`
+
+	// WithoutMethod Per channel, the orders that carry no payment method.
+	WithoutMethod []PaymentMethodsWithout `json:"without_method"`
 }
 
 // PaymentMethodsInput defines model for PaymentMethodsInput.
 type PaymentMethodsInput struct {
 	Methods []PaymentMethodInput `json:"methods"`
+
+	// Unset Methods to forget: back to never saved, only what their orders carry. One the shop never saved is left as it is. Empty when none.
+	Unset []PaymentMethodRef `json:"unset"`
 }
 
 // PaymentMethodsResponse defines model for PaymentMethodsResponse.
 type PaymentMethodsResponse struct {
 	Data  *PaymentMethods `json:"data,omitempty"`
 	Error interface{}     `json:"error,omitempty"`
+}
+
+// PaymentMethodsWithout The orders of a channel that carry no payment method. Not a method: there is nothing to name or map, and their payment is not recorded from the order -- record it on the invoice by hand.
+type PaymentMethodsWithout struct {
+	// Channel Where orders come from; pos is the till.
+	Channel PaymentChannel `json:"channel"`
+
+	// LastSeenAt When the last of those orders was placed.
+	LastSeenAt *time.Time `json:"last_seen_at"`
+	OrderCount int        `json:"order_count"`
 }
 
 // RecentOrder defines model for RecentOrder.
@@ -306,7 +331,7 @@ type ServerInterface interface {
 	// ListPaymentMethods Every payment method the shop set or its orders carry, and the accounts one can be paid into
 	// (GET /payment-methods)
 	ListPaymentMethods(c *gin.Context)
-	// UpdatePaymentMethods Set the methods given, whole; the others stay as they are
+	// UpdatePaymentMethods Set the methods given, whole, and unset those named; the others stay as they are
 	// (PUT /payment-methods)
 	UpdatePaymentMethods(c *gin.Context)
 }
@@ -418,38 +443,43 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"t2z7tP1/AAAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

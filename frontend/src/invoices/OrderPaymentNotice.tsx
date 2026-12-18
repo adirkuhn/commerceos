@@ -53,7 +53,8 @@ export function OrderPaymentNotice({ token, invoice, onChange }: {
         <button type="button" onClick={record} disabled={busy}
           className="px-3 py-1.5 rounded-lg bg-accent text-white font-semibold disabled:opacity-50">{t('orderPayment.record')}</button>
       </>}
-      {payment.state === 'no_account' && <>
+      {payment.state === 'no_account' && !method && <p>{t('orderPayment.noMethod')}</p>}
+      {payment.state === 'no_account' && method && <>
         <p>{t('orderPayment.noAccount', { method })}</p>
         <Link to={PAYMENT_METHODS_PATH} className="font-medium text-accent hover:underline">{t('orderPayment.settings')}</Link>
       </>}

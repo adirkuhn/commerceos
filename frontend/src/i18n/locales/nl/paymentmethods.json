@@ -16,6 +16,10 @@
     "title": "Niet betaald bij afrekenen",
     "help": "Later betaald, buiten de bestelling om: overboeking, rembours."
   },
+  "withoutMethod": {
+    "title": "Orders zonder betaalmethode",
+    "help": "Niets te benoemen of te koppelen: hun betaling wordt niet vanuit de order vastgelegd. Leg die met de hand vast op de factuur."
+  },
   "ledgerCode": "Grootboek {{code}}",
   "notBooked": "Nog niet in de boekhouding",
   "channel": {

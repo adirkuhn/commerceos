@@ -59,6 +59,7 @@ func TestPaymentMethodRepo_Integration(t *testing.T) {
 		seedPaidOrder(t, ctx, db, warehouseID, "pos", "Card", "Card", monday.Add(time.Hour))
 		seedPaidOrder(t, ctx, db, warehouseID, "woocommerce", "card", "Credit card", monday)
 		seedPaidOrder(t, ctx, db, warehouseID, "woocommerce", "bacs", "Bank transfer", monday)
+		seedPaidOrder(t, ctx, db, warehouseID, "manual", "", "", monday)
 		return nil
 	})
 	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error {
@@ -70,10 +71,11 @@ func TestPaymentMethodRepo_Integration(t *testing.T) {
 		seen, err := repo.Seen(ctx)
 		require.NoError(t, err)
 		assert.Equal(t, []paymentmethods.Seen{
+			{Channel: "manual", Code: "", Title: "", Orders: 1, LastSeen: monday},
 			{Channel: "pos", Code: "Card", Title: "Card", Orders: 2, LastSeen: monday.Add(time.Hour)},
 			{Channel: "woocommerce", Code: "bacs", Title: "Bank transfer", Orders: 1, LastSeen: monday},
 			{Channel: "woocommerce", Code: "card", Title: "Credit card", Orders: 1, LastSeen: monday},
-		}, seen, "per channel, whatever the code's case; the last order's code and title")
+		}, seen, "per channel, whatever the code's case; the last order's code and title; orders without a method as code \"\"")
 
 		recent, err := repo.Recent(ctx, "pos", "card", 1)
 		require.NoError(t, err)
@@ -132,6 +134,15 @@ func TestPaymentMethodRepo_Integration(t *testing.T) {
 		b, err = repo.BookingFor(ctx, "woocommerce", "BACS")
 		require.NoError(t, err)
 		assert.True(t, b.NotPaidAtCheckout)
+
+		// Forgotten (an undo of its first mapping): as if never saved.
+		require.NoError(t, repo.Remove(ctx, []paymentmethods.Method{{Channel: "pos", Code: " CASH "}, {Channel: "woocommerce", Code: "never-saved"}}))
+		m, err = repo.MethodFor(ctx, "pos", "cash")
+		require.NoError(t, err)
+		assert.Nil(t, m, "removed")
+		got, err = repo.Methods(ctx)
+		require.NoError(t, err)
+		assert.Len(t, got, 2, "the others stay")
 		return nil
 	})
 

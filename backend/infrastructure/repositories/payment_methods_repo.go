@@ -60,8 +60,9 @@ func (r *PaymentMethodRepo) Methods(ctx context.Context) ([]paymentmethods.Metho
 }
 
 // Seen are the methods the shop's orders carry, per channel and code in
-// any case: how many orders, and the code and title of the last one. One
-// pass over the shop's orders.
+// any case: how many orders, and the code and title of the last one. The
+// orders that carry no method count as code "". One pass over the shop's
+// orders.
 func (r *PaymentMethodRepo) Seen(ctx context.Context) ([]paymentmethods.Seen, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -81,7 +82,7 @@ func (r *PaymentMethodRepo) Seen(ctx context.Context) ([]paymentmethods.Seen, er
 				max(ARRAY[to_char(so.occurred_at AT TIME ZONE 'UTC', 'YYYYMMDDHH24MISSUS'), so.payment_method, COALESCE(so.payment_method_title, '')]) AS last
 			FROM sales_orders so
 			JOIN sales_order_origins o ON o.tenant_id = so.tenant_id AND o.sales_order_id = so.id
-			WHERE so.tenant_id = ? AND so.payment_method <> ''
+			WHERE so.tenant_id = ?
 			GROUP BY o.origin, lower(so.payment_method)) seen
 		ORDER BY channel, lower(last[2])`, tenant.IDFromContext(ctx)).Scan(&rows).Error
 	if err != nil {
@@ -185,6 +186,29 @@ func (r *PaymentMethodRepo) Save(ctx context.Context, methods []paymentmethods.M
 			return paymentmethods.ErrTwice
 		}
 		return fmt.Errorf("paymentMethodRepo.Save: %w", err)
+	}
+	return nil
+}
+
+// Remove forgets each method by its channel and code in any case, in one
+// statement.
+func (r *PaymentMethodRepo) Remove(ctx context.Context, methods []paymentmethods.Method) error {
+	if len(methods) == 0 {
+		return nil
+	}
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	values := make([]string, len(methods))
+	args := []any{tenant.IDFromContext(ctx)}
+	for i, m := range methods {
+		values[i] = "(?, lower(btrim(?)))"
+		args = append(args, strings.TrimSpace(m.Channel), m.Code)
+	}
+	err = tx.Exec(`DELETE FROM payment_methods WHERE tenant_id = ? AND (channel, lower(code)) IN (`+strings.Join(values, ", ")+`)`, args...).Error
+	if err != nil {
+		return fmt.Errorf("paymentMethodRepo.Remove: %w", err)
 	}
 	return nil
 }

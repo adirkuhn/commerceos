@@ -6,7 +6,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { listPaymentMethods, updatePaymentMethods } from './api'
 import { destinationOf, groupMethods, inputOf, keyOf, NOT_PAID, withDestination, withSuggestion } from './grouping'
-import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethodKind, PaymentMethods } from './types'
+import type { PaymentAccount, PaymentMethod, PaymentMethodInput, PaymentMethodKind, PaymentMethodRef, PaymentMethods, PaymentMethodsWithout } from './types'
 import { useModules } from '../modules/ModulesProvider'
 import { AddAccount } from './AddAccount'
 import { RecentOrders } from './RecentOrders'
@@ -20,7 +20,9 @@ const ADD_ACCOUNT = '+add'
 
 const field = 'px-2 py-1 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus disabled:opacity-60'
 
-interface Undo { previous: PaymentMethodInput[]; count: number }
+// Undo puts back the methods as they were: those saved before as saved
+// (previous), those never saved unset again, so they stay new.
+interface Undo { previous: PaymentMethodInput[]; unset: PaymentMethodRef[]; count: number }
 
 // Drag: rows are dragged onto a group to send their money there; a
 // selected row takes the other selected rows along. The destination
@@ -60,17 +62,20 @@ export function PaymentMethodsSection() {
 
   const byKey = useMemo(() => new Map((data?.methods ?? []).map(m => [keyOf(m), m])), [data])
 
-  // save sets next; undoable keeps what they were, to put back.
-  const save = useCallback(async (next: PaymentMethodInput[], undoable = true) => {
-    if (next.length === 0) return
-    const previous = next.map(n => byKey.get(keyOf(n))).filter((m): m is PaymentMethod => !!m).map(inputOf)
+  // save sets next and unsets unset; undoable keeps what they were, to
+  // put back.
+  const save = useCallback(async (next: PaymentMethodInput[], undoable = true, unset: PaymentMethodRef[] = []) => {
+    if (next.length === 0 && unset.length === 0) return
+    const before = next.map(n => byKey.get(keyOf(n))).filter((m): m is PaymentMethod => !!m)
+    const previous = before.filter(m => m.saved).map(inputOf)
+    const neverSaved = before.filter(m => !m.saved).map(m => ({ channel: m.channel, code: m.code }))
     setBusy(true)
     setError('')
     try {
-      setData(await updatePaymentMethods(token ?? '', next))
+      setData(await (unset.length > 0 ? updatePaymentMethods(token ?? '', next, unset) : updatePaymentMethods(token ?? '', next)))
       clearTimeout(undoTimer.current)
       if (undoable) {
-        setUndo({ previous, count: next.length })
+        setUndo({ previous, unset: neverSaved, count: next.length })
         undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS)
       } else {
         setUndo(null)
@@ -120,7 +125,7 @@ export function PaymentMethodsSection() {
       <Header canEdit={canEdit} />
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
 
-      {data.methods.length === 0 && (
+      {data.methods.length === 0 && data.without_method.length === 0 && (
         <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-ink-4">{t('empty')}</p>
       )}
 
@@ -152,6 +157,8 @@ export function PaymentMethodsSection() {
         </Group>
       ))}
 
+      {data.without_method.length > 0 && <WithoutMethod rows={data.without_method} />}
+
       {(groups.notPaid.length > 0 || dragging) && (
         <Group id="not-paid" title={t('notPaid.title')} note={t('notPaid.help')} drag={drag} destination={NOT_PAID}>
           {groups.notPaid.map(m => <MethodRow key={keyOf(m)} method={m} {...rowProps} />)}
@@ -167,8 +174,8 @@ export function PaymentMethodsSection() {
       {undo && (
         <div role="status" className="fixed bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-ink px-4 py-2 text-xs text-surface shadow-lg">
           <span>{t('saved', { count: undo.count })}</span>
-          {undo.previous.length > 0 && (
-            <button type="button" disabled={busy} onClick={() => { save(undo.previous, false) }} className="font-semibold underline">
+          {undo.previous.length + undo.unset.length > 0 && (
+            <button type="button" disabled={busy} onClick={() => { save(undo.previous, false, undo.unset) }} className="font-semibold underline">
               {t('undo')}
             </button>
           )}
@@ -213,6 +220,25 @@ function Group({ id, title, note, tone, action, drag, destination, children }: {
         <ul className="divide-y divide-line border-t border-line">{children}</ul>
       </details>
     </section>
+  )
+}
+
+// The orders of each channel that carry no payment method: counted, so
+// the shop sees them, but nothing to name or map -- their payment is
+// recorded on the invoice by hand.
+function WithoutMethod({ rows }: { rows: PaymentMethodsWithout[] }) {
+  const { t } = useTranslation('paymentmethods')
+  const { formatDate } = useDateFormat()
+  return (
+    <Group id="without-method" title={t('withoutMethod.title')} note={t('withoutMethod.help')}>
+      {rows.map(r => (
+        <li key={r.channel} className="flex flex-wrap items-center gap-2 px-4 py-2.5 text-2xs text-ink-4">
+          <span className="rounded-full bg-raised px-2 py-0.5 font-medium text-ink-3">{t(`channel.${r.channel}`)}</span>
+          <span>{t('orders', { count: r.order_count })}</span>
+          {r.last_seen_at && <span>{t('lastSeen', { date: formatDate(r.last_seen_at) })}</span>}
+        </li>
+      ))}
+    </Group>
   )
 }
 

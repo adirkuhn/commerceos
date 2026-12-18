@@ -90,7 +90,9 @@ func (s *Service) CreateRule(ctx context.Context, workflowID string, in workflow
 		}
 		return eventrecord.Record(ctx, s.outbox, events.OrderRuleCreated, r.ID, eventrecord.Data{
 			"workflow_id": r.WorkflowID, "name": r.Name, "enabled": r.Enabled, "sources": r.Sources,
-			"payment_method_count": len(r.PaymentMethods), "trigger_status": r.TriggerStatus,
+			"payment_method_count": len(r.PaymentMethods), "payment_methods": strings.Join(r.PaymentMethods, ","),
+			"payment_kinds": strings.Join(r.PaymentKinds, ","), "payment_accounts": strings.Join(r.PaymentAccounts, ","),
+			"paid_at_checkout": r.PaidAtCheckout, "trigger_status": r.TriggerStatus,
 			"action": r.Action, "send_email": r.SendEmail, "settle": r.Settle, "hold_zero_vat": r.HoldZeroVAT,
 		})
 	})
@@ -124,6 +126,10 @@ func (s *Service) UpdateRule(ctx context.Context, id string, in workflows.RuleIn
 			Set("enabled", before.Enabled, r.Enabled).
 			Set("sources", joinSources(before), joinSources(*r)).
 			Set("payment_method_count", len(before.PaymentMethods), len(r.PaymentMethods)).
+			Set("payment_methods", strings.Join(before.PaymentMethods, ","), strings.Join(r.PaymentMethods, ",")).
+			Set("payment_kinds", strings.Join(before.PaymentKinds, ","), strings.Join(r.PaymentKinds, ",")).
+			Set("payment_accounts", strings.Join(before.PaymentAccounts, ","), strings.Join(r.PaymentAccounts, ",")).
+			Set("paid_at_checkout", before.PaidAtCheckout, r.PaidAtCheckout).
 			Set("trigger_status", before.TriggerStatus, r.TriggerStatus).
 			Set("action", before.Action, r.Action).
 			Set("send_email", before.SendEmail, r.SendEmail).

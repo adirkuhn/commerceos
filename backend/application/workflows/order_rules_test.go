@@ -122,3 +122,40 @@ func TestOrderRules_EventsRecordHoldZeroVAT(t *testing.T) {
 	assert.Equal(t, map[string][2]any{"hold_zero_vat": {true, false}}, outbox.Events[2].Changes(),
 		"a rule changed only there shows that change")
 }
+
+func TestOrderRules_EventsRecordThePaymentPicks(t *testing.T) {
+	repo, rules, outbox := newRepo(), newRules(), &eventrecordtest.Outbox{}
+	svc := appworkflows.NewService(mockDB(t, 6), repo, outbox).WithRules(rules)
+	list, err := svc.List(ctx())
+	require.NoError(t, err)
+
+	in := ruleIn("POS sales")
+	in.PaymentKinds, in.PaymentAccounts = []string{"cash"}, []string{"fa-1"}
+	r, err := svc.CreateRule(ctx(), list[0].ID, in)
+	require.NoError(t, err)
+	require.Len(t, outbox.Events, 2)
+	data := outbox.Events[1].Data()
+	assert.Equal(t, "cash", data["payment_kinds"])
+	assert.Equal(t, "fa-1", data["payment_accounts"])
+	assert.Equal(t, false, data["paid_at_checkout"])
+	assert.Equal(t, "", data["payment_methods"])
+
+	in.PaymentKinds, in.PaymentAccounts, in.PaidAtCheckout = []string{"card_online", "cash"}, nil, true
+	_, err = svc.UpdateRule(ctx(), r.ID, in)
+	require.NoError(t, err)
+	require.Len(t, outbox.Events, 3)
+	assert.Equal(t, map[string][2]any{
+		"payment_kinds":    {"cash", "card_online,cash"},
+		"payment_accounts": {"fa-1", ""},
+		"paid_at_checkout": {false, true},
+	}, outbox.Events[2].Changes(), "a rule changed only in how it picks payments shows that change")
+
+	in.PaymentMethods = []string{"ideal"}
+	_, err = svc.UpdateRule(ctx(), r.ID, in)
+	require.NoError(t, err)
+	in.PaymentMethods = []string{"paypal"}
+	_, err = svc.UpdateRule(ctx(), r.ID, in)
+	require.NoError(t, err)
+	assert.Equal(t, map[string][2]any{"payment_methods": {"ideal", "paypal"}}, outbox.Events[4].Changes(),
+		"another code, as many as before")
+}

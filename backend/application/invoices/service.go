@@ -430,6 +430,11 @@ func (s *Service) SetWorkflow(ctx context.Context, id string, workflowID *string
 		if err != nil {
 			return err
 		}
+		// Moved to where it already is: nothing changes, nothing to record.
+		if sameID(inv.WorkflowID, workflowID) && sameID(inv.SenderIdentityID, w.SenderIdentityID) {
+			out = *inv
+			return nil
+		}
 		if err := s.retextPlanned(ctx, *inv, w); err != nil {
 			return err
 		}
