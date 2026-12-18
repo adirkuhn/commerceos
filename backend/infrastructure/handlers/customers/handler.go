@@ -45,6 +45,7 @@ type listCustomerWhatsAppMessagesUC interface {
 
 type Handler struct {
 	dedupe                       partyDedupe
+	companyNames                 companyNames
 	listCustomers                listCustomersUC
 	createCustomer               createCustomerUC
 	updateCustomer               updateCustomerUC
@@ -98,6 +99,7 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		SetDefault: appcustomers.NewSetDefaultShippingAddressUseCase(addresses).Execute,
 	})
 	h.WithDedupe(newPartyService(db, customerRepo, repositories.NewSupplierRepo(db), outboxRepo))
+	h.WithCompanyNames(appcustomers.NewCompanyNamesFromBillingUseCase(db, customerRepo, outboxRepo))
 	gencustomers.RegisterHandlers(rg, h)
 }
 

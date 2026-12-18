@@ -16,6 +16,7 @@ import { CompanyDetailsCard } from './contactPersons/CompanyDetailsCard'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
+import { MaybeCompanyHint } from './companyNames/MaybeCompanyHint'
 
 // "3 days ago" style formatting for the "Last order placed" stat -- no
 // shared relative-time utility exists elsewhere in the app to reuse.
@@ -85,13 +86,16 @@ function buildCustomerTimeline(customer: Customer, orders: SalesOrder[], formatM
 
 // ── Customer Detail Page ─────────────────────────────────────────────────────
 
-export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, onSaveNote }: {
+export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, onSaveNote, onMakeCompany }: {
   customer: Customer | null
   loading: boolean
   token: string
   onEdit: () => void
   onClose: () => void
   onSaveNote: (note: string) => Promise<Customer>
+  // Makes a private customer with a company name a company (MaybeCompanyHint);
+  // without it the hint is not shown.
+  onMakeCompany?: () => Promise<Customer>
 }) {
   const { formatDateTime } = useDateFormat()
   const { t } = useTranslation(['customers', 'common'])
@@ -167,6 +171,7 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
           {customer?.client_number && (
             <p className="text-2xs text-ink-4 tabular-nums">{t('detail.clientNumber', { number: customer.client_number })}</p>
           )}
+          {customer && onMakeCompany && <MaybeCompanyHint customer={customer} onMakeCompany={onMakeCompany} />}
         </div>
         {customer && (
           <button

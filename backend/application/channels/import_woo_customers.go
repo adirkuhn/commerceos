@@ -199,10 +199,17 @@ func (uc *ImportWooCustomersUseCase) fromWoo(ctx context.Context, woo integratio
 func (uc *ImportWooCustomersUseCase) createOne(ctx context.Context, woo integrationsDomain.WooCustomer, result *ImportCustomersResult) {
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		customer := uc.fromWoo(ctx, woo)
+		filled := customer.FillCompanyNameFromBilling()
 		if err := uc.customerRepo.Create(ctx, &customer); err != nil {
 			return err
 		}
-		return recordCustomerImported(ctx, uc.outbox, customer, CustomerImportSourceCustomers)
+		if err := recordCustomerImported(ctx, uc.outbox, customer, CustomerImportSourceCustomers); err != nil {
+			return err
+		}
+		if !filled {
+			return nil
+		}
+		return recordCompanyNameFromBilling(ctx, uc.outbox, customer, CustomerImportSourceCustomers)
 	})
 	if err != nil {
 		result.Errors = append(result.Errors, fmt.Sprintf("woo customer %d: %v", woo.ID, err))

@@ -178,5 +178,20 @@
       "country": "Country",
       "phone": "Phone"
     }
+  },
+  "companyNames": {
+    "colCompany": "Company name it takes",
+    "failed": "Could not fill the company names",
+    "fill_one": "Fill {{count}} company name",
+    "fill_other": "Fill {{count}} company names",
+    "hide": "Hide",
+    "intro": "These customers have no company name, but their billing address has a company.",
+    "makeCompany": "Make it a company",
+    "maybeCompany": "Company name {{company}}: may be a company, saved as a private customer.",
+    "review": "Review",
+    "title": "Company name from billing company",
+    "titleCount_one": "Company name from billing company ({{count}})",
+    "titleCount_other": "Company name from billing company ({{count}})",
+    "typeStays": "Untick a customer that is not a company (a buyer may give an employer's name). Every customer keeps its type; change it on the customer if it is a company."
   }
 }
