@@ -16,13 +16,15 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-type stubPushRefusedNotifier struct {
-	notices []appchannels.BolPushRefusedNotice
-	tenants []string
+type stubPushRefusedHandler struct {
+	refusals []appchannels.BolPushRefused
+	eventIDs []string
+	tenants  []string
 }
 
-func (s *stubPushRefusedNotifier) Execute(ctx context.Context, n appchannels.BolPushRefusedNotice) error {
-	s.notices = append(s.notices, n)
+func (s *stubPushRefusedHandler) Execute(ctx context.Context, eventID string, r appchannels.BolPushRefused) error {
+	s.refusals = append(s.refusals, r)
+	s.eventIDs = append(s.eventIDs, eventID)
 	s.tenants = append(s.tenants, tenant.IDFromContext(ctx))
 	return nil
 }
@@ -52,25 +54,29 @@ func pushRefusedMsg(t *testing.T) *nats.Msg {
 	return &nats.Msg{Subject: events.BolOfferPushRefused.Subject, Data: payload}
 }
 
-func TestBolPushRefusedConsumer_duplicateDeliveryNotifiesOnce(t *testing.T) {
-	notifier := &stubPushRefusedNotifier{}
-	c := consumers.NewBolPushRefusedConsumer(&rememberingProcessed{done: map[string]bool{}}, notifier, &stubDLQPublisher{})
+func TestBolPushRefusedConsumer_duplicateDeliveryIsHandledOnce(t *testing.T) {
+	handler := &stubPushRefusedHandler{}
+	c := consumers.NewBolPushRefusedConsumer(&rememberingProcessed{done: map[string]bool{}}, handler, &stubDLQPublisher{})
 
 	c.Handle(pushRefusedMsg(t))
 	c.Handle(pushRefusedMsg(t))
 
-	require.Len(t, notifier.notices, 1)
-	assert.Equal(t, appchannels.BolPushRefusedNotice{
-		ProductID: "prod-1", ProductName: "Widget", OfferEAN: "2000000000015", EAN: "2000000000022", Reason: "the EAN changed",
-	}, notifier.notices[0])
-	assert.Equal(t, []string{"tenant-1"}, notifier.tenants)
+	require.Len(t, handler.refusals, 1)
+	assert.Equal(t, appchannels.BolPushRefused{
+		Offer: appchannels.BolRefusedOffer{ListingID: "listing-1", ConnectionID: "conn-1", OfferID: "offer-a", Reason: "the EAN changed"},
+		Notice: appchannels.BolPushRefusedNotice{
+			ProductID: "prod-1", ProductName: "Widget", OfferEAN: "2000000000015", EAN: "2000000000022", Reason: "the EAN changed",
+		},
+	}, handler.refusals[0])
+	assert.Equal(t, []string{"evt-1"}, handler.eventIDs)
+	assert.Equal(t, []string{"tenant-1"}, handler.tenants)
 }
 
 func TestBolPushRefusedConsumer_payloadWithoutProductIsDropped(t *testing.T) {
-	notifier := &stubPushRefusedNotifier{}
+	handler := &stubPushRefusedHandler{}
 	msg := &nats.Msg{Subject: events.BolOfferPushRefused.Subject, Data: []byte(`{"event_id":"evt-2","tenant_id":"tenant-1","data":{}}`)}
 
-	consumers.NewBolPushRefusedConsumer(&rememberingProcessed{done: map[string]bool{}}, notifier, &stubDLQPublisher{}).Handle(msg)
+	consumers.NewBolPushRefusedConsumer(&rememberingProcessed{done: map[string]bool{}}, handler, &stubDLQPublisher{}).Handle(msg)
 
-	assert.Empty(t, notifier.notices)
+	assert.Empty(t, handler.refusals)
 }

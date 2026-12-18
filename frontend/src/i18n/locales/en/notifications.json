@@ -7,7 +7,11 @@
           "title": "Bol: \"{{product}}\" is not for sale"
         },
         "push_refused": {
-          "message": "Its EAN changed from {{offer_ean}} to {{ean}}, and a Bol offer cannot change EAN. The offer for {{offer_ean}} is still on sale on Bol with its old stock and price. Open the product's Bol tab to make a new offer or move the old one.",
+          "message": "Its EAN changed from {{offer_ean}} to {{ean}}, and a Bol offer cannot change EAN. Old offer set to 0 until you fix the EAN (Bol can take a while to show it). Open the product's Bol tab to fix the EAN, make a new offer or move the old one; stock sync resumes once the push succeeds.",
+          "title": "Bol: \"{{product}}\" was not updated"
+        },
+        "push_refused_stock_kept": {
+          "message": "Its EAN changed from {{offer_ean}} to {{ean}}, and a Bol offer cannot change EAN. The old offer could not be set to 0, so it is still on sale on Bol with its old stock and price; we keep trying. Open the product's Bol tab to fix the EAN, make a new offer or move the old one.",
           "title": "Bol: \"{{product}}\" was not updated"
         }
       }
