@@ -21,7 +21,10 @@
     "camt": "CAMT (ISO 20022)",
     "mt940": "MT940",
     "revolut": "CSV da Revolut",
-    "csv": "CSV"
+    "csv": "CSV",
+    "api": "Conexão direta",
+    "stripe_payouts": "Relatório de repasses da Stripe",
+    "payouts_csv": "CSV de repasses"
   },
   "accounts": {
     "heading": "Contas",

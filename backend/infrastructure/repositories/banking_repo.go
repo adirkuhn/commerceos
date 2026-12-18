@@ -96,6 +96,8 @@ type bankCSVMappingModel struct {
 	IBANColumn         *int `gorm:"column:iban_column"`
 	DescriptionColumn  *int
 	ReferenceColumn    *int
+	PayoutColumn       *int
+	FeeColumn          *int
 	UpdatedAt          time.Time
 }
 
@@ -676,7 +678,7 @@ func (r *BankingRepo) Mapping(ctx context.Context, accountID string) (*bankfile.
 	}
 	return &bankfile.CSVMapping{Delimiter: delim, DecimalComma: m.DecimalComma, DateFormat: m.DateFormat, SkipRows: m.SkipRows,
 		Date: m.DateColumn, Amount: m.AmountColumn, Debit: m.DebitColumn, Credit: m.CreditColumn, Counterparty: m.CounterpartyColumn,
-		IBAN: m.IBANColumn, Description: m.DescriptionColumn, Reference: m.ReferenceColumn}, nil
+		IBAN: m.IBANColumn, Description: m.DescriptionColumn, Reference: m.ReferenceColumn, Payout: m.PayoutColumn, Fee: m.FeeColumn}, nil
 }
 
 func (r *BankingRepo) SaveMapping(ctx context.Context, accountID string, c bankfile.CSVMapping) error {
@@ -694,7 +696,7 @@ func (r *BankingRepo) SaveMapping(ctx context.Context, accountID string, c bankf
 	m := bankCSVMappingModel{AccountID: accountID, TenantID: tenantID, Delimiter: string(c.Delimiter), DecimalComma: c.DecimalComma,
 		DateFormat: c.DateFormat, SkipRows: c.SkipRows, DateColumn: c.Date, AmountColumn: c.Amount, DebitColumn: c.Debit,
 		CreditColumn: c.Credit, CounterpartyColumn: c.Counterparty, IBANColumn: c.IBAN, DescriptionColumn: c.Description,
-		ReferenceColumn: c.Reference, UpdatedAt: time.Now().UTC()}
+		ReferenceColumn: c.Reference, PayoutColumn: c.Payout, FeeColumn: c.Fee, UpdatedAt: time.Now().UTC()}
 	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "account_id"}}, UpdateAll: true}).Create(&m).Error; err != nil {
 		return fmt.Errorf("bankingRepo.SaveMapping: %w", err)
 	}

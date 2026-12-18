@@ -28,6 +28,7 @@ export function mappingOf(roles: Roles, delimiter: Delimiter, decimalComma: bool
     delimiter, decimal_comma: decimalComma, date_format: dateFormat, skip_rows: skipRows, date_column: date,
     amount_column: amount, debit_column: debit, credit_column: credit, counterparty_column: col('counterparty'),
     iban_column: col('iban'), description_column: col('description'), reference_column: col('reference'),
+    payout_column: null, fee_column: null,
   }
 }
 

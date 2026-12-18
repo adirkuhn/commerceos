@@ -70,4 +70,8 @@ var (
 		"The shop turned a proposed match down; it is not proposed again; entity_id is the proposal (data: transaction_id, target invoice|incoming).")
 	BankPaymentBatchMatched = defineAction("bank.payment_batch.matched",
 		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
+	BankProviderPayoutImported = defineAction("bank.provider_payout.imported",
+		"A payment provider's payout was read from its payout report into the provider account, with the movements it settles; entity_id is the payout (data: account_id, import_id, paid_on, lines, charges_minor_units, refunds_minor_units, disputes_minor_units, fees_minor_units, net_minor_units).")
+	BankProviderPayoutDeleted = defineAction("bank.provider_payout.deleted",
+		"A provider payout was removed with the import that brought it; entity_id is the payout (data: account_id, import_id).")
 )

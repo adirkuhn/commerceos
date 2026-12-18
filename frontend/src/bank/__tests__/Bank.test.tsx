@@ -306,7 +306,7 @@ describe('mappingOf', () => {
     expect(mappingOf({ 0: 'date', 1: 'amount', 2: 'debit', 3: 'credit' }, 'comma', false, 'yyyy-mm-dd', 1)).toBeNull()
     expect(mappingOf({ 0: 'date', 2: 'amount', 1: 'description' }, 'semicolon', true, 'dd-mm-yyyy', 1)).toEqual({
       delimiter: 'semicolon', decimal_comma: true, date_format: 'dd-mm-yyyy', skip_rows: 1, date_column: 0, amount_column: 2,
-      debit_column: null, credit_column: null, counterparty_column: null, iban_column: null, description_column: 1, reference_column: null,
+      debit_column: null, credit_column: null, counterparty_column: null, iban_column: null, description_column: 1, reference_column: null, payout_column: null, fee_column: null,
     })
   })
 })
