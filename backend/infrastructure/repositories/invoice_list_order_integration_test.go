@@ -65,23 +65,32 @@ func TestInvoiceRepo_ListsNewestInvoiceFirstAndPages(t *testing.T) {
 }
 
 // TestInvoiceRepo_PageFastAtVolume guards the plan of the invoice list: a
-// page and its count stay quick with an imported history.
+// page and its count read only the shop's own invoices, through the
+// tenant's index, even with other shops' invoices next to them. It runs as
+// the app role, so RLS is in the plan: its policy alone can't use the
+// index.
 func TestInvoiceRepo_PageFastAtVolume(t *testing.T) {
 	t.Parallel()
-	gdb := newIntegrationDB(t)
-	repo := repositories.NewInvoiceRepo(gdb)
+	gdb, dsn := newIntegrationDBAndDSN(t)
+	app := newAppRoleDB(t, dsn)
+	repo := repositories.NewInvoiceRepo(app)
 	tenantID, ctx := newTestTenant()
+	otherID, otherCtx := newTestTenant()
 	n := volume(7000, 600)
 
-	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
-		return tx(ctx).Exec(`INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date)
-			SELECT ?, 'EUR', 'issued', 'T-' || lpad(g::text, 5, '0'), DATE '2020-01-01' + g / 4, DATE '2020-01-15' + g / 4
-			FROM generate_series(1, ?) g`, tenantID, n).Error
-	}))
+	seed := func(ctx context.Context, tenantID, prefix string) {
+		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+			return tx(ctx).Exec(`INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date)
+				SELECT ?, 'EUR', 'issued', ? || lpad(g::text, 5, '0'), DATE '2020-01-01' + g / 4, DATE '2020-01-15' + g / 4
+				FROM generate_series(1, ?) g`, tenantID, prefix, n).Error
+		}))
+	}
+	seed(ctx, tenantID, "T-")
+	seed(otherCtx, otherID, "U-")
 
 	start := time.Now()
 	for page := 1; page <= 10; page++ {
-		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		require.NoError(t, tenant.WithTenant(ctx, app, func(ctx context.Context) error {
 			list, err := repo.List(ctx, invoices.Filter{Page: page, PerPage: 50})
 			require.NoError(t, err)
 			require.Len(t, list, 50)
@@ -95,4 +104,16 @@ func TestInvoiceRepo_PageFastAtVolume(t *testing.T) {
 		}))
 	}
 	assertNotSlow(t, time.Since(start), 750*time.Millisecond, "10 pages with their count over %d invoices", n)
+
+	plans := queryPlans(t, ctx, app, func(ctx context.Context) error {
+		if _, err := repo.List(ctx, invoices.Filter{Page: 3, PerPage: 50}); err != nil {
+			return err
+		}
+		if _, err := repo.List(ctx, invoices.Filter{PerPage: 50, Status: invoices.Issued, Query: "T-"}); err != nil {
+			return err
+		}
+		_, err := repo.Count(ctx, invoices.Filter{})
+		return err
+	})
+	assertIndexCond(t, plans, "invoices")
 }

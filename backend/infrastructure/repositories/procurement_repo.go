@@ -107,7 +107,7 @@ func (r *PurchaseOrderRepo) List(ctx context.Context) ([]procurementDomain.Purch
 		return nil, err
 	}
 	var rows []purchaseOrderModel
-	if err := tx.Order("created_at desc").Find(&rows).Error; err != nil {
+	if err := ownTenant(ctx, tx).Order("created_at desc").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("purchaseOrderRepo.List: %w", err)
 	}
 	out := make([]procurementDomain.PurchaseOrder, len(rows))

@@ -213,7 +213,7 @@ func (r *QuoteRepo) List(ctx context.Context, filter quotes.ListFilter) ([]quote
 	if err != nil {
 		return nil, 0, err
 	}
-	base := tx.Model(&quoteModel{})
+	base := ownTenant(ctx, tx.Model(&quoteModel{}))
 	if filter.Drafts != nil {
 		if *filter.Drafts {
 			base = base.Where("quotes.number IS NULL")

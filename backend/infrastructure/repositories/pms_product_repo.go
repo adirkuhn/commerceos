@@ -221,7 +221,7 @@ func (r *ProductRepo) List(ctx context.Context, filter pmsDomain.ProductFilter) 
 	if err != nil {
 		return nil, 0, err
 	}
-	q, pattern, err := applyProductFilter(tx.Model(&productModel{}), filter, true)
+	q, pattern, err := applyProductFilter(ownTenant(ctx, tx.Model(&productModel{})), filter, true)
 	if err != nil {
 		return nil, 0, fmt.Errorf("productRepo.List: %w", err)
 	}
@@ -297,7 +297,7 @@ func (r *ProductRepo) ListLinks(ctx context.Context, filter pmsDomain.ProductFil
 	if err != nil {
 		return nil, err
 	}
-	q, _, err := applyProductFilter(tx.Model(&productModel{}), filter, true)
+	q, _, err := applyProductFilter(ownTenant(ctx, tx.Model(&productModel{})), filter, true)
 	if err != nil {
 		return nil, fmt.Errorf("productRepo.ListLinks: %w", err)
 	}
@@ -324,7 +324,7 @@ func (r *ProductRepo) CountByCategory(ctx context.Context, filter pmsDomain.Prod
 	if err != nil {
 		return nil, err
 	}
-	q, _, err := applyProductFilter(tx.Model(&productModel{}), filter, false)
+	q, _, err := applyProductFilter(ownTenant(ctx, tx.Model(&productModel{})), filter, false)
 	if err != nil {
 		return nil, fmt.Errorf("productRepo.CountByCategory: %w", err)
 	}

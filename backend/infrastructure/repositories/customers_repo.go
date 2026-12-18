@@ -320,7 +320,7 @@ func (r *CustomerRepo) List(ctx context.Context) ([]customersDomain.Customer, er
 		return nil, err
 	}
 	var rows []customerModel
-	if err := tx.Order("date_created DESC, id DESC").Find(&rows).Error; err != nil {
+	if err := ownTenant(ctx, tx).Order("date_created DESC, id DESC").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("customerRepo.List: %w", err)
 	}
 	out := make([]customersDomain.Customer, len(rows))
@@ -343,7 +343,7 @@ func (r *CustomerRepo) Search(ctx context.Context, query string, limit int) ([]c
 	}
 	pattern := "%" + query + "%"
 	var rows []customerModel
-	err = tx.Where(
+	err = ownTenant(ctx, tx).Where(
 		"unaccent(first_name || ' ' || last_name) ILIKE unaccent(?) OR "+
 			"similarity(immutable_unaccent(first_name || ' ' || last_name), immutable_unaccent(?)) > ? OR "+
 			"unaccent(company_name) ILIKE unaccent(?) OR "+

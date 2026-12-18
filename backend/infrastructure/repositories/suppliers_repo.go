@@ -122,7 +122,7 @@ func (r *SupplierRepo) List(ctx context.Context) ([]suppliersDomain.Supplier, er
 		return nil, err
 	}
 	var rows []supplierModel
-	if err := tx.Order("name asc").Find(&rows).Error; err != nil {
+	if err := ownTenant(ctx, tx).Order("name asc").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("supplierRepo.List: %w", err)
 	}
 	out := make([]suppliersDomain.Supplier, len(rows))
@@ -145,7 +145,7 @@ func (r *SupplierRepo) Search(ctx context.Context, query string, limit int) ([]s
 	}
 	pattern := "%" + query + "%"
 	var rows []supplierModel
-	err = tx.Where(
+	err = ownTenant(ctx, tx).Where(
 		"unaccent(name) ILIKE unaccent(?) OR similarity(immutable_unaccent(name), immutable_unaccent(?)) > ?",
 		pattern, query, fuzzySearchSimilarityThreshold,
 	).Clauses(clause.OrderBy{
