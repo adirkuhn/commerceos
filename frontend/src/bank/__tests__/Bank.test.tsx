@@ -12,6 +12,7 @@ vi.mock('../api', () => ({
   listImports: vi.fn(), undoImport: vi.fn(), getMapping: vi.fn(), saveMapping: vi.fn(), previewStatement: vi.fn(), importStatement: vi.fn(),
   listProposals: vi.fn(), searchProposals: vi.fn(), confirmProposal: vi.fn(), confirmProposals: vi.fn(), rejectProposal: vi.fn(),
   listDuplicates: vi.fn(), mergeTransactions: vi.fn(), getBalanceCheck: vi.fn(),
+  listPayouts: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })), importPayouts: vi.fn(),
 }))
 import * as api from '../api'
 import { BankAccounts } from '../BankAccounts'
@@ -145,6 +146,25 @@ describe('BankAccountPage', () => {
     expect(link).toHaveAttribute('href', '/bookkeeping/accounts/la-3')
     expect(screen.getByText('€24.00')).toBeInTheDocument()
     expect(screen.queryByText(/not booked/)).toBeNull()
+  })
+
+  it('reads payout reports into a payment provider account, and only there', async () => {
+    const stripe = bankAccount({ id: 'acc-3', name: 'Stripe balance', kind: 'payment_provider', provider: 'stripe', iban: '' })
+    vi.mocked(api.getAccount).mockResolvedValue(stripe)
+    vi.mocked(api.listAccounts).mockResolvedValue([stripe])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+    const { unmount } = renderAt(<BankAccountPage token="t" id="acc-3" onBack={vi.fn()} />, '/bank/acc-3')
+
+    await userEvent.click(await screen.findByRole('button', { name: /Import payouts/ }))
+    expect(screen.getByRole('heading', { name: 'Import a payout report' })).toBeInTheDocument()
+    expect(api.listPayouts).toHaveBeenCalledWith('t', 'acc-3', { page: 1, per_page: 20 })
+    unmount()
+
+    vi.mocked(api.getAccount).mockResolvedValue(bankAccount())
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+    await screen.findByRole('button', { name: /Import statement/ })
+    expect(screen.queryByRole('button', { name: /Import payouts/ })).toBeNull()
   })
 
   it('filters by direction and types in a cash payment', async () => {

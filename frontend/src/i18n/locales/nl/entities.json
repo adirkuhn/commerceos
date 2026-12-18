@@ -22,6 +22,7 @@
     "lot": "Partij",
     "shipment": "Zending",
     "bank-account": "Bankrekening",
+    "provider-payout": "Uitbetaling provider",
     "user": "Teamlid"
   },
   "facts": {

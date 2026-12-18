@@ -7,6 +7,11 @@ export function bankAccountPath(accountId: string): string {
   return `${BANK_PATH}/${encodeURIComponent(accountId)}`
 }
 
+// A payment provider's payout, on its own page.
+export function providerPayoutPath(payoutId: string): string {
+  return `${BANK_PATH}/payouts/${encodeURIComponent(payoutId)}`
+}
+
 // A transaction, open on its account's page.
 export function transactionOnAccountPath(accountId: string, transactionId: string): string {
   return `${bankAccountPath(accountId)}?${MATCH_PARAM}=${encodeURIComponent(transactionId)}`

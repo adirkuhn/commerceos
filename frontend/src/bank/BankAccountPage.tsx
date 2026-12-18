@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import clsx from 'clsx'
-import { ArrowLeft, BookOpen, Link2, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
+import { ArrowLeft, BookOpen, FileSpreadsheet, Link2, Pencil, Plus, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -15,6 +15,7 @@ import { AccountForm } from './AccountForm'
 import { BalanceCheckNote } from './BalanceCheckNote'
 import { DuplicatesPanel } from './DuplicatesPanel'
 import { ImportDialog } from './ImportDialog'
+import { PayoutsSection } from './PayoutsSection'
 import { MatchPanel, StateBadge } from './MatchPanel'
 import { ReviewList } from './ReviewList'
 import { TransactionForm } from './TransactionForm'
@@ -54,7 +55,7 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [editing, setEditing] = useState(false)
-  const [importing, setImporting] = useState(false)
+  const [importing, setImporting] = useState<false | 'statement' | 'payouts'>(false)
   const [txForm, setTxForm] = useState<BankTransaction | 'new' | null>(null)
   const [stateFilter, setStateFilter] = useState<StateFilter>('all')
   const [toReview, setToReview] = useState(0)
@@ -177,7 +178,8 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
         <AccountForm token={token} account={account} defaultCurrency={account.currency} onClose={() => setEditing(false)}
           onSaved={a => { setEditing(false); setAccount(a) }} />
       )}
-      {importing && <ImportDialog token={token} accounts={accounts} accountId={id} onClose={() => setImporting(false)} onImported={refresh} />}
+      {importing && <ImportDialog token={token} accounts={accounts} accountId={id} payouts={importing === 'payouts'}
+        onClose={() => setImporting(false)} onImported={refresh} />}
       {matching && (
         <MatchPanel token={token} transactionId={matching} accounts={accounts} onClose={() => openMatch(null)}
           onNext={() => { void nextOpen() }} onChanged={refresh} />
@@ -219,13 +221,18 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
           <button type="button" onClick={() => { void lookForMatches() }} disabled={!account || searching} title={t('match.review.searchHint')}
             className={secondary}><Sparkles size={13} /> {searching ? t('match.review.searching') : t('match.review.search')}</button>
           <button type="button" onClick={() => { openMatch(null); void nextOpen() }} disabled={!account} className={secondary}><Link2 size={13} /> {t('match.start')}</button>
-          <button type="button" onClick={() => setImporting(true)} disabled={!account?.active} className={secondary}><Upload size={13} /> {t('account.import')}</button>
+          {account?.kind === 'payment_provider' && (
+            <button type="button" onClick={() => setImporting('payouts')} disabled={!account.active} title={t('payouts.importHint')}
+              className={secondary}><FileSpreadsheet size={13} /> {t('payouts.import')}</button>
+          )}
+          <button type="button" onClick={() => setImporting('statement')} disabled={!account?.active} className={secondary}><Upload size={13} /> {t('account.import')}</button>
           <button type="button" onClick={() => setTxForm('new')} disabled={!account?.active} className={primary}><Plus size={13} /> {t('account.add')}</button>
         </div>
       </div>
       {account && !account.ledger_account_id && <p className="px-5 py-1.5 text-2xs text-ink-4 border-b border-line">{t('accounts.notBooked')}</p>}
       {account && <BalanceCheckNote token={token} accountId={id} currency={account.currency} reload={reload} onError={setError} />}
       <DuplicatesPanel token={token} accountId={id} reload={reload} onChanged={refresh} />
+      {account?.kind === 'payment_provider' && <PayoutsSection token={token} accountId={id} currency={account.currency} reload={reload} />}
       <div className="flex flex-wrap items-end gap-3 px-5 py-2.5 border-b border-line">
         <div role="group" aria-label={t('account.filter.label')} className="flex rounded-lg border border-line bg-raised p-0.5">
           {DIRECTIONS.map(d => (

@@ -145,7 +145,9 @@
       "counterparty": "Counterparty",
       "iban": "IBAN",
       "description": "Description",
-      "reference": "Reference"
+      "reference": "Reference",
+      "payout": "Payout id",
+      "fee": "Fee"
     },
     "delimiterName": {
       "comma": "Comma",
@@ -567,5 +569,50 @@
       "bank_and_recorded": "Bank and recorded",
       "two_sources": "Two sources"
     }
+  },
+  "payouts": {
+    "heading": "Payouts",
+    "loadFailed": "Could not load the payouts.",
+    "col": {
+      "paidOn": "Paid out",
+      "payout": "Payout",
+      "gross": "Payments",
+      "refunds": "Refunds",
+      "disputes": "Chargebacks and other",
+      "fees": "Fees",
+      "net": "Net",
+      "bank": "Bank",
+      "date": "Date",
+      "kind": "Kind",
+      "description": "Description",
+      "payment": "Payment"
+    },
+    "matched": "Matched",
+    "notMatched": "Not matched yet",
+    "paidOn": "Paid out on {{date}}",
+    "bankRow": "Received in the bank",
+    "noBankRow": "Not matched to a bank row yet: import the bank statement, then this report again.",
+    "feeRow": "Fees booked",
+    "kind": {
+      "charge": "Payment",
+      "refund": "Refund",
+      "dispute": "Chargeback",
+      "fee": "Fee",
+      "other": "Other"
+    },
+    "invoice": "Invoice",
+    "toMatch": "Row to match",
+    "notLinked": "No payment found",
+    "import": "Import payouts",
+    "importHint": "Read the provider's payout report: payments, refunds, fees and the net paid to the bank",
+    "importTitle": "Import a payout report",
+    "importIntro": "Stripe's itemized payout reconciliation report is read as it is. Another provider's CSV is mapped once: mark the date, the amount, the payout id and the fee.",
+    "result": "{{added}} payouts added, {{known}} already there.",
+    "booked": "Fees booked for {{fees}}, {{matched}} matched to the bank, {{linked}} payments linked.",
+    "unlinkedCount_one": "{{count}} payment or refund has no matching payment in the shop: listed, not booked.",
+    "unlinkedCount_other": "{{count}} payments or refunds have no matching payment in the shop: listed, not booked.",
+    "rowsAdded_one": "{{count}} chargeback or other movement added to the account to match.",
+    "rowsAdded_other": "{{count}} chargebacks or other movements added to the account to match.",
+    "locked": "In a closed year or filed VAT period, kept but not booked: {{payouts}}."
   }
 }

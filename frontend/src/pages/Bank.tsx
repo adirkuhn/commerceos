@@ -7,12 +7,15 @@ import { ConsentCallback } from '../bank/ConsentCallback'
 import { BankAccounts } from '../bank/BankAccounts'
 import { BankRules } from '../bank/BankRules'
 import { SupplierPayments } from '../bank/SupplierPayments'
+import { ProviderPayoutPage } from '../bank/ProviderPayoutPage'
+import { bankAccountPath } from '../bank/bankPaths'
 
 // Bank: the accounts at /bank, one account at /bank/<id> (?tx=<id> opens
 // a transaction to match), the matching rules at /bank/rules, supplier
 // payments at /bank/payments (?pay=<ids> opens a batch of those documents),
-// live bank connections at /bank/connections (the bank sends the user back
-// to /bank/connections/callback).
+// a payment provider's payout at /bank/payouts/<id>, live bank connections
+// at /bank/connections (the bank sends the user back to
+// /bank/connections/callback).
 export default function Bank() {
   const { token } = useAuth()
   const location = useLocation()
@@ -22,6 +25,11 @@ export default function Bank() {
     const pay = new URLSearchParams(location.search).get('pay')
     const pick = pay ? pay.split(',').filter(Boolean) : undefined
     return <SupplierPayments token={token ?? ''} pick={pick} onBack={() => navigate('/bank')} />
+  }
+  if (id?.startsWith('payouts/')) {
+    const payoutId = id.slice('payouts/'.length)
+    return <ProviderPayoutPage key={payoutId} token={token ?? ''} id={payoutId}
+      onBack={accountId => navigate(accountId ? bankAccountPath(accountId) : '/bank')} />
   }
   if (id === 'connections/callback') {
     return <ConsentCallback token={token ?? ''} search={location.search}
