@@ -28,6 +28,12 @@ export interface OrderRuleInput {
   send_email: boolean
   /** Record a paid order's payment on the account of its payment method; only with action issue. */
   settle: boolean
+  /**
+   * With action issue: keep the invoice as a draft when a priced line was
+   * expected to carry VAT and carries none. Lines at a code zero-rated on
+   * purpose (export, reverse charge, exempt) never hold it.
+   */
+  hold_zero_vat: boolean
 }
 
 export interface OrderRule extends OrderRuleInput {

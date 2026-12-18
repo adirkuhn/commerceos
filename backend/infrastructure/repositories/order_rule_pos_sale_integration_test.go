@@ -32,7 +32,7 @@ import (
 // paid invoice whose total is the till's, its payment booked on the
 // Revolut account rather than waiting on suspense (issue #35).
 func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
-	sale := tillSaleUnderRule(t, "sales_low")
+	sale := tillSaleUnderRule(t, "sales_low", true)
 	ctx, svc, orderID, ledger, now := sale.ctx, sale.svc, sale.orderID, sale.ledger, sale.now
 
 	require.NoError(t, sale.applier.Apply(ctx, orderID))
@@ -64,7 +64,7 @@ func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
 // A till sale with a priced line at 0% VAT: the rule that issues keeps
 // the invoice as a draft, records no payment and says why (issue #68).
 func TestOrderRule_Integration_ATillSaleWithA0PercentLineStaysADraft(t *testing.T) {
-	sale := tillSaleUnderRule(t, "sales_zero")
+	sale := tillSaleUnderRule(t, "sales_zero", true)
 	ctx, svc, orderID := sale.ctx, sale.svc, sale.orderID
 
 	require.NoError(t, sale.applier.Apply(ctx, orderID))
@@ -84,6 +84,30 @@ func TestOrderRule_Integration_ATillSaleWithA0PercentLineStaysADraft(t *testing.
 	again, err := svc.FindBySalesOrder(ctx, orderID)
 	require.NoError(t, err)
 	assert.Equal(t, inv.ID, again.ID)
+}
+
+// A 0% line at a code zero-rated on purpose (an export) is meant to carry
+// no VAT: the rule issues the invoice (issue #122).
+func TestOrderRule_Integration_ATillSaleZeroRatedOnPurposeIsIssued(t *testing.T) {
+	sale := tillSaleUnderRule(t, "sales_export", true)
+
+	require.NoError(t, sale.applier.Apply(sale.ctx, sale.orderID))
+	assert.Equal(t, omsDomain.ActivityTypeInvoiceByRule, sale.activity(t).ActivityType)
+	inv, err := sale.svc.FindBySalesOrder(sale.ctx, sale.orderID)
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Issued, inv.Status)
+}
+
+// A rule told not to hold 0% lines issues the invoice whatever its VAT
+// (issue #122).
+func TestOrderRule_Integration_ARuleNotHoldingZeroVATIssues(t *testing.T) {
+	sale := tillSaleUnderRule(t, "sales_zero", false)
+
+	require.NoError(t, sale.applier.Apply(sale.ctx, sale.orderID))
+	assert.Equal(t, omsDomain.ActivityTypeInvoiceByRule, sale.activity(t).ActivityType)
+	inv, err := sale.svc.FindBySalesOrder(sale.ctx, sale.orderID)
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Issued, inv.Status)
 }
 
 type tillSale struct {
@@ -108,8 +132,9 @@ func (s tillSale) activity(t *testing.T) struct{ ActivityType, Summary string } 
 
 // tillSaleUnderRule is a paid till sale of three lines including VAT, the
 // third (an open item of 1.00) coded openItemCode, under a rule that
-// issues and settles Revolut sales.
-func tillSaleUnderRule(t *testing.T, openItemCode string) tillSale {
+// issues and settles Revolut sales, keeping it a draft for an unexpected
+// 0% line when holdZeroVAT.
+func tillSaleUnderRule(t *testing.T, openItemCode string, holdZeroVAT bool) tillSale {
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -136,7 +161,7 @@ func tillSaleUnderRule(t *testing.T, openItemCode string) tillSale {
 		require.NoError(t, err)
 		require.NoError(t, repositories.NewWorkflowRepo(db).Create(ctx, wf))
 		rule, err := workflows.NewOrderRule(tid, wf.ID, workflows.RuleInput{Name: "POS", Enabled: true, Sources: []string{"pos"},
-			PaymentMethods: []string{"Revolut"}, TriggerStatus: "completed", Action: "issue", Settle: true}, now)
+			PaymentMethods: []string{"Revolut"}, TriggerStatus: "completed", Action: "issue", Settle: true, HoldZeroVAT: holdZeroVAT}, now)
 		require.NoError(t, err)
 		require.NoError(t, rules.CreateRule(ctx, rule))
 
@@ -169,7 +194,7 @@ func tillSaleUnderRule(t *testing.T, openItemCode string) tillSale {
 	svc := invoicehandler.NewService(db, outbox)
 	applier := orderrules.NewApplier(orderrules.Deps{DB: db, Rules: rules, Settings: rules, Orders: orders,
 		Origins: appintegrations.NewSalesOrderOrigins(origins), Activities: repositories.NewSalesOrderActivityRepo(db),
-		Invoices: svc, Outbox: outbox})
+		Invoices: svc, Outbox: outbox, VATCodes: repositories.NewVATCodeRepo(db)})
 	return tillSale{ctx: ctx, db: db, svc: svc, applier: applier, orderID: orderID, ledger: ledger, now: now}
 }
 

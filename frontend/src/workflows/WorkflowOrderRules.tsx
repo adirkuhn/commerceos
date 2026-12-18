@@ -23,7 +23,7 @@ const STATUS_KEY: Record<OrderRuleStatus, 'processing' | 'onHold' | 'awaitingPay
 const KINDS: Exclude<PaymentMethodKind, ''>[] = ['card_online', 'cash', 'bank_transfer', 'pay_later', 'voucher']
 
 const blank = (): OrderRuleInput => ({
-  name: '', enabled: false, sources: [], payment_methods: [], payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'completed', action: 'draft', send_email: false, settle: false })
+  name: '', enabled: false, sources: [], payment_methods: [], payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'completed', action: 'draft', send_email: false, settle: false, hold_zero_vat: true })
 
 interface Row {
   // key is the rule's id, or a local one for a rule not saved yet.
@@ -38,6 +38,7 @@ const toInput = (r: OrderRule): OrderRuleInput => ({
   name: r.name, enabled: r.enabled, sources: r.sources, payment_methods: r.payment_methods,
   payment_kinds: r.payment_kinds, payment_accounts: r.payment_accounts, paid_at_checkout: r.paid_at_checkout,
   trigger_status: r.trigger_status, action: r.action, send_email: r.send_email, settle: r.settle,
+  hold_zero_vat: r.hold_zero_vat,
 })
 
 const toggle = <T,>(list: T[], v: T) => list.includes(v) ? list.filter(x => x !== v) : [...list, v]
@@ -213,8 +214,14 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
                   <input type="checkbox" checked={d.send_email} onChange={e => edit(row, { send_email: e.target.checked })} /> {t('orderRules.email')}
                 </label>
               )}
+              {d.action === 'issue' && (
+                <label className="flex items-center gap-2 text-xs text-ink-2 pb-1.5">
+                  <input type="checkbox" checked={d.hold_zero_vat} onChange={e => edit(row, { hold_zero_vat: e.target.checked })} /> {t('orderRules.holdZeroVat')}
+                </label>
+              )}
             </div>
             {d.action === 'issue' && d.settle && <p className="text-2xs text-ink-4">{t('orderRules.settleHelp')}</p>}
+            {d.action === 'issue' && <p className="text-2xs text-ink-4">{t(d.hold_zero_vat ? 'orderRules.holdZeroVatHelp' : 'orderRules.holdZeroVatOffHelp')}</p>}
             {row.saved?.enabled && row.saved.active_from && <p className="text-2xs text-ink-4">{t('orderRules.activeFrom', { date: formatDate(row.saved.active_from) })}</p>}
             {row.error && <p role="alert" className="text-2xs text-danger">{row.error}</p>}
             <div className="flex items-center justify-end gap-2">

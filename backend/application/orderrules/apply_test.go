@@ -23,6 +23,7 @@ import (
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/paymentmethods"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -104,6 +105,11 @@ func (a *activities) ListByUser(context.Context, string) ([]oms.SalesOrderActivi
 	return nil, nil
 }
 
+// vatCodes are the shop's VAT codes.
+type vatCodes []vat.Code
+
+func (c vatCodes) List(context.Context) ([]vat.Code, error) { return c, nil }
+
 type fakeInvoices struct {
 	byOrder map[string]*invoices.Invoice
 	// looked lists the orders whose invoice was asked for.
@@ -150,6 +156,7 @@ func (f *fakeInvoices) Issue(_ context.Context, id string) (*invoices.Invoice, e
 	day := now.Truncate(24 * time.Hour)
 	return &invoices.Invoice{ID: id, Status: invoices.Issued, IssueDate: &day}, nil
 }
+
 // IssueSettled issues the invoice and records its order's payment in
 // one go; payErr is why that payment cannot be recorded, and the invoice
 // is then issued as any other.
@@ -210,6 +217,7 @@ type world struct {
 	from   origins
 	set    *fakeSettings
 	pay    methods
+	codes  vatCodes
 }
 
 func newWorld() *world {
@@ -219,11 +227,12 @@ func newWorld() *world {
 		acts: &activities{}, outbox: &eventrecordtest.Outbox{},
 		rules: rules{{ID: "r-1", WorkflowID: "wf-shop", Name: "Woo shipped", Enabled: true, ActiveFrom: &day,
 			Sources: []oms.SalesOrderSource{oms.SalesOrderSourceWooCommerce}, TriggerStatus: oms.SalesOrderStatusShipped,
-			Action: workflows.RuleIssue, SendEmail: true}},
+			Action: workflows.RuleIssue, SendEmail: true, HoldZeroVAT: true}},
 		orders: orders{"o-1": {ID: "o-1", Number: "CO-1", Status: oms.SalesOrderStatusShipped, PaymentMethod: "ideal", CreatedAt: now}},
 		from:   origins{"o-1": integrationsDomain.OriginWooCommerce},
 		set:    &fakeSettings{},
 		pay:    methods{},
+		codes:  vatCodes{},
 	}
 }
 
@@ -242,7 +251,7 @@ func posWorld() *world {
 
 func (w *world) applier(t *testing.T) *orderrules.Applier {
 	return orderrules.NewApplier(orderrules.Deps{DB: mockDB(t), Rules: w.rules, Orders: w.orders, Origins: w.from, Methods: w.pay,
-		Settings: w.set, Activities: w.acts, Invoices: w.inv, Mailer: w.mail, Notifier: w.notes, Outbox: w.outbox, Now: func() time.Time { return now }})
+		Settings: w.set, Activities: w.acts, Invoices: w.inv, Mailer: w.mail, Notifier: w.notes, Outbox: w.outbox, VATCodes: w.codes, Now: func() time.Time { return now }})
 }
 
 func ctx() context.Context { return tenant.WithTenantID(context.Background(), "t-1") }
@@ -550,4 +559,52 @@ func TestApply_AllLinesTaxedIssuesAndSettles(t *testing.T) {
 	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
 	require.Len(t, w.inv.settled, 1)
 	assert.Empty(t, w.notes.got)
+}
+
+func TestApply_ARuleNotHoldingZeroVATIssuesWhateverTheVAT(t *testing.T) {
+	w := posWorld()
+	w.rules[0].HoldZeroVAT = false
+	w.inv.lines = zeroRated()
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+	require.Len(t, w.inv.settled, 1)
+	assert.Empty(t, w.notes.got)
+	require.Len(t, w.acts.list, 1)
+	assert.Equal(t, oms.ActivityTypeInvoiceByRule, w.acts.list[0].ActivityType)
+}
+
+func TestApply_LinesZeroRatedOnPurposeDoNotHoldTheInvoice(t *testing.T) {
+	export, plain := "sales-export", "sales-zero"
+	codes := vatCodes{
+		{ID: export, Key: "sales_export", Kind: vat.Sales},
+		{ID: "sales-eu", Key: "sales_eu", Kind: vat.Sales},
+		{ID: plain, Key: "sales_zero", Kind: vat.Sales},
+	}
+	line := func(code string) invoices.Line {
+		return invoices.Line{QuantityMilli: 1000, UnitPriceMinor: 798, VATCodeID: &code}
+	}
+
+	t.Run("export and reverse charge are issued", func(t *testing.T) {
+		w := posWorld()
+		w.codes = codes
+		w.inv.lines = []invoices.Line{line(export), line("sales-eu")}
+
+		require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+		assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+		assert.Empty(t, w.notes.got)
+	})
+	t.Run("a plain 0% line next to them still holds it", func(t *testing.T) {
+		w := posWorld()
+		w.codes = codes
+		w.inv.lines = []invoices.Line{line(export), line(plain)}
+
+		require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+		assert.Empty(t, w.inv.issued)
+		require.Len(t, w.acts.list, 1)
+		assert.Equal(t, "Rule POS kept the invoice as draft: 1 line(s) at 0% VAT", w.acts.list[0].Summary)
+	})
 }

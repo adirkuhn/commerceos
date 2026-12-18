@@ -81,6 +81,12 @@ type OrderRule struct {
 	// on the financial account of its payment method (RuleSettings), as
 	// at a till the sale is paid when it is made.
 	Settle bool
+	// HoldZeroVAT keeps an invoice the rule would issue as a draft when a
+	// line was expected to carry VAT and carries none (0% or no code; see
+	// invoices.Invoice.ZeroRatedLines): such a line is nearly always a
+	// channel's missing tax setting. Lines at a code zero-rated on purpose
+	// (export, reverse charge, exempt) never hold it.
+	HoldZeroVAT bool
 	// ActiveFrom is the day the rule was last turned on; orders made
 	// before it are left alone, so turning a rule on never invoices the
 	// past.
@@ -102,6 +108,7 @@ type RuleInput struct {
 	Action          string
 	SendEmail       bool
 	Settle          bool
+	HoldZeroVAT     bool
 }
 
 // NewOrderRule makes a rule for a workflow.
@@ -184,6 +191,7 @@ func (r *OrderRule) Revise(in RuleInput, now time.Time) error {
 	r.Name, r.Enabled, r.Sources, r.PaymentMethods = name, in.Enabled, sources, methods
 	r.PaymentKinds, r.PaymentAccounts, r.PaidAtCheckout = kinds, accounts, in.PaidAtCheckout
 	r.TriggerStatus, r.Action, r.SendEmail, r.Settle, r.UpdatedAt = status, action, in.SendEmail, in.Settle, now
+	r.HoldZeroVAT = in.HoldZeroVAT
 	return nil
 }
 

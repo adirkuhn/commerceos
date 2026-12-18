@@ -565,7 +565,7 @@ components:
       enum: [draft, issue]
     OrderRuleInput:
       type: object
-      required: [name, enabled, sources, payment_methods, payment_kinds, payment_accounts, paid_at_checkout, trigger_status, action, send_email, settle]
+      required: [name, enabled, sources, payment_methods, payment_kinds, payment_accounts, paid_at_checkout, trigger_status, action, send_email, settle, hold_zero_vat]
       properties:
         name: { type: string, maxLength: 80 }
         enabled: { type: boolean }
@@ -605,6 +605,16 @@ components:
             Record the payment of a paid order on the issued invoice -- its
             total, on the issue date -- booked on the financial account set
             for its payment method (/payment-methods); only with action issue.
+        hold_zero_vat:
+          type: boolean
+          description: >-
+            With action issue: keep the invoice as a draft (not issued,
+            settled or emailed) when a priced line was expected to carry VAT
+            and carries none -- at 0% or without a VAT code -- and tell the
+            shop. Lines at a VAT code that is zero-rated on purpose (export
+            outside the EU, EU or domestic reverse charge, exempt) never hold
+            it. Turn it off for a rule whose orders are 0% by design. New
+            rules in the app start with it on.
     OrderRulePaymentKind:
       type: string
       enum: [card_online, cash, bank_transfer, pay_later, voucher]

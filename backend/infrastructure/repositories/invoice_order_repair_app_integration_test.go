@@ -39,7 +39,7 @@ func legacyTillInvoice(t *testing.T, sale tillSale, sent bool) string {
 }
 
 func TestOrderTotalRepair_Integration_CorrectsAnUnsentInvoiceInPlace(t *testing.T) {
-	sale := tillSaleUnderRule(t, "sales_low")
+	sale := tillSaleUnderRule(t, "sales_low", true)
 	id := legacyTillInvoice(t, sale, false)
 
 	dry, err := sale.svc.OrderTotalRepair(sale.ctx)
@@ -66,7 +66,7 @@ func TestOrderTotalRepair_Integration_CorrectsAnUnsentInvoiceInPlace(t *testing.
 }
 
 func TestOrderTotalRepair_Integration_CreditsAndReissuesASentInvoice(t *testing.T) {
-	sale := tillSaleUnderRule(t, "sales_low")
+	sale := tillSaleUnderRule(t, "sales_low", true)
 	id := legacyTillInvoice(t, sale, true)
 
 	done, err := sale.svc.RepairOrderTotals(sale.ctx, nil)

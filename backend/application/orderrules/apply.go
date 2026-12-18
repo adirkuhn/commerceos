@@ -23,6 +23,7 @@ import (
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/paymentmethods"
+	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/workflows"
 	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -58,6 +59,10 @@ type (
 	mailer interface {
 		SendInvoiceByItself(ctx context.Context, id string) error
 	}
+	// vatCodes are the shop's VAT codes (domain/vat).
+	vatCodes interface {
+		List(ctx context.Context) ([]vat.Code, error)
+	}
 	// notifier tells the shop (application/notifications).
 	notifier interface {
 		Execute(ctx context.Context, in appnotifications.CreateNotificationInput) (*notificationsDomain.Notification, error)
@@ -80,7 +85,11 @@ type Deps struct {
 	Mailer     mailer
 	Notifier   notifier
 	Outbox     eventrecord.Enqueuer
-	Now        func() time.Time
+	// VATCodes tells which codes are zero-rated on purpose (export,
+	// reverse charge, exempt), so lines at them do not hold an invoice;
+	// nil: every 0% line does.
+	VATCodes vatCodes
+	Now      func() time.Time
 }
 
 // Applier invoices an order by the first rule it matches.
@@ -132,9 +141,16 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 	}
 	// A 0% line from a channel is nearly always its missing tax setting,
 	// not a zero-rated sale: once issued, only a credit note undoes it.
-	if n := inv.ZeroRatedLines(); rule.Action == workflows.RuleIssue && n > 0 {
-		a.held(ctx, rule, order, inv.ID, n)
-		return nil
+	if rule.Action == workflows.RuleIssue && rule.HoldZeroVAT {
+		n, err := a.unexpectedZeroRated(ctx, inv)
+		if err != nil {
+			a.failed(ctx, rule, order, inv.ID, stepIssue, err)
+			return nil
+		}
+		if n > 0 {
+			a.held(ctx, rule, order, inv.ID, n)
+			return nil
+		}
 	}
 	paid := false
 	if rule.Action == workflows.RuleIssue {
@@ -169,6 +185,29 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 	}
 	a.done(ctx, rule, order, inv.ID, paid, emailed)
 	return nil
+}
+
+// unexpectedZeroRated counts the invoice's lines that were expected to
+// carry VAT and carry none. The shop's codes are read only when a line is
+// at 0% or has no code.
+func (a *Applier) unexpectedZeroRated(ctx context.Context, inv *invoices.Invoice) (int, error) {
+	if inv.ZeroRatedLines(nil) == 0 || a.d.VATCodes == nil {
+		return inv.ZeroRatedLines(nil), nil
+	}
+	onPurpose := map[string]bool{}
+	err := tenant.WithTenant(ctx, a.d.DB, func(ctx context.Context) error {
+		codes, err := a.d.VATCodes.List(ctx)
+		for _, c := range codes {
+			if c.ZeroRatedOnPurpose() {
+				onPurpose[c.ID] = true
+			}
+		}
+		return err
+	})
+	if err != nil {
+		return 0, fmt.Errorf("applyOrderRule: VAT codes: %w", err)
+	}
+	return inv.ZeroRatedLines(onPurpose), nil
 }
 
 // paidFor reports whether the order was paid, so its invoice is settled
