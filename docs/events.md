@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-453 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+454 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -134,6 +134,7 @@ Payload (`events.EntityAction`):
 | `bookkeeping.ledger_account.archived` | action | A shop archived a used ledger account: kept for its history and reports, no longer offered for new bookings; entity_id is the account. | envelope |
 | `bookkeeping.ledger_account.created` | action | A shop added a ledger account of its own to its chart; entity_id is the account (data: code, type). | envelope |
 | `bookkeeping.ledger_account.deleted` | action | A shop deleted a ledger account nothing referred to; entity_id is the account (data: code, type). | envelope |
+| `bookkeeping.ledger_account.merged` | action | A shop merged a ledger account listed as one account twice into the other, while nothing booked or issued named it: every rule, default, mapping, VAT code, bank account link, draft document, template and import link that named it names the kept account now, and it was deleted. entity_id is the account kept (changes: per kind of reference moved, e.g. bank_rules, the merged account's id before and the kept one's after; data: merged_id, merged_code, merged_name, moved: rows moved per kind). | envelope |
 | `bookkeeping.ledger_account.restored` | action | A shop took a ledger account out of the archive; entity_id is the account. | envelope |
 | `bookkeeping.ledger_account.updated` | action | A shop changed a ledger account's number, name or type (the type only while it has no entries); entity_id is the account (data: fields changed). | envelope |
 | `bookkeeping.ledger_role.assigned` | action | A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved). | envelope |

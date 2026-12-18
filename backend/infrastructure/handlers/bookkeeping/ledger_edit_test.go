@@ -25,6 +25,10 @@ type stubEdit struct {
 	change  ledger.Change
 	gotID   string
 	archive bool
+	// Merges (ledger_merge_test.go).
+	plan      ledger.MergePlan
+	mergeInto string
+	merged    bool
 }
 
 func (s *stubEdit) Usage(context.Context) (map[string]ledger.Usage, error) { return s.usage, s.err }

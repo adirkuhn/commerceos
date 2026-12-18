@@ -150,10 +150,10 @@ paths:
       description: >
         Pairs of accounts of one type with the same name (letters and
         digits, any case), or an RGS code only the two of them share (an
-        import that added an account the chart scheme had). Never merged:
-        the journal is append-only and has no reclassification, so each
-        keeps the entries booked on it. The shop books on one from now on
-        and archives the other.
+        import that added an account the chart scheme had). One that
+        nothing booked or issued names can be merged into the other
+        (mergeLedgerAccount); otherwise the shop books on one from now on
+        and archives the other, as the journal is append-only.
       responses:
         '200':
           description: ok
@@ -279,6 +279,104 @@ paths:
                 $ref: '#/components/schemas/LedgerAccountResponse'
         '404':
           description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ledger-accounts/{id}/merge-preview:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The account to merge away.
+        schema: { type: string, format: uuid }
+      - name: into
+        in: query
+        required: true
+        description: The account to keep.
+        schema: { type: string, format: uuid }
+    get:
+      operationId: previewLedgerAccountMerge
+      summary: What merging an account into its duplicate would move
+      description: >
+        Per kind of reference to the account, how many rows would move to
+        the kept account (rules, defaults, mappings, VAT codes, bank
+        account links, draft documents, templates, import links) and how
+        many refuse the merge (journal lines, payments, bank allocations,
+        issued invoices, booked purchase documents). refusal is the error
+        code the merge would fail with, empty when it can go ahead.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountMergePlanResponse'
+        '404':
+          description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LEDGER_MERGE_NOT_DUPLICATE, LEDGER_ACCOUNT_HAS_ROLE or LEDGER_MERGE_INTO_ARCHIVED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: LEDGER_MERGE_SAME_ACCOUNT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /ledger-accounts/{id}/merge:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The account to merge away.
+        schema: { type: string, format: uuid }
+    post:
+      operationId: mergeLedgerAccount
+      summary: Merge an account into its duplicate (owner/admin)
+      description: >
+        Only two accounts listed as one account twice, and only while no
+        journal line, payment, bank allocation, issued invoice or booked
+        purchase document names the account merged away (archive it
+        instead). In one transaction everything else that names it is
+        moved to the kept account and it is deleted. Nothing booked moves,
+        so locked periods are untouched. Records
+        bookkeeping.ledger_account.merged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerAccountMergeRequest'
+      responses:
+        '200':
+          description: merged; moves is what moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountMergePlanResponse'
+        '404':
+          description: LEDGER_ACCOUNT_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: LEDGER_MERGE_ACCOUNT_USED, LEDGER_MERGE_BOTH_BANK_ACCOUNTS, LEDGER_MERGE_NOT_DUPLICATE, LEDGER_ACCOUNT_HAS_ROLE or LEDGER_MERGE_INTO_ARCHIVED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: LEDGER_MERGE_SAME_ACCOUNT
           content:
             application/json:
               schema:
@@ -442,6 +540,48 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/LedgerAccountDuplicatePair' }
+
+    LedgerAccountMergeRef:
+      type: string
+      description: A kind of reference to a ledger account.
+      enum: [journal_lines, order_lines, quote_lines, invoice_lines, invoice_payments, recurring_invoice_lines,
+        incoming_lines, incoming_payments, supplier_memories, bank_accounts, bank_rules, bank_allocations,
+        supplier_defaults, asset_accounts, asset_depreciation_accounts, asset_expense_accounts,
+        asset_proceeds_accounts, vat_codes, import_links]
+    LedgerAccountMergeCount:
+      type: object
+      required: [ref, count]
+      properties:
+        ref: { $ref: '#/components/schemas/LedgerAccountMergeRef' }
+        count: { type: integer }
+    LedgerAccountMergeRequest:
+      type: object
+      required: [into]
+      additionalProperties: false
+      properties:
+        into: { type: string, format: uuid, description: The account to keep. }
+    LedgerAccountMergePlan:
+      type: object
+      required: [from, into, moves, blocks, refusal]
+      properties:
+        from: { $ref: '#/components/schemas/LedgerAccount' }
+        into: { $ref: '#/components/schemas/LedgerAccount' }
+        moves:
+          type: array
+          description: Rows that move (moved, after a merge) to the kept account, per kind.
+          items: { $ref: '#/components/schemas/LedgerAccountMergeCount' }
+        blocks:
+          type: array
+          description: Rows that refuse the merge (bookings, payments, issued documents), per kind.
+          items: { $ref: '#/components/schemas/LedgerAccountMergeCount' }
+        refusal:
+          type: string
+          description: The error code the merge fails with (LEDGER_MERGE_ACCOUNT_USED, LEDGER_MERGE_BOTH_BANK_ACCOUNTS), empty when it can go ahead.
+    LedgerAccountMergePlanResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/LedgerAccountMergePlan' }
 
     LedgerAccountListResponse:
       type: object
