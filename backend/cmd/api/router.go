@@ -921,9 +921,8 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("handover: load openapi spec: %v", err)
 	}
 	// Handing packed orders over to a courier or a carrier: part of the
-	// Shipping module. Every role reads; the hand-over itself is not in
-	// the owner's staff list (#170), so the role guard keeps it to owners
-	// and admins unless a rule (wms.handovers.*) grants it.
+	// Shipping module, open to everyone who may pack (staff in
+	// route_access.go).
 	handoverGroup := v1.Group("")
 	handoverGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleShipping))
 	handoverGroup.Use(middleware.RequireRole(handoverhandler.StaffRoles...))
@@ -937,9 +936,8 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("quotes: load openapi spec: %v", err)
 	}
 	// Own sub-group so the quotes-only spec validator never applies to the
-	// other modules' routes. Every role reads quotes; changing them is
-	// owner/admin work unless a rule grants it (role guard, #170 --
-	// replaces the 2026-10-23 "every role works quotes").
+	// other modules' routes. Every role works quotes (owner's call,
+	// 2026-10-23, confirmed on #170: staff in route_access.go).
 	quotesGroup := v1.Group("")
 	quotesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
 	quotesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quotesSpec, &ginmiddleware.Options{

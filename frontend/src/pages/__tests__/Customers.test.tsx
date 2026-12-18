@@ -2,6 +2,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { clearRulesCache } from '../../auth/useCanWrite'
 import Customers from '../Customers'
 import i18next from 'i18next'
 import { renderAt } from '../../test/renderAt'
@@ -18,7 +19,10 @@ function NavigateToCustomerButton({ id }: { id: string }) {
   return <button onClick={() => navigate(`/customers/${id}`)}>simulate search result click</button>
 }
 
-const auth = vi.hoisted(() => ({ role: undefined as string | undefined }))
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
+vi.mock('../../iam/api', () => ({
+  getUserEffectivePermissions: vi.fn(async () => ({ permissions: auth.rules })),
+}))
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
     token: 'test-token', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null,
@@ -72,6 +76,8 @@ function customer(overrides: Partial<Customer> = {}): Customer {
 beforeEach(() => {
   vi.clearAllMocks()
   auth.role = undefined
+  auth.rules = []
+  clearRulesCache()
   vi.mocked(customersApi.listCustomers).mockResolvedValue([])
   vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [], total: 0 })
   vi.mocked(customersApi.listCustomerWhatsAppMessages).mockResolvedValue([])
@@ -81,6 +87,19 @@ beforeEach(() => {
 })
 
 describe('Customers list', () => {
+  it('offers a read-only user what their rules grant', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['contacts.customers.create', 'contacts.customers.company_names_from_billing']
+    vi.mocked(customersApi.listCompanyNamesFromBilling).mockResolvedValue([{ id: 'customer-1', customer_type: 'private',
+      client_number: '1', display_name: 'Jane Doe', email: 'jane@example.com', billing_company: 'Example BV' }])
+
+    render(<MemoryRouter><Customers /></MemoryRouter>)
+
+    expect(await screen.findByRole('button', { name: /add customer/i })).toBeInTheDocument()
+    expect(await screen.findByText('Company name from billing company (1)')).toBeInTheDocument()
+    expect(customersApi.listCustomerDuplicates).not.toHaveBeenCalled()
+  })
+
   it('offers a read-only user no add, merge or repair', async () => {
     auth.role = 'customer_user'
     vi.mocked(customersApi.listCompanyNamesFromBilling).mockResolvedValue([{ id: 'customer-1', customer_type: 'private',

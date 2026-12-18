@@ -201,7 +201,8 @@ Rules are granted to groups (`iam_group_permissions`, users join groups). Rule f
 `middleware.RoleGuard` sits on the whole JWT-protected `/api/v1` and reads `backend/cmd/api/route_access.go`:
 - Reads (GET/HEAD) are open to every role (a group may still add `RequireRole` for a restricted read).
 - Every write is owner/admin/super_admin only by default. A `customer_user` passes when one of their groups holds the route's rule, derived from the route: system from the table's `Systems` (by first path segment), resource = first segment (second under a namespace like `/pms`), action = `create`/`update`/`delete` by method, or a POST's last segment (`POST /invoices/:id/send` → `oms.invoices.send`). A refusal is 403 `READ_ONLY_ROLE` with the rule as detail.
-- `Staff` lists the warehouse writes any role may make (scan, pick, pack, labels from packing, receiving); `Read` lists POSTs that only read.
+- `Staff` lists the writes any role may make (scan, pick, pack, labels from packing, receiving, handover, marking notifications read, working quotes); `Read` lists POSTs that only read.
+- Frontend: `useCanWrite(rule)` (auth/useCanWrite.ts) hides an action from a `customer_user` unless they hold its rule.
 - `route_access_test.go` walks every registered route: a new write route fails until classified; routes outside the JWT (webhooks, storefront, POS, public quote page, scanner claim, theme editor) must be listed in `publicWrites` with the reason.
 
 ### Auth middleware flow

@@ -189,6 +189,23 @@ func TestPublicWritesAreOutsideTheJWT(t *testing.T) {
 func TestCustomerUserMayDoStaffWork(t *testing.T) {
 	r := testRouter(t)
 	user := roleToken(t, middleware.RoleCustomerUser)
+	staff := asSet(routeAccess.Staff)
+	// The owner's calls on #170: warehouse work, handover, notifications
+	// and quotes are every role's.
+	for _, key := range []string{
+		"POST /api/v1/picking-sessions/:id/scan",
+		"POST /api/v1/packing-sessions/:id/complete",
+		"POST /api/v1/procurement/bookings/:id/scan",
+		"POST /api/v1/handovers",
+		"POST /api/v1/handovers/scan",
+		"POST /api/v1/notifications/:id/read",
+		"POST /api/v1/notifications/read-all",
+		"POST /api/v1/quotes",
+		"PUT /api/v1/quotes/:id",
+		"POST /api/v1/quotes/:id/send",
+	} {
+		assert.True(t, staff[key], "%s should be staff work", key)
+	}
 	for _, key := range append(append([]string{}, routeAccess.Staff...), routeAccess.Read...) {
 		method, path, _ := strings.Cut(key, " ")
 		w := send(r, method, path, user)
@@ -207,12 +224,14 @@ func TestRoleGuard_representativeWrites(t *testing.T) {
 		{http.MethodPost, "/api/v1/invoices", "oms.invoices.create"},
 		{http.MethodPost, "/api/v1/invoices/:id/send", "oms.invoices.send"},
 		{http.MethodPost, "/api/v1/customers", "contacts.customers.create"},
+		// The rules the admin UI checks before offering an action (useCanWrite).
+		{http.MethodPost, "/api/v1/customers/:id/merge", "contacts.customers.merge"},
+		{http.MethodPost, "/api/v1/sales-orders", "oms.sales_orders.create"},
 		{http.MethodDelete, "/api/v1/customers/:id", "contacts.customers.delete"},
 		{http.MethodPost, "/api/v1/customers/company-names-from-billing", "contacts.customers.company_names_from_billing"},
 		{http.MethodDelete, "/api/v1/integrations/connections/:id", "integrations.connections.delete"},
 		{http.MethodPost, "/api/v1/bank-transactions/:id/matches", "finance.bank_transactions.matches"},
 		{http.MethodPost, "/api/v1/pms/products", "pms.products.create"},
-		{http.MethodPost, "/api/v1/quotes", "oms.quotes.create"},
 		{http.MethodPost, "/api/v1/procurement/purchase-orders", "buying.purchase_orders.create"},
 		{http.MethodPost, "/api/v1/inventory/batches/:id/write-off", "wms.batches.write_off"},
 	}

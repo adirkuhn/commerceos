@@ -4,7 +4,7 @@ import { Plus, Search, User, Trash2, Edit3 } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
-import { isReadOnlyRole } from '../auth/roles'
+import { useCanWrite } from '../auth/useCanWrite'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useCustomers } from '../customers/hooks/useCustomers'
@@ -42,8 +42,11 @@ function customerToInput(c: Customer): CustomerInput {
 export default function Customers() {
   const { t } = useTranslation(['customers', 'common'])
   const { confirm, confirmDialog } = useConfirm()
-  const { token, user } = useAuth()
-  const readOnly = isReadOnlyRole(user?.role)
+  const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canAdd = useCanWrite('contacts.customers.create')
+  const canMerge = useCanWrite('contacts.customers.merge')
+  const canFillNames = useCanWrite('contacts.customers.company_names_from_billing')
   const { customers, loading, error, create, update, remove, refresh } = useCustomers(token ?? '')
   const loadDuplicates = useCallback(() => listCustomerDuplicates(token ?? ''), [token])
   const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeCustomers(token ?? '', keepId, dropId), [token])
@@ -139,7 +142,7 @@ export default function Customers() {
             />
           </div>
           <div className={clsx('flex items-center gap-2 ml-auto', LIST_TOOLBAR_ACTION)}>
-            {!readOnly && (
+            {canAdd && (
               <button
                 onClick={() => navigate('/customers/new')}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
@@ -157,14 +160,14 @@ export default function Customers() {
         </div>
       </div>
 
-      {/* Merging and repairing are owner/admin work. */}
-      {!readOnly && (
-        <>
-          <PartyDuplicates load={loadDuplicates} merge={mergeDuplicate} linkTo={id => entityPath('customer', id)}
-            reload={customers.length} onMerged={refresh} />
-          <CompanyNamesFromBilling load={loadCompanyNames} fill={fillCompanyNames} linkTo={id => entityPath('customer', id)}
-            reload={customers.length} onFilled={refresh} />
-        </>
+      {/* Merging and repairing are owner/admin work, or a granted rule's. */}
+      {canMerge && (
+        <PartyDuplicates load={loadDuplicates} merge={mergeDuplicate} linkTo={id => entityPath('customer', id)}
+          reload={customers.length} onMerged={refresh} />
+      )}
+      {canFillNames && (
+        <CompanyNamesFromBilling load={loadCompanyNames} fill={fillCompanyNames} linkTo={id => entityPath('customer', id)}
+          reload={customers.length} onFilled={refresh} />
       )}
 
       {/* Table */}

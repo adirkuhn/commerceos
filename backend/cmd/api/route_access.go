@@ -113,9 +113,10 @@ var routeAccess = middleware.RouteAccess{
 		"scheduler":    {Name: "platform", Namespace: true},
 	},
 
-	// The warehouse floor (owner's decision on #170, 2026-12-18): staff
-	// need no writes beyond scanning, picking, packing (labels from
-	// packing included) and receiving goods.
+	// What every signed-in role may write (owner's decisions on #170,
+	// 2026-12-18): the warehouse floor -- scanning, picking, packing
+	// (labels from packing included), receiving goods and handing packages
+	// over -- plus marking notifications read and working quotes.
 	Staff: []string{
 		// Pairing one's own scanner.
 		"POST /api/v1/iam/scanner-pairing",
@@ -163,6 +164,29 @@ var routeAccess = middleware.RouteAccess{
 		"POST /api/v1/procurement/receiving-records/:id/complete",
 		"POST /api/v1/procurement/receiving-records/:id/line-items/:lineItemId/damaged",
 		"POST /api/v1/inventory/skus/:skuId/receive",
+
+		// Handing packed orders over to a courier or a carrier.
+		"POST /api/v1/handovers",
+		"POST /api/v1/handovers/scan",
+
+		// Notifications.
+		"POST /api/v1/notifications/:id/read",
+		"POST /api/v1/notifications/read-all",
+
+		// Quotes: every role works them, as before the guard.
+		"POST /api/v1/quotes",
+		"PUT /api/v1/quotes/:id",
+		"DELETE /api/v1/quotes/:id",
+		"POST /api/v1/quotes/:id/finalise",
+		"POST /api/v1/quotes/:id/sales-orders",
+		"POST /api/v1/quotes/:id/send",
+		"PUT /api/v1/quotes/:id/sender-identity",
+		"DELETE /api/v1/quotes/:id/sends/:sendId",
+		"POST /api/v1/quotes/:id/shop-signature",
+		"POST /api/v1/quotes/bulk/delete",
+		"POST /api/v1/quotes/bulk/finalise",
+		"POST /api/v1/quotes/bulk/mark-sent",
+		"POST /api/v1/quotes/bulk/send",
 	},
 
 	// Sent as POST because the list of ids is long, but they only read.

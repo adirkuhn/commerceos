@@ -5,7 +5,7 @@ import { Plus, ChevronUp, ChevronDown, Download, Mail, MailCheck, X } from 'luci
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
-import { isReadOnlyRole } from '../auth/roles'
+import { useCanWrite } from '../auth/useCanWrite'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useSalesOrders } from '../oms/hooks/useSalesOrders'
@@ -91,7 +91,8 @@ export default function SalesOrders() {
   const { formatDateTime } = useDateFormat()
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
-  const { token, user } = useAuth()
+  const { token } = useAuth()
+  const canCreate = useCanWrite('oms.sales_orders.create')
   // Filters/sort/page are seeded from the URL on first render and kept in
   // sync with it (see the effect below) -- reloading the page, or sharing
   // the link, reproduces the exact same view instead of resetting it.
@@ -341,7 +342,7 @@ export default function SalesOrders() {
       {/* Toolbar -- rows that flow into one band (common/listToolbar) */}
       <div className={LIST_TOOLBAR}>
         <div className={clsx('flex items-center justify-end gap-3 px-5 py-3 border-b border-line bg-sunken shrink-0', LIST_TOOLBAR_ROW)}>
-          {!isReadOnlyRole(user?.role) && (
+          {canCreate && (
             <button
               onClick={() => navigate('/sales-orders/new')}
               className={clsx('flex items-center gap-1.5 h-8 px-3 rounded-md bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-semibold whitespace-nowrap', LIST_TOOLBAR_ACTION)}
