@@ -10,7 +10,7 @@ import * as api from '../../invoices/api'
 import { OrderTotalRepairPanel } from '../settings/OrderTotalRepairPanel'
 
 const repairCase = (over: Partial<OrderTotalRepairCase>): OrderTotalRepairCase => ({
-  invoice_id: 'inv-1', invoice_number: '2026-0042', sales_order_id: 'order-1', order_number: '1001', currency: 'EUR',
+  reason: 'total', invoice_id: 'inv-1', invoice_number: '2026-0042', sales_order_id: 'order-1', order_number: '1001', currency: 'EUR',
   order_total_minor: 7724, invoice_total_minor: 7725, difference_minor: 1, paid_minor: 7724, sent: false, period_filed: false,
   action: 'correct_in_place', skip_reason: '', applied: false, total_after_minor: 0, credit_note_id: '', credit_note_number: '',
   new_invoice_id: '', new_invoice_number: '', error: '', ...over,
@@ -38,7 +38,19 @@ describe('OrderTotalRepairPanel', () => {
     expect(rows[2]).toHaveTextContent('Credit and issue again')
     expect(rows[2]).toHaveTextContent('Sent')
     expect(rows[3]).toHaveTextContent('Left alone: changed by hand')
+    expect(rows[1]).not.toHaveTextContent('Wrong VAT code')
     expect(api.applyOrderTotalRepair).not.toHaveBeenCalled()
+  })
+
+  it('says when the total is right but a VAT code is not', async () => {
+    vi.mocked(api.getOrderTotalRepair).mockResolvedValue({ checked: 40, cases: [
+      repairCase({ reason: 'vat_code', order_total_minor: 5, invoice_total_minor: 5, difference_minor: 0, paid_minor: 5 }),
+    ] })
+    renderAt(<OrderTotalRepairPanel token="t" />, '/settings/bookkeeping')
+    await userEvent.click(screen.getByRole('button', { name: 'Check invoices' }))
+    const rows = await screen.findAllByRole('row')
+    expect(rows[1]).toHaveTextContent('Wrong VAT code')
+    expect(rows[1]).toHaveTextContent('Correct in place')
   })
 
   it('repairs the invoices it can after the shop confirms', async () => {

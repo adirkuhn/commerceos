@@ -909,7 +909,7 @@
     "rebooks": "Has automatic entries only: moving it books those documents again on the new account.",
     "orderRepair": {
       "title": "Invoices that differ from their order",
-      "hint": "Older invoices made from an order worked the VAT out again and can differ from the order by a cent or two. Check lists them and what the repair would do; nothing changes until you repair. Never sent and in an open period: corrected in place. Sent or in a filed VAT period: credited in full and issued again from the order, with its payments moved. Invoices you changed by hand, credited, or imported are left alone.",
+      "hint": "Older invoices made from an order worked the VAT out again and can differ from the order by a cent or two, or put a line under another VAT code than the order's (a few cents at 9% show no VAT and looked like 0%). Check lists them and what the repair would do; nothing changes until you repair. Never sent and in an open period: corrected in place. Sent or in a filed VAT period: credited in full and issued again from the order, with its payments moved. Invoices you changed by hand, credited, or imported are left alone.",
       "check": "Check invoices",
       "repair_one": "Repair {{count}} invoice",
       "repair_other": "Repair {{count}} invoices",
@@ -933,6 +933,7 @@
       "what": "Repair",
       "sent": "Sent",
       "filed": "Filed period",
+      "vatCode": "Wrong VAT code",
       "action": {
         "correct_in_place": "Correct in place",
         "credit_and_reissue": "Credit and issue again"
