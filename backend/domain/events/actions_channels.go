@@ -42,7 +42,9 @@ var (
 	ProductListingUngated = defineAction("channels.product_listing.ungated",
 		"A gated listing went back on sale after the product became active again. data: product_id, connection_id, provider, external_id.")
 	BolOfferPushRefused = defineAction("channels.bol_offer.push_refused",
-		"A product's push to its Bol offer was refused because the product's EAN is no longer the offer's (a Bol offer cannot change EAN); nothing was sent and the old offer stays on sale on Bol until someone acts on it. Raised once per refusal, not again on later pushes that meet the same refusal; entity_id is the listing. data: product_id, product_name, connection_id, offer_id, offer_ean, ean, reason.")
+		"A product's push to its Bol offer was refused because the product's EAN is no longer the offer's (a Bol offer cannot change EAN); nothing was sent; the old offer is then set to stock 0 (bol_offer.stock_zeroed) until the EAN is fixed or the offer is moved or replaced. Raised once per refusal, not again on later pushes that meet the same refusal; entity_id is the listing. data: product_id, product_name, connection_id, offer_id, offer_ean, ean, reason.")
+	BolOfferStockZeroed = defineAction("channels.bol_offer.stock_zeroed",
+		"The old Bol offer of a refused push (bol_offer.push_refused) was set to stock 0, so it no longer sells stock that may not be true; normal stock sync sets it again once a push succeeds or the offer is moved or replaced. Once per refusal; entity_id is the listing. changes: stock (before is Bol's stock when it could be read, null otherwise). data: product_id, connection_id, offer_id, offer_ean, reason.")
 )
 
 // Imports from external channels -- records created in other modules

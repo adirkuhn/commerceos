@@ -7,7 +7,11 @@
           "title": "Bol: \"{{product}}\" is niet te koop"
         },
         "push_refused": {
-          "message": "De EAN is gewijzigd van {{offer_ean}} naar {{ean}}, en een Bol-aanbod kan niet van EAN wisselen. Het aanbod voor {{offer_ean}} staat nog te koop op Bol met de oude voorraad en prijs. Open het Bol-tabblad van het product om een nieuw aanbod te maken of het oude te verplaatsen.",
+          "message": "De EAN is gewijzigd van {{offer_ean}} naar {{ean}}, en een Bol-aanbod kan niet van EAN wisselen. Het oude aanbod staat op 0 tot je de EAN herstelt (Bol kan er even over doen om dat te tonen). Open het Bol-tabblad van het product om de EAN te herstellen, een nieuw aanbod te maken of het oude te verplaatsen; de voorraadsynchronisatie gaat verder zodra het verzenden lukt.",
+          "title": "Bol: \"{{product}}\" is niet bijgewerkt"
+        },
+        "push_refused_stock_kept": {
+          "message": "De EAN is gewijzigd van {{offer_ean}} naar {{ean}}, en een Bol-aanbod kan niet van EAN wisselen. Het oude aanbod kon niet op 0 worden gezet, dus het staat nog te koop op Bol met de oude voorraad en prijs; we blijven het proberen. Open het Bol-tabblad van het product om de EAN te herstellen, een nieuw aanbod te maken of het oude te verplaatsen.",
           "title": "Bol: \"{{product}}\" is niet bijgewerkt"
         }
       }
