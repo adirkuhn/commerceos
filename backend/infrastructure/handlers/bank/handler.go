@@ -90,7 +90,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 		WithFeeds(feeds, conns, conns, notifier).
 		WithSources(repo).
 		WithBalances(repo).
-		WithPayouts(repo)
+		WithPayouts(repo).
+		WithPayoutBooking(repo, repositories.NewPeriodsRepo(db))
 	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)))
 }
 

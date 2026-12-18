@@ -1,0 +1,265 @@
+//go:build integration
+
+package repositories_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	bankingapp "github.com/adirkuhn/commerceos/application/banking"
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	journalapp "github.com/adirkuhn/commerceos/application/journal"
+	postingapp "github.com/adirkuhn/commerceos/application/posting"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/ledger"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// payoutShop is a shop with a chart, a bank account and a Stripe account,
+// both on their ledger accounts, and posting to read the books with.
+type payoutShop struct {
+	db                     *gorm.DB
+	ctx                    context.Context
+	tid                    string
+	repo                   *repositories.BankingRepo
+	svc                    *bankingapp.Service
+	post                   *postingapp.Service
+	outbox                 *eventrecordtest.Outbox
+	bankID, stripeID       string
+	bankLedger, stripeLA   string
+	feesLedger, suspenseLA string
+	warehouse              string
+}
+
+func newPayoutShop(t *testing.T) *payoutShop {
+	t.Helper()
+	gdb := newIntegrationDB(t)
+	tid, ctx := newTestTenant()
+	s := &payoutShop{db: gdb, ctx: ctx, tid: tid, repo: repositories.NewBankingRepo(gdb), outbox: &eventrecordtest.Outbox{}}
+	journalRepo, ledgerRepo := repositories.NewJournalRepo(gdb), repositories.NewLedgerRepo(gdb)
+	settingsRepo, setups, invRepo := repositories.NewTenantSettingsRepo(gdb), repositories.NewLedgerSetupRepo(gdb), repositories.NewInvoiceRepo(gdb)
+	s.post = postingapp.NewService(postingapp.Deps{
+		DB: gdb, Poster: journalapp.NewPoster(journalRepo, ledgerRepo, repositories.NewPeriodsRepo(gdb), s.outbox), Entries: journalRepo,
+		Index: repositories.NewPostingRepo(gdb), Chart: ledgerRepo, Setups: setups, Settings: settingsRepo, Invoices: invRepo,
+		Documents: repositories.NewIncomingDocumentRepo(gdb), Bank: s.repo, Matches: s.repo, Outbox: s.outbox,
+	})
+	s.svc = bankingapp.NewService(gdb, s.repo, s.outbox).WithSources(s.repo).
+		WithMatching(s.repo, invRepo, repositories.NewIncomingDocumentRepo(gdb)).
+		WithPayouts(s.repo).WithPayoutBooking(s.repo, repositories.NewPeriodsRepo(gdb))
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }
+		require.NoError(t, settingsRepo.Upsert(ctx, &settingsDomain.TenantSettings{TenantID: tid, DefaultCurrency: "EUR", Language: "en"}))
+		plan, err := ledger.Plan("", nil, "en")
+		require.NoError(t, err)
+		for i := range plan {
+			plan[i].TenantID = tid
+		}
+		require.NoError(t, ledgerRepo.CreateAll(ctx, plan))
+		roles := map[ledger.Role]string{}
+		for _, a := range plan {
+			roles[a.Role] = a.ID
+		}
+		require.NoError(t, setups.Save(ctx, ledger.Setup{TenantID: tid, SetUpAt: time.Now().UTC()}))
+		s.bankLedger, s.feesLedger, s.suspenseLA = roles[ledger.RoleBank], roles[ledger.RolePaymentFees], roles[ledger.RoleSuspense]
+		require.NotEmpty(t, s.feesLedger)
+		raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '1105', 'Stripe', 'liquid_assets') RETURNING id`, &s.stripeLA, tid)
+		raw(`INSERT INTO financial_accounts (tenant_id, name, kind, currency, ledger_account_id) VALUES (?, 'Main', 'bank', 'EUR', ?) RETURNING id`,
+			&s.bankID, tid, s.bankLedger)
+		raw(`INSERT INTO financial_accounts (tenant_id, name, kind, provider, currency, ledger_account_id)
+			VALUES (?, 'Card payments', 'payment_provider', 'stripe', 'EUR', ?) RETURNING id`, &s.stripeID, tid, s.stripeLA)
+		return nil
+	}))
+	_, s.warehouse = seedProductSKUWarehouse(t, gdb, ctx)
+	return s
+}
+
+// paid books a customer's payment (or refund, negative) of an issued
+// invoice on the Stripe ledger account, with the order's provider id.
+func (s *payoutShop) paid(t *testing.T, number, on string, amount int64, ref string) string {
+	t.Helper()
+	var id string
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }
+		var orderID *string
+		if ref != "" {
+			var id string
+			raw(`INSERT INTO sales_orders (tenant_id, source, external_order_id, number, warehouse_id, currency_code, payment_external_id,
+				occurred_at, created_at, updated_at) VALUES (?, 'pos', ?, ?, ?, 'EUR', ?, now(), now(), now()) RETURNING id`,
+				&id, s.tid, "SO-"+number+ref, "SO-"+number+ref, s.warehouse, ref)
+			orderID = &id
+		}
+		var invoiceID string
+		raw(`SELECT id FROM invoices WHERE tenant_id = ? AND number = ?`, &invoiceID, s.tid, number)
+		if invoiceID == "" {
+			raw(`INSERT INTO invoices (tenant_id, status, number, currency, language, bill_to_name, issue_date, due_date, sales_order_id)
+				VALUES (?, 'issued', ?, 'EUR', 'en', 'Example Buyer', ?, ?, ?) RETURNING id`, &invoiceID, s.tid, number, on, on, orderID)
+		}
+		raw(`INSERT INTO invoice_payments (tenant_id, invoice_id, paid_on, amount_minor, ledger_account_id) VALUES (?, ?, ?, ?, ?) RETURNING id`,
+			&id, s.tid, invoiceID, on, amount, s.stripeLA)
+		return nil
+	}))
+	return id
+}
+
+// bankRow adds a bank statement row of the Main account.
+func (s *payoutShop) bankRow(t *testing.T, on string, amount int64) string {
+	t.Helper()
+	d, err := time.Parse(time.DateOnly, on)
+	require.NoError(t, err)
+	r := &banking.Transaction{TenantID: s.tid, AccountID: s.bankID, BookingDate: d, AmountMinor: amount, Source: banking.SourceManual,
+		CounterpartyName: "STRIPE", Description: "STRIPE PAYOUT"}
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error { return s.repo.CreateTransaction(ctx, r) }))
+	return r.ID
+}
+
+func (s *payoutShop) balance(t *testing.T, ledgerID string) int64 {
+	t.Helper()
+	_, err := s.post.SyncAll(s.ctx, false)
+	require.NoError(t, err)
+	return ledgerBalance(t, s.ctx, s.db, ledgerID)
+}
+
+// Two payouts with payments, a refund and fees (made-up figures).
+const bookedReport = "automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,net,reporting_category,description,payment_intent_id\n" +
+	"po_B1,2026-11-04 00:00:00,txn_1,2026-11-01 10:00:00,eur,100.00,1.65,98.35,charge,Order 1,pi_1\n" +
+	"po_B1,2026-11-04 00:00:00,txn_2,2026-11-02 10:00:00,eur,50.00,0.95,49.05,charge,Order 2,\n" +
+	"po_B1,2026-11-04 00:00:00,txn_3,2026-11-03 10:00:00,eur,-20.00,0.00,-20.00,refund,Refund,pi_1\n" +
+	"po_B2,2026-11-11 00:00:00,txn_4,2026-11-08 10:00:00,eur,80.00,1.37,78.63,charge,Order 3,pi_3\n"
+
+// TestPayoutBooking_LinksPaymentsBooksFeesMatchesTheNet is the issue's
+// main case: per payout its payments are linked, its fees booked on the
+// payment fees account and its net matched to the bank row; the provider
+// account's ledger moves by the fees and the payouts only, and a second
+// reading adds nothing.
+func TestPayoutBooking_LinksPaymentsBooksFeesMatchesTheNet(t *testing.T) {
+	s := newPayoutShop(t)
+	p1 := s.paid(t, "2026-0001", "2026-11-01", 10000, "pi_1")
+	p2 := s.paid(t, "2026-0002", "2026-11-02", 5000, "")
+	refund := s.paid(t, "2026-0001", "2026-11-03", -2000, "")
+	p3 := s.paid(t, "2026-0003", "2026-11-08", 8000, "pi_3")
+	row1 := s.bankRow(t, "2026-11-05", 12740)
+	row2 := s.bankRow(t, "2026-11-12", 7863)
+	before := s.balance(t, s.stripeLA)
+	require.Equal(t, int64(10000+5000-2000+8000), before)
+
+	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Name: "r.csv", Data: []byte(bookedReport)})
+	require.NoError(t, err)
+	require.NotNil(t, got.Booking)
+	assert.Equal(t, 2, got.Booking.FeesBooked)
+	assert.Equal(t, 2, got.Booking.RowsMatched)
+	assert.Equal(t, 4, got.Booking.LinesLinked)
+	assert.Zero(t, got.Booking.Unlinked)
+	assert.Empty(t, got.Booking.Locked)
+
+	fees := int64(165 + 95 + 137)
+	assert.Equal(t, before-fees-12740-7863, s.balance(t, s.stripeLA), "the provider's ledger moves by the fees and the payouts, not the payments again")
+	assert.Equal(t, fees, s.balance(t, s.feesLedger), "fees booked per payout")
+	assert.Equal(t, int64(12740+7863), s.balance(t, s.bankLedger))
+	assert.Zero(t, s.balance(t, s.suspenseLA), "nothing left waiting")
+
+	list, _, err := s.svc.ListProviderPayouts(s.ctx, s.stripeID, 1, 10)
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+	b1 := list[1]
+	assert.Equal(t, row1, *b1.BankTransactionID)
+	require.NotNil(t, b1.FeeTransactionID)
+	assert.Equal(t, row2, *list[0].BankTransactionID)
+	one, err := s.svc.GetProviderPayout(s.ctx, b1.ID)
+	require.NoError(t, err)
+	linked := map[string]string{}
+	for _, l := range one.Lines {
+		require.NotNil(t, l.InvoicePaymentID, l.ExternalID)
+		linked[l.ExternalID] = *l.InvoicePaymentID
+	}
+	assert.Equal(t, map[string]string{"txn_1": p1, "txn_2": p2, "txn_3": refund}, linked)
+	two, err := s.svc.GetProviderPayout(s.ctx, list[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, p3, *two.Lines[0].InvoicePaymentID)
+
+	again, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(bookedReport)})
+	require.NoError(t, err)
+	assert.Zero(t, again.Added)
+	assert.Equal(t, PayoutBookingNone, *again.Booking, "a second reading books nothing")
+	assert.Equal(t, before-fees-12740-7863, s.balance(t, s.stripeLA))
+	var rows int64
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		return tx(ctx).Raw(`SELECT COUNT(*) FROM bank_transactions WHERE account_id = ?`, s.stripeID).Scan(&rows).Error
+	}))
+	assert.Equal(t, int64(2), rows, "one fee row per payout, once")
+}
+
+var PayoutBookingNone = bankingapp.PayoutBooking{}
+
+// TestPayoutBooking_AdoptsAPayoutMatchedByHand: the bank row was booked
+// as a payout by hand (with a typed fee); the reading adopts both and
+// books no second fee.
+func TestPayoutBooking_AdoptsAPayoutMatchedByHand(t *testing.T) {
+	s := newPayoutShop(t)
+	s.paid(t, "2026-0003", "2026-11-08", 8000, "pi_3")
+	row := s.bankRow(t, "2026-11-12", 7863)
+	fee := int64(137)
+	_, err := s.svc.BookPayout(s.ctx, row, bankingapp.PayoutInput{ProviderAccountID: s.stripeID, FeeMinor: &fee})
+	require.NoError(t, err)
+	before := s.balance(t, s.stripeLA)
+
+	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(
+		"automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,reporting_category\n" +
+			"po_B2,2026-11-11 00:00:00,txn_4,2026-11-08 10:00:00,eur,80.00,1.37,charge\n")})
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Booking.RowsAdopted)
+	assert.Zero(t, got.Booking.RowsMatched)
+	assert.Zero(t, got.Booking.FeesBooked, "the fee booked by hand is adopted")
+	assert.Equal(t, before, s.balance(t, s.stripeLA), "nothing booked twice")
+	p, err := s.svc.GetProviderPayout(s.ctx, got.Payouts[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, row, *p.BankTransactionID)
+	require.NotNil(t, p.FeeTransactionID)
+}
+
+// TestPayoutBooking_LockedPeriodIsReportedNotBooked: a payout dated in a
+// closed year is kept and reported, and nothing of it is booked.
+func TestPayoutBooking_LockedPeriodIsReportedNotBooked(t *testing.T) {
+	s := newPayoutShop(t)
+	s.bankRow(t, "2026-11-05", 12740)
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		return tx(ctx).Exec(`INSERT INTO financial_years (tenant_id, start_date, end_date, closed_at) VALUES (?, '2026-01-01', '2026-11-30', NOW())`, s.tid).Error
+	}))
+	before := s.balance(t, s.stripeLA)
+
+	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(bookedReport)})
+	require.NoError(t, err)
+	assert.Equal(t, 2, got.Added, "kept")
+	assert.ElementsMatch(t, []string{"po_B1", "po_B2"}, got.Booking.Locked)
+	assert.Zero(t, got.Booking.FeesBooked)
+	assert.Zero(t, got.Booking.RowsMatched)
+	assert.Equal(t, before, s.balance(t, s.stripeLA))
+}
+
+// TestPayoutBooking_ChargebackBecomesARowToMatch: a chargeback no payment
+// books becomes a row on the provider account, left to match; its fee is
+// in the payout's fees.
+func TestPayoutBooking_ChargebackBecomesARowToMatch(t *testing.T) {
+	s := newPayoutShop(t)
+	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(
+		"automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,reporting_category,description\n" +
+			"po_D1,2026-11-11 00:00:00,txn_9,2026-11-09 10:00:00,eur,-30.00,15.00,dispute,Chargeback\n" +
+			"po_D1,2026-11-11 00:00:00,txn_8,2026-11-08 10:00:00,eur,80.00,1.37,charge,Order\n")})
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Booking.RowsAdded)
+	assert.Equal(t, 1, got.Booking.Unlinked, "the payment is not booked on the provider: listed, not booked here")
+	assert.Equal(t, 1, got.Booking.FeesBooked)
+	txs, _, err := s.svc.ListTransactions(s.ctx, banking.Filter{AccountID: s.stripeID, Page: 1, PerPage: 10})
+	require.NoError(t, err)
+	var amounts []int64
+	for _, x := range txs {
+		amounts = append(amounts, x.AmountMinor)
+	}
+	assert.ElementsMatch(t, []int64{-3000, -1637}, amounts)
+}

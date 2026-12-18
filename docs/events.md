@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-455 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+456 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -99,6 +99,7 @@ Payload (`events.EntityAction`):
 | `bank.payment_batch.matched` | action | One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units). | envelope |
 | `bank.payment_batch.sent_to_revolut` | action | Revolut made a payment draft of a batch, to approve and send in Revolut; entity_id is the batch (data: items, total_minor_units). | envelope |
 | `bank.payout.booked` | action | A bank transaction was booked as a payout from a payment provider, split into gross, fee and net; entity_id is the transaction (data: provider_account_id, gross_minor_units, fee_minor_units, net_minor_units, fee_detail estimated\|typed\|unknown, orders). | envelope |
+| `bank.provider_payout.booked` | action | A provider payout was booked: its payments linked to the shop's payments booked on the provider account, its fees booked on the payment fees account, a chargeback made a row to match, its net matched to (or adopted from) the bank row that received it; entity_id is the payout (changes: bank_transaction_id, fee_transaction_id, lines_linked, lines_with_row; data: account_id, adopted). | envelope |
 | `bank.provider_payout.deleted` | action | A provider payout was removed with the import that brought it; entity_id is the payout (data: account_id, import_id). | envelope |
 | `bank.provider_payout.imported` | action | A payment provider's payout was read from its payout report into the provider account, with the movements it settles; entity_id is the payout (data: account_id, import_id, paid_on, lines, charges_minor_units, refunds_minor_units, disputes_minor_units, fees_minor_units, net_minor_units). | envelope |
 | `bank.rule.created` | action | A matching rule was added; entity_id is the rule (data: auto). | envelope |

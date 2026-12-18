@@ -95,6 +95,7 @@ func (knownPayouts) ListPayouts(context.Context, string, int, int) ([]PayoutSumm
 	return nil, 0, nil
 }
 func (knownPayouts) GetPayout(context.Context, string) (*ProviderPayout, error) { return nil, nil }
+func (knownPayouts) PayoutsByIDs(context.Context, []string) ([]ProviderPayout, error) { return nil, nil }
 func (knownPayouts) ImportPayouts(context.Context, string) ([]string, error)    { return nil, nil }
 
 func TestPayoutFinder(t *testing.T) {

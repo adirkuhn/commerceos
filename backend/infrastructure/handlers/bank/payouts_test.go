@@ -17,7 +17,8 @@ import (
 
 var payoutFixture = banking.ProviderPayout{ID: "po-1", AccountID: "acc-p", ExternalID: "po_T1", PaidOn: day, CreatedAt: day,
 	Lines: []banking.PayoutLine{
-		{ID: "l-1", ExternalID: "txn_1", Kind: bankfile.PayoutCharge, OccurredOn: day, GrossMinor: 10000, FeeMinor: 165, PaymentRef: "pi_1"},
+		{ID: "l-1", ExternalID: "txn_1", Kind: bankfile.PayoutCharge, OccurredOn: day, GrossMinor: 10000, FeeMinor: 165, PaymentRef: "pi_1",
+			InvoiceID: "inv-1", InvoiceNumber: "2026-0001"},
 		{ID: "l-2", ExternalID: "txn_2", Kind: bankfile.PayoutRefund, OccurredOn: day, GrossMinor: -2000},
 	}}
 
@@ -29,7 +30,8 @@ func (f *fakeSvc) ImportPayouts(_ context.Context, accountID string, u appbankin
 	s := banking.PayoutSummary{ProviderPayout: payoutFixture, Totals: payoutFixture.Totals()}
 	s.Lines = nil
 	return &appbanking.PayoutImport{Import: banking.Import{ID: "imp-9", AccountID: accountID, Format: "stripe_payouts", CreatedAt: day},
-		Added: 1, Payouts: []banking.PayoutSummary{s}}, nil
+		Added: 1, Payouts: []banking.PayoutSummary{s},
+		Booking: &appbanking.PayoutBooking{FeesBooked: 1, RowsMatched: 1, LinesLinked: 2, Locked: []string{"po_OLD"}}}, nil
 }
 
 func (f *fakeSvc) ListProviderPayouts(_ context.Context, accountID string, page, perPage int) ([]banking.PayoutSummary, int, error) {
@@ -62,6 +64,9 @@ func TestImportProviderPayouts(t *testing.T) {
 	require.Len(t, got.Data.Payouts, 1)
 	assert.Equal(t, int64(7835), got.Data.Payouts[0].Totals.NetMinor)
 	assert.Equal(t, int64(165), got.Data.Payouts[0].Totals.FeesMinor)
+	require.NotNil(t, got.Data.Booking)
+	assert.Equal(t, 1, got.Data.Booking.FeesBooked)
+	assert.Equal(t, []string{"po_OLD"}, got.Data.Booking.Locked)
 
 	f.err = banking.ErrPayoutsNeedMapping
 	w = upload(t, r, "/api/v1/bank-accounts/acc-p/payouts", []byte("x"), "")
@@ -93,6 +98,10 @@ func TestListAndGetProviderPayouts(t *testing.T) {
 	require.Len(t, one.Data.Lines, 2)
 	assert.Equal(t, int64(9835), one.Data.Lines[0].NetMinor)
 	assert.Equal(t, "pi_1", one.Data.Lines[0].PaymentRef)
+	require.NotNil(t, one.Data.Lines[0].InvoiceId)
+	assert.Equal(t, "inv-1", *one.Data.Lines[0].InvoiceId)
+	assert.Equal(t, "2026-0001", one.Data.Lines[0].InvoiceNumber)
+	assert.Nil(t, one.Data.Lines[1].InvoiceId)
 	assert.Equal(t, genbank.PayoutKind("refund"), one.Data.Lines[1].Kind)
 	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodGet, "/api/v1/bank-payouts/nope", "").Code)
 }

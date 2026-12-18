@@ -1,0 +1,247 @@
+package banking_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	bankingapp "github.com/adirkuhn/commerceos/application/banking"
+	"github.com/adirkuhn/commerceos/domain/banking"
+	"github.com/adirkuhn/commerceos/domain/periods"
+)
+
+// memBooking is what booking payouts reads and writes, over the memRepo's
+// transactions, the memMatch's allocations and the memPayouts.
+type memBooking struct {
+	repo     *memRepo
+	match    *memMatch
+	payouts  *memPayouts
+	payments []banking.PaymentCandidate
+}
+
+func (m *memBooking) linked() map[string]bool {
+	out := map[string]bool{}
+	for _, p := range m.payouts.all {
+		for _, l := range p.Lines {
+			if l.InvoicePaymentID != nil {
+				out[*l.InvoicePaymentID] = true
+			}
+		}
+	}
+	return out
+}
+
+func (m *memBooking) PaymentCandidates(_ context.Context, _ string, from, to time.Time) ([]banking.PaymentCandidate, error) {
+	taken := m.linked()
+	var out []banking.PaymentCandidate
+	for _, c := range m.payments {
+		if !taken[c.ID] && !c.PaidOn.Before(from) && !c.PaidOn.After(to) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func (m *memBooking) PayoutRowCandidates(_ context.Context, provider string, amounts []int64, from, to time.Time) ([]banking.PayoutRowCandidate, error) {
+	claimed := map[string]bool{}
+	for _, p := range m.payouts.all {
+		if p.BankTransactionID != nil {
+			claimed[*p.BankTransactionID] = true
+		}
+	}
+	var out []banking.PayoutRowCandidate
+	for _, t := range m.repo.txs {
+		if t.AccountID == provider || t.BookingDate.Before(from) || t.BookingDate.After(to) {
+			continue
+		}
+		for _, a := range amounts {
+			if a != t.AmountMinor {
+				continue
+			}
+			c := banking.PayoutRowCandidate{Transaction: t, Claimed: claimed[t.ID]}
+			for _, al := range m.match.allocs {
+				if al.TransactionID == t.ID && al.CounterAccountID != nil && *al.CounterAccountID == provider && al.AmountMinor == t.AmountMinor {
+					c.AllocatedToProvider = true
+				}
+			}
+			out = append(out, c)
+			break
+		}
+	}
+	return out, nil
+}
+
+func (m *memBooking) LinkLines(_ context.Context, links []banking.LineLink) error {
+	for _, l := range links {
+		for id, p := range m.payouts.all {
+			for j := range p.Lines {
+				if p.Lines[j].ID == l.LineID {
+					if l.InvoicePaymentID != nil {
+						p.Lines[j].InvoicePaymentID = l.InvoicePaymentID
+					}
+					if l.TransactionID != nil {
+						p.Lines[j].TransactionID = l.TransactionID
+					}
+				}
+			}
+			m.payouts.all[id] = p
+		}
+	}
+	return nil
+}
+
+func (m *memBooking) SetPayoutRows(_ context.Context, id string, bank, fee *string) error {
+	p, ok := m.payouts.all[id]
+	if !ok {
+		return banking.ErrProviderPayoutNotFound
+	}
+	p.BankTransactionID, p.FeeTransactionID = bank, fee
+	m.payouts.all[id] = p
+	return nil
+}
+
+func (m *memBooking) RowsByKeys(_ context.Context, accountID string, keys []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, k := range keys {
+		for _, t := range m.repo.txs {
+			if t.AccountID == accountID && t.DedupeKey == k {
+				out[k] = t.ID
+			}
+		}
+	}
+	return out, nil
+}
+
+type fixedLock struct {
+	lock periods.Lock
+	err  error
+}
+
+func (f fixedLock) Lock(context.Context) (periods.Lock, error) { return f.lock, f.err }
+
+type bookingDeps struct {
+	payoutDeps
+	match   *memMatch
+	booking *memBooking
+	stripe  banking.Account
+	bank    banking.Account
+}
+
+func setupBooking(t *testing.T, lock fixedLock) (*bankingapp.Service, bookingDeps) {
+	svc, md := setupMatch(t)
+	p := &memPayouts{repo: md.repo, all: map[string]banking.ProviderPayout{}}
+	b := &memBooking{repo: md.repo, match: md.match, payouts: p}
+	md.match.feeAccount = "la-fees"
+	svc = svc.WithPayouts(p).WithPayoutBooking(b, lock)
+	stripe := stripeAccount(t, svc)
+	ledgerID := "la-stripe"
+	a := md.repo.accounts[stripe.ID]
+	a.LedgerAccountID = &ledgerID
+	md.repo.accounts[stripe.ID] = a
+	bank, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	return svc, bookingDeps{payoutDeps: payoutDeps{deps: md.deps, payouts: p}, match: md.match, booking: b, stripe: a, bank: bank.Account}
+}
+
+func (d bookingDeps) bankRow(on string, amount int64) string {
+	day, _ := time.Parse(time.DateOnly, on)
+	id := d.repo.next("tx")
+	d.repo.txs[id] = banking.Transaction{ID: id, TenantID: tenantID, AccountID: d.bank.ID, BookingDate: day, AmountMinor: amount,
+		Source: banking.SourceManual, CreatedAt: day}
+	return id
+}
+
+const bookingReport = "automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,reporting_category,description,payment_intent_id\n" +
+	"po_U1,2026-11-04 00:00:00,txn_1,2026-11-01 10:00:00,eur,100.00,1.65,charge,Order 1,pi_1\n" +
+	"po_U1,2026-11-04 00:00:00,txn_2,2026-11-02 10:00:00,eur,-20.00,0.00,refund,Refund,\n" +
+	"po_U1,2026-11-04 00:00:00,txn_3,2026-11-02 11:00:00,eur,-30.00,15.00,dispute,Chargeback,\n"
+
+func TestImportPayouts_BooksEachPayoutOnce(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	day := func(s string) time.Time { v, _ := time.Parse(time.DateOnly, s); return v }
+	d.booking.payments = []banking.PaymentCandidate{
+		{ID: "pay-1", PaidOn: day("2026-11-01"), AmountMinor: 10000, Refs: []string{"pi_1"}},
+		{ID: "pay-r", PaidOn: day("2026-11-03"), AmountMinor: -2000},
+	}
+	net := int64(10000 - 165 - 2000 - 3000 - 1500)
+	row := d.bankRow("2026-11-05", net)
+
+	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.NotNil(t, got.Booking)
+	assert.Equal(t, bankingapp.PayoutBooking{FeesBooked: 1, RowsMatched: 1, LinesLinked: 2, RowsAdded: 1}, *got.Booking)
+
+	p := d.payouts.all[got.Payouts[0].ID]
+	assert.Equal(t, row, *p.BankTransactionID)
+	require.NotNil(t, p.FeeTransactionID)
+	fee := d.repo.txs[*p.FeeTransactionID]
+	assert.Equal(t, int64(-1665), fee.AmountMinor, "the fees kept, as one row")
+	assert.Equal(t, fee.AmountMinor, fee.LinkedMinor, "booked on the payment fees account")
+	assert.Equal(t, net, d.repo.txs[row].LinkedMinor, "the net matched as a transfer from the provider")
+	require.NotNil(t, p.Lines[2].TransactionID, "the chargeback is a row to match")
+	assert.Equal(t, int64(-3000), d.repo.txs[*p.Lines[2].TransactionID].AmountMinor)
+	assert.Zero(t, d.repo.txs[*p.Lines[2].TransactionID].LinkedMinor)
+	assert.Contains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+
+	d.outbox.Events = nil
+	again, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	assert.Equal(t, bankingapp.PayoutBooking{}, *again.Booking, "nothing booked twice")
+	assert.NotContains(t, d.outbox.Subjects(), "bank.provider_payout.booked")
+}
+
+func TestImportPayouts_BooksAKnownPayoutWhenItsBankRowArrives(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	first, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	assert.Zero(t, first.Booking.RowsMatched, "no bank row yet")
+
+	row := d.bankRow("2026-11-06", 10000-165-2000-3000-1500)
+	d.outbox.Events = nil
+	again, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	assert.Equal(t, 1, again.Booking.RowsMatched)
+	assert.Zero(t, again.Booking.FeesBooked, "fees were booked on the first reading")
+	assert.Equal(t, row, *d.payouts.all[first.Payouts[0].ID].BankTransactionID)
+	var booked []map[string][2]any
+	for _, e := range d.outbox.Events {
+		if e.Subject == "bank.provider_payout.booked" {
+			booked = append(booked, e.Changes())
+		}
+	}
+	require.Len(t, booked, 1)
+	assert.Equal(t, [2]any{nil, row}, booked[0]["bank_transaction_id"], "before -> after")
+}
+
+func TestImportPayouts_LockedPayoutIsKeptNotBooked(t *testing.T) {
+	closed := time.Date(2026, 12, 31, 0, 0, 0, 0, time.UTC)
+	svc, d := setupBooking(t, fixedLock{lock: periods.Lock{YearsTo: &closed}})
+	d.bankRow("2026-11-05", 10000-165-2000-3000-1500)
+
+	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	assert.Equal(t, 1, got.Added)
+	assert.Equal(t, []string{"po_U1"}, got.Booking.Locked)
+	assert.Zero(t, got.Booking.FeesBooked)
+	assert.Zero(t, got.Booking.RowsMatched)
+	assert.Zero(t, got.Booking.RowsAdded)
+	for _, tx := range d.repo.txs {
+		assert.NotEqual(t, d.stripe.ID, tx.AccountID, "no row on the provider account")
+	}
+}
+
+func TestImportPayouts_BookingRefusals(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	d.match.feeAccount = ""
+	_, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	assert.ErrorIs(t, err, banking.ErrPayoutFeeAccount, "fees need the payment fees account")
+
+	boom := errors.New("boom")
+	svc, d = setupBooking(t, fixedLock{err: boom})
+	_, err = svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	assert.ErrorIs(t, err, boom)
+}

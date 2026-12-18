@@ -1604,7 +1604,7 @@ components:
         created_at: { type: string, format: date-time }
     PayoutLine:
       type: object
-      required: [id, external_id, kind, occurred_on, gross_minor, fee_minor, net_minor, payment_ref, charge_ref, description, invoice_payment_id, transaction_id]
+      required: [id, external_id, kind, occurred_on, gross_minor, fee_minor, net_minor, payment_ref, charge_ref, description, invoice_payment_id, invoice_id, invoice_number, transaction_id]
       properties:
         id: { type: string }
         external_id: { type: string }
@@ -1617,6 +1617,8 @@ components:
         charge_ref: { type: string }
         description: { type: string }
         invoice_payment_id: { type: string, nullable: true, description: "the shop's payment the movement was matched with" }
+        invoice_id: { type: string, nullable: true, description: the invoice that payment pays }
+        invoice_number: { type: string, description: "that invoice's number; empty without one" }
         transaction_id: { type: string, nullable: true, description: the row on the provider account made for a movement no payment books }
     ProviderPayoutDetail:
       allOf:
@@ -1646,9 +1648,24 @@ components:
             total: { type: integer }
             page: { type: integer }
             per_page: { type: integer }
+    PayoutBooking:
+      type: object
+      description: what booking the report's payouts did
+      required: [fees_booked, rows_matched, rows_adopted, lines_linked, unlinked, rows_added, locked]
+      properties:
+        fees_booked: { type: integer, description: payouts whose fees were booked on the payment fees account now }
+        rows_matched: { type: integer, description: payouts whose net was matched to the bank row that received it now }
+        rows_adopted: { type: integer, description: "payouts whose bank row was already matched to the provider by hand: adopted, with its fee" }
+        lines_linked: { type: integer, description: "payments and refunds linked to the shop's payments booked on the provider account now" }
+        unlinked: { type: integer, description: "payments and refunds with no payment of the shop booked on the provider account: listed, not booked" }
+        rows_added: { type: integer, description: chargebacks and other movements no payment books, added to the provider account to match }
+        locked:
+          type: array
+          description: "the provider ids of payouts dated in a closed year or a filed VAT period (or before the books start): kept, not booked"
+          items: { type: string }
     PayoutImport:
       type: object
-      required: [import, added, known, payouts]
+      required: [import, added, known, payouts, booking]
       properties:
         import: { $ref: '#/components/schemas/BankImport' }
         added: { type: integer, description: payouts added }
@@ -1657,6 +1674,9 @@ components:
           type: array
           description: the report's payouts as stored
           items: { $ref: '#/components/schemas/ProviderPayout' }
+        booking:
+          allOf: [{ $ref: '#/components/schemas/PayoutBooking' }]
+          nullable: true
     PayoutImportResponse:
       type: object
       required: [data]

@@ -2,11 +2,8 @@ package repositories
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
-
-	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/domain/bankfile"
 	"github.com/adirkuhn/commerceos/domain/banking"
@@ -159,28 +156,67 @@ func (r *BankingRepo) ListPayouts(ctx context.Context, accountID string, page, p
 }
 
 func (r *BankingRepo) GetPayout(ctx context.Context, id string) (*banking.ProviderPayout, error) {
+	ps, err := r.PayoutsByIDs(ctx, []string{id})
+	if err != nil {
+		return nil, err
+	}
+	if len(ps) == 0 {
+		return nil, banking.ErrProviderPayoutNotFound
+	}
+	return &ps[0], nil
+}
+
+// payoutLineRow is a line with the invoice its linked payment pays.
+type payoutLineRow struct {
+	Line          providerPayoutLineModel `gorm:"embedded"`
+	InvoiceID     string
+	InvoiceNumber string
+}
+
+func (r *BankingRepo) PayoutsByIDs(ctx context.Context, ids []string) ([]banking.ProviderPayout, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var m providerPayoutModel
-	if err := tx.Where("id = ?", id).Take(&m).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, banking.ErrProviderPayoutNotFound
+	var ms []providerPayoutModel
+	if err := tx.Where("id IN ?", ids).Find(&ms).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.PayoutsByIDs: %w", err)
+	}
+	var lines []payoutLineRow
+	if err := tx.Raw(`SELECT l.*, COALESCE(i.id::text, '') AS invoice_id, COALESCE(i.number, '') AS invoice_number
+		FROM provider_payout_lines l
+		LEFT JOIN invoice_payments p ON p.id = l.invoice_payment_id
+		LEFT JOIN invoices i ON i.id = p.invoice_id
+		WHERE l.payout_id IN ?
+		ORDER BY l.occurred_on, l.external_id`, ids).Scan(&lines).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.PayoutsByIDs lines: %w", err)
+	}
+	by := map[string]*banking.ProviderPayout{}
+	for _, m := range ms {
+		p := payoutFromModel(m)
+		by[m.ID] = &p
+	}
+	for _, row := range lines {
+		l := row.Line
+		p := by[l.PayoutID]
+		if p == nil {
+			continue
 		}
-		return nil, fmt.Errorf("bankingRepo.GetPayout: %w", err)
-	}
-	var lines []providerPayoutLineModel
-	if err := tx.Where("payout_id = ?", id).Order("occurred_on, external_id").Find(&lines).Error; err != nil {
-		return nil, fmt.Errorf("bankingRepo.GetPayout lines: %w", err)
-	}
-	p := payoutFromModel(m)
-	for _, l := range lines {
 		p.Lines = append(p.Lines, banking.PayoutLine{ID: l.ID, PayoutID: l.PayoutID, ExternalID: l.ExternalID, Kind: bankfile.PayoutKind(l.Kind),
 			OccurredOn: l.OccurredOn, GrossMinor: l.GrossMinor, FeeMinor: l.FeeMinor, PaymentRef: l.PaymentRef, ChargeRef: l.ChargeRef,
-			Description: l.Description, InvoicePaymentID: l.InvoicePaymentID, TransactionID: l.TransactionID})
+			Description: l.Description, InvoicePaymentID: l.InvoicePaymentID, TransactionID: l.TransactionID,
+			InvoiceID: row.InvoiceID, InvoiceNumber: row.InvoiceNumber})
 	}
-	return &p, nil
+	out := make([]banking.ProviderPayout, 0, len(ids))
+	for _, id := range ids {
+		if p := by[id]; p != nil {
+			out = append(out, *p)
+		}
+	}
+	return out, nil
 }
 
 func (r *BankingRepo) ImportPayouts(ctx context.Context, importID string) ([]string, error) {

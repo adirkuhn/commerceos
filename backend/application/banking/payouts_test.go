@@ -65,6 +65,16 @@ func (m *memPayouts) GetPayout(_ context.Context, id string) (*banking.ProviderP
 	return &p, nil
 }
 
+func (m *memPayouts) PayoutsByIDs(_ context.Context, ids []string) ([]banking.ProviderPayout, error) {
+	var out []banking.ProviderPayout
+	for _, id := range ids {
+		if p, ok := m.all[id]; ok {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
 func (m *memPayouts) ImportPayouts(_ context.Context, importID string) ([]string, error) {
 	var out []string
 	for _, p := range m.all {

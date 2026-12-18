@@ -31,6 +31,9 @@ type PayoutImport struct {
 	Payouts []banking.PayoutSummary
 	// Added counts the payouts added, Known those already there.
 	Added, Known int
+	// Booking is what booking the payouts did; nil when the service does
+	// not book them.
+	Booking *PayoutBooking
 }
 
 // payoutsPerPage bounds a page of an account's payouts.
@@ -76,13 +79,46 @@ func (s *Service) ImportPayouts(ctx context.Context, accountID string, file Uplo
 			by = &u
 		}
 		imp := &banking.Import{TenantID: a.TenantID, AccountID: a.ID, Format: format, FileName: clipName(file.Name), CreatedBy: by, CreatedAt: now}
-		if _, err := s.repo.AddImported(ctx, imp, nil, nil); err != nil {
-			return err
-		}
 		fresh := make([]banking.ProviderPayout, len(freshAt))
 		for j, i := range freshAt {
 			fresh[j] = payouts[i]
-			fresh[j].ImportID = &imp.ID
+		}
+		var storedIDs []string
+		for _, m := range known {
+			storedIDs = append(storedIDs, m.ID)
+		}
+		stored, err := s.payouts.PayoutsByIDs(ctx, storedIDs)
+		if err != nil {
+			return err
+		}
+		// What to book: the fresh payouts and the stored ones of the
+		// report, each as it is now.
+		var work []*banking.ProviderPayout
+		for i := range fresh {
+			work = append(work, &fresh[i])
+		}
+		for i := range stored {
+			work = append(work, &stored[i])
+		}
+		var plans []payoutPlan
+		var rows []banking.Transaction
+		var booking *PayoutBooking
+		if s.payoutBooking != nil {
+			if plans, rows, booking, err = s.planPayouts(ctx, a.Account, work, now); err != nil {
+				return err
+			}
+		}
+		added, err := s.store(ctx, imp, rows)
+		if err != nil {
+			return err
+		}
+		if booking != nil {
+			if err := s.linkPlans(ctx, a.Account, plans, booking); err != nil {
+				return err
+			}
+		}
+		for i := range fresh {
+			fresh[i].ImportID = &imp.ID
 		}
 		if err := s.payouts.AddPayouts(ctx, fresh); err != nil {
 			return err
@@ -100,16 +136,26 @@ func (s *Service) ImportPayouts(ctx context.Context, accountID string, file Uplo
 				return err
 			}
 		}
+		if booking != nil {
+			if err := s.finishPlans(ctx, a.Account, plans, added, booking); err != nil {
+				return err
+			}
+		}
 		if err := eventrecord.Record(ctx, s.outbox, events.BankStatementImported, imp.ID, eventrecord.Data{
 			"account_id": a.ID, "format": format, "added": imp.Added, "skipped": imp.Skipped, "adopted": imp.Adopted,
 			"payouts_added": len(fresh), "payouts_known": len(known),
 		}); err != nil {
 			return err
 		}
-		out = &PayoutImport{Import: *imp, Added: len(fresh), Known: len(known)}
-		for i, p := range payouts {
+		out = &PayoutImport{Import: *imp, Added: len(fresh), Known: len(known), Booking: booking}
+		byID := map[string]banking.ProviderPayout{}
+		for _, p := range work {
+			byID[p.ID] = *p
+		}
+		for i := range payouts {
+			p := byID[ids[i]]
 			sum := banking.PayoutSummary{ProviderPayout: p, Totals: p.Totals()}
-			sum.ID, sum.Lines = ids[i], nil
+			sum.Lines = nil
 			out.Payouts = append(out.Payouts, sum)
 		}
 		return nil
