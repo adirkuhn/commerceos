@@ -18,8 +18,12 @@ function NavigateToCustomerButton({ id }: { id: string }) {
   return <button onClick={() => navigate(`/customers/${id}`)}>simulate search result click</button>
 }
 
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined }))
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
+  useAuth: () => ({
+    token: 'test-token', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null,
+    login: vi.fn(), logout: vi.fn(), isAuthenticated: true,
+  }),
 }))
 
 vi.mock('../../customers/api', () => ({
@@ -67,6 +71,7 @@ function customer(overrides: Partial<Customer> = {}): Customer {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.role = undefined
   vi.mocked(customersApi.listCustomers).mockResolvedValue([])
   vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [], total: 0 })
   vi.mocked(customersApi.listCustomerWhatsAppMessages).mockResolvedValue([])
@@ -76,6 +81,20 @@ beforeEach(() => {
 })
 
 describe('Customers list', () => {
+  it('offers a read-only user no add, merge or repair', async () => {
+    auth.role = 'customer_user'
+    vi.mocked(customersApi.listCompanyNamesFromBilling).mockResolvedValue([{ id: 'customer-1', customer_type: 'private',
+      client_number: '1', display_name: 'Jane Doe', email: 'jane@example.com', billing_company: 'Example BV' }])
+
+    render(<MemoryRouter><Customers /></MemoryRouter>)
+
+    expect(await screen.findByText('No customers yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /add/i })).not.toBeInTheDocument()
+    expect(screen.queryByText('Company name from billing company (1)')).not.toBeInTheDocument()
+    expect(customersApi.listCompanyNamesFromBilling).not.toHaveBeenCalled()
+    expect(customersApi.listCustomerDuplicates).not.toHaveBeenCalled()
+  })
+
   it('shows an empty state when there are no customers', async () => {
     render(<MemoryRouter><Customers /></MemoryRouter>)
 

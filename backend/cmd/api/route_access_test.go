@@ -1,0 +1,238 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
+	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/internal/config"
+)
+
+const routeTestSecret = "route-access-test-secret"
+
+// grants is a PermissionChecker holding exactly the rules given.
+type grants map[iamDomain.Rule]bool
+
+func (g grants) HasPermission(_ context.Context, _ string, rule iamDomain.Rule) (bool, error) {
+	return g[rule], nil
+}
+
+// granted is what the shared router's PermissionChecker answers; a test
+// sets it with grant.
+var granted = grants{}
+
+type currentGrants struct{}
+
+func (currentGrants) HasPermission(ctx context.Context, userID string, rule iamDomain.Rule) (bool, error) {
+	return granted.HasPermission(ctx, userID, rule)
+}
+
+// grant makes the shared router's customer_user hold exactly these rules
+// for the rest of the test.
+func grant(t *testing.T, g grants) {
+	t.Helper()
+	granted = g
+	t.Cleanup(func() { granted = grants{} })
+}
+
+var (
+	routerOnce   sync.Once
+	sharedRouter *gin.Engine
+)
+
+// testRouter is the real router of the API, built once (loading every
+// OpenAPI spec takes a while). No database or NATS behind it: the role
+// guard answers before any handler runs.
+func testRouter(t *testing.T) *gin.Engine {
+	t.Helper()
+	routerOnce.Do(func() {
+		gin.SetMode(gin.TestMode)
+		db, err := gorm.Open(postgres.Open("host=127.0.0.1 port=1 user=none dbname=none sslmode=disable connect_timeout=1"),
+			&gorm.Config{DisableAutomaticPing: true})
+		require.NoError(t, err)
+		cfg := config.Config{
+			JWTSecret: routeTestSecret,
+			// Mount the POS routes too, so they are classified like the rest.
+			LM2LicensePublicKeyURL: "http://127.0.0.1:1/public-key",
+			StorageDriver:          "local",
+			MediaUploadDir:         os.TempDir(),
+		}
+		sharedRouter = newRouter(cfg, db, nil, nil, nil, currentGrants{})
+	})
+	return sharedRouter
+}
+
+func roleToken(t *testing.T, role middleware.Role) string {
+	t.Helper()
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{
+		UserID:   "00000000-0000-0000-0000-000000000001",
+		TenantID: "00000000-0000-0000-0000-000000000002",
+		Role:     role,
+		RegisteredClaims: jwt.RegisteredClaims{
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+	}).SignedString([]byte(routeTestSecret))
+	require.NoError(t, err)
+	return tok
+}
+
+// concretePath fills a gin path's parameters with a uuid, which every
+// parameter accepts (RejectMalformedIDs wants one for ids).
+func concretePath(path string) string {
+	segs := strings.Split(path, "/")
+	for i, s := range segs {
+		if strings.HasPrefix(s, ":") || strings.HasPrefix(s, "*") {
+			segs[i] = "3f1c2a7e-8b4d-4c1e-9a0b-5d6e7f8a9b0c"
+		}
+	}
+	return strings.Join(segs, "/")
+}
+
+func send(r *gin.Engine, method, path, token string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(method, concretePath(path), strings.NewReader("{}"))
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func apiError(w *httptest.ResponseRecorder) middleware.APIError {
+	var body middleware.APIResponse
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.Error == nil {
+		return middleware.APIError{}
+	}
+	return *body.Error
+}
+
+func isWrite(method string) bool { return method != http.MethodGet && method != http.MethodHead }
+
+func asSet(keys []string) map[string]bool {
+	s := map[string]bool{}
+	for _, k := range keys {
+		s[k] = true
+	}
+	return s
+}
+
+// The rule format the Users page accepts (iam PermissionList).
+var ruleFormat = regexp.MustCompile(`^[a-z]+\.[a-z_]+\.[a-z_]+$`)
+
+// TestEveryWriteRouteIsGuarded walks every route the API registers: each
+// write must refuse a customer_user without rules with READ_ONLY_ROLE and
+// name a valid rule, unless the route access table lists it as staff work
+// or a read, or it is a public route (publicWrites). A new route fails
+// here until it is classified.
+func TestEveryWriteRouteIsGuarded(t *testing.T) {
+	r := testRouter(t)
+	user := roleToken(t, middleware.RoleCustomerUser)
+	open := asSet(append(append([]string{}, routeAccess.Staff...), routeAccess.Read...))
+	public := asSet(publicWrites)
+
+	seen := map[string]bool{}
+	checked := 0
+	for _, rt := range r.Routes() {
+		key := middleware.RouteKey(rt.Method, rt.Path)
+		seen[key] = true
+		if !isWrite(rt.Method) || open[key] || public[key] {
+			continue
+		}
+		checked++
+		w := send(r, rt.Method, rt.Path, user)
+		e := apiError(w)
+		if !assert.Equal(t, http.StatusForbidden, w.Code, "%s: a customer_user without rules must get 403 (classify it in route_access.go)", key) {
+			continue
+		}
+		assert.Equal(t, "READ_ONLY_ROLE", e.Code, key)
+		assert.Regexp(t, ruleFormat, e.Detail, "%s: the refusal names the rule that grants it", key)
+	}
+	assert.Greater(t, checked, 300, "the walk must reach the guarded routes")
+
+	for _, key := range append(append(append([]string{}, routeAccess.Staff...), routeAccess.Read...), publicWrites...) {
+		assert.True(t, seen[key], "%s is listed in route_access.go but no such route is registered", key)
+	}
+}
+
+// TestPublicWritesAreOutsideTheJWT: a route may sit in publicWrites only
+// while it really is public -- behind the JWT it would belong in the
+// role table instead.
+func TestPublicWritesAreOutsideTheJWT(t *testing.T) {
+	r := testRouter(t)
+	user := roleToken(t, middleware.RoleCustomerUser)
+	for _, key := range publicWrites {
+		method, path, _ := strings.Cut(key, " ")
+		w := send(r, method, path, user)
+		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "%s is behind the role guard, not public", key)
+	}
+}
+
+// TestCustomerUserMayDoStaffWork: the staff routes pass the guard for a
+// customer_user without any rule.
+func TestCustomerUserMayDoStaffWork(t *testing.T) {
+	r := testRouter(t)
+	user := roleToken(t, middleware.RoleCustomerUser)
+	for _, key := range append(append([]string{}, routeAccess.Staff...), routeAccess.Read...) {
+		method, path, _ := strings.Cut(key, " ")
+		w := send(r, method, path, user)
+		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, key)
+	}
+}
+
+// Representative writes per area, as the issue reproduced them: a
+// customer_user gets 403, an owner gets past the guard, and a
+// customer_user holding the rule gets past it too.
+func TestRoleGuard_representativeWrites(t *testing.T) {
+	cases := []struct {
+		method, path string
+		rule         iamDomain.Rule
+	}{
+		{http.MethodPost, "/api/v1/invoices", "oms.invoices.create"},
+		{http.MethodPost, "/api/v1/invoices/:id/send", "oms.invoices.send"},
+		{http.MethodPost, "/api/v1/customers", "contacts.customers.create"},
+		{http.MethodDelete, "/api/v1/customers/:id", "contacts.customers.delete"},
+		{http.MethodPost, "/api/v1/customers/company-names-from-billing", "contacts.customers.company_names_from_billing"},
+		{http.MethodDelete, "/api/v1/integrations/connections/:id", "integrations.connections.delete"},
+		{http.MethodPost, "/api/v1/bank-transactions/:id/matches", "finance.bank_transactions.matches"},
+		{http.MethodPost, "/api/v1/pms/products", "pms.products.create"},
+		{http.MethodPost, "/api/v1/quotes", "oms.quotes.create"},
+		{http.MethodPost, "/api/v1/procurement/purchase-orders", "buying.purchase_orders.create"},
+		{http.MethodPost, "/api/v1/inventory/batches/:id/write-off", "wms.batches.write_off"},
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+	owner := roleToken(t, middleware.RoleCustomerOwner)
+	r := testRouter(t)
+	for _, tc := range cases {
+		key := tc.method + " " + tc.path
+
+		grant(t, grants{})
+		w := send(r, tc.method, tc.path, user)
+		require.Equal(t, http.StatusForbidden, w.Code, key)
+		assert.Equal(t, "READ_ONLY_ROLE", apiError(w).Code, key)
+		assert.Equal(t, string(tc.rule), apiError(w).Detail, key)
+
+		w = send(r, tc.method, tc.path, owner)
+		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "owner: %s", key)
+
+		grant(t, grants{tc.rule: true})
+		w = send(r, tc.method, tc.path, user)
+		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "customer_user with %s: %s", tc.rule, key)
+	}
+}

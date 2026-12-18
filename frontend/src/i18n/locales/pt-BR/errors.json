@@ -133,6 +133,7 @@
   "FILE_REQUIRED": "Escolha um arquivo.",
   "FILE_REQUIRED_MAX_10MB": "Escolha um arquivo de no máximo 10 MB.",
   "FORBIDDEN": "Você não tem permissão para fazer isso.",
+  "READ_ONLY_ROLE": "Seu papel só pode ver isto. Peça a um proprietário ou administrador para fazer isso, ou para dar ao seu grupo esta permissão",
   "HTTP_ERROR": "Não foi possível acessar o servidor. Verifique sua conexão e tente de novo.",
   "IAM_ALREADY_MEMBER": "Este usuário já está no grupo.",
   "IAM_GROUP_NAME_TAKEN": "Já existe um grupo com este nome.",

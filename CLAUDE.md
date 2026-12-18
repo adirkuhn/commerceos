@@ -195,11 +195,18 @@ type Claims struct {
 ```
 
 ### Fine-grained RBAC
-Table `user_permissions (user_id, tenant_id, rule TEXT)`. Rule format: `{system}.{resource}.{action}` — e.g. `pms.product.create`, `pms.sku.update`. Check RBAC in use case layer after role check passes.
+Rules are granted to groups (`iam_group_permissions`, users join groups). Rule format: `{system}.{resource}.{action}` — e.g. `pms.products.create`, `oms.invoices.send`.
+
+### Write guard (one table for every route)
+`middleware.RoleGuard` sits on the whole JWT-protected `/api/v1` and reads `backend/cmd/api/route_access.go`:
+- Reads (GET/HEAD) are open to every role (a group may still add `RequireRole` for a restricted read).
+- Every write is owner/admin/super_admin only by default. A `customer_user` passes when one of their groups holds the route's rule, derived from the route: system from the table's `Systems` (by first path segment), resource = first segment (second under a namespace like `/pms`), action = `create`/`update`/`delete` by method, or a POST's last segment (`POST /invoices/:id/send` → `oms.invoices.send`). A refusal is 403 `READ_ONLY_ROLE` with the rule as detail.
+- `Staff` lists the warehouse writes any role may make (scan, pick, pack, labels from packing, receiving); `Read` lists POSTs that only read.
+- `route_access_test.go` walks every registered route: a new write route fails until classified; routes outside the JWT (webhooks, storefront, POS, public quote page, scanner claim, theme editor) must be listed in `publicWrites` with the reason.
 
 ### Auth middleware flow
 1. `middleware.JWT` extracts + validates Bearer token → stores claims in gin context + propagates tenant to `context.Context`.
-2. `middleware.RequireRole(...)` guards route groups by role.
+2. `middleware.RoleGuard` (on `/api/v1`) refuses writes the role may not make; `middleware.RequireRole(...)` restricts a whole group further.
 3. Use case reads claims from context via `tenant.IDFromContext` / `tenant.IsSuperAdmin`.
 
 ---
