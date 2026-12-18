@@ -609,6 +609,7 @@
   "INVOICE_BULK_EMPTY": "Selecteer minstens één factuur.",
   "INVOICE_BULK_TOO_MANY": "Selecteer maximaal 200 facturen tegelijk.",
   "INVOICE_BULK_NO_EMAIL": "Geen e-mailadres om naar te sturen.",
+  "INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED": "Betaald bij het afrekenen, maar de betaling staat niet op de factuur, dus die is niet verstuurd.",
   "INVOICE_NOTHING_TO_PAY": "Er staat niets meer open.",
   "INVOICE_BULK_NO_PDF": "Geen van de geselecteerde facturen kon worden afgedrukt.",
   "TAX_CLASS_DEFAULT_UNDELETABLE": "De standaard btw-klasse kan niet worden verwijderd.",

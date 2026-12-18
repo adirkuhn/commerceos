@@ -1,6 +1,7 @@
 package invoices
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -16,7 +17,25 @@ var (
 	ErrBulkNoEmail  = errs.New("INVOICE_BULK_NO_EMAIL", "the invoice has no email address to send it to")
 	ErrNothingToPay = errs.New("INVOICE_NOTHING_TO_PAY", "the invoice has nothing left to pay")
 	ErrBulkNoPDF    = errs.New("INVOICE_BULK_NO_PDF", "none of the selected invoices could be printed")
+	// ErrBulkOrderPaymentNotRecorded: see OrderPaymentHeldError.
+	ErrBulkOrderPaymentNotRecorded = errs.New("INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED",
+		"the customer paid this order at checkout but its payment is not recorded on the invoice, so it was not sent")
 )
+
+// OrderPaymentHeldError is an invoice bulk sending held back: its order
+// was paid at checkout but the payment is not recorded on it, so it still
+// asks to be paid and would ask the customer to pay again. Reason is why
+// the payment is not recorded, as the invoice's sheet says it (the order
+// payment state: no_account, not_booked, amounts_differ, ready).
+type OrderPaymentHeldError struct {
+	Reason string
+}
+
+func (e *OrderPaymentHeldError) Error() string {
+	return ErrBulkOrderPaymentNotRecorded.Error() + " (" + e.Reason + ")"
+}
+
+func (e *OrderPaymentHeldError) Unwrap() error { return ErrBulkOrderPaymentNotRecorded }
 
 // BulkIDs is a selection of invoices to act on: trimmed, each once, in
 // the order given, at most MaxBulk.
@@ -60,6 +79,16 @@ func (o BulkOutcome) Code() string {
 		return code
 	}
 	return "INTERNAL"
+}
+
+// Reason says more about why the invoice was not handled, when its error
+// does (OrderPaymentHeldError); "" otherwise.
+func (o BulkOutcome) Reason() string {
+	var held *OrderPaymentHeldError
+	if errors.As(o.Err, &held) {
+		return held.Reason
+	}
+	return ""
 }
 
 // PayInFull is what is left to pay on an issued invoice on the day, to

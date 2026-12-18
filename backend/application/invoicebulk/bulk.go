@@ -23,6 +23,9 @@ type (
 		// IssueByHand issues as the shop does by hand: one made from a
 		// paid order records the order's payment too.
 		IssueByHand(ctx context.Context, id string) (*invoices.Invoice, error)
+		// OrderPayment is the payment of an issued invoice's order, or
+		// why it is not recorded.
+		OrderPayment(ctx context.Context, invoiceID string) (*appinvoices.OrderPayment, error)
 		DeleteDraft(ctx context.Context, id string) error
 		RecordPayment(ctx context.Context, invoiceID string, in appinvoices.PaymentInput) (*invoices.Invoice, error)
 	}
@@ -63,10 +66,15 @@ type SendInput struct {
 
 // Send emails each invoice to the address it is billed to, with its
 // workflow's email. External invoices are not sent from here, and an
-// invoice without an address is left out.
+// invoice without an address is left out. So is one whose order was paid
+// at checkout while its payment is not recorded on it (a draft is issued
+// all the same, as by hand): it asks to be paid, and the customer paid.
 func (s *Service) Send(ctx context.Context, ids []string, in SendInput) ([]invoices.BulkOutcome, error) {
 	return s.each(ids, func(id string) error {
 		if err := s.issueIfDraft(ctx, id, in.IssueDrafts); err != nil {
+			return err
+		}
+		if err := s.paidAtCheckout(ctx, id); err != nil {
 			return err
 		}
 		email, err := s.docs.InvoiceEmail(ctx, id)
@@ -156,6 +164,19 @@ func (s *Service) issueIfDraft(ctx context.Context, id string, issue bool) error
 	}
 	_, err = s.invoices.IssueByHand(ctx, id)
 	return err
+}
+
+// paidAtCheckout is an OrderPaymentHeldError when the issued invoice's
+// order was paid at checkout and its payment is not recorded on it.
+func (s *Service) paidAtCheckout(ctx context.Context, id string) error {
+	p, err := s.invoices.OrderPayment(ctx, id)
+	if err != nil {
+		return err
+	}
+	if p.State.PaidUnrecorded() {
+		return &invoices.OrderPaymentHeldError{Reason: string(p.State)}
+	}
+	return nil
 }
 
 // each runs do for every invoice of the selection, keeping its outcome.

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 )
 
@@ -71,4 +72,17 @@ func TestBulkInvoicePdfs_NoneCouldBePrinted(t *testing.T) {
 
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
 	assert.Contains(t, w.Body.String(), "INVOICE_BULK_NO_PDF")
+}
+
+// An invoice whose order was paid at checkout, its payment not recorded,
+// is not emailed: the outcome says so and why (#174).
+func TestBulkSendInvoices_HoldsBackAPaidOrderWhosePaymentIsNotRecorded(t *testing.T) {
+	*docs = stubDocs{}
+	s := &stubService{inv: invoices.Invoice{ID: "inv-1", Status: invoices.Issued}, orderPay: appinvoices.OrderPayment{State: appinvoices.OrderPaymentNoAccount}}
+
+	w := serve(s, http.MethodPost, "/api/v1/invoices/bulk/send", map[string]any{"ids": []string{"inv-1"}, "issue_drafts": true})
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":[{"id":"inv-1","ok":false,"error_code":"INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED","reason":"no_account"}]}`, w.Body.String())
+	assert.Empty(t, docs.sentID, "not emailed")
 }
