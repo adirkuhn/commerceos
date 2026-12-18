@@ -72,7 +72,7 @@ describe('reading a document', () => {
     expect(document.querySelector('[data-mark="unsure"]')).toBeNull()
   })
 
-  it('says how often the AI read the document, and reads no more once it is used up', async () => {
+  it('says how often the AI read the document, and past the cap reads again with the rules only', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ source: 'ai', ai_reads: 1 }) }))
     const { unmount } = page()
     expect(await screen.findByText('AI reading used 1 of 3 for this document')).toBeInTheDocument()
@@ -80,12 +80,15 @@ describe('reading a document', () => {
     unmount()
 
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ source: 'ai', ai_reads: 3 }) }))
+    vi.mocked(api.readIncomingAgain).mockResolvedValue(reading({ status: 'pending', ai_reads: 3 }))
     page()
-    expect(await screen.findByText('AI reading used 3 of 3 for this document')).toBeInTheDocument()
+    const note = 'AI reading used 3 of 3 for this document — reading again uses the rules only'
+    expect(await screen.findByText(note)).toBeInTheDocument()
     const again = screen.getByTestId('incoming-read-again')
-    expect(again).toBeDisabled()
-    expect(again).toHaveAccessibleDescription(/AI reading used 3 of 3 for this document/)
-    expect(api.readIncomingAgain).not.toHaveBeenCalled()
+    expect(again).toBeEnabled()
+    expect(again).toHaveAccessibleDescription(note)
+    await userEvent.click(again)
+    await waitFor(() => expect(api.readIncomingAgain).toHaveBeenCalledWith('t', 'doc-1'))
   })
 
   it('says nothing of AI reads when the AI never read the document', async () => {

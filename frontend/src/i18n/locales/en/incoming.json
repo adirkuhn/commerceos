@@ -199,7 +199,7 @@
     "nothingNew": "The file was read; nothing new to fill in.",
     "again": "Read again",
     "aiReads": "AI reading used {{used}} of {{max}} for this document",
-    "aiReadsUsedUp": "The AI connection has read this document as often as it may. Fill in or correct the fields by hand.",
+    "aiReadsUsedUp": "AI reading used {{used}} of {{max}} for this document — reading again uses the rules only",
     "source": {
       "e_invoice": "e-invoice",
       "text": "PDF text",

@@ -359,8 +359,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
   // A draft's file can be read (again) once it is not being read already.
   const canRead = draft && files.length > 0 && doc.reading?.status !== 'pending'
   const editing = draft && payable && (linesOpen ?? doc.lines.length === 0)
-  // The AI connection reads one document a few times at most; once it has,
-  // reading again would change nothing, so it is not offered.
+  // The AI connection reads one document a few times at most; past that,
+  // reading again (e.g. after adding a file) uses the rules only.
   const aiReads = doc.reading?.ai_reads ?? 0
   const aiReadsMax = doc.reading?.ai_reads_max ?? 0
   const aiUsedUp = aiReadsMax > 0 && aiReads >= aiReadsMax
@@ -380,13 +380,13 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
         </span>
         <div className="ml-auto flex items-center gap-2">
           {canRead && aiReads > 0 && (
-            <span id="incoming-ai-reads" className="text-2xs text-ink-4" title={aiUsedUp ? t('reading.aiReadsUsedUp') : undefined}>
-              {t('reading.aiReads', { used: aiReads, max: aiReadsMax })}
+            <span id="incoming-ai-reads" className="text-2xs text-ink-4">
+              {t(aiUsedUp ? 'reading.aiReadsUsedUp' : 'reading.aiReads', { used: aiReads, max: aiReadsMax })}
             </span>
           )}
           {canRead && (
-            <button type="button" onClick={() => { void readAgain() }} disabled={readingBusy || aiUsedUp} data-testid="incoming-read-again"
-              aria-describedby={aiReads > 0 ? 'incoming-ai-reads' : undefined} title={aiUsedUp ? t('reading.aiReadsUsedUp') : undefined}
+            <button type="button" onClick={() => { void readAgain() }} disabled={readingBusy} data-testid="incoming-read-again"
+              aria-describedby={aiReads > 0 ? 'incoming-ai-reads' : undefined}
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover disabled:opacity-50">
               <RotateCw size={13} aria-hidden /> {t('reading.again')}
             </button>
