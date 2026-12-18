@@ -112,6 +112,7 @@ func TestIncomingRecognition_GoesWithItsDocument(t *testing.T) {
 // #180: how often a document was sent to the AI connection is kept, so
 // reading it again can stop at incoming.MaxAIReads.
 func TestIncomingRecognition_KeepsTheAIReads(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
