@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	genoms "github.com/adirkuhn/commerceos/api/oms"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
@@ -19,7 +20,7 @@ type markOrderPickedUC interface {
 }
 
 type listPackingQueueUC interface {
-	Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView) (*appoms.ListQueueResult, error)
+	Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*appoms.ListQueueResult, error)
 }
 
 // lockActorFrom maps the caller's JWT to who is asking for a session lock:
@@ -38,14 +39,14 @@ func lockActorFrom(claims *middleware.Claims) omsDomain.LockActor {
 }
 
 func (h *Handler) ListPackingQueue(c *gin.Context, params genoms.ListPackingQueueParams) {
-	h.respondWithQueue(c, h.listPackingQueue, params.Page, params.PerPage, (*string)(params.View))
+	h.respondWithQueue(c, h.listPackingQueue, params.Page, params.PerPage, (*string)(params.View), params.Date)
 }
 
 func (h *Handler) ListPickingQueue(c *gin.Context, params genoms.ListPickingQueueParams) {
-	h.respondWithQueue(c, h.listPickingQueue, params.Page, params.PerPage, (*string)(params.View))
+	h.respondWithQueue(c, h.listPickingQueue, params.Page, params.PerPage, (*string)(params.View), params.Date)
 }
 
-func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pageParam, perPageParam *int, viewParam *string) {
+func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pageParam, perPageParam *int, viewParam, dateParam *string) {
 	page, perPage := 1, 20
 	if pageParam != nil {
 		page = *pageParam
@@ -61,7 +62,15 @@ func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pagePa
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	result, err := uc.Execute(c.Request.Context(), page, perPage, view)
+	rawDay := ""
+	if dateParam != nil {
+		rawDay = *dateParam
+	}
+	day, err := omsDomain.ParseQueueDay(rawDay)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	result, err := uc.Execute(c.Request.Context(), page, perPage, view, day)
 	if err := mapError(c, err); err != nil {
 		return
 	}
@@ -78,6 +87,23 @@ func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pagePa
 		entries[i] = genoms.QueueEntry{SalesOrder: orders[i], Lock: toGenQueueLock(e.Lock), InPacking: e.InPacking}
 	}
 	resp := genoms.OrderQueue{Entries: entries, Total: result.Total}
+	if result.Counts != nil {
+		resp.Counts = &genoms.QueueTabCounts{Regular: result.Counts.Regular, Frozen: result.Counts.Frozen}
+	}
+	if result.Days != nil {
+		days := make([]genoms.QueueDayCount, len(result.Days))
+		for i, d := range result.Days {
+			days[i] = genoms.QueueDayCount{Count: d.Count}
+			if d.Date != nil {
+				days[i].Date = &openapi_types.Date{Time: *d.Date}
+			}
+		}
+		resp.Days = &days
+	}
+	if result.Day != nil {
+		listed := result.Day.String()
+		resp.Date = &listed
+	}
 	c.JSON(http.StatusOK, genoms.OrderQueueResponse{Data: &resp})
 }
 

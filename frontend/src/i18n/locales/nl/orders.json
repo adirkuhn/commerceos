@@ -467,6 +467,7 @@
     "all": "In te pakken",
     "packed": "Ingepakt",
     "dayFilter": "Bezorgdag",
-    "allDays": "Alle dagen"
+    "allDays": "Alle dagen",
+    "loadMore": "Meer tonen ({{shown}} van {{total}})"
   }
 }

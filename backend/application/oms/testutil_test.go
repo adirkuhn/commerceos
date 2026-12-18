@@ -94,6 +94,14 @@ type stubSalesOrderRepo struct {
 	listTotal              int64
 	listErr                error
 	gotListFilter          omsDomain.ListSalesOrdersFilter
+	// countFor answers Count (0 when nil); gotCountFilters records every
+	// filter counted. dayCounts/dayCountErr answer CountByDeliveryDay.
+	countFor        func(omsDomain.ListSalesOrdersFilter) int64
+	countErr        error
+	gotCountFilters []omsDomain.ListSalesOrdersFilter
+	dayCounts       []omsDomain.DeliveryDayCount
+	dayCountErr     error
+	gotDayFilter    *omsDomain.ListSalesOrdersFilter
 	updateErr              error
 	gotUpdateID            string
 	gotUpdateFields        map[string]any
@@ -147,6 +155,20 @@ func (s *stubSalesOrderRepo) List(_ context.Context, filter omsDomain.ListSalesO
 		return nil, 0, s.listErr
 	}
 	return s.listResult, s.listTotal, nil
+}
+func (s *stubSalesOrderRepo) Count(_ context.Context, filter omsDomain.ListSalesOrdersFilter) (int64, error) {
+	s.gotCountFilters = append(s.gotCountFilters, filter)
+	if s.countErr != nil {
+		return 0, s.countErr
+	}
+	if s.countFor == nil {
+		return 0, nil
+	}
+	return s.countFor(filter), nil
+}
+func (s *stubSalesOrderRepo) CountByDeliveryDay(_ context.Context, filter omsDomain.ListSalesOrdersFilter) ([]omsDomain.DeliveryDayCount, error) {
+	s.gotDayFilter = &filter
+	return s.dayCounts, s.dayCountErr
 }
 func (s *stubSalesOrderRepo) ListByConnection(_ context.Context, _ string) ([]omsDomain.SalesOrder, error) {
 	return s.byConnection, s.listByConnectionErr

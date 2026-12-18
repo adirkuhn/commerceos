@@ -39,6 +39,11 @@ describe('useQueueView', () => {
     expect(result.current.q.day).toBeNull()
   })
 
+  it('shows the next delivery day on the Frozen tab unless a day is picked (#2)', () => {
+    expect(renderHook(() => useQueueView(), { wrapper: at('/packing?queue=frozen') }).result.current.day).toBe('next')
+    expect(renderHook(() => useQueueView(), { wrapper: at('/packing?queue=frozen&date=all') }).result.current.day).toBe('all')
+  })
+
   it('ignores a day on the other tabs', () => {
     expect(renderHook(() => useQueueView(), { wrapper: at('/packing?date=2026-12-12') }).result.current.day).toBeNull()
   })

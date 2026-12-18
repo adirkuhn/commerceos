@@ -470,6 +470,7 @@
     "all": "A embalar",
     "packed": "Embalados",
     "dayFilter": "Dia de entrega",
-    "allDays": "Todos os dias"
+    "allDays": "Todos os dias",
+    "loadMore": "Mostrar mais ({{shown}} de {{total}})"
   }
 }

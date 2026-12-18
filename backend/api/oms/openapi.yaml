@@ -482,9 +482,16 @@ paths:
             shipping method still to be booked); frozen lists only those,
             by delivery date then slot.
           schema: { type: string, enum: [all, regular, frozen], default: all }
+        - $ref: '#/components/parameters/QueueDate'
       responses:
         '200':
           description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderQueueResponse'
+        '422':
+          description: view or date is not one of the allowed values
           content:
             application/json:
               schema:
@@ -516,9 +523,16 @@ paths:
             shipping method still to be booked); frozen lists only those,
             by delivery date then slot.
           schema: { type: string, enum: [all, regular, frozen], default: all }
+        - $ref: '#/components/parameters/QueueDate'
       responses:
         '200':
           description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderQueueResponse'
+        '422':
+          description: view or date is not one of the allowed values
           content:
             application/json:
               schema:
@@ -1466,6 +1480,15 @@ paths:
 
 components:
   parameters:
+    QueueDate:
+      name: date
+      in: query
+      description: >
+        Frozen view only: the delivery day to list -- a date (YYYY-MM-DD),
+        none (orders not booked yet), next (the earliest booked day still
+        in the queue, an overdue day first; every day when none is booked)
+        or all (default). Ignored on the other views.
+      schema: { type: string, maxLength: 10 }
     id:
       name: id
       in: path
@@ -1877,7 +1900,43 @@ components:
         entries:
           type: array
           items: { $ref: '#/components/schemas/QueueEntry' }
-        total: { type: integer, format: int64 }
+        total:
+          type: integer
+          format: int64
+          description: Every order the page is from -- on the frozen view only the delivery day listed (date).
+        counts:
+          $ref: '#/components/schemas/QueueTabCounts'
+        days:
+          type: array
+          nullable: true
+          description: >
+            The frozen view's delivery days with how many orders each, every
+            day (not only date), earliest first, the orders not booked yet
+            last (date null). Left out on the other views.
+          items: { $ref: '#/components/schemas/QueueDayCount' }
+        date:
+          type: string
+          nullable: true
+          description: >
+            The day the frozen view lists -- a date (YYYY-MM-DD), none (not
+            booked yet) or all; next resolved to its day. Left out on the other
+            views.
+
+    QueueTabCounts:
+      type: object
+      nullable: true
+      description: How many orders the regular and frozen tabs hold, on those views; left out on all.
+      required: [regular, frozen]
+      properties:
+        regular: { type: integer, format: int64 }
+        frozen: { type: integer, format: int64 }
+
+    QueueDayCount:
+      type: object
+      required: [date, count]
+      properties:
+        date: { type: string, format: date, nullable: true }
+        count: { type: integer, format: int64 }
 
     OrderQueueResponse:
       type: object

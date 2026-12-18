@@ -467,6 +467,7 @@
     "all": "To pack",
     "packed": "Packed",
     "dayFilter": "Delivery day",
-    "allDays": "All days"
+    "allDays": "All days",
+    "loadMore": "Show more ({{shown}} of {{total}})"
   }
 }

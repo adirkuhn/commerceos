@@ -5,8 +5,8 @@ import { useMemberNames } from '../team/hooks/useMemberNames'
 import { canTakeOverLocks } from '../packing/lockDisplay'
 import { useAuth } from '../auth/AuthContext'
 import { usePickingQueue } from '../oms/hooks/usePackingQueue'
-import { useQueueView } from '../oms/queueView/useQueueView'
-import { queueViewSearch } from '../oms/queueView/queueView'
+import type { QueueTab, QueueViewState } from '../oms/queueView/useQueueView'
+import { QUEUE_PARAM, queueViewSearch } from '../oms/queueView/queueView'
 import { PICKING_PATH } from './pickingDisplay'
 import { ReadOnlyOrderItems } from './ReadOnlyOrderItems'
 import { useQueryString } from '../routing/useQueryState'
@@ -31,7 +31,7 @@ import { ScanErrorDialog, StartOverDialog } from './PickingDialogs'
 // Session id rather than order id: reopening is a read (get session -> get
 // its order), never a startOrResume, which would fail once the order is
 // fulfilled by completing the session.
-export function ScanPicking() {
+export function ScanPicking({ queueView }: { queueView: QueueViewState }) {
   const { token, user } = useAuth()
   const { t } = useTranslation(['picking', 'common'])
 
@@ -40,8 +40,7 @@ export function ScanPicking() {
   // (?view=<orderId>, so refresh/Back work) instead of a picking session.
   const navigate = useNavigate()
   const location = useLocation()
-  const queueView = useQueueView()
-  const queue = usePickingQueue(token ?? '', queueView.view)
+  const queue = usePickingQueue(token ?? '', queueView.view, queueView.day)
   const [viewId, openView] = useQueryString('view', { history: 'push' })
   const viewEntry = queue.entries.find(e => e.sales_order.id === viewId && e.in_packing)
   const nameFor = useMemberNames(token ?? '')
@@ -67,12 +66,18 @@ export function ScanPicking() {
     ps.selectOrder(order)
   }
 
+  // The Packed tab is a list of its own: it closes the open session.
+  function setTab(tab: QueueTab) {
+    if (tab === 'packed' && ps.urlSessionId) navigate(`${PICKING_PATH}?${QUEUE_PARAM}=${tab}`)
+    else queueView.setTab(tab)
+  }
+
   const progress = pickProgress(session)
 
   return (
     <div className="flex h-full">
       <PickingQueueSidebar
-        queueView={queueView}
+        queueView={{ ...queueView, setTab }} summary={queue}
         entries={queue.entries} loading={queue.loading} error={queue.error}
         activeOrderId={activeOrder?.id ?? null} activeInProgress={session?.session.status === 'in_progress'}
         viewId={viewId} nameFor={nameFor} onSelect={selectEntry}

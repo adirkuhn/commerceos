@@ -361,7 +361,25 @@ export interface QueueEntry {
 
 export interface OrderQueue {
   entries: QueueEntry[]
+  // Every order the page is from (on the frozen view: the day listed).
   total: number
+  // Regular / frozen tab counts, on those views.
+  counts?: QueueTabCounts
+  // The frozen view's delivery days, earliest first; date null: not
+  // booked yet.
+  days?: QueueDayCount[]
+  // The day the frozen view lists: a date, 'none' or 'all'.
+  date?: string
+}
+
+export interface QueueTabCounts {
+  regular: number
+  frozen: number
+}
+
+export interface QueueDayCount {
+  date: string | null
+  count: number
 }
 
 // The label an order currently has (shipping's newest shipment not

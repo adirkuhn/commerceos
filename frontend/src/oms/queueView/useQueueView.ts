@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useModules } from '../../modules/ModulesProvider'
 import { useQueryString } from '../../routing/useQueryState'
-import { DATE_PARAM, QUEUE_PARAM, type QueueView } from './queueView'
+import { DATE_PARAM, NEXT_DAY, QUEUE_PARAM, type QueueView } from './queueView'
 
 // The tabs above a picking/packing queue: regular/frozen while the shop
 // has Deliveries (own delivery on appointments), else the whole queue
@@ -16,8 +16,9 @@ export interface QueueViewState {
   split: boolean
   // The packed tab is offered.
   withPacked: boolean
-  // The Frozen tab's delivery day ("YYYY-MM-DD" or NOT_SCHEDULED); null:
-  // every day. Always null on the other tabs.
+  // The Frozen tab's delivery day: "YYYY-MM-DD", NOT_SCHEDULED, ALL_DAYS,
+  // or NEXT_DAY (the default: the next delivery day). Always null on the
+  // other tabs.
   day: string | null
   setTab: (tab: QueueTab) => void
   setDay: (day: string | null) => void
@@ -51,5 +52,5 @@ export function useQueueView({ withPacked = false }: { withPacked?: boolean } = 
     next.delete(DATE_PARAM)
     return next
   })
-  return { tab, view, split, withPacked, day: tab === 'frozen' ? dateParam : null, setTab, setDay }
+  return { tab, view, split, withPacked, day: tab === 'frozen' ? dateParam ?? NEXT_DAY : null, setTab, setDay }
 }

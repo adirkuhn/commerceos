@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { WHOLE_QUEUE } from '../../oms/queueView/useQueueView'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -55,7 +56,7 @@ function detail(scans: PickScan[] = []): PickingSessionDetail {
 
 async function openOrder() {
   const user = userEvent.setup()
-  renderAt(<ScanPicking />, '/picking')
+  renderAt(<ScanPicking queueView={WHOLE_QUEUE} />, '/picking')
   await user.click(await screen.findByText('#1001'))
   await screen.findByText('Widget')
   return user

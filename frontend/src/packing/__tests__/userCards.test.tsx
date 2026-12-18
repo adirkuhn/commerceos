@@ -13,6 +13,7 @@ import { PackedOrdersList } from '../packed/PackedOrdersList'
 import { PackedOrderPanel } from '../packed/PackedOrderPanel'
 import { PickingQueueSidebar } from '../../picking/PickingQueueSidebar'
 import { PickingListMode } from '../../picking/PickingListMode'
+import { WHOLE_QUEUE } from '../../oms/queueView/useQueueView'
 import { ReadOnlyOrderItems } from '../../picking/ReadOnlyOrderItems'
 import { PickingLockBanner } from '../../picking/PickingSessionHeader'
 import { TodayList } from '../../handover/TodayList'
@@ -58,7 +59,7 @@ describe('user cards', () => {
 
   it('a lock in the picking list shows its holder’s card', async () => {
     vi.mocked(omsApi.listPickingQueue).mockResolvedValue({ entries: locked, total: 1 })
-    asOwner(<PickingListMode token="tok" />, '/picking')
+    asOwner(<PickingListMode token="tok" queueView={WHOLE_QUEUE} />, '/picking')
 
     await expectHoverCard(await screen.findByText(/^Picking · /), USER_PATH)
   })

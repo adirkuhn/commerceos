@@ -195,20 +195,42 @@ describe('PackingOrderQueue views', () => {
     expect(groups).toEqual(['Sat, Dec 1209:00–22:002', 'Sun, Dec 1314:00–22:001', 'No delivery appointment1'])
   })
 
-  it('shows one delivery day and picks another from its chips', async () => {
+  const summary = (over: Partial<NonNullable<Props['summary']>> = {}): NonNullable<Props['summary']> => ({
+    total: 1, counts: { regular: 130, frozen: 163 }, listedDay: '2026-12-13', hasMore: false, loadMore: vi.fn(),
+    days: [{ date: '2026-12-12', count: 120 }, { date: '2026-12-13', count: 40 }, { date: null, count: 3 }], ...over,
+  })
+
+  it("shows the day chips and counts the server gives, not the loaded orders'", async () => {
     const setDay = vi.fn()
     renderQueue({
-      queueView: { tab: 'frozen', view: 'frozen', split: true, withPacked: false, day: '2026-12-13', setTab: vi.fn(), setDay },
-      entries: [booked('a', '2001', '2026-12-12'), booked('b', '2002', '2026-12-12'), booked('c', '2003', '2026-12-13', '14:00')],
+      queueView: { tab: 'frozen', view: 'frozen', split: true, withPacked: false, day: 'next', setTab: vi.fn(), setDay },
+      entries: [booked('c', '2003', '2026-12-13', '14:00')], summary: summary(),
     })
 
-    expect(screen.getAllByTestId('appointment-group').map(h => h.textContent)).toEqual(['Sun, Dec 1314:00–22:001'])
     const days = screen.getByRole('group', { name: 'Delivery day' })
-    expect(within(days).getByRole('button', { name: 'Sun, Dec 13 1' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(within(days).getByRole('button', { name: 'Sat, Dec 12 2' }))
+    expect(within(days).getByRole('button', { name: 'Sun, Dec 13 40' })).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(within(days).getByRole('button', { name: 'Sat, Dec 12 120' }))
     expect(setDay).toHaveBeenCalledWith('2026-12-12')
-    await userEvent.click(within(days).getByRole('button', { name: 'All days 3' }))
-    expect(setDay).toHaveBeenCalledWith(null)
+    await userEvent.click(within(days).getByRole('button', { name: 'No delivery appointment 3' }))
+    expect(setDay).toHaveBeenCalledWith('none')
+    await userEvent.click(within(days).getByRole('button', { name: 'All days 163' }))
+    expect(setDay).toHaveBeenCalledWith('all')
+  })
+
+  it('shows each tab its count', () => {
+    renderQueue({ queueView: { tab: 'regular', view: 'regular', split: true, withPacked: false, day: null, setTab: vi.fn(), setDay: vi.fn() }, summary: summary() })
+
+    expect(screen.getByRole('tab', { name: 'Regular 130' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Frozen 163' })).toBeInTheDocument()
+  })
+
+  it('reads more orders past the first page', async () => {
+    const loadMore = vi.fn()
+    renderQueue({ summary: summary({ total: 250, hasMore: true, loadMore }) })
+
+    expect(screen.getByText('250 to pack')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Show more (4 of 250)' }))
+    expect(loadMore).toHaveBeenCalled()
   })
 
   it('has no tabs while the queue is not split', () => {

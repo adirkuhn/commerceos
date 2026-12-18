@@ -52,3 +52,35 @@ describe('usePackingQueue', () => {
     expect(api.listPackingQueue).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('usePackingQueue paging and days', () => {
+  const entry = (id: string) => ({ sales_order: { id } as OrderQueue['entries'][number]['sales_order'], lock: null, in_packing: false })
+
+  it("asks the frozen view for its day and keeps the server's counts", async () => {
+    vi.mocked(api.listPackingQueue).mockResolvedValue({
+      entries: [entry('a')], total: 1, counts: { regular: 4, frozen: 9 }, days: [{ date: '2026-12-12', count: 1 }], date: '2026-12-12',
+    })
+
+    const { result } = renderHook(() => usePackingQueue('tok', 'frozen', 'next'))
+
+    await waitFor(() => expect(result.current.listedDay).toBe('2026-12-12'))
+    expect(api.listPackingQueue).toHaveBeenCalledWith('tok', { perPage: 100, view: 'frozen', day: 'next' })
+    expect(result.current.counts).toEqual({ regular: 4, frozen: 9 })
+    expect(result.current.days).toEqual([{ date: '2026-12-12', count: 1 }])
+  })
+
+  it('reads the next page on loadMore and keeps both', async () => {
+    vi.mocked(api.listPackingQueue).mockImplementation(async (_t, params) =>
+      params?.page === 2 ? { entries: [entry('b')], total: 2 } : { entries: [entry('a')], total: 2 })
+
+    const { result } = renderHook(() => usePackingQueue('tok', 'regular'))
+    await waitFor(() => expect(result.current.entries).toHaveLength(1))
+    expect(result.current.hasMore).toBe(true)
+
+    act(() => result.current.loadMore())
+
+    await waitFor(() => expect(result.current.entries.map(e => e.sales_order.id)).toEqual(['a', 'b']))
+    expect(api.listPackingQueue).toHaveBeenCalledWith('tok', { page: 2, perPage: 100, view: 'regular' })
+    expect(result.current.hasMore).toBe(false)
+  })
+})

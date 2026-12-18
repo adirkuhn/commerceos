@@ -25,7 +25,7 @@ func TestListPackingQueue_listsAwaitingOrdersWithTheirLocks(t *testing.T) {
 	}}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, pickingRepo, packingRepo, &stubPackScanRepo{})
 
-	result, err := uc.Execute(context.Background(), 2, 3, omsDomain.QueueViewAll)
+	result, err := uc.Execute(context.Background(), 2, 3, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPacking)
@@ -46,7 +46,7 @@ func TestListPackingQueue_defaultsAndCapsPaging(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
-	_, err := uc.Execute(context.Background(), 0, 100000, omsDomain.QueueViewAll)
+	_, err := uc.Execute(context.Background(), 0, 100000, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.Equal(t, 200, salesOrderRepo.gotListFilter.Limit)
@@ -57,7 +57,7 @@ func TestListPackingQueue_skipsSessionLookupsForEmptyPage(t *testing.T) {
 	pickingRepo := &stubPickingSessionRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, pickingRepo, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
-	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.Empty(t, result.Entries)
@@ -69,15 +69,15 @@ func TestListPackingQueue_propagatesErrors(t *testing.T) {
 	orders := []omsDomain.SalesOrder{{ID: "so-1"}}
 
 	_, err := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listErr: boom}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 	assert.ErrorIs(t, err, boom)
 
 	_, err = appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: orders}, &stubPickingSessionRepo{openErr: boom}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
-		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 	assert.ErrorIs(t, err, boom)
 
 	_, err = appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: orders}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{listActiveErr: boom}, &stubPackScanRepo{}).
-		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 	assert.ErrorIs(t, err, boom)
 }
 
@@ -93,7 +93,7 @@ func TestListPickingQueue_listsAwaitingPickingOrdersMarkingThoseInPacking(t *tes
 	scans := &stubPackScanRepo{sessionsWithScans: []string{"pack-2"}}
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, packingRepo, scans)
 
-	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
@@ -112,7 +112,7 @@ func TestListPickingQueue_propagatesScanLookupError(t *testing.T) {
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: []omsDomain.SalesOrder{{ID: "so-1"}}},
 		&stubPickingSessionRepo{}, &stubPackingSessionRepo{activeBySalesOrders: []omsDomain.PackingSession{{ID: "p", SalesOrderID: "so-1"}}}, &stubPackScanRepo{withScansErr: boom})
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 
 	assert.ErrorIs(t, err, boom)
 }
@@ -133,7 +133,7 @@ func TestListPackingQueue_frozenViewListsAppointmentOrdersByAppointment(t *testi
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		WithOwnDelivery(ownFrozen)
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPacking)
@@ -146,7 +146,7 @@ func TestListPickingQueue_regularViewLeavesFrozenOrdersOut(t *testing.T) {
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		WithOwnDelivery(ownFrozen)
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
@@ -158,7 +158,7 @@ func TestListPackingQueue_allViewDoesNotReadOwnDeliveryMethods(t *testing.T) {
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		WithOwnDelivery(stubOwnDelivery{err: errors.New("must not be read")})
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.Nil(t, salesOrderRepo.gotListFilter.Frozen)
@@ -168,7 +168,7 @@ func TestListPackingQueue_withoutOwnDeliveryAnAppointmentStillCounts(t *testing.
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen, omsDomain.QueueDay{})
 
 	require.NoError(t, err)
 	assert.Equal(t, &omsDomain.FrozenFilter{Has: true}, salesOrderRepo.gotListFilter.Frozen)
@@ -179,7 +179,103 @@ func TestListPackingQueue_ownDeliveryReadErrorFails(t *testing.T) {
 	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		WithOwnDelivery(stubOwnDelivery{err: boom})
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen)
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen, omsDomain.QueueDay{})
 
+	assert.ErrorIs(t, err, boom)
+}
+
+func frozenCount(f omsDomain.ListSalesOrdersFilter) int64 {
+	if f.Frozen != nil && f.Frozen.Has {
+		return 7
+	}
+	return 130
+}
+
+func TestListPackingQueue_splitViewsCountBothTabsOnTheServer(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{countFor: frozenCount}
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithOwnDelivery(ownFrozen)
+
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{})
+
+	require.NoError(t, err)
+	require.NotNil(t, result.Counts)
+	assert.Equal(t, appoms.QueueCounts{Regular: 130, Frozen: 7}, *result.Counts)
+	for _, f := range salesOrderRepo.gotCountFilters {
+		assert.True(t, f.AwaitingPacking, "the tab counts are the packing queue's")
+		assert.Nil(t, f.DeliveryFrom)
+	}
+	assert.Nil(t, salesOrderRepo.gotDayFilter, "day chips only on the frozen view")
+	assert.Nil(t, result.Days)
+}
+
+func TestListQueue_allViewHasNoTabCounts(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
+
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
+
+	require.NoError(t, err)
+	assert.Nil(t, result.Counts)
+	assert.Empty(t, salesOrderRepo.gotCountFilters)
+}
+
+func TestListPickingQueue_frozenViewNarrowsToTheNextDeliveryDayWithItsDayCounts(t *testing.T) {
+	sat := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	sun := sat.AddDate(0, 0, 1)
+	days := []omsDomain.DeliveryDayCount{{Date: &sat, Count: 120}, {Date: &sun, Count: 40}, {Count: 3}}
+	salesOrderRepo := &stubSalesOrderRepo{dayCounts: days, countFor: frozenCount}
+	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithOwnDelivery(ownFrozen)
+
+	result, err := uc.Execute(context.Background(), 2, 100, omsDomain.QueueViewFrozen, omsDomain.QueueDay{Next: true})
+
+	require.NoError(t, err)
+	require.NotNil(t, salesOrderRepo.gotDayFilter)
+	assert.True(t, salesOrderRepo.gotDayFilter.AwaitingPicking)
+	assert.Equal(t, &omsDomain.FrozenFilter{OwnDeliveryMethods: []string{"cb_frozen_delivery"}, Has: true}, salesOrderRepo.gotDayFilter.Frozen)
+	assert.Nil(t, salesOrderRepo.gotDayFilter.DeliveryFrom, "the day chips count every day")
+	assert.Equal(t, days, result.Days)
+	require.NotNil(t, result.Day)
+	assert.Equal(t, "2026-12-12", result.Day.String())
+	require.NotNil(t, salesOrderRepo.gotListFilter.DeliveryFrom)
+	assert.Equal(t, sat, *salesOrderRepo.gotListFilter.DeliveryFrom)
+	assert.Equal(t, sat, *salesOrderRepo.gotListFilter.DeliveryTo)
+	assert.Equal(t, 100, salesOrderRepo.gotListFilter.Offset)
+	require.NotNil(t, result.Counts)
+	assert.Equal(t, int64(7), result.Counts.Frozen)
+}
+
+func TestListPackingQueue_frozenViewNotScheduledDay(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
+
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen, omsDomain.QueueDay{Unscheduled: true})
+
+	require.NoError(t, err)
+	assert.True(t, salesOrderRepo.gotListFilter.DeliveryUnscheduled)
+	assert.Equal(t, "none", result.Day.String())
+}
+
+func TestListPackingQueue_dayIsIgnoredOutsideTheFrozenView(t *testing.T) {
+	sat := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	salesOrderRepo := &stubSalesOrderRepo{}
+	uc := appoms.NewListPackingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
+
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{Date: &sat})
+
+	require.NoError(t, err)
+	assert.Nil(t, salesOrderRepo.gotListFilter.DeliveryFrom)
+	assert.Nil(t, result.Day)
+}
+
+func TestListPackingQueue_countErrorsFail(t *testing.T) {
+	boom := errors.New("boom")
+	_, err := appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{countErr: boom}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{})
+	assert.ErrorIs(t, err, boom)
+
+	_, err = appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{dayCountErr: boom}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen, omsDomain.QueueDay{})
 	assert.ErrorIs(t, err, boom)
 }

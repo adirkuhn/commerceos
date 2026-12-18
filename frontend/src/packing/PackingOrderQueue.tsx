@@ -11,7 +11,8 @@ import { Money } from '../format/amountVisibility'
 import { AppointmentGroups } from '../oms/queueView/AppointmentGroups'
 import { QueueViewTabs } from '../oms/queueView/QueueViewTabs'
 import { AppointmentDayFilter } from '../oms/queueView/AppointmentDayFilter'
-import { onAppointmentDay } from '../oms/queueView/queueView'
+import { QueueLoadMore } from '../oms/queueView/QueueLoadMore'
+import type { QueueSummary } from '../oms/hooks/usePackingQueue'
 import { WHOLE_QUEUE, type QueueViewState } from '../oms/queueView/useQueueView'
 import { CourierTag } from '../deliveries/couriers/CourierTag'
 import { OrderCustomerCard } from '../oms/OrderCards'
@@ -34,6 +35,9 @@ interface PackingOrderQueueProps {
   // On the Frozen tab: each order's courier, and ticked orders (or a whole
   // day/slot via "Assign all") can be given to one.
   couriers?: QueueCouriers
+  // The server's counts, day chips and next page (absent: entries is the
+  // whole queue).
+  summary?: QueueSummary
 }
 
 // The packing page's left-hand order queue: every order still to be packed.
@@ -44,17 +48,16 @@ interface PackingOrderQueueProps {
 // -- the ticked set is throwaway UI state, the pick list itself gets its
 // own URL (see Packing's ?pick=).
 export function PackingOrderQueue({
-  entries, loading, error, activeOrderId, activeInProgress, currentUserId, isAdmin, nameFor, onSelect, onOpenPickList, queueView = WHOLE_QUEUE, couriers,
+  entries, loading, error, activeOrderId, activeInProgress, currentUserId, isAdmin, nameFor, onSelect, onOpenPickList, queueView = WHOLE_QUEUE, couriers, summary,
 }: PackingOrderQueueProps) {
   const { t } = useTranslation(['packing', 'common', 'orders', 'deliveries'])
   const [search, setSearch] = useState('')
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
 
   const q = search.trim().toLowerCase()
-  const onDay = onAppointmentDay(entries, queueView.day)
   const visible = q
-    ? onDay.filter(({ sales_order: o }) => orderNumber(o).toLowerCase().includes(q) || customerName(o).toLowerCase().includes(q))
-    : onDay
+    ? entries.filter(({ sales_order: o }) => orderNumber(o).toLowerCase().includes(q) || customerName(o).toLowerCase().includes(q))
+    : entries
   const tickedIds = entries.filter(e => ticked.has(e.sales_order.id)).map(e => e.sales_order.id)
   const allVisibleTicked = visible.length > 0 && visible.every(e => ticked.has(e.sales_order.id))
 
@@ -86,10 +89,10 @@ export function PackingOrderQueue({
     <div className="w-64 border-r border-line bg-sunken flex flex-col overflow-hidden shrink-0">
       <div className="px-4 py-3 border-b border-line">
         <h2 className="caps-label-widest text-2xs font-bold text-ink">{t('queue.title')}</h2>
-        <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: entries.length })}</p>
+        <p className="text-xs font-semibold text-figure tabular-nums mt-1">{t('queue.count', { count: summary?.total ?? entries.length })}</p>
       </div>
-      <QueueViewTabs state={queueView} />
-      <AppointmentDayFilter state={queueView} entries={entries} />
+      <QueueViewTabs state={queueView} counts={summary?.counts} />
+      <AppointmentDayFilter state={queueView} days={summary?.days ?? null} listed={summary?.listedDay ?? null} />
       <div className="px-3 py-2 border-b border-line space-y-2">
         <div className="relative">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-4" />
@@ -198,6 +201,7 @@ export function PackingOrderQueue({
             </li>
           )
         }}</AppointmentGroups>
+        {summary && <li><QueueLoadMore shown={entries.length} total={summary.total} hasMore={summary.hasMore} onLoadMore={summary.loadMore} /></li>}
       </ul>
     </div>
   )
