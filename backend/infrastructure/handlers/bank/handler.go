@@ -57,6 +57,7 @@ type Handler struct {
 	proposal proposalService
 	batch    batchService
 	conn     connectionService
+	payout   payoutService
 	// payments is nil when payments recorded twice are not listed.
 	payments paymentDedupe
 }
@@ -69,8 +70,9 @@ func NewHandler(svc interface {
 	proposalService
 	batchService
 	connectionService
+	payoutService
 }) *Handler {
-	return &Handler{svc: svc, match: svc, proposal: svc, batch: svc, conn: svc}
+	return &Handler{svc: svc, match: svc, proposal: svc, batch: svc, conn: svc, payout: svc}
 }
 
 // Register mounts the API on rg. feeds is what the installation can
@@ -87,12 +89,13 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
 		WithFeeds(feeds, conns, conns, notifier).
 		WithSources(repo).
-		WithBalances(repo)
+		WithBalances(repo).
+		WithPayouts(repo)
 	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)))
 }
 
 var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,
-	banking.ErrRuleNotFound, banking.ErrLinkNotFound, banking.ErrProposalNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
+	banking.ErrRuleNotFound, banking.ErrLinkNotFound, banking.ErrProposalNotFound, banking.ErrProviderPayoutNotFound, invoices.ErrNotFound, incoming.ErrNotFound}
 
 var conflict = []error{banking.ErrIBANTaken, banking.ErrHasTransactions, banking.ErrHasBookings, banking.ErrNotManual, banking.ErrCurrencyLocked,
 	banking.ErrImportInUse, banking.ErrTransactionMatched, banking.ErrRuleNameTaken, banking.ErrBatchPaid,
@@ -507,7 +510,8 @@ func delimiterName(d string) string {
 func fromMapping(b genbank.CsvMapping) bankfile.CSVMapping {
 	return bankfile.CSVMapping{Delimiter: delimiters[string(b.Delimiter)], DecimalComma: b.DecimalComma, DateFormat: string(b.DateFormat),
 		SkipRows: b.SkipRows, Date: b.DateColumn, Amount: b.AmountColumn, Debit: b.DebitColumn, Credit: b.CreditColumn,
-		Counterparty: b.CounterpartyColumn, IBAN: b.IbanColumn, Description: b.DescriptionColumn, Reference: b.ReferenceColumn}
+		Counterparty: b.CounterpartyColumn, IBAN: b.IbanColumn, Description: b.DescriptionColumn, Reference: b.ReferenceColumn,
+		Payout: b.PayoutColumn, Fee: b.FeeColumn}
 }
 
 func toMapping(m *bankfile.CSVMapping) *genbank.CsvMapping {
@@ -517,5 +521,5 @@ func toMapping(m *bankfile.CSVMapping) *genbank.CsvMapping {
 	return &genbank.CsvMapping{Delimiter: genbank.CsvMappingDelimiter(delimiterName(string(m.Delimiter))), DecimalComma: m.DecimalComma,
 		DateFormat: genbank.DateFormat(m.DateFormat), SkipRows: m.SkipRows, DateColumn: m.Date, AmountColumn: m.Amount,
 		DebitColumn: m.Debit, CreditColumn: m.Credit, CounterpartyColumn: m.Counterparty, IbanColumn: m.IBAN,
-		DescriptionColumn: m.Description, ReferenceColumn: m.Reference}
+		DescriptionColumn: m.Description, ReferenceColumn: m.Reference, PayoutColumn: m.Payout, FeeColumn: m.Fee}
 }

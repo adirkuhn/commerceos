@@ -122,6 +122,61 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-accounts/{id}/payouts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: listProviderPayouts
+      summary: A payment provider account's payouts, latest first, with their gross, fees, refunds and net
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderPayoutListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: importProviderPayouts
+      summary: Read the provider's payout report into the payment provider account
+      description: >
+        Stripe's itemized payout reconciliation report is recognised by its
+        columns; any other provider's CSV (such as a Revolut merchant
+        settlement export) reads with the account's CSV mapping, which then
+        names the payout column (422 BANK_PAYOUTS_NEED_MAPPING without
+        one). A payout the account already has, by the provider's payout
+        id, is left as it is: reading a report again adds nothing.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/PayoutImportForm' }
+      responses:
+        '201':
+          description: imported
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutImportResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /bank-payouts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getProviderPayout
+      summary: A provider payout with the payments, refunds, chargebacks and fees it settles
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProviderPayoutResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /bank-accounts/{id}/transactions:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -1220,7 +1275,8 @@ components:
       enum: [file, manual, api]
     ImportFormat:
       type: string
-      enum: [camt, mt940, revolut, csv]
+      description: "a statement's format, or a payout report's: stripe_payouts (Stripe's itemized payout reconciliation report) or payouts_csv (a provider's CSV read with the account's mapping)"
+      enum: [camt, mt940, revolut, csv, api, stripe_payouts, payouts_csv]
     DateFormat:
       type: string
       enum: [yyyy-mm-dd, dd-mm-yyyy, dd/mm/yyyy, mm/dd/yyyy, dd.mm.yyyy, yyyymmdd]
@@ -1484,8 +1540,11 @@ components:
       description: >
         Columns are counted from 0; leave a column out when the file has
         none. The amount is one signed column, or a debit and a credit
-        column.
-      required: [delimiter, decimal_comma, date_format, skip_rows, date_column, amount_column, debit_column, credit_column, counterparty_column, iban_column, description_column, reference_column]
+        column. A payment provider's payout CSV also names its payout column
+        (the payout a row is settled in) and, when it has one, its fee
+        column; the amount is then the movement's gross and the reference
+        the payment's id.
+      required: [delimiter, decimal_comma, date_format, skip_rows, date_column, amount_column, debit_column, credit_column, counterparty_column, iban_column, description_column, reference_column, payout_column, fee_column]
       properties:
         delimiter: { type: string, enum: [comma, semicolon, tab, pipe] }
         decimal_comma: { type: boolean }
@@ -1499,6 +1558,8 @@ components:
         iban_column: { type: integer, minimum: 0, nullable: true }
         description_column: { type: integer, minimum: 0, nullable: true }
         reference_column: { type: integer, minimum: 0, nullable: true }
+        payout_column: { type: integer, minimum: 0, nullable: true, description: "set: the CSV is a provider's payout report" }
+        fee_column: { type: integer, minimum: 0, nullable: true }
     CsvMappingResponse:
       type: object
       required: [data]
@@ -1506,6 +1567,101 @@ components:
         data:
           allOf: [{ $ref: '#/components/schemas/CsvMapping' }]
           nullable: true
+
+    PayoutImportForm:
+      type: object
+      required: [file]
+      properties:
+        file: { type: string, format: binary, description: a payout report, at most 10 MB }
+    PayoutKind:
+      type: string
+      description: what a movement in a payout is -- a payment, a refund, a chargeback (or its reversal), a fee charged on its own, or something else
+      enum: [charge, refund, dispute, fee, other]
+    PayoutTotals:
+      type: object
+      description: "charges + refunds + disputes + other - fees = net"
+      required: [charges_minor, refunds_minor, disputes_minor, other_minor, fees_minor, net_minor, lines]
+      properties:
+        charges_minor: { type: integer, format: int64, description: the payments the payout collected }
+        refunds_minor: { type: integer, format: int64, description: refunds, negative }
+        disputes_minor: { type: integer, format: int64, description: chargebacks less their reversals, negative }
+        other_minor: { type: integer, format: int64 }
+        fees_minor: { type: integer, format: int64, description: what the provider kept, positive }
+        net_minor: { type: integer, format: int64, description: what was paid out to the bank }
+        lines: { type: integer }
+    ProviderPayout:
+      type: object
+      required: [id, account_id, import_id, external_id, paid_on, bank_transaction_id, fee_transaction_id, totals, created_at]
+      properties:
+        id: { type: string }
+        account_id: { type: string }
+        import_id: { type: string, nullable: true }
+        external_id: { type: string, description: "the provider's own payout id" }
+        paid_on: { type: string, format: date, description: "the day the payout left the provider's balance" }
+        bank_transaction_id: { type: string, nullable: true, description: the bank row that received the net payout }
+        fee_transaction_id: { type: string, nullable: true, description: "the row on the provider account that books the payout's fees" }
+        totals: { $ref: '#/components/schemas/PayoutTotals' }
+        created_at: { type: string, format: date-time }
+    PayoutLine:
+      type: object
+      required: [id, external_id, kind, occurred_on, gross_minor, fee_minor, net_minor, payment_ref, charge_ref, description, invoice_payment_id, transaction_id]
+      properties:
+        id: { type: string }
+        external_id: { type: string }
+        kind: { $ref: '#/components/schemas/PayoutKind' }
+        occurred_on: { type: string, format: date }
+        gross_minor: { type: integer, format: int64 }
+        fee_minor: { type: integer, format: int64 }
+        net_minor: { type: integer, format: int64 }
+        payment_ref: { type: string }
+        charge_ref: { type: string }
+        description: { type: string }
+        invoice_payment_id: { type: string, nullable: true, description: "the shop's payment the movement was matched with" }
+        transaction_id: { type: string, nullable: true, description: the row on the provider account made for a movement no payment books }
+    ProviderPayoutDetail:
+      allOf:
+        - { $ref: '#/components/schemas/ProviderPayout' }
+        - type: object
+          required: [lines]
+          properties:
+            lines:
+              type: array
+              items: { $ref: '#/components/schemas/PayoutLine' }
+    ProviderPayoutResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ProviderPayoutDetail' }
+    ProviderPayoutListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ProviderPayout' }
+        meta:
+          type: object
+          required: [total, page, per_page]
+          properties:
+            total: { type: integer }
+            page: { type: integer }
+            per_page: { type: integer }
+    PayoutImport:
+      type: object
+      required: [import, added, known, payouts]
+      properties:
+        import: { $ref: '#/components/schemas/BankImport' }
+        added: { type: integer, description: payouts added }
+        known: { type: integer, description: payouts the account already had }
+        payouts:
+          type: array
+          description: the report's payouts as stored
+          items: { $ref: '#/components/schemas/ProviderPayout' }
+    PayoutImportResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PayoutImport' }
 
     MatchState:
       type: string

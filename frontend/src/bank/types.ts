@@ -308,7 +308,7 @@ export interface TransactionPage {
   meta: { total: number; page: number; per_page: number }
 }
 
-export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv'
+export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv' | 'api' | 'stripe_payouts' | 'payouts_csv'
 
 export interface BankImport {
   id: string
@@ -348,6 +348,9 @@ export interface CsvMapping {
   iban_column: number | null
   description_column: number | null
   reference_column: number | null
+  // A provider's payout CSV: the payout a row is settled in, the fee kept.
+  payout_column: number | null
+  fee_column: number | null
 }
 
 // What a column of a CSV to map can hold.

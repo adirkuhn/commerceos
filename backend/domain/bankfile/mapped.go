@@ -50,6 +50,11 @@ type CSVMapping struct {
 	IBAN         *int
 	Description  *int
 	Reference    *int
+	// Payout and Fee make it a payment provider's payout report (see
+	// ParseMappedPayouts): the column naming the payout a row is settled
+	// in, and the fee the provider kept on it. Unused for a statement.
+	Payout *int
+	Fee    *int
 }
 
 // Validate checks the mapping can read a file.
@@ -66,7 +71,7 @@ func (m CSVMapping) Validate() error {
 	case (m.Amount != nil) == split, m.Amount == nil && (m.Debit == nil) != (m.Credit == nil):
 		return ErrInvalidMapping
 	}
-	for _, c := range []*int{m.Amount, m.Debit, m.Credit, m.Counterparty, m.IBAN, m.Description, m.Reference} {
+	for _, c := range []*int{m.Amount, m.Debit, m.Credit, m.Counterparty, m.IBAN, m.Description, m.Reference, m.Payout, m.Fee} {
 		if c != nil && *c < 0 {
 			return ErrInvalidMapping
 		}

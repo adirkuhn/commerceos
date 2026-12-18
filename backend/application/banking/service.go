@@ -81,6 +81,9 @@ type Service struct {
 	finder  dedupe.Finder[banking.Transaction]
 	// Bank-reported balances; off until WithBalances.
 	balances banking.BalanceRepository
+	// Provider payouts; off until WithPayouts.
+	payouts      banking.PayoutRepository
+	payoutFinder dedupe.Finder[banking.ProviderPayout]
 }
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {
@@ -344,6 +347,9 @@ func (s *Service) Preview(ctx context.Context, data []byte, accountID string) (*
 	if err := checkFile(data); err != nil {
 		return nil, err
 	}
+	if bankfile.IsPayoutReport(data) {
+		return &Preview{Format: string(bankfile.StripePayouts)}, nil
+	}
 	_, format, err := bankfile.Parse(data)
 	switch {
 	case err == nil:
@@ -388,6 +394,9 @@ func (s *Service) read(ctx context.Context, data []byte, accountID string) ([]st
 	if !errors.Is(err, bankfile.ErrUnknownFormat) {
 		return nil, "", banking.ErrUnreadableFile
 	}
+	if bankfile.IsPayoutReport(data) {
+		return nil, "", banking.ErrIsPayoutReport
+	}
 	if accountID == "" {
 		return nil, "", banking.ErrNoMapping
 	}
@@ -397,6 +406,10 @@ func (s *Service) read(ctx context.Context, data []byte, accountID string) ([]st
 	}
 	if m == nil {
 		return nil, "", banking.ErrNoMapping
+	}
+	if m.Payout != nil {
+		// The account's CSVs are payout reports (see ImportPayouts).
+		return nil, "", banking.ErrIsPayoutReport
 	}
 	entries, err := bankfile.ParseMapped(data, *m)
 	var row *bankfile.RowError
@@ -542,8 +555,17 @@ func (s *Service) UndoImport(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
+		payouts, err := s.payoutsOfImport(ctx, id)
+		if err != nil {
+			return err
+		}
 		if err := s.repo.DeleteImport(ctx, id); err != nil {
 			return err
+		}
+		for _, p := range payouts {
+			if err := eventrecord.Record(ctx, s.outbox, events.BankProviderPayoutDeleted, p, eventrecord.Data{"account_id": imp.AccountID, "import_id": id}); err != nil {
+				return err
+			}
 		}
 		return eventrecord.Record(ctx, s.outbox, events.BankImportDeleted, id, eventrecord.Data{"account_id": imp.AccountID, "removed": imp.Added})
 	})

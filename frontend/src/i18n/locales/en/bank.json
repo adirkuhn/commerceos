@@ -21,7 +21,10 @@
     "camt": "CAMT (ISO 20022)",
     "mt940": "MT940",
     "revolut": "Revolut CSV",
-    "csv": "CSV"
+    "csv": "CSV",
+    "api": "Live connection",
+    "stripe_payouts": "Stripe payout report",
+    "payouts_csv": "Payout CSV"
   },
   "accounts": {
     "heading": "Accounts",
