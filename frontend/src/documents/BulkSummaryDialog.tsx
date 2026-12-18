@@ -1,5 +1,6 @@
 import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Dialog } from '../components/common/Dialog'
 
 // A document a bulk action left out, and why.
@@ -7,6 +8,8 @@ export interface BulkSkipped {
   id: string
   label: string
   reason: string
+  // fix: where what kept it out is put right, when it is a setting.
+  fix?: { to: string; label: string }
 }
 
 /** Why a bulk action left a document out, from its error code. */
@@ -36,6 +39,7 @@ export function BulkSummaryDialog({ title, skippedTitle, skipped, onClose, onOpe
                 <li key={s.id} className="px-3 py-2 text-xs">
                   <button type="button" onClick={() => onOpen(s.id)} className="font-medium text-accent hover:underline text-left">{s.label}</button>
                   <p className="text-ink-3">{s.reason}</p>
+                  {s.fix && <Link to={s.fix.to} className="font-medium text-accent hover:underline">{s.fix.label}</Link>}
                 </li>
               ))}
             </ul>
