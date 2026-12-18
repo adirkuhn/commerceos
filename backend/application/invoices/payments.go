@@ -99,22 +99,48 @@ func (s *Service) recordPayment(ctx context.Context, invoiceID string, in Paymen
 		return nil, err
 	}
 	p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
-	if err := s.repo.AddPayment(ctx, &p); err != nil {
+	return s.addPayment(ctx, inv, &p, in.Source, today)
+}
+
+// AddPaymentInTx records p, a payment made elsewhere (banking, from a
+// bank transaction), in the caller's transaction: the same rules and
+// event as RecordPayment.
+func (s *Service) AddPaymentInTx(ctx context.Context, p *invoices.Payment) error {
+	inv, err := s.repo.Get(ctx, p.InvoiceID)
+	if err != nil {
+		return err
+	}
+	today, err := shopday.Today(ctx, s.shop, s.now())
+	if err != nil {
+		return err
+	}
+	_, err = s.addPayment(ctx, inv, p, nil, today)
+	return err
+}
+
+// addPayment stores p on inv, keeps the id its source gave it, and
+// records it as an event; it returns the invoice with it.
+func (s *Service) addPayment(ctx context.Context, inv *invoices.Invoice, p *invoices.Payment, source *dedupe.Ref, today time.Time) (*invoices.Invoice, error) {
+	if err := s.repo.AddPayment(ctx, p); err != nil {
 		return nil, err
 	}
-	if in.Source != nil && s.payRefs != nil {
-		if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnInvoice, p.ID, *in.Source); err != nil {
+	if source != nil && s.payRefs != nil {
+		if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnInvoice, p.ID, *source); err != nil {
 			return nil, err
 		}
 	}
-	out, err := s.repo.Get(ctx, invoiceID)
+	out, err := s.repo.Get(ctx, inv.ID)
 	if err != nil {
 		return nil, err
 	}
-	return out, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, eventrecord.Data{
+	data := eventrecord.Data{
 		"invoice_id": inv.ID, "amount_minor_units": p.AmountMinor, "currency": inv.Currency,
 		"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": out.Settlement(today).Balance,
-	})
+	}
+	if p.BankTransactionID != nil {
+		data["bank_transaction_id"] = *p.BankTransactionID
+	}
+	return out, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentRecorded, p.ID, data)
 }
 
 // DeletePayment removes a payment recorded by mistake and returns the
@@ -124,51 +150,65 @@ func (s *Service) recordPayment(ctx context.Context, invoiceID string, in Paymen
 func (s *Service) DeletePayment(ctx context.Context, invoiceID, paymentID string) (*invoices.Invoice, error) {
 	var out *invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		inv, err := s.repo.Get(ctx, invoiceID)
-		if err != nil {
-			return err
-		}
-		saidPaid := false
-		if s.texts != nil {
-			if saidPaid, err = s.texts.SaysPaid(ctx, *inv); err != nil {
-				return err
-			}
-		}
-		var amount int64
-		var bankTx *string
-		found := false
-		for _, p := range inv.Payments {
-			if p.ID == paymentID {
-				amount, bankTx, found = p.AmountMinor, p.BankTransactionID, true
-			}
-		}
-		if !found {
-			return invoices.ErrPaymentNotFound
-		}
-		if err := s.repo.DeletePayment(ctx, invoiceID, paymentID); err != nil {
-			return err
-		}
-		if out, err = s.repo.Get(ctx, invoiceID); err != nil {
-			return err
-		}
-		data := eventrecord.Data{
-			"invoice_id": inv.ID, "amount_minor_units": amount, "balance_minor_units": out.Settlement(s.now().UTC()).Balance,
-		}
-		if bankTx != nil {
-			data["bank_transaction_id"] = *bankTx
-		}
-		if err := eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, paymentID, data); err != nil {
-			return err
-		}
-		if !saidPaid || out.Settlement(s.now().UTC()).Balance <= 0 {
-			return nil
-		}
-		return s.askToBePaid(ctx, out)
+		var err error
+		out, err = s.deletePayment(ctx, invoiceID, paymentID)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("deleteInvoicePayment: %w", err)
 	}
 	return out, nil
+}
+
+// DeletePaymentInTx is DeletePayment in the caller's transaction: how
+// banking deletes the payment a bank match made when it is unlinked.
+func (s *Service) DeletePaymentInTx(ctx context.Context, invoiceID, paymentID string) error {
+	_, err := s.deletePayment(ctx, invoiceID, paymentID)
+	return err
+}
+
+func (s *Service) deletePayment(ctx context.Context, invoiceID, paymentID string) (*invoices.Invoice, error) {
+	inv, err := s.repo.Get(ctx, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	saidPaid := false
+	if s.texts != nil {
+		if saidPaid, err = s.texts.SaysPaid(ctx, *inv); err != nil {
+			return nil, err
+		}
+	}
+	var amount int64
+	var bankTx *string
+	found := false
+	for _, p := range inv.Payments {
+		if p.ID == paymentID {
+			amount, bankTx, found = p.AmountMinor, p.BankTransactionID, true
+		}
+	}
+	if !found {
+		return nil, invoices.ErrPaymentNotFound
+	}
+	if err := s.repo.DeletePayment(ctx, invoiceID, paymentID); err != nil {
+		return nil, err
+	}
+	out, err := s.repo.Get(ctx, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	data := eventrecord.Data{
+		"invoice_id": inv.ID, "amount_minor_units": amount, "balance_minor_units": out.Settlement(s.now().UTC()).Balance,
+	}
+	if bankTx != nil {
+		data["bank_transaction_id"] = *bankTx
+	}
+	if err := eventrecord.Record(ctx, s.outbox, events.InvoicePaymentDeleted, paymentID, data); err != nil {
+		return nil, err
+	}
+	if !saidPaid || out.Settlement(s.now().UTC()).Balance <= 0 {
+		return out, nil
+	}
+	return out, s.askToBePaid(ctx, out)
 }
 
 // askToBePaid gives an issued invoice that said it was paid the text

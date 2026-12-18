@@ -135,7 +135,7 @@ func newInvoiceMatrixEnv(t *testing.T, settle bool, external bool, sales ...sale
 		Invoices: svc, Notifier: quietNotifier{}, Outbox: shop.outbox, Now: func() time.Time { return now }})
 	e.bank = bankingapp.NewService(db, bankRepo, shop.outbox).WithClock(func() time.Time { return now }).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), repositories.NewIncomingDocumentRepo(db)).WithSources(bankRepo)
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), svc, repositories.NewIncomingDocumentRepo(db)).WithSources(bankRepo)
 	a, err := e.bank.CreateAccount(tenant.WithRole(shop.ctx, tenant.RoleCustomerAdmin), banking.AccountInput{Name: "Business",
 		Kind: banking.KindBank, IBAN: matrixIBAN, Currency: "EUR", Active: true})
 	require.NoError(t, err)
