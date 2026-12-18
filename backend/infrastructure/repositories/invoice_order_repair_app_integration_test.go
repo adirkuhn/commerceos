@@ -108,6 +108,7 @@ func TestOrderTotalRepair_Integration_CreditsAndReissuesASentInvoice(t *testing.
 // for its VAT code, the repair puts the line under the order line's code,
 // and a run again finds nothing.
 func TestOrderTotalRepair_Integration_AWrongVATCodeWithTheRightTotal(t *testing.T) {
+	t.Parallel()
 	sale := tillSaleUnderRule(t, "sales_low", true)
 	require.NoError(t, sale.applier.Apply(sale.ctx, sale.orderID))
 	inv, err := sale.svc.FindBySalesOrder(sale.ctx, sale.orderID)
