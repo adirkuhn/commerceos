@@ -2,6 +2,9 @@ package banking
 
 import (
 	"context"
+	"fmt"
+	"sort"
+	"strings"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/banking"
@@ -72,6 +75,24 @@ func (s *Service) BookPayout(ctx context.Context, transactionID string, in Payou
 		if err != nil {
 			return err
 		}
+		// A payout read from the provider's report is booked already, fee
+		// and all: the row is linked to it, as when it arrives (#172).
+		rp, err := s.reportPayout(ctx, *t, provider.ID)
+		if err != nil {
+			return err
+		}
+		if rp != nil {
+			split, err := s.linkReportPayout(ctx, *t, provider.Account, rp)
+			if err != nil {
+				return err
+			}
+			m, err := s.matches(ctx, transactionID)
+			if err != nil {
+				return err
+			}
+			out = &PayoutResult{Split: split, Matches: m}
+			return nil
+		}
 		split, err := banking.SplitPayout(po.GrossMinor, len(po.Orders), t.AmountMinor, in.FeeMinor)
 		if err != nil {
 			return err
@@ -108,6 +129,71 @@ func (s *Service) BookPayout(ctx context.Context, transactionID string, in Payou
 		return nil
 	})
 	return out, err
+}
+
+// reportPayout is the payout read from a report of provider account
+// providerID, still without a bank row, that bank row t could have
+// received (banking.PayoutFitsRow); nil when there is none, or when the
+// payout is in a locked period (its report kept it unbooked). More than
+// one is refused: never guess.
+func (s *Service) reportPayout(ctx context.Context, t banking.Transaction, providerID string) (*banking.ProviderPayout, error) {
+	if s.payoutBooking == nil || s.locks == nil {
+		return nil, nil
+	}
+	ps, err := s.payoutBooking.UnmatchedPayouts(ctx, []int64{t.AmountMinor},
+		t.BookingDate.AddDate(0, 0, -banking.PayoutDaysAfter), t.BookingDate.AddDate(0, 0, banking.PayoutDaysBefore))
+	if err != nil {
+		return nil, err
+	}
+	row := banking.PayoutRowCandidate{Transaction: t}
+	var fit []banking.ProviderPayout
+	for _, p := range ps {
+		if p.AccountID == providerID && banking.PayoutFitsRow(p, row) {
+			fit = append(fit, p)
+		}
+	}
+	switch {
+	case len(fit) == 0:
+		return nil, nil
+	case len(fit) > 1:
+		ids := make([]string, len(fit))
+		for i, p := range fit {
+			ids[i] = p.ExternalID
+		}
+		sort.Strings(ids)
+		return nil, fmt.Errorf("%w: %s", banking.ErrPayoutAmbiguous, strings.Join(ids, ", "))
+	}
+	lock, err := s.locks.Lock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if lock.Locked(fit[0].PaidOn) {
+		return nil, nil
+	}
+	return &fit[0], nil
+}
+
+// linkReportPayout books bank row t as the net of payout p, read from
+// provider account a's report, as the arrival of its row does
+// (matchArrivedPayouts): the net moves from the provider account, the fee
+// stays the one the report booked.
+func (s *Service) linkReportPayout(ctx context.Context, t banking.Transaction, a banking.Account, p *banking.ProviderPayout) (banking.PayoutSplit, error) {
+	pl := payoutPlan{p: p, known: true, bankBefore: p.BankTransactionID, feeBefore: p.FeeTransactionID,
+		lineKey: map[int]string{}, bankRow: &banking.PayoutRowCandidate{Transaction: t}}
+	for _, l := range p.Lines {
+		pl.linkedBefore = append(pl.linkedBefore, linkOf(l))
+	}
+	plans := []payoutPlan{pl}
+	res := &PayoutBooking{}
+	if err := s.linkPlans(ctx, a, plans, res); err != nil {
+		return banking.PayoutSplit{}, err
+	}
+	if err := s.finishPlans(ctx, a, plans, nil, res); err != nil {
+		return banking.PayoutSplit{}, err
+	}
+	tot := p.Totals()
+	return banking.PayoutSplit{GrossMinor: tot.NetMinor + tot.FeesMinor, FeeMinor: tot.FeesMinor, NetMinor: tot.NetMinor,
+		Detail: banking.FeeReport}, nil
 }
 
 // bookFee books the fee a provider kept from payout t: a transaction on
@@ -149,4 +235,3 @@ func (s *Service) dropPayoutFee(ctx context.Context, payoutID string) error {
 	}
 	return eventrecord.Record(ctx, s.outbox, events.BankTransactionDeleted, f.ID, eventrecord.Data{"account_id": f.AccountID})
 }
-
