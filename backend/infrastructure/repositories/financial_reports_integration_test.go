@@ -26,6 +26,7 @@ import (
 // profit and loss, VAT by code to the VAT return's boxes, and the party
 // report finds its customers' and suppliers' names.
 func TestFinancialReports_Integration_tieToTheBooks(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	journalRepo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()

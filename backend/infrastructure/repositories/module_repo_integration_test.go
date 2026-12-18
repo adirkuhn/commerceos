@@ -16,6 +16,7 @@ import (
 )
 
 func TestModuleRepo_NoChoicesYet(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewModuleRepo(db)
 	_, ctx := newTestTenant()
@@ -29,6 +30,7 @@ func TestModuleRepo_NoChoicesYet(t *testing.T) {
 }
 
 func TestModuleRepo_SetChoiceThenChange(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewModuleRepo(db)
 	_, ctx := newTestTenant()
@@ -46,6 +48,7 @@ func TestModuleRepo_SetChoiceThenChange(t *testing.T) {
 }
 
 func TestModuleRepo_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewModuleRepo(db)

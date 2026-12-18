@@ -17,6 +17,7 @@ import (
 // TestShipmentRepo_Integration_FindBySalesOrderIDs reads the labels of
 // several orders in one go, only the orders asked for.
 func TestShipmentRepo_Integration_FindBySalesOrderIDs(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

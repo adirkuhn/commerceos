@@ -22,6 +22,7 @@ import (
 // the units in a unit-SKU batch with the same lot number and expiry, and a
 // second split of the same lot must top up that batch, not create another.
 func TestSplitCaseIntoUnits_Integration_UnitsInheritTheCaseLot(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	unitSKUID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

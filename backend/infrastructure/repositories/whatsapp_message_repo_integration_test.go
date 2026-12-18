@@ -15,6 +15,7 @@ import (
 )
 
 func TestWhatsAppMessageRepo_Integration_CreateAndListByPhoneAndByCustomer(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)
@@ -57,6 +58,7 @@ func TestWhatsAppMessageRepo_Integration_CreateAndListByPhoneAndByCustomer(t *te
 }
 
 func TestWhatsAppMessageRepo_Integration_UnmatchedPhoneHasNilCustomerID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)
@@ -81,6 +83,7 @@ func TestWhatsAppMessageRepo_Integration_UnmatchedPhoneHasNilCustomerID(t *testi
 }
 
 func TestWhatsAppMessageRepo_Integration_DeleteByPhone(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)
@@ -117,6 +120,7 @@ func TestWhatsAppMessageRepo_Integration_DeleteByPhone(t *testing.T) {
 }
 
 func TestWhatsAppMessageRepo_Integration_Create_dedupesSameWebhookEventID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)
@@ -150,6 +154,7 @@ func TestWhatsAppMessageRepo_Integration_Create_dedupesSameWebhookEventID(t *tes
 }
 
 func TestWhatsAppMessageRepo_Integration_Create_neverDedupesMessagesWithNoWebhookEventID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)
@@ -179,6 +184,7 @@ func TestWhatsAppMessageRepo_Integration_Create_neverDedupesMessagesWithNoWebhoo
 }
 
 func TestWhatsAppMessageRepo_Integration_DeleteByPhone_neverExistedIsNotAnError(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewWhatsAppMessageRepo(db)

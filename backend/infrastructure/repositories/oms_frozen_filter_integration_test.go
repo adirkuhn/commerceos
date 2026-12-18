@@ -22,6 +22,7 @@ import (
 // frozen view runs by delivery date then slot, unbooked last. Read as the
 // RLS-bound app role.
 func TestSalesOrderRepo_Integration_FrozenFilter(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	appRepo := repositories.NewSalesOrderRepo(appDB)

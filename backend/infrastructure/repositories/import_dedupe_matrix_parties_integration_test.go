@@ -342,6 +342,7 @@ type partyMatrixCase struct {
 }
 
 func TestDedupeMatrix_Parties(t *testing.T) {
+	t.Parallel()
 	cases := []partyMatrixCase{
 		{kind: mbimport.PartyCustomer, sources: []string{"bookkeeping import", "web shop customers", "web shop order buyer"},
 			same: harbourTrading, alike: [2]matrixParty{harbourTrading, harbourTradingOther},
@@ -356,6 +357,7 @@ func TestDedupeMatrix_Parties(t *testing.T) {
 		for _, a := range c.sources {
 			for _, b := range c.sources {
 				t.Run(c.kind+": "+a+" then "+b, func(t *testing.T) {
+					t.Parallel()
 					e := newPartyMatrixEnv(t, c.kind)
 					e.deliver(a, c.same)
 					e.deliver(b, c.same)
@@ -386,6 +388,7 @@ func TestDedupeMatrix_Parties(t *testing.T) {
 		for _, a := range c.apart {
 			for _, b := range c.apart {
 				t.Run(c.kind+": look-alikes: "+a+" then "+b, func(t *testing.T) {
+					t.Parallel()
 					e := newPartyMatrixEnv(t, c.kind)
 					e.decide = mbimport.DecideCreate
 					e.deliver(a, c.alike[0])
@@ -420,6 +423,7 @@ func (e *partyMatrixEnv) readDocument(p matrixParty) string {
 // a second one, so the order's supplier is suggested (never linked by
 // itself), and using it makes none.
 func TestDedupeMatrix_ReadSupplierSuggestedByName(t *testing.T) {
+	t.Parallel()
 	e := newPartyMatrixEnv(t, mbimport.PartySupplier)
 	e.deliver("purchase order", harbourPaper)
 	poSupplier := e.partyIDs()

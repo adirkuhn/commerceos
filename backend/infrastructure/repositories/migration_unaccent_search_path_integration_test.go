@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -17,6 +16,7 @@ import (
 // so it must resolve unaccent and its dictionary without one, or those
 // tables are never analysed.
 func TestImmutableUnaccent_Integration_worksWithEmptySearchPath(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	seedProductSKUWarehouse(t, db, ctx) // ANALYZE only evaluates index expressions over rows
@@ -38,6 +38,7 @@ func TestImmutableUnaccent_Integration_worksWithEmptySearchPath(t *testing.T) {
 // Qualifying the names must keep the function inlinable, so searches on
 // immutable_unaccent(name) still use the trigram index.
 func TestImmutableUnaccent_Integration_searchStillUsesTrigramIndex(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 
 	require.NoError(t, db.Transaction(func(tx *gorm.DB) error {
@@ -51,22 +52,21 @@ func TestImmutableUnaccent_Integration_searchStillUsesTrigramIndex(t *testing.T)
 
 // The down step puts back the old body, and up again re-applies the fix.
 func TestImmutableUnaccent_Integration_downAndUpAgain(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	mig := newMigrator(t, dsn)
 
 	body := func() string {
 		var src string
 		require.NoError(t, db.Raw(`SELECT prosrc FROM pg_proc WHERE oid = 'public.immutable_unaccent(text)'::regprocedure`).Scan(&src).Error)
 		return src
 	}
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 20261218213000))
+	mig.DownTo(20261218213000)
 	assert.Contains(t, body(), "unaccent('unaccent', $1)")
 	var out string
 	require.NoError(t, db.Raw(`SELECT immutable_unaccent('Açaí')`).Scan(&out).Error)
 	assert.Equal(t, "Acai", out)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 20261218230000))
+	mig.UpTo(20261218230000)
 	assert.Contains(t, body(), "public.unaccent('public.unaccent'::pg_catalog.regdictionary, $1)")
 }

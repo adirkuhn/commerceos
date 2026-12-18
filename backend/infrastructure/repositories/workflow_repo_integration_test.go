@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -19,6 +18,7 @@ import (
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestWorkflowRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewWorkflowRepo(db)
@@ -81,6 +81,7 @@ func TestWorkflowRepo_Integration(t *testing.T) {
 }
 
 func TestWorkflowRepo_Integration_nameTaken(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewWorkflowRepo(db)
@@ -100,6 +101,7 @@ func TestWorkflowRepo_Integration_nameTaken(t *testing.T) {
 // Migration 275 adds workflows; a deleted one leaves the invoices that
 // followed it on the default, and Down removes it all.
 func TestMigration275_Integration_workflows(t *testing.T) {
+	t.Parallel()
 	pool, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
 	require.NoError(t, pool.Connection(func(db *gorm.DB) error {
@@ -107,15 +109,13 @@ func TestMigration275_Integration_workflows(t *testing.T) {
 		return nil
 	}))
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 274))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(274)
 	var columns int
 	require.NoError(t, pool.Raw(`SELECT COUNT(*) FROM information_schema.columns
 		WHERE column_name = 'workflow_id' AND table_name IN ('customers', 'invoices', 'recurring_invoices')`).Scan(&columns).Error)
 	assert.Zero(t, columns)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 275))
+	mig.UpTo(275)
 }
 
 // migration275Checks runs on one connection, so the session's RLS bypass

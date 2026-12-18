@@ -16,6 +16,7 @@ import (
 )
 
 func TestProductRepo_Integration_CategoryIDs(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctx := newTestTenant()

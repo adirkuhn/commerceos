@@ -22,6 +22,7 @@ func inTenant(t *testing.T, db *gorm.DB, ctx context.Context, fn func(ctx contex
 }
 
 func TestCustomCarrierRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	tenantID, ctx := newTestTenant()
@@ -66,6 +67,7 @@ func TestCustomCarrierRepo_Integration(t *testing.T) {
 }
 
 func TestMethodMappingRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	tenantID, ctx := newTestTenant()
@@ -138,6 +140,7 @@ func TestMethodMappingRepo_Integration(t *testing.T) {
 }
 
 func TestShippingPreferencesRepo_Integration_DisabledProviders(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewShippingPreferencesRepo(db)

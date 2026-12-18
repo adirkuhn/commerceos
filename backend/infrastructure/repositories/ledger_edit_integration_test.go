@@ -16,6 +16,7 @@ import (
 )
 
 func TestLedgerRepo_EditArchiveRestoreAndDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
@@ -63,6 +64,7 @@ func TestLedgerRepo_EditArchiveRestoreAndDelete(t *testing.T) {
 }
 
 func TestLedgerRepo_ANumberIsTakenOncePerShop(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
@@ -88,6 +90,7 @@ func TestLedgerRepo_ANumberIsTakenOncePerShop(t *testing.T) {
 }
 
 func TestLedgerRepo_UsageSeesEveryKindOfReference(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
@@ -122,6 +125,7 @@ func TestLedgerRepo_UsageSeesEveryKindOfReference(t *testing.T) {
 }
 
 func TestLedgerRepo_TenantsCannotEditEachOthersAccounts(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewLedgerRepo(db)
@@ -151,11 +155,12 @@ func TestLedgerRepo_TenantsCannotEditEachOthersAccounts(t *testing.T) {
 // big journal and big line tables with a few accounts in them are probed
 // through their indexes, not scanned per account.
 func TestLedgerRepo_UsageFastAtVolume(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
 	c := seedJournalChart(t, db, ctx, tid)
-	const n, accounts = 30000, 300
+	n, accounts := volume(30000, 500), 300
 
 	var ids []string
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {

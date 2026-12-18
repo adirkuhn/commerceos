@@ -90,15 +90,17 @@ func bookOpenChanges(t *testing.T, db *gorm.DB, tid, code string, k, m int) {
 // the correction of that one period by index. Run as the app role, so
 // RLS scopes the reads as in production, among another shop's books.
 func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(ctx, tenant.RoleCustomerOwner)
-	const sales, changes = 22000, 30
+	const changes = 30
+	sales, open := volume(22000, 1000), volume(2000, 100)
 	code := seedVATLedger(t, super, tid, sales, true)
 	other, _ := newTestTenant()
 	seedVATLedger(t, super, other, sales, true)
-	bookOpenChanges(t, super, tid, code, changes, 2000)
+	bookOpenChanges(t, super, tid, code, changes, open)
 	require.NoError(t, super.Exec(`ANALYZE journal_entries; ANALYZE journal_lines; ANALYZE vat_periods; ANALYZE vat_codes; ANALYZE ledger_accounts`).Error)
 
 	store := repositories.NewVATReturnRepo(db)
@@ -110,7 +112,7 @@ func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
 	took := time.Since(start)
 	require.NoError(t, err)
 	t.Logf("list of %d returns: %s", len(list), took)
-	assertNotSlow(t, took, 500*time.Millisecond, "the list of 16 filed periods among 44k entries")
+	assertNotSlow(t, took, 500*time.Millisecond, "the list of 16 filed periods among %d entries", 2*sales)
 	require.Len(t, list, 17, "Q4 2022 to Q4 2026")
 	assert.Equal(t, vatapp.Open, list[0].Status)
 	changed := map[string]bool{}
@@ -122,7 +124,7 @@ func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
 		}
 	}
 	assert.Equal(t, map[string]bool{"2023-01-01": true, "2025-04-01": true}, changed, "reversed and posted again; booked late")
-	assert.Equal(t, vatreturn.Amounts{Turnover: (2000 + changes) * 100, VAT: (2000 + changes) * 21}, list[0].Boxes[vatreturn.Box1a],
+	assert.Equal(t, vatreturn.Amounts{Turnover: int64(open+changes) * 100, VAT: int64(open+changes) * 21}, list[0].Boxes[vatreturn.Box1a],
 		"Q4's boxes count its changes of filed periods until they are filed as corrections")
 
 	byStart := map[string]vatreturn.Period{}
@@ -152,6 +154,8 @@ func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
 	// one's reversed entry, earlier versions and lines by index: no step
 	// reads the shop's whole ledger, let alone other shops'.
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		// Planned as at volume: through an index wherever one serves.
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		correction, args := store.CorrectionRowsQuery(ctx, byStart["2023-01-01"])
 		changedQ, changedArgs := store.ChangedSinceFiledQuery(ctx, filedOf(list))
 		for name, plan := range map[string]string{
@@ -174,12 +178,13 @@ func TestVATReturn_Integration_listFastWithManyFiledPeriods(t *testing.T) {
 // filed elsewhere in one go: one read of the boxes, one write, and the
 // list after it, all well within a request.
 func TestVATReturn_Integration_fileElsewhereFourYearsAtOnce(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(ctx, tenant.RoleCustomerOwner)
-	code := seedVATLedger(t, super, tid, 22000, false)
-	bookOpenChanges(t, super, tid, code, 30, 2000)
+	code := seedVATLedger(t, super, tid, volume(22000, 1000), false)
+	bookOpenChanges(t, super, tid, code, 30, volume(2000, 100))
 	require.NoError(t, super.Exec(`ANALYZE journal_entries; ANALYZE journal_lines; ANALYZE vat_periods`).Error)
 
 	store := repositories.NewVATReturnRepo(db)

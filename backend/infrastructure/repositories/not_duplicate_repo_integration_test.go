@@ -16,6 +16,7 @@ import (
 )
 
 func TestNotDuplicateRepo_KeepsPairsOncePerShop(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewNotDuplicateRepo()
 	_, ctx := newTestTenant()

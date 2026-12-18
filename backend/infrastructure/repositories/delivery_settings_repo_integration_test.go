@@ -20,6 +20,7 @@ import (
 // upsert round-trips and updates in place, and another tenant never sees
 // it (read as the RLS-bound app role).
 func TestDeliverySettingsRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	repo := repositories.NewDeliverySettingsRepo(appDB)

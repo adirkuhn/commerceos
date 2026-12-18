@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,13 +13,12 @@ import (
 // its default, and lets a document pick one of its own type's. Down keeps
 // each type's default.
 func TestMigration278_Integration_namedLayoutsPerKind(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 277))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(277)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
@@ -28,7 +26,7 @@ func TestMigration278_Integration_namedLayoutsPerKind(t *testing.T) {
 	exec(`INSERT INTO document_layouts (tenant_id, kind, style, accent_color, font, logo_side, address_side)
 		VALUES (?, 'invoice', 'modern', '#0f766e', 'sans', 'left', 'left')`, tenantID)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 278))
+	mig.UpTo(278)
 	bypass()
 
 	var kept struct {
@@ -72,11 +70,11 @@ func TestMigration278_Integration_namedLayoutsPerKind(t *testing.T) {
 
 	exec(`INSERT INTO document_layouts (tenant_id, kind, name, style, accent_color, font, logo_side, address_side)
 		VALUES (?, 'invoice', 'Extra', 'classic', '#000000', 'sans', 'left', 'left')`, tenantID)
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 277))
+	mig.DownTo(277)
 	bypass()
 	var kinds []string
 	require.NoError(t, db.Raw(`SELECT kind FROM document_layouts WHERE tenant_id = ? ORDER BY kind`, tenantID).Scan(&kinds).Error)
 	assert.Equal(t, []string{"invoice", "quote"}, kinds, "down keeps each type's default")
 	exec(`DELETE FROM invoices WHERE tenant_id = ?`, tenantID)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 278))
+	mig.UpTo(278)
 }

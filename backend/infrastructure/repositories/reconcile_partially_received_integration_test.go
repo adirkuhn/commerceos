@@ -75,6 +75,7 @@ func poStatus(t *testing.T, db *gorm.DB, ctx context.Context, id string) procure
 // with its event in the outbox, a really short one stays, and another
 // tenant's stuck PO is not touched.
 func TestReconcilePartiallyReceived_Integration(t *testing.T) {
+	t.Parallel()
 	superDB, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	_, ctx := newTestTenant()

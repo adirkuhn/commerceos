@@ -55,6 +55,7 @@ func bookedIncoming(t *testing.T, ctx context.Context, repo *repositories.Incomi
 }
 
 func TestIncomingDedupe_CandidatesAndSources(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(db)
 	tid, ctx := newTestTenant()
@@ -100,6 +101,7 @@ func TestIncomingDedupe_CandidatesAndSources(t *testing.T) {
 // The merge moves everything hanging on the removed document onto the
 // kept one, and deletes it.
 func TestIncomingDedupe_MergeMovesEverything(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(db)
 	tid, ctx := newTestTenant()
@@ -157,6 +159,7 @@ func TestIncomingDedupe_MergeMovesEverything(t *testing.T) {
 }
 
 func TestIncomingDedupe_MergeRefusesAssetsAndOneBatch(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(db)
 	tid, ctx := newTestTenant()
@@ -181,6 +184,7 @@ func TestIncomingDedupe_MergeRefusesAssetsAndOneBatch(t *testing.T) {
 // reversed, the kept one's and the moved payment's posted again, and the
 // books balance; the creditors owe what the kept document still owes.
 func TestIncomingDedupe_MergeKeepsTheBooksBalanced(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	day := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
@@ -284,16 +288,18 @@ func TestIncomingDedupe_MergeKeepsTheBooksBalanced(t *testing.T) {
 }
 
 func TestIncomingDedupe_AllStoredIsQuickOnManyDocuments(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
+	n := volume(10000, 1000)
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		s := seedIncoming(t, ctx, db)
 		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error, q) }
-		// 10k booked invoices, every hundredth sharing its file and number
+		// n booked invoices, every hundredth sharing its file and number
 		// with the one before.
 		exec(`INSERT INTO incoming_documents (tenant_id, kind, status, supplier_id, reference, document_date, currency)
 			SELECT ?, 'purchase_invoice', 'booked', ?, 'F-' || (g - CASE WHEN g % 100 = 0 THEN 1 ELSE 0 END), DATE '2026-01-01' + (g % 300), 'EUR'
-			FROM generate_series(1, 10000) g`, tid, s.supplierID)
+			FROM generate_series(1, ?) g`, tid, s.supplierID, n)
 		exec(`INSERT INTO incoming_document_lines (tenant_id, document_id, position, description, quantity_milli, unit_price_minor, vat_rate_basis_points)
 			SELECT tenant_id, id, 0, 'Paper', 1000, 1000 + (row_number() OVER (ORDER BY reference))::int, 2100 FROM incoming_documents`)
 		exec(`INSERT INTO incoming_document_attachments (tenant_id, document_id, file_name, content_type, size_bytes, sha256, url)
@@ -301,6 +307,14 @@ func TestIncomingDedupe_AllStoredIsQuickOnManyDocuments(t *testing.T) {
 		return nil
 	}))
 	repo := repositories.NewIncomingDocumentRepo(db)
+	// All of them is a few queries, whatever the number of documents:
+	// never one per document.
+	reads := queryPlans(t, ctx, db, func(ctx context.Context) error {
+		_, err := repo.AllStored(ctx)
+		return err
+	})
+	assert.LessOrEqual(t, len(reads), 6, "queries for %d documents", n)
+
 	start := time.Now()
 	var all []incoming.Stored
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) (err error) {
@@ -309,8 +323,8 @@ func TestIncomingDedupe_AllStoredIsQuickOnManyDocuments(t *testing.T) {
 	}))
 	pairs := incoming.Suspected(all)
 	elapsed := time.Since(start)
-	assert.Len(t, all, 10000)
-	assert.Len(t, pairs, 100, "each hundredth with the one before")
+	assert.Len(t, all, n)
+	assert.Len(t, pairs, n/100, "each hundredth with the one before")
 	assertNotSlow(t, elapsed, 3*time.Second)
 }
 
@@ -321,6 +335,7 @@ type noFiles struct{ pms.FileStorage }
 func (noFiles) Delete(context.Context, string) error { return nil }
 
 func TestIncomingDedupe_SharedCountsTheDocumentsHoldingEachFile(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(db)
 	_, ctx := newTestTenant()
@@ -341,6 +356,7 @@ func TestIncomingDedupe_SharedCountsTheDocumentsHoldingEachFile(t *testing.T) {
 }
 
 func TestIncomingDedupe_DeleteRefusesAssets(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(db)
 	tid, ctx := newTestTenant()

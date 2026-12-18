@@ -16,6 +16,7 @@ import (
 )
 
 func TestScannerPairingCodeRepo_Integration_CreateFindClaim(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewScannerPairingCodeRepo(db)
@@ -78,6 +79,7 @@ func TestScannerPairingCodeRepo_Integration_CreateFindClaim(t *testing.T) {
 }
 
 func TestScannerPairingCodeRepo_Integration_FindPendingByToken(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewScannerPairingCodeRepo(db)
@@ -120,6 +122,7 @@ func TestScannerPairingCodeRepo_Integration_FindPendingByToken(t *testing.T) {
 }
 
 func TestScannerPairingCodeRepo_Integration_FindPendingByCodeExpired(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewScannerPairingCodeRepo(db)
@@ -145,6 +148,7 @@ func TestScannerPairingCodeRepo_Integration_FindPendingByCodeExpired(t *testing.
 }
 
 func TestScannerPairingCodeRepo_Integration_NotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewScannerPairingCodeRepo(db)

@@ -123,6 +123,7 @@ func scan(main string, at time.Time) statusScan { return statusScan{main, at} }
 // left out, orders counted once however many labels they have, and the
 // carrier/channel/country split over the whole range.
 func TestShipmentVolumeRepo_Integration_LabelCreatedSundayWeeks(t *testing.T) {
+	t.Parallel()
 	const tz = "Europe/Amsterdam"
 	ams, err := time.LoadLocation(tz)
 	require.NoError(t, err)
@@ -164,6 +165,7 @@ func TestShipmentVolumeRepo_Integration_LabelCreatedSundayWeeks(t *testing.T) {
 // Carrier scan basis: a shipment is placed by its first status past
 // "registered"; one the carrier hasn't scanned is not counted.
 func TestShipmentVolumeRepo_Integration_CarrierScanUsesFirstScan(t *testing.T) {
+	t.Parallel()
 	const tz = "Europe/Amsterdam"
 	ams, err := time.LoadLocation(tz)
 	require.NoError(t, err)
@@ -199,6 +201,7 @@ func TestShipmentVolumeRepo_Integration_CarrierScanUsesFirstScan(t *testing.T) {
 
 // Month and year buckets come straight from date_trunc in the tenant's zone.
 func TestShipmentVolumeRepo_Integration_MonthAndYear(t *testing.T) {
+	t.Parallel()
 	const tz = "Europe/Amsterdam"
 	ams, err := time.LoadLocation(tz)
 	require.NoError(t, err)
@@ -223,6 +226,7 @@ func TestShipmentVolumeRepo_Integration_MonthAndYear(t *testing.T) {
 
 // Empty range: zero totals, empty (not nil) lists.
 func TestShipmentVolumeRepo_Integration_Empty(t *testing.T) {
+	t.Parallel()
 	f := newShipmentVolumeFixture(t)
 
 	v := f.volume(shippingDomain.VolumeQuery{

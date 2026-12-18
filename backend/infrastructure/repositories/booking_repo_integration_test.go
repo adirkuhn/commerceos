@@ -46,6 +46,7 @@ func seedPurchaseOrderForBookingDB(t *testing.T, db *gorm.DB, ctx context.Contex
 }
 
 func TestBookingRepo_Integration_CreateFindActiveUpdate(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -104,6 +105,7 @@ func TestBookingRepo_Integration_CreateFindActiveUpdate(t *testing.T) {
 }
 
 func TestBookingRepo_Integration_NotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -119,6 +121,7 @@ func TestBookingRepo_Integration_NotFound(t *testing.T) {
 // report's data source (application/procurement.ListBookingDiscrepanciesUseCase)
 // actually filters by status and orders correctly against real Postgres.
 func TestBookingRepo_Integration_ListCompleted(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -172,6 +175,7 @@ func TestBookingRepo_Integration_ListCompleted(t *testing.T) {
 }
 
 func TestBookingScanRepo_Integration_CreateAndList(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -212,6 +216,7 @@ func TestBookingScanRepo_Integration_CreateAndList(t *testing.T) {
 }
 
 func TestBookingScanRepo_Integration_MarkReplayed(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -279,6 +284,7 @@ func TestBookingScanRepo_Integration_MarkReplayed(t *testing.T) {
 }
 
 func TestBookingScanRepo_Integration_Delete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)
@@ -329,6 +335,7 @@ func TestBookingScanRepo_Integration_Delete(t *testing.T) {
 // issues list's data source: every completed delivery of one PO, oldest
 // first, never another PO's or an unfinished booking.
 func TestBookingRepo_Integration_ListCompletedByPurchaseOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	bookingRepo := repositories.NewBookingRepo(db)

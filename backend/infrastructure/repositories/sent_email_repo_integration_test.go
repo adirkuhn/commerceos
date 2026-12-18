@@ -20,6 +20,7 @@ import (
 )
 
 func TestSentEmailRepo_Integration_roundTripListAndDelete(t *testing.T) {
+	t.Parallel()
 	// The app role, not the superuser: only it is subject to RLS.
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
@@ -112,6 +113,7 @@ func TestSentEmailRepo_Integration_roundTripListAndDelete(t *testing.T) {
 // The Sent list reads a shop's invoice emails from the invoice's own
 // sends, next to the history: not copied, not deletable from here.
 func TestSentEmailRepo_Integration_listsInvoiceEmails(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	run := func(ctx context.Context, fn func(ctx context.Context) error) error {
@@ -307,6 +309,7 @@ func inTx(ctx context.Context) *gorm.DB {
 // although RLS lets a super admin through. Without a shop there is no
 // list to show -- not an error, and not every shop's emails.
 func TestSentEmailRepo_Integration_superAdmin(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	run := func(ctx context.Context, fn func(ctx context.Context) error) error {

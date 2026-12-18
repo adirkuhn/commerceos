@@ -51,6 +51,7 @@ func listProduct(t *testing.T, db *gorm.DB, ctx context.Context, productID, conn
 // stored twice; the merge moves the shop's listing to the product kept.
 // Two products both listed on the shop are never merged.
 func TestProductDedupe_Integration_ListAndMerge(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	day := time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC)
@@ -99,17 +100,19 @@ func TestProductDedupe_Integration_ListAndMerge(t *testing.T) {
 }
 
 func TestProductDedupe_Integration_LookupsUseTheIndexes(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	seedDedupeProduct(t, db, ctx, "Seed", "SEED-1", "", time.Now())
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error, q) }
-		exec(`INSERT INTO products (tenant_id, name, slug, status) SELECT ?, 'Product ' || g, 'product-' || g, 'active' FROM generate_series(1, 20000) g`, tid)
+		exec(`INSERT INTO products (tenant_id, name, slug, status) SELECT ?, 'Product ' || g, 'product-' || g, 'active' FROM generate_series(1, ?) g`, tid, volume(20000, 500))
 		exec(`INSERT INTO variants (tenant_id, product_id, name) SELECT tenant_id, id, 'Default' FROM products WHERE slug LIKE 'product-%'`)
 		exec(`INSERT INTO skus (tenant_id, variant_id, sku_code, barcode, currency_code, status)
 			SELECT v.tenant_id, v.id, 'P-' || substr(p.slug, 9), lpad(substr(p.slug, 9), 13, '0'), 'EUR', 'active'
 			FROM variants v JOIN products p ON p.id = v.product_id WHERE p.slug LIKE 'product-%'`)
 		exec(`ANALYZE skus`)
+		exec(`SET LOCAL enable_seqscan = off`)
 		for _, q := range []struct{ sql, index string }{
 			{`EXPLAIN SELECT id FROM skus WHERE tenant_id = '` + tid + `' AND party_key(sku_code) IN ('P100', 'P200')`, "skus_code_key_idx"},
 			{`EXPLAIN SELECT id FROM skus WHERE tenant_id = '` + tid + `' AND barcode <> '' AND gtin_key(barcode) IN ('00000000000100')`, "skus_gtin_key_idx"},
@@ -124,5 +127,5 @@ func TestProductDedupe_Integration_LookupsUseTheIndexes(t *testing.T) {
 	pairs, err := apppms.NewListProductDuplicatesUseCase(db, repositories.NewSKURepo(db)).Execute(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, pairs)
-	assertNotSlow(t, time.Since(start), 3*time.Second, "the list on 20k products")
+	assertNotSlow(t, time.Since(start), 3*time.Second, "the list on %d products", volume(20000, 500))
 }

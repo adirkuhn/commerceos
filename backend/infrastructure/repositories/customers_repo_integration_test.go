@@ -19,6 +19,7 @@ import (
 // (127_search_trigram_indexes.sql) actually works against real Postgres
 // for customers too -- powers global search (Cmd+K).
 func TestCustomerRepo_Integration_SearchByNameIsAccentInsensitiveAndTypoTolerant(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewCustomerRepo(db)
@@ -60,6 +61,7 @@ func TestCustomerRepo_Integration_SearchByNameIsAccentInsensitiveAndTypoTolerant
 }
 
 func TestCustomerRepo_Integration_SearchByEmail(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewCustomerRepo(db)
@@ -86,6 +88,7 @@ func TestCustomerRepo_Integration_SearchByEmail(t *testing.T) {
 }
 
 func TestCustomerRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)
@@ -168,6 +171,7 @@ func TestCustomerRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
 }
 
 func TestCustomerRepo_Integration_FindByIDNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)
@@ -181,6 +185,7 @@ func TestCustomerRepo_Integration_FindByIDNotFound(t *testing.T) {
 
 // A malformed id names no customer: not found, not a Postgres uuid error.
 func TestCustomerRepo_Integration_FindByIDMalformedIsNotFound(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)
@@ -193,6 +198,7 @@ func TestCustomerRepo_Integration_FindByIDMalformedIsNotFound(t *testing.T) {
 }
 
 func TestCustomerRepo_Integration_FindByWooCustomerID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)
@@ -220,6 +226,7 @@ func TestCustomerRepo_Integration_FindByWooCustomerID(t *testing.T) {
 }
 
 func TestCustomerRepo_Integration_FindByEmailIsCaseInsensitive(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)
@@ -246,6 +253,7 @@ func TestCustomerRepo_Integration_FindByEmailIsCaseInsensitive(t *testing.T) {
 }
 
 func TestCustomerRepo_Integration_FindByEmailReturnsNilNotErrorWhenMissing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)
@@ -261,6 +269,7 @@ func TestCustomerRepo_Integration_FindByEmailReturnsNilNotErrorWhenMissing(t *te
 }
 
 func TestCustomerRepo_Integration_FindByWooCustomerIDReturnsNilNotErrorWhenMissing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	customerRepo := repositories.NewCustomerRepo(db)

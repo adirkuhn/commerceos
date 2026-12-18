@@ -26,6 +26,7 @@ import (
 // An order line that got no VAT code is a posting problem named after the
 // order, and trying it again once the shop has the code codes the line.
 func TestPostingRepo_Integration_salesOrderProblem(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -77,6 +78,7 @@ func TestPostingRepo_Integration_salesOrderProblem(t *testing.T) {
 // A manual order codes its lines like a channel's: the user's code, else
 // the rate charged; a line no code fits is a posting problem on the order.
 func TestCreateSalesOrder_Integration_codesManualLines(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -125,6 +127,7 @@ func TestCreateSalesOrder_Integration_codesManualLines(t *testing.T) {
 
 // SetDefault moves the one default a shop has (a unique index).
 func TestVATCodeRepo_Integration_setDefault(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	codes := repositories.NewVATCodeRepo(db)
@@ -154,12 +157,14 @@ func TestVATCodeRepo_Integration_setDefault(t *testing.T) {
 // small reads by tenant, fast however many other shops fill the tables.
 // Run as the app role, so RLS scopes the reads as in production.
 func TestSalesLineCodes_Integration_fastAtVolume(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	tid, ctx := newTestTenant()
+	shops, reads := volume(2000, 10), volume(500, 5)
 	require.NoError(t, super.Exec(`INSERT INTO vat_codes (tenant_id, key, name, kind, rate_basis_points, boxes, active, position)
 		SELECT t, 'k' || g, 'Code ' || g, 'sales', (g % 3) * 900, '["1a"]', true, g
-		FROM (SELECT gen_random_uuid() t FROM generate_series(1, 2000)) shops CROSS JOIN generate_series(1, 60) g`).Error)
+		FROM (SELECT gen_random_uuid() t FROM generate_series(1, ?)) shops CROSS JOIN generate_series(1, 60) g`, shops).Error)
 	require.NoError(t, super.Exec(`INSERT INTO external_tax_class_links (tenant_id, provider, external_slug, vat_code_id)
 		SELECT tenant_id, 'woocommerce', key, id FROM vat_codes WHERE position <= 4`).Error)
 	require.NoError(t, super.Exec(`ANALYZE vat_codes; ANALYZE external_tax_class_links`).Error)
@@ -168,8 +173,16 @@ func TestSalesLineCodes_Integration_fastAtVolume(t *testing.T) {
 	}))
 	lineCodes := apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), nil)
 
+	// Each read takes the shop's own codes through an index, never every
+	// shop's codes under RLS alone.
+	plans := queryPlans(t, ctx, db, func(ctx context.Context) error {
+		_, err := lineCodes.ForOrder(ctx, "woocommerce")
+		return err
+	})
+	assertNoSeqScan(t, plans, "vat_codes", "external_tax_class_links")
+
 	start := time.Now()
-	for range 500 {
+	for range reads {
 		require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 			o, err := lineCodes.ForOrder(ctx, "woocommerce")
 			if err != nil {
@@ -181,8 +194,8 @@ func TestSalesLineCodes_Integration_fastAtVolume(t *testing.T) {
 	}
 	// Under RLS alone each read scanned every shop's codes: about 28s here.
 	took := time.Since(start)
-	t.Logf("500 orders' code reads: %s", took)
-	assertNotSlow(t, took, 5*time.Second, "500 orders' code reads among 120k codes of 2000 shops")
+	t.Logf("%d orders' code reads: %s", reads, took)
+	assertNotSlow(t, took, 5*time.Second, "%d orders' code reads among %d codes of %d shops", reads, 60*shops, shops)
 }
 
 func codesForShop(ctx context.Context, tid string) error {

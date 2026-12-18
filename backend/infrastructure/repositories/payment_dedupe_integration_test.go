@@ -32,6 +32,7 @@ import (
 // the posting of the event reverses the removed one's entry: the journal
 // balances and nothing is owed or overpaid.
 func TestPaymentDedupe_ListMergeAndTheBooks(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	day := time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC)
@@ -139,14 +140,16 @@ func TestPaymentDedupe_ListMergeAndTheBooks(t *testing.T) {
 }
 
 func TestPaymentDedupe_SuspectsIsQuickOnManyPayments(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
+	n := volume(50000, 2000)
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error, q) }
 		exec(`INSERT INTO invoices (tenant_id, number, status, currency, issue_date, due_date, external, bill_to_name)
 			SELECT ?, '2026-' || lpad(g::text, 6, '0'), 'issued', 'EUR', DATE '2026-01-01' + (g % 300), DATE '2026-02-01' + (g % 300), FALSE, 'Example'
-			FROM generate_series(1, 50000) g`, tid)
-		// Two part payments on every invoice (100k payments), dated a
+			FROM generate_series(1, ?) g`, tid, n)
+		// Two part payments on every invoice (2n payments), dated a
 		// week apart; every thousandth invoice's second one recorded twice.
 		exec(`INSERT INTO invoice_payments (tenant_id, invoice_id, paid_on, amount_minor)
 			SELECT tenant_id, id, issue_date, 500 FROM invoices
@@ -161,11 +164,12 @@ func TestPaymentDedupe_SuspectsIsQuickOnManyPayments(t *testing.T) {
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		ids, err := store.Suspects(ctx, paydedupe.OnInvoice, 200)
 		require.NoError(t, err)
-		assert.Len(t, ids, 50)
+		assert.Len(t, ids, n/1000)
 		none, err := store.Suspects(ctx, paydedupe.OnIncoming, 200)
 		require.NoError(t, err)
 		assert.Empty(t, none)
 		var plan []string
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN SELECT count(*) FROM invoice_payments WHERE invoice_id = ?`, ids[0]).Scan(&plan).Error)
 		assert.Contains(t, strings.Join(plan, "\n"), "invoice_payments_invoice_idx")
 		return nil

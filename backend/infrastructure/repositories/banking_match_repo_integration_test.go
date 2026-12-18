@@ -18,6 +18,7 @@ import (
 )
 
 func TestBankingMatch_PaymentsAndAllocationsMakeTheState(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	invRepo := repositories.NewInvoiceRepo(gdb)
@@ -121,6 +122,7 @@ func TestBankingMatch_PaymentsAndAllocationsMakeTheState(t *testing.T) {
 }
 
 func TestBankingMatch_RulesAndPayouts(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()

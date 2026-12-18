@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,14 +13,13 @@ import (
 // its leading zero the scheme's number, unless the shop renumbered the
 // account or the right number is taken.
 func TestMigration330_Integration_rgsLeadingZeros(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	shop, _ := newTestTenant()
 	taken, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 329))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(329)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -34,7 +32,7 @@ func TestMigration330_Integration_rgsLeadingZeros(t *testing.T) {
 		(?, '509041', 'Privé-onttrekking contanten', 'equity', 'BEivKapPoc'),
 		(?, '0509041', 'Already there', 'equity', '')`, taken, taken)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 330))
+	mig.UpTo(330)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	codes := func(tid string) map[string]string {
@@ -52,6 +50,4 @@ func TestMigration330_Integration_rgsLeadingZeros(t *testing.T) {
 	assert.Equal(t, "7777", got["Renumbered"], "a number the shop chose stays")
 	assert.Equal(t, "509042", got["Own account"], "an account not from the scheme stays")
 	assert.Equal(t, "509041", codes(taken)["Privé-onttrekking contanten"], "the right number is taken")
-
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }

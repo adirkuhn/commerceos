@@ -17,6 +17,7 @@ import (
 func int64Ptr(v int64) *int64 { return &v }
 
 func TestSKURepo_Integration_ListWithExpiredSale(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctxA := newTestTenant()
 	_, ctxB := newTestTenant()

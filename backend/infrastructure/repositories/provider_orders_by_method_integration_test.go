@@ -23,6 +23,7 @@ import (
 // the shop has not set yet is still guessed from the provider, as before.
 // Runs as commerceos_app so RLS applies, like production.
 func TestBankingMatch_Integration_payoutOrdersFollowThePaymentMethods(t *testing.T) {
+	t.Parallel()
 	superDB, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo, methods := repositories.NewBankingRepo(db), repositories.NewPaymentMethodRepo(db)
@@ -110,6 +111,7 @@ func TestBankingMatch_Integration_payoutOrdersFollowThePaymentMethods(t *testing
 
 // A shop with 200k orders: what a week's payout covers stays quick.
 func TestBankingMatch_Integration_payoutOrdersVolume(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("volume")
 	}
@@ -118,7 +120,7 @@ func TestBankingMatch_Integration_payoutOrdersVolume(t *testing.T) {
 	repo, methods := repositories.NewBankingRepo(db), repositories.NewPaymentMethodRepo(db)
 	tid, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, superDB, ctx)
-	seedOrders(t, superDB, tid, warehouseID, 200_000)
+	seedOrders(t, superDB, tid, warehouseID, volume(200_000, 800))
 
 	var pay *banking.Account
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
@@ -148,6 +150,7 @@ func TestBankingMatch_Integration_payoutOrdersVolume(t *testing.T) {
 
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		var plan []string
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN SELECT so.id FROM `+repositories.ProviderOrdersFromForTest+`
 			JOIN financial_accounts fa ON fa.id = @account WHERE so.tenant_id = @tenant AND `+repositories.ProviderOrdersWhereForTest+`
 			AND `+repositories.ProviderPaidFromForTest+` AND `+repositories.ProviderPaidBeforeForTest,

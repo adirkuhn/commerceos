@@ -53,6 +53,7 @@ func acknowledge(t *testing.T, db *gorm.DB, ctx context.Context, batchID string,
 }
 
 func TestExpiryAcknowledgementRepo_Integration_CreateIsIdempotentAndDeleteReports(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -81,6 +82,7 @@ func TestExpiryAcknowledgementRepo_Integration_CreateIsIdempotentAndDeleteReport
 }
 
 func TestExpiryAcknowledgementRepo_Integration_IsTenantIsolated(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn) // superusers bypass RLS
 	_, ctx := newTestTenant()
@@ -98,6 +100,7 @@ func TestExpiryAcknowledgementRepo_Integration_IsTenantIsolated(t *testing.T) {
 }
 
 func TestCloseToExpiryRepo_Integration_ListsBatchesSplitByAcknowledgement(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -174,6 +177,7 @@ func TestCloseToExpiryRepo_Integration_ListsBatchesSplitByAcknowledgement(t *tes
 // excl./incl. VAT pair) and whether the SKU is a weight pool (grams, never
 // sold itself).
 func TestCloseToExpiryRepo_Integration_ListsCostTaxClassAndWeightPool(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -234,6 +238,7 @@ func TestCloseToExpiryRepo_Integration_ListsCostTaxClassAndWeightPool(t *testing
 }
 
 func TestCloseToExpiryRepo_Integration_RequiresTransaction(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, err := repositories.NewCloseToExpiryRepo(db).ListCloseToExpiryBatches(context.Background(), invDomain.CloseToExpiryQuery{})
 	assert.Error(t, err)

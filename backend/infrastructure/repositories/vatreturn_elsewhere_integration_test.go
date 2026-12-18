@@ -25,6 +25,7 @@ import (
 // filed there: every period through the chosen one is filed elsewhere in
 // one go, keeps the journal's boxes and locks like a filed return.
 func TestVATReturn_filedElsewhere(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	ctx = tenant.WithRole(tenant.WithUserID(ctx, "33333333-3333-4333-8333-333333333333"), tenant.RoleCustomerOwner)

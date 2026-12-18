@@ -21,6 +21,7 @@ import (
 // applies List's exact filter rules for every dashboard work queue -- and
 // that it stays tenant-scoped (another tenant's orders never count).
 func TestSalesOrderRepo_Integration_Count_matchesListTotalPerQueue(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	// Reads go through the non-superuser app role -- the superuser
 	// connection ignores RLS, so it couldn't prove tenant isolation.
@@ -108,6 +109,7 @@ func TestSalesOrderRepo_Integration_Count_matchesListTotalPerQueue(t *testing.T)
 // len(ListPendingReview): in-stock-only + window for expiring, expired and
 // unreviewed for pending.
 func TestBatchRepo_Integration_QueueCounts_matchListLengths(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, whID := seedProductSKUWarehouse(t, db, ctx)

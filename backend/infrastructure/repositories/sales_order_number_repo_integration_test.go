@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -17,6 +16,7 @@ import (
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestSalesOrderNumberRepo_Integration_countsPerTenantFrom1001(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewSalesOrderNumberRepo(db)
@@ -40,14 +40,12 @@ func TestSalesOrderNumberRepo_Integration_countsPerTenantFrom1001(t *testing.T) 
 // Migration 235 numbers the orders made in CommerceOS so far, oldest first,
 // and continues the counter after them; channel orders are left alone.
 func TestMigration235_Integration_numbersOrdersMadeHere(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 234))
-	t.Cleanup(func() { _ = goose.Up(sqlDB, migrationsDir) })
+	mig := newMigrator(t, dsn)
+	mig.DownTo(234)
 
 	// Raw SQL: at version 234 the order still carried its source and
 	// external id (the domain no longer does, COM-15).
@@ -67,7 +65,7 @@ func TestMigration235_Integration_numbersOrdersMadeHere(t *testing.T) {
 				currency_code, occurred_at, created_at, updated_at)
 			VALUES (?, ?, ?, ?, ?, 'EUR', ?, ?, ?)`, tenantID, o.source, o.externalID, o.number, warehouseID, now, o.createdAt, now).Error)
 	}
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 235))
+	mig.UpTo(235)
 
 	numbers := map[string]string{}
 	var rows []struct{ ExternalOrderID, Number string }
@@ -79,6 +77,7 @@ func TestMigration235_Integration_numbersOrdersMadeHere(t *testing.T) {
 
 	var next string
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		var err error
 		next, err = repositories.NewSalesOrderNumberRepo(db).Next(ctx)
 		return err
 	}))

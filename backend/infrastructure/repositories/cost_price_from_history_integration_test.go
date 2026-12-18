@@ -23,6 +23,7 @@ import (
 // falls back to the one before, and a correction of the last receipt
 // reprices it.
 func TestCostPriceFromHistory_Integration(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

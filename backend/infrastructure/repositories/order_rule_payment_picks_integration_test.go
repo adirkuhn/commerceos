@@ -19,6 +19,7 @@ import (
 // A rule's picks by the shop's payment methods: kinds, accounts and paid
 // at checkout are kept; an account that goes takes its pick with it.
 func TestOrderRuleRepo_Integration_paymentPicks(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	flows, repo, bank := repositories.NewWorkflowRepo(db), repositories.NewOrderRuleRepo(db), repositories.NewBankingRepo(db)

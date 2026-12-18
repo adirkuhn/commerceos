@@ -19,6 +19,7 @@ import (
 // of a unit SKU, both columns round-tripping through Create/FindByID/Update
 // against real Postgres, including clearing the relationship back to nil.
 func TestSKURepo_Integration_CaseOfSKURoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -103,6 +104,7 @@ func TestSKURepo_Integration_CaseOfSKURoundTrips(t *testing.T) {
 // UpdateSKUUseCase require both set together, but that's an app-layer
 // invariant, not enforceable by the FK itself).
 func TestSKURepo_Integration_DeletingCaseOfSKUTargetClearsTheReference(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 

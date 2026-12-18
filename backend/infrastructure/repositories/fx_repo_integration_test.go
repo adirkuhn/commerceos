@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -38,6 +37,7 @@ func fxRate(base, ccy, date string, micros int64, src fx.Source) *fx.ExchangeRat
 }
 
 func TestExchangeRateRepo_Integration_RateOn(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewExchangeRateRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -114,6 +114,7 @@ func TestExchangeRateRepo_Integration_RateOn(t *testing.T) {
 }
 
 func TestExchangeRateRepo_Integration_SaveReplacesAndDeletes(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewExchangeRateRepo(gdb)
 	_, ctx := newTestTenant()
@@ -149,6 +150,7 @@ func TestExchangeRateRepo_Integration_SaveReplacesAndDeletes(t *testing.T) {
 
 // Pricing reads today's rate against the shop's current currency.
 func TestExchangeRateRepo_Integration_FindByCurrency(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewExchangeRateRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -173,6 +175,7 @@ func TestExchangeRateRepo_Integration_FindByCurrency(t *testing.T) {
 }
 
 func TestFXSettingsRepo_Integration(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewFXSettingsRepo()
 	tid, ctx := newTestTenant()
@@ -206,13 +209,12 @@ func TestFXSettingsRepo_Integration(t *testing.T) {
 // Migration 310 turns every undated rate into a hand-typed rate from the
 // day it was last changed, against the shop's currency.
 func TestMigration310_Integration_ratesByDay(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	shop, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 309))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(309)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
@@ -220,7 +222,7 @@ func TestMigration310_Integration_ratesByDay(t *testing.T) {
 	exec(`INSERT INTO tenant_settings (tenant_id, default_currency) VALUES (?, 'EUR')`, shop)
 	exec(`INSERT INTO fx_rates (tenant_id, currency_code, rate_basis_points, updated_at) VALUES (?, 'USD', 10876, '2026-11-20T10:00:00Z')`, shop)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 310))
+	mig.UpTo(310)
 	bypass()
 
 	var got []struct {
@@ -239,7 +241,7 @@ func TestMigration310_Integration_ratesByDay(t *testing.T) {
 	assert.Equal(t, "manual", got[0].Source)
 
 	// And back.
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 309))
+	mig.DownTo(309)
 	bypass()
 	var bp int64
 	require.NoError(t, db.Raw(`SELECT rate_basis_points FROM fx_rates WHERE tenant_id = ? AND currency_code = 'USD'`, shop).Scan(&bp).Error)

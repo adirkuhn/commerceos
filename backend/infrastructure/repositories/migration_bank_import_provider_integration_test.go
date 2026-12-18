@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,12 +14,11 @@ import (
 // connection was made are given its provider; older ones, from a
 // connection since removed, and statement files stay without one.
 func TestMigrationBankImportProvider_Integration(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tid, _ := newTestTenant()
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 20261218155959, goose.WithAllowMissing()))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(20261218155959)
 
 	var account, conn string
 	require.NoError(t, db.Raw(`INSERT INTO financial_accounts (tenant_id, name, kind, currency) VALUES (?, 'Bank', 'bank', 'EUR') RETURNING id`, tid).Scan(&account).Error)
@@ -35,7 +33,7 @@ func TestMigrationBankImportProvider_Integration(t *testing.T) {
 	}
 	before, since, file := imp("api", "2026-10-01"), imp("api", "2026-11-02"), imp("csv", "2026-11-03")
 
-	require.NoError(t, goose.Up(sqlDB, migrationsDir, goose.WithAllowMissing()))
+	mig.Up()
 	provider := func(id string) string {
 		var p *string
 		require.NoError(t, db.Raw(`SELECT provider FROM bank_imports WHERE id = ?`, id).Scan(&p).Error)

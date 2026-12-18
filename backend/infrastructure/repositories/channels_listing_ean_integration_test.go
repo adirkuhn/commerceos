@@ -18,6 +18,7 @@ import (
 // A listing keeps the EAN its offer was made for; it is written by Create
 // and Update and found per connection by FindByExternalEAN.
 func TestProductChannelListingRepo_Integration_ExternalEANRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
@@ -63,6 +64,7 @@ func TestProductChannelListingRepo_Integration_ExternalEANRoundTrip(t *testing.T
 // its listing: the row keeps its id and offer, the old product has no
 // listing left, and the offer still cannot be linked twice.
 func TestProductChannelListingRepo_Integration_MoveToAnotherProduct(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)

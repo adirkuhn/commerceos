@@ -88,6 +88,7 @@ func (s *distanceShop) distanceSales(t *testing.T) int64 {
 }
 
 func TestDistanceSales_reversedSaleCountsOnce(t *testing.T) {
+	t.Parallel()
 	s := newDistanceShop(t)
 	consumer := s.invoice(t, "de", "")
 	business := s.invoice(t, "DE", "DE123456789")
@@ -110,8 +111,9 @@ func TestDistanceSales_reversedSaleCountsOnce(t *testing.T) {
 // TestDistanceSales_fastAtVolume guards the query plan: it runs on every
 // draft invoice change, so it must stay quick with thousands of invoices.
 func TestDistanceSales_fastAtVolume(t *testing.T) {
+	t.Parallel()
 	s := newDistanceShop(t)
-	const n = 5000
+	n := volume(5000, 600)
 	require.NoError(t, tenant.WithTenant(s.ctx, s.gdb, func(ctx context.Context) error {
 		db := tx(ctx)
 		if err := db.Exec(`INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date, bill_to_country, bill_to_vat_number)
@@ -129,6 +131,14 @@ func TestDistanceSales_fastAtVolume(t *testing.T) {
 			FROM journal_entries e CROSS JOIN generate_series(0, 2) p WHERE e.tenant_id = ?`,
 			s.debtors, s.chart.sales, s.payable, s.ossDE, s.tid).Error
 	}))
+
+	// The sum reads the shop's sales through indexes: the COALESCE join
+	// it replaced could not use one.
+	plans := queryPlans(t, s.ctx, s.gdb, func(ctx context.Context) error {
+		_, err := s.store.DistanceSales(ctx, "NL", []string{"DE", "NL"}, jday(1, 1), jday(12, 31))
+		return err
+	})
+	assertNoSeqScan(t, plans, "invoices", "journal_entries", "journal_lines")
 
 	start := time.Now()
 	for range 10 {

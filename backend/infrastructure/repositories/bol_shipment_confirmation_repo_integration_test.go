@@ -31,6 +31,7 @@ func seedBolConfirmation(t *testing.T, db *gorm.DB, ctx context.Context, orderID
 }
 
 func TestBolShipmentConfirmationRepo_Integration_CreateAndListBySalesOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -57,6 +58,7 @@ func TestBolShipmentConfirmationRepo_Integration_CreateAndListBySalesOrder(t *te
 }
 
 func TestBolShipmentConfirmationRepo_Integration_ListPendingAcrossTenantsAndSaveResolution(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctxA := newTestTenant()
 	_, ctxB := newTestTenant()
@@ -113,6 +115,7 @@ func TestBolShipmentConfirmationRepo_Integration_ListPendingAcrossTenantsAndSave
 }
 
 func TestBolShipmentConfirmationRepo_Integration_SaveResolution_unknownID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewBolShipmentConfirmationRepo(db)
@@ -124,6 +127,7 @@ func TestBolShipmentConfirmationRepo_Integration_SaveResolution_unknownID(t *tes
 }
 
 func TestBolShipmentConfirmationRepo_Integration_RLSHidesOtherTenants(t *testing.T) {
+	t.Parallel()
 	db, superDSN := newIntegrationDBAndDSN(t)
 	appDB := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -144,6 +148,7 @@ func TestBolShipmentConfirmationRepo_Integration_RLSHidesOtherTenants(t *testing
 }
 
 func TestBolShipmentConfirmationRepo_Integration_StoresActionAndTransport(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
@@ -173,6 +178,7 @@ func TestBolShipmentConfirmationRepo_Integration_StoresActionAndTransport(t *tes
 }
 
 func TestBolShipmentConfirmationRepo_Integration_StoresTheFailureReason(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

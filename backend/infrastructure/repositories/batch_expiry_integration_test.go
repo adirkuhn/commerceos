@@ -50,6 +50,7 @@ func setBatchExpiryThreshold(t *testing.T, db *gorm.DB, ctx context.Context, day
 }
 
 func TestBatchRepo_Integration_ListToExpire_appliesPerTenantThresholdAndSkipsAlreadyExpired(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctxA := newTestTenant()
 	_, ctxB := newTestTenant()
@@ -95,6 +96,7 @@ func TestBatchRepo_Integration_ListToExpire_appliesPerTenantThresholdAndSkipsAlr
 }
 
 func TestBatchRepo_Integration_ListPendingReview_returnsOnlyExpiredUnreviewedBatches(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	batchRepo := repositories.NewBatchRepo(db)
@@ -143,6 +145,7 @@ func TestBatchRepo_Integration_ListPendingReview_returnsOnlyExpiredUnreviewedBat
 }
 
 func TestBatchRepo_Integration_MarkReviewed_removesFromPendingReview(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	batchRepo := repositories.NewBatchRepo(db)
@@ -170,6 +173,7 @@ func TestBatchRepo_Integration_MarkReviewed_removesFromPendingReview(t *testing.
 }
 
 func TestBatchRepo_Integration_ExtendExpiry_setsNewDateAndReactivates(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	batchRepo := repositories.NewBatchRepo(db)
@@ -214,6 +218,7 @@ func TestBatchRepo_Integration_ExtendExpiry_setsNewDateAndReactivates(t *testing
 }
 
 func TestBatchRepo_Integration_MarkExpired_persistsStatus(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	batchRepo := repositories.NewBatchRepo(db)
@@ -240,6 +245,7 @@ func TestBatchRepo_Integration_MarkExpired_persistsStatus(t *testing.T) {
 // An expired batch with nothing left has nothing to discard, write off or
 // extend -- it stays out of the review list and its counts.
 func TestBatchRepo_Integration_ListPendingReview_skipsBatchesWithNoStockLeft(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	batchRepo := repositories.NewBatchRepo(db)

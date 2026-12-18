@@ -24,6 +24,7 @@ import (
 // Editing a processing manual order puts its stock back and takes it again
 // for the new lines, and writes the new totals and addresses.
 func TestEditSalesOrder_Integration_replacesLinesAndRetakesStock(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

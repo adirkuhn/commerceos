@@ -17,6 +17,7 @@ import (
 // TestListing_Integration_CanBeMarkedMissing: migration 244 allows the
 // 'missing' sync status (COM-18).
 func TestListing_Integration_CanBeMarkedMissing(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)

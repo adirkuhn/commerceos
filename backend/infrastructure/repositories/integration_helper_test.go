@@ -20,7 +20,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
@@ -60,6 +59,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "disable ryuk:", err)
 		os.Exit(1)
 	}
+	// Start it before the tests: tests run in parallel, and those waiting
+	// for the start would each count it as their own time. A failed start
+	// fails each test that asks for a database.
+	startSharedPostgres()
 	code := m.Run()
 	if shared.admin != nil {
 		if err := shared.admin.Close(); err != nil {
@@ -104,7 +107,7 @@ func newIntegrationDBAndDSN(t *testing.T) (*gorm.DB, string) {
 	})
 
 	dsn := databaseURL(name)
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
+	sqlDB, err := sql.Open("pgx", dsn)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
@@ -127,6 +130,17 @@ func startSharedPostgres() {
 			tcpostgres.WithDatabase(templateDB),
 			tcpostgres.WithUsername("test"),
 			tcpostgres.WithPassword("test"),
+			// A throwaway database: skip what only protects data across a
+			// crash (fsync is already off in this module), keep the data
+			// directory in memory, and allow a connection pool per test
+			// running in parallel (GitHub issue 168).
+			testcontainers.WithCmd("postgres",
+				"-c", "fsync=off",
+				"-c", "synchronous_commit=off",
+				"-c", "full_page_writes=off",
+				"-c", "max_connections=500",
+			),
+			testcontainers.WithTmpfs(map[string]string{"/var/lib/postgresql/data": "rw"}),
 			// Postgres logs "database system is ready to accept connections"
 			// twice on first boot — once for the initdb-triggered internal
 			// restart, once for real. Waiting for only the first occurrence
@@ -154,19 +168,22 @@ func startSharedPostgres() {
 
 		// Migrate the template, then close every connection to it: Postgres
 		// only copies a database nobody is connected to.
-		migrateDB, err := goose.OpenDBWithDriver("postgres", dsn)
+		migrateDB, err := sql.Open("pgx", dsn)
 		if err != nil {
 			shared.err = err
 			return
 		}
-		err = goose.Up(migrateDB, migrationsDir)
+		provider, err := newGooseProvider(migrateDB)
+		if err == nil {
+			_, err = provider.Up(ctx)
+		}
 		_ = migrateDB.Close()
 		if err != nil {
 			shared.err = fmt.Errorf("migrate template: %w", err)
 			return
 		}
 
-		shared.admin, shared.err = goose.OpenDBWithDriver("postgres", databaseURL("postgres"))
+		shared.admin, shared.err = sql.Open("pgx", databaseURL("postgres"))
 	})
 }
 
@@ -185,7 +202,7 @@ func newAppRoleDB(t *testing.T, superDSN string) *gorm.DB {
 	require.NoError(t, err)
 	u.User = url.UserPassword("commerceos_app", "changeme")
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", u.String())
+	sqlDB, err := sql.Open("pgx", u.String())
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
 

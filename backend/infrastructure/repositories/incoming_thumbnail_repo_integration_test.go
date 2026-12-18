@@ -17,6 +17,7 @@ import (
 )
 
 func TestIncomingThumbnails_KeptPerFileAndForgottenWithTheLastFile(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()

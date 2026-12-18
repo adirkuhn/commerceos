@@ -16,6 +16,7 @@ import (
 )
 
 func TestLineUsageRepo_MostUsedFirst(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLineUsageRepo(db)
 	tenantID, ctx := newTestTenant()

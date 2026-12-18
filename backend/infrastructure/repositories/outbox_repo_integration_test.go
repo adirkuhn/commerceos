@@ -17,6 +17,7 @@ import (
 )
 
 func TestOutboxRepo_Integration_EnqueueAndFetchPending(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewOutboxRepository(db)
@@ -36,6 +37,7 @@ func TestOutboxRepo_Integration_EnqueueAndFetchPending(t *testing.T) {
 }
 
 func TestOutboxRepo_Integration_MarkPublishedRemovesItFromPending(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewOutboxRepository(db)
@@ -54,6 +56,7 @@ func TestOutboxRepo_Integration_MarkPublishedRemovesItFromPending(t *testing.T) 
 // stay Pending (so the relay's next tick retries it) until it has genuinely
 // exhausted its retry budget -- only then does it flip to Failed.
 func TestOutboxRepo_Integration_RecordPublishFailureRetriesUntilExhausted(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewOutboxRepository(db)
@@ -86,6 +89,7 @@ func TestOutboxRepo_Integration_RecordPublishFailureRetriesUntilExhausted(t *tes
 // FetchPending call), so once the stream is fixed these rows need an
 // explicit requeue -- this is that mechanism (cmd/backfill-outbox-replay).
 func TestOutboxRepo_Integration_ListFailedBySubjectPrefixAndResetToPending(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewOutboxRepository(db)

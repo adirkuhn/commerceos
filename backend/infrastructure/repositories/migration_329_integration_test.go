@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,14 +13,13 @@ import (
 // account of their box and has the invoices with lines at them posted
 // again; other charts and codes are left alone.
 func TestMigration329_Integration_revenueAccountPerVATCode(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	rgs, _ := newTestTenant()
 	own, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 328))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(328)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	id := func(q string, args ...any) (out string) {
@@ -55,7 +53,7 @@ func TestMigration329_Integration_revenueAccountPerVATCode(t *testing.T) {
 	unmapped := invoice(rgs, salesZero, nil)
 	otherShop := invoice(own, ownHigh, nil)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 329))
+	mig.UpTo(329)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	revenue := func(codeID string) (out *string) {
@@ -79,5 +77,4 @@ func TestMigration329_Integration_revenueAccountPerVATCode(t *testing.T) {
 	assert.Equal(t, int64(1), checked(otherShop))
 
 	require.Error(t, db.Exec(`UPDATE vat_codes SET revenue_account_id = ? WHERE id = ?`, high, purchase).Error, "only a sales code")
-	require.NoError(t, goose.Up(sqlDB, migrationsDir))
 }

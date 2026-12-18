@@ -20,6 +20,7 @@ import (
 // would look for "post_nl_customer_code") -- only a real schema catches a
 // mismatch.
 func TestConnectionRepo_Integration_RoundTripsPostNLFields(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewConnectionRepo(db)
@@ -55,6 +56,7 @@ func TestConnectionRepo_Integration_RoundTripsPostNLFields(t *testing.T) {
 }
 
 func TestShipmentLabelRepo_Integration_SaveAndFind(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

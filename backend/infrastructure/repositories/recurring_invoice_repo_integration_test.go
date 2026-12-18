@@ -16,6 +16,7 @@ import (
 )
 
 func TestRecurringInvoiceRepo_Integration(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewRecurringInvoiceRepo(gdb)
 	invoiceRepo := repositories.NewInvoiceRepo(gdb)

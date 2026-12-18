@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -19,6 +18,7 @@ import (
 // A line of a document in another currency keeps its own amount, and its
 // reversal turns it too.
 func TestJournal_Integration_foreignAmounts(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -49,14 +49,13 @@ func TestJournal_Integration_foreignAmounts(t *testing.T) {
 // Migration 311 gives charts set up before it an exchange result account:
 // an RGS chart's own when it has one, else a new one on a free number.
 func TestMigration311_Integration_exchangeResultForExistingCharts(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	plain, _ := newTestTenant()
 	rgs, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 310))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(310)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -65,7 +64,7 @@ func TestMigration311_Integration_exchangeResultForExistingCharts(t *testing.T) 
 	var own string
 	require.NoError(t, db.Raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type, taxonomy) VALUES (?, '8407010', 'Valutakoersverschillen', 'financial', 'WFbeWisWis') RETURNING id`, rgs).Scan(&own).Error)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 311))
+	mig.UpTo(311)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	var got struct {
@@ -78,10 +77,10 @@ func TestMigration311_Integration_exchangeResultForExistingCharts(t *testing.T) 
 	require.NoError(t, db.Raw(`SELECT id FROM ledger_accounts WHERE tenant_id = ? AND role = 'exchange_result'`, rgs).Scan(&got.ID).Error)
 	assert.Equal(t, own, got.ID, "the RGS chart's own account")
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 310))
+	mig.DownTo(310)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 	var roles int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM ledger_accounts WHERE role = 'exchange_result'`).Scan(&roles).Error)
 	assert.Zero(t, roles)
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 311))
+	mig.UpTo(311)
 }

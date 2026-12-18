@@ -42,6 +42,7 @@ func (w *backfillWoo) ClientFor(context.Context, string) (integrationsDomain.Woo
 // were lines -- and only those: an order without any, or already lined,
 // is not touched, and a second run finds nothing.
 func TestBackfillOrderChargeLines_Integration(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -15,14 +14,13 @@ import (
 // there is none), products and channel links follow, and the default
 // class's code becomes the default.
 func TestMigration263_Integration_foldsTaxClassesIntoVATCodes(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 262))
+	mig := newMigrator(t, dsn)
+	mig.DownTo(262)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -38,7 +36,7 @@ func TestMigration263_Integration_foldsTaxClassesIntoVATCodes(t *testing.T) {
 	exec(`UPDATE skus SET tax_class_id = ? WHERE id = ?`, special, skuID)
 	exec(`INSERT INTO external_tax_class_links (tenant_id, provider, external_slug, tax_class_id) VALUES (?, 'woocommerce', 'reduced-rate', ?)`, tenantID, low)
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 263))
+	mig.UpTo(263)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	codeOf := func(key string) string {

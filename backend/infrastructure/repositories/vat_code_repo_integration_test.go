@@ -15,6 +15,7 @@ import (
 )
 
 func TestVATCodeRepo_CreateAllThenListInOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewVATCodeRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -41,6 +42,7 @@ func TestVATCodeRepo_CreateAllThenListInOrder(t *testing.T) {
 }
 
 func TestVATCodeRepo_ASeededKeyExistsOnce(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewVATCodeRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -55,6 +57,7 @@ func TestVATCodeRepo_ASeededKeyExistsOnce(t *testing.T) {
 }
 
 func TestVATCodeRepo_TenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewVATCodeRepo(db)

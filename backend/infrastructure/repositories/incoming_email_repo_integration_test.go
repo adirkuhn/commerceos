@@ -18,6 +18,7 @@ import (
 )
 
 func TestIncomingEmail_AMailIsKeptOnceAndShownOnItsDocuments(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -59,6 +60,7 @@ func TestIncomingEmail_AMailIsKeptOnceAndShownOnItsDocuments(t *testing.T) {
 }
 
 func TestIncomingMailboxRepo(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingMailboxRepo(gdb)
 	tenantID, ctx := newTestTenant()

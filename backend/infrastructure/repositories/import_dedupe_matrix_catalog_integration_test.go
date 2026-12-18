@@ -250,6 +250,7 @@ func (e *productMatrixEnv) lineOn(lineID, skuID string) bool {
 }
 
 func TestDedupeMatrix_Products(t *testing.T) {
+	t.Parallel()
 	const (
 		shopA = "https://shop-a.example"
 		shopB = "https://shop-b.example"
@@ -286,6 +287,7 @@ func TestDedupeMatrix_Products(t *testing.T) {
 	}
 	for _, p := range pairs {
 		t.Run(p[0].name+" then "+p[1].name, func(t *testing.T) {
+			t.Parallel()
 			e := newProductMatrixEnv(t)
 			firstKey := p[0].deliver(e)
 			secondKey := p[1].deliver(e)
@@ -302,6 +304,7 @@ func TestDedupeMatrix_Products(t *testing.T) {
 	// here, as when made by hand): it is refused, never linked, so the
 	// shop links the line to the right product itself.
 	t.Run("same name, other SKU codes: both kept", func(t *testing.T) {
+		t.Parallel()
 		e := newProductMatrixEnv(t)
 		e.woo(shopA, integrationsDomain.WooProduct{ID: "301", Name: "Jam", SKU: "jam-strawberry", Status: "publish", Type: "simple", RegularPrice: "3.00"})
 		e.woo(shopB, integrationsDomain.WooProduct{ID: "401", Name: "Jam", SKU: "jam-cherry", Status: "publish", Type: "simple", RegularPrice: "3.00"})
@@ -316,6 +319,7 @@ func TestDedupeMatrix_Products(t *testing.T) {
 	// name to go by; a name alone is never linked automatically (it is
 	// only proposed in the duplicates list), so two shops make two.
 	t.Run("no SKU code and no barcode: a product per shop, proposed as a pair", func(t *testing.T) {
+		t.Parallel()
 		e := newProductMatrixEnv(t)
 		e.woo(shopA, integrationsDomain.WooProduct{ID: "501", Name: "Gift box", Status: "publish", Type: "simple", RegularPrice: "9.00"})
 		e.woo(shopA, integrationsDomain.WooProduct{ID: "501", Name: "Gift box", Status: "publish", Type: "simple", RegularPrice: "9.00"})
@@ -415,6 +419,7 @@ func (e *orderMatrixEnv) orders() int {
 }
 
 func TestDedupeMatrix_SalesOrders(t *testing.T) {
+	t.Parallel()
 	const shopA, shopB = "https://shop-a.example", "https://shop-b.example"
 	sources := []struct {
 		name    string
@@ -426,6 +431,7 @@ func TestDedupeMatrix_SalesOrders(t *testing.T) {
 	}
 	for _, s := range sources {
 		t.Run(s.name+" twice", func(t *testing.T) {
+			t.Parallel()
 			e := newOrderMatrixEnv(t)
 			s.deliver(e)
 			s.deliver(e)
@@ -436,6 +442,7 @@ func TestDedupeMatrix_SalesOrders(t *testing.T) {
 	// Look-alikes: order #1001 of two web shops, of bol and of the till
 	// are four different orders.
 	t.Run("the same number from every source and two shops: all kept", func(t *testing.T) {
+		t.Parallel()
 		e := newOrderMatrixEnv(t)
 		e.woo(shopA, 1001)
 		e.woo(shopB, 1001)
@@ -485,7 +492,9 @@ func (e *ledgerMatrixEnv) linked(source string) string {
 }
 
 func TestDedupeMatrix_LedgerAccounts(t *testing.T) {
+	t.Parallel()
 	t.Run("chart set up, then bookkeeping import", func(t *testing.T) {
+		t.Parallel()
 		// The chart's own account for a number, named as the books name it.
 		plan, err := ledger.Plan("", nil, "en")
 		require.NoError(t, err)
@@ -510,6 +519,7 @@ func TestDedupeMatrix_LedgerAccounts(t *testing.T) {
 		assert.Equal(t, before+3, e.shop.count(`SELECT count(*) FROM ledger_accounts`), "only the three the chart lacked")
 	})
 	t.Run("hand-made, then bookkeeping import", func(t *testing.T) {
+		t.Parallel()
 		e := newLedgerMatrixEnv(t, `, {"id": 4, "name": "Example costs", "account_type": "expenses", "account_id": "4999"},
 			{"id": 5, "name": "Example fees", "account_type": "expenses"}`)
 		byNumber, err := e.byHand("4999", "Example costs", ledger.Expenses)
@@ -522,6 +532,7 @@ func TestDedupeMatrix_LedgerAccounts(t *testing.T) {
 		assert.Equal(t, 1, e.shop.count(`SELECT count(*) FROM ledger_accounts WHERE name = 'Example fees'`))
 	})
 	t.Run("bookkeeping import twice", func(t *testing.T) {
+		t.Parallel()
 		e := newLedgerMatrixEnv(t, `, {"id": 4, "name": "Example costs", "account_type": "expenses", "account_id": "4999"}`)
 		e.runImport()
 		n := e.shop.count(`SELECT count(*) FROM ledger_accounts`)
@@ -530,6 +541,7 @@ func TestDedupeMatrix_LedgerAccounts(t *testing.T) {
 		assert.Equal(t, 1, e.shop.count(`SELECT count(*) FROM ledger_accounts WHERE code = '4999'`))
 	})
 	t.Run("bookkeeping import, then hand-made with the same number: refused", func(t *testing.T) {
+		t.Parallel()
 		e := newLedgerMatrixEnv(t, `, {"id": 4, "name": "Example costs", "account_type": "expenses", "account_id": "4999"}`)
 		e.runImport()
 		_, err := e.byHand("4999", "Example costs", ledger.Expenses)
@@ -538,6 +550,7 @@ func TestDedupeMatrix_LedgerAccounts(t *testing.T) {
 	})
 	// Look-alike: the same name of another type is another account.
 	t.Run("same name, other type: both kept", func(t *testing.T) {
+		t.Parallel()
 		e := newLedgerMatrixEnv(t, `, {"id": 4, "name": "Example sundries", "account_type": "expenses", "account_id": "4888"}`)
 		mine, err := e.byHand("8999", "Example sundries", ledger.Revenue)
 		require.NoError(t, err)

@@ -41,6 +41,7 @@ func usedShippingMethods(t *testing.T, db *gorm.DB, ctx context.Context) []omsDo
 }
 
 func TestSalesOrderRepo_Integration_UsedShippingMethods(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	_, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

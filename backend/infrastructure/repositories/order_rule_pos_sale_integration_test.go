@@ -32,6 +32,7 @@ import (
 // paid invoice whose total is the till's, its payment booked on the
 // Revolut account rather than waiting on suspense (issue #35).
 func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
+	t.Parallel()
 	sale := tillSaleUnderRule(t, "sales_low", true)
 	ctx, svc, orderID, ledger, now := sale.ctx, sale.svc, sale.orderID, sale.ledger, sale.now
 
@@ -64,6 +65,7 @@ func TestOrderRule_Integration_APaidTillSaleIsIssuedAndSettled(t *testing.T) {
 // A till sale with a priced line at 0% VAT: the rule that issues keeps
 // the invoice as a draft, records no payment and says why (issue #68).
 func TestOrderRule_Integration_ATillSaleWithA0PercentLineStaysADraft(t *testing.T) {
+	t.Parallel()
 	sale := tillSaleUnderRule(t, "sales_zero", true)
 	ctx, svc, orderID := sale.ctx, sale.svc, sale.orderID
 
@@ -89,6 +91,7 @@ func TestOrderRule_Integration_ATillSaleWithA0PercentLineStaysADraft(t *testing.
 // A 0% line at a code zero-rated on purpose (an export) is meant to carry
 // no VAT: the rule issues the invoice (issue #122).
 func TestOrderRule_Integration_ATillSaleZeroRatedOnPurposeIsIssued(t *testing.T) {
+	t.Parallel()
 	sale := tillSaleUnderRule(t, "sales_export", true)
 
 	require.NoError(t, sale.applier.Apply(sale.ctx, sale.orderID))
@@ -101,6 +104,7 @@ func TestOrderRule_Integration_ATillSaleZeroRatedOnPurposeIsIssued(t *testing.T)
 // A rule told not to hold 0% lines issues the invoice whatever its VAT
 // (issue #122).
 func TestOrderRule_Integration_ARuleNotHoldingZeroVATIssues(t *testing.T) {
+	t.Parallel()
 	sale := tillSaleUnderRule(t, "sales_zero", false)
 
 	require.NoError(t, sale.applier.Apply(sale.ctx, sale.orderID))

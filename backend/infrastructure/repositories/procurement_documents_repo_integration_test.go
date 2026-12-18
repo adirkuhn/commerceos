@@ -20,6 +20,7 @@ import (
 )
 
 func TestPurchaseOrderDocumentRepo_Integration_CreateFindListAndCascade(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -89,6 +90,7 @@ func TestPurchaseOrderDocumentRepo_Integration_CreateFindListAndCascade(t *testi
 }
 
 func TestDocumentParsingJobRepo_Integration_Lifecycle(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -181,6 +183,7 @@ func TestDocumentParsingJobRepo_Integration_Lifecycle(t *testing.T) {
 // so a job whose own execution reliably crashes the scheduler can't
 // requeue itself forever.
 func TestDocumentParsingJobRepo_Integration_RecoverOrphanedRunning(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -288,6 +291,7 @@ func TestDocumentParsingJobRepo_Integration_RecoverOrphanedRunning(t *testing.T)
 }
 
 func TestSupplierProductAliasRepo_Integration_UpsertAndFind(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -399,6 +403,7 @@ func TestSupplierProductAliasRepo_Integration_UpsertAndFind(t *testing.T) {
 // FindDuplicateCandidates query has to keep finding every prior match as
 // the document set grows, not just the first.
 func TestPurchaseOrderDocumentRepo_Integration_DuplicateDetectionAcrossManyPOs(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -475,6 +480,7 @@ func TestPurchaseOrderDocumentRepo_Integration_DuplicateDetectionAcrossManyPOs(t
 // IsPotentialDuplicate on its own) -- DeletePurchaseOrderUseCase has to
 // recompute it.
 func TestDeletePurchaseOrder_Integration_RepointsRemainingDuplicatesAfterDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 

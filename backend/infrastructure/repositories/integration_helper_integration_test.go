@@ -21,6 +21,7 @@ func currentDatabase(t *testing.T, db *gorm.DB) string {
 // its own fully migrated database, so nothing one test writes is visible to
 // another.
 func TestIntegrationHelper_EachCallGetsItsOwnMigratedDatabase(t *testing.T) {
+	t.Parallel()
 	first := newIntegrationDB(t)
 	second := newIntegrationDB(t)
 
@@ -39,6 +40,7 @@ func TestIntegrationHelper_EachCallGetsItsOwnMigratedDatabase(t *testing.T) {
 // newAppRoleDB must reach the same database as the superuser connection it
 // was derived from, as the non-superuser role RLS applies to.
 func TestIntegrationHelper_AppRoleConnectsToTheSameDatabase(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 

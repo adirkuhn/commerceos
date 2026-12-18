@@ -16,6 +16,7 @@ import (
 )
 
 func TestSalesOrderLineItemRepo_Integration_WeightGramsRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

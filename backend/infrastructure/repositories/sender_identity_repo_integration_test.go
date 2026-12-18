@@ -31,6 +31,7 @@ func newIdentity(t *testing.T, tenantID, name string, in senders.Input) *senders
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestSenderIdentityRepo_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewSenderIdentityRepo(db)
@@ -115,6 +116,7 @@ func TestSenderIdentityRepo_Integration(t *testing.T) {
 // Documents and workflows keep their sender identity: the shop's own
 // only, never deleted under them, and fixed on an issued invoice.
 func TestSenderIdentity_Integration_picks(t *testing.T) {
+	t.Parallel()
 	superDB, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	identities := repositories.NewSenderIdentityRepo(db)

@@ -15,6 +15,7 @@ import (
 )
 
 func TestMessageCenterSetupRepo_Integration_claimsATenantOnce(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewMessageCenterSetupRepo(db)
@@ -36,6 +37,7 @@ func TestMessageCenterSetupRepo_Integration_claimsATenantOnce(t *testing.T) {
 }
 
 func TestMessageCenterSetupRepo_Integration_listsUnseededTenants(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewMessageCenterSetupRepo(db)
 	settings := repositories.NewTenantSettingsRepo(db)

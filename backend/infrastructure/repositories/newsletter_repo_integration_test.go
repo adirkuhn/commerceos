@@ -16,6 +16,7 @@ import (
 )
 
 func TestNewsletterRepo_Integration_lifecycleSearchEraseAndRLS(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	_, ctx := newTestTenant()

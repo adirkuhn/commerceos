@@ -30,6 +30,7 @@ import (
 // the life to 24 months corrects January to March on the first open day.
 // Sold on 30 April for 900.00 with 200.00 written off: a 100.00 loss.
 func TestFixedAssets_PostThroughTheBooks(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

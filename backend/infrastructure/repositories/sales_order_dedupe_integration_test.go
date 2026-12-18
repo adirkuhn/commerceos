@@ -19,6 +19,7 @@ import (
 // already (any import, any source), while the same number from another
 // connection, or from another system without one, is another order.
 func TestSalesOrderDedupe_Integration_onePerOriginConnectionAndExternalID(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)

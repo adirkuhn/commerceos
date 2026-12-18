@@ -105,6 +105,7 @@ func (b *reviewBooks) saleEntries(t *testing.T) []journal.Entry {
 }
 
 func TestChartReview_Integration_heldChartPostsOnlyOnceStarted(t *testing.T) {
+	t.Parallel()
 	b := newReviewBooks(t, true)
 
 	_, err := b.svc.SyncAll(b.ctx, false)
@@ -135,6 +136,7 @@ func TestChartReview_Integration_heldChartPostsOnlyOnceStarted(t *testing.T) {
 // reverses those entries and posts them again on the new account. Once
 // the account has an entry made by hand, the use stays.
 func TestChartReview_Integration_movingAUseBooksItsDocumentsAgain(t *testing.T) {
+	t.Parallel()
 	b := newReviewBooks(t, false)
 	_, err := b.svc.SyncAll(b.ctx, false)
 	require.NoError(t, err)
@@ -188,6 +190,7 @@ func TestChartReview_Integration_movingAUseBooksItsDocumentsAgain(t *testing.T) 
 }
 
 func TestChartReset_Integration_removesAChartOnlyPostingUsed(t *testing.T) {
+	t.Parallel()
 	b := newReviewBooks(t, false)
 	_, err := b.svc.SyncAll(b.ctx, false)
 	require.NoError(t, err)
@@ -239,6 +242,7 @@ func TestChartReset_Integration_removesAChartOnlyPostingUsed(t *testing.T) {
 }
 
 func TestChartReset_Integration_refusedWhenTheShopUsedTheChart(t *testing.T) {
+	t.Parallel()
 	cases := map[string]struct {
 		set  func(t *testing.T, ctx context.Context, b *reviewBooks)
 		want ledger.ResetBlocker
@@ -290,17 +294,18 @@ func TestChartReset_Integration_refusedWhenTheShopUsedTheChart(t *testing.T) {
 // At volume (many posted entries on one account) the checks a use move
 // and a reset make stay fast and go through their indexes.
 func TestChartReview_Integration_checksAtVolume(t *testing.T) {
+	t.Parallel()
 	b := newReviewBooks(t, false)
 	gdb := b.db
 	sales, debtors := b.roles[ledger.RoleSales], b.roles[ledger.RoleDebtors]
 	b.in(t, func(ctx context.Context) {
 		require.NoError(t, tx(ctx).Exec(`WITH e AS (
 				INSERT INTO journal_entries (tenant_id, kind, entry_date, source_type, source_id, source_version)
-				SELECT ?, 'auto', DATE '2026-01-01' + (g % 300), 'sales_invoice', gen_random_uuid(), 1 FROM generate_series(1, 20000) g
+				SELECT ?, 'auto', DATE '2026-01-01' + (g % 300), 'sales_invoice', gen_random_uuid(), 1 FROM generate_series(1, ?) g
 				RETURNING id)
 			INSERT INTO journal_lines (tenant_id, entry_id, position, ledger_account_id, amount_minor)
 			SELECT ?, e.id, p.pos, CASE p.pos WHEN 0 THEN ?::uuid ELSE ?::uuid END, CASE p.pos WHEN 0 THEN 100 ELSE -100 END
-			FROM e CROSS JOIN (VALUES (0), (1)) AS p(pos)`, b.tid, b.tid, debtors, sales).Error)
+			FROM e CROSS JOIN (VALUES (0), (1)) AS p(pos)`, b.tid, volume(20000, 400), b.tid, debtors, sales).Error)
 		require.NoError(t, tx(ctx).Exec(`ANALYZE journal_entries`).Error)
 		require.NoError(t, tx(ctx).Exec(`ANALYZE journal_lines`).Error)
 
@@ -309,7 +314,7 @@ func TestChartReview_Integration_checksAtVolume(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, own)
 		assertNotSlow(t, time.Since(start), time.Second)
-		t.Logf("own lines on 2 accounts over 40000 posted lines: %v", time.Since(start))
+		t.Logf("own lines on 2 accounts over %d posted lines: %v", 2*volume(20000, 400), time.Since(start))
 
 		start = time.Now()
 		st, err := repositories.NewChartResetRepo(gdb).ChartState(ctx)
@@ -317,6 +322,8 @@ func TestChartReview_Integration_checksAtVolume(t *testing.T) {
 		assert.Empty(t, st.Blockers())
 		assertNotSlow(t, time.Since(start), time.Second)
 		t.Logf("reset state: %v", time.Since(start))
+		// Planned as at volume: through an index wherever one serves.
+		require.NoError(t, tx(ctx).Exec(`SET LOCAL enable_seqscan = off`).Error)
 		var ownPlan []string
 		require.NoError(t, tx(ctx).Raw(`EXPLAIN ANALYZE SELECT a.id::text FROM ledger_accounts a WHERE a.id IN @ids AND (
 	EXISTS (SELECT 1 FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id

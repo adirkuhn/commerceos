@@ -28,6 +28,7 @@ func (f revenueFixture) refundLine(t *testing.T, lineID string, qty, amountMinor
 // untouched, see SalesOrder.NeedsManualRefundReview). A fully refunded
 // order is excluded entirely.
 func TestSalesOrderRepo_Integration_RevenueReportsAreNetOfRefundedLines(t *testing.T) {
+	t.Parallel()
 	f := newRevenueFixture(t)
 	// 3 units @ 500, 1 refunded -> 2 units / 1000 kept.
 	partial := f.seedOrder(t, "rev-partial", omsDomain.SalesOrderStatusPartiallyRefunded, 3, 1500)
@@ -58,6 +59,7 @@ func TestSalesOrderRepo_Integration_RevenueReportsAreNetOfRefundedLines(t *testi
 // A line refunded in full no longer counts as the SKU having sold in that
 // order -- it's dropped from line-level order counts and basket pairs.
 func TestSalesOrderRepo_Integration_FullyRefundedLineDropsOutOfLineLevelReports(t *testing.T) {
+	t.Parallel()
 	f := newRevenueFixture(t)
 	line := f.seedOrder(t, "rev-line-gone", omsDomain.SalesOrderStatusPartiallyRefunded, 2, 1000)
 	f.refundLine(t, line, 2, 1000)

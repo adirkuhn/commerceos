@@ -15,6 +15,7 @@ import (
 )
 
 func TestBarcodeAliasRepo_Integration_CreateFindListDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewBarcodeAliasRepo(db)

@@ -46,6 +46,7 @@ func newMergeUseCase(db *gorm.DB) *apppms.MergeProductsUseCase {
 // product -- one batch, all stock, the sale, a blended cost, the old
 // barcode scanning to the existing SKU, and the duplicate gone.
 func TestMergeProducts_Integration(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	targetSKUID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

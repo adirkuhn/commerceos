@@ -23,6 +23,7 @@ import (
 // balance, the profit and loss result is what the year's closing entry
 // moves, and the audit file carries the year with its opening balance.
 func TestStatements_Integration_reportsTieToTheJournal(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	journalRepo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()

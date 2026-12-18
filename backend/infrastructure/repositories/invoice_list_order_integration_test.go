@@ -4,6 +4,7 @@ package repositories_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -26,6 +27,7 @@ func numbers(list []invoices.Invoice) []string {
 // An import saves the newest invoices first, so the time a row was saved
 // says nothing about its age: the list goes by the invoice date.
 func TestInvoiceRepo_ListsNewestInvoiceFirstAndPages(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -65,10 +67,11 @@ func TestInvoiceRepo_ListsNewestInvoiceFirstAndPages(t *testing.T) {
 // TestInvoiceRepo_PageFastAtVolume guards the plan of the invoice list: a
 // page and its count stay quick with an imported history.
 func TestInvoiceRepo_PageFastAtVolume(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewInvoiceRepo(gdb)
 	tenantID, ctx := newTestTenant()
-	const n = 7000
+	n := volume(7000, 600)
 
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		return tx(ctx).Exec(`INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date)
@@ -83,7 +86,7 @@ func TestInvoiceRepo_PageFastAtVolume(t *testing.T) {
 			require.NoError(t, err)
 			require.Len(t, list, 50)
 			if page == 1 {
-				assert.Equal(t, "T-07000", list[0].Number)
+				assert.Equal(t, fmt.Sprintf("T-%05d", n), list[0].Number)
 			}
 			total, err := repo.Count(ctx, invoices.Filter{})
 			require.NoError(t, err)

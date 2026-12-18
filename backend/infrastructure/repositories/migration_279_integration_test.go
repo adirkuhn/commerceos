@@ -5,7 +5,6 @@ package repositories_test
 import (
 	"testing"
 
-	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -14,14 +13,13 @@ import (
 // revenue accounts) and a quote's product line take its own VAT code.
 // Down drops both.
 func TestMigration279_Integration_lineCategoryAndVAT(t *testing.T) {
+	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	tenantID, _ := newTestTenant()
 	otherTenant, _ := newTestTenant()
 
-	sqlDB, err := goose.OpenDBWithDriver("postgres", dsn)
-	require.NoError(t, err)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 279))
+	mig := newMigrator(t, dsn)
+	mig.UpTo(279)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	bypass := func() { exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`) }
@@ -52,7 +50,7 @@ func TestMigration279_Integration_lineCategoryAndVAT(t *testing.T) {
 		bypass()
 	}
 
-	require.NoError(t, goose.DownTo(sqlDB, migrationsDir, 278))
+	mig.DownTo(278)
 	bypass()
 	var vatLeft int
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM quote_lines WHERE quote_id = ? AND vat_code_id IS NOT NULL`, quoteID).Scan(&vatLeft).Error)
@@ -61,7 +59,7 @@ func TestMigration279_Integration_lineCategoryAndVAT(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT COUNT(*) FROM invoice_lines WHERE invoice_id = ? AND ledger_account_id = ?`, invoiceID, revenue).Scan(&invoiceLines).Error)
 	assert.Equal(t, 1, invoiceLines, "an invoice line keeps its account")
 
-	require.NoError(t, goose.UpTo(sqlDB, migrationsDir, 279))
+	mig.UpTo(279)
 	bypass()
 	exec(`DELETE FROM invoices WHERE tenant_id = ?`, tenantID)
 	exec(`DELETE FROM quotes WHERE tenant_id = ?`, tenantID)

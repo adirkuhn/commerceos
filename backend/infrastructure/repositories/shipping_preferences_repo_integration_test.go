@@ -20,6 +20,7 @@ import (
 )
 
 func TestShippingPreferencesRepo_Integration_GetBeforeAnySaveIsNil(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewShippingPreferencesRepo(db)
@@ -36,6 +37,7 @@ func TestShippingPreferencesRepo_Integration_GetBeforeAnySaveIsNil(t *testing.T)
 }
 
 func TestShippingPreferencesRepo_Integration_UpsertRoundTripsAndUpdatesInPlace(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	first := seedMyParcelConnection(t, db, ctx)
@@ -72,6 +74,7 @@ func TestShippingPreferencesRepo_Integration_UpsertRoundTripsAndUpdatesInPlace(t
 }
 
 func TestShippingPreferencesRepo_Integration_OtherTenantCannotSeeIt(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	_, ctxA := newTestTenant()
@@ -93,6 +96,7 @@ func TestShippingPreferencesRepo_Integration_OtherTenantCannotSeeIt(t *testing.T
 }
 
 func TestShippingPreferencesRepo_Integration_DeletingTheConnectionClearsTheChoice(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	conn := seedMyParcelConnection(t, db, ctx)
@@ -130,6 +134,7 @@ func seedConnectionOfProvider(t *testing.T, db *gorm.DB, ctx context.Context, pr
 }
 
 func TestShippingPreferencesRepo_Integration_RoundTripsAddresses(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewShippingPreferencesRepo(db)

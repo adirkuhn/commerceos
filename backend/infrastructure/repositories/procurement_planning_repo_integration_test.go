@@ -145,6 +145,7 @@ func productLine(skuID string, qty, perItem, cost int64) procurementDomain.Purch
 }
 
 func TestPurchasePlanningRepo_Integration_ListPlanningSKUs(t *testing.T) {
+	t.Parallel()
 	f := newPlanningFixture(t)
 	rice := f.sku(t, "RICE", pmsDomain.ProductStatusActive, nil)
 	pool := f.sku(t, "MEAT-POOL", pmsDomain.ProductStatusActive, func(s *pmsDomain.SKU) { s.UnitType = pmsDomain.SKUUnitTypeKilo })
@@ -185,6 +186,7 @@ func TestPurchasePlanningRepo_Integration_ListPlanningSKUs(t *testing.T) {
 }
 
 func TestPurchasePlanningRepo_Integration_Demand(t *testing.T) {
+	t.Parallel()
 	f := newPlanningFixture(t)
 	sku := f.sku(t, "PAN", pmsDomain.ProductStatusActive, nil)
 	first := f.now.AddDate(-1, 0, -3)
@@ -209,6 +211,7 @@ func TestPurchasePlanningRepo_Integration_Demand(t *testing.T) {
 }
 
 func TestPurchasePlanningRepo_Integration_Supply(t *testing.T) {
+	t.Parallel()
 	f := newPlanningFixture(t)
 	pan := f.sku(t, "PAN", pmsDomain.ProductStatusActive, nil)
 	choc := f.sku(t, "CHOC", pmsDomain.ProductStatusActive, nil)

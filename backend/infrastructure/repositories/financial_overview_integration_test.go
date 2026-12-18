@@ -25,6 +25,7 @@ import (
 // figures as the reports: cash is the cash flow's closing balance, the
 // result the profit and loss's, what customers owe the ageing's total.
 func TestFinancialOverview_Integration_matchesTheReports(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	journalRepo := repositories.NewJournalRepo(gdb)
 	tid, ctx := newTestTenant()

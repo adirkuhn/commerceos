@@ -18,6 +18,7 @@ import (
 // Documents saved oldest-last (as an import saves them) still list by
 // their own date, newest first; one without a date yet comes first.
 func TestIncomingDocumentRepo_ListsNewestDocumentFirst(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -39,6 +40,7 @@ func TestIncomingDocumentRepo_ListsNewestDocumentFirst(t *testing.T) {
 }
 
 func TestFixedAssetRepo_ListsNewestPurchaseFirst(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewFixedAssetRepo(gdb)
 	tenantID, ctx := newTestTenant()

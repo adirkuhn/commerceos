@@ -32,6 +32,7 @@ import (
 // balance counts each once, and another shop never sees the keys (read as
 // the RLS-bound app role).
 func TestBankSources_ImportThenSyncAddsNoSecondRow(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	repo := repositories.NewBankingRepo(db)
@@ -166,6 +167,7 @@ func TestBankSources_ImportThenSyncAddsNoSecondRow(t *testing.T) {
 // import link and the bank's key onto the row kept, the removed row's entry
 // is reversed, and the journal stays balanced with the money counted once.
 func TestBankSources_MergeMovesLinksAndKeepsTheJournalBalanced(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	day := time.Date(2026, 10, 3, 0, 0, 0, 0, time.UTC)
@@ -289,6 +291,7 @@ func ledgerBalance(t *testing.T, ctx context.Context, db *gorm.DB, account strin
 // reading starts, and the balance the bank reported is compared with the
 // opening balance plus the transactions up to that day.
 func TestBankSources_StartFromAndReportedBalance(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	accounts := repositories.NewBankingRepo(gdb)
 	conns := repositories.NewBankConnectionRepo()
@@ -334,6 +337,7 @@ func TestBankSources_StartFromAndReportedBalance(t *testing.T) {
 // to compare but their amount and date are offered as a weak pair when
 // nothing else could be the other half (#73, #127).
 func TestBankSources_typedAndImportedRowsAndWeakPairs(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()

@@ -16,6 +16,7 @@ import (
 
 // Runs as commerceos_app so RLS applies, like production.
 func TestOrderRuleSettings_Integration(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	repo := repositories.NewOrderRuleRepo(db)

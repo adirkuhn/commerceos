@@ -25,6 +25,7 @@ import (
 // constraint violation. This can only be caught against a real Postgres,
 // not sqlmock, which never enforces CHECK constraints.
 func TestSalesChannelRepo_Integration_CreateAcceptsBolType(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -58,6 +59,7 @@ func TestSalesChannelRepo_Integration_CreateAcceptsBolType(t *testing.T) {
 // an out-of-range value at the database level, not just in application
 // code -- sqlmock can't catch either.
 func TestSalesChannelRepo_Integration_PriceAdjustmentRoundTripsAndEnforcesCheckConstraint(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -103,6 +105,7 @@ func TestSalesChannelRepo_Integration_PriceAdjustmentRoundTripsAndEnforcesCheckC
 // through real Postgres on both Create and a wholesale-replace Update --
 // sqlmock can't exercise the driver.Valuer/sql.Scanner pair at all.
 func TestSalesChannelRepo_Integration_QuantityBreaksRoundTripThroughRealJSONB(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -157,6 +160,7 @@ func TestSalesChannelRepo_Integration_QuantityBreaksRoundTripThroughRealJSONB(t 
 // that pre-existing rows -- created before the column existed -- read back
 // as headless via the column default.
 func TestSalesChannelRepo_Integration_StorefrontModeRoundTripsAndDefaultsToHeadless(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -211,6 +215,7 @@ func TestSalesChannelRepo_Integration_StorefrontModeRoundTripsAndDefaultsToHeadl
 }
 
 func TestSalesChannelRepo_Integration_SignInURLRoundTripsAndIsInternalOnly(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -260,6 +265,7 @@ func TestSalesChannelRepo_Integration_SignInURLRoundTripsAndIsInternalOnly(t *te
 // which Postgres pads: ” came back as "   ", looked like a currency, and
 // every product listing on the channel failed its price lookup.
 func TestSalesChannelRepo_Integration_BlankCurrencyReadsBackBlank(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -287,6 +293,7 @@ func TestSalesChannelRepo_Integration_BlankCurrencyReadsBackBlank(t *testing.T) 
 }
 
 func TestSalesChannelRepo_Integration_StorefrontLocaleRoundTripsAndIsChecked(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -320,6 +327,7 @@ func TestSalesChannelRepo_Integration_StorefrontLocaleRoundTripsAndIsChecked(t *
 }
 
 func TestSalesChannelRepo_Integration_StorefrontLocalesRoundTripAndAreChecked(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)
@@ -357,6 +365,7 @@ func TestSalesChannelRepo_Integration_StorefrontLocalesRoundTripAndAreChecked(t 
 // Whether a storefront's shipping includes VAT round-trips both ways: false
 // is written as false, not left to the column's default of true.
 func TestSalesChannelRepo_Integration_shippingIncludesVATRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewSalesChannelRepo(db)

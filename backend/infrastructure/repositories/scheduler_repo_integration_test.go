@@ -23,6 +23,7 @@ import (
 // runs under a plain SuperAdmin-wrapped transaction, same as every other
 // cross-tenant repo call in this codebase.
 func TestScheduledJobRepo_Integration_SeededRowsRoundTripAndRunNowWorks(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	adminCtx := tenant.WithSuperAdmin(context.Background())
 	repo := repositories.NewScheduledJobRepo(db)
@@ -61,6 +62,7 @@ func TestScheduledJobRepo_Integration_SeededRowsRoundTripAndRunNowWorks(t *testi
 // schedulers polling at the same moment never both get the same due job,
 // and a claimed job is not due again until its interval passed.
 func TestScheduledJobRepo_Integration_TwoSchedulersClaimAJobOnce(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	adminCtx := tenant.WithSuperAdmin(context.Background())
 	repo := repositories.NewScheduledJobRepo(db)

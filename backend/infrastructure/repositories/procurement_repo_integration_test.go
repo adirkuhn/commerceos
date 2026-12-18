@@ -18,6 +18,7 @@ import (
 )
 
 func TestPurchaseOrderRepo_Integration_CreateFindListUpdateDelete(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -101,6 +102,7 @@ func TestPurchaseOrderRepo_Integration_CreateFindListUpdateDelete(t *testing.T) 
 // with a nil SupplierID, then settable via the review UI's one-click
 // "create supplier" action (CreateSupplierAndAssignToPurchaseOrderUseCase).
 func TestPurchaseOrderRepo_Integration_NilSupplierRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -156,6 +158,7 @@ func TestPurchaseOrderRepo_Integration_NilSupplierRoundTrips(t *testing.T) {
 }
 
 func TestPurchaseOrderRepo_Integration_NilWarehouseRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -212,6 +215,7 @@ func TestPurchaseOrderRepo_Integration_NilWarehouseRoundTrips(t *testing.T) {
 }
 
 func TestPurchaseOrderRepo_Integration_UpdateSuggestionsDoesNotTouchOtherFields(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -252,6 +256,7 @@ func TestPurchaseOrderRepo_Integration_UpdateSuggestionsDoesNotTouchOtherFields(
 }
 
 func TestPurchaseOrderLineItemRepo_Integration_CreateListUpdateDeleteAndCascade(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -339,6 +344,7 @@ func TestPurchaseOrderLineItemRepo_Integration_CreateListUpdateDeleteAndCascade(
 // purposes, but only received/partially_received POs, and only the
 // product-type line matching the SKU.
 func TestPurchaseOrderLineItemRepo_Integration_ListPurchaseOrderIDsReceivedBySKU(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -429,6 +435,7 @@ func TestPurchaseOrderLineItemRepo_Integration_ListPurchaseOrderIDsReceivedBySKU
 // relocating the updated row's tuple. Position must keep the order stable
 // across that update.
 func TestPurchaseOrderLineItemRepo_Integration_ListOrderSurvivesUpdateWithTiedCreatedAt(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -507,6 +514,7 @@ func TestPurchaseOrderLineItemRepo_Integration_ListOrderSurvivesUpdateWithTiedCr
 }
 
 func TestPurchaseOrderLineItemRepo_Integration_LineTypeRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -575,6 +583,7 @@ func TestPurchaseOrderLineItemRepo_Integration_LineTypeRoundTrips(t *testing.T) 
 // TestPurchaseOrderLineItemRepo_Integration_LineTypeRoundTrips), never
 // written to a real inventory.Batch by this repo layer.
 func TestPurchaseOrderLineItemRepo_Integration_SuggestedBatchRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -626,6 +635,7 @@ func TestPurchaseOrderLineItemRepo_Integration_SuggestedBatchRoundTrips(t *testi
 // 0, so either representation works for it, but this still pins the actual
 // returned shape).
 func TestPurchaseOrderLineItemRepo_Integration_SumByPurchaseOrders(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -692,6 +702,7 @@ func TestPurchaseOrderLineItemRepo_Integration_SumByPurchaseOrders(t *testing.T)
 }
 
 func TestPurchaseOrderLineItemRepo_Integration_SKUAutoLinkedFromAliasRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -757,6 +768,7 @@ func TestPurchaseOrderLineItemRepo_Integration_SKUAutoLinkedFromAliasRoundTrips(
 // multiplier (a supplier's box maps to N stock units of the linked SKU)
 // round-trips through Create/FindByID/Update against real Postgres.
 func TestPurchaseOrderLineItemRepo_Integration_UnitsPerPurchasedItemRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -821,6 +833,7 @@ func TestPurchaseOrderLineItemRepo_Integration_UnitsPerPurchasedItemRoundTrips(t
 // the multiplier alongside the SKU link, and a second Upsert for the same
 // (tenant, supplier, raw_key) updates it rather than leaving the old value.
 func TestSupplierProductAliasRepo_Integration_UnitsPerPurchasedItemRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 
@@ -881,6 +894,7 @@ func TestSupplierProductAliasRepo_Integration_UnitsPerPurchasedItemRoundTrips(t 
 // routed through commerceos_app (not the migration-owning superuser) -- RLS
 // is never enforced against a superuser regardless of policy.
 func TestPurchaseOrderRepo_Integration_RLSHidesOtherTenantsPurchaseOrders(t *testing.T) {
+	t.Parallel()
 	superDB, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()

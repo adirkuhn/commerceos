@@ -20,6 +20,7 @@ import (
 // is shown beside it. Without a ledger account the transactions and
 // transfers since the account (and the books) started make the balance.
 func TestBankingRepo_BalanceIsTheLedgerBalance(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -136,6 +137,7 @@ func TestBankingRepo_BalanceIsTheLedgerBalance(t *testing.T) {
 // from the opening balance yet skip what moved after it. Without an
 // opening date its opening balance is taken as the books' start.
 func TestBankingRepo_BalanceWithoutLedgerCountsFromTheOpeningDate(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()

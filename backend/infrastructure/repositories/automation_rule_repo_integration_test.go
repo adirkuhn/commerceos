@@ -17,6 +17,7 @@ import (
 )
 
 func TestAutomationRuleRepo_Integration_CreateFindUpdateDeleteRoundTrip(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	templateRepo := repositories.NewMessageTemplateRepo(db)

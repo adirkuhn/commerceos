@@ -38,6 +38,7 @@ func seedPromotionSKU(ctx context.Context, productRepo *repositories.ProductRepo
 // full lifecycle against real Postgres, including that Delete cascades to
 // the promotion's PromotionSKU lines (migration 099's ON DELETE CASCADE).
 func TestPromotionRepo_Integration_CreateGetUpdateDeleteRoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -125,6 +126,7 @@ func TestPromotionRepo_Integration_CreateGetUpdateDeleteRoundTrips(t *testing.T)
 // non-superuser app role, same reasoning as the other RLS integration
 // tests in this file.
 func TestPromotionRepo_Integration_RLSIsolatesTenants(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	_, ctxA := newTestTenant()
@@ -174,6 +176,7 @@ func seedPromotionAndLine(ctx context.Context, promoRepo *repositories.Promotion
 }
 
 func TestPromotionSKURepo_Integration_ListDueForActivation_ReturnsOnlyNotYetAppliedLinesOfActiveInWindowPromotions(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -256,6 +259,7 @@ func TestPromotionSKURepo_Integration_ListDueForActivation_ReturnsOnlyNotYetAppl
 }
 
 func TestPromotionSKURepo_Integration_ListDueForReversal_ReturnsAppliedLinesWhosePromotionLeftItsWindow(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)
@@ -320,6 +324,7 @@ func TestPromotionSKURepo_Integration_ListDueForReversal_ReturnsAppliedLinesWhos
 }
 
 func TestPromotionSKURepo_Integration_MarkAppliedThenMarkReverted_RoundTrips(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	productRepo := repositories.NewProductRepo(db)

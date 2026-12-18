@@ -16,6 +16,7 @@ import (
 )
 
 func TestThemeAssetRepo_Integration_libraryHidesDeletedButResolutionKeepsThem(t *testing.T) {
+	t.Parallel()
 	_, dsn := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, dsn)
 	_, ctx := newTestTenant()

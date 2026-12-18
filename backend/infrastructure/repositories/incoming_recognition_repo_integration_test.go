@@ -17,6 +17,7 @@ import (
 )
 
 func TestIncomingRecognition_RoundTripAndMemory(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -82,6 +83,7 @@ func TestIncomingRecognition_RoundTripAndMemory(t *testing.T) {
 }
 
 func TestSupplierRepo_PaymentTermAndDefaultCategory(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	suppliers := repositories.NewSupplierRepo(gdb)
 	_, ctx := newTestTenant()

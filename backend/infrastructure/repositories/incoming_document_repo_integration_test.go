@@ -39,6 +39,7 @@ func seedIncoming(t *testing.T, ctx context.Context, db *gorm.DB) incomingSeed {
 }
 
 func TestIncomingDocumentRepo_ReadsSelfAssessedFromTheVATCode(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -73,6 +74,7 @@ func TestIncomingDocumentRepo_ReadsSelfAssessedFromTheVATCode(t *testing.T) {
 }
 
 func TestIncomingDocumentRepo_RoundTripPaymentsFilesAndSearch(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -128,6 +130,7 @@ func TestIncomingDocumentRepo_RoundTripPaymentsFilesAndSearch(t *testing.T) {
 }
 
 func TestIncomingDocumentRepo_CategoryIsACostAccount(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -143,6 +146,7 @@ func TestIncomingDocumentRepo_CategoryIsACostAccount(t *testing.T) {
 }
 
 func TestIncomingDocumentRepo_DuplicateCandidatesAndReceivingLink(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()
@@ -190,6 +194,7 @@ func TestIncomingDocumentRepo_DuplicateCandidatesAndReceivingLink(t *testing.T) 
 // A credit note keeps the number of the invoice it corrects, is found by
 // it, and learns and reads its supplier's memory as a purchase invoice.
 func TestIncomingDocumentRepo_CreditNote(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewIncomingDocumentRepo(gdb)
 	tenantID, ctx := newTestTenant()

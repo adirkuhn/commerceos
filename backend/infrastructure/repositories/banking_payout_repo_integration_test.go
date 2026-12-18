@@ -30,6 +30,7 @@ const payoutReport = "automatic_payout_id,automatic_payout_effective_at,balance_
 // reading adds nothing), totals summed from the lines, another shop sees
 // none of it, and undoing the import removes its payouts.
 func TestProviderPayouts_ImportListGetUndo(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	repo := repositories.NewBankingRepo(db)
@@ -92,6 +93,7 @@ func TestProviderPayouts_ImportListGetUndo(t *testing.T) {
 // TestProviderPayouts_MappingKeepsPayoutColumns: a payout mapping keeps
 // its payout and fee columns.
 func TestProviderPayouts_MappingKeepsPayoutColumns(t *testing.T) {
+	t.Parallel()
 	_, superDSN := newIntegrationDBAndDSN(t)
 	db := newAppRoleDB(t, superDSN)
 	repo := repositories.NewBankingRepo(db)

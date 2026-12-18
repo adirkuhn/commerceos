@@ -24,6 +24,7 @@ func aiConn(tenantID string, provider integrationsDomain.AIProvider, position in
 }
 
 func TestAIConnectionRepo_severalPerTenantListedInRoutingOrder(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewAIConnectionRepo(db)
 	tenantID, ctx := newTestTenant()
@@ -67,6 +68,7 @@ func TestAIConnectionRepo_severalPerTenantListedInRoutingOrder(t *testing.T) {
 }
 
 func TestAIConnectionRepo_tenantsCannotSeeEachOther(t *testing.T) {
+	t.Parallel()
 	super, dsn := newIntegrationDBAndDSN(t)
 	app := newAppRoleDB(t, dsn)
 	tenantA, ctxA := newTestTenant()

@@ -25,6 +25,7 @@ import (
 // sqlmock-backed unit tests since they don't validate against a real
 // schema.
 func TestShippingConnectionSettingsRepo_Integration_UpsertRoundTripsMyParcelFields(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	connectionID := seedMyParcelConnection(t, db, ctx)

@@ -18,6 +18,7 @@ import (
 // average lives in its own column, and writing it leaves a manual cost
 // price (and its source) alone.
 func TestSKURepo_Integration_InventoryCostIsSeparateFromCostPrice(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, _ := seedProductSKUWarehouse(t, db, ctx)

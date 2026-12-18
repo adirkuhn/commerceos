@@ -24,6 +24,7 @@ import (
 )
 
 func TestPosting_DocumentsPostAndFollowTheirChanges(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	tid, ctx := newTestTenant()
 	day := time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC)

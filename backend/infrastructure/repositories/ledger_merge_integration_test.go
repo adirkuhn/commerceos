@@ -20,6 +20,7 @@ import (
 // and forgotten would keep the account (the delete fails) or, with
 // ON DELETE CASCADE / SET NULL, silently lose its setting.
 func TestLedgerMerge_EveryForeignKeyIsHandled(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	var fks []string
 	require.NoError(t, db.Raw(`
@@ -63,6 +64,7 @@ func seedMergeFixture(t *testing.T, ctx context.Context, tid string) mergeFixtur
 }
 
 func TestLedgerRepo_MergeRepointsSettingsAndDeletes(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
@@ -97,6 +99,7 @@ func TestLedgerRepo_MergeRepointsSettingsAndDeletes(t *testing.T) {
 }
 
 func TestLedgerRepo_BookedOrIssuedBlocksTheMerge(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()
@@ -140,6 +143,7 @@ func TestLedgerRepo_BookedOrIssuedBlocksTheMerge(t *testing.T) {
 }
 
 func TestLedgerRepo_MergeKeepsOneBankAccountPerLedgerAccount(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewLedgerRepo(db)
 	tid, ctx := newTestTenant()

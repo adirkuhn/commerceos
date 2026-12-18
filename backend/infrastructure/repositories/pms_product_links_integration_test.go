@@ -16,6 +16,7 @@ import (
 )
 
 func TestProductRepo_Integration_ListLinksHonoursTheFilterAndLimit(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewProductRepo(db)

@@ -16,6 +16,7 @@ import (
 )
 
 func TestTenantSettingsRepo_Integration_GetReturnsZeroValueWhenNoRowSaved(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -35,6 +36,7 @@ func TestTenantSettingsRepo_Integration_GetReturnsZeroValueWhenNoRowSaved(t *tes
 }
 
 func TestTenantSettingsRepo_Integration_UpsertRoundTripsLowStockThreshold(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -54,6 +56,7 @@ func TestTenantSettingsRepo_Integration_UpsertRoundTripsLowStockThreshold(t *tes
 }
 
 func TestTenantSettingsRepo_Integration_UpsertRoundTripsDateFormat(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -72,6 +75,7 @@ func TestTenantSettingsRepo_Integration_UpsertRoundTripsDateFormat(t *testing.T)
 }
 
 func TestTenantSettingsRepo_Integration_UpsertRoundTripsPickingMode(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -100,6 +104,7 @@ func TestTenantSettingsRepo_Integration_UpsertRoundTripsPickingMode(t *testing.T
 }
 
 func TestTenantSettingsRepo_Integration_UpsertRoundTripsInventorySyncRuleFields(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -145,6 +150,7 @@ func TestTenantSettingsRepo_Integration_UpsertRoundTripsInventorySyncRuleFields(
 }
 
 func TestTenantSettingsRepo_Integration_UpsertRoundTripsLanguage(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -166,6 +172,7 @@ func TestTenantSettingsRepo_Integration_UpsertRoundTripsLanguage(t *testing.T) {
 }
 
 func TestTenantSettingsRepo_Integration_UpsertRoundTripsExpiryAlert(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 	repo := repositories.NewTenantSettingsRepo(db)
@@ -189,6 +196,7 @@ func TestTenantSettingsRepo_Integration_UpsertRoundTripsExpiryAlert(t *testing.T
 }
 
 func TestTenantSettingsRepo_Integration_ListExpiryAlertEnabled(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	repo := repositories.NewTenantSettingsRepo(db)
 	onID, onCtx := newTestTenant()

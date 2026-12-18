@@ -22,6 +22,7 @@ import (
 // case costing 13.99, gets 0.70 -- and the change is kept as a case_link
 // cost ledger row (the ledger's source_type CHECK must allow it).
 func TestSyncUnitCostFromCase_Integration_UnitTakesCaseCost(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	unitSKUID, _ := seedProductSKUWarehouse(t, db, ctx)

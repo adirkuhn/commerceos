@@ -20,6 +20,7 @@ import (
 // (case-insensitive) -- anything short of completed (not delivered yet) or
 // any mismatch is not verified.
 func TestReviewRepo_Integration_HasVerifiedPurchase(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)

@@ -17,6 +17,7 @@ import (
 )
 
 func TestPaymentBatches_ItemsPaidAndOpen(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	docRepo := repositories.NewIncomingDocumentRepo(gdb)
@@ -87,6 +88,7 @@ func TestPaymentBatches_ItemsPaidAndOpen(t *testing.T) {
 }
 
 func TestPaymentBatches_DeleteUnpaid(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	tid, ctx := newTestTenant()
@@ -110,6 +112,7 @@ func TestPaymentBatches_DeleteUnpaid(t *testing.T) {
 }
 
 func TestPaymentBatches_RevolutDraft(t *testing.T) {
+	t.Parallel()
 	gdb := newIntegrationDB(t)
 	repo := repositories.NewBankingRepo(gdb)
 	conns := repositories.NewBankConnectionRepo()

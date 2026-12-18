@@ -231,10 +231,12 @@ func incomingPairSkip(a, b string) string {
 }
 
 func TestDedupeMatrix_IncomingDocuments(t *testing.T) {
+	t.Parallel()
 	file := []byte("%PDF-1.4 purchase invoice INV-9")
 	for _, a := range incomingSources {
 		for _, b := range incomingSources {
 			t.Run(a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				if why := incomingPairSkip(a, b); why != "" {
 					t.Skip(why)
 				}
@@ -256,6 +258,7 @@ func TestDedupeMatrix_IncomingDocuments(t *testing.T) {
 	for _, a := range incomingSources {
 		for _, b := range incomingSources {
 			t.Run("two look-alike bills: "+a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				if why := incomingPairSkip(a, b); why != "" {
 					t.Skip(why)
 				}
@@ -349,6 +352,7 @@ func (e *incomingMatrixEnv) paymentKeyed(source, paymentID string) bool {
 }
 
 func TestDedupeMatrix_IncomingPayments(t *testing.T) {
+	t.Parallel()
 	file := []byte("%PDF-1.4 purchase invoice INV-9")
 	run := func(t *testing.T, a, b string, amounts []int64, books ...string) {
 		e := newIncomingMatrixEnv(t, incoming.PurchaseInvoice, []string{purchaseRecord(40, 90, "INV-9", books...)}, [][]byte{file})
@@ -391,6 +395,7 @@ func TestDedupeMatrix_IncomingPayments(t *testing.T) {
 	for _, a := range incomingPaymentSources {
 		for _, b := range incomingPaymentSources {
 			t.Run(a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				run(t, a, b, []int64{12100}, "121")
 			})
 		}
@@ -400,6 +405,7 @@ func TestDedupeMatrix_IncomingPayments(t *testing.T) {
 	for _, a := range incomingPaymentSources {
 		for _, b := range incomingPaymentSources {
 			t.Run("two equal part payments: "+a+" then "+b, func(t *testing.T) {
+				t.Parallel()
 				run(t, a, b, []int64{6050, 6050}, "60.5", "60.5")
 			})
 		}
