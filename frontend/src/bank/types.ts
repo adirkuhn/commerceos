@@ -355,7 +355,10 @@ export interface CsvMapping {
 
 // What a column of a CSV to map can hold.
 export const COLUMN_ROLES = ['date', 'amount', 'debit', 'credit', 'counterparty', 'iban', 'description', 'reference'] as const
-export type ColumnRole = typeof COLUMN_ROLES[number]
+// A payout report's columns: the date and amount (gross) of each movement,
+// the provider's payout it is in and the fee kept on it, and what names it.
+export const PAYOUT_COLUMN_ROLES = ['date', 'amount', 'fee', 'payout', 'description', 'reference'] as const
+export type ColumnRole = typeof COLUMN_ROLES[number] | typeof PAYOUT_COLUMN_ROLES[number]
 
 /** Live bank connections (/bank/connections). */
 export type BankConnectionProvider = 'enablebanking' | 'revolut'
@@ -492,4 +495,74 @@ export interface PaymentDuplicatePair {
   keep: PaymentDuplicatePayment
   drop: PaymentDuplicatePayment
   reason: 'bank_and_recorded' | 'two_sources'
+}
+
+// A payment provider's payout, from its payout report (see PayoutsSection).
+export type PayoutKind = 'charge' | 'refund' | 'dispute' | 'fee' | 'other'
+
+// charges + refunds + disputes + other - fees = net
+export interface PayoutTotals {
+  charges_minor: number
+  refunds_minor: number
+  disputes_minor: number
+  other_minor: number
+  fees_minor: number
+  net_minor: number
+  lines: number
+}
+
+export interface ProviderPayout {
+  id: string
+  account_id: string
+  import_id: string | null
+  external_id: string
+  paid_on: string
+  bank_transaction_id: string | null
+  fee_transaction_id: string | null
+  totals: PayoutTotals
+  created_at: string
+}
+
+export interface PayoutLine {
+  id: string
+  external_id: string
+  kind: PayoutKind
+  occurred_on: string
+  gross_minor: number
+  fee_minor: number
+  net_minor: number
+  payment_ref: string
+  charge_ref: string
+  description: string
+  invoice_payment_id: string | null
+  invoice_id: string | null
+  invoice_number: string
+  transaction_id: string | null
+}
+
+export interface ProviderPayoutDetail extends ProviderPayout {
+  lines: PayoutLine[]
+}
+
+export interface PayoutPage {
+  data: ProviderPayout[]
+  meta: { total: number; page: number; per_page: number }
+}
+
+export interface PayoutBookingResult {
+  fees_booked: number
+  rows_matched: number
+  rows_adopted: number
+  lines_linked: number
+  unlinked: number
+  rows_added: number
+  locked: string[]
+}
+
+export interface PayoutImportResult {
+  import: BankImport
+  added: number
+  known: number
+  payouts: ProviderPayout[]
+  booking: PayoutBookingResult | null
 }

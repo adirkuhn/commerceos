@@ -2,18 +2,21 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '../components/common/Dialog'
 import { apiErrorText } from '../api/apiErrorText'
-import { importStatement, previewStatement, saveMapping } from './api'
+import { importPayouts, importStatement, previewStatement, saveMapping } from './api'
 import {
-  COLUMN_ROLES, DATE_FORMATS, DELIMITERS,
+  COLUMN_ROLES, DATE_FORMATS, DELIMITERS, PAYOUT_COLUMN_ROLES,
   type BankAccount, type BankImport, type ColumnRole, type CsvMapping, type DateFormat, type Delimiter, type ImportPreview,
+  type PayoutImportResult,
 } from './types'
 import { backdrop, input, label, overlay, panel, primary, secondary } from './ui'
 
 type Roles = Record<number, ColumnRole>
 
 // mappingOf turns the role picked per column into the account's mapping;
-// null while it lacks a date or an amount (or debit and credit).
-export function mappingOf(roles: Roles, delimiter: Delimiter, decimalComma: boolean, dateFormat: DateFormat, skipRows: number): CsvMapping | null {
+// null while it lacks a date or an amount (or debit and credit). A payout
+// report's mapping (payouts) needs a date, an amount and the payout.
+export function mappingOf(roles: Roles, delimiter: Delimiter, decimalComma: boolean, dateFormat: DateFormat, skipRows: number,
+  payouts = false): CsvMapping | null {
   const col = (role: ColumnRole): number | null => {
     const hit = Object.entries(roles).find(([, r]) => r === role)
     return hit ? Number(hit[0]) : null
@@ -22,22 +25,28 @@ export function mappingOf(roles: Roles, delimiter: Delimiter, decimalComma: bool
   const amount = col('amount')
   const debit = col('debit')
   const credit = col('credit')
+  const payout = col('payout')
+  if (payouts && (date === null || amount === null || payout === null)) return null
   if (date === null || (amount === null) === (debit === null || credit === null)) return null
   if (amount !== null && (debit !== null || credit !== null)) return null
   return {
     delimiter, decimal_comma: decimalComma, date_format: dateFormat, skip_rows: skipRows, date_column: date,
     amount_column: amount, debit_column: debit, credit_column: credit, counterparty_column: col('counterparty'),
     iban_column: col('iban'), description_column: col('description'), reference_column: col('reference'),
-    payout_column: null, fee_column: null,
+    payout_column: payout, fee_column: col('fee'),
   }
 }
 
 // Reads a statement file into an account. Known formats go straight in;
 // any other CSV is mapped once per account, then read the same way after.
-export function ImportDialog({ token, accounts, accountId: fixedAccount, onImported, onClose }: {
+// With payouts it reads a payment provider's payout report into the
+// provider account accountId instead: Stripe's as it is, another
+// provider's CSV with the columns mapped (the payout and fee among them).
+export function ImportDialog({ token, accounts, accountId: fixedAccount, payouts = false, onImported, onClose }: {
   token: string
   accounts: BankAccount[]
   accountId?: string
+  payouts?: boolean
   onImported: () => void
   onClose: () => void
 }) {
@@ -48,6 +57,7 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
   const [busy, setBusy] = useState<'' | 'reading' | 'importing'>('')
   const [error, setError] = useState('')
   const [results, setResults] = useState<BankImport[] | null>(null)
+  const [payoutResult, setPayoutResult] = useState<PayoutImportResult | null>(null)
   const [remap, setRemap] = useState(false)
   const [roles, setRoles] = useState<Roles>({})
   const [delimiter, setDelimiter] = useState<Delimiter>('comma')
@@ -73,7 +83,8 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
   }, [token, file, accountId, t])
 
   const csv = preview?.format === 'csv'
-  const mapping = mappingOf(roles, delimiter, decimalComma, dateFormat, skipRows)
+  const mapping = mappingOf(roles, delimiter, decimalComma, dateFormat, skipRows, payouts)
+  const roleChoices = payouts ? PAYOUT_COLUMN_ROLES : COLUMN_ROLES
   const mapping_needed = csv && (!preview?.mapped || remap)
   const columns = Math.max(0, ...(preview?.rows ?? []).map(r => r.length))
   const nameOf = (id: string) => accounts.find(a => a.id === id)?.name ?? ''
@@ -85,7 +96,8 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
     setError('')
     try {
       if (mapping_needed && mapping) await saveMapping(token, accountId, mapping)
-      setResults(await importStatement(token, file, accountId))
+      if (payouts) setPayoutResult(await importPayouts(token, file, accountId))
+      else setResults(await importStatement(token, file, accountId))
       onImported()
     } catch (e) {
       setError(apiErrorText(e) ?? t('import.failed'))
@@ -98,8 +110,13 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
     <Dialog onClose={onClose} className={overlay} dismissible={busy === ''}>
       <div className={backdrop} onClick={busy === '' ? onClose : undefined} />
       <div className={`${panel} max-w-3xl space-y-4`}>
-        <h3 className="text-sm font-semibold text-ink">{t('import.title')}</h3>
-        {results ? (
+        <h3 className="text-sm font-semibold text-ink">{payouts ? t('payouts.importTitle') : t('import.title')}</h3>
+        {payoutResult ? (
+          <div className="space-y-3">
+            <PayoutImportSummary result={payoutResult} />
+            <div className="flex justify-end"><button type="button" onClick={onClose} className={primary}>{t('import.close')}</button></div>
+          </div>
+        ) : results ? (
           <div className="space-y-3">
             <ul className="text-xs text-ink-2 space-y-1" aria-live="polite">
               {results.map(r => <li key={r.id}>{r.adopted > 0
@@ -110,11 +127,11 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
           </div>
         ) : (
           <>
-            <p className="text-xs text-ink-3">{t('import.intro')}</p>
+            <p className="text-xs text-ink-3">{payouts ? t('payouts.importIntro') : t('import.intro')}</p>
             <div className="grid sm:grid-cols-2 gap-3">
               <div>
                 <label htmlFor="import-file" className={label}>{t('import.file')}</label>
-                <input id="import-file" type="file" accept=".xml,.sta,.mt940,.940,.txt,.csv,text/csv,text/plain,application/xml,text/xml"
+                <input id="import-file" type="file" accept={payouts ? '.csv,text/csv' : '.xml,.sta,.mt940,.940,.txt,.csv,text/csv,text/plain,application/xml,text/xml'}
                   onChange={e => setFile(e.target.files?.[0] ?? null)} className="text-xs text-ink-2" />
               </div>
               <div>
@@ -178,7 +195,7 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
                               })}
                               className="rounded border border-line bg-raised px-1 py-0.5 text-2xs">
                               <option value="none">{t('import.role.none')}</option>
-                              {COLUMN_ROLES.map(r => <option key={r} value={r}>{t(`import.role.${r}`)}</option>)}
+                              {roleChoices.map(r => <option key={r} value={r}>{t(`import.role.${r}`)}</option>)}
                             </select>
                           </th>
                         ))}
@@ -206,5 +223,21 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, onImpor
         )}
       </div>
     </Dialog>
+  )
+}
+
+// What reading a payout report did: the payouts added and already known,
+// and what booking them did.
+function PayoutImportSummary({ result }: { result: PayoutImportResult }) {
+  const { t } = useTranslation('bank')
+  const b = result.booking
+  return (
+    <ul className="text-xs text-ink-2 space-y-1" aria-live="polite">
+      <li>{t('payouts.result', { added: result.added, known: result.known })}</li>
+      {b && <li>{t('payouts.booked', { fees: b.fees_booked, matched: b.rows_matched + b.rows_adopted, linked: b.lines_linked })}</li>}
+      {b && b.unlinked > 0 && <li className="text-warning">{t('payouts.unlinkedCount', { count: b.unlinked })}</li>}
+      {b && b.rows_added > 0 && <li>{t('payouts.rowsAdded', { count: b.rows_added })}</li>}
+      {b && b.locked.length > 0 && <li className="text-warning">{t('payouts.locked', { payouts: b.locked.join(', ') })}</li>}
+    </ul>
   )
 }

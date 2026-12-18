@@ -145,7 +145,9 @@
       "counterparty": "Contraparte",
       "iban": "IBAN",
       "description": "Descrição",
-      "reference": "Referência"
+      "reference": "Referência",
+      "payout": "ID do repasse",
+      "fee": "Tarifa"
     },
     "delimiterName": {
       "comma": "Vírgula",
@@ -567,5 +569,52 @@
       "bank_and_recorded": "Banco e registrado",
       "two_sources": "Duas fontes"
     }
+  },
+  "payouts": {
+    "heading": "Repasses",
+    "loadFailed": "Não foi possível carregar os repasses.",
+    "col": {
+      "paidOn": "Pago em",
+      "payout": "Repasse",
+      "gross": "Pagamentos",
+      "refunds": "Reembolsos",
+      "disputes": "Estornos e outros",
+      "fees": "Tarifas",
+      "net": "Líquido",
+      "bank": "Banco",
+      "date": "Data",
+      "kind": "Tipo",
+      "description": "Descrição",
+      "payment": "Pagamento"
+    },
+    "matched": "Conciliado",
+    "notMatched": "Ainda não conciliado",
+    "paidOn": "Pago em {{date}}",
+    "bankRow": "Recebido no banco",
+    "noBankRow": "Ainda não conciliado com um lançamento bancário: importe o extrato e depois este relatório de novo.",
+    "feeRow": "Tarifas lançadas",
+    "kind": {
+      "charge": "Pagamento",
+      "refund": "Reembolso",
+      "dispute": "Estorno",
+      "fee": "Tarifa",
+      "other": "Outro"
+    },
+    "invoice": "Fatura",
+    "toMatch": "Lançamento a conciliar",
+    "notLinked": "Nenhum pagamento encontrado",
+    "import": "Importar repasses",
+    "importHint": "Ler o relatório de repasses do provedor: pagamentos, reembolsos, tarifas e o líquido pago ao banco",
+    "importTitle": "Importar relatório de repasses",
+    "importIntro": "O relatório detalhado de conciliação de repasses da Stripe é lido como está. O CSV de outro provedor é mapeado uma vez: marque a data, o valor, o ID do repasse e a tarifa.",
+    "result": "{{added}} repasses adicionados, {{known}} já existiam.",
+    "booked": "Tarifas lançadas para {{fees}}, {{matched}} conciliados com o banco, {{linked}} pagamentos vinculados.",
+    "unlinkedCount_one": "{{count}} pagamento ou reembolso não tem pagamento correspondente na loja: listado, não lançado.",
+    "unlinkedCount_many": "{{count}} pagamentos ou reembolsos não têm pagamento correspondente na loja: listados, não lançados.",
+    "unlinkedCount_other": "{{count}} pagamentos ou reembolsos não têm pagamento correspondente na loja: listados, não lançados.",
+    "rowsAdded_one": "{{count}} estorno ou outro movimento adicionado à conta para conciliar.",
+    "rowsAdded_many": "{{count}} estornos ou outros movimentos adicionados à conta para conciliar.",
+    "rowsAdded_other": "{{count}} estornos ou outros movimentos adicionados à conta para conciliar.",
+    "locked": "Em um ano fechado ou período de IVA declarado, mantidos mas não lançados: {{payouts}}."
   }
 }

@@ -145,7 +145,9 @@
       "counterparty": "Tegenpartij",
       "iban": "IBAN",
       "description": "Omschrijving",
-      "reference": "Kenmerk"
+      "reference": "Kenmerk",
+      "payout": "Uitbetalings-id",
+      "fee": "Kosten"
     },
     "delimiterName": {
       "comma": "Komma",
@@ -567,5 +569,50 @@
       "bank_and_recorded": "Bank en vastgelegd",
       "two_sources": "Twee bronnen"
     }
+  },
+  "payouts": {
+    "heading": "Uitbetalingen",
+    "loadFailed": "Kon de uitbetalingen niet laden.",
+    "col": {
+      "paidOn": "Uitbetaald",
+      "payout": "Uitbetaling",
+      "gross": "Betalingen",
+      "refunds": "Terugbetalingen",
+      "disputes": "Terugboekingen en overig",
+      "fees": "Kosten",
+      "net": "Netto",
+      "bank": "Bank",
+      "date": "Datum",
+      "kind": "Soort",
+      "description": "Omschrijving",
+      "payment": "Betaling"
+    },
+    "matched": "Gekoppeld",
+    "notMatched": "Nog niet gekoppeld",
+    "paidOn": "Uitbetaald op {{date}}",
+    "bankRow": "Ontvangen op de bank",
+    "noBankRow": "Nog niet aan een bankregel gekoppeld: importeer het bankafschrift en daarna dit rapport opnieuw.",
+    "feeRow": "Kosten geboekt",
+    "kind": {
+      "charge": "Betaling",
+      "refund": "Terugbetaling",
+      "dispute": "Terugboeking",
+      "fee": "Kosten",
+      "other": "Overig"
+    },
+    "invoice": "Factuur",
+    "toMatch": "Regel om te koppelen",
+    "notLinked": "Geen betaling gevonden",
+    "import": "Uitbetalingen importeren",
+    "importHint": "Lees het uitbetalingsrapport van de provider: betalingen, terugbetalingen, kosten en het netto naar de bank",
+    "importTitle": "Uitbetalingsrapport importeren",
+    "importIntro": "Het gespecificeerde uitbetalingsrapport van Stripe wordt zo ingelezen. Een CSV van een andere provider stel je één keer in: geef de datum, het bedrag, het uitbetalings-id en de kosten aan.",
+    "result": "{{added}} uitbetalingen toegevoegd, {{known}} waren er al.",
+    "booked": "Kosten geboekt voor {{fees}}, {{matched}} aan de bank gekoppeld, {{linked}} betalingen gekoppeld.",
+    "unlinkedCount_one": "{{count}} betaling of terugbetaling heeft geen bijbehorende betaling in de winkel: getoond, niet geboekt.",
+    "unlinkedCount_other": "{{count}} betalingen of terugbetalingen hebben geen bijbehorende betaling in de winkel: getoond, niet geboekt.",
+    "rowsAdded_one": "{{count}} terugboeking of andere mutatie aan de rekening toegevoegd om te koppelen.",
+    "rowsAdded_other": "{{count}} terugboekingen of andere mutaties aan de rekening toegevoegd om te koppelen.",
+    "locked": "In een afgesloten jaar of aangegeven btw-periode, bewaard maar niet geboekt: {{payouts}}."
   }
 }

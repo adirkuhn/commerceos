@@ -18,7 +18,7 @@ import { getAsset } from '../fixedassets/api'
 import { getTenantSettings } from '../settings/api'
 import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
-import { getAccount, getTransaction, listTransactions } from '../bank/api'
+import { getAccount, getProviderPayout, getTransaction, listTransactions } from '../bank/api'
 import { rateText } from '../deliveries/statement'
 import { listMembers } from '../team/api'
 import type { CompanyMember } from '../team/types'
@@ -294,6 +294,16 @@ const loaders: Record<EntityType, Loader> = {
       title: a.name, status: a.active ? 'active' : 'inactive',
       facts: [{ label: 'kind', kind: 'term', value: a.kind }, ...provider, ...text('iban', a.iban), ...text('currency', a.currency),
         ...money('balance', a.balance_minor, a.currency), ...statement, ...text('toMatch', open)],
+    }
+  },
+  async 'provider-payout'(token, id) {
+    // The provider's payout id, when it was paid out, from which account,
+    // and the net it paid; the account's name is a nicety.
+    const p = await getProviderPayout(token, id)
+    const a = await getAccount(token, p.account_id).then(x => x, () => null)
+    return {
+      title: p.external_id,
+      facts: [...date('paidOn', p.paid_on), ...text('account', a?.name), ...money('amount', p.totals.net_minor, a?.currency)],
     }
   },
   async user(token, id) {

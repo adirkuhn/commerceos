@@ -5,6 +5,7 @@ import type {
   BankAccount, BankAccountInput, BankBalanceCheck, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   PaymentDuplicateKind, PaymentDuplicatePair, TransactionFilter, TransactionPage,
+  PayoutImportResult, PayoutPage, ProviderPayoutDetail,
 } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
@@ -132,6 +133,26 @@ export function previewStatement(token: string, file: File, accountId: string): 
 /** Reads a statement into the account it names, or into accountId. */
 export function importStatement(token: string, file: File, accountId: string): Promise<BankImport[]> {
   return formRequest<BankImport[]>(`${api()}/bank-imports`, token, file, accountId)
+}
+
+/** Reads a payment provider's payout report into its account, booking what it can. */
+export function importPayouts(token: string, file: File, accountId: string): Promise<PayoutImportResult> {
+  return formRequest<PayoutImportResult>(`${account(accountId)}/payouts`, token, file, '')
+}
+
+/** A page of a provider account's payouts, latest first. */
+export async function listPayouts(token: string, accountId: string, filter: { page?: number; per_page?: number }): Promise<PayoutPage> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(filter)) if (v !== undefined) params.set(k, String(v))
+  const res = await fetch(`${account(accountId)}/payouts?${params}`, { headers: { Authorization: `Bearer ${token}` } })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { data: envelope.data, meta: envelope.meta }
+}
+
+/** A provider payout with the movements it settles. */
+export function getProviderPayout(token: string, id: string): Promise<ProviderPayoutDetail> {
+  return codedRequest<ProviderPayoutDetail>('GET', `${api()}/bank-payouts/${encodeURIComponent(id)}`, token)
 }
 
 export function getTransaction(token: string, id: string): Promise<BankTransaction> {

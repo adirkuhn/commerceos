@@ -22,6 +22,7 @@
     "lot": "Lote",
     "shipment": "Envio",
     "bank-account": "Conta bancária",
+    "provider-payout": "Repasse do provedor",
     "user": "Membro da equipe"
   },
   "facts": {
