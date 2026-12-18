@@ -329,7 +329,7 @@ func (r *JournalRepo) List(ctx context.Context, f journal.Filter) ([]journal.Ent
 	if err != nil {
 		return nil, 0, err
 	}
-	q := tx.Table("journal_entries")
+	q := ownTenant(ctx, tx.Table("journal_entries"))
 	if f.From != nil {
 		q = q.Where("entry_date >= ?", *f.From)
 	}

@@ -239,7 +239,7 @@ func (r *IncomingDocumentRepo) List(ctx context.Context, f incoming.Filter) ([]i
 	if err != nil {
 		return nil, err
 	}
-	q := tx.Model(&incomingDocumentModel{})
+	q := ownTenant(ctx, tx.Model(&incomingDocumentModel{}))
 	if f.Kind != "" {
 		q = q.Where("kind = ?", string(f.Kind))
 	}

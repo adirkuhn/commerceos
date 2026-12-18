@@ -116,7 +116,7 @@ func (r *PartyRepo) ByKeys(ctx context.Context, kind parties.Kind, vats, kvks, i
 	if err := tx.Raw(q, args...).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("partyRepo.ByKeys: %w", err)
 	}
-	return r.withOrigins(tx, kind, rows, true)
+	return r.withOrigins(ctx, tx, kind, rows, true)
 }
 
 // ByName reads the suppliers whose name compares as name's: those whose
@@ -152,7 +152,7 @@ func (r *PartyRepo) ByName(ctx context.Context, kind parties.Kind, name string) 
 			same = append(same, row)
 		}
 	}
-	return r.withOrigins(tx, kind, same, true)
+	return r.withOrigins(ctx, tx, kind, same, true)
 }
 
 // All reads every party of kind, with the sources that delivered it: one
@@ -167,15 +167,15 @@ func (r *PartyRepo) All(ctx context.Context, kind parties.Kind) ([]parties.Party
 		return nil, err
 	}
 	var rows []partyRow
-	if err := tx.Raw("SELECT " + columns + " FROM " + table).Scan(&rows).Error; err != nil {
+	if err := ownTenant(ctx, tx.Table(table)).Select(columns).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("partyRepo.All: %w", err)
 	}
-	return r.withOrigins(tx, kind, rows, false)
+	return r.withOrigins(ctx, tx, kind, rows, false)
 }
 
 // withOrigins adds the sources of the rows; only the rows' own links are
 // read when byID, all of kind's otherwise.
-func (r *PartyRepo) withOrigins(tx *gorm.DB, kind parties.Kind, rows []partyRow, byID bool) ([]parties.Party, error) {
+func (r *PartyRepo) withOrigins(ctx context.Context, tx *gorm.DB, kind parties.Kind, rows []partyRow, byID bool) ([]parties.Party, error) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
@@ -189,9 +189,9 @@ func (r *PartyRepo) withOrigins(tx *gorm.DB, kind parties.Kind, rows []partyRow,
 		ConnectionID string
 	}
 	var origins []origin
-	links := tx.Table("moneybird_import_links").Select("target_id AS id, ? AS source, administration_id AS connection_id",
+	links := ownTenant(ctx, tx.Table("moneybird_import_links")).Select("target_id AS id, ? AS source, administration_id AS connection_id",
 		parties.SourceBookkeepingImport).Where("kind = ?", string(kind))
-	refs := tx.Table("external_refs").Select("entity_id::text AS id, source, connection_id").Where("entity = ?", string(kind))
+	refs := ownTenant(ctx, tx.Table("external_refs")).Select("entity_id::text AS id, source, connection_id").Where("entity = ?", string(kind))
 	if byID {
 		links = links.Where("target_id IN ?", ids)
 		refs = refs.Where("entity_id IN ?", ids)

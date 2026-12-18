@@ -211,7 +211,7 @@ func (r *InvoiceRepo) List(ctx context.Context, f invoices.Filter) ([]invoices.I
 	if err != nil {
 		return nil, err
 	}
-	q := invoiceFilter(tx.Model(&invoiceModel{}), f).
+	q := invoiceFilter(ownTenant(ctx, tx.Model(&invoiceModel{})), f).
 		Order("issue_date DESC NULLS FIRST, number DESC NULLS FIRST, created_at DESC, id DESC")
 	if !f.Unlimited {
 		per := f.PerPage
@@ -233,7 +233,7 @@ func (r *InvoiceRepo) Count(ctx context.Context, f invoices.Filter) (int, error)
 		return 0, err
 	}
 	var n int64
-	if err := invoiceFilter(tx.Model(&invoiceModel{}), f).Count(&n).Error; err != nil {
+	if err := invoiceFilter(ownTenant(ctx, tx.Model(&invoiceModel{})), f).Count(&n).Error; err != nil {
 		return 0, fmt.Errorf("invoiceRepo.Count: %w", err)
 	}
 	return int(n), nil

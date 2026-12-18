@@ -435,7 +435,7 @@ func (r *BankingRepo) ListTransactions(ctx context.Context, f banking.Filter) ([
 	if err != nil {
 		return nil, 0, err
 	}
-	q := tx.Model(&bankTransactionModel{})
+	q := ownTenant(ctx, tx.Model(&bankTransactionModel{}))
 	if f.State != "" {
 		switch f.State {
 		case "open":

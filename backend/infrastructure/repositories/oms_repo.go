@@ -131,8 +131,8 @@ func salesOrderStatusStrings(statuses []omsDomain.SalesOrderStatus) []string {
 // ListSalesOrdersFilter selects -- the one place those rules live, shared
 // by List and Count so a queue's count can never drift from its list.
 // Limit/Offset/Sort are the caller's business.
-func salesOrdersMatching(tx *gorm.DB, filter omsDomain.ListSalesOrdersFilter) *gorm.DB {
-	q := tx.Model(&salesOrderModel{})
+func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.ListSalesOrdersFilter) *gorm.DB {
+	q := ownTenant(ctx, tx.Model(&salesOrderModel{}))
 	if filter.NeedsStockReview != nil {
 		q = q.Where("needs_stock_review = ?", *filter.NeedsStockReview)
 	}
@@ -233,7 +233,7 @@ func (r *SalesOrderRepo) ListPacked(ctx context.Context, f omsDomain.PackedOrder
 	if err != nil {
 		return nil, 0, err
 	}
-	q := tx.Model(&salesOrderModel{}).Joins(packedOrdersSQL).
+	q := ownTenant(ctx, tx.Model(&salesOrderModel{})).Joins(packedOrdersSQL).
 		Where("packing.packed_at >= ? AND packing.packed_at < ?", f.From, f.To)
 	if f.Frozen != nil {
 		q = withFrozen(q, *f.Frozen)
@@ -286,7 +286,7 @@ func (r *SalesOrderRepo) Count(ctx context.Context, filter omsDomain.ListSalesOr
 		return 0, err
 	}
 	var total int64
-	if err := salesOrdersMatching(tx, filter).Count(&total).Error; err != nil {
+	if err := salesOrdersMatching(ctx, tx, filter).Count(&total).Error; err != nil {
 		return 0, fmt.Errorf("salesOrderRepo.Count: %w", err)
 	}
 	return total, nil
@@ -304,7 +304,7 @@ func (r *SalesOrderRepo) CountByDeliveryDay(ctx context.Context, filter omsDomai
 		Day   *time.Time `gorm:"column:day"`
 		Count int64      `gorm:"column:count"`
 	}
-	if err := salesOrdersMatching(tx, filter).
+	if err := salesOrdersMatching(ctx, tx, filter).
 		Select("delivery_date AS day, COUNT(*) AS count").
 		Group("delivery_date").Order("delivery_date ASC NULLS LAST").
 		Scan(&rows).Error; err != nil {
@@ -322,7 +322,7 @@ func (r *SalesOrderRepo) List(ctx context.Context, filter omsDomain.ListSalesOrd
 	if err != nil {
 		return nil, 0, err
 	}
-	q := salesOrdersMatching(tx, filter)
+	q := salesOrdersMatching(ctx, tx, filter)
 
 	var total int64
 	if err := q.Count(&total).Error; err != nil {
@@ -398,7 +398,7 @@ func (r *SalesOrderRepo) Search(ctx context.Context, query string, limit int) ([
 	}
 	pattern := "%" + query + "%"
 	var rows []salesOrderModel
-	err = tx.Where(
+	err = ownTenant(ctx, tx).Where(
 		"unaccent(number) ILIKE unaccent(?) OR "+
 			"similarity(immutable_unaccent(number), immutable_unaccent(?)) > ? OR "+
 			"unaccent(billing_first_name || ' ' || billing_last_name) ILIKE unaccent(?) OR "+
