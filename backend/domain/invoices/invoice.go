@@ -187,12 +187,17 @@ func sameID(a, b *string) bool {
 }
 
 // ZeroRatedLines counts the lines that charge an amount at 0% VAT or
-// without a VAT code. A line of no amount (a text line, a free item) has
-// no VAT either way and is not counted.
-func (inv Invoice) ZeroRatedLines() int {
+// without a VAT code: lines that were expected to carry VAT. A line at a
+// code in onPurpose (zero-rated for a reason: export, reverse charge,
+// exempt) is meant to carry none and is not counted, nor is a line of no
+// amount (a text line, a free item), which has no VAT either way.
+func (inv Invoice) ZeroRatedLines(onPurpose map[string]bool) int {
 	n := 0
 	for _, l := range inv.Lines {
-		if inv.LineAmount(l) != 0 && (l.VATCodeID == nil || l.VATRateBasisPoints == 0) {
+		if inv.LineAmount(l) == 0 {
+			continue
+		}
+		if l.VATCodeID == nil || (l.VATRateBasisPoints == 0 && !onPurpose[*l.VATCodeID]) {
 			n++
 		}
 	}

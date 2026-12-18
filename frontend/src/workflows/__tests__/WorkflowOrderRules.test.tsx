@@ -24,7 +24,7 @@ const options = {
 
 const rule = (over: Partial<OrderRule> = {}): OrderRule => ({
   id: 'r-1', workflow_id: 'wf-1', name: 'POS sales', enabled: true, sources: ['pos'], payment_methods: [],
-  payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'completed', action: 'issue', send_email: false, settle: false, active_from: '2026-12-03', created_at: '', updated_at: '', ...over,
+  payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'completed', action: 'issue', send_email: false, settle: false, hold_zero_vat: true, active_from: '2026-12-03', created_at: '', updated_at: '', ...over,
 })
 
 beforeEach(() => {
@@ -55,7 +55,7 @@ describe('workflow order -> invoice rules', () => {
 
     await waitFor(() => expect(api.createOrderRule).toHaveBeenCalledWith('tok', 'wf-1', {
       name: 'Woo shipped', enabled: true, sources: ['woocommerce'], payment_methods: ['ideal'],
-      payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'shipped', action: 'issue', send_email: true, settle: false,
+      payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'shipped', action: 'issue', send_email: true, settle: false, hold_zero_vat: true,
     }))
     expect(await screen.findByText(/Invoices orders made from/)).toBeInTheDocument()
   })
@@ -85,6 +85,23 @@ describe('workflow order -> invoice rules', () => {
     await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ action: 'issue', settle: true })))
     await userEvent.selectOptions(box.getByLabelText('Then'), 'draft')
     expect(box.queryByRole('checkbox', { name: 'Record the payment when the order is paid' })).not.toBeInTheDocument()
+  })
+
+  it('an issuing rule can stop keeping invoices with 0% VAT lines as drafts', async () => {
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule()])
+    vi.mocked(api.updateOrderRule).mockImplementation((_t, id, input) => Promise.resolve(rule({ ...input, id })))
+    render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
+
+    const box = within(await screen.findByRole('group', { name: 'POS sales' }))
+    const hold = box.getByRole('checkbox', { name: 'Keep as draft when a line has 0% VAT' })
+    expect(hold).toBeChecked()
+    expect(box.getByText(/export, reverse charge or exempt/)).toBeInTheDocument()
+    await userEvent.click(hold)
+    await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
+
+    await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ action: 'issue', hold_zero_vat: false })))
+    await userEvent.selectOptions(box.getByLabelText('Then'), 'draft')
+    expect(box.queryByRole('checkbox', { name: 'Keep as draft when a line has 0% VAT' })).not.toBeInTheDocument()
   })
 
   it('shows why a rule was refused', async () => {

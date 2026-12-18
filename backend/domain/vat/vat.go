@@ -81,6 +81,23 @@ func (c Code) TurnoverBox() string {
 	return ""
 }
 
+// zeroRatedOnPurpose are the seeded sales codes that charge no VAT for a
+// reason the law gives: a supply abroad (export, intra-EU reverse
+// charge), the buyer paying it (domestic reverse charge), or an exempt
+// supply. The plain "0%" code (sales_zero) is not among them: it is also
+// what a line falls back to when its channel charged nothing.
+var zeroRatedOnPurpose = map[string]bool{
+	"sales_export": true, "sales_eu": true, "sales_eu_services": true, "sales_reverse": true, "sales_exempt": true,
+}
+
+// ZeroRatedOnPurpose says the code is a sales code at 0% for a reason
+// (export, reverse charge, exempt), so a line at it was meant to carry no
+// VAT. A code the shop added itself has no such kind and says nothing
+// about why it is 0%.
+func (c Code) ZeroRatedOnPurpose() bool {
+	return c.Kind == Sales && c.RateBasisPoints == 0 && zeroRatedOnPurpose[c.Key]
+}
+
 // Validate checks what every code must satisfy.
 func (c Code) Validate() error {
 	if strings.TrimSpace(c.Name) == "" {

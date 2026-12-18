@@ -169,3 +169,15 @@ func TestOrderRule_Settle(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, r.Settle)
 }
+
+func TestOrderRule_HoldZeroVATIsKeptAsGiven(t *testing.T) {
+	in := ruleInput()
+	in.HoldZeroVAT = true
+	r, err := workflows.NewOrderRule("t", "w", in, ruleDay)
+	require.NoError(t, err)
+	assert.True(t, r.HoldZeroVAT)
+
+	in.HoldZeroVAT = false
+	require.NoError(t, r.Revise(in, ruleDay))
+	assert.False(t, r.HoldZeroVAT, "turned off: invoices with 0% lines are issued")
+}

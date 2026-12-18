@@ -101,3 +101,24 @@ func TestOrderRules_CreateUpdateDelete(t *testing.T) {
 	assert.Equal(t, []string{"settings.invoice_workflow.created", "settings.order_invoice_rule.created",
 		"settings.order_invoice_rule.updated", "settings.order_invoice_rule.deleted"}, outbox.Subjects())
 }
+
+func TestOrderRules_EventsRecordHoldZeroVAT(t *testing.T) {
+	repo, rules, outbox := newRepo(), newRules(), &eventrecordtest.Outbox{}
+	svc := appworkflows.NewService(mockDB(t, 4), repo, outbox).WithRules(rules)
+	list, err := svc.List(ctx())
+	require.NoError(t, err)
+
+	in := ruleIn("POS sales")
+	in.HoldZeroVAT = true
+	r, err := svc.CreateRule(ctx(), list[0].ID, in)
+	require.NoError(t, err)
+	require.Len(t, outbox.Events, 2)
+	assert.Equal(t, true, outbox.Events[1].Data()["hold_zero_vat"])
+
+	in.HoldZeroVAT = false
+	_, err = svc.UpdateRule(ctx(), r.ID, in)
+	require.NoError(t, err)
+	require.Len(t, outbox.Events, 3)
+	assert.Equal(t, map[string][2]any{"hold_zero_vat": {true, false}}, outbox.Events[2].Changes(),
+		"a rule changed only there shows that change")
+}

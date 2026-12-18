@@ -160,7 +160,7 @@ func TestZeroRatedLines_CountsACopiedLineByItsAmount(t *testing.T) {
 	free := copied("Free sample", 1, 0, 0, 0, false)
 	inv := draft(zero, free)
 
-	assert.Equal(t, 1, inv.ZeroRatedLines())
+	assert.Equal(t, 1, inv.ZeroRatedLines(nil))
 }
 
 func TestDecimalE4(t *testing.T) {

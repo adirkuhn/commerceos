@@ -84,7 +84,7 @@ func posRule() *workflows.OrderRule {
 		PaymentMethods: []string{}, TriggerStatus: "completed", Action: workflows.RuleIssue, ActiveFrom: &day, CreatedAt: stamp, UpdatedAt: stamp}
 }
 
-const ruleBody = `{"name":"POS","enabled":true,"sources":["pos"],"payment_methods":[],"payment_kinds":["card_online"],"payment_accounts":["fa-1"],"paid_at_checkout":true,"trigger_status":"completed","action":"issue","send_email":false,"settle":true}`
+const ruleBody = `{"name":"POS","enabled":true,"sources":["pos"],"payment_methods":[],"payment_kinds":["card_online"],"payment_accounts":["fa-1"],"paid_at_checkout":true,"trigger_status":"completed","action":"issue","send_email":false,"settle":true,"hold_zero_vat":true}`
 
 func TestCreateOrderRule(t *testing.T) {
 	s := &ruleStub{rule: posRule()}
@@ -95,10 +95,11 @@ func TestCreateOrderRule(t *testing.T) {
 	assert.Equal(t, "wf-1", s.gotID)
 	assert.Equal(t, workflows.RuleInput{Name: "POS", Enabled: true, Sources: []string{"pos"}, PaymentMethods: []string{},
 		PaymentKinds: []string{"card_online"}, PaymentAccounts: []string{"fa-1"}, PaidAtCheckout: true,
-		TriggerStatus: "completed", Action: "issue", Settle: true}, s.gotRule)
+		TriggerStatus: "completed", Action: "issue", Settle: true, HoldZeroVAT: true}, s.gotRule)
 	var got genworkflows.OrderRuleResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
 	assert.Equal(t, "2026-12-01", got.Data.ActiveFrom.String())
+	assert.False(t, got.Data.HoldZeroVat, "the stored rule's, not the request's")
 }
 
 func TestOrderRules_RefusedAtTheContract(t *testing.T) {
@@ -113,6 +114,10 @@ func TestOrderRules_RefusedAtTheContract(t *testing.T) {
 	w = serveRules(t, &ruleStub{}, http.MethodPut, "/api/v1/order-invoice-rules/r-1",
 		strings.Replace(ruleBody, `"card_online"`, `"gift"`, 1))
 	assert.Equal(t, http.StatusBadRequest, w.Code, "a kind of payment method")
+
+	w = serveRules(t, &ruleStub{}, http.MethodPut, "/api/v1/order-invoice-rules/r-1",
+		strings.Replace(ruleBody, `,"hold_zero_vat":true`, "", 1))
+	assert.Equal(t, http.StatusBadRequest, w.Code, "whether 0% lines hold the invoice is sent too")
 }
 
 func TestOrderRules_Errors(t *testing.T) {

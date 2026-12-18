@@ -423,7 +423,7 @@ func main() {
 	orderRuleApplier := orderrulesapp.NewApplier(orderrulesapp.Deps{
 		DB: db, Rules: orderRules, Settings: orderRules, Orders: salesOrderRepo, Origins: orderOrigins, Methods: repositories.NewPaymentMethodRepo(db),
 		Activities: repositories.NewSalesOrderActivityRepo(db), Invoices: invoicehandler.NewService(db, outboxRepo),
-		Mailer: documentsUC, Notifier: notifyUC, Outbox: outboxRepo,
+		Mailer: documentsUC, Notifier: notifyUC, Outbox: outboxRepo, VATCodes: repositories.NewVATCodeRepo(db),
 	})
 	for _, c := range []struct {
 		subject  string

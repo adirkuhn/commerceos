@@ -162,6 +162,17 @@ func TestZeroRatedLines(t *testing.T) {
 		at(0, 0, true),     // nothing charged: no VAT either way
 		at(0, 0, false),    // a text line
 	}}
-	assert.Equal(t, 2, inv.ZeroRatedLines())
-	assert.Zero(t, invoices.Invoice{Lines: []invoices.Line{at(2100, 1000, true)}}.ZeroRatedLines())
+	assert.Equal(t, 2, inv.ZeroRatedLines(nil))
+	assert.Zero(t, invoices.Invoice{Lines: []invoices.Line{at(2100, 1000, true)}}.ZeroRatedLines(nil))
+}
+
+func TestZeroRatedLines_LeavesOutCodesZeroRatedOnPurpose(t *testing.T) {
+	plain, export := "plain", "export"
+	inv := invoices.Invoice{Lines: []invoices.Line{
+		{QuantityMilli: 1000, UnitPriceMinor: 100, VATCodeID: &plain},
+		{QuantityMilli: 1000, UnitPriceMinor: 100, VATCodeID: &export},
+		{QuantityMilli: 1000, UnitPriceMinor: 100}, // no code: VAT was expected
+	}}
+	assert.Equal(t, 2, inv.ZeroRatedLines(map[string]bool{export: true}))
+	assert.Equal(t, 3, inv.ZeroRatedLines(nil))
 }

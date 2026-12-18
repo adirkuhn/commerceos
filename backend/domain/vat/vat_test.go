@@ -149,3 +149,23 @@ func TestSalesCodes_Rate_ofAnyCodeOfTheShop(t *testing.T) {
 	_, ok = s.Rate("unknown")
 	assert.False(t, ok)
 }
+
+func TestZeroRatedOnPurpose_TellsALegitimateZeroRateFromAPlain0Percent(t *testing.T) {
+	byKey := map[string]vat.Code{}
+	for _, c := range vat.SeedFor("NL", "en") {
+		byKey[c.Key] = c
+	}
+	for _, key := range []string{"sales_export", "sales_eu", "sales_eu_services", "sales_reverse", "sales_exempt"} {
+		assert.True(t, byKey[key].ZeroRatedOnPurpose(), key)
+	}
+	for _, key := range []string{"sales_zero", "sales_high", "sales_low", "purchase_none"} {
+		assert.False(t, byKey[key].ZeroRatedOnPurpose(), key)
+	}
+	own, err := vat.NewSalesCode("t-1", "No VAT", 0, nil)
+	require.NoError(t, err)
+	assert.False(t, own.ZeroRatedOnPurpose(), "a 0% code the shop added says nothing about why")
+
+	export := byKey["sales_export"]
+	export.RateBasisPoints = 900
+	assert.False(t, export.ZeroRatedOnPurpose(), "a code set to charge VAT is not zero-rated")
+}

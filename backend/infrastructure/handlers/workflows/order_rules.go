@@ -126,7 +126,8 @@ func bindRule(c *gin.Context) (workflows.RuleInput, bool) {
 	}
 	return workflows.RuleInput{Name: req.Name, Enabled: req.Enabled, Sources: sources, PaymentMethods: req.PaymentMethods,
 		PaymentKinds: kinds, PaymentAccounts: req.PaymentAccounts, PaidAtCheckout: req.PaidAtCheckout,
-		TriggerStatus: string(req.TriggerStatus), Action: string(req.Action), SendEmail: req.SendEmail, Settle: req.Settle}, true
+		TriggerStatus: string(req.TriggerStatus), Action: string(req.Action), SendEmail: req.SendEmail, Settle: req.Settle,
+		HoldZeroVAT: req.HoldZeroVat}, true
 }
 
 func (h *Handler) answerRule(c *gin.Context, status int, r *workflows.OrderRule, err error) {
@@ -162,7 +163,7 @@ func toGenRule(r workflows.OrderRule) genworkflows.OrderRule {
 	return genworkflows.OrderRule{Id: r.ID, WorkflowId: r.WorkflowID, Name: r.Name, Enabled: r.Enabled, Sources: sources,
 		PaymentMethods: methods, PaymentKinds: kinds, PaymentAccounts: accounts, PaidAtCheckout: r.PaidAtCheckout,
 		TriggerStatus: genworkflows.OrderRuleStatus(r.TriggerStatus), Action: genworkflows.OrderRuleAction(r.Action),
-		SendEmail: r.SendEmail, Settle: r.Settle, ActiveFrom: from, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		SendEmail: r.SendEmail, Settle: r.Settle, HoldZeroVat: r.HoldZeroVAT, ActiveFrom: from, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func failRule(c *gin.Context, err error) {
