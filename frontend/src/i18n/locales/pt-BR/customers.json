@@ -195,6 +195,7 @@
     "intro": "Estes clientes não têm nome de empresa, mas o endereço de cobrança tem uma empresa.",
     "makeCompany": "Tornar empresa",
     "maybeCompany": "Nome da empresa {{company}}: pode ser uma empresa, salvo como cliente particular.",
+    "orderSuggestsCompany": "O pedido {{number}} foi faturado para {{company}} com número de IVA {{vatNumber}}: pode ser uma empresa, salvo como cliente particular.",
     "review": "Revisar",
     "title": "Nome da empresa a partir da empresa de cobrança",
     "titleCount_many": "Nome da empresa a partir da empresa de cobrança ({{count}})",

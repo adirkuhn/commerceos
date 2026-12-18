@@ -117,7 +117,7 @@ export default function Customers() {
         onEdit={() => openEditor(openId)}
         onClose={closeEditor}
         onSaveNote={note => update(openId, { ...customerToInput(existing!), customer_note: note })}
-        onMakeCompany={() => update(openId, { customer_type: 'company' })}
+        onMakeCompany={fields => update(openId, { customer_type: 'company', ...fields })}
       />
     )
   }

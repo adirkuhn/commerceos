@@ -973,8 +973,9 @@ func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
 // billToOfCustomersOrder addresses an invoice made from a customer's order
 // as the buyer filled in that order; the customer fills only what the
 // order left empty. The name is the first of: the order's billing company,
-// the customer's company name, the order's billing name, the customer's
-// display name. Under a company name the order's billing name goes in
+// the company name of a company customer (a private one's may be an
+// employer typed once on an order: its orders without a company go to the
+// person), the order's billing name, the customer's display name. Under a company name the order's billing name goes in
 // attention, unless the customer has an invoicing attention of its own.
 // The address is the order's as a whole, else the customer's: never
 // mixed. The email is the order's, else the customer's. The VAT number,
@@ -983,7 +984,11 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 	t := strings.TrimSpace
 	ob, cb := o.Billing, c.Billing
 	person := t(t(ob.FirstName) + " " + t(ob.LastName))
-	company := firstOf(t(ob.Company), t(c.CompanyName))
+	var customerCompany string
+	if c.Type == customersDomain.TypeCompany {
+		customerCompany = t(c.CompanyName)
+	}
+	company := firstOf(t(ob.Company), customerCompany)
 	name := firstOf(company, person, c.DisplayName())
 	attention := t(c.Invoicing.Attention)
 	if attention == "" && company != "" {
