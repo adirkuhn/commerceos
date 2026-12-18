@@ -75,7 +75,10 @@ export function DuplicatesPanel({ token, accountId, reload, onChanged }: {
             <li key={p.drop.id} className="rounded-md border border-line bg-raised p-2" data-testid="duplicate-pair">
               <PairRow tx={p.keep} role={t('duplicates.keep')} />
               <PairRow tx={p.drop} role={t('duplicates.drop')} />
-              <div className="mt-1.5 flex justify-end">
+              <div className="mt-1.5 flex items-center justify-end gap-2">
+                <span className={p.reason === 'amount_and_date' ? 'mr-auto text-warning' : 'mr-auto text-ink-4'} data-testid="duplicate-reason">
+                  {t(`duplicates.reason.${p.reason}`)}
+                </span>
                 <button type="button" disabled={busy !== ''} onClick={() => { void merge(p) }} className={secondary}>
                   <Merge size={12} /> {t('duplicates.merge')}
                 </button>

@@ -40,7 +40,9 @@ type vatPeriodModel struct {
 func (vatPeriodModel) TableName() string { return "vat_periods" }
 
 // PeriodsRepo stores a shop's financial years, VAT periods and VAT
-// frequency (periods.Store); RLS scopes everything to the tenant in ctx.
+// frequency (periods.Store). RLS scopes everything to the tenant in ctx;
+// every query also names that tenant, so one run with the row security
+// bypassed (a super admin) still reads and changes one shop only (#14).
 type PeriodsRepo struct{ db *gorm.DB }
 
 func NewPeriodsRepo(db *gorm.DB) *PeriodsRepo { return &PeriodsRepo{db: db} }
@@ -71,7 +73,7 @@ func (r *PeriodsRepo) Years(ctx context.Context) ([]periods.Year, error) {
 		return nil, err
 	}
 	var rows []financialYearModel
-	if err := tx.Order("start_date").Find(&rows).Error; err != nil {
+	if err := tx.Where("tenant_id = ?", tenant.IDFromContext(ctx)).Order("start_date").Find(&rows).Error; err != nil {
 		return nil, periodsErr("Years", err)
 	}
 	out := make([]periods.Year, len(rows))
@@ -90,7 +92,7 @@ func (r *PeriodsRepo) VATPeriods(ctx context.Context) ([]periods.VATPeriod, erro
 		return nil, err
 	}
 	var rows []vatPeriodModel
-	if err := tx.Order("start_date").Find(&rows).Error; err != nil {
+	if err := tx.Where("tenant_id = ?", tenant.IDFromContext(ctx)).Order("start_date").Find(&rows).Error; err != nil {
 		return nil, periodsErr("VATPeriods", err)
 	}
 	out := make([]periods.VATPeriod, len(rows))
@@ -121,7 +123,7 @@ func (r *PeriodsRepo) DropYears(ctx context.Context, ids []string) error {
 	if err != nil {
 		return err
 	}
-	if err := tx.Where("id IN ? AND closed_at IS NULL", ids).Delete(&financialYearModel{}).Error; err != nil {
+	if err := tx.Where("tenant_id = ? AND id IN ? AND closed_at IS NULL", tenant.IDFromContext(ctx), ids).Delete(&financialYearModel{}).Error; err != nil {
 		return periodsErr("DropYears", err)
 	}
 	return nil
@@ -147,7 +149,7 @@ func (r *PeriodsRepo) DropVATPeriods(ctx context.Context, ids []string) error {
 	if err != nil {
 		return err
 	}
-	if err := tx.Where("id IN ? AND filed_at IS NULL", ids).Delete(&vatPeriodModel{}).Error; err != nil {
+	if err := tx.Where("tenant_id = ? AND id IN ? AND filed_at IS NULL", tenant.IDFromContext(ctx), ids).Delete(&vatPeriodModel{}).Error; err != nil {
 		return periodsErr("DropVATPeriods", err)
 	}
 	return nil
@@ -162,7 +164,7 @@ func (r *PeriodsRepo) SetClosed(ctx context.Context, id string, at *time.Time, b
 	if _, err := uuid.Parse(by); err == nil && at != nil {
 		closedBy = &by
 	}
-	res := tx.Model(&financialYearModel{}).Where("id = ?", id).Updates(map[string]any{"closed_at": at, "closed_by": closedBy})
+	res := tx.Model(&financialYearModel{}).Where("tenant_id = ? AND id = ?", tenant.IDFromContext(ctx), id).Updates(map[string]any{"closed_at": at, "closed_by": closedBy})
 	if res.Error != nil {
 		return periodsErr("SetClosed", res.Error)
 	}
@@ -178,7 +180,7 @@ func (r *PeriodsRepo) Frequency(ctx context.Context) (periods.Frequency, error) 
 		return "", err
 	}
 	var f []string
-	if err := tx.Raw("SELECT vat_frequency FROM bookkeeping_settings").Scan(&f).Error; err != nil {
+	if err := tx.Raw("SELECT vat_frequency FROM bookkeeping_settings WHERE tenant_id = ?", tenant.IDFromContext(ctx)).Scan(&f).Error; err != nil {
 		return "", periodsErr("Frequency", err)
 	}
 	if len(f) == 0 {
@@ -205,7 +207,7 @@ func (r *PeriodsRepo) StartMonth(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	var m []int
-	if err := tx.Raw("SELECT fiscal_year_start_month FROM bookkeeping_settings").Scan(&m).Error; err != nil {
+	if err := tx.Raw("SELECT fiscal_year_start_month FROM bookkeeping_settings WHERE tenant_id = ?", tenant.IDFromContext(ctx)).Scan(&m).Error; err != nil {
 		return 0, periodsErr("StartMonth", err)
 	}
 	if len(m) == 0 {
@@ -228,13 +230,14 @@ func (r *PeriodsRepo) SetStartMonth(ctx context.Context, month int) error {
 
 type dayRow struct{ D *time.Time }
 
+// oneDay reads one day; q takes the tenant as its only argument (@tenant).
 func (r *PeriodsRepo) oneDay(ctx context.Context, op, q string) (*time.Time, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var row dayRow
-	if err := tx.Raw(q).Scan(&row).Error; err != nil {
+	if err := tx.Raw(q, map[string]any{"tenant": tenant.IDFromContext(ctx)}).Scan(&row).Error; err != nil {
 		return nil, periodsErr(op, err)
 	}
 	if row.D == nil {
@@ -246,24 +249,24 @@ func (r *PeriodsRepo) oneDay(ctx context.Context, op, q string) (*time.Time, err
 
 func (r *PeriodsRepo) FirstDay(ctx context.Context) (*time.Time, error) {
 	return r.oneDay(ctx, "FirstDay", `SELECT COALESCE((SELECT b.books_from FROM bookkeeping_settings b WHERE b.tenant_id = s.tenant_id),
-			LEAST((SELECT min(entry_date) FROM journal_entries), s.set_up_at::date)) AS d
-		FROM chart_setups s`)
+			LEAST((SELECT min(entry_date) FROM journal_entries e WHERE e.tenant_id = s.tenant_id), s.set_up_at::date)) AS d
+		FROM chart_setups s WHERE s.tenant_id = @tenant`)
 }
 
 func (r *PeriodsRepo) BooksFrom(ctx context.Context) (*time.Time, error) {
-	return r.oneDay(ctx, "BooksFrom", `SELECT books_from AS d FROM bookkeeping_settings`)
+	return r.oneDay(ctx, "BooksFrom", `SELECT books_from AS d FROM bookkeeping_settings WHERE tenant_id = @tenant`)
 }
 
 func (r *PeriodsRepo) LastEntryDay(ctx context.Context) (*time.Time, error) {
-	return r.oneDay(ctx, "LastEntryDay", `SELECT max(entry_date) AS d FROM journal_entries`)
+	return r.oneDay(ctx, "LastEntryDay", `SELECT max(entry_date) AS d FROM journal_entries WHERE tenant_id = @tenant`)
 }
 
 func (r *PeriodsRepo) Lock(ctx context.Context) (periods.Lock, error) {
-	years, err := r.oneDay(ctx, "Lock", `SELECT max(end_date) AS d FROM financial_years WHERE closed_at IS NOT NULL`)
+	years, err := r.oneDay(ctx, "Lock", `SELECT max(end_date) AS d FROM financial_years WHERE tenant_id = @tenant AND closed_at IS NOT NULL`)
 	if err != nil {
 		return periods.Lock{}, err
 	}
-	vat, err := r.oneDay(ctx, "Lock", `SELECT max(end_date) AS d FROM vat_periods WHERE filed_at IS NOT NULL`)
+	vat, err := r.oneDay(ctx, "Lock", `SELECT max(end_date) AS d FROM vat_periods WHERE tenant_id = @tenant AND filed_at IS NOT NULL`)
 	if err != nil {
 		return periods.Lock{}, err
 	}
@@ -302,10 +305,10 @@ func (r *PeriodsRepo) ProfitAndLoss(ctx context.Context, from, to time.Time) ([]
 		FROM ledger_accounts a
 		JOIN journal_lines l ON l.ledger_account_id = a.id
 		JOIN journal_entries e ON e.id = l.entry_id
-		WHERE a.type IN ? AND e.entry_date BETWEEN ? AND ?
+		WHERE a.tenant_id = ? AND a.type IN ? AND e.entry_date BETWEEN ? AND ?
 		GROUP BY a.id, a.code, a.name, a.position
 		HAVING SUM(l.amount_minor) <> 0
-		ORDER BY a.position, a.code`, plTypes(), from, to).Scan(&rows).Error; err != nil {
+		ORDER BY a.position, a.code`, tenant.IDFromContext(ctx), plTypes(), from, to).Scan(&rows).Error; err != nil {
 		return nil, periodsErr("ProfitAndLoss", err)
 	}
 	out := make([]periods.AccountBalance, len(rows))

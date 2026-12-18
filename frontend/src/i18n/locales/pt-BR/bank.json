@@ -519,7 +519,12 @@
     "merge": "Mesclar",
     "confirmTitle": "Mesclar estas duas transações?",
     "confirmText": "A linha marcada como Remover é excluída. Suas conciliações, vínculos de importação e referência bancária passam para a linha mantida, e seu lançamento contábil é estornado.",
-    "failed": "Não foi possível carregar ou mesclar as duplicatas."
+    "failed": "Não foi possível carregar ou mesclar as duplicatas.",
+    "reason": {
+      "same_iban": "Mesmo IBAN da contraparte",
+      "alike_text": "Nome e descrição parecidos",
+      "amount_and_date": "Só o valor e a data coincidem: confira antes de juntar"
+    }
   },
   "balanceCheck": {
     "title": "O saldo difere do banco.",

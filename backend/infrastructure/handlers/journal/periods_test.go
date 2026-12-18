@@ -270,6 +270,7 @@ func TestPeriodErrors(t *testing.T) {
 		want string
 	}{
 		{appperiods.ErrOwnerOnly, http.StatusForbidden, "FINANCIAL_YEAR_OWNER_ONLY"},
+		{appperiods.ErrNoShop, http.StatusUnprocessableEntity, "PERIODS_NO_SHOP"},
 		{periods.ErrYearNotFound, http.StatusNotFound, "FINANCIAL_YEAR_NOT_FOUND"},
 		{periods.ErrVATFiledInYear, http.StatusConflict, "FINANCIAL_YEAR_VAT_FILED"},
 		{periods.ErrLaterYearClosed, http.StatusConflict, "FINANCIAL_YEAR_LATER_CLOSED"},

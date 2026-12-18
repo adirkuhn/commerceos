@@ -386,7 +386,10 @@ export interface BankOfferExisting {
 export interface BankSyncResult { added: number; skipped: number; adopted: number }
 
 /** Two rows that look like one transaction stored twice; keep is the row a merge keeps. */
-export interface BankDuplicatePair { keep: BankTransaction; drop: BankTransaction }
+// reason: why they look alike; amount_and_date is a weak pair (only the
+// amount and date agree), offered where nothing else could be either half.
+export type BankDuplicateReason = 'same_iban' | 'alike_text' | 'amount_and_date'
+export interface BankDuplicatePair { keep: BankTransaction; drop: BankTransaction; reason: BankDuplicateReason }
 
 /** The bank's reported balance against the account's own on the same day. */
 export interface BankBalanceCheck {

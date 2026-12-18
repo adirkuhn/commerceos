@@ -57,7 +57,7 @@ const goneSQL = `gone AS MATERIALIZED (
 		WHERE e.tenant_id = @tenant AND e.kind = 'auto' AND (e.entry_date < @from OR e.document_date < @from)
 	UNION ALL
 	SELECT r.id, r.entry_date FROM journal_entries r JOIN journal_entries e ON e.id = r.reverses_entry_id
-		WHERE r.tenant_id = @tenant AND r.reverses_entry_id IS NOT NULL
+		WHERE r.tenant_id = @tenant AND e.tenant_id = @tenant AND r.reverses_entry_id IS NOT NULL
 			AND e.kind = 'auto' AND (e.entry_date < @from OR e.document_date < @from))`
 
 func (r *BooksStartRepo) args(ctx context.Context, from time.Time) map[string]any {
@@ -73,11 +73,11 @@ func (r *BooksStartRepo) State(ctx context.Context, from, to *time.Time) (period
 	if periods.BooksStartMovesEarlier(from, to) {
 		var row struct{ LaterLocked, Opening bool }
 		if err := tx.Raw(`SELECT
-			(EXISTS (SELECT 1 FROM financial_years WHERE closed_at IS NOT NULL)
-				OR EXISTS (SELECT 1 FROM vat_periods WHERE filed_at IS NOT NULL)) AS later_locked,
-			EXISTS (SELECT 1 FROM journal_entries e WHERE e.tenant_id = ? AND e.kind = 'opening'
-				AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_entry_id = e.id)) AS opening`,
-			tenant.IDFromContext(ctx)).Scan(&row).Error; err != nil {
+			(EXISTS (SELECT 1 FROM financial_years WHERE tenant_id = @tenant AND closed_at IS NOT NULL)
+				OR EXISTS (SELECT 1 FROM vat_periods WHERE tenant_id = @tenant AND filed_at IS NOT NULL)) AS later_locked,
+			EXISTS (SELECT 1 FROM journal_entries e WHERE e.tenant_id = @tenant AND e.kind = 'opening'
+				AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.tenant_id = @tenant AND r.reverses_entry_id = e.id)) AS opening`,
+			map[string]any{"tenant": tenant.IDFromContext(ctx)}).Scan(&row).Error; err != nil {
 			return out, fmt.Errorf("booksStartRepo.State: %w", err)
 		}
 		out.LaterLocked, out.Opening = row.LaterLocked, row.Opening
@@ -93,19 +93,19 @@ func (r *BooksStartRepo) State(ctx context.Context, from, to *time.Time) (period
 	if err := tx.Raw(`WITH `+goneSQL+`
 		SELECT
 			(SELECT COUNT(*) FROM gone) AS entries,
-			(SELECT COUNT(*) FROM vat_periods WHERE filed_elsewhere AND end_date < @from) AS vat_elsewhere,
+			(SELECT COUNT(*) FROM vat_periods WHERE tenant_id = @tenant AND filed_elsewhere AND end_date < @from) AS vat_elsewhere,
 			(SELECT COUNT(*) FROM journal_entries e WHERE e.tenant_id = @tenant AND e.kind NOT IN ('auto', 'reversal') AND e.entry_date < @from)
 				+ (SELECT COUNT(*) FROM journal_entries r JOIN journal_entries e ON e.id = r.reverses_entry_id
 					WHERE r.tenant_id = @tenant AND r.reverses_entry_id IS NOT NULL AND e.kind <> 'auto' AND r.entry_date < @from) AS own_entries,
-			EXISTS (SELECT 1 FROM financial_years y WHERE y.closed_at IS NOT NULL
+			EXISTS (SELECT 1 FROM financial_years y WHERE y.tenant_id = @tenant AND y.closed_at IS NOT NULL
 				AND (y.start_date < @from OR EXISTS (SELECT 1 FROM gone g WHERE g.entry_date BETWEEN y.start_date AND y.end_date))) AS year_closed,
-			(EXISTS (SELECT 1 FROM vat_periods p WHERE p.filed_at IS NOT NULL AND NOT p.filed_elsewhere
+			(EXISTS (SELECT 1 FROM vat_periods p WHERE p.tenant_id = @tenant AND p.filed_at IS NOT NULL AND NOT p.filed_elsewhere
 				AND (p.start_date < @from OR EXISTS (SELECT 1 FROM gone g WHERE g.entry_date BETWEEN p.start_date AND p.end_date)))
-				OR EXISTS (SELECT 1 FROM vat_corrections c JOIN vat_periods p ON p.id = c.vat_period_id WHERE p.start_date < @from)
-				OR EXISTS (SELECT 1 FROM vat_correction_entries x JOIN gone g ON g.id = x.journal_entry_id)
-				OR EXISTS (SELECT 1 FROM oss_returns o WHERE o.start_date < @from
-					OR EXISTS (SELECT 1 FROM gone g WHERE g.entry_date >= o.start_date AND g.entry_date < o.start_date + INTERVAL '3 months'))) AS vat_filed,
-			EXISTS (SELECT 1 FROM vat_periods WHERE filed_elsewhere AND start_date < @from AND end_date >= @from) AS vat_split`,
+				OR EXISTS (SELECT 1 FROM vat_corrections c JOIN vat_periods p ON p.id = c.vat_period_id WHERE c.tenant_id = @tenant AND p.start_date < @from)
+				OR EXISTS (SELECT 1 FROM vat_correction_entries x JOIN gone g ON g.id = x.journal_entry_id WHERE x.tenant_id = @tenant)
+				OR EXISTS (SELECT 1 FROM oss_returns o WHERE o.tenant_id = @tenant AND (o.start_date < @from
+					OR EXISTS (SELECT 1 FROM gone g WHERE g.entry_date >= o.start_date AND g.entry_date < o.start_date + INTERVAL '3 months')))) AS vat_filed,
+			EXISTS (SELECT 1 FROM vat_periods WHERE tenant_id = @tenant AND filed_elsewhere AND start_date < @from AND end_date >= @from) AS vat_split`,
 		r.args(ctx, *to)).Scan(&row).Error; err != nil {
 		return out, fmt.Errorf("booksStartRepo.State: %w", err)
 	}

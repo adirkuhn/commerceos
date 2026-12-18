@@ -519,7 +519,12 @@
     "merge": "Samenvoegen",
     "confirmTitle": "Deze twee transacties samenvoegen?",
     "confirmText": "De regel met Weghalen wordt verwijderd. Zijn koppelingen, importkoppelingen en bankreferentie gaan naar de regel die blijft, en zijn journaalpost wordt teruggedraaid.",
-    "failed": "De dubbele transacties konden niet worden geladen of samengevoegd."
+    "failed": "De dubbele transacties konden niet worden geladen of samengevoegd.",
+    "reason": {
+      "same_iban": "Zelfde IBAN tegenpartij",
+      "alike_text": "Vergelijkbare naam en omschrijving",
+      "amount_and_date": "Alleen bedrag en datum komen overeen: controleer voor het samenvoegen"
+    }
   },
   "balanceCheck": {
     "title": "Saldo wijkt af van de bank.",

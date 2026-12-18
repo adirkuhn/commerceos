@@ -18,7 +18,7 @@ func (f *fakeSvc) Duplicates(_ context.Context, accountID string) ([]banking.Dup
 	if _, ok := f.accounts[accountID]; !ok {
 		return nil, banking.ErrNotFound
 	}
-	return []banking.DuplicatePair{{Keep: f.txs["tx-1"], Drop: f.txs["tx-2"]}}, nil
+	return []banking.DuplicatePair{{Keep: f.txs["tx-1"], Drop: f.txs["tx-2"], Reason: banking.DuplicateAmountDate}}, nil
 }
 
 func (f *fakeSvc) Merge(_ context.Context, keepID, duplicateID string) (*banking.Transaction, error) {
@@ -57,6 +57,7 @@ func TestDuplicates(t *testing.T) {
 	assert.Equal(t, "tx-1", list.Data[0].Keep.Id)
 	assert.Equal(t, "tx-2", list.Data[0].Drop.Id)
 	assert.Equal(t, "EUR", list.Data[0].Drop.Currency)
+	assert.Equal(t, genbank.AmountAndDate, list.Data[0].Reason, "a weak pair says so")
 	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodGet, "/api/v1/bank-accounts/nope/duplicates", "").Code)
 }
 

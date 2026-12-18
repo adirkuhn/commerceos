@@ -169,6 +169,22 @@ describe('BankAccountPage', () => {
 })
 
 describe('BankAccountPage duplicates and balance check', () => {
+  it('says when a pair agrees on amount and date only (#127)', async () => {
+    vi.mocked(api.getAccount).mockResolvedValue(bankAccount())
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
+    vi.mocked(api.listImports).mockResolvedValue([])
+    vi.mocked(api.listTransactions).mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } })
+    const keep = bankTransaction({ id: 'tx-keep', source: 'api', description: '', counterparty_name: '' })
+    const drop = bankTransaction({ id: 'tx-drop', source: 'manual', import_id: null, description: '', counterparty_name: '' })
+    vi.mocked(api.listDuplicates).mockResolvedValue([{ keep, drop, reason: 'amount_and_date' }])
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    const panel = await screen.findByRole('region', { name: 'Possible duplicates' })
+    await userEvent.click(within(panel).getByRole('button', { name: 'Show' }))
+    expect(within(panel).getByTestId('duplicate-reason')).toHaveTextContent('Only amount and date agree: check before merging')
+  })
+
+
   beforeEach(() => {
     vi.mocked(api.getAccount).mockResolvedValue(bankAccount())
     vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
@@ -179,7 +195,7 @@ describe('BankAccountPage duplicates and balance check', () => {
   it('lists possible duplicates and merges a pair after confirming', async () => {
     const keep = bankTransaction({ id: 'tx-keep', source: 'manual', import_id: null, linked_minor: 2500, state: 'matched' })
     const drop = bankTransaction({ id: 'tx-drop', source: 'api', booking_date: '2026-11-04', counterparty_name: 'EXAMPLE CLIENT' })
-    vi.mocked(api.listDuplicates).mockResolvedValueOnce([{ keep, drop }]).mockResolvedValue([])
+    vi.mocked(api.listDuplicates).mockResolvedValueOnce([{ keep, drop, reason: 'alike_text' }]).mockResolvedValue([])
     vi.mocked(api.mergeTransactions).mockResolvedValue(keep)
     renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
 
@@ -190,6 +206,7 @@ describe('BankAccountPage duplicates and balance check', () => {
     expect(within(pair).getByText('Keep')).toBeInTheDocument()
     expect(within(pair).getByText('Remove')).toBeInTheDocument()
     expect(within(pair).getAllByRole('link')[1]).toHaveAttribute('href', '/bank/acc-1?tx=tx-drop')
+    expect(within(pair).getByTestId('duplicate-reason')).toHaveTextContent('Alike name and description')
 
     await userEvent.click(within(pair).getByRole('button', { name: 'Merge' }))
     const ask = await screen.findByRole('alertdialog')

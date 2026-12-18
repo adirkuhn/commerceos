@@ -182,3 +182,62 @@ func TestMatchExisting_apiProvidersAreFeeds(t *testing.T) {
 	assert.False(t, banking.SameFeed(csv, eb))
 	assert.True(t, banking.SameFeed(drow("", banking.SourceManual, 1, 1, "", ""), drow("", banking.SourceManual, 2, 1, "", "")))
 }
+
+// A row typed in by hand and the same transaction a bookkeeping import
+// brought later are two feeds (#73, #127): both are "manual", but only
+// the import's row carries its link.
+func TestSuspectedDuplicates_typedAndImportedRows(t *testing.T) {
+	typed := drow("typed", banking.SourceManual, 10, 2500, "Print shop", "flyers")
+	imported := drow("imported", banking.SourceManual, 11, 2500, "PRINT SHOP", "flyers october")
+	imported.BookkeepingImport = true
+	typedTwin := drow("typed-2", banking.SourceManual, 10, 2500, "Print shop", "flyers")
+
+	got := banking.SuspectedDuplicates([]banking.Transaction{typed, imported})
+	if assert.Len(t, got, 1) {
+		assert.Equal(t, banking.DuplicateAlikeText, got[0].Reason)
+	}
+	assert.Empty(t, banking.SuspectedDuplicates([]banking.Transaction{typed, typedTwin}), "two typed rows can be genuine repeats")
+	assert.False(t, banking.SameFeed(typed, imported))
+	assert.True(t, banking.SameFeed(typed, typedTwin))
+}
+
+// Rows with nothing to compare -- no IBAN on either side and a text too
+// short to tell -- are offered on amount and date alone, as a weak pair,
+// only where nothing else on the account could be the other half
+// (#73, #127). They are never adopted on that alone.
+func TestSuspectedDuplicates_amountAndDateOnly(t *testing.T) {
+	bare := drow("api", banking.SourceAPI, 10, 1999, "", "")
+	short := drow("typed", banking.SourceManual, 11, 1999, "", "ok")
+
+	got := banking.SuspectedDuplicates([]banking.Transaction{bare, short})
+	if assert.Len(t, got, 1) {
+		assert.Equal(t, banking.DuplicateAmountDate, got[0].Reason)
+		assert.True(t, got[0].Weak())
+	}
+	assert.Empty(t, banking.MatchExisting([]banking.Transaction{bare}, []banking.Transaction{short}), "an import never adopts on amount and date alone")
+
+	t.Run("ambiguous: another row could be the other half", func(t *testing.T) {
+		other := drow("api-2", banking.SourceAPI, 12, 1999, "", "")
+		assert.Empty(t, banking.SuspectedDuplicates([]banking.Transaction{bare, short, other}))
+	})
+	t.Run("texts that tell them apart", func(t *testing.T) {
+		a := drow("api", banking.SourceAPI, 10, 1999, "Garage", "winter tyres")
+		b := drow("typed", banking.SourceManual, 10, 1999, "Bakery", "bread rolls")
+		assert.Empty(t, banking.SuspectedDuplicates([]banking.Transaction{a, b}))
+	})
+	t.Run("different IBANs", func(t *testing.T) {
+		a, b := bare, short
+		a.CounterpartyIBAN, b.CounterpartyIBAN = "NL91ABNA0417164300", "NL20INGB0001234567"
+		assert.Empty(t, banking.SuspectedDuplicates([]banking.Transaction{a, b}))
+	})
+	t.Run("a strong pair is not weak", func(t *testing.T) {
+		a := drow("api", banking.SourceAPI, 10, 1999, "", "")
+		b := drow("typed", banking.SourceManual, 10, 1999, "", "")
+		a.CounterpartyIBAN, b.CounterpartyIBAN = "NL91ABNA0417164300", "NL91ABNA0417164300"
+		got := banking.SuspectedDuplicates([]banking.Transaction{a, b})
+		if assert.Len(t, got, 1) {
+			assert.Equal(t, banking.DuplicateSameIBAN, got[0].Reason)
+			assert.False(t, got[0].Weak())
+		}
+	})
+}

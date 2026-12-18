@@ -21,6 +21,9 @@ import (
 )
 
 // ErrOwnerOnly: only the shop's owner reopens a closed year.
+// ErrNoShop: the caller's token names no shop to keep the books of.
+var ErrNoShop = errs.New("PERIODS_NO_SHOP", "choose a shop to work on its financial years and VAT periods")
+
 var ErrOwnerOnly = errs.New("FINANCIAL_YEAR_OWNER_ONLY", "only the shop's owner can reopen a closed financial year")
 
 // Poster posts and reverses journal entries (application/journal.Poster).
@@ -91,7 +94,14 @@ func (s *Service) today() time.Time {
 }
 
 func (s *Service) run(ctx context.Context, op string, fn func(ctx context.Context) error) error {
-	if err := tenant.WithTenant(ctx, s.d.DB, fn); err != nil {
+	// A shop's periods are its own: a super admin works on the shop of
+	// their token as that shop, with the row security on, so no query
+	// here reads or changes another shop's years, periods or journal.
+	id := tenant.IDFromContext(ctx)
+	if id == "" {
+		return fmt.Errorf("%s: %w", op, ErrNoShop)
+	}
+	if err := tenant.WithTenant(tenant.AsTenant(ctx, id), s.d.DB, fn); err != nil {
 		return fmt.Errorf("%s: %w", op, err)
 	}
 	return nil

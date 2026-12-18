@@ -55,6 +55,7 @@
   "BOL_PRICE_OUT_OF_RANGE": "Bol prices must be between 1.00 and 9999.00.",
   "BOL_FEE_TOO_HIGH": "Bol’s fee is too high to earn the regular price at any price. Set a custom price.",
   "BOL_INVALID_SHIPPING_COST": "The Bol shipping cost can’t be negative.",
+  "PERIODS_NO_SHOP": "Choose a shop to work on its financial years and VAT periods.",
   "WOO_INVALID_VAT_NUMBER_META_KEYS": "Use at most 30 VAT number fields, each at most 255 characters long.",
   "BOL_REQUEST_REJECTED": "Bol rejected the request.",
   "BOL_TRANSPORTER_UNSUPPORTED": "Bol has no transporter code for this carrier.",
