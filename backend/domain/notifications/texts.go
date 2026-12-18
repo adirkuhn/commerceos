@@ -10,7 +10,7 @@ var Types = []Type{
 	TypeImportStarted, TypeImportCompleted, TypeImportFailed,
 	TypeDocumentParsingCompleted, TypeDocumentParsingFailed, TypePurchaseOrderNeedsReview,
 	TypeReceivingParsingCompleted, TypeReceivingParsingFailed, TypeReceivingDiscrepanciesFound,
-	TypeBolNotForSale, TypeStockCloseToExpiry,
+	TypeBolNotForSale, TypeBolPushRefused, TypeStockCloseToExpiry,
 	TypeChannelSyncFailing, TypeChannelSyncRecovered,
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
 	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
@@ -177,6 +177,14 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.English:    {Title: `Bol: "{{product}}" is not for sale`, Message: "{{reason}}"},
 		locale.Portuguese: {Title: `Bol: "{{product}}" não está à venda`, Message: "{{reason}}"},
 		locale.Dutch:      {Title: `Bol: "{{product}}" is niet te koop`, Message: "{{reason}}"},
+	},
+	TypeBolPushRefused: {
+		locale.English: {Title: `Bol: "{{product}}" was not updated`,
+			Message: "Its EAN changed from {{offer_ean}} to {{ean}}, and a Bol offer cannot change EAN. The offer for {{offer_ean}} is still on sale on Bol with its old stock and price. Open the product's Bol tab to make a new offer or move the old one."},
+		locale.Portuguese: {Title: `Bol: "{{product}}" não foi atualizado`,
+			Message: "O EAN mudou de {{offer_ean}} para {{ean}}, e uma oferta da Bol não pode mudar de EAN. A oferta de {{offer_ean}} continua à venda na Bol com o estoque e o preço antigos. Abra a aba Bol do produto para criar uma nova oferta ou mover a antiga."},
+		locale.Dutch: {Title: `Bol: "{{product}}" is niet bijgewerkt`,
+			Message: "De EAN is gewijzigd van {{offer_ean}} naar {{ean}}, en een Bol-aanbod kan niet van EAN wisselen. Het aanbod voor {{offer_ean}} staat nog te koop op Bol met de oude voorraad en prijs. Open het Bol-tabblad van het product om een nieuw aanbod te maken of het oude te verplaatsen."},
 	},
 	TypeChannelSyncFailing: {
 		locale.English:    {Title: "Sync with {{store}} keeps failing", Message: "Orders, stock and statuses are not syncing. Last error: {{error}}"},

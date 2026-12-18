@@ -79,11 +79,19 @@ func NewHandler(svc interface {
 // Register mounts the API on rg. feeds is what the installation can
 // connect banks with; each shop switches connections on in its settings.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds) {
-	repo := repositories.NewBankingRepo(db)
-	conns := repositories.NewBankConnectionRepo()
 	notifier := notificationsapp.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
 		repositories.NewNotificationPreferencesRepo(db), outbox)
-	svc := appbanking.NewService(db, repo, outbox).
+	svc := NewService(db, outbox, feeds, notifier)
+	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)))
+}
+
+// NewService builds the bank service with everything it does. The API
+// and the scheduler's daily sync both build it here, so a sync run by
+// the scheduler matches and books exactly as one started by hand.
+func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds, notifier appbanking.Notifier) *appbanking.Service {
+	repo := repositories.NewBankingRepo(db)
+	conns := repositories.NewBankConnectionRepo()
+	return appbanking.NewService(db, repo, outbox).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
 		WithMatching(repo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox), repositories.NewIncomingDocumentRepo(db)).
 		WithProposals(repo).
@@ -93,7 +101,6 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds ap
 		WithBalances(repo).
 		WithPayouts(repo).
 		WithPayoutBooking(repo, repositories.NewPeriodsRepo(db))
-	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)))
 }
 
 var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,

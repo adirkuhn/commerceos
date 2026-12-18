@@ -944,13 +944,21 @@ func orderLine(li oms.SalesOrderLineItem) LineInput {
 	return l
 }
 
+// billToOf addresses an invoice to a customer as stored. Its VAT number
+// goes only under its company name (Customer.NamedByCompany), never under
+// a person's: a number the shop wants under a person's name it types on
+// the invoice itself.
 func billToOf(c customersDomain.Customer) invoices.BillTo {
 	b := c.Billing
 	email := firstOf(b.Email, c.Email)
-	return invoices.BillTo{
+	bill := invoices.BillTo{
 		Name: c.DisplayName(), Attention: c.Invoicing.Attention, Address1: b.Address1, Address2: b.Address2,
-		Postcode: b.Postcode, City: b.City, Country: b.Country, Email: email, VATNumber: c.VATNumber,
+		Postcode: b.Postcode, City: b.City, Country: b.Country, Email: email,
 	}
+	if c.NamedByCompany() {
+		bill.VATNumber = c.VATNumber
+	}
+	return bill
 }
 
 func billToOfOrder(o oms.SalesOrder) *invoices.BillTo {
@@ -982,7 +990,7 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 		attention = person
 	}
 	bill := &invoices.BillTo{Name: name, Attention: attention, Email: firstOf(t(ob.Email), cb.Email, c.Email),
-		VATNumber: orderVATNumber(ob, c)}
+		VATNumber: orderVATNumber(ob, c, company)}
 	// An address is never mixed: the order's as a whole when it has any
 	// of its lines (a country alone is none), else the customer's.
 	addr := customersDomain.Address{Address1: cb.Address1, Address2: cb.Address2, Postcode: cb.Postcode, City: cb.City, Country: cb.Country}
@@ -995,16 +1003,17 @@ func billToOfCustomersOrder(o oms.SalesOrder, c customersDomain.Customer) *invoi
 
 // orderVATNumber is the VAT number an invoice from a customer's order is
 // billed under: the one the buyer gave on the order (a webshop checkout's
-// VAT field); else, for an order without a billing company, the
-// customer's; else the customer's only when the order is billed to the
-// customer's own company (parties.SameCompany). An order billed to
-// another company gets none: a VAT number makes the invoice a business
-// sale (no OSS), and the customer's is not that company's.
-func orderVATNumber(ob oms.Address, c customersDomain.Customer) string {
+// VAT field); else the customer's, only when the invoice is named by the
+// customer's own company (company, the invoice's company name, is the
+// customer's: parties.SameCompany). An invoice named by a person, or by
+// another company, gets none: a VAT number makes the invoice a business
+// sale (no OSS), and the customer's is neither the person's nor that
+// company's.
+func orderVATNumber(ob oms.Address, c customersDomain.Customer, company string) string {
 	if v := strings.TrimSpace(ob.VATNumber); v != "" {
 		return v
 	}
-	if company := strings.TrimSpace(ob.Company); company != "" && !parties.SameCompany(company, c.CompanyName) {
+	if !parties.SameCompany(company, c.CompanyName) {
 		return ""
 	}
 	return c.VATNumber
