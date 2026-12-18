@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { test, expect, makeProduct, firstWarehouse, type E2EProduct } from './fixtures'
 import type { APIRequestContext } from '@playwright/test'
 
@@ -10,7 +11,9 @@ test.afterEach(async () => { for (const p of made.splice(0)) await p.remove() })
 async function stockedSku(request: APIRequestContext, token: string) {
   const warehouse = await firstWarehouse(request, token)
   test.skip(!warehouse, 'tenant needs a warehouse')
-  const product = await makeProduct(request, token, `E2E Carne Seca ${Date.now().toString(36)}`, { warehouseId: warehouse!.id, quantity: 5 })
+  // Unique per test: the four screenshot tests start in the same millisecond,
+  // and products of one name share a slug.
+  const product = await makeProduct(request, token, `E2E Carne Seca ${randomUUID().slice(0, 8)}`, { warehouseId: warehouse!.id, quantity: 5 })
   made.push(product)
   return product
 }
