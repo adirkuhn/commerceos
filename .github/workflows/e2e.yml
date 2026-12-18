@@ -1,0 +1,125 @@
+# The Playwright end-to-end suite against the whole stack, built from this
+# commit and run on the runner (docker-compose.e2e.yml: its own Postgres, no
+# Traefik or MinIO). Every spec runs in one throwaway test shop
+# (frontend/e2e/global-setup.ts). Nightly and by hand; it does not block pull
+# requests. It also runs on a pull request that changes this setup.
+name: E2E
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *"
+  pull_request:
+    paths:
+      - .github/workflows/e2e.yml
+      - docker-compose.e2e.yml
+      - frontend/playwright.config.ts
+      - frontend/e2e/global-setup.ts
+      - frontend/e2e/global-teardown.ts
+      - frontend/e2e/test-shop.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Playwright e2e (whole stack)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      COMPOSE_FILE: docker-compose.yml:docker-compose.e2e.yml
+      COMPOSE_PROJECT_NAME: commerceos
+      E2E_API_BASE_URL: http://localhost:8080/api/v1
+      E2E_NATS_URL: nats://localhost:4222
+      E2E_TEST_SHOP: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # Not secrets: the stack lives for this run and only the runner reaches it.
+      - name: Stack settings
+        run: |
+          cat > .env <<'ENV'
+          POSTGRES_DB=commerceos
+          POSTGRES_USER=commerceos
+          POSTGRES_PASSWORD=commerceos
+          APP_DB_USER=commerceos_app
+          APP_DB_PASSWORD=e2e-app-password
+          HTTP_PORT=8080
+          JWT_SECRET=e2e-jwt-secret
+          INTEGRATIONS_ENCRYPTION_SECRET=e2e-integrations-secret-0123456789
+          API_DOMAIN=localhost
+          FRONTEND_DOMAIN=localhost
+          API_PUBLIC_BASE_URL=http://localhost:8080
+          FRONTEND_BASE_URL=http://localhost:3200
+          STORAGE_DRIVER=local
+          S3_ENDPOINT=unused:9000
+          S3_ACCESS_KEY_ID=unused
+          S3_SECRET_ACCESS_KEY=unused
+          S3_PUBLIC_BASE_URL=http://unused:9000/product-media
+          VITE_API_BASE_URL=http://localhost:8080/api/v1
+          ENV
+
+      - name: Build the stack
+        run: docker compose build backend ocrd ocr-rapid
+
+      # Docker Hub sometimes answers 5xx: retry the start (it pulls images).
+      - name: Start the stack
+        run: |
+          services="backend relay scheduler webhook-processor ocrd ocr-rapid"
+          for attempt in 1 2 3; do
+            docker compose up -d --wait --wait-timeout 300 $services && exit 0
+            echo "::warning::stack start failed (attempt $attempt), retrying"
+            sleep $((attempt * 15))
+          done
+          docker compose ps -a
+          docker compose logs --no-color --tail 100
+          exit 1
+
+      # No session yet: 401 means the API is up and checking tokens.
+      - name: API answers
+        run: |
+          for i in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/api/v1/settings/modules)" = 401 ] && exit 0
+            sleep 2
+          done
+          docker compose logs --no-color --tail 100 backend
+          exit 1
+
+      - name: Install frontend and Chromium
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Playwright
+        working-directory: frontend
+        run: |
+          export E2E_JWT_SECRET="$(grep '^JWT_SECRET=' ../.env | cut -d= -f2-)"
+          npx playwright test --workers=2 --reporter=list,html
+
+      - name: Stack logs
+        if: failure()
+        run: docker compose logs --no-color --timestamps > stack-logs.txt
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-report
+          retention-days: 7
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            stack-logs.txt
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
