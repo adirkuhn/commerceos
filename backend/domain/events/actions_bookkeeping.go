@@ -42,6 +42,8 @@ var (
 		"A shop took a ledger account out of the archive; entity_id is the account.")
 	LedgerAccountDeleted = defineAction("bookkeeping.ledger_account.deleted",
 		"A shop deleted a ledger account nothing referred to; entity_id is the account (data: code, type).")
+	LedgerAccountMerged = defineAction("bookkeeping.ledger_account.merged",
+		"A shop merged a ledger account listed as one account twice into the other, while nothing booked or issued named it: every rule, default, mapping, VAT code, bank account link, draft document, template and import link that named it names the kept account now, and it was deleted. entity_id is the account kept (changes: per kind of reference moved, e.g. bank_rules, the merged account's id before and the kept one's after; data: merged_id, merged_code, merged_name, moved: rows moved per kind).")
 	PostingCatchUpRequested = defineAction("bookkeeping.posting.catch_up_requested",
 		"The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full).")
 	VATReturnFiled = defineAction("bookkeeping.vat_return.filed",

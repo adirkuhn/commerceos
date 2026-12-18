@@ -55,7 +55,7 @@ export function ChartSection() {
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       {chart === null && !error && <p className="text-sm text-ink-4">{t('chart.loading')}</p>}
       {chart?.setup && <ChartHeldBanner key={version} onStarted={() => setVersion(v => v + 1)} />}
-      {accounts && <LedgerDuplicates accounts={accounts} />}
+      {accounts && <LedgerDuplicates accounts={accounts} canEdit={canEdit} onMerged={() => setVersion(v => v + 1)} />}
       {accounts && (canEdit
         ? <ChartEditor accounts={accounts} onChange={setAccounts} />
         : <LedgerAccountsTable accounts={accounts.filter(a => !a.archived)} />)}

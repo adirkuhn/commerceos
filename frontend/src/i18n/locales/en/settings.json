@@ -669,11 +669,46 @@
       "title": "Accounts that may be one account twice",
       "titleCount_one": "{{count}} pair of accounts may be one account twice",
       "titleCount_other": "{{count}} pairs of accounts may be one account twice",
-      "guidance": "Accounts are never merged: the books keep every entry where it was booked. If two accounts are one, book on one of them from now on, archive the other, and move a balance between them with a journal entry if you need to.",
+      "guidance": "Two accounts that are one can be merged while the one to remove has no bookings, payments or issued documents: its rules, defaults, drafts and other settings move to the account you keep. Otherwise book on one of them from now on, archive the other, and move a balance between them with a journal entry if you need to.",
       "archived": "archived",
       "reason": {
         "same_name": "same name",
         "same_taxonomy": "same RGS code"
+      }
+    },
+    "merge": {
+      "button": "Merge",
+      "mergeOf": "Merge {{a}} and {{b}}",
+      "title": "Merge ledger accounts",
+      "keepLabel": "Account to keep",
+      "intro": "{{drop}} is deleted, and what names it moves to {{keep}}. Bookings stay where they are, so only an account without bookings, payments or issued documents can be merged.",
+      "loading": "Checking what would move…",
+      "moves": "Moves to {{keep}}:",
+      "nothingMoves": "Nothing names {{drop}}; it is only deleted.",
+      "blockedBy": "{{drop}} is used in:",
+      "confirm": "Merge",
+      "cancel": "Cancel",
+      "failed": "Merging failed.",
+      "ref": {
+        "journal_lines": "Journal lines",
+        "order_lines": "Sales order lines",
+        "quote_lines": "Quote lines",
+        "invoice_lines": "Invoice lines",
+        "invoice_payments": "Invoice payments",
+        "recurring_invoice_lines": "Recurring invoice lines",
+        "incoming_lines": "Purchase document lines",
+        "incoming_payments": "Purchase document payments",
+        "supplier_memories": "Recognition memory",
+        "bank_accounts": "Bank accounts",
+        "bank_rules": "Bank rules",
+        "bank_allocations": "Bank transaction bookings",
+        "supplier_defaults": "Supplier default categories",
+        "asset_accounts": "Fixed assets (asset account)",
+        "asset_depreciation_accounts": "Fixed assets (accumulated depreciation)",
+        "asset_expense_accounts": "Fixed assets (depreciation cost)",
+        "asset_proceeds_accounts": "Fixed assets (disposal)",
+        "vat_codes": "VAT codes (revenue account)",
+        "import_links": "Import links"
       }
     }
   },

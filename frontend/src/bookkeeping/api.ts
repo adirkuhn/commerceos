@@ -59,7 +59,8 @@ export function listLedgerAccounts(token: string, opts: { usage?: boolean } = {}
 }
 
 // Two accounts of the chart that look like one account twice (the same
-// name, or an RGS code only the two share). Read-only: never merged.
+// name, or an RGS code only the two share). One nothing booked or issued
+// names can be merged into the other (mergeLedgerAccount).
 export interface LedgerAccountDuplicatePair {
   a: LedgerAccount
   b: LedgerAccount
@@ -69,6 +70,44 @@ export interface LedgerAccountDuplicatePair {
 // GET /ledger-accounts/duplicates.
 export function listLedgerAccountDuplicates(token: string): Promise<LedgerAccountDuplicatePair[]> {
   return codedRequest<LedgerAccountDuplicatePair[]>('GET', `${base()}/ledger-accounts/duplicates`, token)
+}
+
+// A kind of reference to a ledger account, as a merge counts them.
+export type LedgerAccountMergeRef =
+  | 'journal_lines' | 'order_lines' | 'quote_lines' | 'invoice_lines' | 'invoice_payments'
+  | 'recurring_invoice_lines' | 'incoming_lines' | 'incoming_payments' | 'supplier_memories'
+  | 'bank_accounts' | 'bank_rules' | 'bank_allocations' | 'supplier_defaults' | 'asset_accounts'
+  | 'asset_depreciation_accounts' | 'asset_expense_accounts' | 'asset_proceeds_accounts'
+  | 'vat_codes' | 'import_links'
+
+export interface LedgerAccountMergeCount {
+  ref: LedgerAccountMergeRef
+  count: number
+}
+
+// What merging from into into moves (moved, after the merge), what
+// refuses it, and refusal: the error code it fails with, '' when it can
+// go ahead.
+export interface LedgerAccountMergePlan {
+  from: LedgerAccount
+  into: LedgerAccount
+  moves: LedgerAccountMergeCount[]
+  blocks: LedgerAccountMergeCount[]
+  refusal: string
+}
+
+// GET /ledger-accounts/{id}/merge-preview?into=. 409
+// LEDGER_MERGE_NOT_DUPLICATE / LEDGER_ACCOUNT_HAS_ROLE /
+// LEDGER_MERGE_INTO_ARCHIVED.
+export function previewLedgerAccountMerge(token: string, id: string, into: string): Promise<LedgerAccountMergePlan> {
+  return codedRequest<LedgerAccountMergePlan>('GET', `${base()}/ledger-accounts/${id}/merge-preview?into=${encodeURIComponent(into)}`, token)
+}
+
+// POST /ledger-accounts/{id}/merge (owner/admin): id is merged into into
+// and deleted. 409 LEDGER_MERGE_ACCOUNT_USED /
+// LEDGER_MERGE_BOTH_BANK_ACCOUNTS and the preview's refusals.
+export function mergeLedgerAccount(token: string, id: string, into: string): Promise<LedgerAccountMergePlan> {
+  return codedRequest<LedgerAccountMergePlan>('POST', `${base()}/ledger-accounts/${id}/merge`, token, { into })
 }
 
 export interface LedgerAccountInput {
