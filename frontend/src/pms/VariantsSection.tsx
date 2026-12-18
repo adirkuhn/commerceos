@@ -13,6 +13,7 @@ import type { StockLevel } from '../inventory/types'
 import { VariantRow } from './VariantRow'
 import { linkedSkuLabel } from './linkedSkuLabel'
 import { apiErrorText } from '../api/apiErrorText'
+import { showApiError } from '../components/common/errorToast'
 
 // ── Variants + SKUs section (only shown when the product has variants) ───────
 
@@ -197,7 +198,7 @@ export function StockBadge({ skuId }: { skuId: string }) {
   useEffect(() => {
     if (!token) return
     let cancelled = false
-    inventoryApi.getSKUStockLevel(token, skuId).then(l => { if (!cancelled) setLevel(l) }).catch(() => {})
+    inventoryApi.getSKUStockLevel(token, skuId).then(l => { if (!cancelled) setLevel(l) }).catch(showApiError)
     return () => { cancelled = true }
   }, [token, skuId])
 

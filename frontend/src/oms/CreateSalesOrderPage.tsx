@@ -206,7 +206,7 @@ export function CreateSalesOrderPage({ onCreate, onClose, edit, draftId = null, 
             {!edit && (draftId || autosave.status !== 'idle') && (
               <span className="px-1.5 py-0.5 rounded bg-fill text-2xs font-semibold text-ink-3">{t('documents:draft')}</span>
             )}
-            {!edit && <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => { autosave.flush().catch(() => {}) }} />}
+            {!edit && <SaveStatus status={autosave.status} error={autosave.error} onRetry={() => { autosave.flush().catch(() => { /* SaveStatus shows the error */ }) }} />}
           </h1>
           {!edit && <p className="text-2xs text-ink-4">{t('draft.inert')}</p>}
         </div>

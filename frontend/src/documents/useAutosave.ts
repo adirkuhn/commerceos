@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { showApiError } from '../components/common/errorToast'
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error'
 
@@ -64,7 +65,7 @@ export function useAutosave<T>({ value, baseline, save, delay = 800 }: {
   useEffect(() => {
     if (key === null || key === savedKey.current) return
     if (!inflight.current) setStatus('pending')
-    timer.current = setTimeout(() => { start().catch(() => {}) }, delay)
+    timer.current = setTimeout(() => { start().catch(() => { /* run() keeps the error for SaveStatus */ }) }, delay)
     return () => {
       if (timer.current) clearTimeout(timer.current)
     }
@@ -82,14 +83,14 @@ export function useAutosave<T>({ value, baseline, save, delay = 800 }: {
   // Leaving the editor saves what is still waiting.
   useEffect(() => () => {
     const { key: k, value: v } = latest.current
-    if (v !== null && k !== savedKey.current && !cancelled.current) start().catch(() => {})
+    if (v !== null && k !== savedKey.current && !cancelled.current) start().catch(showApiError)
   }, [start])
 
   // Drops what is waiting (the document is being thrown away).
   const cancel = useCallback(async () => {
     cancelled.current = true
     if (timer.current) clearTimeout(timer.current)
-    if (inflight.current) await inflight.current.catch(() => {})
+    if (inflight.current) await inflight.current.catch(() => { /* the document is thrown away: its save no longer matters */ })
   }, [])
 
   const flush = useCallback(async () => {

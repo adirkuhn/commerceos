@@ -1,5 +1,5 @@
 import i18next from 'i18next'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { OrderQueue, QueueDayCount, QueueEntry, QueueTabCounts } from '../types'
 import * as api from '../api'
 import type { QueueParams } from '../api'
@@ -56,26 +56,33 @@ function useOrderQueue(token: string, fetchQueue: QueueFetcher, view: QueueView,
   const [queue, setQueue] = useState<OrderQueue | null>(null)
   const [loading, setLoading] = useState(Boolean(token))
   const [error, setError] = useState('')
+  // The latest read: an answer (or error) of an earlier one -- for a day
+  // or view no longer chosen, or an older poll -- arrives too late and is
+  // dropped, so a quick switch of day chips never shows the day left.
+  const latest = useRef(0)
 
   const refresh = useCallback(async () => {
     if (!token) return
+    const read = ++latest.current
+    const current = () => read === latest.current
     try {
-      const read = await Promise.all(Array.from({ length: pages }, (_, i) => fetchQueue(token, {
+      const pageAnswers = await Promise.all(Array.from({ length: pages }, (_, i) => fetchQueue(token, {
         ...(i > 0 ? { page: i + 1 } : {}), perPage: QUEUE_PAGE_SIZE, view, ...(view === 'frozen' && day ? { day } : {}),
       })))
       // An order can move between pages while they are read: list it once.
       const seen = new Set<string>()
-      const entries = read.flatMap(p => p.entries).filter(e => {
+      if (!current()) return
+      const entries = pageAnswers.flatMap(p => p.entries).filter(e => {
         if (seen.has(e.sales_order.id)) return false
         seen.add(e.sales_order.id)
         return true
       })
-      setQueue({ ...read[0], entries })
+      setQueue({ ...pageAnswers[0], entries })
       setError('')
     } catch (err) {
-      setError(apiErrorText(err) ?? i18next.t('orders:errors.loadOrders'))
+      if (current()) setError(apiErrorText(err) ?? i18next.t('orders:errors.loadOrders'))
     } finally {
-      setLoading(false)
+      if (current()) setLoading(false)
     }
   }, [token, fetchQueue, view, day, pages])
 

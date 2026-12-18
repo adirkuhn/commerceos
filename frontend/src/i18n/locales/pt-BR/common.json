@@ -26,6 +26,10 @@
     "view": "Ver",
     "yes": "Sim"
   },
+  "errorToast": {
+    "dismiss": "Dispensar",
+    "loadFailed": "Não foi possível carregar. Tente de novo daqui a pouco."
+  },
   "fields": {
     "actions": "Ações",
     "created": "Criado em",
@@ -49,6 +53,10 @@
   },
   "language": {
     "label": "Idioma"
+  },
+  "monthPicker": {
+    "month": "Mês",
+    "year": "Ano"
   },
   "pagination": {
     "nextPage": "Próxima página",

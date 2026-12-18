@@ -84,3 +84,48 @@ describe('usePackingQueue paging and days', () => {
     expect(result.current.hasMore).toBe(false)
   })
 })
+
+describe('usePackingQueue switching days', () => {
+  const entry = (id: string) => ({ sales_order: { id } as OrderQueue['entries'][number]['sales_order'], lock: null, in_packing: false })
+  const deferred = () => {
+    let resolve!: (q: OrderQueue) => void
+    const promise = new Promise<OrderQueue>(r => { resolve = r })
+    return { promise, resolve }
+  }
+
+  // #180: the answer for the day left behind may arrive last; it must not
+  // replace the list of the day now chosen.
+  it('drops the answer for a day no longer chosen', async () => {
+    const first = deferred(), second = deferred()
+    vi.mocked(api.listPackingQueue).mockImplementation((_t, params) => (params?.day === '2026-12-12' ? first.promise : second.promise))
+
+    const { result, rerender } = renderHook(({ day }) => usePackingQueue('tok', 'frozen', day), { initialProps: { day: '2026-12-12' } })
+    await waitFor(() => expect(api.listPackingQueue).toHaveBeenCalledTimes(1))
+    rerender({ day: '2026-12-13' })
+    await waitFor(() => expect(api.listPackingQueue).toHaveBeenCalledTimes(2))
+
+    await act(async () => { second.resolve({ entries: [entry('day-13')], total: 1, date: '2026-12-13' }) })
+    await act(async () => { first.resolve({ entries: [entry('day-12')], total: 1, date: '2026-12-12' }) })
+
+    expect(result.current.listedDay).toBe('2026-12-13')
+    expect(result.current.entries.map(e => e.sales_order.id)).toEqual(['day-13'])
+    expect(result.current.loading).toBe(false)
+  })
+
+  it('drops an error for a day no longer chosen', async () => {
+    let fail!: (e: Error) => void
+    vi.mocked(api.listPackingQueue).mockImplementation((_t, params) => (params?.day === '2026-12-12'
+      ? new Promise<OrderQueue>((_, reject) => { fail = reject })
+      : Promise.resolve({ entries: [entry('day-13')], total: 1, date: '2026-12-13' })))
+
+    const { result, rerender } = renderHook(({ day }) => usePackingQueue('tok', 'frozen', day), { initialProps: { day: '2026-12-12' } })
+    await waitFor(() => expect(api.listPackingQueue).toHaveBeenCalledTimes(1))
+    rerender({ day: '2026-12-13' })
+    await waitFor(() => expect(result.current.listedDay).toBe('2026-12-13'))
+
+    await act(async () => { fail(new Error('boom')) })
+
+    expect(result.current.error).toBe('')
+    expect(result.current.entries.map(e => e.sales_order.id)).toEqual(['day-13'])
+  })
+})

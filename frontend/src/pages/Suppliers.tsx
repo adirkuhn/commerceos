@@ -22,6 +22,7 @@ import { rowOpenProps } from '../components/common/rowOpen'
 import { entityPath } from '../entities/entityTypes'
 import { PartyDuplicates } from '../dedupe/PartyDuplicates'
 import { listSupplierDuplicates, mergeSuppliers } from '../suppliers/api'
+import { showApiError } from '../components/common/errorToast'
 
 // The accounts a supplier's documents may be booked to by default.
 const COST_TYPES = new Set(['expenses', 'cost_of_sales', 'fixed_assets'])
@@ -225,7 +226,7 @@ function SupplierEditPage({ supplier, onCreate, onUpdate, onClose }: SupplierEdi
   useEffect(() => {
     if (!financial || !token) return
     let live = true
-    listLedgerAccounts(token).then(l => { if (live) setCostAccounts(l.filter(a => COST_TYPES.has(a.type))) }).catch(() => {})
+    listLedgerAccounts(token).then(l => { if (live) setCostAccounts(l.filter(a => COST_TYPES.has(a.type))) }).catch(showApiError)
     return () => { live = false }
   }, [financial, token])
 

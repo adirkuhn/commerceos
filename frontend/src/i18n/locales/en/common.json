@@ -26,6 +26,10 @@
     "view": "View",
     "yes": "Yes"
   },
+  "errorToast": {
+    "dismiss": "Dismiss",
+    "loadFailed": "Could not load this. Try again in a moment."
+  },
   "fields": {
     "actions": "Actions",
     "created": "Created",
@@ -49,6 +53,10 @@
   },
   "language": {
     "label": "Language"
+  },
+  "monthPicker": {
+    "month": "Month",
+    "year": "Year"
   },
   "pagination": {
     "nextPage": "Next page",

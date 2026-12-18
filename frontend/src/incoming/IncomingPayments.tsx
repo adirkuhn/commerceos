@@ -11,6 +11,7 @@ import { kindSign, type IncomingDocument } from './types'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 import { OpenBatchNote } from '../bank/OpenBatchNote'
 import { PaidTwice } from '../bank/PaymentDuplicates'
+import { showApiError } from '../components/common/errorToast'
 
 // What was paid for a booked purchase invoice or receipt, recorded by hand,
 // and what is left. On a credit note it is the money the supplier paid
@@ -69,7 +70,7 @@ export function IncomingPayments({ token, doc, onChange }: { token: string; doc:
       {booked && !credit && doc.settlement.balance_minor > 0 && <OpenBatchNote token={token} documentId={doc.id} />}
       {booked && sign * doc.settlement.balance_minor < 0 && (
         <PaidTwice token={token} kind="incoming" documentId={doc.id} reload={doc.payments}
-          onMerged={() => { getIncoming(token, doc.id).then(onChange).catch(() => undefined) }} />
+          onMerged={() => { getIncoming(token, doc.id).then(onChange).catch(showApiError) }} />
       )}
       <ul className="space-y-1 text-xs">
         {doc.payments.map(p => (

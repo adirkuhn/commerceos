@@ -30,6 +30,7 @@ import { SaveStatus } from '../documents/SaveStatus'
 import { WorkflowSelect } from '../workflows/WorkflowSelect'
 import { PaymentText } from './PaymentText'
 import type { BillTo, Invoice, InvoiceLanguage, SendMethod } from './types'
+import { showApiError } from '../components/common/errorToast'
 
 const LANGUAGES: InvoiceLanguage[] = ['en', 'nl', 'pt-BR']
 
@@ -68,7 +69,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const vatVersion = useVatCodesVersion()
   useEffect(() => {
     let live = true
-    listVatCodes(token).then(codes => { if (live) setVatCodes(codes.filter(c => c.kind === 'sales' && c.active)) }).catch(() => {})
+    listVatCodes(token).then(codes => { if (live) setVatCodes(codes.filter(c => c.kind === 'sales' && c.active)) }).catch(showApiError)
     return () => { live = false }
   }, [token, vatVersion])
 
@@ -185,7 +186,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} onRetry={() => { autosave.flush().catch(() => {}) }} />
+          <SaveStatus status={autosave.status} error={autosave.error} waiting={waiting} onRetry={() => { autosave.flush().catch(() => { /* SaveStatus shows the error */ }) }} />
           {moreItems.length > 0 && <MenuButton label={t('menu.more')} icon={<MoreHorizontal size={13} />} items={moreItems} />}
           <MenuButton label={t('menu.download')} icon={<Download size={13} />} items={downloadItems} />
           <button type="button" onClick={() => { void onIssue() }} disabled={busy !== null}
