@@ -74,4 +74,6 @@ var (
 		"A payment provider's payout was read from its payout report into the provider account, with the movements it settles; entity_id is the payout (data: account_id, import_id, paid_on, lines, charges_minor_units, refunds_minor_units, disputes_minor_units, fees_minor_units, net_minor_units).")
 	BankProviderPayoutDeleted = defineAction("bank.provider_payout.deleted",
 		"A provider payout was removed with the import that brought it; entity_id is the payout (data: account_id, import_id).")
+	BankProviderPayoutBooked = defineAction("bank.provider_payout.booked",
+		"A provider payout was booked: its payments linked to the shop's payments booked on the provider account, its fees booked on the payment fees account, a chargeback made a row to match, its net matched to (or adopted from) the bank row that received it; entity_id is the payout (changes: bank_transaction_id, fee_transaction_id, lines_linked, lines_with_row; data: account_id, adopted).")
 )

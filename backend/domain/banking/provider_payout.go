@@ -71,6 +71,10 @@ type PayoutLine struct {
 	// movement no payment books. nil when neither.
 	InvoicePaymentID *string
 	TransactionID    *string
+	// InvoiceID and InvoiceNumber are the invoice the linked payment
+	// pays, read with the line; empty when it has none.
+	InvoiceID     string
+	InvoiceNumber string
 }
 
 // NetMinor is what the movement adds to the payout.
@@ -181,6 +185,8 @@ type PayoutRepository interface {
 	ListPayouts(ctx context.Context, accountID string, page, perPage int) ([]PayoutSummary, int, error)
 	// GetPayout is a payout with its lines.
 	GetPayout(ctx context.Context, id string) (*ProviderPayout, error)
+	// PayoutsByIDs are payouts with their lines, in the order asked.
+	PayoutsByIDs(ctx context.Context, ids []string) ([]ProviderPayout, error)
 	// ImportPayouts are the ids of the payouts a reading brought.
 	ImportPayouts(ctx context.Context, importID string) ([]string, error)
 }

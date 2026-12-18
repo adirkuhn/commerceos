@@ -39,6 +39,10 @@ func (h *Handler) ImportProviderPayouts(c *gin.Context, id string) {
 	for i, p := range res.Payouts {
 		out.Payouts[i] = toPayout(p.ProviderPayout, p.Totals)
 	}
+	if b := res.Booking; b != nil {
+		out.Booking = &genbank.PayoutBooking{FeesBooked: b.FeesBooked, RowsMatched: b.RowsMatched, RowsAdopted: b.RowsAdopted,
+			LinesLinked: b.LinesLinked, Unlinked: b.Unlinked, RowsAdded: b.RowsAdded, Locked: append([]string{}, b.Locked...)}
+	}
 	c.JSON(http.StatusCreated, genbank.PayoutImportResponse{Data: out})
 }
 
@@ -77,7 +81,11 @@ func (h *Handler) GetProviderPayout(c *gin.Context, id string) {
 		out.Lines[i] = genbank.PayoutLine{Id: l.ID, ExternalId: l.ExternalID, Kind: genbank.PayoutKind(l.Kind),
 			OccurredOn: openapi_types.Date{Time: l.OccurredOn}, GrossMinor: l.GrossMinor, FeeMinor: l.FeeMinor, NetMinor: l.NetMinor(),
 			PaymentRef: l.PaymentRef, ChargeRef: l.ChargeRef, Description: l.Description, InvoicePaymentId: l.InvoicePaymentID,
-			TransactionId: l.TransactionID}
+			InvoiceNumber: l.InvoiceNumber, TransactionId: l.TransactionID}
+		if l.InvoiceID != "" {
+			inv := l.InvoiceID
+			out.Lines[i].InvoiceId = &inv
+		}
 	}
 	c.JSON(http.StatusOK, genbank.ProviderPayoutResponse{Data: out})
 }
