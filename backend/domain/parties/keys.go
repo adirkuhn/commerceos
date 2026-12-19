@@ -117,13 +117,17 @@ var legalForms = map[string]bool{
 	"inc": true, "sa": true, "sarl": true, "sas": true, "srl": true, "bvba": true, "vzw": true, "ug": true, "plc": true,
 }
 
-var unaccent = transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+// unaccent is a fresh transformer each call: a transform.Chain keeps
+// state between calls, so one shared by goroutines races (and panicked).
+func unaccent() transform.Transformer {
+	return transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+}
 
 // NormName is a name as it compares: lower case, without accents,
 // punctuation, extra spaces or a legal form at the end; "" for one too
 // short to tell parties apart.
 func NormName(s string) string {
-	if out, _, err := transform.String(unaccent, s); err == nil {
+	if out, _, err := transform.String(unaccent(), s); err == nil {
 		s = out
 	}
 	s = strings.ToLower(s)
