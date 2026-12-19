@@ -30,7 +30,7 @@ const submit = { preventDefault: () => {} } as FormEvent
 
 function setup(productId: string | null, tenantSettings: TenantSettings | null = null) {
   const onCreate = vi.fn((_: unknown) => Promise.resolve({ ...product, id: 'new-1', name: 'New' }))
-  const onCreateSimple = vi.fn((_: unknown) => Promise.resolve<ProductDetail>({
+  const onCreateSimple = vi.fn((_: unknown, _key?: string) => Promise.resolve<ProductDetail>({
     product: { ...product, id: 'new-1', name: 'New' }, variants: [{ ...variant, id: 'new-var', product_id: 'new-1', skus: [sku] }],
   }))
   const onUpdate = vi.fn((_id: string, _p: unknown) => Promise.resolve({ ...product, slug: 'tee-2' }))
@@ -124,6 +124,39 @@ describe('useProductEditForm', () => {
     expect(pmsApi.createSKU).not.toHaveBeenCalled()
     expect(result.current.formError).toBe('')
     expect(result.current.savedProductId).toBe('new-1')
+  })
+
+  // #232: the answer to a save can be lost after the product was made
+  // (network drop, tab asleep). Save again sends the same idempotency key,
+  // so the server gives the first product back instead of a second one.
+  it('Save again after a lost answer sends the same idempotency key', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
+    const { result, onCreateSimple } = setup(null)
+    act(() => result.current.setField('name', 'New'))
+    onCreateSimple.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+
+    await act(() => result.current.handleSave(submit))
+    expect(result.current.savedProductId).toBeNull()
+    await act(() => result.current.handleSave(submit))
+
+    expect(onCreateSimple).toHaveBeenCalledTimes(2)
+    const key = onCreateSimple.mock.calls[0][1]
+    expect(key).toEqual(expect.any(String))
+    expect(key).not.toBe('')
+    expect(onCreateSimple.mock.calls[1][1]).toBe(key)
+    expect(result.current.savedProductId).toBe('new-1')
+  })
+
+  it('each new-product form has its own idempotency key', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
+    const first = setup(null)
+    act(() => first.result.current.setField('name', 'New'))
+    await act(() => first.result.current.handleSave(submit))
+    const second = setup(null)
+    act(() => second.result.current.setField('name', 'New'))
+    await act(() => second.result.current.handleSave(submit))
+
+    expect(second.onCreateSimple.mock.calls[0][1]).not.toBe(first.onCreateSimple.mock.calls[0][1])
   })
 
   it('creating a product with variants still creates only the product', async () => {

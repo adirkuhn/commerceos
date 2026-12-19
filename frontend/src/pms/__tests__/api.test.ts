@@ -173,6 +173,15 @@ describe('createSimpleProduct', () => {
     expect(result.variants[0].skus?.[0].sku_code).toBe('WID-L')
   })
 
+  // #232: one form session's saves share a key, so a save sent again
+  // after a lost answer gets the first product back.
+  it('sends the form session\'s idempotency key as a header', async () => {
+    mockFetch({ product: sampleProduct, variants: [] }, 201)
+    await api.createSimpleProduct(TOKEN, { name: 'Widget', status: 'draft' }, 'form-1')
+    const [, opts] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+    expect((opts.headers as Record<string, string>)['Idempotency-Key']).toBe('form-1')
+  })
+
   it('keeps the error code of a refused save', async () => {
     mockFetchError('SKU_CODE_TAKEN', 'sku code already exists', 409)
     await expect(api.createSimpleProduct(TOKEN, { name: 'Widget', status: 'draft' })).rejects.toMatchObject({ code: 'SKU_CODE_TAKEN' })

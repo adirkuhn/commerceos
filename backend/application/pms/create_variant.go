@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -41,7 +43,8 @@ func (uc *CreateVariantUseCase) Execute(ctx context.Context, in CreateVariantInp
 	return variant, nil
 }
 
-// create writes the variant and its pms.product.changed event inside the
+// create writes the variant and its pms.product.changed and
+// pms.variant.created events inside the
 // caller's tenant.WithTenant transaction (see CreateSimpleProductUseCase).
 func (uc *CreateVariantUseCase) create(ctx context.Context, in CreateVariantInput) (*pmsDomain.Variant, error) {
 	product, err := uc.productRepo.FindByID(ctx, in.ProductID)
@@ -78,6 +81,11 @@ func (uc *CreateVariantUseCase) create(ctx context.Context, in CreateVariantInpu
 	// re-trigger enrollment itself rather than leave the product
 	// permanently unsynced until some unrelated later edit happens to.
 	if err := enqueueProductChanged(ctx, uc.outboxRepo, in.ProductID); err != nil {
+		return nil, err
+	}
+	if err := eventrecord.Record(ctx, uc.outboxRepo, events.VariantCreated, variant.ID, eventrecord.Data{
+		"product_id": variant.ProductID, "name": variant.Name, "position": variant.Position,
+	}); err != nil {
 		return nil, err
 	}
 	return &variant, nil

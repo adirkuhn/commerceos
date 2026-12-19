@@ -42,6 +42,7 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, pmsDomain.ErrProductHasHistory):
 		middleware.FailErr(c, http.StatusConflict, "PRODUCT_HAS_HISTORY", err)
 	case errors.Is(err, pmsDomain.ErrVariantsNotEnabled),
+		errors.Is(err, pmsDomain.ErrProductCreateKey),
 		errors.Is(err, pmsDomain.ErrInvalidSlug),
 		errors.Is(err, pmsDomain.ErrInvalidProductTranslation),
 		errors.Is(err, pmsDomain.ErrInvalidStockLevel),

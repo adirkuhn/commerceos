@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	sqlmock "github.com/DATA-DOG/go-sqlmock"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -135,9 +136,25 @@ func TestCreateVariant_enqueuesProductChanged(t *testing.T) {
 	_, err := uc.Execute(context.Background(), apppms.CreateVariantInput{ProductID: "p1", Name: "900ml"})
 
 	require.NoError(t, err)
-	require.Len(t, outboxRepo.calls, 1)
+	require.Len(t, outboxRepo.calls, 2)
 	require.Equal(t, "pms.product.changed", outboxRepo.calls[0])
 	require.Contains(t, string(outboxRepo.payloads[0]), `"product_id":"p1"`)
+}
+
+// QA5 (#232): a new variant raises its own pms.variant.created.
+func TestCreateVariant_raisesVariantCreated(t *testing.T) {
+	productRepo := &stubProductRepo{product: &pmsDomain.Product{ID: "p1", HasVariants: true}}
+	outboxRepo := &stubOutboxRepo{}
+	uc := apppms.NewCreateVariantUseCase(newMockGormDB(t), productRepo, &stubVariantRepo{}, outboxRepo)
+
+	v, err := uc.Execute(context.Background(), apppms.CreateVariantInput{ProductID: "p1", Name: "900ml", Position: 2})
+
+	require.NoError(t, err)
+	require.Len(t, outboxRepo.calls, 2)
+	e := decodeAction(t, outboxRepo.payloads[1])
+	assert.Equal(t, "pms.variant.created", e.Event)
+	assert.Equal(t, v.ID, e.EntityID)
+	assert.Equal(t, map[string]any{"product_id": "p1", "name": "900ml", "position": float64(2)}, e.Data)
 }
 
 func TestCreateVariant_allowsMultipleVariantsWhenHasVariantsIsTrue(t *testing.T) {

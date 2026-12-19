@@ -10,6 +10,9 @@ var (
 	ErrVariantNotFound  = errs.New("VARIANT_NOT_FOUND", "variant not found")
 	ErrSKUNotFound      = errs.New("SKU_NOT_FOUND", "sku not found")
 	ErrDuplicateSlug    = errs.New("SLUG_TAKEN", "slug already exists")
+	// ErrProductCreateKey guards a create request's Idempotency-Key
+	// (sendstate.CleanKey).
+	ErrProductCreateKey = errs.New("PRODUCT_CREATE_KEY", "the idempotency key must be at most 100 printable characters without spaces")
 	// ErrInvalidSlug guards an explicit slug edit (UpdateProductUseCase):
 	// it must already be in slugified form (lowercase alphanumeric,
 	// single dashes, no leading/trailing dash) -- same shape Slugify

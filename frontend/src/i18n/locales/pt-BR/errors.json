@@ -346,6 +346,7 @@
   "SKU_UNIT_TYPE_INVALID": "Este tipo de unidade não é válido.",
   "SLUG_INVALID": "A URL só pode ter letras minúsculas, números e hífens simples.",
   "SLUG_TAKEN": "Esta URL já está em uso.",
+  "PRODUCT_CREATE_KEY": "Esta solicitação de salvamento tem uma chave de idempotência inválida.",
   "STOREFRONT_MODE_INVALID": "Este modo de loja não é válido.",
   "STORE_NO_INTERNAL_CHANNEL": "Esta chave não está ligada a um canal de loja ativo.",
   "STORE_URL_INVALID": "A URL da loja deve ser um endereço http(s) completo.",

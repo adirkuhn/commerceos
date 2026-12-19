@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -45,7 +47,8 @@ func (uc *CreateProductUseCase) Execute(ctx context.Context, in CreateProductInp
 	return product, nil
 }
 
-// create writes the product and its pms.product.changed event inside the
+// create writes the product and its pms.product.changed and
+// pms.product.created events inside the
 // caller's tenant.WithTenant transaction (see CreateSimpleProductUseCase).
 func (uc *CreateProductUseCase) create(ctx context.Context, in CreateProductInput) (*pmsDomain.Product, error) {
 	slug := Slugify(in.Name)
@@ -75,6 +78,11 @@ func (uc *CreateProductUseCase) create(ctx context.Context, in CreateProductInpu
 		return nil, err
 	}
 	if err := enqueueProductChanged(ctx, uc.outboxRepo, product.ID); err != nil {
+		return nil, err
+	}
+	if err := eventrecord.Record(ctx, uc.outboxRepo, events.ProductCreated, product.ID, eventrecord.Data{
+		"name": product.Name, "slug": product.Slug, "status": product.Status, "category_id": product.CategoryID, "has_variants": product.HasVariants,
+	}); err != nil {
 		return nil, err
 	}
 	return &product, nil

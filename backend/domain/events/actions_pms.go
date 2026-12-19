@@ -31,4 +31,10 @@ var (
 		"A product's own low stock threshold was set or cleared (changes: low_stock_threshold; null = use the tenant's setting).")
 	ProductDuplicated = defineAction("pms.product.duplicated",
 		"A product was copied (as a draft) with its variants and SKUs; entity_id is the new product. data: source_product_id, variant_count, sku_count.")
+	ProductCreated = defineAction("pms.product.created",
+		"A product was created (pms.product.changed is raised alongside, for the channels). data: name, slug, status, category_id, has_variants.")
+	VariantCreated = defineAction("pms.variant.created",
+		"A variant was added to a product (pms.product.changed is raised alongside). data: product_id, name, position.")
+	SKUCreated = defineAction("pms.sku.created",
+		"A SKU was added to a variant (pms.product.changed is raised alongside). data: product_id, variant_id, sku_code, price_minor_units, currency_code, status.")
 )

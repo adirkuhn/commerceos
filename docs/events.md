@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-459 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+462 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -467,6 +467,7 @@ Payload (`events.EntityAction`):
 | `pms.media.deleted` | action | A product or variant image was deleted (its file removed from storage). data: product_id, variant_id. | envelope |
 | `pms.media.uploaded` | action | An image was uploaded for a product or variant. data: product_id, variant_id, url, position. | envelope |
 | `pms.product.changed` | typed | ProductChanged is raised whenever a product's core fields or its default SKU's price/weight/dimensions change. | `ProductChanged`: event_id, occurred_at, tenant_id, product_id |
+| `pms.product.created` | action | A product was created (pms.product.changed is raised alongside, for the channels). data: name, slug, status, category_id, has_variants. | envelope |
 | `pms.product.deleted` | typed | ProductDeleted is raised after a product has been deleted. | `ProductDeleted`: event_id, occurred_at, tenant_id, product_id, listings |
 | `pms.product.duplicated` | action | A product was copied (as a draft) with its variants and SKUs; entity_id is the new product. data: source_product_id, variant_count, sku_count. | envelope |
 | `pms.product.low_stock_threshold_changed` | action | A product's own low stock threshold was set or cleared (changes: low_stock_threshold; null = use the tenant's setting). | envelope |
@@ -475,10 +476,12 @@ Payload (`events.EntityAction`):
 | `pms.scale_code_alias.created` | action | An extra scale code (a second weighing scale's PLU) was linked to a SKU. data: sku_id, code. | envelope |
 | `pms.scale_code_alias.deleted` | action | An extra scale code was unlinked from its SKU. | envelope |
 | `pms.sku.cost_price_changed` | action | A SKU's cost price changed (changes: cost_price_minor_units, cost_price_source). data: reason -- receipt (stock received against a purchase order: the landed cost of the last receipt), correction (a value correction such as a corrected invoice), manual (set by hand, overrides computed cost), set (set by hand but still computed -- the next receipt replaces it), override_cleared (back to the last receipt's cost) or case_link (a unit SKU took its cost from the sealed case it is sold out of: case cost / units per case); reference_type, reference_id. | envelope |
+| `pms.sku.created` | action | A SKU was added to a variant (pms.product.changed is raised alongside). data: product_id, variant_id, sku_code, price_minor_units, currency_code, status. | envelope |
 | `pms.sku.inventory_cost_changed` | action | A SKU's inventory cost -- the moving weighted average of its stock on hand, used for COGS and stock value -- changed (changes: inventory_cost_minor_units). data: reason -- receipt (stock received at a landed cost), correction (a value correction such as a corrected invoice -- data.adjustment_value_minor_units is the signed value change), merge (another product's stock was merged in) or case_link (a unit SKU took its cost from the sealed case it is sold out of); reference_type, reference_id. | envelope |
 | `pms.sku.price_per_kilo_changed` | typed | SKUPricePerKiloChanged is raised when a scale-sold weight pool's price per kilo changes. | `SKUPricePerKiloChanged`: event_id, occurred_at, tenant_id, sku_id, old_price_per_kilo_minor_units, new_price_per_kilo_minor_units |
 | `pms.sku_currency_price.deleted` | action | A SKU's fixed price in another currency was removed -- it falls back to exchange-rate conversion (entity_id is the SKU). data: currency_code. | envelope |
 | `pms.sku_currency_price.saved` | action | A SKU's fixed price in another currency was set or changed (entity_id is the SKU; changes: price_minor_units, sale_price_minor_units, sale_end_date). data: currency_code. | envelope |
+| `pms.variant.created` | action | A variant was added to a product (pms.product.changed is raised alongside). data: product_id, name, position. | envelope |
 | `pms.variant.unlisted` | typed | VariantUnlisted is raised when a variant can no longer be sold on the channels it was listed on -- the variant was deleted, or its last SKU was. | `VariantUnlisted`: event_id, occurred_at, tenant_id, product_id, variant_id, listings |
 
 ### procurement

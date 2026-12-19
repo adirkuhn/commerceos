@@ -137,8 +137,8 @@ export default function Products() {
     showSaved(created.id)
     return created
   }
-  const handleCreateSimpleProduct = async (payload: Parameters<typeof createSimpleProduct>[0]) => {
-    const created = await createSimpleProduct(payload)
+  const handleCreateSimpleProduct = async (payload: Parameters<typeof createSimpleProduct>[0], key?: string) => {
+    const created = await createSimpleProduct(payload, key)
     showSaved(created.product.id)
     return created
   }

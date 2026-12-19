@@ -61,3 +61,13 @@ func TestCORS_exposesDownloadHeaders(t *testing.T) {
 
 	assert.Equal(t, "Content-Disposition, X-Invoices-Left-Out, X-Quotes-Left-Out, X-Sales-Orders-Left-Out", w.Header().Get("Access-Control-Expose-Headers"))
 }
+
+// QA5 (#232): the new-product form sends an Idempotency-Key from the
+// frontend's own origin, so a preflight must allow it.
+func TestCORS_allowsTheIdempotencyKeyHeader(t *testing.T) {
+	r := newCORSRouter("https://commerceos.dev.localhost")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodOptions, "/ping", nil))
+
+	assert.Contains(t, w.Header().Get("Access-Control-Allow-Headers"), "Idempotency-Key")
+}

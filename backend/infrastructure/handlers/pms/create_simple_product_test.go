@@ -3,6 +3,8 @@ package pms_test
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -74,4 +76,30 @@ func TestCreateSimpleProduct_rejectsAMalformedBody(t *testing.T) {
 	s := &stubs{}
 	w := doRequest(newTestRouter(s), http.MethodPost, "/api/v1/pms/products/simple", "not an object")
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+// QA5 (#232): the form's Idempotency-Key reaches the use case; a bad one
+// is a coded 422.
+func TestCreateSimpleProduct_passesTheIdempotencyKey(t *testing.T) {
+	s := &stubs{createSimpleProduct: stubCreateSimpleProduct{out: &apppms.ProductDetail{Product: pmsDomain.Product{ID: "p1"}}}}
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/pms/products/simple", strings.NewReader(`{"name":"Linen towel","status":"draft"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Idempotency-Key", "form-1")
+	w := httptest.NewRecorder()
+	newTestRouter(s).ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, "form-1", s.createSimpleProduct.gotIn.IdempotencyKey)
+
+	w = doRequest(newTestRouter(s), http.MethodPost, "/api/v1/pms/products/simple", map[string]any{"name": "Linen towel", "status": "draft"})
+	require.Equal(t, http.StatusCreated, w.Code)
+	assert.Empty(t, s.createSimpleProduct.gotIn.IdempotencyKey, "no key, none passed")
+}
+
+func TestCreateSimpleProduct_aBadKeyIsCoded422(t *testing.T) {
+	s := &stubs{createSimpleProduct: stubCreateSimpleProduct{err: pmsDomain.ErrProductCreateKey}}
+	w := doRequest(newTestRouter(s), http.MethodPost, "/api/v1/pms/products/simple", map[string]any{"name": "Linen towel", "status": "draft"})
+
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), `"code":"PRODUCT_CREATE_KEY"`)
 }

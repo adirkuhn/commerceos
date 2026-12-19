@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	apppms "github.com/adirkuhn/commerceos/application/pms"
@@ -476,7 +477,27 @@ func TestCreateSKU_enqueuesProductChanged(t *testing.T) {
 	})
 
 	require.NoError(t, err)
-	require.Len(t, outboxRepo.calls, 1)
+	require.Len(t, outboxRepo.calls, 2)
 	require.Equal(t, "pms.product.changed", outboxRepo.calls[0])
 	require.Contains(t, string(outboxRepo.payloads[0]), `"product_id":"p1"`)
+}
+
+// QA5 (#232): a new SKU raises its own pms.sku.created.
+func TestCreateSKU_raisesSKUCreated(t *testing.T) {
+	variantRepo := &stubVariantRepo{findResult: &pmsDomain.Variant{ID: "variant-1", ProductID: "p1"}}
+	outboxRepo := &stubOutboxRepo{}
+	uc := apppms.NewCreateSKUUseCase(newMockGormDB(t), variantRepo, &stubSKURepo{}, &stubSKUPriceHistoryRepo{}, outboxRepo)
+
+	sku, err := uc.Execute(context.Background(), apppms.CreateSKUInput{
+		VariantID: "variant-1", SKUCode: "SKU-900ML", PriceMinorUnits: 999, CurrencyCode: "EUR",
+		Status: pmsDomain.SKUStatusActive,
+	})
+
+	require.NoError(t, err)
+	require.Len(t, outboxRepo.calls, 2)
+	e := decodeAction(t, outboxRepo.payloads[1])
+	assert.Equal(t, "pms.sku.created", e.Event)
+	assert.Equal(t, sku.ID, e.EntityID)
+	assert.Equal(t, map[string]any{"product_id": "p1", "variant_id": "variant-1", "sku_code": "SKU-900ML",
+		"price_minor_units": float64(999), "currency_code": "EUR", "status": "active"}, e.Data)
 }

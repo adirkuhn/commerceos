@@ -7,6 +7,7 @@ import { useProductDetail } from './useProductDetail'
 import { productFieldsFromProduct, type ProductFields, type SetProductField } from '../productFields'
 import { EMPTY_FLAT_SKU_FORM, flatSkuBasePayload, flatSkuCreatePayload, flatSkuFormFromSKU, flatSkuUpdatePayload, type FlatSkuForm, type PatchFlatSku, type SetFlatSkuField } from '../flatSkuForm'
 import { apiErrorText } from '../../api/apiErrorText'
+import { newSendKey } from '../../documents/sendOnce'
 
 export interface ProductWritePayload {
   name: string
@@ -26,7 +27,8 @@ interface UseProductEditFormArgs {
   onCreate: (payload: ProductWritePayload) => Promise<Product>
   // A product without variants: product, default variant and SKU in one
   // all-or-nothing call (#223).
-  onCreateSimple: (payload: CreateSimpleProductPayload) => Promise<ProductDetail>
+  /** key: the form session's idempotency key (see createKey below). */
+  onCreateSimple: (payload: CreateSimpleProductPayload, key?: string) => Promise<ProductDetail>
   onUpdate: (id: string, payload: ProductWritePayload) => Promise<Product>
 }
 
@@ -41,6 +43,10 @@ export function useProductEditForm({ token, productId, tenantSettings, onCreate,
   const [fields, setFields] = useState<ProductFields>(() => productFieldsFromProduct(existing))
   const setField: SetProductField = (key, value) => setFields(prev => ({ ...prev, [key]: value }))
   const [saving, setSaving] = useState(false)
+  // One key for every save of this new-product form: if a save's answer
+  // is lost after the product was made, Save again gets that product back
+  // instead of making a second one (#232).
+  const [createKey] = useState(newSendKey)
   const [formError, setFormError] = useState('')
 
   // Whether to show the full named-variants manager vs. the flat single-SKU
@@ -114,7 +120,7 @@ export function useProductEditForm({ token, productId, tenantSettings, onCreate,
       created = await onCreateSimple({
         name: fields.name, description: fields.description, category_id: fields.categoryId || null, status: fields.status,
         tags: fields.tags, ...(sku.skuCode ? { sku: flatSkuCreatePayload(sku) } : {}),
-      })
+      }, createKey)
     } catch (err) {
       const reason = apiErrorText(err) ?? i18next.t('pms:errors.saveProduct')
       throw new Error(i18next.t('pms:errors.createSimpleProduct', { reason }))

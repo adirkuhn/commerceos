@@ -346,6 +346,7 @@
   "SKU_UNIT_TYPE_INVALID": "Dit eenheidstype is niet geldig.",
   "SLUG_INVALID": "De URL mag alleen kleine letters, cijfers en enkele streepjes bevatten.",
   "SLUG_TAKEN": "Deze URL is al in gebruik.",
+  "PRODUCT_CREATE_KEY": "Dit opslagverzoek heeft een ongeldige idempotentiesleutel.",
   "STOREFRONT_MODE_INVALID": "Deze winkelmodus is niet geldig.",
   "STORE_NO_INTERNAL_CHANNEL": "Deze sleutel is niet gekoppeld aan een actief winkelkanaal.",
   "STORE_URL_INVALID": "De winkel-URL moet een volledig http(s)-adres zijn.",
