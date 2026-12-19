@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -53,7 +54,8 @@ func newPayoutShop(t *testing.T) *payoutShop {
 		Documents: repositories.NewIncomingDocumentRepo(gdb), Bank: s.repo, Matches: s.repo, Outbox: s.outbox,
 	})
 	s.svc = bankingapp.NewService(gdb, s.repo, s.outbox).WithSources(s.repo).
-		WithMatching(s.repo, invRepo, invoicehandler.NewService(gdb, s.outbox), repositories.NewIncomingDocumentRepo(gdb)).
+		WithMatching(s.repo, invRepo, invoicehandler.NewService(gdb, s.outbox), repositories.NewIncomingDocumentRepo(gdb),
+			incominghandler.PaymentService(gdb, s.outbox)).
 		WithPayouts(s.repo).WithPayoutBooking(s.repo, repositories.NewPeriodsRepo(gdb))
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }

@@ -102,7 +102,7 @@ func newIncomingMatrixEnv(t *testing.T, kind incoming.Kind, records []string, fi
 	bankRepo := repositories.NewBankingRepo(db)
 	bank := bankingapp.NewService(db, bankRepo, shop.outbox).WithClock(func() time.Time { return now }).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, shop.outbox), repo).WithSources(bankRepo)
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, shop.outbox), repo, docs).WithSources(bankRepo)
 	journal := repositories.NewJournalRepo(db)
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	post := postingapp.NewService(postingapp.Deps{

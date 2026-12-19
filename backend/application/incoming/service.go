@@ -694,26 +694,50 @@ func (s *Service) RecordPayment(ctx context.Context, id string, in PaymentInput)
 			return err
 		}
 		p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
-		if err := s.repo.AddPayment(ctx, &p); err != nil {
-			return err
-		}
-		if in.Source != nil && s.payRefs != nil {
-			if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnIncoming, p.ID, *in.Source); err != nil {
-				return err
-			}
-		}
-		if out, err = s.repo.Get(ctx, id); err != nil {
-			return err
-		}
-		return eventrecord.Record(ctx, s.outbox, events.IncomingPaymentRecorded, p.ID, eventrecord.Data{
-			"document_id": id, "amount_minor_units": p.AmountMinor, "currency": d.Currency,
-			"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": out.Settlement(today).Balance,
-		})
+		out, err = s.addPayment(ctx, d, &p, in.Source, today)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("recordIncomingPayment: %w", err)
 	}
 	return out, nil
+}
+
+// AddPaymentInTx records p, a payment made elsewhere (banking, from a
+// bank transaction), in the caller's transaction: the same rules and
+// event as RecordPayment.
+func (s *Service) AddPaymentInTx(ctx context.Context, p *incoming.Payment) error {
+	d, err := s.repo.Get(ctx, p.DocumentID)
+	if err != nil {
+		return err
+	}
+	today, err := shopday.Today(ctx, s.shop, s.now())
+	if err != nil {
+		return err
+	}
+	_, err = s.addPayment(ctx, d, p, nil, today)
+	return err
+}
+
+// addPayment stores p on d, keeps the id its source gave it, and records
+// it as an event; it returns the document with it.
+func (s *Service) addPayment(ctx context.Context, d *incoming.Document, p *incoming.Payment, source *dedupe.Ref, today time.Time) (*incoming.Document, error) {
+	if err := s.repo.AddPayment(ctx, p); err != nil {
+		return nil, err
+	}
+	if source != nil && s.payRefs != nil {
+		if err := apppaydedupe.Keep(ctx, s.payRefs, paydedupe.OnIncoming, p.ID, *source); err != nil {
+			return nil, err
+		}
+	}
+	out, err := s.repo.Get(ctx, d.ID)
+	if err != nil {
+		return nil, err
+	}
+	return out, eventrecord.Record(ctx, s.outbox, events.IncomingPaymentRecorded, p.ID, eventrecord.Data{
+		"document_id": d.ID, "amount_minor_units": p.AmountMinor, "currency": d.Currency,
+		"paid_on": p.PaidOn.Format(time.DateOnly), "balance_minor_units": out.Settlement(today).Balance,
+	})
 }
 
 // BookPaymentOn books a payment that waits for its bank transaction on the
@@ -775,37 +799,51 @@ func (s *Service) FillCategories(ctx context.Context, id string, accounts map[in
 func (s *Service) DeletePayment(ctx context.Context, id, paymentID string) (*incoming.Document, error) {
 	var out *incoming.Document
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		d, err := s.repo.Get(ctx, id)
-		if err != nil {
-			return err
-		}
-		var amount int64
-		var bankTx *string
-		found := false
-		for _, p := range d.Payments {
-			if p.ID == paymentID {
-				amount, bankTx, found = p.AmountMinor, p.BankTransactionID, true
-			}
-		}
-		if !found {
-			return incoming.ErrPaymentNotFound
-		}
-		if err := s.repo.DeletePayment(ctx, id, paymentID); err != nil {
-			return err
-		}
-		if out, err = s.repo.Get(ctx, id); err != nil {
-			return err
-		}
-		data := eventrecord.Data{"document_id": id, "amount_minor_units": amount}
-		if bankTx != nil {
-			data["bank_transaction_id"] = *bankTx
-		}
-		return eventrecord.Record(ctx, s.outbox, events.IncomingPaymentDeleted, paymentID, data)
+		var err error
+		out, err = s.deletePayment(ctx, id, paymentID)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("deleteIncomingPayment: %w", err)
 	}
 	return out, nil
+}
+
+// DeletePaymentInTx is DeletePayment in the caller's transaction: how
+// banking deletes the payment a bank match made when it is unlinked.
+func (s *Service) DeletePaymentInTx(ctx context.Context, id, paymentID string) error {
+	_, err := s.deletePayment(ctx, id, paymentID)
+	return err
+}
+
+func (s *Service) deletePayment(ctx context.Context, id, paymentID string) (*incoming.Document, error) {
+	d, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var amount int64
+	var bankTx *string
+	found := false
+	for _, p := range d.Payments {
+		if p.ID == paymentID {
+			amount, bankTx, found = p.AmountMinor, p.BankTransactionID, true
+		}
+	}
+	if !found {
+		return nil, incoming.ErrPaymentNotFound
+	}
+	if err := s.repo.DeletePayment(ctx, id, paymentID); err != nil {
+		return nil, err
+	}
+	out, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	data := eventrecord.Data{"document_id": id, "amount_minor_units": amount}
+	if bankTx != nil {
+		data["bank_transaction_id"] = *bankTx
+	}
+	return out, eventrecord.Record(ctx, s.outbox, events.IncomingPaymentDeleted, paymentID, data)
 }
 
 // AddAttachment attaches a file to a draft.

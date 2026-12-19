@@ -322,3 +322,54 @@ func TestFillCategories_givesBookedLinesWithoutOneTheirCategory(t *testing.T) {
 	assert.Zero(t, n)
 	assert.Len(t, d.outbox.Events, before, "nothing changed, nothing told")
 }
+
+// Banking records the payment a bank match makes through the use case,
+// in its own transaction (#210, as #173 for sales invoices): one
+// incoming.payment.recorded with the payload a payment by hand has.
+func TestAddPaymentInTx_recordsABankPaymentWithItsEvent(t *testing.T) {
+	d := newDeps()
+	doc := bookedDoc(t, d)
+	p, err := doc.NewPayment(today, 2420, "", today)
+	require.NoError(t, err)
+	txID := "tx-1"
+	p.BankTransactionID, p.BankLink, p.CreatedAt = &txID, "manual", today
+	before := len(d.outbox.Events)
+
+	require.NoError(t, d.svc(t).AddPaymentInTx(shopCtx(), &p))
+
+	require.NotEmpty(t, p.ID)
+	stored := d.repo.byID[doc.ID]
+	require.Len(t, stored.Payments, 1)
+	assert.Equal(t, "tx-1", *stored.Payments[0].BankTransactionID)
+	require.Len(t, d.outbox.Events, before+1, "one event")
+	e := d.outbox.Events[len(d.outbox.Events)-1]
+	assert.Equal(t, events.IncomingPaymentRecorded.Subject, e.Subject)
+	assert.Equal(t, p.ID, e.Payload["entity_id"])
+	assert.Equal(t, map[string]any{"document_id": doc.ID, "amount_minor_units": float64(2420), "currency": doc.Currency,
+		"paid_on": today.Format(time.DateOnly), "balance_minor_units": float64(0)}, e.Data())
+}
+
+// Unlinking a bank match deletes the payment through the use case, in
+// banking's transaction: one incoming.payment.deleted naming the bank
+// transaction, so the books post it again.
+func TestDeletePaymentInTx_deletesABankPaymentWithItsEvent(t *testing.T) {
+	d := newDeps()
+	doc := bookedDoc(t, d)
+	p, err := doc.NewPayment(today, 2420, "", today)
+	require.NoError(t, err)
+	txID := "tx-1"
+	p.BankTransactionID, p.BankLink, p.CreatedAt = &txID, "manual", today
+	require.NoError(t, d.svc(t).AddPaymentInTx(shopCtx(), &p))
+	before := len(d.outbox.Events)
+
+	require.NoError(t, d.svc(t).DeletePaymentInTx(shopCtx(), doc.ID, p.ID))
+
+	assert.Empty(t, d.repo.byID[doc.ID].Payments)
+	require.Len(t, d.outbox.Events, before+1, "one event")
+	e := d.outbox.Events[len(d.outbox.Events)-1]
+	assert.Equal(t, events.IncomingPaymentDeleted.Subject, e.Subject)
+	assert.Equal(t, p.ID, e.Payload["entity_id"])
+	assert.Equal(t, map[string]any{"document_id": doc.ID, "amount_minor_units": float64(2420), "bank_transaction_id": "tx-1"}, e.Data())
+
+	assert.ErrorIs(t, d.svc(t).DeletePaymentInTx(shopCtx(), doc.ID, "gone"), incoming.ErrPaymentNotFound)
+}

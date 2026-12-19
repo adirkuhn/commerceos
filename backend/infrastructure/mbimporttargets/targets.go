@@ -43,6 +43,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/infrastructure/emailin"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -101,7 +102,8 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 			WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)),
 		banking: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).WithSources(bankRepo),
 		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
-			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox), repositories.NewIncomingDocumentRepo(db)),
+			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox),
+				repositories.NewIncomingDocumentRepo(db), incominghandler.PaymentService(db, outbox)),
 		assets: statementshandler.NewAssetService(db, outbox),
 		rates:  fxhandler.NewService(db, outbox),
 		outbox: outbox,
