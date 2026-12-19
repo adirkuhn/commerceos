@@ -1,18 +1,30 @@
 import { useEffect, useState } from 'react'
 import { useAuth } from './AuthContext'
 import { isReadOnlyRole } from './roles'
-import { getUserEffectivePermissions } from '../iam/api'
+import { getMyPermissions } from '../iam/api'
+import { CodedApiError } from '../api/codedApiError'
+import { showApiError } from '../components/common/errorToast'
 
 // The signed-in user's rules, read once per session (token + user).
 const rulesCache = new Map<string, Promise<string[]>>()
+
+// A refusal means the user holds no rules to show; anything else is a
+// failure the user is told about (the actions stay hidden meanwhile).
+function isRefusal(err: unknown): boolean {
+  return err instanceof CodedApiError && (err.code === 'FORBIDDEN' || err.code === 'READ_ONLY_ROLE')
+}
 
 function myRules(token: string, userId: string): Promise<string[]> {
   const key = `${userId}:${token}`
   let p = rulesCache.get(key)
   if (!p) {
-    p = getUserEffectivePermissions(token, userId).then(r => r.permissions)
-    // A failed read is not kept: the next screen asks again.
-    p.catch(() => rulesCache.delete(key))
+    p = getMyPermissions(token).then(r => r.permissions)
+    // Told once per read, not once per action asking. A failed read is
+    // not kept: the next screen asks again.
+    p.catch(err => {
+      rulesCache.delete(key)
+      if (!isRefusal(err)) showApiError(err)
+    })
     rulesCache.set(key, p)
   }
   return p
@@ -21,8 +33,9 @@ function myRules(token: string, userId: string): Promise<string[]> {
 // useCanWrite says whether to offer an action whose route needs rule
 // (the backend's role guard: {system}.{resource}.{action}). Every role
 // but customer_user may; a customer_user may when one of their groups
-// holds the rule. Until the rules are read the action stays hidden. Only
-// decides what the UI offers; the backend enforces.
+// holds the rule (read from GET /iam/me/permissions). Until the rules are
+// read the action stays hidden. Only decides what the UI offers; the
+// backend enforces.
 export function useCanWrite(rule: string): boolean {
   const { token, user } = useAuth()
   const readOnly = isReadOnlyRole(user?.role)
@@ -33,7 +46,7 @@ export function useCanWrite(rule: string): boolean {
     let live = true
     myRules(token, user.user_id).then(
       rules => { if (live) setHeld(rules) },
-      // Unreadable rules: keep the action hidden; the backend would refuse it anyway.
+      // Shown by myRules; the action stays hidden (the backend would refuse it).
       () => { if (live) setHeld([]) },
     )
     return () => { live = false }
