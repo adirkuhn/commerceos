@@ -135,6 +135,7 @@
     "email": "Email it to the customer",
     "settle": "Record the payment when the order is paid",
     "settleHelp": "A paid order's total is booked as paid on the issue date, on the account set for its payment method below. Without one, the invoice stays open and you get a notification.",
+    "settleWithEmail": "An emailed invoice records the payment too, so a customer who paid at checkout is never asked to pay again. Orders not paid yet are emailed asking to be paid.",
     "holdZeroVat": "Keep as draft when a line has 0% VAT",
     "holdZeroVatHelp": "A line at 0% VAT or without a VAT code keeps the invoice as a draft for you to check, and you get a notification. Lines at a VAT code for export, reverse charge or exempt sales do not.",
     "holdZeroVatOffHelp": "Invoices are issued whatever VAT their lines carry. Turn this off only when this rule's orders are meant to carry no VAT.",

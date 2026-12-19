@@ -21,7 +21,7 @@ function NavigateToCustomerButton({ id }: { id: string }) {
 
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
 vi.mock('../../iam/api', () => ({
-  getUserEffectivePermissions: vi.fn(async () => ({ permissions: auth.rules })),
+  getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })),
 }))
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({

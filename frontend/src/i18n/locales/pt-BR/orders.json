@@ -13,6 +13,7 @@
     "invoiceByRule": "Fatura criada pela regra “{{rule}}”",
     "invoiceRuleFailed": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}",
     "invoiceRuleHeld": "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA",
+    "invoiceRuleHeldUnsettled": "A regra “{{rule}}” manteve a fatura como rascunho: ela envia por e-mail sem registrar o pagamento, e o pedido está pago",
     "untaxedLinesTaxed": "O caixa não cobrou IVA em {{lines}} linha(s): tributadas pelo código de IVA do produto, senão pelo padrão da loja. Confira a configuração de impostos do caixa."
   },
   "backToOrders": "Voltar aos pedidos",

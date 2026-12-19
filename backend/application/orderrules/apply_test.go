@@ -227,7 +227,7 @@ func newWorld() *world {
 		acts: &activities{}, outbox: &eventrecordtest.Outbox{},
 		rules: rules{{ID: "r-1", WorkflowID: "wf-shop", Name: "Woo shipped", Enabled: true, ActiveFrom: &day,
 			Sources: []oms.SalesOrderSource{oms.SalesOrderSourceWooCommerce}, TriggerStatus: oms.SalesOrderStatusShipped,
-			Action: workflows.RuleIssue, SendEmail: true, HoldZeroVAT: true}},
+			Action: workflows.RuleIssue, SendEmail: true, Settle: true, HoldZeroVAT: true}},
 		orders: orders{"o-1": {ID: "o-1", Number: "CO-1", Status: oms.SalesOrderStatusShipped, PaymentMethod: "ideal", CreatedAt: now}},
 		from:   origins{"o-1": integrationsDomain.OriginWooCommerce},
 		set:    &fakeSettings{},
@@ -494,6 +494,45 @@ func TestApply_SettlingThatCannotBeBookedLeavesTheInvoiceIssuedAndTellsTheShop(t
 			assert.Contains(t, string(w.acts.list[0].Metadata), tc.code)
 		})
 	}
+}
+
+// A rule saved before #205 can email without recording the payment. On a
+// paid order that would email "please pay": the invoice stays a draft and
+// the shop is told, never the customer.
+func TestApply_AnOldEmailRuleWithoutSettleHoldsAPaidOrder(t *testing.T) {
+	w := posWorld()
+	w.rules[0].SendEmail, w.rules[0].Settle = true, false
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Empty(t, w.mail.sent, "no email")
+	assert.Empty(t, w.inv.issued, "not issued asking to be paid")
+	assert.Equal(t, invoices.Draft, w.inv.byOrder["o-1"].Status)
+	require.Len(t, w.acts.list, 1)
+	assert.Equal(t, oms.ActivityTypeInvoiceRuleHeld, w.acts.list[0].ActivityType)
+	assert.JSONEq(t, `{"rule_name":"POS","invoice_id":"inv-o-1","reason":"email_needs_settle"}`, string(w.acts.list[0].Metadata))
+	require.Len(t, w.notes.got, 1)
+	assert.Equal(t, notificationsDomain.TypeOrderRuleHeldUnsettled, w.notes.got[0].Type)
+	assert.Equal(t, "/invoices/inv-o-1", w.notes.got[0].Link)
+	e, err := w.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, "invoices.order_rule.held", e.Subject)
+	assert.Contains(t, fmt.Sprint(e.Payload), "email_needs_settle")
+}
+
+// The same old rule on an unpaid order issues and emails it, asking to be
+// paid, as it always did.
+func TestApply_AnOldEmailRuleWithoutSettleStillEmailsAnUnpaidOrder(t *testing.T) {
+	w := posWorld()
+	w.rules[0].SendEmail, w.rules[0].Settle = true, false
+	w.rules[0].TriggerStatus = oms.SalesOrderStatusOnHold
+	w.orders["o-1"].Status = oms.SalesOrderStatusOnHold
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+
+	assert.Equal(t, []string{"inv-o-1"}, w.inv.issued)
+	assert.Equal(t, []string{"inv-o-1"}, w.mail.sent)
+	assert.Empty(t, w.notes.got)
 }
 
 func str(s string) *string { return &s }

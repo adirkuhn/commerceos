@@ -70,7 +70,7 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS orders_x_idx ON orders (tenant_id, x);
 DROP INDEX CONCURRENTLY IF EXISTS orders_x_idx;
 ```
 
-If a concurrent build fails, it leaves an INVALID index behind, and `IF NOT EXISTS` will then skip it. Drop that index before you run the migration again. An index on a table the same migration creates needs none of this. `backend/infrastructure/db/migration_index_test.go` enforces this rule for migrations newer than `20261219100000`. Older migrations are never rewritten.
+If a concurrent build fails, it leaves an INVALID index behind, and `IF NOT EXISTS` will then skip it. Drop that index before you run the migration again. An index on a table the same migration creates needs none of this. `backend/infrastructure/db/migration_index_test.go` enforces this rule for every migration except the numbered ones and a closed list from before the check. Those are never rewritten, and the list is never added to.
 
 ### Multi-tenancy via PostgreSQL Row Level Security (RLS)
 

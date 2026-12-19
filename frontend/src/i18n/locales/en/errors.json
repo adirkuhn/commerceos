@@ -664,6 +664,7 @@
   "ORDER_RULE_EMAIL_NEEDS_ISSUE": "Only an issued invoice can be emailed: let the rule issue it.",
   "ORDER_RULE_INVALID_PAYMENT_METHOD": "A payment method is one line of at most 100 characters.",
   "ORDER_RULE_SETTLE_NEEDS_ISSUE": "Only an issued invoice can be paid: let the rule issue it.",
+  "ORDER_RULE_EMAIL_NEEDS_SETTLE": "A rule that emails the invoice must also record the checkout payment, or a paid order's invoice asks the customer to pay again.",
   "ORDER_RULE_WALK_IN_NAME_INVALID": "The name for sales without a customer is one line of at most 100 characters.",
   "ORDER_RULE_PAYMENT_ACCOUNT_REQUIRED": "Pick the account the payment method is paid into.",
   "ORDER_RULE_PAYMENT_METHOD_TWICE": "Each payment method can have one account.",

@@ -191,13 +191,16 @@ type ServerInterface interface {
 
 	// (DELETE /iam/groups/{id}/permissions/{rule})
 	RevokeGroupPermission(c *gin.Context, id Id, rule Rule)
+	// ListMyPermissions The signed-in user's own effective rules (through their groups), for every role. The user comes from the token, never the path, so it can't read anyone else's -- that is listUserPermissions, owner and admin only. The admin uses it to offer only the actions the user may take.
+	// (GET /iam/me/permissions)
+	ListMyPermissions(c *gin.Context)
 	// ListPermissionRules Every rule an owner can grant a group: exactly the rules the role guard checks ({system}.{resource}.{action}, one kind of change on one kind of record), plus the rules a use case checks itself. Each lists the writes it allows ("METHOD /api/v1/path"); a use case's own rule lists none. Assigning any other rule is refused (IAM_PERMISSION_UNKNOWN).
 	// (GET /iam/permission-rules)
 	ListPermissionRules(c *gin.Context)
 	// ListUserActivities This user's sales-order activity log across all their orders, newest first -- see api/oms's SalesOrderActivity for the same log sliced by order instead of by user.
 	// (GET /iam/users/{user_id}/activities)
 	ListUserActivities(c *gin.Context, userId UserId)
-
+	// ListUserPermissions Another user's effective rules; owner and admin only.
 	// (GET /iam/users/{user_id}/permissions)
 	ListUserPermissions(c *gin.Context, userId UserId)
 }
@@ -480,6 +483,19 @@ func (siw *ServerInterfaceWrapper) RevokeGroupPermission(c *gin.Context) {
 	siw.Handler.RevokeGroupPermission(c, id, rule)
 }
 
+// ListMyPermissions operation middleware
+func (siw *ServerInterfaceWrapper) ListMyPermissions(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListMyPermissions(c)
+}
+
 // ListPermissionRules operation middleware
 func (siw *ServerInterfaceWrapper) ListPermissionRules(c *gin.Context) {
 
@@ -582,6 +598,7 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/iam/groups/:id/permissions", wrapper.ListGroupPermissions)
 	router.POST(options.BaseURL+"/iam/groups/:id/permissions", wrapper.AssignGroupPermission)
 	router.DELETE(options.BaseURL+"/iam/groups/:id/permissions/:rule", wrapper.RevokeGroupPermission)
+	router.GET(options.BaseURL+"/iam/me/permissions", wrapper.ListMyPermissions)
 	router.GET(options.BaseURL+"/iam/users/:user_id/permissions", wrapper.ListUserPermissions)
 	router.GET(options.BaseURL+"/iam/users/:user_id/activities", wrapper.ListUserActivities)
 }
@@ -591,35 +608,37 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"ZmI2YMXxcuv/CwAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

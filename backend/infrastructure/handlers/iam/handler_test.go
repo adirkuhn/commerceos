@@ -108,11 +108,13 @@ func (s *stubListGroupPermissions) Execute(_ context.Context, _ string) ([]iamDo
 }
 
 type stubUserEffectivePermissions struct {
-	out []iamDomain.Rule
-	err error
+	out    []iamDomain.Rule
+	err    error
+	userID string // the user the rules were asked for
 }
 
-func (s *stubUserEffectivePermissions) Execute(_ context.Context, _ string) ([]iamDomain.Rule, error) {
+func (s *stubUserEffectivePermissions) Execute(_ context.Context, userID string) ([]iamDomain.Rule, error) {
+	s.userID = userID
 	return s.out, s.err
 }
 
@@ -129,10 +131,15 @@ func (s *stubListUserActivities) Execute(_ context.Context, _ string) ([]omsDoma
 
 func adminToken(t *testing.T) string {
 	t.Helper()
+	return tokenFor(t, "user-1", middleware.RoleCustomerOwner)
+}
+
+func tokenFor(t *testing.T, userID string, role middleware.Role) string {
+	t.Helper()
 	claims := middleware.Claims{
-		UserID:   "user-1",
+		UserID:   userID,
 		TenantID: "tenant-1",
-		Role:     middleware.RoleCustomerOwner,
+		Role:     role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
 		},
@@ -576,4 +583,69 @@ func TestAssignGroupPermission_unknownRule_422(t *testing.T) {
 		"/api/v1/iam/groups/group-uuid-1/permissions", map[string]string{"rule": "pms.product.create"})
 	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Contains(t, w.Body.String(), "IAM_PERMISSION_UNKNOWN")
+}
+
+// ── Tests: own rules (/iam/me/permissions) ────────────────────────────────────
+
+func doAs(t *testing.T, r *gin.Engine, token, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
+}
+
+func permsHandler(perms *stubUserEffectivePermissions) *iamhandler.Handler {
+	return iamhandler.NewHandler(
+		&stubCreateGroup{}, &stubUpdateGroup{}, &stubDeleteGroup{}, &stubGetGroup{},
+		&stubListGroups{}, &stubAddMember{}, &stubRemoveMember{}, &stubListMembers{},
+		&stubAssignPermission{}, &stubRevokePermission{},
+		&stubListGroupPermissions{}, perms,
+		&stubListUserActivities{},
+	)
+}
+
+// A read-only user reads their own rules, taken from the token's user, so
+// the admin can show exactly the actions those rules grant (#207).
+func TestMyPermissions_200_customer_user_reads_own_rules(t *testing.T) {
+	perms := &stubUserEffectivePermissions{out: []iamDomain.Rule{"contacts.customers.create"}}
+	r := newTestRouter(permsHandler(perms))
+
+	w := doAs(t, r, tokenFor(t, "reader-7", middleware.RoleCustomerUser), "/api/v1/iam/me/permissions")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "reader-7", perms.userID)
+	assert.JSONEq(t, `{"data":{"permissions":["contacts.customers.create"]},"error":null}`, w.Body.String())
+}
+
+func TestMyPermissions_200_every_role(t *testing.T) {
+	for _, role := range []middleware.Role{
+		middleware.RoleCustomerUser, middleware.RoleCustomerAdmin,
+		middleware.RoleCustomerOwner, middleware.RoleSuperAdmin,
+	} {
+		perms := &stubUserEffectivePermissions{}
+		w := doAs(t, newTestRouter(permsHandler(perms)), tokenFor(t, "u-1", role), "/api/v1/iam/me/permissions")
+		assert.Equal(t, http.StatusOK, w.Code, role)
+		assert.JSONEq(t, `{"data":{"permissions":[]},"error":null}`, w.Body.String(), role)
+	}
+}
+
+func TestMyPermissions_401_no_token(t *testing.T) {
+	r := newTestRouter(permsHandler(&stubUserEffectivePermissions{}))
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/iam/me/permissions", nil))
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+// Another user's rules stay admin-only -- the user's own id by path too:
+// a read-only user reads their rules only through /me.
+func TestUserPermissions_403_customer_user(t *testing.T) {
+	for _, id := range []string{"someone-else", "reader-7"} {
+		perms := &stubUserEffectivePermissions{out: []iamDomain.Rule{"contacts.customers.create"}}
+		w := doAs(t, newTestRouter(permsHandler(perms)), tokenFor(t, "reader-7", middleware.RoleCustomerUser),
+			"/api/v1/iam/users/"+id+"/permissions")
+		assert.Equal(t, http.StatusForbidden, w.Code, id)
+		assert.Empty(t, perms.userID, "rules must not be read")
+	}
 }

@@ -13,6 +13,7 @@
     "invoiceByRule": "Invoice made by rule “{{rule}}”",
     "invoiceRuleFailed": "Rule “{{rule}}” could not finish the invoice: {{error}}",
     "invoiceRuleHeld": "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT",
+    "invoiceRuleHeldUnsettled": "Rule “{{rule}}” kept the invoice as draft: it emails without recording the payment, and the order is paid",
     "untaxedLinesTaxed": "The till charged no VAT on {{lines}} line(s): taxed at the product's VAT code, else the shop's default. Check the till's tax settings."
   },
   "backToOrders": "Back to orders",

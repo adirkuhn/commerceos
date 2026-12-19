@@ -207,11 +207,31 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /iam/me/permissions:
+    get:
+      operationId: listMyPermissions
+      summary: >
+        The signed-in user's own effective rules (through their groups),
+        for every role. The user comes from the token, never the path, so
+        it can't read anyone else's -- that is listUserPermissions, owner
+        and admin only. The admin uses it to offer only the actions the
+        user may take.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionsResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+
   /iam/users/{user_id}/permissions:
     parameters:
       - $ref: '#/components/parameters/userId'
     get:
       operationId: listUserPermissions
+      summary: Another user's effective rules; owner and admin only.
       responses:
         '200':
           description: ok

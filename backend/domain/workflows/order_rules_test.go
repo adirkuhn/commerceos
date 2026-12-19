@@ -16,7 +16,7 @@ var ruleDay = time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)
 
 func ruleInput() workflows.RuleInput {
 	return workflows.RuleInput{Name: " Shipped Woo ", Enabled: true, Sources: []string{"woocommerce", "woocommerce"},
-		PaymentMethods: []string{" ideal "}, TriggerStatus: "shipped", Action: "issue", SendEmail: true}
+		PaymentMethods: []string{" ideal "}, TriggerStatus: "shipped", Action: "issue", SendEmail: true, Settle: true}
 }
 
 func TestNewOrderRule(t *testing.T) {
@@ -59,7 +59,7 @@ func TestOrderRule_Refused(t *testing.T) {
 		"channel":        {func(in *workflows.RuleInput) { in.Sources = []string{"amazon"} }, workflows.ErrRuleUnknownSource},
 		"status":         {func(in *workflows.RuleInput) { in.TriggerStatus = "cancelled" }, workflows.ErrRuleInvalidStatus},
 		"action":         {func(in *workflows.RuleInput) { in.Action = "book" }, workflows.ErrRuleInvalidAction},
-		"email on draft": {func(in *workflows.RuleInput) { in.Action = "draft" }, workflows.ErrRuleEmailNeedsIssue},
+		"email on draft": {func(in *workflows.RuleInput) { in.Action, in.Settle = "draft", false }, workflows.ErrRuleEmailNeedsIssue},
 		"empty method":   {func(in *workflows.RuleInput) { in.PaymentMethods = []string{" "} }, workflows.ErrRuleBadPayment},
 		"settle a draft": {func(in *workflows.RuleInput) { in.Action, in.SendEmail, in.Settle = "draft", false, true }, workflows.ErrRuleSettleNeedsIssue},
 	}
@@ -69,6 +69,31 @@ func TestOrderRule_Refused(t *testing.T) {
 			tc.edit(&in)
 			_, err := workflows.NewOrderRule("t", "w", in, ruleDay)
 			assert.ErrorIs(t, err, tc.want)
+		})
+	}
+}
+
+// An emailed invoice must record the checkout payment (#205): without it a
+// paid order's invoice asks the customer to pay again.
+func TestOrderRule_EmailNeedsSettle(t *testing.T) {
+	for name, c := range map[string]struct {
+		email, settle bool
+		want          error
+	}{
+		"email without settle": {true, false, workflows.ErrRuleEmailNeedsSettle},
+		"email with settle":    {true, true, nil},
+		"no email, settle":     {false, true, nil},
+		"no email, no settle":  {false, false, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := ruleInput()
+			in.SendEmail, in.Settle = c.email, c.settle
+			_, err := workflows.NewOrderRule("t", "w", in, ruleDay)
+			if c.want == nil {
+				assert.NoError(t, err)
+			} else {
+				assert.ErrorIs(t, err, c.want)
+			}
 		})
 	}
 }

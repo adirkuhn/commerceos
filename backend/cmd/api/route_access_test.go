@@ -272,3 +272,13 @@ func TestRoleGuard_representativeWrites(t *testing.T) {
 		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "customer_user with %s: %s", tc.rule, key)
 	}
 }
+
+// A customer_user reads their own rules (#207): a read, so the role guard
+// lets it through, and the iam group's owner/admin check exempts it.
+func TestCustomerUserReadsOwnPermissions(t *testing.T) {
+	r := testRouter(t)
+	w := send(r, http.MethodGet, "/api/v1/iam/me/permissions", roleToken(t, middleware.RoleCustomerUser))
+	assert.NotEqual(t, http.StatusForbidden, w.Code, w.Body.String())
+	w = send(r, http.MethodGet, "/api/v1/iam/permission-rules", roleToken(t, middleware.RoleCustomerUser))
+	assert.Equal(t, http.StatusForbidden, w.Code, "the rule list is for owners and admins")
+}

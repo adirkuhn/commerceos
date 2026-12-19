@@ -129,6 +129,10 @@
         "held": {
           "title": "Fatura do pedido {{number}} mantida como rascunho",
           "message": "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA. Confira o IVA delas e emita a fatura."
+        },
+        "held_unsettled": {
+          "title": "Fatura do pedido {{number}} mantida como rascunho",
+          "message": "A regra “{{rule}}” envia a fatura por e-mail sem registrar o pagamento, e este pedido está pago. Ative o registro do pagamento na regra e depois emita a fatura."
         }
       }
     },

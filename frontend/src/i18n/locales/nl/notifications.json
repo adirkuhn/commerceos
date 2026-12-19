@@ -129,6 +129,10 @@
         "held": {
           "title": "Factuur voor order {{number}} als concept bewaard",
           "message": "Regel “{{rule}}” heeft de factuur als concept bewaard: {{lines}} regel(s) met 0% btw. Controleer de btw ervan en verstuur de factuur."
+        },
+        "held_unsettled": {
+          "title": "Factuur voor order {{number}} als concept bewaard",
+          "message": "Regel “{{rule}}” mailt de factuur zonder de betaling vast te leggen, en deze order is betaald. Zet het vastleggen van de betaling aan in de regel en maak de factuur daarna definitief."
         }
       }
     },

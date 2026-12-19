@@ -7,6 +7,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/httperrs"
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -151,8 +152,13 @@ func NewHandler(
 
 var _ genia.ServerInterface = (*Handler)(nil)
 
+// selfPath is the one iam route every signed-in role may call: the
+// caller's own rules, read for the token's user (never a path id).
+const selfPath = "/iam/me/permissions"
+
 // RegisterHandler mounts routes for an already-constructed Handler, guarded
-// by role middleware. Spec paths already include the /iam prefix (matching
+// by role middleware (owner/admin/super_admin; selfPath is open to every
+// signed-in role). Spec paths already include the /iam prefix (matching
 // the api/pms and api/integrations convention of paths relative to the
 // /api/v1 mount point), so this registers directly on rg rather than a
 // nested /iam subgroup — nesting would double the prefix. The role guard is
@@ -164,8 +170,14 @@ func RegisterHandler(rg gin.IRouter, h *Handler) {
 		middleware.RoleCustomerAdmin,
 		middleware.RoleSuperAdmin,
 	)
+	guard := func(c *gin.Context) {
+		if strings.HasSuffix(c.FullPath(), selfPath) {
+			return
+		}
+		adminOnly(c)
+	}
 	genia.RegisterHandlersWithOptions(rg, h, genia.GinServerOptions{
-		Middlewares: []genia.MiddlewareFunc{genia.MiddlewareFunc(adminOnly)},
+		Middlewares: []genia.MiddlewareFunc{guard},
 	})
 }
 
@@ -386,6 +398,22 @@ func (h *Handler) grantable(rule iamDomain.Rule) bool {
 
 func (h *Handler) ListUserPermissions(c *gin.Context, userId genia.UserId) {
 	rules, err := h.userPermissions.Execute(c.Request.Context(), userId)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	middleware.OK(c, gin.H{"permissions": rulesToStrings(rules)})
+}
+
+// ListMyPermissions: the caller's own effective rules, for the user in the
+// token -- open to every role so the admin can offer a read-only user
+// exactly the actions their rules grant.
+func (h *Handler) ListMyPermissions(c *gin.Context) {
+	claims := middleware.ClaimsFromGin(c)
+	if claims == nil || claims.UserID == "" {
+		middleware.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "no claims in context")
+		return
+	}
+	rules, err := h.userPermissions.Execute(c.Request.Context(), claims.UserID)
 	if err := mapError(c, err); err != nil {
 		return
 	}
