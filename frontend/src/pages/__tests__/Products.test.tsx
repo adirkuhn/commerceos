@@ -2531,4 +2531,23 @@ describe('Products list for a read-only user (#210)', () => {
       expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
     })
   })
+
+  // #231: "create products" makes a simple product with its SKU; adding
+  // variants and their SKUs needs their own rules, so a new product offers
+  // variants only with them.
+  it('offers variants on a new product only with the variant and SKU rules', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['pms.products.create']
+    const { unmount } = render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New product' }))
+    expect(await screen.findByText('Pricing & SKU')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '+ Add variants like size or color' })).not.toBeInTheDocument()
+    unmount()
+
+    clearRulesCache()
+    auth.rules = ['pms.products.create', 'pms.product_variants.create', 'pms.variant_skus.create']
+    render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New product' }))
+    expect(await screen.findByRole('button', { name: '+ Add variants like size or color' })).toBeInTheDocument()
+  })
 })

@@ -18,6 +18,9 @@ var (
 	ErrDraftNotFound = errs.New("SALES_ORDER_DRAFT_NOT_FOUND", "draft order not found")
 	ErrDraftContent  = errs.New("SALES_ORDER_DRAFT_CONTENT", "a draft order is saved as a JSON object")
 	ErrDraftTooLarge = errs.New("SALES_ORDER_DRAFT_TOO_LARGE", "the draft order is too large to save")
+	// ErrOrderDraftNotYours: the caller may change only their own drafts
+	// (they hold "create orders", not the drafts' own rules) (#231).
+	ErrOrderDraftNotYours = errs.New("SALES_ORDER_DRAFT_NOT_YOURS", "you can change only the draft orders you started")
 )
 
 // OrderDraft is a sales order being written by hand, saved as it is
@@ -48,6 +51,16 @@ func NewOrderDraft(tenantID, createdBy string, content json.RawMessage, now time
 		return nil, err
 	}
 	return &OrderDraft{TenantID: tenantID, CreatedBy: createdBy, Content: content, CreatedAt: now, UpdatedAt: now}, nil
+}
+
+// MayChange: whether the caller may change or discard the draft. One who
+// may change only their own records (tenant.OwnRecordsOnly) may change
+// only a draft they started.
+func (d OrderDraft) MayChange(userID string, ownRecordsOnly bool) error {
+	if ownRecordsOnly && (userID == "" || d.CreatedBy != userID) {
+		return ErrOrderDraftNotYours
+	}
+	return nil
 }
 
 // Revise replaces the draft's content; refused content changes nothing.

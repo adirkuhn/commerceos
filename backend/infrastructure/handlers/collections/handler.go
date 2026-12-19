@@ -29,7 +29,7 @@ type UseCases struct {
 		Execute(ctx context.Context, id string) (*appcollections.CollectionDetail, error)
 	}
 	Create interface {
-		Execute(ctx context.Context, d collections.Draft) (*collections.Collection, error)
+		Execute(ctx context.Context, d collections.Draft, productIDs []string) (*collections.Collection, error)
 	}
 	Update interface {
 		Execute(ctx context.Context, id string, d collections.Draft) (*collections.Collection, error)
@@ -126,16 +126,31 @@ func bindDraft(c *gin.Context) (collections.Draft, bool) {
 	return fromInput(req), true
 }
 
+// CreateCollection creates a collection; a manual one with its products
+// (product_ids) in the same call (#231).
 func (h *Handler) CreateCollection(c *gin.Context) {
-	d, ok := bindDraft(c)
-	if !ok {
+	var req gencollections.CollectionCreateInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	col, err := h.uc.Create.Execute(c.Request.Context(), d)
+	d := fromInput(gencollections.CollectionInput{
+		Name: req.Name, Slug: req.Slug, Description: req.Description, ImageAssetId: req.ImageAssetId, SeoTitle: req.SeoTitle,
+		SeoDescription: req.SeoDescription, Type: req.Type, Match: req.Match, Rules: req.Rules, Sort: req.Sort,
+		Published: req.Published, Translations: req.Translations,
+	})
+	var ids []string
+	if req.ProductIds != nil {
+		ids = make([]string, len(*req.ProductIds))
+		for i, p := range *req.ProductIds {
+			ids[i] = p.String()
+		}
+	}
+	col, err := h.uc.Create.Execute(c.Request.Context(), d, ids)
 	if fail(c, err) {
 		return
 	}
-	c.JSON(http.StatusCreated, middleware.APIResponse{Data: toGen(*col, nil)})
+	c.JSON(http.StatusCreated, middleware.APIResponse{Data: toGen(*col, ids)})
 }
 
 func (h *Handler) UpdateCollection(c *gin.Context, id uuid.UUID) {

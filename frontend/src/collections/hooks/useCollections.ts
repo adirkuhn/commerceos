@@ -26,8 +26,16 @@ export function useCollections(token: string) {
   }, [refresh])
 
   const save = async (id: string | null, input: CollectionInput, productIds?: string[]): Promise<Collection> => {
-    let saved = id ? await api.updateCollection(token, id, input) : await api.createCollection(token, input)
-    if (input.type === 'manual' && productIds) saved = await api.setCollectionProducts(token, saved.id, productIds)
+    let saved: Collection
+    if (id) {
+      saved = await api.updateCollection(token, id, input)
+      if (input.type === 'manual' && productIds) saved = await api.setCollectionProducts(token, saved.id, productIds)
+    } else {
+      // A new collection goes with its products, in one call (#231).
+      saved = input.type === 'manual' && productIds
+        ? await api.createCollection(token, input, productIds)
+        : await api.createCollection(token, input)
+    }
     await refresh()
     return saved
   }

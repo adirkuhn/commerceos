@@ -117,13 +117,13 @@ func manualDraft(slug string) collections.Draft {
 func TestCreateAndUpdate(t *testing.T) {
 	d, repo, out := setup(t)
 
-	c, err := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	c, err := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	require.NoError(t, err)
 	assert.Equal(t, "tenant-1", c.TenantID)
 
-	_, err = appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	_, err = appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	assert.ErrorIs(t, err, collections.ErrSlugTaken)
-	_, err = appcollections.NewCreateCollectionUseCase(d).Execute(ctx, collections.Draft{Name: "", Slug: "x", Type: collections.TypeManual, Sort: collections.SortManual})
+	_, err = appcollections.NewCreateCollectionUseCase(d).Execute(ctx, collections.Draft{Name: "", Slug: "x", Type: collections.TypeManual, Sort: collections.SortManual}, nil)
 	assert.ErrorIs(t, err, collections.ErrInvalidCollection)
 
 	upd := manualDraft("picks")
@@ -137,7 +137,7 @@ func TestCreateAndUpdate(t *testing.T) {
 
 func TestSwitchingToSmartClearsManualProducts(t *testing.T) {
 	d, repo, _ := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	require.NoError(t, appcollections.NewSetCollectionProductsUseCase(d).Execute(ctx, c.ID, []string{"p1", "p2"}))
 
 	smart := collections.Draft{Name: "Sale", Slug: "picks", Type: collections.TypeSmart, Match: collections.MatchAll,
@@ -149,7 +149,7 @@ func TestSwitchingToSmartClearsManualProducts(t *testing.T) {
 
 func TestSetCollectionProducts(t *testing.T) {
 	d, repo, _ := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	uc := appcollections.NewSetCollectionProductsUseCase(d)
 
 	require.NoError(t, uc.Execute(ctx, c.ID, []string{"p2", "p1"}))
@@ -157,13 +157,13 @@ func TestSetCollectionProducts(t *testing.T) {
 	assert.ErrorIs(t, uc.Execute(ctx, c.ID, []string{"p1", "p1"}), collections.ErrInvalidCollection)
 
 	s, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, collections.Draft{Name: "S", Slug: "s", Type: collections.TypeSmart,
-		Match: collections.MatchAll, Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}})
+		Match: collections.MatchAll, Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}}, nil)
 	assert.ErrorIs(t, uc.Execute(ctx, s.ID, []string{"p1"}), collections.ErrNotManual)
 }
 
 func TestDelete(t *testing.T) {
 	d, repo, out := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 
 	require.NoError(t, appcollections.NewDeleteCollectionUseCase(d).Execute(ctx, c.ID))
 	assert.Empty(t, repo.byID)
@@ -174,10 +174,10 @@ func TestDelete(t *testing.T) {
 func TestPublishedReads(t *testing.T) {
 	d, repo, _ := setup(t)
 	draft := manualDraft("hidden")
-	hidden, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, draft)
+	hidden, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, draft, nil)
 	pub := manualDraft("shown")
 	pub.Published = true
-	shown, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, pub)
+	shown, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, pub, nil)
 	repo.resolved = []string{"p1", "p2", "p3"}
 
 	_, err := appcollections.NewGetPublishedCollectionUseCase(d).Execute(ctx, "hidden")
@@ -201,7 +201,7 @@ func TestPublishedReads(t *testing.T) {
 
 func TestGetCollectionIncludesManualProducts(t *testing.T) {
 	d, _, _ := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	require.NoError(t, appcollections.NewSetCollectionProductsUseCase(d).Execute(ctx, c.ID, []string{"p1"}))
 
 	got, err := appcollections.NewGetCollectionUseCase(d).Execute(ctx, c.ID)
@@ -214,7 +214,7 @@ func TestGetCollectionIncludesManualProducts(t *testing.T) {
 
 func TestAdminListIncludesUnpublished(t *testing.T) {
 	d, _, _ := setup(t)
-	_, _ = appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("a"))
+	_, _ = appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("a"), nil)
 	_, total, err := appcollections.NewListCollectionsUseCase(d).Execute(ctx, false, 0, 500)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), total)
@@ -225,7 +225,7 @@ func TestUpdateErrors(t *testing.T) {
 	_, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, "missing", manualDraft("x"))
 	assert.ErrorIs(t, err, collections.ErrCollectionNotFound)
 
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"))
+	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	bad := manualDraft("picks")
 	bad.Slug = "Not A Slug"
 	_, err = appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, bad)
@@ -237,4 +237,25 @@ func TestUpdateErrors(t *testing.T) {
 	assert.ErrorIs(t, err, collections.ErrCollectionNotFound)
 	_, err = appcollections.NewResolveCollectionProductsUseCase(d).Execute(ctx, "nope")
 	assert.ErrorIs(t, err, collections.ErrCollectionNotFound)
+}
+
+// #231: a manual collection is created with its products in one call (one
+// rule, one transaction), so "create collections" never needs to change
+// an existing collection's products.
+func TestCreateWithProducts(t *testing.T) {
+	d, repo, out := setup(t)
+	uc := appcollections.NewCreateCollectionUseCase(d)
+
+	c, err := uc.Execute(ctx, manualDraft("picks"), []string{"p2", "p1"})
+	require.NoError(t, err)
+	assert.Equal(t, []string{"p2", "p1"}, repo.manual[c.ID])
+	assert.Equal(t, []string{"collections.collection.changed"}, out.subjects, "one change: the new collection with its products")
+
+	_, err = uc.Execute(ctx, manualDraft("twice"), []string{"p1", "p1"})
+	assert.ErrorIs(t, err, collections.ErrInvalidCollection)
+	_, err = uc.Execute(ctx, collections.Draft{Name: "S", Slug: "smart", Type: collections.TypeSmart,
+		Match: collections.MatchAll, Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}}, []string{"p1"})
+	assert.ErrorIs(t, err, collections.ErrNotManual)
+	assert.Len(t, repo.byID, 1, "a refused collection is not created")
+	assert.Len(t, out.subjects, 1)
 }

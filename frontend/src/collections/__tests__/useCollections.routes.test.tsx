@@ -11,7 +11,7 @@ import { expectWritesCoveredBy, recordWrites } from '../../test/actionWrites'
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('Add collection routes', () => {
-  it('creates a manual collection and sets its products through the routes of collections.create', async () => {
+  it('creates a manual collection with its products through the routes of collections.create', async () => {
     const writes = recordWrites(method => (method === 'GET' ? { items: [] } : { id: 'c1', type: 'manual' }))
     const { result } = renderHook(() => useCollections('tok'))
     await waitFor(() => expect(result.current.loading).toBe(false))
@@ -20,7 +20,8 @@ describe('Add collection routes', () => {
       await result.current.save(null, { name: 'Summer', type: 'manual' } as CollectionInput, ['p1', 'p2'])
     })
 
-    expect(writes).toHaveLength(2)
+    // One call: the collection with its products (#231).
+    expect(writes).toEqual(['POST /api/v1/collections'])
     expectWritesCoveredBy('collections.create', writes)
   })
 })

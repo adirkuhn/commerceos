@@ -48,6 +48,9 @@ func (uc *OrderDraftsUseCase) Update(ctx context.Context, id string, content jso
 		if d, err = uc.repo.FindByID(ctx, id); err != nil {
 			return err
 		}
+		if err := d.MayChange(tenant.UserIDFromContext(ctx), tenant.OwnRecordsOnly(ctx)); err != nil {
+			return err
+		}
 		if err := d.Revise(content, uc.now()); err != nil {
 			return err
 		}
@@ -86,8 +89,23 @@ func (uc *OrderDraftsUseCase) List(ctx context.Context) ([]omsDomain.OrderDraft,
 	return out, nil
 }
 
+// Delete discards a draft. A caller who may change only their own
+// records (tenant.OwnRecordsOnly, #231) may discard only a draft they
+// started.
 func (uc *OrderDraftsUseCase) Delete(ctx context.Context, id string) error {
-	if err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error { return uc.repo.Delete(ctx, id) }); err != nil {
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		if tenant.OwnRecordsOnly(ctx) {
+			d, err := uc.repo.FindByID(ctx, id)
+			if err != nil {
+				return err
+			}
+			if err := d.MayChange(tenant.UserIDFromContext(ctx), true); err != nil {
+				return err
+			}
+		}
+		return uc.repo.Delete(ctx, id)
+	})
+	if err != nil {
 		return fmt.Errorf("deleteOrderDraft: %w", err)
 	}
 	return nil

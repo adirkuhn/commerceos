@@ -134,6 +134,23 @@ type Collection struct {
 	UpdatedAt    time.Time               `json:"updated_at"`
 }
 
+// CollectionCreateInput A new collection's settings and, for a manual one, its products in order (409 CONFLICT for a smart one). Saved together, so creating a collection never needs the right to change another collection's products.
+type CollectionCreateInput struct {
+	Description    *string                 `json:"description,omitempty"`
+	ImageAssetId   *openapi_types.UUID     `json:"image_asset_id,omitempty"`
+	Match          *CollectionMatch        `json:"match,omitempty"`
+	Name           string                  `json:"name"`
+	ProductIds     *[]openapi_types.UUID   `json:"product_ids,omitempty"`
+	Published      *bool                   `json:"published,omitempty"`
+	Rules          *[]CollectionRule       `json:"rules,omitempty"`
+	SeoDescription *string                 `json:"seo_description,omitempty"`
+	SeoTitle       *string                 `json:"seo_title,omitempty"`
+	Slug           string                  `json:"slug"`
+	Sort           CollectionSort          `json:"sort"`
+	Translations   *CollectionTranslations `json:"translations,omitempty"`
+	Type           CollectionType          `json:"type"`
+}
+
 // CollectionInput defines model for CollectionInput.
 type CollectionInput struct {
 	Description    *string                 `json:"description,omitempty"`
@@ -260,7 +277,7 @@ type ListCollectionsParams struct {
 }
 
 // CreateCollectionJSONRequestBody defines body for CreateCollection for application/json ContentType.
-type CreateCollectionJSONRequestBody = CollectionInput
+type CreateCollectionJSONRequestBody = CollectionCreateInput
 
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody = CollectionInputReplace
@@ -273,7 +290,7 @@ type ServerInterface interface {
 
 	// (GET /collections)
 	ListCollections(c *gin.Context, params ListCollectionsParams)
-
+	// CreateCollection Create a collection; a manual one with its products (product_ids), in one go
 	// (POST /collections)
 	CreateCollection(c *gin.Context)
 
@@ -516,38 +533,41 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"dvmfAAAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

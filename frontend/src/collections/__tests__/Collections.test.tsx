@@ -71,9 +71,8 @@ describe('Collections', () => {
     expect(api.setCollectionProducts).not.toHaveBeenCalled()
   })
 
-  it('creates a manual collection with hand-picked products', async () => {
+  it('creates a manual collection with hand-picked products, in one call', async () => {
     vi.mocked(api.createCollection).mockResolvedValue(col({ id: 'new' }))
-    vi.mocked(api.setCollectionProducts).mockResolvedValue(col({ id: 'new' }))
     renderPage('/collections/new')
 
     await userEvent.type(await screen.findByLabelText('Name'), 'Picks')
@@ -81,7 +80,8 @@ describe('Collections', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Red shoes' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
-    await waitFor(() => expect(api.setCollectionProducts).toHaveBeenCalledWith('tok', 'new', ['p1']))
+    await waitFor(() => expect(api.createCollection).toHaveBeenCalledWith('tok', expect.objectContaining({ name: 'Picks', type: 'manual' }), ['p1']))
+    expect(api.setCollectionProducts).not.toHaveBeenCalled()
   })
 
   it('explains what to fix instead of sending an invalid collection', async () => {

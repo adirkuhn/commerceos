@@ -56,10 +56,10 @@ func (f getF) Execute(ctx context.Context, id string) (*appcollections.Collectio
 	return f(ctx, id)
 }
 
-type createF func(context.Context, collections.Draft) (*collections.Collection, error)
+type createF func(context.Context, collections.Draft, []string) (*collections.Collection, error)
 
-func (f createF) Execute(ctx context.Context, d collections.Draft) (*collections.Collection, error) {
-	return f(ctx, d)
+func (f createF) Execute(ctx context.Context, d collections.Draft, ids []string) (*collections.Collection, error) {
+	return f(ctx, d, ids)
 }
 
 type updateF func(context.Context, string, collections.Draft) (*collections.Collection, error)
@@ -90,8 +90,8 @@ func router(s *stub) *gin.Engine {
 		Get: getF(func(context.Context, string) (*appcollections.CollectionDetail, error) {
 			return &appcollections.CollectionDetail{Collection: s.sample(), ProductIDs: []string{prodID}}, s.err
 		}),
-		Create: createF(func(_ context.Context, d collections.Draft) (*collections.Collection, error) {
-			s.gotDraft = d
+		Create: createF(func(_ context.Context, d collections.Draft, ids []string) (*collections.Collection, error) {
+			s.gotDraft, s.gotIDs = d, ids
 			c := s.sample()
 			return &c, s.err
 		}),
@@ -194,4 +194,23 @@ func TestCollections_createPassesTranslations(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, collections.Texts{Name: "Summer", SEOTitle: "Summer deals"}, s.gotDraft.Translations[locale.English])
 	assert.Contains(t, w.Body.String(), `"translations":{"en":{"name":"Deals"}}`)
+}
+
+// #231: a manual collection is created with its products in the same call.
+func TestCollections_createWithProducts(t *testing.T) {
+	s := &stub{}
+	body := `{"name":"Picks","slug":"picks","type":"manual","sort":"manual","product_ids":["` + prodID + `"]}`
+	w := do(router(s), http.MethodPost, "/api/v1/collections", body, token(t, middleware.RoleCustomerOwner))
+
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, []string{prodID}, s.gotIDs)
+	assert.Contains(t, w.Body.String(), `"product_ids":["`+prodID+`"]`)
+
+	s = &stub{}
+	w = do(router(s), http.MethodPost, "/api/v1/collections", `{"name":"Picks","slug":"picks","type":"manual","sort":"manual"}`, token(t, middleware.RoleCustomerOwner))
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Nil(t, s.gotIDs)
+
+	w = do(router(&stub{err: collections.ErrNotManual}), http.MethodPost, "/api/v1/collections", body, token(t, middleware.RoleCustomerOwner))
+	assert.Equal(t, http.StatusConflict, w.Code)
 }

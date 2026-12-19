@@ -16,6 +16,12 @@ describe('actionRules.json', () => {
     }
   })
 
+  // #231: a new product with variants adds them, and their SKUs, under
+  // their own rules.
+  it('needs the variant and SKU rules for a new product with variants', () => {
+    expect(actionRules('products.createWithVariants')).toEqual(['pms.products.create', 'pms.product_variants.create', 'pms.variant_skus.create'])
+  })
+
   it('needs the update rule too where the new record then saves itself as it is typed', () => {
     expect(actionRules('invoices.create')).toEqual(['oms.invoices.create', 'oms.invoices.update'])
     expect(actionRules('incoming.new')).toEqual(['finance.incoming_documents.create', 'finance.incoming_documents.update'])
@@ -23,8 +29,10 @@ describe('actionRules.json', () => {
 
   it('fails an action that calls a route it does not list', () => {
     const action: Action = 'products.create'
-    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products/simple', 'POST /api/v1/pms/products'])).not.toThrow()
-    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products', 'PATCH /api/v1/pms/skus/s1'])).toThrow(/missing from/)
+    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products/simple'])).not.toThrow()
+    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products/simple', 'PATCH /api/v1/pms/skus/s1'])).toThrow(/missing from/)
+    // #231: adding a variant to a product is not part of creating a simple one.
+    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products/p1/variants'])).toThrow(/missing from/)
     expect(() => expectWritesCoveredBy(action, [])).toThrow()
   })
 })

@@ -337,8 +337,8 @@ paths:
       description: >
         The account is found by the IBAN in the file; account_id chooses it
         (and must match the file's IBAN when both are there). A CSV that is
-        not a known format needs the account's column mapping first (422
-        BANK_IMPORT_NEEDS_MAPPING). Rows already on the account are skipped
+        not a known format needs the account's column mapping, saved
+        before or sent along as csv_mapping (422 BANK_IMPORT_NEEDS_MAPPING). Rows already on the account are skipped
         and counted; rows it has from another source (a bookkeeping import,
         a hand-typed row, a live connection) are adopted -- the stored row
         takes the file's key -- and counted as adopted.
@@ -1508,6 +1508,14 @@ components:
       properties:
         file: { type: string, format: binary, description: a statement file, at most 10 MB }
         account_id: { type: string }
+        csv_mapping:
+          type: string
+          description: >
+            A CsvMapping as JSON: how account_id's CSV exports read. Saved on
+            the account with the import, in one go (422
+            BANK_IMPORT_INVALID_MAPPING when it is not a valid CsvMapping;
+            BANK_IMPORT_NO_ACCOUNT without account_id). Left out, the
+            account's saved mapping reads the file.
     BankImport:
       type: object
       required: [id, account_id, format, file_name, added, skipped, adopted, created_at]

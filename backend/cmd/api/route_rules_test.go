@@ -25,7 +25,8 @@ const routeRulesGolden = "testdata/route_rules.golden"
 // "METHOD /path -> what lets a customer_user make it" -- the rule, or
 // staff / read (open to every role) or public (outside the JWT). A route
 // that rules include (routeAccess.Includes, #222) ends in
-// "(also <rule>, ...)".
+// "(also <rule>, ...)", and with ", own records only" when the including
+// rules reach only the caller's own records there (#231).
 func routeRulesSnapshot(t *testing.T) string {
 	t.Helper()
 	r := testRouter(t)
@@ -34,6 +35,7 @@ func routeRulesSnapshot(t *testing.T) string {
 	public := asSet(publicWrites)
 	rules := routeAccess.Rules(r.Routes())
 	includedBy := routeAccess.IncludedBy()
+	ownOnly := asSet(routeAccess.OwnRecordOnly)
 	var lines []string
 	for _, rt := range r.Routes() {
 		if !isWrite(rt.Method) {
@@ -62,6 +64,9 @@ func routeRulesSnapshot(t *testing.T) string {
 				names := make([]string, len(incl))
 				for i, r := range incl {
 					names[i] = string(r)
+				}
+				if ownOnly[key] {
+					names = append(names, ownRecordsOnly)
 				}
 				what += " (also " + strings.Join(names, ", ") + ")"
 			}
@@ -151,12 +156,19 @@ func routesByRule(t *testing.T, snapshot string) (own, included map[string]map[s
 		add(own, rule, route)
 		if hasAlso {
 			for _, incl := range strings.Split(strings.TrimSuffix(also, ")"), ", ") {
+				if incl == ownRecordsOnly {
+					continue
+				}
 				add(included, incl, route)
 			}
 		}
 	}
 	return own, included
 }
+
+// ownRecordsOnly ends a snapshot line's "(also ...)" list when the
+// including rules reach only the caller's own records.
+const ownRecordsOnly = "own records only"
 
 func readFile(t *testing.T, path string) string {
 	t.Helper()
@@ -211,7 +223,11 @@ func renamedGrants(t *testing.T) (copied [][2]string, skipped [][2]string) {
 // route it didn't allow then, so no grant an owner made silently gives
 // more than before -- except bulk variants of the same change, and the
 // sub-steps of its action that route_access.go declares it includes
-// (#222: an explicit, reviewed grant, listed in the snapshot).
+// (#222: an explicit, reviewed grant, listed in the snapshot). An
+// inclusion on a route that addresses a record by its path reaches only
+// the caller's own records (#231): the route is in
+// routeAccess.OwnRecordOnly and ownRecordProofs proves its use case checks
+// it -- the guard alone can't tell which record the action made.
 func TestRouteRulesNeverWiden(t *testing.T) {
 	before, _ := routesByRule(t, readFile(t, routeRulesBefore208))
 	own, included := routesByRule(t, routeRulesSnapshot(t))
@@ -219,10 +235,20 @@ func TestRouteRulesNeverWiden(t *testing.T) {
 	for rule, keys := range routeAccess.Includes {
 		declared[string(rule)] = asSet(keys)
 	}
+	ownOnly := asSet(routeAccess.OwnRecordOnly)
 	for rule, routes := range included {
 		for route := range routes {
 			assert.True(t, declared[rule][route], "%s includes %s, which route_access.go does not declare", rule, route)
+			if strings.Contains(route, "/:") {
+				_, proved := ownRecordProofs[route]
+				assert.True(t, ownOnly[route] && proved,
+					"%s includes %s, which addresses a record by its path: it would allow changing any record, not only the one the action makes. "+
+						"Send that change with the action's own call instead, or list the route in routeAccess.OwnRecordOnly with a use case check and a proof in ownRecordProofs", rule, route)
+			}
 		}
+	}
+	for _, route := range routeAccess.OwnRecordOnly {
+		assert.NotEmpty(t, routeAccess.IncludedBy()[route], "%s is in OwnRecordOnly but no rule includes it", route)
 	}
 	for _, now := range []map[string]map[string]bool{own, included} {
 		for rule, routes := range now {

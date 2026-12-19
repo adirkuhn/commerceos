@@ -7,7 +7,7 @@ import { expectWritesCoveredBy, recordWrites } from '../../test/actionWrites'
 import { bankAccount } from './fixtures'
 import { ImportDialog } from '../ImportDialog'
 
-// #222: "Import statement" (Bank) is offered for the rules of bank.import
+// #222, #231: "Import statement" (Bank) is offered for the rules of bank.import
 // in actionRules.json; reading, mapping and importing a CSV, against the
 // real bank client, calls only that action's routes.
 afterEach(() => { vi.unstubAllGlobals() })
@@ -18,7 +18,6 @@ describe('Import statement routes', () => {
       if (path.endsWith('/bank-imports/preview')) {
         return { format: 'csv', delimiter: 'semicolon', mapped: false, rows: [['Datum', 'Omschrijving', 'Bedrag'], ['01-11-2026', 'Coffee', '-3,00']] }
       }
-      if (path.endsWith('/csv-mapping')) return {}
       return [{ id: 'imp-1', account_id: 'acc-1', format: 'csv', file_name: 'x.csv', added: 1, skipped: 0, adopted: 0, created_at: '' }]
     })
     const onImported = vi.fn()
@@ -32,7 +31,8 @@ describe('Import statement routes', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save columns and import' }))
 
     await waitFor(() => expect(onImported).toHaveBeenCalled())
-    expect(writes).toHaveLength(3)
+    // Read, then import with the mapping: no separate mapping call (#231).
+    expect(writes).toEqual(['POST /api/v1/bank-imports/preview', 'POST /api/v1/bank-imports'])
     expectWritesCoveredBy('bank.import', writes)
   })
 })

@@ -95,9 +95,14 @@ export function ImportDialog({ token, accounts, accountId: fixedAccount, payouts
     setBusy('importing')
     setError('')
     try {
-      if (mapping_needed && mapping) await saveMapping(token, accountId, mapping)
-      if (payouts) setPayoutResult(await importPayouts(token, file, accountId))
-      else setResults(await importStatement(token, file, accountId))
+      const newMapping = mapping_needed && mapping ? mapping : undefined
+      if (payouts) {
+        if (newMapping) await saveMapping(token, accountId, newMapping)
+        setPayoutResult(await importPayouts(token, file, accountId))
+      } else {
+        // The mapping goes with the import and is saved with it (#231).
+        setResults(await importStatement(token, file, accountId, newMapping))
+      }
       onImported()
     } catch (e) {
       setError(apiErrorText(e) ?? t('import.failed'))

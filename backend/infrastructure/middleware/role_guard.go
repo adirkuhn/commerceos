@@ -12,6 +12,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/errs"
 	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 // ErrReadOnlyRole: a customer_user (read-only by default) asked to change
@@ -67,6 +68,14 @@ type RouteAccess struct {
 	// its own rule or an including one. Each inclusion is a reviewed grant:
 	// the rules snapshot lists it.
 	Includes map[iamDomain.Rule][]string
+	// OwnRecordOnly: included routes that address a record by a path
+	// parameter (#231). The guard can't tell whether that record is the
+	// one the user's own action made, so a request let through only by an
+	// including rule carries tenant.WithOwnRecordsOnly, and the route's
+	// use case refuses a record the caller didn't make. An inclusion on a
+	// route with a path parameter must be listed here, with a test proving
+	// its use case checks it (cmd/api TestRouteRulesNeverWiden).
+	OwnRecordOnly []string
 }
 
 // ParamRules is the rule of each value of a route's path parameter;
@@ -382,8 +391,15 @@ func (g *RoleGuard) Handler() gin.HandlerFunc {
 			FailErr(c, http.StatusForbidden, "FORBIDDEN", ErrReadOnlyRole)
 			return
 		}
-		allowed, err := g.holdsAny(c.Request.Context(), claims.UserID,
-			append([]iamDomain.Rule{rule}, g.Including(c.Request.Method, c.FullPath())...))
+		ctx := c.Request.Context()
+		allowed, err := g.perms.HasPermission(ctx, claims.UserID, rule)
+		if err == nil && !allowed {
+			// Only through an including rule: the use case lets the
+			// caller change only their own records (#231).
+			if allowed, err = g.holdsAny(ctx, claims.UserID, g.Including(c.Request.Method, c.FullPath())); allowed {
+				c.Request = c.Request.WithContext(tenant.WithOwnRecordsOnly(ctx))
+			}
+		}
 		if err != nil {
 			Fail(c, http.StatusInternalServerError, "INTERNAL", "permission check failed")
 			return
@@ -396,8 +412,7 @@ func (g *RoleGuard) Handler() gin.HandlerFunc {
 	}
 }
 
-// holdsAny: whether the user holds one of rules, asked in order (the
-// route's own rule first, so the usual case is one query).
+// holdsAny: whether the user holds one of rules, asked in order.
 func (g *RoleGuard) holdsAny(ctx context.Context, userID string, rules []iamDomain.Rule) (bool, error) {
 	for _, rule := range rules {
 		ok, err := g.perms.HasPermission(ctx, userID, rule)

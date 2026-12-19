@@ -25,7 +25,7 @@ describe('ImportDialog', () => {
     expect(await screen.findByText('Recognised as CAMT (ISO 20022).')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Import' }))
 
-    await waitFor(() => expect(api.importStatement).toHaveBeenCalledWith('t', file, ''))
+    await waitFor(() => expect(api.importStatement).toHaveBeenCalledWith('t', file, '', undefined))
     expect(await screen.findByText('Main account: 3 added, 1 already there')).toBeInTheDocument()
     expect(onImported).toHaveBeenCalled()
   })
@@ -50,10 +50,11 @@ describe('ImportDialog', () => {
     expect(save).toBeEnabled()
     await userEvent.click(save)
 
-    await waitFor(() => expect(api.saveMapping).toHaveBeenCalledWith('t', 'acc-2', expect.objectContaining({
+    // The mapping goes with the import, one call (#231).
+    await waitFor(() => expect(api.importStatement).toHaveBeenCalledWith('t', file, 'acc-2', expect.objectContaining({
       delimiter: 'semicolon', decimal_comma: true, date_column: 0, description_column: 1, amount_column: 2, skip_rows: 1,
     })))
-    expect(api.importStatement).toHaveBeenCalledWith('t', file, 'acc-2')
+    expect(api.saveMapping).not.toHaveBeenCalled()
     expect(await screen.findByText('Till: 1 added, 0 already there')).toBeInTheDocument()
   })
 

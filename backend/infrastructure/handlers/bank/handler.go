@@ -4,9 +4,11 @@ package bank
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -40,7 +42,7 @@ type service interface {
 	UpdateTransaction(ctx context.Context, id string, in banking.TransactionInput) (*banking.Transaction, error)
 	DeleteTransaction(ctx context.Context, id string) error
 	Preview(ctx context.Context, data []byte, accountID string) (*appbanking.Preview, error)
-	Import(ctx context.Context, file appbanking.Upload, accountID string) ([]banking.Import, error)
+	ImportWithMapping(ctx context.Context, file appbanking.Upload, accountID string, mapping *bankfile.CSVMapping) ([]banking.Import, error)
 	ListImports(ctx context.Context, accountID string) ([]banking.Import, error)
 	UndoImport(ctx context.Context, id string) error
 	Mapping(ctx context.Context, accountID string) (*bankfile.CSVMapping, error)
@@ -377,13 +379,50 @@ func (h *Handler) GetBankBalanceCheck(c *gin.Context, id string) {
 	c.JSON(http.StatusOK, out)
 }
 
+// ImportBankStatement imports a statement file; a CSV's column mapping
+// for its own account may come along (csv_mapping) and is saved with the
+// import (#231).
 func (h *Handler) ImportBankStatement(c *gin.Context) {
 	u, ok := readUpload(c)
 	if !ok {
 		return
 	}
-	list, err := h.svc.Import(c.Request.Context(), u, c.Request.FormValue("account_id"))
+	var mapping *bankfile.CSVMapping
+	if raw := c.Request.FormValue("csv_mapping"); raw != "" {
+		m, err := csvMappingField(raw)
+		if err != nil {
+			fail(c, err)
+			return
+		}
+		mapping = &m
+	}
+	list, err := h.svc.ImportWithMapping(c.Request.Context(), u, c.Request.FormValue("account_id"), mapping)
 	h.imports(c, http.StatusCreated, list, err)
+}
+
+// bankSpec is the API's spec, loaded once.
+var bankSpec = sync.OnceValues(genbank.GetSpec)
+
+// csvMappingField reads a form field holding a CsvMapping as JSON, checked
+// against the API's CsvMapping schema like the body of
+// PUT /bank-accounts/{id}/csv-mapping.
+func csvMappingField(raw string) (bankfile.CSVMapping, error) {
+	spec, err := bankSpec()
+	if err != nil {
+		return bankfile.CSVMapping{}, err
+	}
+	var doc any
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil {
+		return bankfile.CSVMapping{}, banking.ErrInvalidMapping
+	}
+	if err := spec.Components.Schemas["CsvMapping"].Value.VisitJSON(doc); err != nil {
+		return bankfile.CSVMapping{}, banking.ErrInvalidMapping
+	}
+	var body genbank.CsvMapping
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		return bankfile.CSVMapping{}, banking.ErrInvalidMapping
+	}
+	return fromMapping(body), nil
 }
 
 func (h *Handler) UndoBankImport(c *gin.Context, id string) {

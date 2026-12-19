@@ -66,6 +66,9 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
   // Adding a category and setting its margin are changes of their own.
   const canAddCategory = useCanWrite(actionRules('categories.create'))
   const canUpdateCategory = useCanWrite(actionRules('categories.update'))
+  // A new product with variants is the product, then its variants and
+  // their SKUs: each its own rule (#231).
+  const canCreateWithVariants = useCanWrite(actionRules('products.createWithVariants'))
   const navigate = useNavigate()
   // ?merge=choose while picking the existing product, then ?merge=<its id>.
   const [mergeParam, setMergeParam] = useQueryString('merge', { history: 'push' })
@@ -164,6 +167,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
                   onSyncVariantsAsWooVariationsChange={form.setSyncVariantsAsWooVariations}
                   enablingVariants={form.enablingVariants} enableVariantsError={form.enableVariantsError}
                   onEnableVariants={form.handleEnableVariants} onDisableVariants={() => form.setVariantsMode(false)}
+                  canEnableVariants={!!savedProductId || canCreateWithVariants}
                 />
 
                 {showFlatSKU && (
