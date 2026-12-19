@@ -101,7 +101,9 @@ type reading struct {
 // The AI connection is asked outside any transaction, so one of the
 // document's AI reads is taken first, under the recognition's lock, and
 // given back when the AI was not asked: two readers at once never ask it
-// more than incoming.MaxAIReads times in all.
+// more than incoming.MaxAIReads times in all. A reservation a crashed
+// reader left is given back by a later reading, once older than
+// incoming.AIReadReservationTimeout.
 func (r *Reader) Read(ctx context.Context, documentID string) error {
 	var (
 		att  incoming.Attachment
@@ -137,7 +139,7 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		if known, err = r.d.Suppliers.List(ctx); err != nil {
 			return err
 		}
-		if reserved = rec.ReserveAIRead(); reserved {
+		if reserved = rec.ReserveAIRead(r.d.Now().UTC()); reserved {
 			return r.d.Recognitions.SaveRecognition(ctx, rec)
 		}
 		return nil
@@ -154,11 +156,11 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		if err != nil || d == nil {
 			return err
 		}
-		if release {
-			rec.ReleaseAIRead()
+		if reserved {
+			endReservation(rec, release)
 		}
 		if rec.Status != incoming.ReadPending {
-			if release {
+			if reserved {
 				return r.d.Recognitions.SaveRecognition(ctx, rec)
 			}
 			return nil
@@ -169,25 +171,37 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		}
 		return r.finish(ctx, d, rec, rd, in)
 	})
-	if err != nil && release {
-		r.release(ctx, documentID)
+	if err != nil && reserved {
+		r.endReservation(ctx, documentID, release)
 	}
 	return err
 }
 
-// release gives back an AI read taken for a reading that failed before it
-// was recorded, so trying again may still ask the AI.
-func (r *Reader) release(ctx context.Context, documentID string) {
+// endReservation ends the reservation of an AI read: given back when the
+// AI was not asked (release), else kept.
+func endReservation(rec *incoming.Recognition, release bool) {
+	if release {
+		rec.ReleaseAIRead()
+	} else {
+		rec.KeepAIRead()
+	}
+}
+
+// endReservation ends the AI read reserved for a reading that failed
+// before it was recorded: given back when the AI was not asked, so trying
+// again may still ask it, else kept. Should this fail too, a later reading
+// gives the reservation back once it is stale.
+func (r *Reader) endReservation(ctx context.Context, documentID string, release bool) {
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.lock(ctx, documentID)
 		if err != nil || d == nil {
 			return err
 		}
-		rec.ReleaseAIRead()
+		endReservation(rec, release)
 		return r.d.Recognitions.SaveRecognition(ctx, rec)
 	})
 	if err != nil {
-		log.Printf("incomingread: document %s: give back the AI read: %v", documentID, err)
+		log.Printf("incomingread: document %s: end the AI read's reservation: %v", documentID, err)
 	}
 }
 

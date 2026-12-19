@@ -27,6 +27,7 @@ vi.mock('../../pms/api', () => ({
   listProducts: vi.fn(),
   listProductDuplicates: vi.fn(async () => []),
   createProduct: vi.fn(),
+  createSimpleProduct: vi.fn(),
   updateProduct: vi.fn(),
   deleteProduct: vi.fn(),
   duplicateProduct: vi.fn(),
@@ -676,11 +677,9 @@ describe('enabling variants mode on an already-saved product', () => {
 })
 
 describe('creating a new product', () => {
-  it('with variants off, creates product + a default variant + its SKU in one submit', async () => {
+  it('with variants off, creates product + a default variant + its SKU in one call', async () => {
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
       variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var' }] }],
@@ -695,13 +694,14 @@ describe('creating a new product', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
-    await waitFor(() => expect(pmsApi.createProduct).toHaveBeenCalled())
-    expect(pmsApi.createProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ has_variants: false }))
-    expect(pmsApi.createVariant).toHaveBeenCalledWith('test-token', 'new-prod', { name: created.name })
-    expect(pmsApi.createSKU).toHaveBeenCalledWith('test-token', 'new-var', expect.objectContaining({
+    await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
+    expect(pmsApi.createProduct).not.toHaveBeenCalled()
+    expect(pmsApi.createVariant).not.toHaveBeenCalled()
+    expect(pmsApi.createSKU).not.toHaveBeenCalled()
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       sku_code: 'NEWSHIRT-1',
       price_minor_units: 2999,
-    }))
+    }) }))
   })
 
   it('with variants toggled on, creates only the product (no default variant/SKU)', async () => {
@@ -755,8 +755,7 @@ describe('Tags', () => {
 
   it('sends the entered tags on create', async () => {
     const created = product({ id: 'new-prod-3' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var-3', product_id: 'new-prod-3' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: created, variants: [] })
 
     render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
@@ -768,8 +767,8 @@ describe('Tags', () => {
     await userEvent.type(screen.getByLabelText('Tags'), 'summer{Enter}sale{Enter}')
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
-    await waitFor(() => expect(pmsApi.createProduct).toHaveBeenCalled())
-    expect(pmsApi.createProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ tags: ['summer', 'sale'] }))
+    await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ tags: ['summer', 'sale'] }))
   })
 
   it('prefills existing tags when editing a product', async () => {
@@ -1461,9 +1460,7 @@ describe('weight pool (unit_type / portioned_from_sku_id)', () => {
 
   it('weight-pool fields set on the create form are sent in the initial createSKU call', async () => {
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
       variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var' }] }],
@@ -1483,17 +1480,15 @@ describe('weight pool (unit_type / portioned_from_sku_id)', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
-    await waitFor(() => expect(pmsApi.createSKU).toHaveBeenCalled())
-    expect(pmsApi.createSKU).toHaveBeenCalledWith('test-token', 'new-var', expect.objectContaining({
+    await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       unit_type: 'kilo', scale_code: '2900633', pricing_mode: 'per_weight', price_per_kilo_minor_units: 1999,
-    }))
+    }) }))
   })
 
-  it('regression: does not fetch product detail until the just-created variant/SKU finish writing (race left Weight pool permanently hidden)', async () => {
+  it('regression: does not fetch product detail until the product with its variant/SKU is written (race left Weight pool permanently hidden)', async () => {
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
       variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var' }] }],
@@ -1509,7 +1504,7 @@ describe('weight pool (unit_type / portioned_from_sku_id)', () => {
 
     await waitFor(() => expect(pmsApi.getProduct).toHaveBeenCalled())
 
-    const skuCallOrder = vi.mocked(pmsApi.createSKU).mock.invocationCallOrder[0]
+    const skuCallOrder = vi.mocked(pmsApi.createSimpleProduct).mock.invocationCallOrder[0]
     const getProductCallOrder = vi.mocked(pmsApi.getProduct).mock.invocationCallOrder[0]
     expect(getProductCallOrder).toBeGreaterThan(skuCallOrder)
   })
@@ -1813,9 +1808,7 @@ describe('SKU weight/dimensions and virtual flag', () => {
 
   it('sends weight/dimensions and is_virtual:false for a physical simple product', async () => {
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
       variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var' }] }],
@@ -1834,17 +1827,15 @@ describe('SKU weight/dimensions and virtual flag', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
-    await waitFor(() => expect(pmsApi.createSKU).toHaveBeenCalled())
-    expect(pmsApi.createSKU).toHaveBeenCalledWith('test-token', 'new-var', expect.objectContaining({
+    await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       is_virtual: false, weight_grams: 500, length_mm: 100, width_mm: 80, height_mm: 20,
-    }))
+    }) }))
   })
 
   it('sends is_virtual:true and omits weight/dimensions for a virtual simple product', async () => {
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
       variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var' }] }],
@@ -1860,10 +1851,10 @@ describe('SKU weight/dimensions and virtual flag', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Create product' }))
 
-    await waitFor(() => expect(pmsApi.createSKU).toHaveBeenCalled())
-    expect(pmsApi.createSKU).toHaveBeenCalledWith('test-token', 'new-var', expect.objectContaining({
+    await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       is_virtual: true, weight_grams: undefined, length_mm: undefined, width_mm: undefined, height_mm: undefined,
-    }))
+    }) }))
   })
 })
 
@@ -1882,9 +1873,7 @@ describe('VAT code picker + price preview', () => {
   it('creating a SKU with a VAT code selected sends vat_code_id', async () => {
     vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([vatCode('class-1', '21% btw', 2100, true), vatCode('class-2', '9% btw', 900)])
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var', vat_code_id: 'class-2' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({
       product: created,
       variants: [{ ...baseVariant, id: 'new-var', product_id: 'new-prod', skus: [{ ...baseSku, id: 'new-sku', variant_id: 'new-var', vat_code_id: 'class-2' }] }],
@@ -1900,10 +1889,10 @@ describe('VAT code picker + price preview', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
-    await waitFor(() => expect(pmsApi.createSKU).toHaveBeenCalled())
-    expect(pmsApi.createSKU).toHaveBeenCalledWith('test-token', 'new-var', expect.objectContaining({
+    await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       vat_code_id: 'class-2',
-    }))
+    }) }))
   })
 
   it('editing an existing SKU prefills its VAT code', async () => {
@@ -2481,9 +2470,7 @@ describe('Products URLs (refresh + Back)', () => {
 
   it('creating from /products/new replaces the URL with the new product', async () => {
     const created = product({ id: 'new-prod' })
-    vi.mocked(pmsApi.createProduct).mockResolvedValue(created)
-    vi.mocked(pmsApi.createVariant).mockResolvedValue({ ...baseVariant, id: 'new-var', product_id: 'new-prod' })
-    vi.mocked(pmsApi.createSKU).mockResolvedValue({ ...baseSku, id: 'new-sku', variant_id: 'new-var' })
+    vi.mocked(pmsApi.createSimpleProduct).mockResolvedValue({ product: created, variants: [] })
     vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: created, variants: [] })
 
     const { router } = renderProductsAt('/products/new')

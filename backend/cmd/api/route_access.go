@@ -203,6 +203,9 @@ var routeAccess = middleware.RouteAccess{
 		// Deleting many sent emails is the same change as deleting one
 		// (#224), like the /bulk/ routes.
 		"POST /api/v1/sent-emails/bulk-delete": "oms.sent_emails.delete",
+		// A simple product with its default variant and SKU in one go
+		// (#223): the same change as creating a product.
+		"POST /api/v1/pms/products/simple": "pms.products.create",
 	},
 
 	// Adding a record to a sub-collection the API does not list: the rule

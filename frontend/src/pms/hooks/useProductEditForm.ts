@@ -1,7 +1,7 @@
 import i18next from 'i18next'
 import { useState } from 'react'
 import * as pmsApi from '../api'
-import type { Product, ProductStatus, VariantWithSKUs } from '../types'
+import type { CreateSimpleProductPayload, Product, ProductDetail, ProductStatus, VariantWithSKUs } from '../types'
 import type { TenantSettings } from '../../settings/types'
 import { useProductDetail } from './useProductDetail'
 import { productFieldsFromProduct, type ProductFields, type SetProductField } from '../productFields'
@@ -24,13 +24,16 @@ interface UseProductEditFormArgs {
   productId: string | null
   tenantSettings: TenantSettings | null
   onCreate: (payload: ProductWritePayload) => Promise<Product>
+  // A product without variants: product, default variant and SKU in one
+  // all-or-nothing call (#223).
+  onCreateSimple: (payload: CreateSimpleProductPayload) => Promise<ProductDetail>
   onUpdate: (id: string, payload: ProductWritePayload) => Promise<Product>
 }
 
 // All of the product editor's form state -- product fields, the flat
 // single-SKU form, the variants-mode switch -- plus hydrating it from the
 // loaded product and saving it back.
-export function useProductEditForm({ token, productId, tenantSettings, onCreate, onUpdate }: UseProductEditFormArgs) {
+export function useProductEditForm({ token, productId, tenantSettings, onCreate, onCreateSimple, onUpdate }: UseProductEditFormArgs) {
   const [savedProductId, setSavedProductId] = useState<string | null>(productId)
   const detail = useProductDetail(token ?? '', savedProductId)
   const existing = detail.detail?.product
@@ -94,20 +97,29 @@ export function useProductEditForm({ token, productId, tenantSettings, onCreate,
     ...(savedProductId && fields.slug !== existing?.slug ? { slug: fields.slug } : {}),
   })
 
+  // A product with variants is created bare (its variants are added in
+  // the variants manager); a simple one is saved with its default variant
+  // and SKU in one call, which saves all of it or nothing -- so a failure
+  // never leaves a product without a variant, and Save again can't make
+  // it twice (#223). savedProductId is set only once everything exists:
+  // useProductDetail fetches the moment it changes.
   const createProduct = async () => {
-    const product = await onCreate(productPayload())
-    if (!variantsMode) {
-      const variant = await pmsApi.createVariant(token ?? '', product.id, { name: product.name })
-      if (sku.skuCode) await pmsApi.createSKU(token ?? '', variant.id, flatSkuCreatePayload(sku))
+    if (variantsMode) {
+      const product = await onCreate(productPayload())
+      setSavedProductId(product.id)
+      return
     }
-    // Set this last, after the variant/SKU writes above complete --
-    // useProductDetail's auto-fetch fires the instant `savedProductId`
-    // changes (its `productId` prop), so setting it any earlier races
-    // that fetch against the still-in-flight creates above and can
-    // land on an empty `variants: []` permanently (no later refetch
-    // ever corrects it, since nothing besides this transition
-    // triggers one).
-    setSavedProductId(product.id)
+    let created: ProductDetail
+    try {
+      created = await onCreateSimple({
+        name: fields.name, description: fields.description, category_id: fields.categoryId || null, status: fields.status,
+        tags: fields.tags, ...(sku.skuCode ? { sku: flatSkuCreatePayload(sku) } : {}),
+      })
+    } catch (err) {
+      const reason = apiErrorText(err) ?? i18next.t('pms:errors.saveProduct')
+      throw new Error(i18next.t('pms:errors.createSimpleProduct', { reason }))
+    }
+    setSavedProductId(created.product.id)
   }
 
   const updateProduct = async (id: string) => {

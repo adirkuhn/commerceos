@@ -65,22 +65,13 @@ test('a quote\'s product line is taxed at another VAT code than its product\'s',
 
 test.describe('invoice lines', () => {
   test.describe.configure({ mode: 'serial' })
-  let invoicesWasOn = false
   const made: string[] = []
-
-  test.beforeEach(async ({ request }) => {
-    const token = mintToken()
-    const list = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    invoicesWasOn = list.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
-  })
 
   test.afterEach(async ({ request }) => {
     const token = mintToken()
     for (const id of made.splice(0)) await api(request, token, `/invoices/${id}`, { method: 'DELETE' }).catch(() => undefined)
     const left = await api<Inv[]>(request, token, '/invoices?status=draft&q=(e2e line)', { method: 'GET' })
     for (const inv of left.filter(i => i.bill_to.name.endsWith('(e2e line)'))) await api(request, token, `/invoices/${inv.id}`, { method: 'DELETE' })
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
   })
 
   test('changing a line\'s VAT changes the totals', async ({ page, request, token }) => {

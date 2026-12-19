@@ -108,6 +108,7 @@ function renderPage(overrides: Partial<Parameters<typeof ProductEditPage>[0]> = 
     onCreateCategory: vi.fn(),
     onUpdateCategory: vi.fn(() => Promise.resolve(category)),
     onCreate: vi.fn(() => Promise.resolve(product)),
+    onCreateSimple: vi.fn(() => Promise.resolve({ product, variants: [] })),
     onUpdate: vi.fn(() => Promise.resolve(product)),
     onClose: vi.fn(),
     ...overrides,

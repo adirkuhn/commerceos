@@ -12,17 +12,17 @@ import { expectWritesCoveredBy, recordWrites } from '../../../test/actionWrites'
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('New product routes', () => {
+  const detail = { product: { id: 'p1', name: 'Tee', has_variants: false }, variants: [] }
+  const form = () => renderHook(() => useProductEditForm({
+    token: 'tok', productId: null, tenantSettings: null,
+    onCreate: payload => pmsApi.createProduct('tok', payload),
+    onCreateSimple: payload => pmsApi.createSimpleProduct('tok', payload),
+    onUpdate: payload => Promise.reject(payload),
+  }))
+
   it('saves a simple product with its variant and SKU through the routes of products.create', async () => {
-    const writes = recordWrites((method, path) => {
-      if (method === 'GET') return { product: { id: 'p1', name: 'Tee', has_variants: false }, variants: [] }
-      if (path.endsWith('/variants')) return { id: 'v1' }
-      if (path.endsWith('/skus')) return { id: 's1' }
-      return { id: 'p1', name: 'Tee' }
-    })
-    const { result } = renderHook(() => useProductEditForm({
-      token: 'tok', productId: null, tenantSettings: null,
-      onCreate: payload => pmsApi.createProduct('tok', payload), onUpdate: payload => Promise.reject(payload),
-    }))
+    const writes = recordWrites((method, path) => (method === 'GET' || path.endsWith('/simple') ? detail : { id: 'p1', name: 'Tee' }))
+    const { result } = form()
     act(() => {
       result.current.setField('name', 'Tee')
       result.current.setSkuField('skuCode', 'TEE-1')
@@ -31,7 +31,20 @@ describe('New product routes', () => {
     await act(() => result.current.handleSave({ preventDefault: () => {} } as FormEvent))
 
     expect(result.current.formError).toBe('')
-    expect(writes).toHaveLength(3)
+    expect(writes).toHaveLength(1)
+    expectWritesCoveredBy('products.create', writes)
+  })
+
+  it('saves a product with variants through the routes of products.create', async () => {
+    const writes = recordWrites(method => (method === 'GET' ? detail : { id: 'p1', name: 'Tee' }))
+    const { result } = form()
+    act(() => {
+      result.current.setField('name', 'Tee')
+      result.current.setVariantsMode(true)
+    })
+    await act(() => result.current.handleSave({ preventDefault: () => {} } as FormEvent))
+
+    expect(result.current.formError).toBe('')
     expectWritesCoveredBy('products.create', writes)
   })
 })
