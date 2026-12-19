@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -705,7 +706,7 @@ func TestRead_GivesBackAnAIReadAReaderThatCrashedLeftReserved(t *testing.T) {
 			w := newWorld(t, pdf(), []byte("%PDF-1.4"))
 			reservedAt := w.deps.Now().Add(-tc.age)
 			w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending,
-				AIReads: incoming.MaxAIReads, AIReadsReserved: 1, AIReadReservedAt: &reservedAt}
+				AIReads: incoming.MaxAIReads, AIReadReservations: []incoming.AIReadReservation{{ID: "other", At: reservedAt}}}
 			w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
 			ai := &fakeAI{}
 			w.deps.AI = ai
@@ -717,10 +718,9 @@ func TestRead_GivesBackAnAIReadAReaderThatCrashedLeftReserved(t *testing.T) {
 			assert.Equal(t, incoming.MaxAIReads, rec.AIReads)
 			assert.Equal(t, incoming.ReadDone, rec.Status)
 			if tc.calls == 1 {
-				assert.Zero(t, rec.AIReadsReserved, "the stale reservation is gone and this read's ended")
-				assert.Nil(t, rec.AIReadReservedAt)
+				assert.Empty(t, rec.AIReadReservations, "the stale reservation is gone and this read's ended")
 			} else {
-				assert.Equal(t, 1, rec.AIReadsReserved, "the other reader's reservation stands")
+				assert.Equal(t, []incoming.AIReadReservation{{ID: "other", At: reservedAt}}, rec.AIReadReservations, "the other reader's reservation stands")
 			}
 		})
 	}
@@ -739,9 +739,113 @@ func TestRead_EndsItsReservation(t *testing.T) {
 
 		rec := w.recs.recs["doc-1"]
 		assert.Equal(t, ai.calls, rec.AIReads)
-		assert.Zero(t, rec.AIReadsReserved)
-		assert.Nil(t, rec.AIReadReservedAt)
+		assert.Empty(t, rec.AIReadReservations)
 	}
+}
+
+// QA5 (#232): reader A takes the last AI read and its AI is slow. Reader B
+// gives A's read back as stale, takes it and asks the AI. A ending ends
+// only its own reservation: B's stands, so reader C cannot make a 4th ask
+// while B is still asking.
+func TestRead_ASlowReaderLeavesTheNextReadersReservationAlone(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending, AIReads: incoming.MaxAIReads - 1}
+	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+	ai := &gatedAI{asking: make(chan string), answer: map[string]chan struct{}{"A": make(chan struct{}), "B": make(chan struct{})}}
+	reader := func(name string, after time.Duration) func() error {
+		d := w.deps
+		d.DB, d.AI = mockDB(t), ai.as(name)
+		start := w.deps.Now()
+		d.Now = func() time.Time { return start.Add(after) }
+		return func() error { return NewReader(d).Read(shopCtx(), "doc-1") }
+	}
+	readA, readB, readC := reader("A", 0), reader("B", incoming.AIReadReservationTimeout+time.Minute), reader("C", incoming.AIReadReservationTimeout+time.Minute)
+	pending := func() {
+		rec := w.recs.recs["doc-1"]
+		rec.Status = incoming.ReadPending
+		w.recs.recs["doc-1"] = rec
+	}
+
+	doneA, doneB := make(chan error), make(chan error)
+	go func() { doneA <- readA() }()
+	require.Equal(t, "A", <-ai.asking)
+	go func() { doneB <- readB() }()
+	require.Equal(t, "B", <-ai.asking, "A's reservation is stale: B may ask")
+
+	close(ai.answer["A"])
+	require.NoError(t, <-doneA)
+	rec := w.recs.recs["doc-1"]
+	require.Len(t, rec.AIReadReservations, 1, "B's reservation is intact")
+	assert.Equal(t, w.deps.Now().Add(incoming.AIReadReservationTimeout+time.Minute), rec.AIReadReservations[0].At)
+
+	pending()
+	require.NoError(t, readC())
+	assert.Equal(t, 2, ai.calls, "C may not ask while B is asking: never a 4th ask")
+
+	close(ai.answer["B"])
+	require.NoError(t, <-doneB)
+	rec = w.recs.recs["doc-1"]
+	assert.Empty(t, rec.AIReadReservations)
+	assert.Equal(t, incoming.MaxAIReads+1, rec.AIReads, "A's and B's asks both count")
+}
+
+// QA5 (#232): the AI is given incoming.AIReadTimeout, less than a
+// reservation may stand, so a slow AI does not outlive its reservation.
+func TestRead_GivesTheAILessTimeThanTheReservationStands(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+	ai := &deadlineAI{}
+	w.deps.AI = ai
+
+	before := time.Now()
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	require.True(t, ai.has, "the AI call has a deadline")
+	assert.WithinDuration(t, before.Add(incoming.AIReadTimeout), ai.deadline, time.Minute)
+}
+
+// gatedAI is an AI connection shared by readers: each, by name, tells it
+// is asking and waits for its answer.
+type gatedAI struct {
+	asking chan string
+	answer map[string]chan struct{}
+	mu     sync.Mutex
+	calls  int
+}
+
+func (g *gatedAI) as(name string) procurementDomain.AIParserResolver { return gatedAs{g, name} }
+
+type gatedAs struct {
+	g    *gatedAI
+	name string
+}
+
+func (a gatedAs) Resolve(context.Context) (procurementDomain.AIDocumentParser, error) { return a, nil }
+func (a gatedAs) ExtractLineItems(ctx context.Context, _ procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
+	a.g.mu.Lock()
+	a.g.calls++
+	a.g.mu.Unlock()
+	a.g.asking <- a.name
+	select {
+	case <-a.g.answer[a.name]:
+	case <-ctx.Done():
+		return procurementDomain.DocumentExtractionResult{}, ctx.Err()
+	}
+	return procurementDomain.DocumentExtractionResult{}, nil
+}
+
+// deadlineAI keeps the deadline it was asked with.
+type deadlineAI struct {
+	deadline time.Time
+	has      bool
+}
+
+func (f *deadlineAI) Resolve(context.Context) (procurementDomain.AIDocumentParser, error) {
+	return f, nil
+}
+func (f *deadlineAI) ExtractLineItems(ctx context.Context, _ procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
+	f.deadline, f.has = ctx.Deadline()
+	return procurementDomain.DocumentExtractionResult{}, nil
 }
 
 // textThen reads like fakeText and runs then first: what happens while

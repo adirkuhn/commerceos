@@ -110,15 +110,15 @@ func TestIncomingRead_ConcurrentReadersAskTheAIAtMostMaxAIReads(t *testing.T) {
 	assert.GreaterOrEqual(t, calls, 1)
 	assert.LessOrEqual(t, calls, incoming.MaxAIReads, "never more AI calls than the cap")
 	assert.Equal(t, calls, rec.AIReads, "every ask counted, none left reserved")
-	assert.Zero(t, rec.AIReadsReserved, "every reader ended its reservation (#224)")
-	assert.Nil(t, rec.AIReadReservedAt)
+	assert.Empty(t, rec.AIReadReservations, "every reader ended its reservation (#224)")
 	assert.Equal(t, incoming.ReadDone, rec.Status)
 }
 
 // QA4 (#224): a reader that crashed after taking the last AI read left it
 // reserved in the database. The next reading, once the reservation is
 // older than incoming.AIReadReservationTimeout, gives it back in its first
-// transaction and asks the AI; the reservation's columns round-trip.
+// transaction and asks the AI; the reservations round-trip, each with its
+// own id, and a younger one of a reader still at work stands (#232).
 func TestIncomingRead_AStaleAIReadReservationIsGivenBack(t *testing.T) {
 	t.Parallel()
 	gdb := newIntegrationDB(t)
@@ -136,7 +136,8 @@ func TestIncomingRead_AStaleAIReadReservationIsGivenBack(t *testing.T) {
 		rec, err := repo.LockRecognition(ctx, *d, now)
 		require.NoError(t, err)
 		crashed := now.Add(-incoming.AIReadReservationTimeout - time.Minute)
-		rec.AIReads, rec.AIReadsReserved, rec.AIReadReservedAt = incoming.MaxAIReads, 1, &crashed
+		rec.AIReads = incoming.MaxAIReads
+		rec.AIReadReservations = []incoming.AIReadReservation{{ID: "crashed", At: crashed}, {ID: "at-work", At: now.Add(-time.Minute)}}
 		return repo.SaveRecognition(ctx, rec)
 	}))
 	get := func() *incoming.Recognition {
@@ -150,8 +151,10 @@ func TestIncomingRead_AStaleAIReadReservationIsGivenBack(t *testing.T) {
 		return rec
 	}
 	stored := get()
-	assert.Equal(t, 1, stored.AIReadsReserved)
-	require.NotNil(t, stored.AIReadReservedAt)
+	require.Len(t, stored.AIReadReservations, 2)
+	assert.Equal(t, "crashed", stored.AIReadReservations[0].ID)
+	assert.WithinDuration(t, now.Add(-incoming.AIReadReservationTimeout-time.Minute), stored.AIReadReservations[0].At, time.Millisecond)
+	assert.Equal(t, "at-work", stored.AIReadReservations[1].ID)
 
 	ai := &capAI{}
 	reader := incomingread.NewReader(incomingread.Deps{
@@ -164,7 +167,7 @@ func TestIncomingRead_AStaleAIReadReservationIsGivenBack(t *testing.T) {
 	assert.EqualValues(t, 1, ai.calls.Load(), "the read the crashed reader took is given back and asked")
 	rec := get()
 	assert.Equal(t, incoming.MaxAIReads, rec.AIReads)
-	assert.Zero(t, rec.AIReadsReserved)
-	assert.Nil(t, rec.AIReadReservedAt)
+	require.Len(t, rec.AIReadReservations, 1, "the stale one is gone and this read's ended")
+	assert.Equal(t, "at-work", rec.AIReadReservations[0].ID, "the other reader's reservation stands")
 	assert.Equal(t, incoming.ReadDone, rec.Status)
 }

@@ -293,19 +293,18 @@ func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
 func TestRecognition_ReserveAIRead(t *testing.T) {
 	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 	r := &incoming.Recognition{AIReads: incoming.MaxAIReads - 1}
-	assert.True(t, r.ReserveAIRead(now))
+	assert.True(t, r.ReserveAIRead("a", now))
 	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
-	assert.False(t, r.ReserveAIRead(now), "none left")
+	assert.False(t, r.ReserveAIRead("b", now), "none left")
 	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
 	assert.False(t, r.MayAskAI())
 
-	r.ReleaseAIRead()
+	r.ReleaseAIRead("a")
 	assert.Equal(t, incoming.MaxAIReads-1, r.AIReads, "given back when the AI was not asked")
-	r.ReleaseAIRead()
+	r.ReleaseAIRead("a")
 	assert.Equal(t, incoming.MaxAIReads-1, r.AIReads, "only a reserved read is given back")
-	r.AIReads = 0
-	r.ReleaseAIRead()
-	assert.Zero(t, r.AIReads, "never below none")
+	r.ReleaseAIRead("b")
+	assert.Equal(t, incoming.MaxAIReads-1, r.AIReads, "b never reserved one")
 }
 
 // QA4 (#224): a reservation is kept with the time it was taken until its
@@ -313,57 +312,110 @@ func TestRecognition_ReserveAIRead(t *testing.T) {
 func TestRecognition_AIReadReservationEndsWithItsRead(t *testing.T) {
 	now := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 	r := &incoming.Recognition{}
-	require.True(t, r.ReserveAIRead(now))
-	assert.Equal(t, 1, r.AIReadsReserved)
-	assert.Equal(t, &now, r.AIReadReservedAt)
+	require.True(t, r.ReserveAIRead("a", now))
+	assert.Equal(t, []incoming.AIReadReservation{{ID: "a", At: now}}, r.AIReadReservations)
 
-	r.KeepAIRead()
+	r.KeepAIRead("a")
 	assert.Equal(t, 1, r.AIReads, "the AI was asked: the read counts")
-	assert.Zero(t, r.AIReadsReserved)
-	assert.Nil(t, r.AIReadReservedAt)
-	r.KeepAIRead()
-	assert.Equal(t, 1, r.AIReads, "nothing reserved, nothing to keep")
-	assert.Zero(t, r.AIReadsReserved)
+	assert.Empty(t, r.AIReadReservations)
 
 	// Two readers at once: each ends its own reservation.
-	require.True(t, r.ReserveAIRead(now))
+	require.True(t, r.ReserveAIRead("b", now))
 	later := now.Add(time.Minute)
-	require.True(t, r.ReserveAIRead(later))
+	require.True(t, r.ReserveAIRead("c", later))
 	assert.Equal(t, 3, r.AIReads)
-	assert.Equal(t, 2, r.AIReadsReserved)
-	assert.Equal(t, &later, r.AIReadReservedAt, "the newest reservation's time")
-	r.KeepAIRead()
-	assert.Equal(t, 1, r.AIReadsReserved)
-	assert.NotNil(t, r.AIReadReservedAt, "the other reader's reservation stands")
-	r.ReleaseAIRead()
+	r.KeepAIRead("c")
+	assert.Equal(t, []incoming.AIReadReservation{{ID: "b", At: now}}, r.AIReadReservations, "the other reader's reservation stands")
+	r.ReleaseAIRead("b")
 	assert.Equal(t, 2, r.AIReads)
-	assert.Zero(t, r.AIReadsReserved)
-	assert.Nil(t, r.AIReadReservedAt)
+	assert.Empty(t, r.AIReadReservations)
 }
 
 // QA4 (#224): a reader that crashed between reserving and recording its
 // read never ends its reservation. Older than
 // incoming.AIReadReservationTimeout, the next reservation gives it back
 // first, so the document is not left at the cap with fewer real asks.
+// QA5 (#232): only that one is given back, and should its reader end
+// after all, it touches no other reader's reservation.
 func TestRecognition_ReserveAIReadGivesBackAStaleReservation(t *testing.T) {
 	then := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 	r := &incoming.Recognition{AIReads: incoming.MaxAIReads - 1}
-	require.True(t, r.ReserveAIRead(then))
+	require.True(t, r.ReserveAIRead("crashed", then))
 	// The reader crashed: nothing ends the reservation.
 
 	soon := then.Add(incoming.AIReadReservationTimeout - time.Second)
-	assert.False(t, r.ReserveAIRead(soon), "a reader may still be at work")
+	assert.False(t, r.ReserveAIRead("early", soon), "a reader may still be at work")
 	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
 
 	late := then.Add(incoming.AIReadReservationTimeout)
-	assert.True(t, r.ReserveAIRead(late), "the stale one is given back, then taken again")
+	assert.True(t, r.ReserveAIRead("next", late), "the stale one is given back, then taken again")
 	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
-	assert.Equal(t, 1, r.AIReadsReserved, "only the new reservation")
-	assert.Equal(t, &late, r.AIReadReservedAt)
+	assert.Equal(t, []incoming.AIReadReservation{{ID: "next", At: late}}, r.AIReadReservations, "only the new reservation")
 
 	// The crashed reader came back after all: its reservation is gone,
-	// so it gives nothing back twice.
-	r.ReleaseAIRead()
-	r.ReleaseAIRead()
-	assert.Equal(t, incoming.MaxAIReads-1, r.AIReads)
+	// so it gives nothing back and leaves the new one alone.
+	r.ReleaseAIRead("crashed")
+	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
+	assert.Equal(t, []incoming.AIReadReservation{{ID: "next", At: late}}, r.AIReadReservations)
+}
+
+// QA5 (#232): only the reservations past the timeout are given back; a
+// younger one of a reader still at work stands.
+func TestRecognition_ReserveAIReadGivesBackOnlyTheStaleOnes(t *testing.T) {
+	then := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+	r := &incoming.Recognition{AIReads: incoming.MaxAIReads - 2}
+	require.True(t, r.ReserveAIRead("old", then))
+	young := then.Add(10 * time.Minute)
+	require.True(t, r.ReserveAIRead("young", young))
+
+	late := then.Add(incoming.AIReadReservationTimeout)
+	require.True(t, r.ReserveAIRead("next", late))
+	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
+	assert.Equal(t, []incoming.AIReadReservation{{ID: "young", At: young}, {ID: "next", At: late}}, r.AIReadReservations)
+}
+
+// QA5 (#232): reader A takes the last AI read and is slow; reader B gives
+// A's back as stale and takes it. When A ends, B's reservation stands,
+// so a third reader C cannot ask the AI while B is still asking.
+func TestRecognition_ASlowReaderLeavesTheNextReadersReservationAlone(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// asked is whether A asked the AI after all.
+		asked bool
+		reads int
+	}{
+		// A's ask happened: it counts, the reads tell how often it was
+		// asked.
+		{"A asked the AI", true, incoming.MaxAIReads + 1},
+		{"A did not ask", false, incoming.MaxAIReads},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			then := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
+			r := &incoming.Recognition{AIReads: incoming.MaxAIReads - 1}
+			require.True(t, r.ReserveAIRead("A", then))
+
+			late := then.Add(incoming.AIReadReservationTimeout + time.Minute)
+			require.True(t, r.ReserveAIRead("B", late), "A's is stale")
+			assert.Equal(t, incoming.MaxAIReads, r.AIReads)
+
+			if tc.asked {
+				r.KeepAIRead("A")
+			} else {
+				r.ReleaseAIRead("A")
+			}
+			assert.Equal(t, []incoming.AIReadReservation{{ID: "B", At: late}}, r.AIReadReservations, "B's reservation is intact")
+			assert.Equal(t, tc.reads, r.AIReads)
+			assert.False(t, r.ReserveAIRead("C", late), "never a 4th ask while B asks")
+
+			r.KeepAIRead("B")
+			assert.Equal(t, tc.reads, r.AIReads, "B's ask counts")
+			assert.Empty(t, r.AIReadReservations)
+		})
+	}
+}
+
+// QA5 (#232): the AI is given less time than a reservation may stand, so
+// a slow reader is cut off before its reservation can be taken as stale.
+func TestAIReadTimeoutIsShorterThanTheReservationTimeout(t *testing.T) {
+	assert.Less(t, incoming.AIReadTimeout, incoming.AIReadReservationTimeout)
 }

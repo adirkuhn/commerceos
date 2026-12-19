@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/docread"
@@ -101,9 +102,10 @@ type reading struct {
 // The AI connection is asked outside any transaction, so one of the
 // document's AI reads is taken first, under the recognition's lock, and
 // given back when the AI was not asked: two readers at once never ask it
-// more than incoming.MaxAIReads times in all. A reservation a crashed
-// reader left is given back by a later reading, once older than
-// incoming.AIReadReservationTimeout.
+// more than incoming.MaxAIReads times in all. Each reading ends only its
+// own reservation. A reservation a crashed reader left is given back by a
+// later reading, once older than incoming.AIReadReservationTimeout; the AI
+// is given less time than that (incoming.AIReadTimeout).
 func (r *Reader) Read(ctx context.Context, documentID string) error {
 	var (
 		att  incoming.Attachment
@@ -114,8 +116,9 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		known []suppliersDomain.Supplier
 		skip  bool
 		// reserved is set when one of the document's AI reads was taken
-		// for this reading (incoming.MaxAIReads).
-		reserved bool
+		// for this reading (incoming.MaxAIReads), as reservation.
+		reserved    bool
+		reservation = uuid.NewString()
 	)
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.lock(ctx, documentID)
@@ -139,7 +142,7 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		if known, err = r.d.Suppliers.List(ctx); err != nil {
 			return err
 		}
-		if reserved = rec.ReserveAIRead(r.d.Now().UTC()); reserved {
+		if reserved = rec.ReserveAIRead(reservation, r.d.Now().UTC()); reserved {
 			return r.d.Recognitions.SaveRecognition(ctx, rec)
 		}
 		return nil
@@ -157,7 +160,7 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 			return err
 		}
 		if reserved {
-			endReservation(rec, release)
+			endReservation(rec, reservation, release)
 		}
 		if rec.Status != incoming.ReadPending {
 			if reserved {
@@ -172,18 +175,18 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		return r.finish(ctx, d, rec, rd, in)
 	})
 	if err != nil && reserved {
-		r.endReservation(ctx, documentID, release)
+		r.endReservation(ctx, documentID, reservation, release)
 	}
 	return err
 }
 
 // endReservation ends the reservation of an AI read: given back when the
 // AI was not asked (release), else kept.
-func endReservation(rec *incoming.Recognition, release bool) {
+func endReservation(rec *incoming.Recognition, id string, release bool) {
 	if release {
-		rec.ReleaseAIRead()
+		rec.ReleaseAIRead(id)
 	} else {
-		rec.KeepAIRead()
+		rec.KeepAIRead(id)
 	}
 }
 
@@ -191,13 +194,13 @@ func endReservation(rec *incoming.Recognition, release bool) {
 // before it was recorded: given back when the AI was not asked, so trying
 // again may still ask it, else kept. Should this fail too, a later reading
 // gives the reservation back once it is stale.
-func (r *Reader) endReservation(ctx context.Context, documentID string, release bool) {
+func (r *Reader) endReservation(ctx context.Context, documentID, id string, release bool) {
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.lock(ctx, documentID)
 		if err != nil || d == nil {
 			return err
 		}
-		endReservation(rec, release)
+		endReservation(rec, id, release)
 		return r.d.Recognitions.SaveRecognition(ctx, rec)
 	})
 	if err != nil {
@@ -303,8 +306,11 @@ func (r *Reader) fetch(ctx context.Context, url string) ([]byte, error) {
 // askAI lets the shop's AI connection read the lines when the rules found
 // none (unless it is asked for the supplier only), and the supplier name
 // when they found none or an unbacked one. A failing model changes nothing
-// (docread logs it).
+// (docread logs it). It is given incoming.AIReadTimeout, less than the
+// reading's reservation stands.
 func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading, unidentified, supplierOnly bool) {
+	ctx, cancel := context.WithTimeout(ctx, incoming.AIReadTimeout)
+	defer cancel()
 	res, err := r.docs.AskAI(ctx, f, rd.e.Text, supplierOnly)
 	// Without a connection nothing was sent; a model that failed was
 	// still asked.
