@@ -2,7 +2,12 @@
 # commit and run on the runner (docker-compose.e2e.yml: its own Postgres, no
 # Traefik or MinIO). Every spec runs in one throwaway test shop
 # (frontend/e2e/global-setup.ts). Nightly and by hand; it does not block pull
-# requests. It also runs on a pull request that changes this setup.
+# requests. On a pull request it runs only when the pull request carries the
+# run-e2e label (added, or pushed to while labelled) or changes this setup
+# (the gate job decides; GitHub issue 206).
+#
+# By hand, specs / repeat_each / retries narrow a run, e.g. one spec three
+# times in a row without retries to show it is not flaky.
 #
 # A red nightly run opens (or comments on) one issue labelled e2e-nightly; the
 # next green nightly run closes it (GitHub issue 179). The report and traces
@@ -16,29 +21,75 @@ on:
         description: Report the result to the e2e-nightly issue, as the nightly run does
         type: boolean
         default: false
+      specs:
+        description: Spec files to run, relative to frontend/ (space separated); empty runs them all
+        type: string
+        default: ""
+      repeat_each:
+        description: Run each test this many times
+        type: number
+        default: 1
+      retries:
+        description: Retries per failed test; empty keeps the config's (2 on CI)
+        type: string
+        default: ""
   schedule:
     - cron: "30 2 * * *"
   pull_request:
-    paths:
-      - .github/workflows/e2e.yml
-      - docker-compose.e2e.yml
-      - frontend/playwright.config.ts
-      - frontend/e2e/global-setup.ts
-      - frontend/e2e/global-teardown.ts
-      - frontend/e2e/test-shop.ts
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
 
-# Per trigger: a run started by hand never cancels the nightly run, nor the
-# other way round. A newer run of the same trigger replaces an older one.
-concurrency:
-  group: e2e-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
+  # A pull request runs the suite only with the run-e2e label or when it
+  # changes the e2e setup itself; every other trigger always runs it.
+  gate:
+    name: Run e2e?
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          ADDED_LABEL: ${{ github.event.label.name }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          run=false
+          if [ "$EVENT" != pull_request ]; then
+            run=true
+          elif [ "$ACTION" = labeled ]; then
+            # Only the run-e2e label starts a run; any other label changes nothing.
+            if [ "$ADDED_LABEL" = run-e2e ]; then run=true; fi
+          elif [ "$HAS_LABEL" = true ]; then
+            run=true
+          else
+            files="$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')"
+            setup='\.github/workflows/e2e\.yml|docker-compose\.e2e\.yml|frontend/playwright\.config\.ts|frontend/e2e/(global-setup|global-teardown|test-shop)\.ts'
+            if grep -qxE "$setup" <<<"$files"; then run=true; fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "e2e runs: $run"
+
   e2e:
     name: Playwright e2e (whole stack)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    # Per trigger: a run started by hand never cancels the nightly run, nor
+    # the other way round. A newer run of the same trigger replaces an older
+    # one. On the job, not the workflow: a pull request event that the gate
+    # skips (another label added) must not cancel a running suite.
+    concurrency:
+      group: e2e-${{ github.event_name }}-${{ github.ref }}
+      cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
@@ -115,9 +166,15 @@ jobs:
         working-directory: frontend
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-results.json
+          SPECS: ${{ inputs.specs }}
+          REPEAT_EACH: ${{ inputs.repeat_each || 1 }}
+          RETRIES: ${{ inputs.retries }}
         run: |
           export E2E_JWT_SECRET="$(grep '^JWT_SECRET=' ../.env | cut -d= -f2-)"
-          npx playwright test --workers=2 --reporter=list,html,json
+          extra=(--repeat-each="$REPEAT_EACH")
+          [ -n "$RETRIES" ] && extra+=(--retries="$RETRIES")
+          # SPECS is split on spaces on purpose: one or more spec paths.
+          npx playwright test --workers=2 --reporter=list,html,json "${extra[@]}" $SPECS
 
       # Flaky = failed first, passed on a retry. Their names go into the job
       # summary, and their traces are kept (trace: retain-on-failure keeps the
