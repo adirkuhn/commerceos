@@ -55,13 +55,13 @@ describe('workflow order -> invoice rules', () => {
 
     await waitFor(() => expect(api.createOrderRule).toHaveBeenCalledWith('tok', 'wf-1', {
       name: 'Woo shipped', enabled: true, sources: ['woocommerce'], payment_methods: ['ideal'],
-      payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'shipped', action: 'issue', send_email: true, settle: false, hold_zero_vat: true,
+      payment_kinds: [], payment_accounts: [], paid_at_checkout: false, trigger_status: 'shipped', action: 'issue', send_email: true, settle: true, hold_zero_vat: true,
     }))
     expect(await screen.findByText(/Invoices orders made from/)).toBeInTheDocument()
   })
 
   it('a draft is never emailed', async () => {
-    vi.mocked(api.listOrderRules).mockResolvedValue([rule({ send_email: true })])
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule({ send_email: true, settle: true })])
     vi.mocked(api.updateOrderRule).mockImplementation((_t, id, input) => Promise.resolve(rule({ ...input, id })))
     render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
 
@@ -85,6 +85,51 @@ describe('workflow order -> invoice rules', () => {
     await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ action: 'issue', settle: true })))
     await userEvent.selectOptions(box.getByLabelText('Then'), 'draft')
     expect(box.queryByRole('checkbox', { name: 'Record the payment when the order is paid' })).not.toBeInTheDocument()
+  })
+
+  it('emailing the invoice records the payment too, so a paid order is never asked to pay again (#205)', async () => {
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule()])
+    vi.mocked(api.updateOrderRule).mockImplementation((_t, id, input) => Promise.resolve(rule({ ...input, id })))
+    render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
+
+    const box = within(await screen.findByRole('group', { name: 'POS sales' }))
+    const settle = box.getByRole('checkbox', { name: 'Record the payment when the order is paid' })
+    const email = box.getByRole('checkbox', { name: 'Email it to the customer' })
+    expect(box.queryByText(/An emailed invoice records the payment/)).not.toBeInTheDocument()
+    await userEvent.click(email)
+    expect(settle).toBeChecked()
+    expect(box.getByText(/An emailed invoice records the payment/)).toBeInTheDocument()
+    await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
+    await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ send_email: true, settle: true })))
+
+    await userEvent.click(settle)
+    expect(settle).not.toBeChecked()
+    expect(email).not.toBeChecked()
+    expect(box.queryByText(/An emailed invoice records the payment/)).not.toBeInTheDocument()
+  })
+
+  it('a rule saved before #205 that emails without recording the payment is fixed by ticking it', async () => {
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule({ send_email: true, settle: false })])
+    render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
+
+    const box = within(await screen.findByRole('group', { name: 'POS sales' }))
+    const settle = box.getByRole('checkbox', { name: 'Record the payment when the order is paid' })
+    await userEvent.click(settle)
+    expect(settle).toBeChecked()
+    expect(box.getByRole('checkbox', { name: 'Email it to the customer' })).toBeChecked()
+  })
+
+  it('shows the API refusal of an email without recording the payment inline', async () => {
+    vi.mocked(api.listOrderRules).mockResolvedValue([rule({ send_email: true, settle: false })])
+    vi.mocked(api.updateOrderRule).mockRejectedValue(Object.assign(new Error('a rule that emails the invoice must also record the checkout payment'),
+      { code: 'ORDER_RULE_EMAIL_NEEDS_SETTLE' }))
+    render(<WorkflowOrderRules token="tok" workflowId="wf-1" />)
+
+    const box = within(await screen.findByRole('group', { name: 'POS sales' }))
+    await userEvent.type(box.getByLabelText('Rule name'), '!')
+    await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
+
+    expect(await box.findByRole('alert')).toHaveTextContent(/must also record the checkout payment/)
   })
 
   it('an issuing rule can stop keeping invoices with 0% VAT lines as drafts', async () => {

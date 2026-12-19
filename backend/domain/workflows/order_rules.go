@@ -26,6 +26,9 @@ var (
 	// the shop's.
 	ErrRulePaymentAccountNotFound = errs.New("ORDER_RULE_PAYMENT_ACCOUNT_NOT_FOUND", "that account does not exist")
 	ErrRuleSettleNeedsIssue       = errs.New("ORDER_RULE_SETTLE_NEEDS_ISSUE", "only an issued invoice can be paid")
+	// ErrRuleEmailNeedsSettle: an emailed invoice of a paid order must
+	// record its payment, or it asks the customer to pay again (#205).
+	ErrRuleEmailNeedsSettle = errs.New("ORDER_RULE_EMAIL_NEEDS_SETTLE", "a rule that emails the invoice must also record the checkout payment")
 )
 
 const maxRuleName = 80
@@ -76,7 +79,9 @@ type OrderRule struct {
 	PaidAtCheckout  bool
 	TriggerStatus   oms.SalesOrderStatus
 	Action          RuleAction
-	SendEmail       bool
+	// SendEmail needs Settle: an emailed invoice of a paid order says it
+	// was paid. Only rows saved before #205 can have it without.
+	SendEmail bool
 	// Settle records the payment of a paid order on the invoice, booked
 	// on the financial account of its payment method (RuleSettings), as
 	// at a till the sale is paid when it is made.
@@ -183,6 +188,9 @@ func (r *OrderRule) Revise(in RuleInput, now time.Time) error {
 	}
 	if in.Settle && action != RuleIssue {
 		return ErrRuleSettleNeedsIssue
+	}
+	if in.SendEmail && !in.Settle {
+		return ErrRuleEmailNeedsSettle
 	}
 	if in.Enabled && (!r.Enabled || r.ActiveFrom == nil) {
 		day := dayOf(now)

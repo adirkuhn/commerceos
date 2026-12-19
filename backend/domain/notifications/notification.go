@@ -78,6 +78,10 @@ const (
 	// TypeOrderRuleHeld: a rule that issues kept the invoice as a draft,
 	// for a line at 0% VAT or without a VAT code.
 	TypeOrderRuleHeld Type = "invoices.order_rule.held"
+	// TypeOrderRuleHeldUnsettled: a rule saved before #205 emails the
+	// invoice without recording the payment; on a paid order it keeps the
+	// invoice as a draft instead of emailing "please pay".
+	TypeOrderRuleHeldUnsettled Type = "invoices.order_rule.held_unsettled"
 
 	// TypeIncomingEmailFailing: the shop's mailbox for incoming documents
 	// could not be read (see application/emailin); told once per run of

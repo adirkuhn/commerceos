@@ -174,7 +174,7 @@ func failRule(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, workflows.ErrRuleNameRequired), errors.Is(err, workflows.ErrRuleNameTooLong), errors.Is(err, workflows.ErrRuleUnknownSource),
 		errors.Is(err, workflows.ErrRuleInvalidStatus), errors.Is(err, workflows.ErrRuleInvalidAction), errors.Is(err, workflows.ErrRuleEmailNeedsIssue),
-		errors.Is(err, workflows.ErrRuleBadPayment), errors.Is(err, workflows.ErrRuleSettleNeedsIssue),
+		errors.Is(err, workflows.ErrRuleBadPayment), errors.Is(err, workflows.ErrRuleSettleNeedsIssue), errors.Is(err, workflows.ErrRuleEmailNeedsSettle),
 		errors.Is(err, workflows.ErrRuleWalkInNameInvalid), errors.Is(err, workflows.ErrRulePaymentAccountNotFound):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:

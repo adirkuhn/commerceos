@@ -663,6 +663,7 @@
   "ORDER_RULE_EMAIL_NEEDS_ISSUE": "Só uma fatura emitida pode ser enviada por e-mail: deixe a regra emiti-la.",
   "ORDER_RULE_INVALID_PAYMENT_METHOD": "Um método de pagamento é uma linha de no máximo 100 caracteres.",
   "ORDER_RULE_SETTLE_NEEDS_ISSUE": "Só uma fatura emitida pode ser paga: deixe a regra emiti-la.",
+  "ORDER_RULE_EMAIL_NEEDS_SETTLE": "Uma regra que envia a fatura por e-mail também precisa registrar o pagamento do checkout; senão a fatura de um pedido pago pede ao cliente que pague de novo.",
   "ORDER_RULE_WALK_IN_NAME_INVALID": "O nome para vendas sem cliente é uma linha de no máximo 100 caracteres.",
   "ORDER_RULE_PAYMENT_ACCOUNT_REQUIRED": "Escolha a conta em que a forma de pagamento é recebida.",
   "ORDER_RULE_PAYMENT_METHOD_TWICE": "Cada forma de pagamento pode ter uma conta.",

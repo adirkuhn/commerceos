@@ -663,6 +663,7 @@
   "ORDER_RULE_EMAIL_NEEDS_ISSUE": "Alleen een definitieve factuur kan worden gemaild: laat de regel hem definitief maken.",
   "ORDER_RULE_INVALID_PAYMENT_METHOD": "Een betaalmethode is één regel van maximaal 100 tekens.",
   "ORDER_RULE_SETTLE_NEEDS_ISSUE": "Alleen een definitieve factuur kan betaald worden: laat de regel hem definitief maken.",
+  "ORDER_RULE_EMAIL_NEEDS_SETTLE": "Een regel die de factuur mailt, moet ook de betaling bij het afrekenen vastleggen, anders vraagt de factuur van een betaalde order de klant opnieuw te betalen.",
   "ORDER_RULE_WALK_IN_NAME_INVALID": "De naam voor verkopen zonder klant is één regel van maximaal 100 tekens.",
   "ORDER_RULE_PAYMENT_ACCOUNT_REQUIRED": "Kies de rekening waarop de betaalmethode binnenkomt.",
   "ORDER_RULE_PAYMENT_METHOD_TWICE": "Elke betaalmethode kan één rekening hebben.",
