@@ -508,7 +508,10 @@ paths:
         payout read from the provider's report fits the transaction, the
         transaction is linked to that payout instead and its fee, booked
         when the report was read, is not booked again (fee_detail report;
-        fee_minor is ignored). 409 BANK_PAYOUT_ALREADY_BOOKED,
+        fee_minor is ignored). This holds when the payout is in a locked
+        period too: only the net is booked, dated the transaction's day.
+        A payout read while its period was locked has no fee booked yet,
+        and is booked as above. 409 BANK_PAYOUT_ALREADY_BOOKED,
         BANK_PAYOUT_AMBIGUOUS (more than one report payout fits; the
         message names them); 422 BANK_PAYOUT_NOT_INCOMING,
         BANK_PAYOUT_FEE, BANK_PAYOUT_FEE_ACCOUNT_MISSING,
