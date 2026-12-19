@@ -140,6 +140,7 @@
   "IAM_GROUP_NOT_FOUND": "Group not found.",
   "IAM_NOT_MEMBER": "This user isn’t in the group.",
   "IAM_PERMISSION_INVALID": "This permission isn’t valid. It must look like system.resource.action.",
+  "IAM_PERMISSION_UNKNOWN": "Nothing checks this permission, so it would grant nothing. Pick one from the list.",
   "IAM_PERMISSION_NOT_ASSIGNED": "This permission isn’t assigned to the group.",
   "IMPORT_ALREADY_RUNNING": "An import is already running for this connection.",
   "IMPORT_JOB_NOT_FOUND": "Import not found.",

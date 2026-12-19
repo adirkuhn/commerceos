@@ -9,7 +9,7 @@
     "nameField": "Naam *",
     "nameRequired": "Naam is verplicht",
     "newButton": "+ Nieuwe groep",
-    "newRule": "Nieuwe rechtenregel",
+    "newRule": "Recht om toe te kennen",
     "newTitle": "Nieuwe groep",
     "noMembers": "Nog geen leden.",
     "none": "Nog geen groepen.",
@@ -33,12 +33,38 @@
   },
   "permissions": {
     "assignFailed": "Recht toekennen mislukt",
-    "assigning": "Toekennen...",
-    "format": "Formaat: {systeem}.{resource}.{actie} — bijv. pms.product.create",
-    "loading": "Rechten laden...",
-    "none": "Geen rechten toegekend.",
-    "title_one": "Rechten ({{count}})",
-    "title_other": "Rechten ({{count}})"
+    "assigning": "Toekennen..."
+  },
+  "rules": {
+    "actionOwnCheck": "De actie controleert dit zelf, niet één verzoek.",
+    "actions": {
+      "create": "toevoegen",
+      "delete": "verwijderen",
+      "update": "wijzigen"
+    },
+    "allows": "Staat toe:",
+    "label": "{{resource}}: {{action}}",
+    "notChecked": "Niets controleert dit recht meer: het geeft geen rechten.",
+    "pick": "Kies een recht…",
+    "search": "Rechten zoeken",
+    "systems": {
+      "assistant": "Assistent",
+      "buying": "Inkoop",
+      "contacts": "Contacten",
+      "deliveries": "Eigen bezorging",
+      "finance": "Financiën",
+      "iam": "Gebruikers en groepen",
+      "integrations": "Koppelingen",
+      "marketing": "Marketing",
+      "messages": "Berichten",
+      "oms": "Verkoop",
+      "platform": "Platform",
+      "pms": "Producten",
+      "settings": "Instellingen",
+      "shipping": "Verzending",
+      "storefront": "Webwinkel",
+      "wms": "Magazijn"
+    }
   },
   "unexpectedError": "Onverwachte fout",
   "unknownError": "Onbekende fout",

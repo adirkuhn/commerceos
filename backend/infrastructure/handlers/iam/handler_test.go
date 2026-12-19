@@ -517,6 +517,74 @@ func TestIAM_403_insufficient_role(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }
 
+// ── Tests: the rules an owner can grant (#208) ───────────────────────────────
+
+type stubCatalogue []iamDomain.RuleInfo
+
+func (s stubCatalogue) Catalogue() []iamDomain.RuleInfo { return s }
+
+var catalogue = stubCatalogue{
+	{Rule: "contacts.customer_shipping_addresses.delete", Routes: []string{"DELETE /api/v1/customers/:id/shipping-addresses/:addressId"}},
+	{Rule: "contacts.customers.delete", Routes: []string{"DELETE /api/v1/customers/:id"}},
+	{Rule: "oms.line_item.refund", Routes: []string{}},
+}
+
+func catalogueHandler(assign *stubAssignPermission) *iamhandler.Handler {
+	return iamhandler.NewHandler(
+		&stubCreateGroup{}, &stubUpdateGroup{}, &stubDeleteGroup{}, &stubGetGroup{},
+		&stubListGroups{}, &stubAddMember{}, &stubRemoveMember{},
+		&stubListMembers{}, assign, &stubRevokePermission{},
+		&stubListGroupPermissions{}, &stubUserEffectivePermissions{},
+		&stubListUserActivities{},
+	).WithRuleCatalogue(catalogue)
+}
+
+func TestListPermissionRules_200(t *testing.T) {
+	w := do(t, newTestRouter(catalogueHandler(&stubAssignPermission{})), http.MethodGet, "/api/v1/iam/permission-rules", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data struct {
+			Rules []struct {
+				Rule   string   `json:"rule"`
+				Routes []string `json:"routes"`
+			} `json:"rules"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data.Rules, 3)
+	assert.Equal(t, "contacts.customer_shipping_addresses.delete", body.Data.Rules[0].Rule)
+	assert.Equal(t, []string{"DELETE /api/v1/customers/:id/shipping-addresses/:addressId"}, body.Data.Rules[0].Routes)
+	assert.Equal(t, []string{}, body.Data.Rules[2].Routes, "a use case's own rule lists no route")
+}
+
+func TestListPermissionRules_403_forCustomerUser(t *testing.T) {
+	r := newTestRouter(catalogueHandler(&stubAssignPermission{}))
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/iam/permission-rules", nil)
+	claims := middleware.Claims{UserID: "u", TenantID: "t", Role: middleware.RoleCustomerUser,
+		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(testSecret))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestAssignGroupPermission_knownRule_200(t *testing.T) {
+	w := do(t, newTestRouter(catalogueHandler(&stubAssignPermission{})), http.MethodPost,
+		"/api/v1/iam/groups/group-uuid-1/permissions", map[string]string{"rule": "oms.line_item.refund"})
+	assert.Equal(t, http.StatusOK, w.Code)
+}
+
+// The free-text example used to be pms.product.create, which no route
+// checks: such a rule granted nothing. It is refused now.
+func TestAssignGroupPermission_unknownRule_422(t *testing.T) {
+	w := do(t, newTestRouter(catalogueHandler(&stubAssignPermission{})), http.MethodPost,
+		"/api/v1/iam/groups/group-uuid-1/permissions", map[string]string{"rule": "pms.product.create"})
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "IAM_PERMISSION_UNKNOWN")
+}
+
 // ── Tests: own rules (/iam/me/permissions) ────────────────────────────────────
 
 func doAs(t *testing.T, r *gin.Engine, token, path string) *httptest.ResponseRecorder {

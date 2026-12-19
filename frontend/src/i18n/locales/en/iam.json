@@ -9,7 +9,7 @@
     "nameField": "Name *",
     "nameRequired": "Name is required",
     "newButton": "+ New Group",
-    "newRule": "New permission rule",
+    "newRule": "Permission to grant",
     "newTitle": "New group",
     "noMembers": "No members yet.",
     "none": "No groups yet.",
@@ -33,12 +33,38 @@
   },
   "permissions": {
     "assignFailed": "Failed to assign permission",
-    "assigning": "Assigning...",
-    "format": "Format: {system}.{resource}.{action} — e.g. pms.product.create",
-    "loading": "Loading permissions...",
-    "none": "No permissions assigned.",
-    "title_one": "Permissions ({{count}})",
-    "title_other": "Permissions ({{count}})"
+    "assigning": "Assigning..."
+  },
+  "rules": {
+    "actionOwnCheck": "Checked by the action itself, not by a single request.",
+    "actions": {
+      "create": "add",
+      "delete": "delete",
+      "update": "change"
+    },
+    "allows": "Allows:",
+    "label": "{{resource}}: {{action}}",
+    "notChecked": "Nothing checks this permission any more: it grants nothing.",
+    "pick": "Pick a permission…",
+    "search": "Search permissions",
+    "systems": {
+      "assistant": "Assistant",
+      "buying": "Buying",
+      "contacts": "Contacts",
+      "deliveries": "Own deliveries",
+      "finance": "Finance",
+      "iam": "Users and groups",
+      "integrations": "Integrations",
+      "marketing": "Marketing",
+      "messages": "Messages",
+      "oms": "Sales",
+      "platform": "Platform",
+      "pms": "Products",
+      "settings": "Settings",
+      "shipping": "Shipping",
+      "storefront": "Storefront",
+      "wms": "Warehouse"
+    }
   },
   "unexpectedError": "Unexpected error",
   "unknownError": "Unknown error",

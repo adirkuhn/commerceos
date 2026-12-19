@@ -140,6 +140,7 @@
   "IAM_GROUP_NOT_FOUND": "Groep niet gevonden.",
   "IAM_NOT_MEMBER": "Deze gebruiker zit niet in de groep.",
   "IAM_PERMISSION_INVALID": "Deze rechtenregel is ongeldig. Gebruik de vorm systeem.resource.actie.",
+  "IAM_PERMISSION_UNKNOWN": "Niets controleert deze rechtenregel, dus die geeft geen rechten. Kies er een uit de lijst.",
   "IAM_PERMISSION_NOT_ASSIGNED": "Dit recht is niet aan de groep toegekend.",
   "IMPORT_ALREADY_RUNNING": "Er loopt al een import voor deze koppeling.",
   "IMPORT_JOB_NOT_FOUND": "Import niet gevonden.",

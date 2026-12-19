@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/gin-gonic/gin"
 
@@ -34,7 +36,7 @@ type System struct {
 // RouteAccess is the one table that says who may change state through
 // which route. Keys are "METHOD /full/gin/path". Every write not listed
 // is owner/admin only (default deny); a customer_user passes only with
-// the route's rule (see Rule).
+// the route's rule (see Rules).
 type RouteAccess struct {
 	// Systems: the rule's system for each first path segment under
 	// /api/v1.
@@ -45,6 +47,22 @@ type RouteAccess struct {
 	// Read: requests sent as POST that change nothing (e.g. a PDF bundle
 	// download); every role may make them, like a GET.
 	Read []string
+	// Named gives a route its rule where the one derived from its path
+	// (see Rules) is wrong.
+	Named map[string]iamDomain.Rule
+	// ByParam: routes whose path parameter picks the change
+	// (/bulk/:action): the rule comes from that parameter's value.
+	ByParam map[string]ParamRules
+	// UseCaseRules are rules a use case checks itself, beyond the route
+	// (e.g. a refund while packing): grantable like the route rules.
+	UseCaseRules []iamDomain.Rule
+}
+
+// ParamRules is the rule of each value of a route's path parameter;
+// any other value is refused.
+type ParamRules struct {
+	Param string
+	Rules map[string]iamDomain.Rule
 }
 
 // RouteKey is how RouteAccess names a route.
@@ -52,30 +70,76 @@ func RouteKey(method, path string) string { return method + " " + path }
 
 const apiPrefix = "/api/v1/"
 
-// Rule is the fine-grained rule that lets a customer_user make this
-// write: {system}.{resource}.{action}, where the resource is the route's
-// first path segment (its second under a namespace) and the action is
-// create / update / delete by method, or a POST's own last segment
-// (/invoices/:id/send -> send). Dashes become underscores.
-func (a RouteAccess) Rule(method, path string) (iamDomain.Rule, error) {
-	var segs []string
-	for _, s := range strings.Split(strings.TrimPrefix(path, apiPrefix), "/") {
-		if s != "" {
-			segs = append(segs, s)
+// bulkSegment groups the many-records variant of an action
+// (/invoices/bulk/send): the same change on the same kind of record as
+// the single one, so the same rule.
+const bulkSegment = "bulk"
+
+// Rules gives every write route its rule (#208: one kind of change on one
+// kind of record): {system}.{resource}.{action}.
+//
+// The resource is the route's last record or collection: its non-parameter
+// segments after the namespace, each one followed by an id in singular
+// (/customers/:id/shipping-addresses/:addressId ->
+// customer_shipping_addresses; a bulk segment is skipped). The action is
+// delete for DELETE, update for PUT/PATCH, and for POST create on a
+// collection -- a path also addressed as path/:id..., or a record's
+// sub-collection with a GET (GET /customers/:id/notes) -- or else the
+// POST's own last segment (/invoices/:id/send -> invoices, send). Dashes
+// become underscores. RouteAccess.Named overrides the derived rule of a
+// route; RouteAccess.ByParam routes get theirs from the guard per request.
+//
+// Routes outside /api/v1, reads, and routes whose first segment has no
+// system get no rule (the guard refuses an unclassified write).
+func (a RouteAccess) Rules(routes gin.RoutesInfo) map[string]iamDomain.Rule {
+	collection := map[string]bool{}
+	for _, rt := range routes {
+		segs := strings.Split(rt.Path, "/")
+		for i := 1; i < len(segs); i++ {
+			if isParam(segs[i]) && !isParam(segs[i-1]) {
+				// path/:id/... addresses one record of path.
+				collection[strings.Join(segs[:i], "/")] = true
+			}
+		}
+		parent, _ := splitLast(rt.Path)
+		if _, owner := splitLast(parent); rt.Method == http.MethodGet && isParam(owner) {
+			// A record's listed sub-collection (GET /customers/:id/notes);
+			// a GET right under a collection may be a preview of an
+			// action instead (/customers/company-names-from-billing).
+			collection[rt.Path] = true
 		}
 	}
-	if !strings.HasPrefix(path, apiPrefix) || len(segs) == 0 {
-		return "", fmt.Errorf("route %s %s is not under %s", method, path, apiPrefix)
+	out := map[string]iamDomain.Rule{}
+	for _, rt := range routes {
+		if rt.Method == http.MethodGet || rt.Method == http.MethodHead || !strings.HasPrefix(rt.Path, apiPrefix) {
+			continue
+		}
+		key := RouteKey(rt.Method, rt.Path)
+		if _, ok := a.ByParam[key]; ok {
+			continue
+		}
+		if rule, ok := a.Named[key]; ok {
+			out[key] = rule
+			continue
+		}
+		if rule, ok := a.derive(rt.Method, rt.Path, collection); ok {
+			out[key] = rule
+		}
 	}
+	return out
+}
+
+func (a RouteAccess) derive(method, path string, collection map[string]bool) (iamDomain.Rule, bool) {
+	segs := strings.Split(strings.TrimPrefix(path, apiPrefix), "/")
 	sys, ok := a.Systems[segs[0]]
 	if !ok {
-		return "", fmt.Errorf("route %s %s: no system for /%s in the route access table", method, path, segs[0])
+		return "", false
 	}
-	resource := segs[0]
-	resourceAt := 0
+	body := segs
 	if sys.Namespace && len(segs) > 1 && !isParam(segs[1]) {
-		resource, resourceAt = segs[1], 1
+		body = segs[1:]
 	}
+	body = slices.DeleteFunc(slices.Clone(body), func(s string) bool { return s == bulkSegment || s == "" })
 	var action string
 	switch method {
 	case http.MethodDelete:
@@ -83,14 +147,62 @@ func (a RouteAccess) Rule(method, path string) (iamDomain.Rule, error) {
 	case http.MethodPut, http.MethodPatch:
 		action = "update"
 	default:
-		last := segs[len(segs)-1]
-		if len(segs) == resourceAt+1 || isParam(last) {
+		last := body[len(body)-1]
+		if isParam(last) || len(body) == 1 || collection[path] {
 			action = "create"
 		} else {
-			action = last
+			action, body = last, body[:len(body)-1]
 		}
 	}
-	return iamDomain.Rule(sys.Name + "." + ruleWord(resource) + "." + ruleWord(action)), nil
+	return iamDomain.Rule(sys.Name + "." + resourceName(body) + "." + ruleWord(action)), true
+}
+
+// resourceName joins a path's non-parameter segments: a segment followed
+// by an id names one record of it (singular), the last one stays as is.
+func resourceName(body []string) string {
+	var words []string
+	for i, s := range body {
+		if isParam(s) {
+			continue
+		}
+		last := true
+		for _, rest := range body[i+1:] {
+			if !isParam(rest) {
+				last = false
+				break
+			}
+		}
+		if !last && i+1 < len(body) && isParam(body[i+1]) {
+			s = Singular(s)
+		}
+		words = append(words, ruleWord(s))
+	}
+	return strings.Join(words, "_")
+}
+
+// Singular is the one-record form of a collection's path segment, for
+// the plurals the API's paths use.
+func Singular(s string) string {
+	switch {
+	case strings.HasSuffix(s, "series"), strings.HasSuffix(s, "ss"):
+		return s
+	case strings.HasSuffix(s, "ies"):
+		return strings.TrimSuffix(s, "ies") + "y"
+	case strings.HasSuffix(s, "sses"), strings.HasSuffix(s, "ches"), strings.HasSuffix(s, "shes"),
+		strings.HasSuffix(s, "xes"), strings.HasSuffix(s, "uses"):
+		return strings.TrimSuffix(s, "es")
+	case strings.HasSuffix(s, "s"):
+		return strings.TrimSuffix(s, "s")
+	}
+	return s
+}
+
+func splitLast(path string) (string, string) {
+	i := strings.LastIndex(path, "/")
+	if i < 0 {
+		return "", path
+	}
+	return path[:i], path[i+1:]
 }
 
 func isParam(seg string) bool { return strings.HasPrefix(seg, ":") || strings.HasPrefix(seg, "*") }
@@ -98,11 +210,22 @@ func isParam(seg string) bool { return strings.HasPrefix(seg, ":") || strings.Ha
 func ruleWord(s string) string { return strings.ReplaceAll(s, "-", "_") }
 
 // RoleGuard enforces RouteAccess on every route it is mounted over (the
-// whole JWT-protected /api/v1). Reads (GET/HEAD) pass for every role;
-// owners, admins and super_admin pass for everything; a customer_user
-// passes Staff and Read routes, and any other write only while holding
-// its rule. Must be placed after JWT.
-func RoleGuard(access RouteAccess, perms PermissionChecker) gin.HandlerFunc {
+// whole JWT-protected /api/v1). Mount Handler before the routes, then
+// Load the registered routes once they are all there.
+type RoleGuard struct {
+	access RouteAccess
+	perms  PermissionChecker
+	open   map[string]bool
+	loaded atomic.Pointer[loadedRules]
+}
+
+type loadedRules struct {
+	byRoute   map[string]iamDomain.Rule
+	byParam   map[string]ParamRules
+	catalogue []iamDomain.RuleInfo
+}
+
+func NewRoleGuard(access RouteAccess, perms PermissionChecker) *RoleGuard {
 	open := map[string]bool{}
 	for _, k := range access.Staff {
 		open[k] = true
@@ -110,6 +233,79 @@ func RoleGuard(access RouteAccess, perms PermissionChecker) gin.HandlerFunc {
 	for _, k := range access.Read {
 		open[k] = true
 	}
+	g := &RoleGuard{access: access, perms: perms, open: open}
+	g.loaded.Store(&loadedRules{byRoute: map[string]iamDomain.Rule{}})
+	return g
+}
+
+// Load works out the rule of every registered write route (RouteAccess.Rules).
+func (g *RoleGuard) Load(routes gin.RoutesInfo) {
+	rules := g.access.Rules(routes)
+	for k := range g.open {
+		delete(rules, k)
+	}
+	registered := map[string]bool{}
+	for _, rt := range routes {
+		registered[RouteKey(rt.Method, rt.Path)] = true
+	}
+	byParam := map[string]ParamRules{}
+	for key, pr := range g.access.ByParam {
+		if registered[key] {
+			byParam[key] = pr
+		}
+	}
+	g.loaded.Store(&loadedRules{byRoute: rules, byParam: byParam,
+		catalogue: catalogue(rules, byParam, g.access.UseCaseRules)})
+}
+
+// Rule is the rule that lets a customer_user make this write; false when
+// the route is open to every role or unclassified. param reads a path
+// parameter of the request (for ByParam routes).
+func (g *RoleGuard) Rule(method, path string, param func(string) string) (iamDomain.Rule, bool) {
+	key := RouteKey(method, path)
+	loaded := g.loaded.Load()
+	if pr, ok := loaded.byParam[key]; ok {
+		rule, ok := pr.Rules[param(pr.Param)]
+		return rule, ok
+	}
+	rule, ok := loaded.byRoute[key]
+	return rule, ok
+}
+
+// Catalogue lists every rule an owner can grant -- exactly the rules the
+// guard checks, plus the use cases' own -- each with the writes it
+// allows, sorted by rule.
+func (g *RoleGuard) Catalogue() []iamDomain.RuleInfo { return g.loaded.Load().catalogue }
+
+func catalogue(rules map[string]iamDomain.Rule, byParam map[string]ParamRules, useCaseRules []iamDomain.Rule) []iamDomain.RuleInfo {
+	byRule := map[iamDomain.Rule][]string{}
+	for key, rule := range rules {
+		byRule[rule] = append(byRule[rule], key)
+	}
+	for key, pr := range byParam {
+		for value, rule := range pr.Rules {
+			byRule[rule] = append(byRule[rule], fmt.Sprintf("%s (%s=%s)", key, pr.Param, value))
+		}
+	}
+	for _, rule := range useCaseRules {
+		if _, ok := byRule[rule]; !ok {
+			byRule[rule] = []string{}
+		}
+	}
+	out := make([]iamDomain.RuleInfo, 0, len(byRule))
+	for rule, keys := range byRule {
+		slices.Sort(keys)
+		out = append(out, iamDomain.RuleInfo{Rule: rule, Routes: keys})
+	}
+	slices.SortFunc(out, func(a, b iamDomain.RuleInfo) int { return strings.Compare(string(a.Rule), string(b.Rule)) })
+	return out
+}
+
+// Handler: reads (GET/HEAD) pass for every role; owners, admins and
+// super_admin pass for everything; a customer_user passes Staff and Read
+// routes, and any other write only while holding its rule. Must be placed
+// after JWT.
+func (g *RoleGuard) Handler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
 			c.Next()
@@ -129,19 +325,18 @@ func RoleGuard(access RouteAccess, perms PermissionChecker) gin.HandlerFunc {
 			FailErr(c, http.StatusForbidden, "FORBIDDEN", ErrReadOnlyRole)
 			return
 		}
-		key := RouteKey(c.Request.Method, c.FullPath())
-		if open[key] {
+		if g.open[RouteKey(c.Request.Method, c.FullPath())] {
 			c.Next()
 			return
 		}
-		rule, err := access.Rule(c.Request.Method, c.FullPath())
-		if err != nil {
+		rule, ok := g.Rule(c.Request.Method, c.FullPath(), c.Param)
+		if !ok {
 			// Unclassified (a test walks every route so this can't ship):
 			// refuse rather than guess.
 			FailErr(c, http.StatusForbidden, "FORBIDDEN", ErrReadOnlyRole)
 			return
 		}
-		allowed, err := perms.HasPermission(c.Request.Context(), claims.UserID, rule)
+		allowed, err := g.perms.HasPermission(c.Request.Context(), claims.UserID, rule)
 		if err != nil {
 			Fail(c, http.StatusInternalServerError, "INTERNAL", "permission check failed")
 			return
