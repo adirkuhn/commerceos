@@ -31,6 +31,7 @@ vi.mock('../../iam/api', () => ({
   addMember: vi.fn(),
   removeMember: vi.fn(),
   listGroupPermissions: vi.fn(),
+  listPermissionRules: vi.fn(),
   assignPermission: vi.fn(),
   revokePermission: vi.fn(),
   getUserActivities: vi.fn(),
@@ -72,6 +73,8 @@ beforeEach(() => {
   vi.mocked(teamApi.listInvites).mockResolvedValue([])
   vi.mocked(iamApi.listGroups).mockResolvedValue([])
   vi.mocked(iamApi.getUserActivities).mockResolvedValue({ activities: [] })
+  vi.mocked(iamApi.listGroupPermissions).mockResolvedValue({ permissions: [] })
+  vi.mocked(iamApi.listPermissionRules).mockResolvedValue({ rules: [] })
 })
 
 describe('Users page — real member data', () => {
@@ -185,6 +188,24 @@ describe('Users page — groups panel', () => {
     fireEvent.click(screen.getByRole('button', { name: /^add$/i }))
 
     await waitFor(() => expect(iamApi.addMember).toHaveBeenCalledWith('test-token', 'g-1', { user_id: 'u-1' }))
+  })
+
+  it('grants a rule picked from the rules the API checks (#208)', async () => {
+    vi.mocked(iamApi.listGroups).mockResolvedValue([group()])
+    vi.mocked(iamApi.listMembers).mockResolvedValue({ members: [] })
+    vi.mocked(iamApi.listGroupPermissions).mockResolvedValue({ permissions: ['pms.product.create'] })
+    vi.mocked(iamApi.listPermissionRules).mockResolvedValue({ rules: [
+      { rule: 'contacts.customer_shipping_addresses.delete', routes: ['DELETE /api/v1/customers/:id/shipping-addresses/:addressId'] },
+    ] })
+    vi.mocked(iamApi.assignPermission).mockResolvedValue(null)
+    renderAt(<Users />, '/users', '/users/groups/g-1')
+
+    expect(await screen.findByText('Nothing checks this permission any more: it grants nothing.')).toBeInTheDocument()
+    expect(screen.queryByRole('textbox', { name: 'Permission to grant' })).not.toBeInTheDocument()
+    fireEvent.change(await screen.findByRole('combobox', { name: 'Permission to grant' }), { target: { value: 'contacts.customer_shipping_addresses.delete' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
+
+    await waitFor(() => expect(iamApi.assignPermission).toHaveBeenCalledWith('test-token', 'g-1', { rule: 'contacts.customer_shipping_addresses.delete' }))
   })
 })
 
