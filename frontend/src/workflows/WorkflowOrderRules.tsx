@@ -82,6 +82,10 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
       draft.send_email = false
       draft.settle = false
     }
+    // An emailed invoice records the payment (#205): without it a paid
+    // order's invoice asks the customer to pay again.
+    if (p.send_email) draft.settle = true
+    if (p.settle === false) draft.send_email = false
     patch(row.key, { draft })
   }
 
@@ -221,6 +225,7 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
               )}
             </div>
             {d.action === 'issue' && d.settle && <p className="text-2xs text-ink-4">{t('orderRules.settleHelp')}</p>}
+            {d.action === 'issue' && d.send_email && <p className="text-2xs text-ink-4">{t('orderRules.settleWithEmail')}</p>}
             {d.action === 'issue' && <p className="text-2xs text-ink-4">{t(d.hold_zero_vat ? 'orderRules.holdZeroVatHelp' : 'orderRules.holdZeroVatOffHelp')}</p>}
             {row.saved?.enabled && row.saved.active_from && <p className="text-2xs text-ink-4">{t('orderRules.activeFrom', { date: formatDate(row.saved.active_from) })}</p>}
             {row.error && <p role="alert" className="text-2xs text-danger">{row.error}</p>}

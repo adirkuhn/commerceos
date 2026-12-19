@@ -19,7 +19,7 @@ var (
 	OrderRuleCreated = defineAction("settings.order_invoice_rule.created",
 		"An order -> invoice rule was added to a workflow. data: workflow_id, name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle.")
 	OrderRuleUpdated = defineAction("settings.order_invoice_rule.updated",
-		"An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle, active_from).")
+		"An order -> invoice rule was changed, turned on or off (changes: name, enabled, sources, payment_method_count, trigger_status, action, send_email, settle, active_from). data: reason email_needs_settle when the system turned settle on for a rule that emails (#205); absent on an edit.")
 	OrderRuleDeleted = defineAction("settings.order_invoice_rule.deleted",
 		"An order -> invoice rule was deleted. data: name.")
 	OrderRuleApplied = defineAction("invoices.order_rule.applied",
@@ -27,7 +27,7 @@ var (
 	OrderRuleFailed = defineAction("invoices.order_rule.failed",
 		"A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code.")
 	OrderRuleHeld = defineAction("invoices.order_rule.held",
-		"A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many).")
+		"A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code, or (reason email_needs_settle) the rule emails without recording the payment and the order is paid. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many 0% lines), reason (only email_needs_settle; absent for 0% lines).")
 	OrderRuleSettingsUpdated = defineAction("settings.order_rule_settings.updated",
 		"The shop's settings for every order rule were saved; entity_id is the tenant (changes: walk_in_name).")
 )

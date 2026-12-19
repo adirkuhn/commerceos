@@ -129,6 +129,10 @@
         "held": {
           "title": "Invoice for order {{number}} kept as draft",
           "message": "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT. Check their VAT and issue it."
+        },
+        "held_unsettled": {
+          "title": "Invoice for order {{number}} kept as draft",
+          "message": "Rule “{{rule}}” emails the invoice without recording the payment, and this order is paid. Turn on recording the payment in the rule, then issue the invoice."
         }
       }
     },
