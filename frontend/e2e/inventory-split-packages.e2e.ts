@@ -16,6 +16,22 @@ async function addLine(page: Page, quantity: string, grams: string) {
   await dialog.getByLabel('Weight (g)').press('Enter')
 }
 
+// Opens the product's stock and the bulk lot's action sheet. Clicking the
+// name leaves the pointer on it, which opens the product's hover card (a
+// dialog too) after a moment; once its summary loads it can grow over the
+// lot row and, with the pointer then on the card, stay open, so the action
+// sheet was not the last dialog (#232). Move away first, as a person would,
+// and wait for the card to go.
+async function openLotActions(page: Page, name: string, lot: string) {
+  await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
+  await page.getByText(name).first().click()
+  await page.mouse.move(0, 0)
+  await expect(page.getByRole('dialog', { name })).toBeHidden()
+  // The bulk SKU's lot: its packages' lots, from the second session on,
+  // carry the same number further down.
+  await page.getByRole('cell', { name: lot, exact: true }).first().click()
+}
+
 // The Carne Seca flow: a simple product sold by the kilo, received as one
 // lot, split from that lot's row into weighed packages. Each weight must
 // become its own variant (one SKU per variant is what channel pushes
@@ -46,11 +62,8 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
       method: 'POST', body: { warehouse_id: warehouse.id, batch_id: bulkLot.id, type: 'receipt', quantity_delta: 5000 },
     })
 
-    await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
-    await page.getByText(name).first().click()
-    await page.getByRole('cell', { name: lot, exact: true }).click()
-    // The lot's action sheet (the stock panel behind it has a button of that name too).
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Split into packages' }).click()
+    await openLotActions(page, name, lot)
+    await page.getByRole('dialog').getByRole('button', { name: 'Split into packages' }).click()
 
     const dialog = page.getByRole('dialog', { name: 'Split into packages' })
     await expect(dialog.getByLabel('From lot')).toHaveValue(`${warehouse.id}|${bulkLot.id}`)
@@ -81,10 +94,8 @@ test('split a weight-pool lot into packages: one variant per weight, restocked n
     expect(bulkAfter?.quantity).toBe(5000 - 3 * 380 - 430)
 
     // A later session: the same weight restocks its package, same lot batch.
-    await page.goto(`/inventory?q=${encodeURIComponent(name)}`)
-    await page.getByText(name).first().click()
-    await page.getByRole('cell', { name: lot, exact: true }).first().click()
-    await page.getByRole('dialog').last().getByRole('button', { name: 'Split into packages' }).click()
+    await openLotActions(page, name, lot)
+    await page.getByRole('dialog').getByRole('button', { name: 'Split into packages' }).click()
     await addLine(page, '2', '380')
     await page.getByRole('dialog', { name: 'Split into packages' }).getByRole('button', { name: 'Create packages' }).click()
     await expect(page.getByRole('dialog', { name: 'Packages created' }).getByText('+2 · restocked')).toBeVisible()

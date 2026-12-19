@@ -54,11 +54,21 @@ var (
 	createIndexRE = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+(?:ONLY\s+)?([a-z0-9_."]+)`)
 	createTableRE = regexp.MustCompile(`(?is)\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z0-9_."]+)`)
 	alterTableRE  = regexp.MustCompile(`(?is)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?([a-z0-9_."]+)`)
-	// ADD [CONSTRAINT name] UNIQUE|PRIMARY KEY, and whether USING INDEX
-	// follows (a constraint over an index already built, which builds none).
-	addKeyRE      = regexp.MustCompile(`(?is)\bADD\s+(?:CONSTRAINT\s+(?:"[^"]+"|\S+)\s+)?(UNIQUE|PRIMARY\s+KEY)\b(\s+USING\s+INDEX\b)?`)
-	noTxRE        = regexp.MustCompile(`(?m)^--\s*\+goose\s+NO\s+TRANSACTION\s*$`)
-	lineCommentRE = regexp.MustCompile(`(?m)--.*$`)
+	// One ADD clause of an ALTER TABLE: ADD [CONSTRAINT name]
+	// UNIQUE|PRIMARY KEY|EXCLUDE, and whether USING INDEX follows (a
+	// constraint over an index already built, which builds none; EXCLUDE
+	// has no such form).
+	addKeyRE = regexp.MustCompile(`(?is)^\s*ADD\s+(?:CONSTRAINT\s+(?:"[^"]+"|\S+)\s+)?(UNIQUE|PRIMARY\s+KEY|EXCLUDE)\b(\s+USING\s+INDEX\b)?`)
+	// ADD [COLUMN] [IF NOT EXISTS] name type …: the column's definition,
+	// where a UNIQUE or PRIMARY KEY builds an index too (#232). The name is
+	// checked against addConstraintWords: without COLUMN, "ADD UNIQUE (x)"
+	// reads the same way.
+	addColumnRE        = regexp.MustCompile(`(?is)^\s*ADD\s+(?:COLUMN\s+)?(?:IF\s+NOT\s+EXISTS\s+)?("[^"]+"|\S+)\s+(.*)$`)
+	addConstraintWords = map[string]bool{"constraint": true, "unique": true, "primary": true, "exclude": true, "foreign": true, "check": true}
+	columnKeyRE        = regexp.MustCompile(`(?is)\b(UNIQUE|PRIMARY\s+KEY)\b`)
+	stringLiteralRE    = regexp.MustCompile(`'(?:[^']|'')*'`)
+	noTxRE             = regexp.MustCompile(`(?m)^--\s*\+goose\s+NO\s+TRANSACTION\s*$`)
+	lineCommentRE      = regexp.MustCompile(`(?m)--.*$`)
 )
 
 // indexProblems says what is wrong with the indexes of one migration's Up
@@ -66,8 +76,9 @@ var (
 // CONCURRENTLY without "-- +goose NO TRANSACTION" (Postgres refuses it in
 // a transaction), or a UNIQUE or PRIMARY KEY constraint added to an
 // existing table without USING INDEX, which builds its index in place and
-// locks the table against writes meanwhile (#224). Constraints written in
-// CREATE TABLE are on a new, empty table and fine.
+// locks the table against writes meanwhile (#224). The same goes for a
+// column added UNIQUE or PRIMARY KEY and for an EXCLUDE constraint (#232).
+// Constraints written in CREATE TABLE are on a new, empty table and fine.
 func indexProblems(sql string) []string {
 	noTx := noTxRE.MatchString(sql)
 	up := sql
@@ -100,15 +111,71 @@ func indexProblems(sql string) []string {
 			if created[table] {
 				continue
 			}
-			for _, k := range addKeyRE.FindAllStringSubmatch(stmt[a[1]:end], -1) {
-				if k[2] == "" {
+			for _, clause := range topLevelClauses(stmt[a[1]:end]) {
+				if k := addKeyRE.FindStringSubmatch(clause); k != nil {
 					kind := strings.ToUpper(strings.Join(strings.Fields(k[1]), " "))
-					out = append(out, kind+" constraint on "+table+" builds its index in place: build it CONCURRENTLY and add the constraint USING INDEX")
+					switch {
+					case kind == "EXCLUDE":
+						out = append(out, "EXCLUDE constraint on "+table+" builds its index in place and locks the table against writes; Postgres has no CONCURRENTLY form for it")
+					case k[2] == "":
+						out = append(out, kind+" constraint on "+table+" builds its index in place: build it CONCURRENTLY and add the constraint USING INDEX")
+					}
+					continue
+				}
+				c := addColumnRE.FindStringSubmatch(clause)
+				if c == nil || addConstraintWords[strings.ToLower(c[1])] {
+					continue
+				}
+				if k := columnKeyRE.FindStringSubmatch(withoutParens(c[2])); k != nil {
+					kind := strings.ToUpper(strings.Join(strings.Fields(k[1]), " "))
+					out = append(out, kind+" column "+strings.Trim(c[1], `"`)+" on "+table+" builds its index in place: add the column, build the index CONCURRENTLY, then add the constraint USING INDEX")
 				}
 			}
 		}
 	}
 	return out
+}
+
+// topLevelClauses splits the clauses of an ALTER TABLE at the commas that
+// are not inside parentheses or a string, so "numeric(10,2)" stays whole.
+func topLevelClauses(s string) []string {
+	var out []string
+	depth, start, quoted := 0, 0, false
+	for i, r := range s {
+		switch {
+		case r == '\'':
+			quoted = !quoted
+		case quoted:
+		case r == '(':
+			depth++
+		case r == ')':
+			depth--
+		case r == ',' && depth == 0:
+			out = append(out, s[start:i])
+			start = i + 1
+		}
+	}
+	return append(out, s[start:])
+}
+
+// withoutParens drops string literals and everything inside parentheses
+// from a column definition (a CHECK, a DEFAULT, a type's size), leaving
+// the words that say what the column is.
+func withoutParens(s string) string {
+	s = stringLiteralRE.ReplaceAllString(s, "''")
+	var b strings.Builder
+	depth := 0
+	for _, r := range s {
+		switch {
+		case r == '(':
+			depth++
+		case r == ')':
+			depth--
+		case depth == 0:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func TestNewIndexMigrationsBuildConcurrently(t *testing.T) {
@@ -156,6 +223,22 @@ func TestIndexProblems(t *testing.T) {
 		"a foreign key or check constraint":           {"-- +goose Up\nALTER TABLE orders ADD CONSTRAINT orders_fk FOREIGN KEY (x) REFERENCES things (id), ADD CONSTRAINT orders_ck CHECK (x > 0);", 0},
 		"a unique constraint only in Down":            {"-- +goose Up\nALTER TABLE orders DROP CONSTRAINT orders_x_key;\n-- +goose Down\nALTER TABLE orders ADD CONSTRAINT orders_x_key UNIQUE (x);", 0},
 		"a unique constraint named only in a comment": {"-- +goose Up\n-- ALTER TABLE orders ADD CONSTRAINT orders_x_key UNIQUE (x)\nALTER TABLE orders ADD COLUMN y int;", 0},
+		// #232: a column added UNIQUE or PRIMARY KEY, and an EXCLUDE
+		// constraint, build an index in place too.
+		"a column added unique":                         {"-- +goose Up\nALTER TABLE orders ADD COLUMN x text UNIQUE;", 1},
+		"a column added unique without COLUMN":          {"-- +goose Up\nALTER TABLE orders ADD x text NOT NULL DEFAULT '' UNIQUE;", 1},
+		"a column added if missing with a named unique": {"-- +goose Up\nALTER TABLE orders ADD COLUMN IF NOT EXISTS x numeric(10,2) CONSTRAINT orders_x_key UNIQUE;", 1},
+		"a column added as primary key":                 {"-- +goose Up\nALTER TABLE orders ADD COLUMN id bigserial PRIMARY KEY;", 1},
+		"a unique column among other changes":           {"-- +goose Up\nALTER TABLE orders ADD COLUMN y int,\n  ADD COLUMN z numeric(10, 2) UNIQUE;", 1},
+		"a unique column inside a DO block":             {"-- +goose Up\nDO $$ BEGIN\n  ALTER TABLE orders ADD COLUMN x text UNIQUE;\nEND $$;", 1},
+		"a plain column added":                          {"-- +goose Up\nALTER TABLE orders ADD COLUMN x numeric(10,2) NOT NULL DEFAULT 0 REFERENCES things (id);", 0},
+		"a column whose default or check says unique":   {"-- +goose Up\nALTER TABLE orders ADD COLUMN kind text NOT NULL DEFAULT 'unique' CHECK (kind IN ('unique', 'primary key'));", 0},
+		"a column whose name starts with unique":        {"-- +goose Up\nALTER TABLE orders ADD COLUMN unique_code text;", 0},
+		"a unique column on a table it creates":         {"-- +goose Up\nCREATE TABLE things (id uuid);\nALTER TABLE things ADD COLUMN x text UNIQUE;", 0},
+		"an exclusion constraint on an existing table":  {"-- +goose Up\nALTER TABLE orders ADD CONSTRAINT orders_no_overlap EXCLUDE USING gist (tenant_id WITH =, during WITH &&);", 1},
+		"an unnamed exclusion constraint":               {"-- +goose Up\nALTER TABLE orders ADD EXCLUDE (x WITH =);", 1},
+		"an exclusion constraint on a table it creates": {"-- +goose Up\nCREATE TABLE things (x int);\nALTER TABLE things ADD CONSTRAINT things_x_excl EXCLUDE (x WITH =);", 0},
+		"an exclusion constraint only in Down":          {"-- +goose Up\nALTER TABLE orders DROP CONSTRAINT orders_no_overlap;\n-- +goose Down\nALTER TABLE orders ADD CONSTRAINT orders_no_overlap EXCLUDE (x WITH =);", 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := indexProblems(tc.sql); len(got) != tc.want {

@@ -15,14 +15,20 @@ const rulesCache = new Map<string, Promise<string[]>>()
 // READ_ONLY_ROLE (CodedApiError announces READ_ONLY_REFUSED): the hidden
 // actions then show, or the stale ones hide. At most once per
 // REFRESH_GAP_MS, so a burst of refusals asks once.
+//
+// #232: a failed read leaves no cache entry, so "is anything cached" can't
+// tell whether a read-only user is on screen. asked records that some
+// screen read the rules (never for owners and admins), and a refresh then
+// reads again even after a failure, or the hidden actions never came back.
 const REFRESH_GAP_MS = 2000
 let version = 0
 let lastRefresh = 0
+let asked = false
 const listeners = new Set<() => void>()
 
 function refreshRules(): void {
   const now = Date.now()
-  if (rulesCache.size === 0 || now - lastRefresh < REFRESH_GAP_MS) return
+  if (!asked || now - lastRefresh < REFRESH_GAP_MS) return
   lastRefresh = now
   rulesCache.clear()
   version++
@@ -47,11 +53,12 @@ function isRefusal(err: unknown): boolean {
 
 function myRules(token: string, userId: string): Promise<string[]> {
   const key = `${userId}:${token}`
+  asked = true
   let p = rulesCache.get(key)
   if (!p) {
     p = getMyPermissions(token).then(r => r.permissions)
     // Told once per read, not once per action asking. A failed read is
-    // not kept: the next screen asks again.
+    // not kept: the next screen, a focus or a refusal asks again.
     p.catch(err => {
       rulesCache.delete(key)
       if (!isRefusal(err)) showApiError(err)
@@ -93,4 +100,5 @@ export function useCanWrite(rule: string | readonly string[]): boolean {
 export function clearRulesCache(): void {
   rulesCache.clear()
   lastRefresh = 0
+  asked = false
 }
