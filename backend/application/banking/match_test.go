@@ -230,10 +230,22 @@ func (f *memInvoices) BookPayment(_ context.Context, p invoices.Payment) error {
 	return invoices.ErrPaymentNotFound
 }
 
-// memIncoming holds incoming documents.
+// memIncoming holds incoming documents; its *InTx methods stand in for
+// the incoming use case and note each call.
 type memIncoming struct {
-	m    *memMatch
-	byID map[string]*incoming.Document
+	m       *memMatch
+	byID    map[string]*incoming.Document
+	useCase []string
+}
+
+func (f *memIncoming) AddPaymentInTx(ctx context.Context, p *incoming.Payment) error {
+	f.useCase = append(f.useCase, "add "+p.DocumentID)
+	return f.AddPayment(ctx, p)
+}
+
+func (f *memIncoming) DeletePaymentInTx(ctx context.Context, documentID, paymentID string) error {
+	f.useCase = append(f.useCase, "delete "+documentID+" "+paymentID)
+	return f.DeletePayment(ctx, documentID, paymentID)
 }
 
 func (f *memIncoming) Get(_ context.Context, id string) (*incoming.Document, error) {
@@ -312,7 +324,7 @@ func setupMatch(t *testing.T) (*bankingapp.Service, matchDeps) {
 		payments: map[string]banking.LinkedPayment{}, payTx: map[string]string{}, ibans: map[string]string{}}
 	inv := &memInvoices{m: m, byID: map[string]*invoices.Invoice{}}
 	inc := &memIncoming{m: m, byID: map[string]*incoming.Document{}}
-	return svc.WithMatching(m, inv, inv, inc), matchDeps{deps: d, match: m, inv: inv, inc: inc}
+	return svc.WithMatching(m, inv, inv, inc, inc), matchDeps{deps: d, match: m, inv: inv, inc: inc}
 }
 
 func vat21() *string { s := "vat-21"; return &s }
@@ -474,9 +486,21 @@ func TestLink_IncomingDocument(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, banking.Matched, m.Transaction.State())
 	assert.Equal(t, incoming.StatePaid, d.inc.byID["doc-1"].Settlement(now).State)
+	assert.Equal(t, []string{"add doc-1"}, d.inc.useCase, "recorded through the incoming use case, which records its event (#210)")
+	assert.NotContains(t, d.outbox.Subjects(), "incoming.payment.recorded", "not twice")
 
 	_, err = svc.Link(shopCtx(), tx.ID, bankingapp.LinkInput{InvoiceID: "nope"})
 	assert.Error(t, err)
+
+	pay := m.Payments[0]
+	m, err = svc.Unlink(shopCtx(), tx.ID, bankingapp.UnlinkInput{PaymentID: pay.PaymentID})
+	require.NoError(t, err)
+	assert.Empty(t, m.Payments)
+	assert.Empty(t, d.inc.byID["doc-1"].Payments)
+	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.unmatched")
+	assert.Equal(t, "delete doc-1 "+pay.PaymentID, d.inc.useCase[len(d.inc.useCase)-1],
+		"deleted through the incoming use case (#210), not the repository")
+	assert.NotContains(t, d.outbox.Subjects(), "incoming.payment.deleted", "the use case records it, not banking")
 }
 
 func TestLink_WrongDirection(t *testing.T) {
