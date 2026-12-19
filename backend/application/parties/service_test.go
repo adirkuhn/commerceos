@@ -43,6 +43,8 @@ type store struct {
 	parties  []parties.Party
 	bookings map[string][]parties.Booking
 	asked    [][]string
+	// readBookings are the parties whose bookings were read.
+	readBookings []string
 }
 
 func (s *store) ByKeys(_ context.Context, _ parties.Kind, vats, kvks, ibans, emails []string) ([]parties.Party, error) {
@@ -55,6 +57,7 @@ func (s *store) ByName(_ context.Context, _ parties.Kind, name string) ([]partie
 }
 func (s *store) All(context.Context, parties.Kind) ([]parties.Party, error) { return s.parties, nil }
 func (s *store) Bookings(_ context.Context, _ parties.Kind, id string) ([]parties.Booking, error) {
+	s.readBookings = append(s.readBookings, id)
 	return s.bookings[id], nil
 }
 
@@ -179,6 +182,24 @@ func TestMergeSuppliers(t *testing.T) {
 	_, listed := f.outbox.Events[1].Data()["repost"]
 	assert.False(t, listed, "nothing to post again")
 	assert.ErrorIs(t, f.svc.MergeSuppliers(ctx, "keep", "nobody"), suppliers.ErrSupplierNotFound)
+}
+
+// A super admin runs past row-level security, so another shop's party is
+// found by id; merging it must not move that shop's references.
+func TestMerge_refuses_a_party_of_another_shop(t *testing.T) {
+	f := setUp(t, periods.Lock{})
+	f.customers.byID["keep"] = customers.Customer{ID: "keep", TenantID: "shop-a", FirstName: "Jan"}
+	f.customers.byID["drop"] = customers.Customer{ID: "drop", TenantID: "shop-b", FirstName: "J."}
+	f.suppliers.byID["keep"] = suppliers.Supplier{ID: "keep", TenantID: "shop-a", Name: "Groothandel"}
+	f.suppliers.byID["drop"] = suppliers.Supplier{ID: "drop", TenantID: "shop-b", Name: "Groothandel BV"}
+	f.store.bookings["drop"] = []parties.Booking{{Auto: true, Date: june(1), SourceType: "sales_invoice", SourceID: "inv-b"}}
+
+	assert.ErrorIs(t, f.svc.MergeCustomers(ctx, "keep", "drop"), customers.ErrCustomerNotFound)
+	assert.ErrorIs(t, f.svc.MergeSuppliers(ctx, "keep", "drop"), suppliers.ErrSupplierNotFound)
+	assert.Empty(t, f.customers.merged)
+	assert.Empty(t, f.suppliers.merged)
+	assert.Empty(t, f.outbox.Events)
+	assert.Empty(t, f.store.readBookings, "another shop's bookings are not read")
 }
 
 func TestMerge_many_bookings_ask_for_everything_to_be_posted_again(t *testing.T) {

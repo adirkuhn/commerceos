@@ -3,8 +3,10 @@ package parties
 import (
 	"sort"
 
+	"github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/periods"
+	"github.com/adirkuhn/commerceos/domain/suppliers"
 )
 
 type keyed struct {
@@ -250,20 +252,40 @@ func SameName(c Candidate, stored []Party) []Party {
 
 var reasonOrder = map[Reason]int{ByVAT: 0, ByKVK: 1, ByIBAN: 2, ByEmail: 3, ByNamePostcode: 4, ByName: 5}
 
+// Ref names a stored party: its id and its shop.
+type Ref struct{ ID, TenantID string }
+
+// CheckPair allows merging drop into keep at all: two of one shop, not
+// the same one. Parties of two shops are not found for each other: a
+// super admin's merge runs past row-level security, so the shop is
+// compared here too.
+func CheckPair(kind Kind, keep, drop Ref) error {
+	if keep.TenantID != drop.TenantID {
+		if kind == Supplier {
+			return suppliers.ErrSupplierNotFound
+		}
+		return customers.ErrCustomerNotFound
+	}
+	if keep.ID == drop.ID {
+		return ErrMergeSame
+	}
+	return nil
+}
+
 // CheckMerge allows removing a party whose bookings are drop's: the
 // merge posts each again naming the one kept, which only a document's
 // entry in an open period can be. One named on an entry typed in by hand,
 // or on one in a locked period, is kept instead.
-func CheckMerge(keepID, dropID string, drop []Booking, lock periods.Lock) error {
-	if keepID == dropID {
-		return ErrMergeSame
+func CheckMerge(kind Kind, keep, drop Ref, bookings []Booking, lock periods.Lock) error {
+	if err := CheckPair(kind, keep, drop); err != nil {
+		return err
 	}
-	for _, b := range drop {
+	for _, b := range bookings {
 		if !b.Auto {
 			return ErrMergeManual
 		}
 	}
-	for _, b := range drop {
+	for _, b := range bookings {
 		if lock.Locked(b.Date) {
 			return ErrMergeLocked
 		}

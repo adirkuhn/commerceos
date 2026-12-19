@@ -7,9 +7,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/dedupe"
 	"github.com/adirkuhn/commerceos/domain/parties"
 	"github.com/adirkuhn/commerceos/domain/periods"
+	"github.com/adirkuhn/commerceos/domain/suppliers"
 )
 
 const iban1 = "NL91ABNA0417164300"
@@ -152,11 +154,22 @@ func TestCheckMerge(t *testing.T) {
 	lock := periods.Lock{YearsTo: &yearEnd}
 	open := []parties.Booking{{EntryID: "e1", Auto: true, Date: jun, SourceType: "sales_invoice", SourceID: "i1"}}
 
-	assert.ErrorIs(t, parties.CheckMerge("a", "a", nil, lock), parties.ErrMergeSame)
-	assert.NoError(t, parties.CheckMerge("a", "b", nil, lock))
-	assert.NoError(t, parties.CheckMerge("a", "b", open, lock))
-	assert.ErrorIs(t, parties.CheckMerge("a", "b", append(open, parties.Booking{Auto: true, Date: jan}), lock), parties.ErrMergeLocked)
-	assert.ErrorIs(t, parties.CheckMerge("a", "b", append(open, parties.Booking{Date: jun}), lock), parties.ErrMergeManual)
+	a, b := parties.Ref{ID: "a", TenantID: "shop-1"}, parties.Ref{ID: "b", TenantID: "shop-1"}
+	assert.ErrorIs(t, parties.CheckMerge(parties.Customer, a, a, nil, lock), parties.ErrMergeSame)
+	assert.NoError(t, parties.CheckMerge(parties.Customer, a, b, nil, lock))
+	assert.NoError(t, parties.CheckMerge(parties.Customer, a, b, open, lock))
+	assert.ErrorIs(t, parties.CheckMerge(parties.Customer, a, b, append(open, parties.Booking{Auto: true, Date: jan}), lock), parties.ErrMergeLocked)
+	assert.ErrorIs(t, parties.CheckMerge(parties.Customer, a, b, append(open, parties.Booking{Date: jun}), lock), parties.ErrMergeManual)
+}
+
+func TestCheckPair_two_shops_are_not_found_for_each_other(t *testing.T) {
+	keep, drop := parties.Ref{ID: "a", TenantID: "shop-1"}, parties.Ref{ID: "b", TenantID: "shop-2"}
+	assert.ErrorIs(t, parties.CheckPair(parties.Customer, keep, drop), customers.ErrCustomerNotFound)
+	assert.ErrorIs(t, parties.CheckPair(parties.Supplier, keep, drop), suppliers.ErrSupplierNotFound)
+	assert.ErrorIs(t, parties.CheckMerge(parties.Customer, keep, drop, nil, periods.Lock{}), customers.ErrCustomerNotFound)
+	drop.TenantID = "shop-1"
+	assert.NoError(t, parties.CheckPair(parties.Customer, keep, drop))
+	assert.ErrorIs(t, parties.CheckPair(parties.Supplier, keep, keep), parties.ErrMergeSame)
 }
 
 func TestRepost(t *testing.T) {
