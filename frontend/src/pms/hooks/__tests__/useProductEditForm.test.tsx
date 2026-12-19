@@ -5,6 +5,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { useProductEditForm } from '../useProductEditForm'
 import type { Product, ProductDetail, SKU } from '../../types'
 import type { TenantSettings } from '../../../settings/types'
+import { CodedApiError } from '../../../api/codedApiError'
+import i18n from 'i18next'
 
 vi.mock('../../api', () => ({
   getProduct: vi.fn(),
@@ -28,9 +30,12 @@ const submit = { preventDefault: () => {} } as FormEvent
 
 function setup(productId: string | null, tenantSettings: TenantSettings | null = null) {
   const onCreate = vi.fn((_: unknown) => Promise.resolve({ ...product, id: 'new-1', name: 'New' }))
+  const onCreateSimple = vi.fn((_: unknown) => Promise.resolve<ProductDetail>({
+    product: { ...product, id: 'new-1', name: 'New' }, variants: [{ ...variant, id: 'new-var', product_id: 'new-1', skus: [sku] }],
+  }))
   const onUpdate = vi.fn((_id: string, _p: unknown) => Promise.resolve({ ...product, slug: 'tee-2' }))
-  const hook = renderHook(() => useProductEditForm({ token: 'tok', productId, tenantSettings, onCreate, onUpdate }))
-  return { ...hook, onCreate, onUpdate }
+  const hook = renderHook(() => useProductEditForm({ token: 'tok', productId, tenantSettings, onCreate, onCreateSimple, onUpdate }))
+  return { ...hook, onCreate, onCreateSimple, onUpdate }
 }
 
 beforeEach(() => {
@@ -66,9 +71,9 @@ describe('useProductEditForm', () => {
     expect(result.current.sku.currency).toBe('GBP')
   })
 
-  it('creating a flat product writes product, default variant and SKU, then switches to the saved id', async () => {
+  it('creating a flat product sends product, default variant and SKU in one call, then switches to the saved id', async () => {
     vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
-    const { result, onCreate } = setup(null)
+    const { result, onCreate, onCreateSimple } = setup(null)
     act(() => {
       result.current.setField('name', 'New')
       result.current.setSkuField('skuCode', 'NEW-1')
@@ -76,10 +81,61 @@ describe('useProductEditForm', () => {
     })
     await act(() => result.current.handleSave(submit))
 
-    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'New', has_variants: false }))
-    expect(onCreate.mock.calls[0][0]).not.toHaveProperty('slug')
-    expect(pmsApi.createVariant).toHaveBeenCalledWith('tok', 'new-1', { name: 'New' })
-    expect(pmsApi.createSKU).toHaveBeenCalledWith('tok', 'new-var', expect.objectContaining({ sku_code: 'NEW-1', price_minor_units: 500, unit_type: 'unit' }))
+    expect(onCreateSimple).toHaveBeenCalledTimes(1)
+    expect(onCreateSimple.mock.calls[0][0]).toMatchObject({ name: 'New', status: 'draft',
+      sku: expect.objectContaining({ sku_code: 'NEW-1', price_minor_units: 500, unit_type: 'unit' }) })
+    expect(onCreateSimple.mock.calls[0][0]).not.toHaveProperty('slug')
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(pmsApi.createVariant).not.toHaveBeenCalled()
+    expect(pmsApi.createSKU).not.toHaveBeenCalled()
+    expect(result.current.savedProductId).toBe('new-1')
+  })
+
+  it('creating a flat product without a SKU code sends no SKU', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
+    const { result, onCreateSimple } = setup(null)
+    act(() => result.current.setField('name', 'New'))
+    await act(() => result.current.handleSave(submit))
+
+    expect(onCreateSimple.mock.calls[0][0]).not.toHaveProperty('sku')
+  })
+
+  // #223: the one call saves all or nothing, so a failed save says nothing
+  // was saved, and Save again makes the product once.
+  it('a failed simple create saves nothing, says why, and Save again creates the product once', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
+    const { result, onCreate, onCreateSimple } = setup(null)
+    act(() => {
+      result.current.setField('name', 'New')
+      result.current.setSkuField('skuCode', 'NEW-1')
+    })
+    onCreateSimple.mockRejectedValueOnce(new CodedApiError('SKU_CODE_TAKEN', 'sku code already exists'))
+
+    await act(() => result.current.handleSave(submit))
+    expect(result.current.formError).toBe(i18n.t('pms:errors.createSimpleProduct', { reason: i18n.t('errors:SKU_CODE_TAKEN') }))
+    expect(result.current.savedProductId).toBeNull()
+
+    act(() => result.current.setSkuField('skuCode', 'NEW-2'))
+    await act(() => result.current.handleSave(submit))
+    expect(onCreateSimple).toHaveBeenCalledTimes(2)
+    expect(onCreateSimple.mock.calls[1][0]).toMatchObject({ sku: expect.objectContaining({ sku_code: 'NEW-2' }) })
+    expect(onCreate).not.toHaveBeenCalled()
+    expect(pmsApi.createVariant).not.toHaveBeenCalled()
+    expect(pmsApi.createSKU).not.toHaveBeenCalled()
+    expect(result.current.formError).toBe('')
+    expect(result.current.savedProductId).toBe('new-1')
+  })
+
+  it('creating a product with variants still creates only the product', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1', has_variants: true }, variants: [] })
+    const { result, onCreate, onCreateSimple } = setup(null)
+    act(() => result.current.setField('name', 'New'))
+    await act(() => result.current.handleEnableVariants())
+    await act(() => result.current.handleSave(submit))
+
+    expect(onCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'New', has_variants: true }))
+    expect(onCreateSimple).not.toHaveBeenCalled()
+    expect(pmsApi.createVariant).not.toHaveBeenCalled()
     expect(result.current.savedProductId).toBe('new-1')
   })
 
@@ -110,8 +166,10 @@ describe('useProductEditForm', () => {
   })
 
   it('surfaces a save failure as formError', async () => {
-    const { result, onCreate } = setup(null)
-    onCreate.mockRejectedValueOnce(new Error('nope'))
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product, variants: [] })
+    const { result, onUpdate } = setup('prod-1')
+    await waitFor(() => expect(result.current.fields.name).toBe('Tee'))
+    onUpdate.mockRejectedValueOnce(new Error('nope'))
     await act(() => result.current.handleSave(submit))
     expect(result.current.formError).toBe('nope')
     expect(result.current.saving).toBe(false)

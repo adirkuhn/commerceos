@@ -1,6 +1,6 @@
 import i18next from 'i18next'
 import { useState, useEffect, useCallback } from 'react'
-import type { Product, CreateProductPayload, UpdateProductPayload } from '../types'
+import type { Product, ProductDetail, CreateProductPayload, CreateSimpleProductPayload, UpdateProductPayload } from '../types'
 import * as api from '../api'
 import type { ProductStockFilter } from '../api'
 import { notifyProductsChanged, subscribeProductsChanged } from '../productsBus'
@@ -16,6 +16,7 @@ interface UseProductsState {
 interface UseProductsActions {
   refresh: () => void
   create: (payload: CreateProductPayload) => Promise<Product>
+  createSimple: (payload: CreateSimpleProductPayload) => Promise<ProductDetail>
   update: (id: string, payload: UpdateProductPayload) => Promise<Product>
   remove: (id: string) => Promise<void>
 }
@@ -60,6 +61,13 @@ export function useProducts(token: string, params: { page?: number; perPage?: nu
     return product
   }, [token, load])
 
+  const createSimple = useCallback(async (payload: CreateSimpleProductPayload): Promise<ProductDetail> => {
+    const detail = await api.createSimpleProduct(token, payload)
+    await load()
+    notifyProductsChanged()
+    return detail
+  }, [token, load])
+
   const update = useCallback(async (id: string, payload: UpdateProductPayload): Promise<Product> => {
     const updated = await api.updateProduct(token, id, payload)
     await load()
@@ -72,5 +80,5 @@ export function useProducts(token: string, params: { page?: number; perPage?: nu
     notifyProductsChanged()
   }, [token, load])
 
-  return { products, total, loading, error, refresh: load, create, update, remove }
+  return { products, total, loading, error, refresh: load, create, createSimple, update, remove }
 }

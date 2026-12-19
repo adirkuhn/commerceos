@@ -127,6 +127,37 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
 
+  /pms/products/simple:
+    post:
+      operationId: createSimpleProduct
+      summary: Create a product without variants, with its default variant and SKU
+      description: >
+        Writes the product, its one default variant and (when sku is given)
+        that variant's SKU in one transaction: either all three exist
+        afterwards or none does, so a failed save can be sent again without
+        leaving a product without a variant or making it twice. Raises the
+        same events as createProduct, createVariant and createSKU. A
+        product with variants is made with createProduct and createVariant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSimpleProductRequest'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetailResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /pms/products/{id}:
     get:
       operationId: getProduct
@@ -1797,6 +1828,23 @@ components:
         tags:
           type: array
           items: { type: string }
+
+    CreateSimpleProductRequest:
+      type: object
+      required: [name, status]
+      properties:
+        name: { type: string, minLength: 1 }
+        description: { type: string }
+        category_id: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ProductStatus' }
+        tags:
+          type: array
+          items: { type: string }
+        variant_name:
+          type: string
+          description: The default variant's name; omitted or empty takes the product's name.
+        sku:
+          $ref: '#/components/schemas/CreateSKURequest'
 
     ProductTexts:
       type: object

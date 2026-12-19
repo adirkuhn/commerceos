@@ -384,6 +384,19 @@ export interface CreateProductPayload {
 // lets a duplicated product's permanent "-copy" slug be corrected.
 export type UpdateProductPayload = CreateProductPayload & { slug?: string }
 
+// A product without variants with its default variant and, when sku is
+// given, that variant's SKU -- saved together or not at all (POST
+// /pms/products/simple). variant_name defaults to the product's name.
+export interface CreateSimpleProductPayload {
+  name: string
+  description?: string
+  category_id?: string | null
+  status: ProductStatus
+  tags?: string[]
+  variant_name?: string
+  sku?: CreateSKUPayload
+}
+
 export interface CreateVariantPayload {
   name: string
   position?: number

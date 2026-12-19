@@ -2,7 +2,7 @@ import type {
   ProductTexts,
   Category, Product, ProductDetail, Variant, SKU, SKUSummary, Media, ResolveBarcodeResult,
   CreateCategoryPayload, UpdateCategoryPayload,
-  CreateProductPayload, UpdateProductPayload,
+  CreateProductPayload, UpdateProductPayload, CreateSimpleProductPayload,
   CreateVariantPayload, UpdateVariantPayload,
   CreateSKUPayload, UpdateSKUPayload,
   SKUMarginInsight, SKUCostPriceHistoryEntry, SKUPriceHistoryEntry, MarginReportRow, SKUSupplierCosts,
@@ -99,6 +99,12 @@ export async function listProducts(token: string, params: ListProductsParams = {
 
 export function createProduct(token: string, payload: CreateProductPayload): Promise<Product> {
   return request<Product>(`${base()}/products`, { method: 'POST', body: JSON.stringify(payload) }, token)
+}
+
+// Saves a product without variants together with its default variant and
+// SKU: all or nothing, so a failed save can simply be sent again.
+export function createSimpleProduct(token: string, payload: CreateSimpleProductPayload): Promise<ProductDetail> {
+  return request<ProductDetail>(`${base()}/products/simple`, { method: 'POST', body: JSON.stringify(payload) }, token)
 }
 
 export function getProduct(token: string, id: string): Promise<ProductDetail> {

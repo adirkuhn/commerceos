@@ -75,7 +75,7 @@ export default function Products() {
   // Back/Forward to a URL with a different ?q= updates the box too.
   useEffect(() => { setSearchInput(search) }, [search])
 
-  const { products, total, loading, error, refresh, create: createProduct, update: updateProduct, remove: removeProduct } =
+  const { products, total, loading, error, refresh, create: createProduct, createSimple: createSimpleProduct, update: updateProduct, remove: removeProduct } =
     useProducts(token ?? '', { page, perPage: PAGE_SIZE, search })
   const { categories, create: createCategory, update: updateCategory } = useCategories(token ?? '')
 
@@ -134,6 +134,11 @@ export default function Products() {
     showSaved(created.id)
     return created
   }
+  const handleCreateSimpleProduct = async (payload: Parameters<typeof createSimpleProduct>[0]) => {
+    const created = await createSimpleProduct(payload)
+    showSaved(created.product.id)
+    return created
+  }
 
   if (editingId !== null) {
     return (
@@ -143,6 +148,7 @@ export default function Products() {
         onCreateCategory={createCategory}
         onUpdateCategory={updateCategory}
         onCreate={handleCreateProduct}
+        onCreateSimple={handleCreateSimpleProduct}
         onUpdate={updateProduct}
         onClose={closeEditor}
       />

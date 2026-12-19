@@ -333,6 +333,7 @@ POST /api/v1/pms/products/:id/merge -> pms.products.merge
 POST /api/v1/pms/products/:id/merge-preview -> pms.products.merge_preview
 PUT /api/v1/pms/products/:id/translations -> pms.product_translations.update
 POST /api/v1/pms/products/:id/variants -> pms.products.variants
+POST /api/v1/pms/products/simple -> pms.products.create
 DELETE /api/v1/pms/scale-code-aliases/:id -> pms.scale_code_aliases.delete
 DELETE /api/v1/pms/skus/:id -> pms.skus.delete
 PATCH /api/v1/pms/skus/:id -> pms.skus.update

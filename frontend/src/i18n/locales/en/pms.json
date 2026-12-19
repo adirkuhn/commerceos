@@ -285,6 +285,7 @@
   "errors": {
     "addSku": "Failed to add SKU",
     "chooseMergeTarget": "choose the product to merge into",
+    "createSimpleProduct": "Nothing was saved: {{reason}} Fix it and save again.",
     "enableVariants": "Failed to enable variants",
     "mergePreview": "Failed to preview the merge",
     "saveProduct": "Failed to save product",
