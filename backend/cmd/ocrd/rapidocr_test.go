@@ -135,22 +135,22 @@ func TestReadFallsBackToTesseractWhenRapidOCRIsDown(t *testing.T) {
 	}
 }
 
+// A RapidOCR that answers only after a minute is given up on: the read
+// comes back from Tesseract alone. Whether it gave up is told by what was
+// read, not by how long it took (a loaded machine is slow).
 func TestReadGivesUpOnASlowRapidOCR(t *testing.T) {
 	rapid := &fakeRapidOCR{handle: func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done():
-		case <-time.After(5 * time.Second):
+			return
+		case <-time.After(time.Minute):
 		}
 		answer(rapidReceipt)(w, r)
 	}}
 	var logs bytes.Buffer
 	h := rapidHandler(tesseractReads(map[string]string{"6": "TOTAAL 24,10"}), rapid.start(t), 50*time.Millisecond, &logs)
-	start := time.Now()
 	res := decodeRead(t, post(t, h, "/read", pngBytes(t, 10, 10)))
-	if took := time.Since(start); took > 2*time.Second {
-		t.Errorf("waited %s for RapidOCR", took)
-	}
-	if res.Text != "TOTAAL 24,10" || len(res.Alternatives) != 2 {
+	if res.Text != "TOTAAL 24,10" || len(res.Alternatives) != 2 || slices.Contains(methods(res.Alternatives), "rapidocr") {
 		t.Errorf("read = %+v", res)
 	}
 	if !strings.Contains(logs.String(), "level=WARN") {
