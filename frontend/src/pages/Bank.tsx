@@ -1,5 +1,6 @@
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import { idFromPath } from '../routes'
 import { BankAccountPage } from '../bank/BankAccountPage'
 import { BankConnections } from '../bank/BankConnections'
@@ -18,6 +19,9 @@ import { bankAccountPath } from '../bank/bankPaths'
 // /bank/connections/callback).
 export default function Bank() {
   const { token } = useAuth()
+  // The role guard's rules for adding an account and importing a statement.
+  const canAdd = useCanWrite('finance.bank_accounts.create')
+  const canImport = useCanWrite('finance.bank_imports.create')
   const location = useLocation()
   const navigate = useNavigate()
   const id = idFromPath(location.pathname, '/bank')
@@ -47,5 +51,5 @@ export default function Bank() {
   }
   return <BankAccounts token={token ?? ''} onOpen={accountId => navigate(`/bank/${encodeURIComponent(accountId)}`)}
     onRules={() => navigate('/bank/rules')} onPayments={() => navigate('/bank/payments')}
-    onConnections={() => navigate('/bank/connections')} />
+    onConnections={() => navigate('/bank/connections')} canAdd={canAdd} canImport={canImport} />
 }

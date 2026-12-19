@@ -31,7 +31,9 @@ function narrow(f: ListFilter): IncomingFilter {
 // Incoming (/incoming): what the shop received, newest first. Files dropped
 // anywhere on the page become drafts of the kind picked next to the
 // button, one per file. Documents can be picked to book or delete together.
-export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: string) => void }) {
+// canCreate: whether the user may make documents (upload, drop, New);
+// without it those are left out.
+export function IncomingList({ token, onOpen, canCreate = true }: { token: string; onOpen: (id: string) => void; canCreate?: boolean }) {
   const { t } = useTranslation(['incoming', 'common'])
   const { formatDate } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
@@ -99,6 +101,7 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
   function onDrop(e: DragEvent) {
     e.preventDefault()
     setDragging(false)
+    if (!canCreate) return
     void upload(Array.from(e.dataTransfer.files))
   }
 
@@ -135,7 +138,7 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
 
   return (
     <div className={clsx('flex flex-col h-full', dragging && 'ring-2 ring-inset ring-accent')}
-      onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
+      onDragOver={e => { if (canCreate && e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDragging(true) } }}
       onDragLeave={e => { if (e.currentTarget === e.target) setDragging(false) }}
       onDrop={onDrop} data-testid="incoming-drop">
       {confirmDialog}
@@ -153,25 +156,27 @@ export function IncomingList({ token, onOpen }: { token: string; onOpen: (id: st
         </div>
         {docs && <span className="text-xs text-ink-4">{t('list.count', { count: docs.length })}</span>}
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
-        <div className="ml-auto flex items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-ink-3">
-            {t('drop.as')}
-            <select value={kind} onChange={e => setKind(e.target.value as IncomingKind)}
-              className="rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink">
-              {KINDS.map(k => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}
-            </select>
-          </label>
-          <input ref={picker} type="file" multiple hidden accept="application/pdf,image/png,image/jpeg,.xml,application/xml,text/xml"
-            data-testid="incoming-file-input" onChange={e => { void upload(Array.from(e.target.files ?? [])); e.target.value = '' }} />
-          <button type="button" onClick={() => picker.current?.click()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
-            <FileUp size={13} /> {t('drop.pick')}
-          </button>
-          <button type="button" onClick={() => { void startEmpty() }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
-            <Plus size={13} /> {t('list.new')}
-          </button>
-        </div>
+        {canCreate && (
+          <div className="ml-auto flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-ink-3">
+              {t('drop.as')}
+              <select value={kind} onChange={e => setKind(e.target.value as IncomingKind)}
+                className="rounded-md border border-line bg-raised px-2 py-1 text-xs text-ink">
+                {KINDS.map(k => <option key={k} value={k}>{t(`kind.${k}`)}</option>)}
+              </select>
+            </label>
+            <input ref={picker} type="file" multiple hidden accept="application/pdf,image/png,image/jpeg,.xml,application/xml,text/xml"
+              data-testid="incoming-file-input" onChange={e => { void upload(Array.from(e.target.files ?? [])); e.target.value = '' }} />
+            <button type="button" onClick={() => picker.current?.click()}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
+              <FileUp size={13} /> {t('drop.pick')}
+            </button>
+            <button type="button" onClick={() => { void startEmpty() }}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
+              <Plus size={13} /> {t('list.new')}
+            </button>
+          </div>
+        )}
       </div>
       {(uploading > 0 || uploadErrors.length > 0 || notice) && (
         <div className="px-5 py-2 border-b border-line text-xs space-y-0.5" aria-live="polite">

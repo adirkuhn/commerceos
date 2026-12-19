@@ -5,6 +5,7 @@ import { subPathSegments } from '../routes'
 import { InvoiceTabs } from '../invoices/InvoiceTabs'
 import { RecurringRoute } from '../invoices/recurring/RecurringRoute'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import { apiErrorText } from '../api/apiErrorText'
 import { NEW_RECORD, useRoutedEditor } from '../routing/useRoutedEditor'
 import { useStackNavigation } from '../routing/useStackNavigation'
@@ -23,6 +24,9 @@ import { entityPath } from '../entities/entityTypes'
 // changed at /invoices/external/<id>.
 export default function Invoices() {
   const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canCreate = useCanWrite('oms.invoices.create')
+  const canRecordExternal = useCanWrite('oms.invoices.external')
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/invoices')
   const { open } = useStackNavigation()
   // A new draft's first save moves the URL to its id; the editor stays as
@@ -50,8 +54,8 @@ export default function Invoices() {
     <div className="flex flex-col h-full">
       {editingId === null && <InvoiceTabs current="invoices" />}
       {editingId === null
-        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={() => { setCreatedId(null); openNew() }}
-            onRecordExternal={() => navigate('/invoices/external/new')} />
+        ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={canCreate ? () => { setCreatedId(null); openNew() } : undefined}
+            onRecordExternal={canRecordExternal ? () => navigate('/invoices/external/new') : undefined} />
         : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
             onSaved={inv => { if (editingId === NEW_RECORD) { setCreatedId(inv.id); showSaved(inv.id) } }}
             onIssued={(inv, send) => send ? open(`/invoices/${encodeURIComponent(inv.id)}?send=${send}`) : openEdit(inv.id)} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onClose={close} />}

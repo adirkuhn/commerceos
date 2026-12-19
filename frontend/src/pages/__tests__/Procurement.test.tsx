@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { act } from 'react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { clearRulesCache } from '../../auth/useCanWrite'
 import i18next from 'i18next'
 import Procurement from '../Procurement'
 import { renderAt } from '../../test/renderAt'
@@ -11,9 +12,15 @@ import type { Supplier } from '../../suppliers/types'
 import type { Warehouse } from '../../inventory/types'
 import type { Product, ProductDetail } from '../../pms/types'
 
+// role / rules: a read-only user and the rules their groups hold.
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
+  useAuth: () => ({
+    token: 'test-token', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null,
+    login: vi.fn(), logout: vi.fn(), isAuthenticated: true,
+  }),
 }))
+vi.mock('../../iam/api', () => ({ getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })) }))
 
 vi.mock('../../procurement/api', () => ({
   listPurchaseOrders: vi.fn(),
@@ -163,6 +170,9 @@ function receivingDetail(overrides: Partial<import('../../procurement/types').Re
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.role = undefined
+  auth.rules = []
+  clearRulesCache()
   vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([])
   vi.mocked(procurementApi.listReceivingRecords).mockResolvedValue([])
   vi.mocked(procurementApi.listBookingDiscrepancies).mockResolvedValue({ missing_items: [], damaged_lost: [] })
@@ -1588,5 +1598,33 @@ describe('Procurement URLs (refresh + Back)', () => {
     expect(await screen.findByText('Booking discrepancies')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Missing/ }))
     expect(router.state.location.search).toBe('')
+  })
+})
+
+describe('Purchase orders list for a read-only user (#210)', () => {
+  it('offers no actions without the rules', async () => {
+    auth.role = 'customer_user'
+    vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
+    renderAt(<Procurement />, '/procurement')
+    await screen.findByText('Acme Foods')
+    await act(async () => { await Promise.resolve() })
+
+    expect(screen.queryByRole('button', { name: 'Add purchase order' })).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Upload document')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Delete')).not.toBeInTheDocument()
+  })
+
+  it('offers the actions their rules grant', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['buying.purchase_orders.create', 'buying.purchase_orders.documents', 'buying.purchase_orders.delete']
+    vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
+    renderAt(<Procurement />, '/procurement')
+    await screen.findByText('Acme Foods')
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add purchase order' })).toBeTruthy()
+      expect(screen.getByTitle('Upload document')).toBeTruthy()
+      expect(screen.getByTitle('Delete')).toBeTruthy()
+    })
   })
 })

@@ -27,7 +27,9 @@ const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 // far they are paid, and searched by number, customer or reference (?q=).
 // The invoices shown can be selected to act on together (send, download,
 // record paid, delete drafts).
-export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token: string; onOpen: (id: string) => void; onNew: () => void; onRecordExternal: () => void }) {
+// onNew / onRecordExternal: left out when the user may not make invoices,
+// and so is the button.
+export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token: string; onOpen: (id: string) => void; onNew?: () => void; onRecordExternal?: () => void }) {
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
   const [show, setShow] = useQueryString('show')
@@ -103,14 +105,20 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
         </div>
         {invoices && <span className="text-xs text-ink-4">{t('list.count', { count: total })}</span>}
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
-        <button onClick={onRecordExternal}
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
-          {t('external.record')}
-        </button>
-        <button onClick={onNew}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
-          <Plus size={13} /> {t('list.new')}
-        </button>
+        <div className="ml-auto flex items-center gap-2">
+          {onRecordExternal && (
+            <button onClick={onRecordExternal}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
+              {t('external.record')}
+            </button>
+          )}
+          {onNew && (
+            <button onClick={onNew}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
+              <Plus size={13} /> {t('list.new')}
+            </button>
+          )}
+        </div>
       </div>
       <InvoiceDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} />
       {(picked.length > 0 || holding) && (

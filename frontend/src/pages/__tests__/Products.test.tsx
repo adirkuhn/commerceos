@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { act } from 'react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearRulesCache } from '../../auth/useCanWrite'
 import i18next from 'i18next'
 import Products from '../Products'
 import { renderAt } from '../../test/renderAt'
@@ -12,9 +13,15 @@ import { AmountVisibilityProvider, maskMoney } from '../../format/amountVisibili
 import type { Product, ProductDetail, Category } from '../../pms/types'
 import type { Connection } from '../../integrations/types'
 
+// role / rules: a read-only user and the rules their groups hold.
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
 vi.mock('../../auth/AuthContext', () => ({
-  useAuth: () => ({ token: 'test-token', user: null, login: vi.fn(), logout: vi.fn(), isAuthenticated: true }),
+  useAuth: () => ({
+    token: 'test-token', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null,
+    login: vi.fn(), logout: vi.fn(), isAuthenticated: true,
+  }),
 }))
+vi.mock('../../iam/api', () => ({ getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })) }))
 
 vi.mock('../../pms/api', () => ({
   listProducts: vi.fn(),
@@ -157,6 +164,9 @@ function mockPaginatedProducts(all: Product[]) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.role = undefined
+  auth.rules = []
+  clearRulesCache()
   mockPaginatedProducts([product()])
   vi.mocked(pmsApi.listCategories).mockResolvedValue([category()])
   vi.mocked(integrationsApi.listConnections).mockResolvedValue([])
@@ -2490,5 +2500,33 @@ describe('in Brazilian Portuguese', () => {
     expect(await screen.findByText('T-Shirt')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Buscar por nome ou slug...')).toBeInTheDocument()
     expect(screen.getByText('ativo')).toBeInTheDocument()
+  })
+})
+
+describe('Products list for a read-only user (#210)', () => {
+  it('offers no actions without the rules', async () => {
+    auth.role = 'customer_user'
+
+    render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
+    await screen.findByText(product().name)
+    await act(async () => { await Promise.resolve() })
+
+    expect(screen.queryByRole('button', { name: 'New product' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Duplicate' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument()
+  })
+
+  it('offers the actions their rules grant', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['pms.products.create', 'pms.products.duplicate', 'pms.products.delete']
+
+    render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
+    await screen.findByText(product().name)
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'New product' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
+    })
   })
 })

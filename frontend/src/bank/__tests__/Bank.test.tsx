@@ -30,6 +30,16 @@ beforeEach(() => {
 })
 
 describe('BankAccounts', () => {
+  it('offers no new account or import when the user may not make them (#210)', async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([bankAccount()])
+
+    renderAt(<BankAccounts token="t" onOpen={vi.fn()} canAdd={false} canImport={false} />, '/bank')
+
+    await screen.findByText('Main account')
+    expect(screen.queryByRole('button', { name: 'New account' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Import statement' })).not.toBeInTheDocument()
+  })
+
   it('lists accounts with balance, kind and IBAN, and totals per currency', async () => {
     vi.mocked(api.listAccounts).mockResolvedValue([
       bankAccount(),

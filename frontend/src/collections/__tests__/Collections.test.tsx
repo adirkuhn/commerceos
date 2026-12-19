@@ -1,14 +1,23 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { screen, waitFor, within, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { clearRulesCache } from '../../auth/useCanWrite'
 import i18next from 'i18next'
 import Collections from '../../pages/Collections'
 import { renderAt } from '../../test/renderAt'
 import type { Collection } from '../types'
 
 vi.mock('../../settings/api', () => ({ getTenantSettings: vi.fn(async () => ({ language: 'en' })), updateTenantSettings: vi.fn() }))
-vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
+// role / rules: a read-only user and the rules their groups hold.
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
+vi.mock('../../auth/AuthContext', () => ({
+  useAuth: () => ({
+    token: 'tok', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null,
+    login: vi.fn(), logout: vi.fn(), isAuthenticated: true,
+  }),
+}))
+vi.mock('../../iam/api', () => ({ getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })) }))
 vi.mock('../api', () => ({
   listCollections: vi.fn(), getCollection: vi.fn(), createCollection: vi.fn(), updateCollection: vi.fn(),
   deleteCollection: vi.fn(), setCollectionProducts: vi.fn(),
@@ -26,6 +35,9 @@ const col = (o: Partial<Collection>): Collection => ({
 
 beforeEach(() => {
   vi.clearAllMocks()
+  auth.role = undefined
+  auth.rules = []
+  clearRulesCache()
   vi.mocked(api.listCollections).mockResolvedValue({ items: [col({}), col({ id: 'c2', name: 'Sale', slug: 'sale', type: 'smart', rules: [{ field: 'on_sale' }], published: false })], total: 2 })
   vi.mocked(pms.listCategories).mockResolvedValue([{ id: 'cat-1', tenant_id: 't', name: 'Shoes', slug: 'shoes', position: 0, created_at: '', updated_at: '' }])
   vi.mocked(pms.listProducts).mockResolvedValue({ products: [{ id: 'p1', name: 'Red shoes' } as never], total: 1 })
@@ -105,5 +117,31 @@ describe('in Brazilian Portuguese', () => {
     const summer = (await screen.findByText('Summer')).closest('tr')!
     expect(within(summer).getByText('Escolhidos a dedo')).toBeInTheDocument()
     expect(within(summer).getByText('Visível')).toBeInTheDocument()
+  })
+})
+
+describe('Collections for a read-only user (#210)', () => {
+  it('offers no actions without the rules', async () => {
+    auth.role = 'customer_user'
+
+    renderPage()
+    await screen.findByText('Summer')
+    await act(async () => { await Promise.resolve() })
+
+    expect(screen.queryByRole('button', { name: 'Add collection' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /delete/i })).not.toBeInTheDocument()
+  })
+
+  it('offers the actions their rules grant', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['pms.collections.create', 'pms.collections.delete']
+
+    renderPage()
+    await screen.findByText('Summer')
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add collection' })).toBeTruthy()
+      expect(screen.getAllByRole('button', { name: /delete/i })[0]).toBeTruthy()
+    })
   })
 })
