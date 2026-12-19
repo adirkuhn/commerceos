@@ -4,10 +4,19 @@
 # plans; this guards how long the work takes at a big shop's size.
 # Nightly and by hand; it also runs on a pull request that changes it
 # (GitHub issue 168).
+#
+# A red nightly run opens (or comments on) one issue labelled
+# volume-nightly; the next green nightly run closes it, as e2e.yml does for
+# its nightly run (GitHub issues 179 and 210).
 name: Volume
 
 on:
   workflow_dispatch:
+    inputs:
+      report_to_issue:
+        description: Report the result to the volume-nightly issue, as the nightly run does
+        type: boolean
+        default: false
   schedule:
     - cron: "0 3 * * *"
   pull_request:
@@ -56,3 +65,40 @@ jobs:
             ./infrastructure/repositories/ > "$RUNNER_TEMP/volume.json" || status=$?
           python3 ../scripts/go_test_report.py --warn-after 600 "$RUNNER_TEMP/volume.json" || status=1
           exit $status
+
+  # One open issue labelled volume-nightly while the nightly run is red:
+  # opened on the first red run, commented on by the next ones, closed by a
+  # green run. A cancelled or skipped run changes nothing.
+  nightly-issue:
+    name: Nightly volume issue
+    needs: volume
+    if: >-
+      always() &&
+      (github.event_name == 'schedule' || inputs.report_to_issue) &&
+      (needs.volume.result == 'success' || needs.volume.result == 'failure')
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.volume.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          gh label create volume-nightly --color B60205 \
+            --description "The nightly volume run is failing" 2>/dev/null || true
+          issue="$(gh issue list --label volume-nightly --state open --limit 1 --json number --jq '.[0].number // empty')"
+          if [ "$RESULT" = failure ]; then
+            body="The volume run failed on \`$SHA\`: $RUN_URL"
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body "$body"
+            else
+              gh issue create --label volume-nightly --title "Nightly volume run failing" \
+                --body "$body"$'\n\n'"This issue closes itself on the next green run."
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Green again on \`$SHA\`: $RUN_URL"
+          fi
