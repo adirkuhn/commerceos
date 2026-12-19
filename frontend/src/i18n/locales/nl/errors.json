@@ -537,7 +537,7 @@
   "QUOTE_EMPTY": "Voeg een regel toe voordat je de offerte definitief maakt.",
   "QUOTE_IS_DRAFT": "Maak de offerte eerst definitief.",
   "SALES_ORDER_DRAFT_NOT_FOUND": "Deze conceptorder bestaat niet meer. Misschien is er al een order van gemaakt.",
-  "SALES_ORDER_DRAFT_NOT_YOURS": "Je kunt alleen conceptorders wijzigen of weggooien die je zelf bent begonnen. Vraag een eigenaar of beheerder om de regel om andere concepten te wijzigen.",
+  "SALES_ORDER_DRAFT_NOT_YOURS": "Je kunt alleen conceptorders wijzigen, bevestigen of weggooien die je zelf bent begonnen. Vraag een eigenaar of beheerder om de regel om andere concepten te wijzigen.",
   "SALES_ORDER_DRAFT_CONTENT": "De conceptorder kon niet worden gelezen.",
   "SALES_ORDER_DRAFT_TOO_LARGE": "De conceptorder is te groot om op te slaan.",
   "DOCUMENT_INVALID_RECIPIENT": "Stuur het naar één geldig e-mailadres.",

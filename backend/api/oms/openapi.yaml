@@ -127,6 +127,10 @@ paths:
     post:
       operationId: createSalesOrder
       summary: Manually create a sales order (e.g. a walk-in the POS wasn't used for)
+      description: >
+        Confirming a draft (draft_id) removes it. A user who may create
+        orders but not discard drafts (oms.sales_order_drafts.delete) may
+        confirm only drafts they started (403 SALES_ORDER_DRAFT_NOT_YOURS).
       requestBody:
         required: true
         content:
@@ -140,6 +144,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalesOrderDetailResponse'
+        '403':
+          $ref: '#/components/responses/Error'
+        '404':
+          $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
 
@@ -2238,7 +2246,9 @@ components:
           description: >
             Confirms this draft order: the draft is removed with the order's
             creation, so a draft becomes one order at most (404
-            SALES_ORDER_DRAFT_NOT_FOUND once it is gone).
+            SALES_ORDER_DRAFT_NOT_FOUND once it is gone). Without the
+            drafts' delete rule, only a draft the caller started (403
+            SALES_ORDER_DRAFT_NOT_YOURS).
         number:
           type: string
           description: Left empty, the order gets the tenant's next number (CO-1001, CO-1002, ...).

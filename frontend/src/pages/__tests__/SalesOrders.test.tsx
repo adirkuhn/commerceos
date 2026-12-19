@@ -121,6 +121,7 @@ import * as customersApi from '../../customers/api'
 import * as integrationsApi from '../../integrations/api'
 import * as shippingApi from '../../shipping/api'
 import { acceptConfirm, dismissConfirm } from '../../test/confirm'
+import { CodedApiError } from '../../api/codedApiError'
 import { shippingConnectionsOf } from '../../test/shippingConnections'
 
 function warehouse(overrides: Record<string, unknown> = {}) {
@@ -1561,6 +1562,22 @@ describe('Create sales order', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
 
     await waitFor(() => expect(omsApi.createSalesOrder).toHaveBeenCalledWith('test-token', expect.objectContaining({ draft_id: 'draft-1' })))
+  })
+
+  it('confirming a colleague\'s draft without the drafts\' rule shows why it was refused', async () => {
+    vi.mocked(bookkeepingApi.listVatCodes).mockResolvedValue([salesCode(2100, true)])
+    vi.mocked(omsApi.createSalesOrder).mockRejectedValue(new CodedApiError('SALES_ORDER_DRAFT_NOT_YOURS', 'not yours'))
+    render(<MemoryRouter><SalesOrders /></MemoryRouter>)
+    await userEvent.click(await screen.findByRole('button', { name: 'New sales order' }))
+    await userEvent.selectOptions(screen.getByLabelText('Warehouse'), 'wh-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Add free line' }))
+    await userEvent.type(screen.getByLabelText('Free line 1'), 'Installation')
+    await waitFor(() => expect(draftsApi.createOrderDraft).toHaveBeenCalled(), { timeout: 3000 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create sales order' }))
+
+    expect(await screen.findByText(/You can change, confirm or discard only the draft orders you started/)).toBeInTheDocument()
+    expect(screen.getByText('New sales order', { selector: 'h1' })).toBeInTheDocument()
   })
 
   it('Discard draft throws a saved draft away after asking', async () => {
