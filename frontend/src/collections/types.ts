@@ -26,6 +26,7 @@ export interface CollectionInput {
   name: string
   slug: string
   description: string | null
+  image_asset_id: string | null
   seo_title: string | null
   seo_description: string | null
   type: CollectionType
@@ -37,7 +38,7 @@ export interface CollectionInput {
   translations: Record<string, CollectionTexts> | null
 }
 
-export interface Collection extends Required<Omit<CollectionInput, 'match' | 'rules' | 'published' | 'translations'>> {
+export interface Collection extends Required<Omit<CollectionInput, 'match' | 'rules' | 'published' | 'translations' | 'image_asset_id'>> {
   translations?: Record<string, CollectionTexts>
   id: string
   match: CollectionMatch
