@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { emptyInput, fromMinorUnits, slugify, toMinorUnits, validationMessage, withType } from '../form'
+import { emptyInput, fromMinorUnits, slugify, toInput, toMinorUnits, validationMessage, withType } from '../form'
+import type { Collection } from '../types'
 
 describe('collection form helpers', () => {
   it('slugifies names for the storefront URL', () => {
@@ -30,5 +31,15 @@ describe('collection form helpers', () => {
     expect(toMinorUnits('-1')).toBeNull()
     expect(fromMinorUnits(1250)).toBe('12.50')
     expect(fromMinorUnits(null)).toBe('')
+  })
+
+  // #243: a PUT sends every property (null where empty); the API refuses
+  // one without image_asset_id, so saving an existing collection failed.
+  it('keeps every property of a saved collection, image included', () => {
+    const c = { id: 'c1', name: 'A', slug: 'a', description: '', seo_title: '', seo_description: '', type: 'manual', match: 'all',
+      rules: [], sort: 'manual', published: true, created_at: '', updated_at: '' } as Collection
+    expect(toInput(c)).toHaveProperty('image_asset_id', null)
+    expect(toInput({ ...c, image_asset_id: 'img-1' }).image_asset_id).toBe('img-1')
+    expect(emptyInput()).toHaveProperty('image_asset_id', null)
   })
 })

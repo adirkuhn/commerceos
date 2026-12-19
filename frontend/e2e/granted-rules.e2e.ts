@@ -80,6 +80,37 @@ test.describe('rules granted to a read-only user', () => {
     }
   })
 
+  // #243: saving an existing manual collection is one call, so "update
+  // collections" alone saves its name and products together.
+  test('granted "update collections", the user edits a manual collection\'s name and products', async ({ page, request }) => {
+    const owner = mintToken()
+    type Product = { id: string }
+    const first = await api<Product>(request, owner, '/pms/products', { method: 'POST', body: { name: `E2E granted first ${run}`, status: 'active' } })
+    const second = await api<Product>(request, owner, '/pms/products', { method: 'POST', body: { name: `E2E granted second ${run}`, status: 'active' } })
+    const collection = await api<{ id: string }>(request, owner, '/collections', {
+      method: 'POST',
+      body: { name: `E2E granted edit ${run}`, slug: `e2e-granted-edit-${run}`, type: 'manual', sort: 'manual', product_ids: [first.id] },
+    })
+    const revoke = await grant(request, 'pms.collections.update')
+    try {
+      await page.goto(`/collections/${collection.id}`)
+      await page.getByLabel('Name', { exact: true }).fill(`E2E granted edited ${run}`)
+      await page.getByRole('button', { name: `Remove E2E granted first ${run}` }).click()
+      await page.getByLabel('Search products to add').fill(`E2E granted second ${run}`)
+      await page.getByRole('button', { name: `E2E granted second ${run}` }).click()
+      await page.getByRole('button', { name: 'Save' }).click()
+
+      await expect(page).toHaveURL(/\/collections(\?|$)/)
+      const saved = await api<{ name: string; product_ids: string[] }>(request, owner, `/collections/${collection.id}`, { method: 'GET' })
+      expect(saved.name).toBe(`E2E granted edited ${run}`)
+      expect(saved.product_ids).toEqual([second.id])
+    } finally {
+      await api(request, owner, `/collections/${collection.id}`, { method: 'DELETE' }).catch(() => undefined)
+      for (const p of [first, second]) await api(request, owner, `/pms/products/${p.id}`, { method: 'DELETE' }).catch(() => undefined)
+      await revoke()
+    }
+  })
+
   // #231 follow-up: writes whose use case checks for an owner or admin
   // (couriers, custom fields, ...) take no rule either: not offered, named
   // as owner-only, and the reader is turned away for the role.

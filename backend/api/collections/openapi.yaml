@@ -40,10 +40,10 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
     put:
       operationId: updateCollection
-      summary: Replace the collection's settings (turning it smart drops hand-picked products)
+      summary: Replace the collection's settings and, for a manual one, its products (product_ids), in one go (turning it smart drops hand-picked products)
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/CollectionInputReplace' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/CollectionUpdateInput' } } }
       responses:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/CollectionResponse' } } } }
         '404': { $ref: '#/components/responses/Error' }
@@ -61,6 +61,10 @@ paths:
     put:
       operationId: setCollectionProducts
       summary: Replace a manual collection's products, in this order
+      description: >
+        Its own rule (pms.collection_products.update). Saving a whole
+        collection doesn't need it: PUT /collections/{collectionId} takes
+        product_ids.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: '#/components/schemas/SetProductsRequest' } } }
@@ -181,12 +185,30 @@ components:
         translations: { allOf: [{ $ref: '#/components/schemas/CollectionTranslations' }], nullable: true }
         product_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid }, nullable: true }
 
-    CollectionInputReplace:
-      description: The whole record for a PUT; every property is sent, null where empty.
-      allOf:
-        - $ref: '#/components/schemas/CollectionInput'
-        - type: object
-          required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations]
+    CollectionUpdateInput:
+      description: >
+        The whole record for a PUT; every property is sent, null where empty.
+        product_ids, for a manual collection, replaces its products in this
+        order, in the same transaction as the settings (409 CONFLICT for a
+        smart one). null leaves the products as they are; an empty list
+        empties the collection.
+      type: object
+      required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations, product_ids]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        slug: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 64 }
+        description: { type: string, maxLength: 5000, nullable: true }
+        image_asset_id: { type: string, format: uuid, nullable: true }
+        seo_title: { type: string, maxLength: 70, nullable: true }
+        seo_description: { type: string, maxLength: 320, nullable: true }
+        type: { $ref: '#/components/schemas/CollectionType' }
+        match: { allOf: [{ $ref: '#/components/schemas/CollectionMatch' }], nullable: true }
+        rules: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/CollectionRule' }, nullable: true }
+        sort: { $ref: '#/components/schemas/CollectionSort' }
+        published: { type: boolean, nullable: true }
+        translations: { allOf: [{ $ref: '#/components/schemas/CollectionTranslations' }], nullable: true }
+        product_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid }, nullable: true }
 
     Collection:
       type: object

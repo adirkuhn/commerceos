@@ -444,6 +444,9 @@ func TestRoleGuard_createRulesChangeNoExistingRecord(t *testing.T) {
 		{"pms.products.create", http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.product_variants.create"},
 		{"pms.products.create", http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variant_skus.create"},
 		{"pms.collections.create", http.MethodPut, "/api/v1/collections/:collectionId/products", "pms.collection_products.update"},
+		// #243: saving a collection sends its products with the update
+		// call, so "update collections" needs no inclusion either.
+		{"pms.collections.update", http.MethodPut, "/api/v1/collections/:collectionId/products", "pms.collection_products.update"},
 		{"finance.bank_imports.create", http.MethodPut, "/api/v1/bank-accounts/:id/csv-mapping", "finance.bank_account_csv_mapping.update"},
 	}
 	user := roleToken(t, middleware.RoleCustomerUser)

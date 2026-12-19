@@ -47,14 +47,20 @@ export async function createCollection(token: string, input: CollectionInput, pr
   return (await request<Collection>('', { method: 'POST', body: JSON.stringify(body) }, token)).data!
 }
 
-export async function updateCollection(token: string, id: string, input: CollectionInput): Promise<Collection> {
-  return (await request<Collection>(`/${id}`, { method: 'PUT', body: JSON.stringify(input) }, token)).data!
+// updateCollection saves a collection's settings; a manual one's products
+// too, in order, in the same call (#243). Without productIds the products
+// stay as they are (product_ids null: a PUT sends every property).
+export async function updateCollection(token: string, id: string, input: CollectionInput, productIds?: string[]): Promise<Collection> {
+  const body = { ...input, product_ids: productIds ?? null }
+  return (await request<Collection>(`/${id}`, { method: 'PUT', body: JSON.stringify(body) }, token)).data!
 }
 
 export async function deleteCollection(token: string, id: string): Promise<void> {
   await request<null>(`/${id}`, { method: 'DELETE' }, token)
 }
 
+// setCollectionProducts replaces only a manual collection's products (its
+// own rule). The editor saves products with updateCollection instead.
 export async function setCollectionProducts(token: string, id: string, productIds: string[]): Promise<Collection> {
   return (await request<Collection>(`/${id}/products`, { method: 'PUT', body: JSON.stringify({ product_ids: productIds }) }, token)).data!
 }

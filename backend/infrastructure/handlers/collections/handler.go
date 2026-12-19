@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 	"gorm.io/gorm"
 
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
@@ -32,7 +33,7 @@ type UseCases struct {
 		Execute(ctx context.Context, d collections.Draft, productIDs []string) (*collections.Collection, error)
 	}
 	Update interface {
-		Execute(ctx context.Context, id string, d collections.Draft) (*collections.Collection, error)
+		Execute(ctx context.Context, id string, d collections.Draft, productIDs []string) (*collections.Collection, error)
 	}
 	Delete interface {
 		Execute(ctx context.Context, id string) error
@@ -116,13 +117,17 @@ func (h *Handler) GetCollection(c *gin.Context, id uuid.UUID) {
 	middleware.OK(c, toGen(d.Collection, d.ProductIDs))
 }
 
-func bindDraft(c *gin.Context) (collections.Draft, bool) {
-	var req gencollections.CollectionInput
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return collections.Draft{}, false
+// productIDs turns product_ids into ids: nil when null or left out (the
+// products stay as they are), an empty list when sent empty.
+func productIDs(in *[]openapi_types.UUID) []string {
+	if in == nil {
+		return nil
 	}
-	return fromInput(req), true
+	ids := make([]string, len(*in))
+	for i, p := range *in {
+		ids[i] = p.String()
+	}
+	return ids
 }
 
 // CreateCollection creates a collection; a manual one with its products
@@ -138,13 +143,7 @@ func (h *Handler) CreateCollection(c *gin.Context) {
 		SeoDescription: req.SeoDescription, Type: req.Type, Match: req.Match, Rules: req.Rules, Sort: req.Sort,
 		Published: req.Published, Translations: req.Translations,
 	})
-	var ids []string
-	if req.ProductIds != nil {
-		ids = make([]string, len(*req.ProductIds))
-		for i, p := range *req.ProductIds {
-			ids[i] = p.String()
-		}
-	}
+	ids := productIDs(req.ProductIds)
 	col, err := h.uc.Create.Execute(c.Request.Context(), d, ids)
 	if fail(c, err) {
 		return
@@ -152,16 +151,25 @@ func (h *Handler) CreateCollection(c *gin.Context) {
 	c.JSON(http.StatusCreated, middleware.APIResponse{Data: toGen(*col, ids)})
 }
 
+// UpdateCollection replaces a collection's settings; a manual one's
+// products too (product_ids), in the same call and transaction (#243).
 func (h *Handler) UpdateCollection(c *gin.Context, id uuid.UUID) {
-	d, ok := bindDraft(c)
-	if !ok {
+	var req gencollections.CollectionUpdateInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	col, err := h.uc.Update.Execute(c.Request.Context(), id.String(), d)
+	d := fromInput(gencollections.CollectionInput{
+		Name: req.Name, Slug: req.Slug, Description: req.Description, ImageAssetId: req.ImageAssetId, SeoTitle: req.SeoTitle,
+		SeoDescription: req.SeoDescription, Type: req.Type, Match: req.Match, Rules: req.Rules, Sort: req.Sort,
+		Published: req.Published, Translations: req.Translations,
+	})
+	ids := productIDs(req.ProductIds)
+	col, err := h.uc.Update.Execute(c.Request.Context(), id.String(), d, ids)
 	if fail(c, err) {
 		return
 	}
-	middleware.OK(c, toGen(*col, nil))
+	middleware.OK(c, toGen(*col, ids))
 }
 
 func (h *Handler) DeleteCollection(c *gin.Context, id uuid.UUID) {
@@ -177,10 +185,7 @@ func (h *Handler) SetCollectionProducts(c *gin.Context, id uuid.UUID) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	ids := make([]string, len(req.ProductIds))
-	for i, p := range req.ProductIds {
-		ids[i] = p.String()
-	}
+	ids := productIDs(&req.ProductIds)
 	if fail(c, h.uc.SetProducts.Execute(c.Request.Context(), id.String(), ids)) {
 		return
 	}

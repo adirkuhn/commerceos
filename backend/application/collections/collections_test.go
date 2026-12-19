@@ -128,7 +128,7 @@ func TestCreateAndUpdate(t *testing.T) {
 
 	upd := manualDraft("picks")
 	upd.Name = "Top picks"
-	got, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, upd)
+	got, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, upd, nil)
 	require.NoError(t, err)
 	assert.Equal(t, "Top picks", got.Name)
 	assert.Equal(t, "Top picks", repo.byID[c.ID].Name)
@@ -142,7 +142,7 @@ func TestSwitchingToSmartClearsManualProducts(t *testing.T) {
 
 	smart := collections.Draft{Name: "Sale", Slug: "picks", Type: collections.TypeSmart, Match: collections.MatchAll,
 		Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}}
-	_, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, smart)
+	_, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, smart, nil)
 	require.NoError(t, err)
 	assert.Empty(t, repo.manual[c.ID])
 }
@@ -222,13 +222,13 @@ func TestAdminListIncludesUnpublished(t *testing.T) {
 
 func TestUpdateErrors(t *testing.T) {
 	d, repo, _ := setup(t)
-	_, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, "missing", manualDraft("x"))
+	_, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, "missing", manualDraft("x"), nil)
 	assert.ErrorIs(t, err, collections.ErrCollectionNotFound)
 
 	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
 	bad := manualDraft("picks")
 	bad.Slug = "Not A Slug"
-	_, err = appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, bad)
+	_, err = appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, bad, nil)
 	assert.ErrorIs(t, err, collections.ErrInvalidCollection)
 	assert.Equal(t, "picks", repo.byID[c.ID].Slug)
 
@@ -258,4 +258,60 @@ func TestCreateWithProducts(t *testing.T) {
 	assert.ErrorIs(t, err, collections.ErrNotManual)
 	assert.Len(t, repo.byID, 1, "a refused collection is not created")
 	assert.Len(t, out.subjects, 1)
+}
+
+// #243: an existing manual collection is saved with its products in one
+// call (one rule, one transaction), so "update collections" alone can
+// save the whole edit.
+func TestUpdateWithProducts(t *testing.T) {
+	d, repo, out := setup(t)
+	c, err := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), []string{"p1"})
+	require.NoError(t, err)
+	out.subjects = nil
+	uc := appcollections.NewUpdateCollectionUseCase(d)
+
+	upd := manualDraft("picks")
+	upd.Name = "Top picks"
+	got, err := uc.Execute(ctx, c.ID, upd, []string{"p3", "p2"})
+	require.NoError(t, err)
+	assert.Equal(t, "Top picks", got.Name)
+	assert.Equal(t, "Top picks", repo.byID[c.ID].Name)
+	assert.Equal(t, []string{"p3", "p2"}, repo.manual[c.ID])
+	assert.Equal(t, []string{"collections.collection.changed", "collections.collection.changed"}, out.subjects,
+		"the same changes as the two calls made: the details, then the products")
+
+	// No product_ids: the products stay as they are.
+	out.subjects = nil
+	_, err = uc.Execute(ctx, c.ID, upd, nil)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"p3", "p2"}, repo.manual[c.ID])
+	assert.Equal(t, []string{"collections.collection.changed"}, out.subjects)
+
+	// An empty list empties the collection.
+	_, err = uc.Execute(ctx, c.ID, upd, []string{})
+	require.NoError(t, err)
+	assert.Empty(t, repo.manual[c.ID])
+}
+
+func TestUpdateWithProducts_refusedLeavesTheCollectionAlone(t *testing.T) {
+	d, repo, out := setup(t)
+	c, err := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), []string{"p1"})
+	require.NoError(t, err)
+	out.subjects = nil
+	uc := appcollections.NewUpdateCollectionUseCase(d)
+
+	twice := manualDraft("picks")
+	twice.Name = "Renamed"
+	_, err = uc.Execute(ctx, c.ID, twice, []string{"p1", "p1"})
+	assert.ErrorIs(t, err, collections.ErrInvalidCollection)
+
+	smart := collections.Draft{Name: "Renamed", Slug: "picks", Type: collections.TypeSmart, Match: collections.MatchAll,
+		Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}}
+	_, err = uc.Execute(ctx, c.ID, smart, []string{"p2"})
+	assert.ErrorIs(t, err, collections.ErrNotManual)
+
+	assert.Equal(t, "Picks", repo.byID[c.ID].Name)
+	assert.Equal(t, collections.TypeManual, repo.byID[c.ID].Type)
+	assert.Equal(t, []string{"p1"}, repo.manual[c.ID])
+	assert.Empty(t, out.subjects)
 }
