@@ -20,14 +20,32 @@ import (
 const modulePath = "github.com/adirkuhn/commerceos/"
 
 // adminChecks are the checks inside a handler or use case that turn away
-// anyone but an owner or admin (or only an owner), whatever rules they
-// hold: tenant.IsTenantAdmin, tenant.IsTenantOwner, and a fixed role gate
+// anyone but an owner or admin (or only an owner, or only the platform's
+// super admin), whatever rules they hold: tenant.IsTenantAdmin,
+// tenant.IsTenantOwner, tenant.IsSuperAdmin, and a fixed role gate
 // (middleware.RequireRole's closure) run from inside a handler. A new
 // helper of the kind belongs here.
 var adminChecks = map[string]bool{
-	modulePath + "internal/tenant.IsTenantAdmin":           true,
-	modulePath + "internal/tenant.IsTenantOwner":           true,
+	modulePath + "internal/tenant.IsTenantAdmin": true,
+	modulePath + "internal/tenant.IsTenantOwner": true,
+	superAdminCheck: true,
 	modulePath + "infrastructure/middleware.RequireRole$1": true,
+}
+
+// superAdminCheck turns away everyone but the platform's super admin
+// (#244); a route that reaches it is super-admin only.
+const superAdminCheck = modulePath + "internal/tenant.IsSuperAdmin"
+
+// superAdminPlumbing calls tenant.IsSuperAdmin without turning anyone
+// away: tenant.WithTenant (every use case) and the repositories' tenant
+// scope only lift row-level security for a super admin.
+func superAdminPlumbing(caller *ssa.Function) bool {
+	pkg := packageOf(caller)
+	if pkg == nil {
+		return false
+	}
+	path := pkg.Pkg.Path()
+	return path == modulePath+"internal/tenant" || path == modulePath+"infrastructure/repositories"
 }
 
 // scan is the API's call graph, built once: loading and analysing the
@@ -48,16 +66,14 @@ var scan struct {
 func callGraph(t *testing.T) {
 	t.Helper()
 	scan.once.Do(func() {
-		pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax}, ".")
+		pkgs, err := loadOwnPackages()
 		if err != nil {
 			scan.err = err
 			return
 		}
-		if packages.PrintErrors(pkgs) > 0 {
-			scan.err = fmt.Errorf("the API's packages do not load")
-			return
-		}
-		prog, _ := ssautil.AllPackages(pkgs, ssa.InstantiateGenerics)
+		// Libraries come in as types only: their code is not followed
+		// (followed), so building it would only cost time (#244).
+		prog, _ := ssautil.Packages(pkgs, ssa.InstantiateGenerics)
 		prog.Build()
 		fns := ssautil.AllFunctions(prog)
 		scan.prog, scan.graph = prog, vta.CallGraph(fns, nil)
@@ -78,6 +94,31 @@ func callGraph(t *testing.T) {
 		}
 	})
 	require.NoError(t, scan.err)
+}
+
+// loadOwnPackages loads, from source, this API's own packages that
+// package main imports at any depth; the libraries they use come from
+// the build cache's export data, which is much quicker than
+// type-checking every library from source.
+func loadOwnPackages() ([]*packages.Package, error) {
+	graph, err := packages.Load(&packages.Config{Mode: packages.NeedName | packages.NeedImports | packages.NeedDeps}, ".")
+	if err != nil {
+		return nil, err
+	}
+	var own []string
+	packages.Visit(graph, nil, func(p *packages.Package) {
+		if strings.HasPrefix(p.PkgPath, modulePath) {
+			own = append(own, p.PkgPath)
+		}
+	})
+	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadSyntax}, own...)
+	if err != nil {
+		return nil, err
+	}
+	if packages.PrintErrors(pkgs) > 0 {
+		return nil, fmt.Errorf("the API's packages do not load")
+	}
+	return pkgs, nil
 }
 
 // runtimeName is f's name as runtime.FuncForPC gives it
@@ -136,6 +177,9 @@ func reachesAdminCheck(f *ssa.Function) []string {
 			return path
 		}
 		for _, e := range n.Out {
+			if funcKey(e.Callee.Func) == superAdminCheck && superAdminPlumbing(n.Func) {
+				continue
+			}
 			if _, seen := from[e.Callee]; !seen && followed(e.Callee.Func) {
 				from[e.Callee] = n
 				queue = append(queue, e.Callee)

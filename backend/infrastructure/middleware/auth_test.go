@@ -294,3 +294,49 @@ func TestJWT_refusesAUserIDThatIsNotAUUID(t *testing.T) {
 		})
 	}
 }
+
+// QA7 (#244): only the standard 36-character form names a user.
+// uuid.Parse also reads a urn, braces and the 32 digits without dashes;
+// such an id would be stored as sent and miss the "who made this"
+// comparisons (a draft's maker, per-user idempotency keys).
+func TestJWT_refusesANonStandardUUIDForm(t *testing.T) {
+	for _, id := range []string{
+		"urn:uuid:4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03",
+		"{4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03}",
+		"4f8c2a6e9b1d4e3a8c7f2d5b6a9e1f03",
+		"4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03 ",
+	} {
+		t.Run(id, func(t *testing.T) {
+			claims := validClaims()
+			claims.UserID = id
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/test", nil)
+			req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+			newRouter(testSecret).ServeHTTP(w, req)
+
+			assert.Equal(t, http.StatusUnauthorized, w.Code)
+			assert.Contains(t, w.Body.String(), "UNAUTHORIZED")
+		})
+	}
+}
+
+// An upper-case id is the same user: let in, and passed on in the
+// canonical lower-case form, so it compares equal to the stored one.
+func TestJWT_upperCaseUserIDIsPassedOnLowerCase(t *testing.T) {
+	r := gin.New()
+	r.Use(middleware.JWT([]byte(testSecret)))
+	r.GET("/me", func(c *gin.Context) {
+		c.String(http.StatusOK, tenant.UserIDFromContext(c.Request.Context())+" "+middleware.ClaimsFromGin(c).UserID)
+	})
+	claims := validClaims()
+	claims.UserID = "0B7E4D2C-3A1F-4C9E-9D8B-6F2A5C1E7B40"
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/me", nil)
+	req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+	r.ServeHTTP(w, req)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, "0b7e4d2c-3a1f-4c9e-9d8b-6f2a5c1e7b40 0b7e4d2c-3a1f-4c9e-9d8b-6f2a5c1e7b40", w.Body.String())
+}
