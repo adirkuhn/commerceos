@@ -234,25 +234,6 @@ func TestRoleGuard_representativeWrites(t *testing.T) {
 		{http.MethodPost, "/api/v1/pms/products", "pms.products.create"},
 		{http.MethodPost, "/api/v1/procurement/purchase-orders", "buying.purchase_orders.create"},
 		{http.MethodPost, "/api/v1/inventory/batches/:id/write-off", "wms.batches.write_off"},
-		// More rules the admin UI checks before offering an action (#210).
-		{http.MethodPost, "/api/v1/pms/products/:id/duplicate", "pms.products.duplicate"},
-		{http.MethodDelete, "/api/v1/pms/products/:id", "pms.products.delete"},
-		{http.MethodPost, "/api/v1/suppliers", "contacts.suppliers.create"},
-		{http.MethodDelete, "/api/v1/suppliers/:id", "contacts.suppliers.delete"},
-		{http.MethodPost, "/api/v1/inventory/warehouses", "wms.warehouses.create"},
-		{http.MethodDelete, "/api/v1/inventory/warehouses/:id", "wms.warehouses.delete"},
-		{http.MethodPost, "/api/v1/procurement/purchase-orders/documents", "buying.purchase_orders.documents"},
-		{http.MethodDelete, "/api/v1/procurement/purchase-orders/:id", "buying.purchase_orders.delete"},
-		{http.MethodPost, "/api/v1/coupons", "marketing.coupons.create"},
-		{http.MethodDelete, "/api/v1/coupons/:id", "marketing.coupons.delete"},
-		{http.MethodPost, "/api/v1/promotions", "marketing.promotions.create"},
-		{http.MethodDelete, "/api/v1/promotions/:id", "marketing.promotions.delete"},
-		{http.MethodPost, "/api/v1/collections", "pms.collections.create"},
-		{http.MethodDelete, "/api/v1/collections/:id", "pms.collections.delete"},
-		{http.MethodPost, "/api/v1/invoices/external", "oms.invoices.external"},
-		{http.MethodPost, "/api/v1/incoming-documents", "finance.incoming_documents.create"},
-		{http.MethodPost, "/api/v1/bank-accounts", "finance.bank_accounts.create"},
-		{http.MethodPost, "/api/v1/bank-imports", "finance.bank_imports.create"},
 	}
 	user := roleToken(t, middleware.RoleCustomerUser)
 	owner := roleToken(t, middleware.RoleCustomerOwner)
@@ -268,6 +249,50 @@ func TestRoleGuard_representativeWrites(t *testing.T) {
 
 		w = send(r, tc.method, tc.path, owner)
 		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "owner: %s", key)
+
+		grant(t, grants{tc.rule: true})
+		w = send(r, tc.method, tc.path, user)
+		assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "customer_user with %s: %s", tc.rule, key)
+	}
+}
+
+// The rules the admin UI checks (useCanWrite) before offering the list
+// actions of #210: each must be the rule the guard names for its route, or
+// the action stays hidden for good. (Purchase orders' Upload document is
+// left out: #208 renames its rule to buying.purchase_orders.create_from_document,
+// which the UI already uses.)
+func TestRoleGuard_rulesTheAdminChecks(t *testing.T) {
+	cases := []struct {
+		method, path string
+		rule         iamDomain.Rule
+	}{
+		{http.MethodPost, "/api/v1/pms/products/:id/duplicate", "pms.products.duplicate"},
+		{http.MethodDelete, "/api/v1/pms/products/:id", "pms.products.delete"},
+		{http.MethodPost, "/api/v1/suppliers", "contacts.suppliers.create"},
+		{http.MethodDelete, "/api/v1/suppliers/:id", "contacts.suppliers.delete"},
+		{http.MethodPost, "/api/v1/inventory/warehouses", "wms.warehouses.create"},
+		{http.MethodDelete, "/api/v1/inventory/warehouses/:id", "wms.warehouses.delete"},
+		{http.MethodDelete, "/api/v1/procurement/purchase-orders/:id", "buying.purchase_orders.delete"},
+		{http.MethodPost, "/api/v1/coupons", "marketing.coupons.create"},
+		{http.MethodDelete, "/api/v1/coupons/:id", "marketing.coupons.delete"},
+		{http.MethodPost, "/api/v1/promotions", "marketing.promotions.create"},
+		{http.MethodDelete, "/api/v1/promotions/:id", "marketing.promotions.delete"},
+		{http.MethodPost, "/api/v1/collections", "pms.collections.create"},
+		{http.MethodDelete, "/api/v1/collections/:id", "pms.collections.delete"},
+		{http.MethodPost, "/api/v1/invoices/external", "oms.invoices.external"},
+		{http.MethodPost, "/api/v1/incoming-documents", "finance.incoming_documents.create"},
+		{http.MethodPost, "/api/v1/bank-accounts", "finance.bank_accounts.create"},
+		{http.MethodPost, "/api/v1/bank-imports", "finance.bank_imports.create"},
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+	r := testRouter(t)
+	for _, tc := range cases {
+		key := tc.method + " " + tc.path
+
+		grant(t, grants{})
+		w := send(r, tc.method, tc.path, user)
+		require.Equal(t, http.StatusForbidden, w.Code, key)
+		assert.Equal(t, string(tc.rule), apiError(w).Detail, key)
 
 		grant(t, grants{tc.rule: true})
 		w = send(r, tc.method, tc.path, user)

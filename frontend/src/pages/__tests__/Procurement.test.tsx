@@ -1616,7 +1616,7 @@ describe('Purchase orders list for a read-only user (#210)', () => {
 
   it('offers the actions their rules grant', async () => {
     auth.role = 'customer_user'
-    auth.rules = ['buying.purchase_orders.create', 'buying.purchase_orders.documents', 'buying.purchase_orders.delete']
+    auth.rules = ['buying.purchase_orders.create', 'buying.purchase_orders.create_from_document', 'buying.purchase_orders.delete']
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     renderAt(<Procurement />, '/procurement')
     await screen.findByText('Acme Foods')

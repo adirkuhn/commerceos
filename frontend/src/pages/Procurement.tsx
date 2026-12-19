@@ -28,7 +28,7 @@ export default function Procurement() {
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
   const canAdd = useCanWrite('buying.purchase_orders.create')
-  const canUpload = useCanWrite('buying.purchase_orders.documents')
+  const canUpload = useCanWrite('buying.purchase_orders.create_from_document')
   const canDelete = useCanWrite('buying.purchase_orders.delete')
   const { t } = useTranslation(['procurement', 'common'])
   const { purchaseOrders, loading, error, create, remove, refresh } = usePurchaseOrders(token ?? '')
