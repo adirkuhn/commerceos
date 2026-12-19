@@ -113,7 +113,7 @@ func newTestHandlerWith(s lockStubs) *omshandler.Handler {
 func routerFor(role middleware.Role, h *omshandler.Handler) *gin.Engine {
 	r := gin.New()
 	r.Use(func(c *gin.Context) {
-		c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "tenant-1", Role: role})
+		c.Set("jwt_claims", &middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "tenant-1", Role: role})
 		c.Next()
 	})
 	genoms.RegisterHandlers(r.Group("/api/v1"), h)
@@ -236,7 +236,7 @@ func TestStartPackingAndPicking_passTheCallersAdminRightsAsLockActor(t *testing.
 			require.Equal(t, http.StatusOK, doRequest(r, "POST", "/api/v1/sales-orders/so-1/packing", nil).Code)
 			require.Equal(t, http.StatusOK, doRequest(r, "POST", "/api/v1/sales-orders/so-1/picking", nil).Code)
 
-			want := omsDomain.LockActor{UserID: "user-1", IsAdmin: tc.isAdmin}
+			want := omsDomain.LockActor{UserID: "00000000-0000-4000-8000-000000000001", IsAdmin: tc.isAdmin}
 			assert.Equal(t, want, s.startPacking.gotActor)
 			assert.Equal(t, want, s.startPicking.gotActor)
 		})
@@ -286,7 +286,7 @@ func TestMarkOrderPicked_success(t *testing.T) {
 
 	require.Equal(t, http.StatusNoContent, w.Code)
 	assert.Equal(t, "so-1", s.markPicked.gotOrderID)
-	assert.Equal(t, omsDomain.LockActor{UserID: "user-1"}, s.markPicked.gotActor)
+	assert.Equal(t, omsDomain.LockActor{UserID: "00000000-0000-4000-8000-000000000001"}, s.markPicked.gotActor)
 }
 
 func TestMarkOrderPicked_errors(t *testing.T) {
@@ -318,9 +318,9 @@ func TestReleaseSessionLocks_useTheCaller(t *testing.T) {
 	require.Equal(t, http.StatusNoContent, doRequest(r, "POST", "/api/v1/picking-sessions/pick-1/release", nil).Code)
 
 	assert.Equal(t, "pack-1", s.releasePacking.gotSessionID)
-	assert.Equal(t, "user-1", s.releasePacking.gotUserID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", s.releasePacking.gotUserID)
 	assert.Equal(t, "pick-1", s.releasePicking.gotSessionID)
-	assert.Equal(t, "user-1", s.releasePicking.gotUserID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", s.releasePicking.gotUserID)
 }
 
 func TestReleaseSessionLock_notFound(t *testing.T) {
@@ -338,10 +338,10 @@ func TestTakeOverSessions_passTheCallersAdminRights(t *testing.T) {
 
 	w := doRequest(r, "POST", "/api/v1/packing-sessions/pack-1/take-over", nil)
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `"locked_by":"user-1"`)
+	assert.Contains(t, w.Body.String(), `"locked_by":"00000000-0000-4000-8000-000000000001"`)
 	require.Equal(t, http.StatusOK, doRequest(r, "POST", "/api/v1/picking-sessions/pick-1/take-over", nil).Code)
 
-	want := omsDomain.LockActor{UserID: "user-1", IsAdmin: true}
+	want := omsDomain.LockActor{UserID: "00000000-0000-4000-8000-000000000001", IsAdmin: true}
 	assert.Equal(t, want, s.takeOverPacking.gotActor)
 	assert.Equal(t, want, s.takeOverPicking.gotActor)
 }

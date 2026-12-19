@@ -31,7 +31,7 @@ func makeToken(t *testing.T, claims middleware.Claims) string {
 
 func validClaims() middleware.Claims {
 	return middleware.Claims{
-		UserID:   "user-123",
+		UserID:   "4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03",
 		TenantID: "tenant-456",
 		Role:     middleware.RoleCustomerOwner,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -265,12 +265,32 @@ func TestJWT_propagatesUserIDToRequestContext(t *testing.T) {
 		c.String(http.StatusOK, tenant.UserIDFromContext(c.Request.Context()))
 	})
 	claims := validClaims()
-	claims.UserID = "user-42"
+	claims.UserID = "0b7e4d2c-3a1f-4c9e-9d8b-6f2a5c1e7b40"
 	w := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/me", nil)
 	req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
 
 	r.ServeHTTP(w, req)
 
-	assert.Equal(t, "user-42", w.Body.String())
+	assert.Equal(t, "0b7e4d2c-3a1f-4c9e-9d8b-6f2a5c1e7b40", w.Body.String())
+}
+
+// QA6 (#239): every user id is a uuid. A token whose user_id is not one
+// (or has none) names no user: refused as unauthorized, not sent on to
+// Postgres to fail with a 500.
+func TestJWT_refusesAUserIDThatIsNotAUUID(t *testing.T) {
+	for _, id := range []string{"user-123", "", "not a uuid", "4f8c2a6e9b1d4e3a8c7f2d5b6a9e1f0"} {
+		t.Run(id, func(t *testing.T) {
+			claims := validClaims()
+			claims.UserID = id
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/test", nil)
+			req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+			newRouter(testSecret).ServeHTTP(w, req)
+
+			assert.Equal(t, http.StatusUnauthorized, w.Code)
+			assert.Contains(t, w.Body.String(), "UNAUTHORIZED")
+		})
+	}
 }

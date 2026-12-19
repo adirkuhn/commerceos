@@ -40,7 +40,7 @@ func TestAssets_uploadPassesFileAndSessionUser(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "logo.png", s.gotUpload.Filename)
 	assert.Equal(t, "Our logo", s.gotUpload.Alt)
-	assert.Equal(t, "user-1", s.gotUpload.UserID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", s.gotUpload.UserID)
 	assert.Equal(t, []byte("PNGDATA"), s.gotUploadBytes)
 	assert.Equal(t, "https://cdn.test/a.png", decode(t, w)["data"].(map[string]any)["url"])
 }

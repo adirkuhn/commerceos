@@ -38,7 +38,7 @@ const (
 var at = time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 
 func sample(status assistant.Status) *assistant.Request {
-	return &assistant.Request{ID: reqID, TenantID: "t-1", UserID: "u-1", UserRole: "customer_admin", Title: "Status of CO-12?",
+	return &assistant.Request{ID: reqID, TenantID: "t-1", UserID: "00000000-0000-4000-8000-000000000001", UserRole: "customer_admin", Title: "Status of CO-12?",
 		Status: status, Attempts: 0, NextAttemptAt: at, CreatedAt: at, UpdatedAt: at}
 }
 
@@ -170,7 +170,7 @@ func newRouter(t *testing.T, s stubs) *gin.Engine {
 
 func token(t *testing.T, role middleware.Role) string {
 	t.Helper()
-	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "u-1", TenantID: "t-1", Role: role,
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t-1", Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(secret))
 	require.NoError(t, err)
 	return tok
@@ -242,7 +242,7 @@ func TestCreate_queuesAsTheCaller(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "Status of CO-12?", s.create.gotText)
 	assert.Equal(t, "t-1", tenant.IDFromContext(s.create.gotCtx))
-	assert.Equal(t, "u-1", tenant.UserIDFromContext(s.create.gotCtx))
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", tenant.UserIDFromContext(s.create.gotCtx))
 	assert.Contains(t, w.Body.String(), `"status":"queued"`)
 }
 
@@ -474,7 +474,7 @@ func TestGet_mapsProposalPreviewsByKind(t *testing.T) {
 	decided := at
 	s.get.out = &appassistant.RequestDetail{Request: *sample(assistant.StatusAwaitingConfirmation), Proposals: []assistant.Proposal{
 		{ID: proposalID, Kind: assistant.KindCreateQuote, Status: assistant.ProposalConfirmed, ResultID: "q-1", ResultRef: "Q-0012",
-			DecidedBy: "u-1", DecidedAt: &decided, CreatedAt: at,
+			DecidedBy: "00000000-0000-4000-8000-000000000001", DecidedAt: &decided, CreatedAt: at,
 			Preview: json.RawMessage(`{"name":"Ana","customer":null,"discount_basis_points":1000,"currency_code":"EUR","prices_include_tax":true,` +
 				`"lines":[{"product_id":"p","sku_id":"s","product_name":"Farofa","variant_name":"1kg","sku_code":"F1","quantity":10,` +
 				`"list_price_minor_units":500,"unit_price_minor_units":450,"line_total_minor_units":4500}],"total_minor_units":4500}`)},

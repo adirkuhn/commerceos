@@ -207,7 +207,7 @@ func newRouter(t *testing.T, s *stub) *gin.Engine {
 func jwtFor(t *testing.T, role middleware.Role) string {
 	t.Helper()
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{
-		UserID: "user-1", TenantID: "tenant-1", Role: role,
+		UserID: "00000000-0000-4000-8000-000000000001", TenantID: "tenant-1", Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))},
 	})
 	s, err := tok.SignedString([]byte(jwtSecret))
@@ -303,7 +303,7 @@ func TestAdmin_createSessionUsesCallerIdentity(t *testing.T) {
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "raw-token", decode(t, w)["data"].(map[string]any)["token"])
-	assert.Equal(t, apptheme.CreateSessionInput{ThemeID: themeID, UserID: "user-1", Role: "customer_admin", Purpose: theme.PurposeEdit}, s.gotSession)
+	assert.Equal(t, apptheme.CreateSessionInput{ThemeID: themeID, UserID: "00000000-0000-4000-8000-000000000001", Role: "customer_admin", Purpose: theme.PurposeEdit}, s.gotSession)
 }
 
 // The merchant's language goes into the session (never the editor URL).

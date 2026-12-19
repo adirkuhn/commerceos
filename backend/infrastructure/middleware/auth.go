@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -49,6 +50,13 @@ func JWT(secret []byte) gin.HandlerFunc {
 		}, jwt.WithExpirationRequired())
 
 		if err != nil {
+			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
+			return
+		}
+		// Every user id is a uuid (lm2's, and a scanner's, which is its
+		// pairer's): a token without one names no user. Refused here, not
+		// sent on to Postgres to fail as a uuid with a 500.
+		if _, err := uuid.Parse(claims.UserID); err != nil {
 			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
 			return
 		}

@@ -16,7 +16,7 @@ import (
 )
 
 func editSession() *theme.Session {
-	return &theme.Session{ThemeID: themeID, TenantID: "tenant-1", UserID: "user-1", Purpose: theme.PurposeEdit, Locale: locale.Dutch}
+	return &theme.Session{ThemeID: themeID, TenantID: "tenant-1", UserID: "00000000-0000-4000-8000-000000000001", Purpose: theme.PurposeEdit, Locale: locale.Dutch}
 }
 
 // ── editor ──
@@ -86,7 +86,7 @@ func TestEditor_actsAsTheSessionUser(t *testing.T) {
 	w := do(newRouter(t, s), http.MethodPost, "/api/v1/theme-editor/draft", "", "good")
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, "user-1", tenant.UserIDFromContext(s.gotCtx))
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", tenant.UserIDFromContext(s.gotCtx))
 	assert.Equal(t, tenant.RoleCustomerAdmin, tenant.RoleFromContext(s.gotCtx))
 }
 
