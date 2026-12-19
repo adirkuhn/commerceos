@@ -14,7 +14,7 @@ DELETE /api/v1/bank-accounts/:id -> finance.bank_accounts.delete
 PUT /api/v1/bank-accounts/:id -> finance.bank_accounts.update
 PUT /api/v1/bank-accounts/:id/csv-mapping -> finance.bank_account_csv_mapping.update (also finance.bank_imports.create)
 POST /api/v1/bank-accounts/:id/payouts -> finance.bank_account_payouts.create
-POST /api/v1/bank-accounts/:id/transactions -> finance.bank_accounts.transactions
+POST /api/v1/bank-accounts/:id/transactions -> finance.bank_account_transactions.create
 PUT /api/v1/bank-connection-settings -> finance.bank_connection_settings.update
 POST /api/v1/bank-connection-settings/check -> finance.bank_connection_settings.check
 DELETE /api/v1/bank-connection-settings/key -> finance.bank_connection_settings_key.delete
@@ -332,7 +332,7 @@ POST /api/v1/pms/products/:id/media -> pms.product_media.create
 POST /api/v1/pms/products/:id/merge -> pms.products.merge
 POST /api/v1/pms/products/:id/merge-preview -> pms.products.merge_preview
 PUT /api/v1/pms/products/:id/translations -> pms.product_translations.update
-POST /api/v1/pms/products/:id/variants -> pms.products.variants (also pms.products.create)
+POST /api/v1/pms/products/:id/variants -> pms.product_variants.create (also pms.products.create)
 DELETE /api/v1/pms/scale-code-aliases/:id -> pms.scale_code_aliases.delete
 DELETE /api/v1/pms/skus/:id -> pms.skus.delete
 PATCH /api/v1/pms/skus/:id -> pms.skus.update
@@ -344,11 +344,11 @@ POST /api/v1/pms/skus/:id/cost-price/correction -> pms.sku_cost_price.correction
 PUT /api/v1/pms/skus/:id/currency-prices -> pms.sku_currency_prices.update
 DELETE /api/v1/pms/skus/:id/currency-prices/:currencyCode -> pms.sku_currency_prices.delete
 POST /api/v1/pms/skus/:id/scale-code-aliases -> pms.sku_scale_code_aliases.create
-POST /api/v1/pms/skus/:id/weight-packages -> pms.skus.weight_packages
+POST /api/v1/pms/skus/:id/weight-packages -> pms.sku_weight_packages.create
 POST /api/v1/pms/skus/:id/weight-packages/link-existing -> pms.sku_weight_packages.link_existing
 DELETE /api/v1/pms/variants/:id -> pms.variants.delete
 PATCH /api/v1/pms/variants/:id -> pms.variants.update
-POST /api/v1/pms/variants/:id/skus -> pms.variants.skus (also pms.products.create)
+POST /api/v1/pms/variants/:id/skus -> pms.variant_skus.create (also pms.products.create)
 POST /api/v1/pos/sales-orders -> public
 POST /api/v1/posting-catch-up -> finance.posting_catch_up.create
 POST /api/v1/posting-problems/:id/retry -> finance.posting_problems.retry
@@ -369,8 +369,8 @@ PATCH /api/v1/procurement/purchase-orders/:id -> buying.purchase_orders.update
 POST /api/v1/procurement/purchase-orders/:id/booking -> staff
 POST /api/v1/procurement/purchase-orders/:id/create-supplier-and-assign -> buying.purchase_orders.create_supplier_and_assign
 POST /api/v1/procurement/purchase-orders/:id/documents -> buying.purchase_order_documents.create
-POST /api/v1/procurement/purchase-orders/:id/invoices -> buying.purchase_orders.invoices
-POST /api/v1/procurement/purchase-orders/:id/line-items -> buying.purchase_orders.line_items
+POST /api/v1/procurement/purchase-orders/:id/invoices -> buying.purchase_order_invoices.create
+POST /api/v1/procurement/purchase-orders/:id/line-items -> buying.purchase_order_line_items.create
 PATCH /api/v1/procurement/purchase-orders/:id/supplier-issues/:source/:sourceId -> buying.purchase_order_supplier_issues.update
 POST /api/v1/procurement/purchase-orders/:id/supplier-issues/email -> buying.purchase_order_supplier_issues.email
 POST /api/v1/procurement/purchase-orders/documents -> buying.purchase_orders.create_from_document
@@ -436,7 +436,7 @@ PUT /api/v1/sender-identities/:id -> settings.sender_identities.update
 POST /api/v1/sender-identities/:id/archive -> settings.sender_identities.archive
 POST /api/v1/sender-identities/:id/restore -> settings.sender_identities.restore
 DELETE /api/v1/sent-emails/:id -> oms.sent_emails.delete
-POST /api/v1/sent-emails/bulk-delete -> oms.sent_emails.bulk_delete
+POST /api/v1/sent-emails/bulk-delete -> oms.sent_emails.delete
 POST /api/v1/settings/api-keys -> settings.api_keys.create
 DELETE /api/v1/settings/api-keys/:id -> settings.api_keys.delete
 PUT /api/v1/settings/appearance -> settings.appearance.update
@@ -506,7 +506,7 @@ DELETE /api/v1/theme/themes/:themeId -> storefront.themes.delete
 PATCH /api/v1/theme/themes/:themeId -> storefront.themes.update
 POST /api/v1/theme/themes/:themeId/publish -> storefront.themes.publish
 POST /api/v1/theme/themes/:themeId/rollback -> storefront.themes.rollback
-POST /api/v1/theme/themes/:themeId/sessions -> storefront.themes.sessions
+POST /api/v1/theme/themes/:themeId/sessions -> storefront.theme_sessions.create
 POST /api/v1/vat-checks -> finance.vat_checks.create
 POST /api/v1/vat-codes -> finance.vat_codes.create
 PUT /api/v1/vat-codes/:id/revenue-account -> finance.vat_code_revenue_account.update

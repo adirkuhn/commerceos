@@ -200,6 +200,21 @@ var routeAccess = middleware.RouteAccess{
 		// the path would both call purchase_orders.documents.
 		"POST /api/v1/procurement/purchase-orders/:id/documents": "buying.purchase_order_documents.create",
 		"POST /api/v1/procurement/purchase-orders/documents":     "buying.purchase_orders.create_from_document",
+		// Deleting many sent emails is the same change as deleting one
+		// (#224), like the /bulk/ routes.
+		"POST /api/v1/sent-emails/bulk-delete": "oms.sent_emails.delete",
+	},
+
+	// Adding a record to a sub-collection the API does not list: the rule
+	// is <parent>_<child>.create (#224), not <parents>.<child>.
+	Collections: []string{
+		"POST /api/v1/pms/products/:id/variants",
+		"POST /api/v1/pms/variants/:id/skus",
+		"POST /api/v1/pms/skus/:id/weight-packages",
+		"POST /api/v1/procurement/purchase-orders/:id/line-items",
+		"POST /api/v1/procurement/purchase-orders/:id/invoices",
+		"POST /api/v1/bank-accounts/:id/transactions",
+		"POST /api/v1/theme/themes/:themeId/sessions",
 	},
 
 	// Bulk routes whose path parameter is the change: the same rule as

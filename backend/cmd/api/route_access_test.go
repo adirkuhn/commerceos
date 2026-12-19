@@ -386,8 +386,8 @@ func TestRoleGuard_includedRoutes(t *testing.T) {
 		method, path string
 		own, incl    iamDomain.Rule
 	}{
-		{http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.products.variants", "pms.products.create"},
-		{http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variants.skus", "pms.products.create"},
+		{http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.product_variants.create", "pms.products.create"},
+		{http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variant_skus.create", "pms.products.create"},
 		{http.MethodPost, "/api/v1/bank-imports/preview", "finance.bank_imports.preview", "finance.bank_imports.create"},
 		{http.MethodPut, "/api/v1/bank-accounts/:id/csv-mapping", "finance.bank_account_csv_mapping.update", "finance.bank_imports.create"},
 	}
@@ -433,5 +433,46 @@ func TestIncludedRoutesAreGuardedWrites(t *testing.T) {
 			assert.True(t, ruled && !open[key], "%s includes %s, which is not a guarded write route", incl, key)
 			assert.NotEqual(t, incl, rules[key], "%s already allows %s", incl, key)
 		}
+	}
+}
+
+// #224: a rule reads as a change -- adding to a record's sub-collection is
+// <parent>_<child>.create, not <parents>.<child> -- and a bulk delete
+// needs the same rule as deleting one.
+func TestRoleGuard_ruleNamesEndInAChange(t *testing.T) {
+	cases := []struct {
+		method, path string
+		rule         iamDomain.Rule
+	}{
+		{http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.product_variants.create"},
+		{http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variant_skus.create"},
+		{http.MethodPost, "/api/v1/pms/skus/:id/weight-packages", "pms.sku_weight_packages.create"},
+		{http.MethodPost, "/api/v1/procurement/purchase-orders/:id/line-items", "buying.purchase_order_line_items.create"},
+		{http.MethodPost, "/api/v1/procurement/purchase-orders/:id/invoices", "buying.purchase_order_invoices.create"},
+		{http.MethodPost, "/api/v1/bank-accounts/:id/transactions", "finance.bank_account_transactions.create"},
+		{http.MethodPost, "/api/v1/theme/themes/:themeId/sessions", "storefront.theme_sessions.create"},
+		{http.MethodPost, "/api/v1/sent-emails/bulk-delete", "oms.sent_emails.delete"},
+		{http.MethodDelete, "/api/v1/sent-emails/:id", "oms.sent_emails.delete"},
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+	r := testRouter(t)
+	for _, tc := range cases {
+		key := tc.method + " " + tc.path
+		grant(t, grants{})
+		w := send(r, tc.method, tc.path, user)
+		require.Equal(t, http.StatusForbidden, w.Code, key)
+		assert.Equal(t, string(tc.rule), apiError(w).Detail, key)
+	}
+}
+
+// Every route routeAccess.Collections names is a registered POST.
+func TestCollectionsAreRegisteredPosts(t *testing.T) {
+	r := testRouter(t)
+	registered := map[string]bool{}
+	for _, rt := range r.Routes() {
+		registered[middleware.RouteKey(rt.Method, rt.Path)] = true
+	}
+	for _, key := range routeAccess.Collections {
+		assert.True(t, strings.HasPrefix(key, "POST ") && registered[key], "%s is not a registered POST route", key)
 	}
 }

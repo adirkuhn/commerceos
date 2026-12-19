@@ -2,6 +2,7 @@
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearRulesCache, useCanWrite } from '../useCanWrite'
+import { CodedApiError } from '../../api/codedApiError'
 import { ErrorToasts } from '../../components/common/errorToast'
 
 // Runs against the real iam client and the server's real response shape
@@ -93,5 +94,43 @@ describe('useCanWrite', () => {
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(screen.queryByRole('alert')).toBeNull()
     expect(result.current).toBe(false)
+  })
+
+  // #224: a rule granted (or taken away) while the user is signed in
+  // shows without a reload.
+  it('reads the rules again when the window gets focus back', async () => {
+    const fetchMock = respond(200, { data: { permissions: [] }, error: null })
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(result.current).toBe(false)
+
+    respond(200, { data: { permissions: ['contacts.customers.create'] }, error: null })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+
+    await waitFor(() => expect(result.current).toBe(true))
+  })
+
+  it('reads the rules again after the server refuses a write with READ_ONLY_ROLE', async () => {
+    respond(200, { data: { permissions: ['contacts.customers.create'] }, error: null })
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+    await waitFor(() => expect(result.current).toBe(true))
+
+    const fetchMock = respond(200, { data: { permissions: [] }, error: null })
+    act(() => { CodedApiError.fromEnvelope({ code: 'READ_ONLY_ROLE', message: 'read only' }, 403) })
+
+    await waitFor(() => expect(result.current).toBe(false))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads them once for many actions on a focus', async () => {
+    respond(200, { data: { permissions: [] }, error: null })
+    renderHook(() => [useCanWrite('a.b.create'), useCanWrite('a.b.delete'), useCanWrite('a.c.create')])
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+
+    const fetchMock = respond(200, { data: { permissions: [] }, error: null })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await act(async () => { await Promise.resolve() })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
