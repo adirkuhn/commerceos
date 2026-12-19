@@ -213,6 +213,13 @@ func (f *memInvoices) DeletePayment(_ context.Context, invoiceID, paymentID stri
 	return invoices.ErrPaymentNotFound
 }
 
+// BookPaymentInTx stands in for the invoices use case: it notes the call
+// and books p in the fake repository; the use case records the event.
+func (f *memInvoices) BookPaymentInTx(ctx context.Context, p invoices.Payment) error {
+	f.useCase = append(f.useCase, "book "+p.InvoiceID+" "+p.ID)
+	return f.BookPayment(ctx, p)
+}
+
 func (f *memInvoices) BookPayment(_ context.Context, p invoices.Payment) error {
 	inv := f.byID[p.InvoiceID]
 	for i, x := range inv.Payments {
@@ -292,6 +299,12 @@ func (f *memIncoming) DeletePayment(_ context.Context, docID, paymentID string) 
 		}
 	}
 	return incoming.ErrPaymentNotFound
+}
+
+// BookPaymentInTx stands in for the incoming use case, as memInvoices'.
+func (f *memIncoming) BookPaymentInTx(ctx context.Context, p incoming.Payment) error {
+	f.useCase = append(f.useCase, "book "+p.DocumentID+" "+p.ID)
+	return f.BookPayment(ctx, p)
 }
 
 func (f *memIncoming) BookPayment(_ context.Context, p incoming.Payment) error {
@@ -624,7 +637,8 @@ func TestMatchRecorded_aPaymentRecordedBeforeComesWithItsTransaction(t *testing.
 	assert.True(t, ok)
 	assert.Equal(t, &tx.ID, d.inc.byID["doc-1"].Payments[0].BankTransactionID)
 	assert.Equal(t, banking.Matched, d.repo.txs[tx.ID].State())
-	assert.Contains(t, d.outbox.Subjects(), "incoming.payment.booked")
+	assert.Equal(t, []string{"book doc-1 dpay-1"}, d.inc.useCase, "booked through the incoming use case (#224), which records its event")
+	assert.NotContains(t, d.outbox.Subjects(), "incoming.payment.booked", "the use case records it, not banking")
 	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.matched")
 	assert.Len(t, d.inc.byID["doc-1"].Payments, 1, "no second payment")
 
@@ -654,6 +668,9 @@ func TestMatchRecorded_salesInvoiceAndRefusals(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, &tx.ID, d.inv.byID["inv-1"].Payments[0].BankTransactionID)
 	assert.Equal(t, "auto", d.inv.byID["inv-1"].Payments[0].BankLink)
+	assert.Equal(t, []string{"book inv-1 pay-1"}, d.inv.useCase, "booked through the invoices use case (#224), which records its event")
+	assert.NotContains(t, d.outbox.Subjects(), "invoices.payment.booked", "the use case records it, not banking")
+	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.matched")
 }
 
 func TestLink_matchesThePaymentRecordedAlreadyInsteadOfAddingOne(t *testing.T) {
@@ -669,7 +686,27 @@ func TestLink_matchesThePaymentRecordedAlreadyInsteadOfAddingOne(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, d.inv.byID["inv-1"].Payments, 1, "the invoice is not paid twice")
 	assert.Equal(t, &tx.ID, d.inv.byID["inv-1"].Payments[0].BankTransactionID)
-	assert.Contains(t, d.outbox.Subjects(), "invoices.payment.booked")
+	assert.Equal(t, []string{"book inv-1 imported"}, d.inv.useCase, "booked through the invoices use case (#224), which records its event")
+	assert.NotContains(t, d.outbox.Subjects(), "invoices.payment.booked", "the use case records it, not banking")
+	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.matched")
+	assert.Equal(t, banking.Matched, d.repo.txs[tx.ID].State())
+}
+
+func TestLink_matchesTheSupplierPaymentRecordedAlreadyThroughTheUseCase(t *testing.T) {
+	svc, d := setupMatch(t)
+	a, err := svc.CreateAccount(shopCtx(), mainAccount())
+	require.NoError(t, err)
+	bill := d.bookedBill("doc-1", "F-1")
+	bill.Payments = []incoming.Payment{{ID: "typed", DocumentID: "doc-1", PaidOn: now.AddDate(0, 0, -1), AmountMinor: 6050}}
+	tx := manualTx(t, svc, a.ID, -6050, "hosting")
+
+	_, err = svc.Link(shopCtx(), tx.ID, bankingapp.LinkInput{IncomingID: "doc-1", AmountMinor: 6050})
+	require.NoError(t, err)
+	require.Len(t, d.inc.byID["doc-1"].Payments, 1, "the bill is not paid twice")
+	assert.Equal(t, &tx.ID, d.inc.byID["doc-1"].Payments[0].BankTransactionID)
+	assert.Equal(t, []string{"book doc-1 typed"}, d.inc.useCase, "booked through the incoming use case (#224), which records its event")
+	assert.NotContains(t, d.outbox.Subjects(), "incoming.payment.booked", "the use case records it, not banking")
+	assert.Contains(t, d.outbox.Subjects(), "bank.transaction.matched")
 	assert.Equal(t, banking.Matched, d.repo.txs[tx.ID].State())
 }
 
