@@ -4,6 +4,7 @@ import { Plus, Search, Ticket, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { useCoupons } from '../coupons/hooks/useCoupons'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
@@ -36,8 +37,8 @@ export default function Coupons() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('marketing.coupons.create')
-  const canDelete = useCanWrite('marketing.coupons.delete')
+  const canAdd = useCanWrite(actionRules('coupons.create'))
+  const canDelete = useCanWrite(actionRules('coupons.delete'))
   const { coupons, loading, error, create, update, remove } = useCoupons(token ?? '')
   const currency = useTenantSettings(token ?? '').settings?.default_currency || FALLBACK_CURRENCY
 

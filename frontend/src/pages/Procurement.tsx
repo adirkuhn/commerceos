@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { useStackNavigation } from '../routing/useStackNavigation'
 import { useQueryEnum, useQueryString } from '../routing/useQueryState'
@@ -27,9 +28,9 @@ export default function Procurement() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('buying.purchase_orders.create')
-  const canUpload = useCanWrite('buying.purchase_orders.create_from_document')
-  const canDelete = useCanWrite('buying.purchase_orders.delete')
+  const canAdd = useCanWrite(actionRules('purchaseOrders.create'))
+  const canUpload = useCanWrite(actionRules('purchaseOrders.createFromDocument'))
+  const canDelete = useCanWrite(actionRules('purchaseOrders.delete'))
   const { t } = useTranslation(['procurement', 'common'])
   const { purchaseOrders, loading, error, create, remove, refresh } = usePurchaseOrders(token ?? '')
   const { suppliers } = useSuppliers(token ?? '')

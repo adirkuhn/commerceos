@@ -1,0 +1,85 @@
+import { randomUUID } from 'node:crypto'
+import type { APIRequestContext } from '@playwright/test'
+import { test, expect, api, mintToken, keepModules, removeBankAccount, CONFIGURED } from './fixtures'
+
+// An owner grants a read-only user (customer_user) one rule on the Users
+// page's terms -- "create products", "import statements" -- and the user
+// then sees the action and carries it through, every step of it (#222,
+// #207). The group, its grant and everything the test made are removed
+// again.
+const READER = randomUUID()
+const run = randomUUID().slice(0, 8)
+
+type Group = { id: string }
+
+// A group holding rule, with the reader in it; returns its removal.
+async function grant(request: APIRequestContext, rule: string): Promise<() => Promise<void>> {
+  const owner = mintToken()
+  const group = await api<Group>(request, owner, '/iam/groups', { method: 'POST', body: { name: `E2E granted ${rule} ${run}` } })
+  await api(request, owner, `/iam/groups/${group.id}/members`, { method: 'POST', body: { user_id: READER } })
+  await api(request, owner, `/iam/groups/${group.id}/permissions`, { method: 'POST', body: { rule } })
+  return () => api(request, mintToken(), `/iam/groups/${group.id}`, { method: 'DELETE' }).then(() => undefined)
+}
+
+// The browser signs in as the read-only reader.
+test.use({ token: async ({}, use) => { await use(CONFIGURED ? mintToken('customer_user', undefined, READER) : '') } })
+
+test.describe('rules granted to a read-only user', () => {
+  test('granted "create products", the user creates a simple product with its SKU', async ({ page, request }) => {
+    const name = `E2E granted product ${run}`
+    const code = `E2E-G-${run}`
+    const revoke = await grant(request, 'pms.products.create')
+    let productId = ''
+    try {
+      await page.goto('/products')
+      await page.getByRole('button', { name: 'New product' }).click()
+      await page.getByLabel('Name', { exact: true }).fill(name)
+      await page.getByLabel('SKU code').fill(code)
+      await page.getByLabel('Price', { exact: true }).fill('4.50')
+      await page.getByRole('button', { name: 'Create product' }).click()
+
+      await expect(page).toHaveURL(/\/products\/[0-9a-f-]{36}/)
+      productId = page.url().split('/products/')[1].split(/[?#]/)[0]
+      await expect(page.getByRole('alert')).toHaveCount(0)
+      const detail = await api<{ variants: { skus: { sku_code: string }[] }[] }>(request, mintToken(), `/pms/products/${productId}`, { method: 'GET' })
+      expect(detail.variants).toHaveLength(1)
+      expect(detail.variants[0].skus.map(s => s.sku_code)).toEqual([code])
+    } finally {
+      if (productId) await api(request, mintToken(), `/pms/products/${productId}`, { method: 'DELETE' }).catch(() => undefined)
+      await revoke()
+    }
+  })
+
+  test('granted "import statements", the user reads, maps and imports a CSV', async ({ page, request }) => {
+    const restoreModules = await keepModules(request)
+    const owner = mintToken()
+    for (const id of ['invoices', 'financial']) await api(request, owner, `/settings/modules/${id}`, { method: 'PUT', body: { enabled: true } })
+    const name = `E2E granted import ${run}`
+    const account = await api<{ id: string }>(request, owner, '/bank-accounts', { method: 'POST', body: { name, kind: 'bank', iban: null, currency: 'EUR', active: true } })
+    const revoke = await grant(request, 'finance.bank_imports.create')
+    try {
+      await page.goto('/bank')
+      await page.getByRole('button', { name: 'Import statement' }).click()
+      const dialog = page.getByRole('dialog')
+      await dialog.getByLabel('Account', { exact: true }).selectOption(account.id)
+      await dialog.getByLabel('Statement file').setInputFiles({
+        name: 'e2e-granted.csv', mimeType: 'text/csv',
+        buffer: Buffer.from('Datum;Omschrijving;Bedrag\n05-11-2026;Example Client;40,00\n06-11-2026;Coffee beans;-12,50\n'),
+      })
+      const map = dialog.getByRole('region', { name: 'Which column holds what?' })
+      await map.getByLabel('Column 1').selectOption('date')
+      await map.getByLabel('Column 2').selectOption('description')
+      await map.getByLabel('Column 3').selectOption('amount')
+      await map.getByLabel('Decimal comma (1.234,56)').check()
+      await dialog.getByRole('button', { name: 'Save columns and import' }).click()
+      await expect(dialog.getByText(`${name}: 2 added, 0 already there`)).toBeVisible()
+    } finally {
+      for (const i of await api<{ id: string; added: number }[]>(request, mintToken(), `/bank-accounts/${account.id}/imports`, { method: 'GET' })) {
+        if (i.added > 0) await api(request, mintToken(), `/bank-imports/${i.id}`, { method: 'DELETE' })
+      }
+      await removeBankAccount(request, mintToken(), account.id)
+      await revoke()
+      await restoreModules()
+    }
+  })
+})

@@ -317,6 +317,21 @@ describe('product list', () => {
     })))
   })
 
+  it('a read-only user who may delete but not change products is told why, not offered the archive (#222)', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['pms.products.delete']
+    vi.mocked(pmsApi.deleteProduct).mockRejectedValue(
+      new CodedApiError('PRODUCT_HAS_SALES_ORDER_HISTORY', 'product has sales order history and cannot be deleted'))
+
+    render(<MemoryRouter><AppProvider><Products /></AppProvider></MemoryRouter>)
+    await userEvent.click(await screen.findByTitle('Delete'))
+    await acceptConfirm()
+
+    expect(await screen.findByText(/sales order history/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Archive product' })).not.toBeInTheDocument()
+    expect(pmsApi.updateProduct).not.toHaveBeenCalled()
+  })
+
   it('a failed delete shows its error instead of failing silently', async () => {
     vi.mocked(pmsApi.deleteProduct).mockRejectedValue(new Error('network down'))
 

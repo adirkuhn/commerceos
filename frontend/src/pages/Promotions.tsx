@@ -4,6 +4,7 @@ import { Plus, Search, Tag, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { useQueryPage, useQueryString } from '../routing/useQueryState'
@@ -29,8 +30,8 @@ export default function Promotions() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('marketing.promotions.create')
-  const canDelete = useCanWrite('marketing.promotions.delete')
+  const canAdd = useCanWrite(actionRules('promotions.create'))
+  const canDelete = useCanWrite(actionRules('promotions.delete'))
   const { promotions, loading, error, create, update, remove } = usePromotions(token ?? '')
 
   // Search, page and the open editor (/promotions/new, /promotions/:id) live in the

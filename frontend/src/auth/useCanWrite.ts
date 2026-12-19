@@ -30,13 +30,13 @@ function myRules(token: string, userId: string): Promise<string[]> {
   return p
 }
 
-// useCanWrite says whether to offer an action whose route needs rule
-// (the backend's role guard: {system}.{resource}.{action}). Every role
-// but customer_user may; a customer_user may when one of their groups
-// holds the rule (read from GET /iam/me/permissions). Until the rules are
-// read the action stays hidden. Only decides what the UI offers; the
-// backend enforces.
-export function useCanWrite(rule: string): boolean {
+// useCanWrite says whether to offer an action whose routes need rule, or
+// every one of rules (the backend's role guard: {system}.{resource}.{action};
+// see actionRules for the admin's actions). Every role but customer_user
+// may; a customer_user may when their groups hold the rules (read from
+// GET /iam/me/permissions). Until the rules are read the action stays
+// hidden. Only decides what the UI offers; the backend enforces.
+export function useCanWrite(rule: string | readonly string[]): boolean {
   const { token, user } = useAuth()
   const readOnly = isReadOnlyRole(user?.role)
   const [held, setHeld] = useState<string[] | null>(null)
@@ -53,7 +53,8 @@ export function useCanWrite(rule: string): boolean {
   }, [readOnly, token, user?.user_id])
 
   if (!readOnly) return true
-  return held?.includes(rule) ?? false
+  if (!held) return false
+  return (typeof rule === 'string' ? [rule] : rule).every(r => held.includes(r))
 }
 
 // Only for tests.

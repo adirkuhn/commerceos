@@ -325,3 +325,113 @@ func TestCustomerUserReadsOwnPermissions(t *testing.T) {
 	w = send(r, http.MethodGet, "/api/v1/iam/permission-rules", roleToken(t, middleware.RoleCustomerUser))
 	assert.Equal(t, http.StatusForbidden, w.Code, "the rule list is for owners and admins")
 }
+
+// actionRulesFile is the admin's table of the actions it offers a
+// read-only user (#222): for each button, the rules it checks
+// (useCanWrite) and every write route its action calls. The pages read
+// their rules from it.
+const actionRulesFile = "../../../frontend/src/auth/actionRules.json"
+
+type adminAction struct {
+	Button string           `json:"button"`
+	Rules  []iamDomain.Rule `json:"rules"`
+	Routes []string         `json:"routes"`
+}
+
+// TestEveryAdminActionIsCoveredByItsRules (#222): a read-only user holding
+// exactly the rules a button checks gets past the role guard on every
+// route the action behind it calls, so no offered action is refused
+// halfway. A route an action starts calling, or a rule a button stops
+// checking, fails here until a rule covers it (its own, or an including
+// rule declared in route_access.go).
+func TestEveryAdminActionIsCoveredByItsRules(t *testing.T) {
+	raw, err := os.ReadFile(actionRulesFile)
+	require.NoError(t, err)
+	var actions map[string]adminAction
+	require.NoError(t, json.Unmarshal(raw, &actions))
+	require.NotEmpty(t, actions)
+
+	r := testRouter(t)
+	registered := map[string]bool{}
+	for _, rt := range r.Routes() {
+		registered[middleware.RouteKey(rt.Method, rt.Path)] = true
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+	for name, action := range actions {
+		require.NotEmpty(t, action.Rules, name)
+		require.NotEmpty(t, action.Routes, name)
+		held := grants{}
+		for _, rule := range action.Rules {
+			held[rule] = true
+		}
+		grant(t, held)
+		for _, key := range action.Routes {
+			if !assert.True(t, registered[key], "%s: %s is not a route of the API", name, key) {
+				continue
+			}
+			method, path, _ := strings.Cut(key, " ")
+			w := send(r, method, path, user)
+			assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code,
+				"%s (%s): a read-only user holding %v is refused %s; the rule it needs: %s",
+				name, action.Button, action.Rules, key, apiError(w).Detail)
+		}
+	}
+}
+
+// TestRoleGuard_includedRoutes (#222, option A): a rule allows the
+// sub-steps of its action declared in routeAccess.Includes, next to the
+// sub-step's own rule -- and nothing more.
+func TestRoleGuard_includedRoutes(t *testing.T) {
+	cases := []struct {
+		method, path string
+		own, incl    iamDomain.Rule
+	}{
+		{http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.products.variants", "pms.products.create"},
+		{http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variants.skus", "pms.products.create"},
+		{http.MethodPost, "/api/v1/bank-imports/preview", "finance.bank_imports.preview", "finance.bank_imports.create"},
+		{http.MethodPut, "/api/v1/bank-accounts/:id/csv-mapping", "finance.bank_account_csv_mapping.update", "finance.bank_imports.create"},
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+	r := testRouter(t)
+	for _, tc := range cases {
+		key := tc.method + " " + tc.path
+		for _, held := range []iamDomain.Rule{tc.own, tc.incl} {
+			grant(t, grants{held: true})
+			w := send(r, tc.method, tc.path, user)
+			assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code, "customer_user with %s: %s", held, key)
+		}
+		// Without either, the refusal names the route's own rule.
+		grant(t, grants{"pms.products.update": true})
+		w := send(r, tc.method, tc.path, user)
+		require.Equal(t, http.StatusForbidden, w.Code, key)
+		assert.Equal(t, string(tc.own), apiError(w).Detail, key)
+	}
+	// An including rule allows only what is declared.
+	grant(t, grants{"pms.products.create": true})
+	for _, key := range []string{"PATCH /api/v1/pms/variants/:id", "PATCH /api/v1/pms/skus/:id", "DELETE /api/v1/pms/variants/:id"} {
+		method, path, _ := strings.Cut(key, " ")
+		assert.Equal(t, "READ_ONLY_ROLE", apiError(send(r, method, path, user)).Code, key)
+	}
+}
+
+// TestIncludedRoutesAreGuardedWrites: every route an including rule
+// declares is a registered write that has a rule of its own (not staff,
+// read or public work), and the including rule is one the guard checks.
+func TestIncludedRoutesAreGuardedWrites(t *testing.T) {
+	r := testRouter(t)
+	rules := routeAccess.Rules(r.Routes())
+	checked := map[iamDomain.Rule]bool{}
+	for _, rule := range rules {
+		checked[rule] = true
+	}
+	open := asSet(append(append(append([]string{}, routeAccess.Staff...), routeAccess.Read...), publicWrites...))
+	require.NotEmpty(t, routeAccess.Includes)
+	for incl, keys := range routeAccess.Includes {
+		assert.True(t, checked[incl], "%s includes routes but no route checks it", incl)
+		for _, key := range keys {
+			_, ruled := rules[key]
+			assert.True(t, ruled && !open[key], "%s includes %s, which is not a guarded write route", incl, key)
+			assert.NotEqual(t, incl, rules[key], "%s already allows %s", incl, key)
+		}
+	}
+}

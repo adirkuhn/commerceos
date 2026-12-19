@@ -297,3 +297,53 @@ func TestRoleGuard_catalogueLeavesOutOpenRoutes(t *testing.T) {
 	guard.Load(routes("POST /api/v1/picking-sessions/:id/scan", "POST /api/v1/invoices/bulk/pdf", "POST /api/v1/invoices"))
 	assert.Equal(t, []iamDomain.RuleInfo{{Rule: "oms.invoices.create", Routes: []string{"POST /api/v1/invoices"}}}, guard.Catalogue())
 }
+
+// #222: a rule may include the sub-steps of its action. Such a route
+// passes with its own rule or an including one; the refusal still names
+// its own rule, the own rule is asked first, and the catalogue lists the
+// included route under the including rule too.
+func TestRoleGuard_includedRoutes(t *testing.T) {
+	access := middleware.RouteAccess{
+		Systems:  map[string]middleware.System{"pms": {Name: "pms", Namespace: true}},
+		Includes: map[iamDomain.Rule][]string{"pms.products.create": {"POST /api/v1/pms/products/:id/variants"}},
+	}
+	build := func(perms *fakePermissions) (*gin.Engine, *middleware.RoleGuard) {
+		r := gin.New()
+		r.Use(func(c *gin.Context) {
+			claims := validClaims()
+			claims.Role = middleware.RoleCustomerUser
+			c.Request.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+		})
+		r.Use(middleware.JWT([]byte(testSecret)))
+		guard := middleware.NewRoleGuard(access, perms)
+		r.Use(guard.Handler())
+		ok := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+		r.POST("/api/v1/pms/products", ok)
+		r.POST("/api/v1/pms/products/:id/variants", ok)
+		r.PATCH("/api/v1/pms/variants/:id", ok)
+		guard.Load(r.Routes())
+		return r, guard
+	}
+	const variants = "/api/v1/pms/products/11111111-1111-1111-1111-111111111111/variants"
+
+	perms := &fakePermissions{granted: map[iamDomain.Rule]bool{"pms.products.create": true}}
+	r, guard := build(perms)
+	assert.Equal(t, http.StatusNoContent, call(r, http.MethodPost, variants).Code)
+	assert.Equal(t, []iamDomain.Rule{"pms.products.variants", "pms.products.create"}, perms.asked, "own rule first")
+	assert.Equal(t, http.StatusForbidden, call(r, http.MethodPatch, "/api/v1/pms/variants/x").Code, "only the declared routes")
+	assert.Equal(t, []iamDomain.RuleInfo{
+		{Rule: "pms.products.create", Routes: []string{"POST /api/v1/pms/products", "POST /api/v1/pms/products/:id/variants"}},
+		{Rule: "pms.products.variants", Routes: []string{"POST /api/v1/pms/products/:id/variants"}},
+		{Rule: "pms.variants.update", Routes: []string{"PATCH /api/v1/pms/variants/:id"}},
+	}, guard.Catalogue())
+
+	perms = &fakePermissions{granted: map[iamDomain.Rule]bool{"pms.products.variants": true}}
+	r, _ = build(perms)
+	assert.Equal(t, http.StatusNoContent, call(r, http.MethodPost, variants).Code)
+	assert.Equal(t, []iamDomain.Rule{"pms.products.variants"}, perms.asked, "the own rule suffices: one lookup")
+
+	r, _ = build(&fakePermissions{})
+	w := call(r, http.MethodPost, variants)
+	require.Equal(t, http.StatusForbidden, w.Code)
+	assert.Equal(t, "pms.products.variants", errorOf(t, w).Detail)
+}

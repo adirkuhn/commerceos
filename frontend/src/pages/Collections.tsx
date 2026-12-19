@@ -5,6 +5,7 @@ import { Layers, Plus, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useConfirm } from '../components/common/useConfirm'
 import { CollectionEditPage } from '../collections/CollectionEditPage'
@@ -34,8 +35,8 @@ function EditRoute({ id, onSave, onClose, onSaved }: { id: string; onSave: Param
 export default function Collections() {
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('pms.collections.create')
-  const canDelete = useCanWrite('pms.collections.delete')
+  const canAdd = useCanWrite(actionRules('collections.create'))
+  const canDelete = useCanWrite(actionRules('collections.delete'))
   const { t } = useTranslation(['collections', 'common'])
   const { collections, loading, error, save, remove } = useCollections(token ?? '')
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/collections')

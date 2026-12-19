@@ -1,0 +1,150 @@
+{
+  "products.create": {
+    "button": "Products: New product (a simple one with its SKU in one call, or one with variants)",
+    "rules": ["pms.products.create"],
+    "routes": ["POST /api/v1/pms/products/simple", "POST /api/v1/pms/products"]
+  },
+  "products.duplicate": {
+    "button": "Products: Duplicate (row)",
+    "rules": ["pms.products.duplicate"],
+    "routes": ["POST /api/v1/pms/products/:id/duplicate"]
+  },
+  "products.delete": {
+    "button": "Products: Delete (row)",
+    "rules": ["pms.products.delete"],
+    "routes": ["DELETE /api/v1/pms/products/:id"]
+  },
+  "products.archive": {
+    "button": "Products: Archive, offered when a product with history can't be deleted",
+    "rules": ["pms.products.update"],
+    "routes": ["PATCH /api/v1/pms/products/:id"]
+  },
+  "categories.create": {
+    "button": "Product editor: add a category",
+    "rules": ["pms.categories.create"],
+    "routes": ["POST /api/v1/pms/categories"]
+  },
+  "categories.update": {
+    "button": "Product editor: a category's target margin",
+    "rules": ["pms.categories.update"],
+    "routes": ["PATCH /api/v1/pms/categories/:id"]
+  },
+  "collections.create": {
+    "button": "Collections: Add collection (a manual one with its products)",
+    "rules": ["pms.collections.create"],
+    "routes": ["POST /api/v1/collections", "PUT /api/v1/collections/:collectionId/products"]
+  },
+  "collections.delete": {
+    "button": "Collections: Delete (row)",
+    "rules": ["pms.collections.delete"],
+    "routes": ["DELETE /api/v1/collections/:collectionId"]
+  },
+  "suppliers.create": {
+    "button": "Suppliers: Add supplier",
+    "rules": ["contacts.suppliers.create"],
+    "routes": ["POST /api/v1/suppliers"]
+  },
+  "suppliers.delete": {
+    "button": "Suppliers: Delete (row)",
+    "rules": ["contacts.suppliers.delete"],
+    "routes": ["DELETE /api/v1/suppliers/:id"]
+  },
+  "warehouses.create": {
+    "button": "Warehouses: New warehouse",
+    "rules": ["wms.warehouses.create"],
+    "routes": ["POST /api/v1/inventory/warehouses"]
+  },
+  "warehouses.delete": {
+    "button": "Warehouses: Delete (row)",
+    "rules": ["wms.warehouses.delete"],
+    "routes": ["DELETE /api/v1/inventory/warehouses/:id"]
+  },
+  "purchaseOrders.create": {
+    "button": "Purchase orders: Add purchase order",
+    "rules": ["buying.purchase_orders.create"],
+    "routes": ["POST /api/v1/procurement/purchase-orders"]
+  },
+  "purchaseOrders.createFromDocument": {
+    "button": "Purchase orders: Upload document",
+    "rules": ["buying.purchase_orders.create_from_document"],
+    "routes": ["POST /api/v1/procurement/purchase-orders/documents"]
+  },
+  "purchaseOrders.delete": {
+    "button": "Purchase orders: Delete (row)",
+    "rules": ["buying.purchase_orders.delete"],
+    "routes": ["DELETE /api/v1/procurement/purchase-orders/:id"]
+  },
+  "coupons.create": {
+    "button": "Coupons: Add coupon",
+    "rules": ["marketing.coupons.create"],
+    "routes": ["POST /api/v1/coupons"]
+  },
+  "coupons.delete": {
+    "button": "Coupons: Delete (row)",
+    "rules": ["marketing.coupons.delete"],
+    "routes": ["DELETE /api/v1/coupons/:id"]
+  },
+  "promotions.create": {
+    "button": "Promotions: Add promotion",
+    "rules": ["marketing.promotions.create"],
+    "routes": ["POST /api/v1/promotions"]
+  },
+  "promotions.delete": {
+    "button": "Promotions: Delete (row)",
+    "rules": ["marketing.promotions.delete"],
+    "routes": ["DELETE /api/v1/promotions/:id"]
+  },
+  "invoices.create": {
+    "button": "Invoices: New invoice (a draft that saves itself as it is typed)",
+    "rules": ["oms.invoices.create", "oms.invoices.update"],
+    "routes": ["POST /api/v1/invoices", "PUT /api/v1/invoices/:id"]
+  },
+  "invoices.external": {
+    "button": "Invoices: Record external invoice",
+    "rules": ["oms.invoices.external"],
+    "routes": ["POST /api/v1/invoices/external"]
+  },
+  "incoming.upload": {
+    "button": "Incoming: Choose files, the kind picker and drag-and-drop upload",
+    "rules": ["finance.incoming_documents.create"],
+    "routes": ["POST /api/v1/incoming-documents"]
+  },
+  "incoming.new": {
+    "button": "Incoming: New (an empty draft that saves itself as it is typed)",
+    "rules": ["finance.incoming_documents.create", "finance.incoming_documents.update"],
+    "routes": ["POST /api/v1/incoming-documents", "PUT /api/v1/incoming-documents/:id"]
+  },
+  "bank.accounts.create": {
+    "button": "Bank: New account",
+    "rules": ["finance.bank_accounts.create"],
+    "routes": ["POST /api/v1/bank-accounts"]
+  },
+  "bank.import": {
+    "button": "Bank: Import statement (read, map a CSV's columns, import)",
+    "rules": ["finance.bank_imports.create"],
+    "routes": ["POST /api/v1/bank-imports/preview", "PUT /api/v1/bank-accounts/:id/csv-mapping", "POST /api/v1/bank-imports"]
+  },
+  "customers.create": {
+    "button": "Customers: Add customer; New customer in the order form",
+    "rules": ["contacts.customers.create"],
+    "routes": ["POST /api/v1/customers"]
+  },
+  "customers.merge": {
+    "button": "Customers: Merge duplicates",
+    "rules": ["contacts.customers.merge"],
+    "routes": ["POST /api/v1/customers/:id/merge"]
+  },
+  "customers.companyNamesFromBilling": {
+    "button": "Customers: Fill company names from billing",
+    "rules": ["contacts.customers.company_names_from_billing"],
+    "routes": ["POST /api/v1/customers/company-names-from-billing"]
+  },
+  "salesOrders.create": {
+    "button": "Sales orders: New order (its draft saves itself until it is created or discarded)",
+    "rules": ["oms.sales_orders.create"],
+    "routes": [
+      "POST /api/v1/sales-order-drafts", "PUT /api/v1/sales-order-drafts/:id", "DELETE /api/v1/sales-order-drafts/:id",
+      "POST /api/v1/sales-orders"
+    ]
+  }
+}

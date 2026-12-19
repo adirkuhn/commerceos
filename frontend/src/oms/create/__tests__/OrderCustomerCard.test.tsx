@@ -4,6 +4,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../../../customers/api', () => ({ getCustomer: vi.fn(), createCustomer: vi.fn(), listContactPersons: vi.fn() }))
 vi.mock('../../../search/api', () => ({ globalSearch: vi.fn() }))
+// role / rules: a read-only user and the rules their groups hold.
+const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
+vi.mock('../../../auth/AuthContext', () => ({
+  useAuth: () => ({ token: 'tok', user: auth.role ? { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 } : null }),
+}))
+vi.mock('../../../iam/api', () => ({ getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })) }))
+import { clearRulesCache } from '../../../auth/useCanWrite'
 import { listContactPersons } from '../../../customers/api'
 import { OrderCustomerCard } from '../OrderCustomerCard'
 import type { ContactPerson, Customer } from '../../../customers/types'
@@ -14,7 +21,27 @@ const claus: Customer = {
 }
 const person = (id: string, first: string, email = ''): ContactPerson => ({ id, customer_id: 'c-1', first_name: first, last_name: 'K', role: '', email, phone: '', created_at: '' })
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  auth.role = undefined
+  auth.rules = []
+  clearRulesCache()
+})
+
+describe('OrderCustomerCard new customer (#222)', () => {
+  it('offers a read-only user a new customer only with the customers\' create rule', async () => {
+    auth.role = 'customer_user'
+    const { unmount } = render(<OrderCustomerCard token="tok" customer={null} onChange={vi.fn()} />)
+    await waitFor(() => expect(screen.getByText('No customer — a walk-in or one-off order.')).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'New customer' })).not.toBeInTheDocument()
+    unmount()
+
+    clearRulesCache()
+    auth.rules = ['contacts.customers.create']
+    render(<OrderCustomerCard token="tok" customer={null} onChange={vi.fn()} />)
+    expect(await screen.findByRole('button', { name: 'New customer' })).toBeInTheDocument()
+  })
+})
 
 describe('OrderCustomerCard contact person', () => {
   it('picks the company\'s first contact person, and another when chosen', async () => {

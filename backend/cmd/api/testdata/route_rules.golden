@@ -12,7 +12,7 @@ PATCH /api/v1/automation-rules/:id -> finance.automation_rules.update
 POST /api/v1/bank-accounts -> finance.bank_accounts.create
 DELETE /api/v1/bank-accounts/:id -> finance.bank_accounts.delete
 PUT /api/v1/bank-accounts/:id -> finance.bank_accounts.update
-PUT /api/v1/bank-accounts/:id/csv-mapping -> finance.bank_account_csv_mapping.update
+PUT /api/v1/bank-accounts/:id/csv-mapping -> finance.bank_account_csv_mapping.update (also finance.bank_imports.create)
 POST /api/v1/bank-accounts/:id/payouts -> finance.bank_account_payouts.create
 POST /api/v1/bank-accounts/:id/transactions -> finance.bank_accounts.transactions
 PUT /api/v1/bank-connection-settings -> finance.bank_connection_settings.update
@@ -33,7 +33,7 @@ POST /api/v1/bank-connections/keys -> finance.bank_connections.keys
 POST /api/v1/bank-connections/signing-keys -> finance.bank_connections.signing_keys
 POST /api/v1/bank-imports -> finance.bank_imports.create
 DELETE /api/v1/bank-imports/:id -> finance.bank_imports.delete
-POST /api/v1/bank-imports/preview -> finance.bank_imports.preview
+POST /api/v1/bank-imports/preview -> finance.bank_imports.preview (also finance.bank_imports.create)
 POST /api/v1/bank-match-proposals/:id/confirm -> finance.bank_match_proposals.confirm
 POST /api/v1/bank-match-proposals/:id/reject -> finance.bank_match_proposals.reject
 POST /api/v1/bank-match-proposals/confirm -> finance.bank_match_proposals.confirm
@@ -57,7 +57,7 @@ POST /api/v1/chart/reset -> finance.chart.reset
 POST /api/v1/collections -> pms.collections.create
 DELETE /api/v1/collections/:collectionId -> pms.collections.delete
 PUT /api/v1/collections/:collectionId -> pms.collections.update
-PUT /api/v1/collections/:collectionId/products -> pms.collection_products.update
+PUT /api/v1/collections/:collectionId/products -> pms.collection_products.update (also pms.collections.create)
 POST /api/v1/coupons -> marketing.coupons.create
 DELETE /api/v1/coupons/:id -> marketing.coupons.delete
 PATCH /api/v1/coupons/:id -> marketing.coupons.update
@@ -332,7 +332,7 @@ POST /api/v1/pms/products/:id/media -> pms.product_media.create
 POST /api/v1/pms/products/:id/merge -> pms.products.merge
 POST /api/v1/pms/products/:id/merge-preview -> pms.products.merge_preview
 PUT /api/v1/pms/products/:id/translations -> pms.product_translations.update
-POST /api/v1/pms/products/:id/variants -> pms.products.variants
+POST /api/v1/pms/products/:id/variants -> pms.products.variants (also pms.products.create)
 POST /api/v1/pms/products/simple -> pms.products.create
 DELETE /api/v1/pms/scale-code-aliases/:id -> pms.scale_code_aliases.delete
 DELETE /api/v1/pms/skus/:id -> pms.skus.delete
@@ -349,7 +349,7 @@ POST /api/v1/pms/skus/:id/weight-packages -> pms.skus.weight_packages
 POST /api/v1/pms/skus/:id/weight-packages/link-existing -> pms.sku_weight_packages.link_existing
 DELETE /api/v1/pms/variants/:id -> pms.variants.delete
 PATCH /api/v1/pms/variants/:id -> pms.variants.update
-POST /api/v1/pms/variants/:id/skus -> pms.variants.skus
+POST /api/v1/pms/variants/:id/skus -> pms.variants.skus (also pms.products.create)
 POST /api/v1/pos/sales-orders -> public
 POST /api/v1/posting-catch-up -> finance.posting_catch_up.create
 POST /api/v1/posting-problems/:id/retry -> finance.posting_problems.retry
@@ -406,9 +406,9 @@ PUT /api/v1/recurring-invoices/:id/active -> oms.recurring_invoice_active.update
 DELETE /api/v1/reviews/:id -> marketing.reviews.delete
 POST /api/v1/sales-order-backfills/charge-lines -> oms.sales_order_backfills.charge_lines
 POST /api/v1/sales-order-backfills/missing-lines -> oms.sales_order_backfills.missing_lines
-POST /api/v1/sales-order-drafts -> oms.sales_order_drafts.create
-DELETE /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.delete
-PUT /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.update
+POST /api/v1/sales-order-drafts -> oms.sales_order_drafts.create (also oms.sales_orders.create)
+DELETE /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.delete (also oms.sales_orders.create)
+PUT /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.update (also oms.sales_orders.create)
 POST /api/v1/sales-orders -> oms.sales_orders.create
 DELETE /api/v1/sales-orders/:id -> oms.sales_orders.delete
 PATCH /api/v1/sales-orders/:id -> oms.sales_orders.update

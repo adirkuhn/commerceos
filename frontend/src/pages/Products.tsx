@@ -6,6 +6,7 @@ import { Plus, Search, Package, Trash2, Edit3, Copy } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useProducts } from '../pms/hooks/useProducts'
@@ -40,9 +41,11 @@ export default function Products() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('pms.products.create')
-  const canDuplicate = useCanWrite('pms.products.duplicate')
-  const canDelete = useCanWrite('pms.products.delete')
+  const canAdd = useCanWrite(actionRules('products.create'))
+  const canDuplicate = useCanWrite(actionRules('products.duplicate'))
+  const canDelete = useCanWrite(actionRules('products.delete'))
+  // Archiving, offered when a product with history can't be deleted.
+  const canArchive = useCanWrite(actionRules('products.archive'))
   const { t } = useTranslation(['pms', 'common'])
 
   // Search (?q=), page (?page=) and the open product (/products/<id>, or
@@ -90,7 +93,7 @@ export default function Products() {
     try {
       await removeProduct(p.id)
     } catch (err) {
-      if (!(err instanceof CodedApiError && PRODUCT_HISTORY_CODES.has(err.code))) {
+      if (!(err instanceof CodedApiError && PRODUCT_HISTORY_CODES.has(err.code)) || !canArchive) {
         setDeleteError(apiErrorText(err) ?? t('list.deleteFailed'))
         return
       }

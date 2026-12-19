@@ -6,6 +6,7 @@ import { InvoiceTabs } from '../invoices/InvoiceTabs'
 import { RecurringRoute } from '../invoices/recurring/RecurringRoute'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import { apiErrorText } from '../api/apiErrorText'
 import { NEW_RECORD, useRoutedEditor } from '../routing/useRoutedEditor'
 import { useStackNavigation } from '../routing/useStackNavigation'
@@ -25,8 +26,8 @@ import { entityPath } from '../entities/entityTypes'
 export default function Invoices() {
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canCreate = useCanWrite('oms.invoices.create')
-  const canRecordExternal = useCanWrite('oms.invoices.external')
+  const canCreate = useCanWrite(actionRules('invoices.create'))
+  const canRecordExternal = useCanWrite(actionRules('invoices.external'))
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/invoices')
   const { open } = useStackNavigation()
   // A new draft's first save moves the URL to its id; the editor stays as

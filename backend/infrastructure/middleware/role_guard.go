@@ -56,6 +56,12 @@ type RouteAccess struct {
 	// UseCaseRules are rules a use case checks itself, beyond the route
 	// (e.g. a refund while packing): grantable like the route rules.
 	UseCaseRules []iamDomain.Rule
+	// Includes: a rule that also allows other routes, the sub-steps of the
+	// one action an owner grants it for (#222) -- e.g. creating a product
+	// also creates its first variant and SKU. Such a route then accepts
+	// its own rule or an including one. Each inclusion is a reviewed grant:
+	// the rules snapshot lists it.
+	Includes map[iamDomain.Rule][]string
 }
 
 // ParamRules is the rule of each value of a route's path parameter;
@@ -220,9 +226,10 @@ type RoleGuard struct {
 }
 
 type loadedRules struct {
-	byRoute   map[string]iamDomain.Rule
-	byParam   map[string]ParamRules
-	catalogue []iamDomain.RuleInfo
+	byRoute    map[string]iamDomain.Rule
+	byParam    map[string]ParamRules
+	includedBy map[string][]iamDomain.Rule
+	catalogue  []iamDomain.RuleInfo
 }
 
 func NewRoleGuard(access RouteAccess, perms PermissionChecker) *RoleGuard {
@@ -254,8 +261,29 @@ func (g *RoleGuard) Load(routes gin.RoutesInfo) {
 			byParam[key] = pr
 		}
 	}
-	g.loaded.Store(&loadedRules{byRoute: rules, byParam: byParam,
-		catalogue: catalogue(rules, byParam, g.access.UseCaseRules)})
+	includedBy := g.access.IncludedBy()
+	g.loaded.Store(&loadedRules{byRoute: rules, byParam: byParam, includedBy: includedBy,
+		catalogue: catalogue(rules, byParam, includedBy, g.access.UseCaseRules)})
+}
+
+// IncludedBy turns Includes around: for each route, the rules that
+// include it, sorted.
+func (a RouteAccess) IncludedBy() map[string][]iamDomain.Rule {
+	out := map[string][]iamDomain.Rule{}
+	for rule, keys := range a.Includes {
+		for _, key := range keys {
+			out[key] = append(out[key], rule)
+		}
+	}
+	for _, rules := range out {
+		slices.Sort(rules)
+	}
+	return out
+}
+
+// Including is the rules that also allow this route (RouteAccess.Includes).
+func (g *RoleGuard) Including(method, path string) []iamDomain.Rule {
+	return g.loaded.Load().includedBy[RouteKey(method, path)]
 }
 
 // Rule is the rule that lets a customer_user make this write; false when
@@ -277,10 +305,18 @@ func (g *RoleGuard) Rule(method, path string, param func(string) string) (iamDom
 // allows, sorted by rule.
 func (g *RoleGuard) Catalogue() []iamDomain.RuleInfo { return g.loaded.Load().catalogue }
 
-func catalogue(rules map[string]iamDomain.Rule, byParam map[string]ParamRules, useCaseRules []iamDomain.Rule) []iamDomain.RuleInfo {
+func catalogue(rules map[string]iamDomain.Rule, byParam map[string]ParamRules, includedBy map[string][]iamDomain.Rule, useCaseRules []iamDomain.Rule) []iamDomain.RuleInfo {
 	byRule := map[iamDomain.Rule][]string{}
 	for key, rule := range rules {
 		byRule[rule] = append(byRule[rule], key)
+	}
+	for key, including := range includedBy {
+		if _, guarded := rules[key]; !guarded {
+			continue
+		}
+		for _, rule := range including {
+			byRule[rule] = append(byRule[rule], key)
+		}
 	}
 	for key, pr := range byParam {
 		for value, rule := range pr.Rules {
@@ -303,8 +339,8 @@ func catalogue(rules map[string]iamDomain.Rule, byParam map[string]ParamRules, u
 
 // Handler: reads (GET/HEAD) pass for every role; owners, admins and
 // super_admin pass for everything; a customer_user passes Staff and Read
-// routes, and any other write only while holding its rule. Must be placed
-// after JWT.
+// routes, and any other write only while holding its rule or a rule that
+// includes the route (RouteAccess.Includes). Must be placed after JWT.
 func (g *RoleGuard) Handler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead {
@@ -336,7 +372,8 @@ func (g *RoleGuard) Handler() gin.HandlerFunc {
 			FailErr(c, http.StatusForbidden, "FORBIDDEN", ErrReadOnlyRole)
 			return
 		}
-		allowed, err := g.perms.HasPermission(c.Request.Context(), claims.UserID, rule)
+		allowed, err := g.holdsAny(c.Request.Context(), claims.UserID,
+			append([]iamDomain.Rule{rule}, g.Including(c.Request.Method, c.FullPath())...))
 		if err != nil {
 			Fail(c, http.StatusInternalServerError, "INTERNAL", "permission check failed")
 			return
@@ -347,4 +384,16 @@ func (g *RoleGuard) Handler() gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// holdsAny: whether the user holds one of rules, asked in order (the
+// route's own rule first, so the usual case is one query).
+func (g *RoleGuard) holdsAny(ctx context.Context, userID string, rules []iamDomain.Rule) (bool, error) {
+	for _, rule := range rules {
+		ok, err := g.perms.HasPermission(ctx, userID, rule)
+		if err != nil || ok {
+			return ok, err
+		}
+	}
+	return false, nil
 }

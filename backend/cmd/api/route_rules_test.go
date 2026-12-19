@@ -22,7 +22,9 @@ const routeRulesGolden = "testdata/route_rules.golden"
 
 // routeRulesSnapshot is one line per write route the API registers:
 // "METHOD /path -> what lets a customer_user make it" -- the rule, or
-// staff / read (open to every role) or public (outside the JWT).
+// staff / read (open to every role) or public (outside the JWT). A route
+// that rules include (routeAccess.Includes, #222) ends in
+// "(also <rule>, ...)".
 func routeRulesSnapshot(t *testing.T) string {
 	t.Helper()
 	r := testRouter(t)
@@ -30,6 +32,7 @@ func routeRulesSnapshot(t *testing.T) string {
 	read := asSet(routeAccess.Read)
 	public := asSet(publicWrites)
 	rules := routeAccess.Rules(r.Routes())
+	includedBy := routeAccess.IncludedBy()
 	var lines []string
 	for _, rt := range r.Routes() {
 		if !isWrite(rt.Method) {
@@ -54,6 +57,13 @@ func routeRulesSnapshot(t *testing.T) string {
 			rule, ok := rules[key]
 			assert.True(t, ok, "%s has no rule: give its first path segment a system in route_access.go", key)
 			what = string(rule)
+			if incl := includedBy[key]; len(incl) > 0 {
+				names := make([]string, len(incl))
+				for i, r := range incl {
+					names[i] = string(r)
+				}
+				what += " (also " + strings.Join(names, ", ") + ")"
+			}
 		}
 		lines = append(lines, fmt.Sprintf("%s -> %s", key, what))
 	}
@@ -104,11 +114,18 @@ var oneCallOfSameChange = map[string]bool{
 	"POST /api/v1/pms/products/simple": true,
 }
 
-// routesByRule reads a snapshot: the routes each rule allows (a ByParam
-// line counts as its route).
-func routesByRule(t *testing.T, snapshot string) map[string]map[string]bool {
+// routesByRule reads a snapshot: the routes each rule allows as their own
+// rule (a ByParam line counts as its route), and the routes each rule
+// includes ("(also ...)").
+func routesByRule(t *testing.T, snapshot string) (own, included map[string]map[string]bool) {
 	t.Helper()
-	byRule := map[string]map[string]bool{}
+	own, included = map[string]map[string]bool{}, map[string]map[string]bool{}
+	add := func(m map[string]map[string]bool, rule, route string) {
+		if m[rule] == nil {
+			m[rule] = map[string]bool{}
+		}
+		m[rule][route] = true
+	}
 	for _, line := range strings.Split(strings.TrimSpace(snapshot), "\n") {
 		route, rule, ok := strings.Cut(line, " -> ")
 		require.True(t, ok, line)
@@ -116,12 +133,15 @@ func routesByRule(t *testing.T, snapshot string) map[string]map[string]bool {
 			continue // staff, read, public
 		}
 		route, _, _ = strings.Cut(route, " (")
-		if byRule[rule] == nil {
-			byRule[rule] = map[string]bool{}
+		rule, also, hasAlso := strings.Cut(rule, " (also ")
+		add(own, rule, route)
+		if hasAlso {
+			for _, incl := range strings.Split(strings.TrimSuffix(also, ")"), ", ") {
+				add(included, incl, route)
+			}
 		}
-		byRule[rule][route] = true
 	}
-	return byRule
+	return own, included
 }
 
 func readFile(t *testing.T, path string) string {
@@ -138,8 +158,8 @@ func readFile(t *testing.T, path string) string {
 // keeps its name and now allows only its own record's change: its
 // sub-records' changes are not copied to it.
 func renamedGrants(t *testing.T) (copied [][2]string, skipped [][2]string) {
-	before := routesByRule(t, readFile(t, routeRulesBefore208))
-	now := routesByRule(t, routeRulesSnapshot(t))
+	before, _ := routesByRule(t, readFile(t, routeRulesBefore208))
+	now, _ := routesByRule(t, routeRulesSnapshot(t))
 	for oldRule, oldRoutes := range before {
 		if _, kept := now[oldRule]; kept {
 			continue
@@ -169,19 +189,34 @@ func renamedGrants(t *testing.T) (copied [][2]string, skipped [][2]string) {
 
 // TestRouteRulesNeverWiden: a rule that existed before #208 allows no
 // route it didn't allow then, so no grant an owner made silently gives
-// more than before (bulk variants of the same change excepted).
+// more than before -- except bulk variants of the same change, and the
+// sub-steps of its action that route_access.go declares it includes
+// (#222: an explicit, reviewed grant, listed in the snapshot).
 func TestRouteRulesNeverWiden(t *testing.T) {
-	before := routesByRule(t, readFile(t, routeRulesBefore208))
-	now := routesByRule(t, routeRulesSnapshot(t))
-	for rule, routes := range now {
-		old, existed := before[rule]
-		if !existed {
-			continue
-		}
+	before, _ := routesByRule(t, readFile(t, routeRulesBefore208))
+	own, included := routesByRule(t, routeRulesSnapshot(t))
+	declared := map[string]map[string]bool{}
+	for rule, keys := range routeAccess.Includes {
+		declared[string(rule)] = asSet(keys)
+	}
+	for rule, routes := range included {
 		for route := range routes {
-			assert.True(t, old[route] || bulkOfSameChange[route] || oneCallOfSameChange[route], "%s now allows %s, which it did not before #208", rule, route)
+			assert.True(t, declared[rule][route], "%s includes %s, which route_access.go does not declare", rule, route)
 		}
 	}
+	for _, now := range []map[string]map[string]bool{own, included} {
+		for rule, routes := range now {
+			old, existed := before[rule]
+			if !existed {
+				continue
+			}
+			for route := range routes {
+				assert.True(t, old[route] || bulkOfSameChange[route] || oneCallOfSameChange[route] || declared[rule][route],
+					"%s now allows %s, which it did not before #208 (declare it in routeAccess.Includes if it is a sub-step of the rule's action)", rule, route)
+			}
+		}
+	}
+	now := own
 	// The acceptance of #208.
 	assert.False(t, now["contacts.customers.delete"]["DELETE /api/v1/customers/:id/shipping-addresses/:addressId"])
 	assert.False(t, now["contacts.customer_shipping_addresses.delete"]["DELETE /api/v1/customers/:id"])
