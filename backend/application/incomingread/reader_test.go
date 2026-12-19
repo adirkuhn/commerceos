@@ -90,6 +90,15 @@ func (f *fakeRecs) SaveRecognition(_ context.Context, r *incoming.Recognition) e
 	return nil
 }
 
+func (f *fakeRecs) LockRecognition(_ context.Context, d incoming.Document, now time.Time) (*incoming.Recognition, error) {
+	r, ok := f.recs[d.ID]
+	if !ok {
+		r = *incoming.NewRecognition(d, now)
+		f.recs[d.ID] = r
+	}
+	return &r, nil
+}
+
 type fakeMemory struct{ mem incoming.SupplierMemory }
 
 func (f fakeMemory) Remember(context.Context, []incoming.MemoryEntry) error { return nil }
@@ -641,4 +650,52 @@ func TestRead_NoAIConnectionIsNotCountedAsAnAsk(t *testing.T) {
 	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
 
 	assert.Zero(t, w.recs.recs["doc-1"].AIReads)
+}
+
+// QA3 (#210): the AI read is taken before the AI is asked and given back
+// when it was not asked after all, also when the reading was finished by
+// another reader meanwhile.
+func TestRead_TakesTheAIReadFirstAndGivesItBackWhenNotAsked(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending, AIReads: 1}
+	ai := &fakeAI{}
+	w.deps.AI = ai
+	w.deps.TextLayer = textThen{fakeText: fakeText{text: invoiceText}, then: func() {
+		assert.Equal(t, 2, w.recs.recs["doc-1"].AIReads, "taken before the file is read")
+	}}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Zero(t, ai.calls, "the rules read it well")
+	assert.Equal(t, 1, w.recs.recs["doc-1"].AIReads, "given back")
+	assert.Equal(t, incoming.ReadDone, w.recs.recs["doc-1"].Status)
+}
+
+func TestRead_AnAskCountsEvenWhenAnotherReaderFinishedFirst(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending, AIReads: 1}
+	ai := &fakeAI{}
+	w.deps.AI = ai
+	w.deps.TextLayer = textThen{fakeText: fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}, then: func() {
+		rec := w.recs.recs["doc-1"]
+		rec.Status = incoming.ReadDone
+		w.recs.recs["doc-1"] = rec
+	}}
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Equal(t, 1, ai.calls)
+	assert.Equal(t, 2, w.recs.recs["doc-1"].AIReads, "the ask is counted though the other reading stands")
+}
+
+// textThen reads like fakeText and runs then first: what happens while
+// the file is read, outside the transactions.
+type textThen struct {
+	fakeText
+	then func()
+}
+
+func (f textThen) ExtractText(data []byte) (string, error) {
+	f.then()
+	return f.fakeText.ExtractText(data)
 }

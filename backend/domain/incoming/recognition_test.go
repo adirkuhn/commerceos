@@ -287,3 +287,20 @@ func TestApply_KeepsTheCategoriesTheUserPicked(t *testing.T) {
 		assert.Equal(t, "mine", *d.Lines[1].LedgerAccountID)
 	})
 }
+
+// QA3 (#210): a read takes one of the document's AI reads before the AI
+// is asked, so two readers at once cannot both take the last one.
+func TestRecognition_ReserveAIRead(t *testing.T) {
+	r := &incoming.Recognition{AIReads: incoming.MaxAIReads - 1}
+	assert.True(t, r.ReserveAIRead())
+	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
+	assert.False(t, r.ReserveAIRead(), "none left")
+	assert.Equal(t, incoming.MaxAIReads, r.AIReads)
+	assert.False(t, r.MayAskAI())
+
+	r.ReleaseAIRead()
+	assert.Equal(t, incoming.MaxAIReads-1, r.AIReads, "given back when the AI was not asked")
+	r.AIReads = 0
+	r.ReleaseAIRead()
+	assert.Zero(t, r.AIReads, "never below none")
+}

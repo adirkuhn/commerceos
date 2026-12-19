@@ -79,8 +79,42 @@ func (r *IncomingDocumentRepo) GetRecognition(ctx context.Context, documentID st
 	if err != nil {
 		return nil, err
 	}
+	return getRecognition(tx, documentID, false)
+}
+
+// LockRecognition returns the document's recognition locked FOR UPDATE
+// until the transaction ends, first storing a pending one when it has none
+// (two first readers insert one row: the second waits for the first's and
+// keeps it).
+func (r *IncomingDocumentRepo) LockRecognition(ctx context.Context, d incoming.Document, now time.Time) (*incoming.Recognition, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m, err := recognitionRow(incoming.NewRecognition(d, now))
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&m).Error; err != nil {
+		return nil, fmt.Errorf("start recognition: %w", err)
+	}
+	rec, err := getRecognition(tx, d.ID, true)
+	if err == nil && rec == nil {
+		err = fmt.Errorf("lock recognition: document %s has none", d.ID)
+	}
+	return rec, err
+}
+
+// getRecognition reads a document's recognition, locked FOR UPDATE when
+// lock is set; nil, nil when it has none.
+func getRecognition(tx *gorm.DB, documentID string, lock bool) (*incoming.Recognition, error) {
+	q := tx.Where("document_id = ?", documentID)
+	if lock {
+		q = q.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate})
+	}
 	var m incomingRecognitionModel
-	if err := tx.Where("document_id = ?", documentID).Take(&m).Error; err != nil {
+	var err error
+	if err := q.Take(&m).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, nil
 		}
@@ -175,39 +209,47 @@ func (r *IncomingDocumentRepo) SaveRecognition(ctx context.Context, rec *incomin
 	if err != nil {
 		return err
 	}
+	m, err := recognitionRow(rec)
+	if err != nil {
+		return err
+	}
+	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "document_id"}}, UpdateAll: true}).Create(&m).Error; err != nil {
+		return fmt.Errorf("save recognition: %w", err)
+	}
+	return nil
+}
+
+// recognitionRow is rec as stored.
+func recognitionRow(rec *incoming.Recognition) (incomingRecognitionModel, error) {
 	marks := rec.Marks
 	if marks == nil {
 		marks = map[incoming.Field]incoming.Mark{}
 	}
 	mj, err := json.Marshal(marks)
 	if err != nil {
-		return err
+		return incomingRecognitionModel{}, err
 	}
 	oj, err := json.Marshal(recognitionOrigins{Fields: rec.Origins, Lines: rec.LineOrigins})
 	if err != nil {
-		return err
+		return incomingRecognitionModel{}, err
 	}
 	sj, err := json.Marshal(rec.Supplier)
 	if err != nil {
-		return err
+		return incomingRecognitionModel{}, err
 	}
 	cj, err := lineChoiceJSON(rec.LineChoice)
 	if err != nil {
-		return err
+		return incomingRecognitionModel{}, err
 	}
 	touched := textArray{}
 	for _, f := range rec.Touched {
 		touched = append(touched, string(f))
 	}
-	m := incomingRecognitionModel{
+	return incomingRecognitionModel{
 		DocumentID: rec.DocumentID, TenantID: rec.TenantID, Status: string(rec.Status), Source: rec.Source, ErrorCode: rec.ErrorCode,
 		Marks: mj, Origins: oj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
 		LineChoice: cj, ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt, AIReads: rec.AIReads,
-	}
-	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "document_id"}}, UpdateAll: true}).Create(&m).Error; err != nil {
-		return fmt.Errorf("save recognition: %w", err)
-	}
-	return nil
+	}, nil
 }
 
 // Remember stores what booked documents taught, replacing older lessons

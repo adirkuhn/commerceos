@@ -53,7 +53,7 @@ type Files interface {
 type Deps struct {
 	DB           *gorm.DB
 	Documents    incoming.Repository
-	Recognitions incoming.RecognitionRepository
+	Recognitions incoming.RecognitionLocker
 	Memory       incoming.MemoryRepository
 	Suppliers    suppliersDomain.SupplierRepository
 	VATCodes     vat.Repository
@@ -86,8 +86,8 @@ type reading struct {
 	source string
 	// aiLines and aiName tell what the AI read (proposalInput).
 	aiLines, aiName bool
-	// askedAI is set when the AI connection was asked (counted against
-	// incoming.MaxAIReads).
+	// askedAI is set when the AI connection was asked (the AI read taken
+	// for it is kept, else given back).
 	askedAI bool
 	// status and code are set when nothing could be read.
 	status incoming.ReadStatus
@@ -97,6 +97,11 @@ type reading struct {
 // Read reads a draft's file when its reading is pending (or it never had
 // one) and fills the draft in. It returns an error only when trying again
 // may work: a file that cannot be read is recorded as such.
+//
+// The AI connection is asked outside any transaction, so one of the
+// document's AI reads is taken first, under the recognition's lock, and
+// given back when the AI was not asked: two readers at once never ask it
+// more than incoming.MaxAIReads times in all.
 func (r *Reader) Read(ctx context.Context, documentID string) error {
 	var (
 		att  incoming.Attachment
@@ -106,17 +111,20 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		// backs (docread.Unidentified) before the AI may be asked.
 		known []suppliersDomain.Supplier
 		skip  bool
-		// mayAskAI is false once the document was sent to the AI
-		// connection incoming.MaxAIReads times.
-		mayAskAI bool
+		// reserved is set when one of the document's AI reads was taken
+		// for this reading (incoming.MaxAIReads).
+		reserved bool
 	)
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
-		d, rec, err := r.load(ctx, documentID)
-		if err != nil || d == nil || (rec != nil && rec.Status != incoming.ReadPending) {
-			skip = d == nil || rec != nil && rec.Status != incoming.ReadPending
+		d, rec, err := r.lock(ctx, documentID)
+		if err != nil {
 			return err
 		}
-		kind, mayAskAI = d.Kind, rec.MayAskAI()
+		if d == nil || rec.Status != incoming.ReadPending {
+			skip = true
+			return nil
+		}
+		kind = d.Kind
 		a, ok := readable(d.Attachments)
 		if !ok {
 			skip = true
@@ -126,21 +134,33 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		if self, err = r.self(ctx); err != nil {
 			return err
 		}
-		known, err = r.d.Suppliers.List(ctx)
-		return err
+		if known, err = r.d.Suppliers.List(ctx); err != nil {
+			return err
+		}
+		if reserved = rec.ReserveAIRead(); reserved {
+			return r.d.Recognitions.SaveRecognition(ctx, rec)
+		}
+		return nil
 	})
 	if err != nil || skip {
 		return err
 	}
 
-	rd := r.readFile(ctx, att, kind, self, known, mayAskAI)
+	rd := r.readFile(ctx, att, kind, self, known, reserved)
+	release := reserved && !rd.askedAI
 
-	return tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
-		d, rec, err := r.load(ctx, documentID)
+	err = tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
+		d, rec, err := r.lock(ctx, documentID)
 		if err != nil || d == nil {
 			return err
 		}
-		if rec != nil && rec.Status != incoming.ReadPending {
+		if release {
+			rec.ReleaseAIRead()
+		}
+		if rec.Status != incoming.ReadPending {
+			if release {
+				return r.d.Recognitions.SaveRecognition(ctx, rec)
+			}
 			return nil
 		}
 		in, err := r.context(ctx, *d, rd, self)
@@ -149,11 +169,31 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		}
 		return r.finish(ctx, d, rec, rd, in)
 	})
+	if err != nil && release {
+		r.release(ctx, documentID)
+	}
+	return err
 }
 
-// load returns the draft and its recognition; a nil document when it is
-// gone or no longer a draft.
-func (r *Reader) load(ctx context.Context, id string) (*incoming.Document, *incoming.Recognition, error) {
+// release gives back an AI read taken for a reading that failed before it
+// was recorded, so trying again may still ask the AI.
+func (r *Reader) release(ctx context.Context, documentID string) {
+	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
+		d, rec, err := r.lock(ctx, documentID)
+		if err != nil || d == nil {
+			return err
+		}
+		rec.ReleaseAIRead()
+		return r.d.Recognitions.SaveRecognition(ctx, rec)
+	})
+	if err != nil {
+		log.Printf("incomingread: document %s: give back the AI read: %v", documentID, err)
+	}
+}
+
+// lock returns the draft and its recognition, locked until the
+// transaction ends; a nil document when it is gone or no longer a draft.
+func (r *Reader) lock(ctx context.Context, id string) (*incoming.Document, *incoming.Recognition, error) {
 	d, err := r.d.Documents.Get(ctx, id)
 	if errors.Is(err, incoming.ErrNotFound) {
 		return nil, nil, nil
@@ -164,7 +204,7 @@ func (r *Reader) load(ctx context.Context, id string) (*incoming.Document, *inco
 	if d.Status != incoming.Draft {
 		return nil, nil, nil
 	}
-	rec, err := r.d.Recognitions.GetRecognition(ctx, id)
+	rec, err := r.d.Recognitions.LockRecognition(ctx, *d, r.d.Now().UTC())
 	return d, rec, err
 }
 
@@ -331,9 +371,6 @@ func (r *Reader) context(ctx context.Context, d incoming.Document, rd reading, s
 // finish fills the draft in and records the reading.
 func (r *Reader) finish(ctx context.Context, d *incoming.Document, rec *incoming.Recognition, rd reading, in proposalInput) error {
 	now := r.d.Now().UTC()
-	if rec == nil {
-		rec = incoming.NewRecognition(*d, now)
-	}
 	filled := 0
 	if rd.status != "" {
 		rec.Fail(rd.status, rd.code, now)
@@ -357,9 +394,6 @@ func (r *Reader) finish(ctx context.Context, d *incoming.Document, rec *incoming
 			src := p.memorySource
 			rec.MemoryDocumentID = &src
 		}
-	}
-	if rd.askedAI {
-		rec.AIReads++
 	}
 	rec.ReadAt, rec.UpdatedAt = &now, now
 	if err := r.d.Recognitions.SaveRecognition(ctx, rec); err != nil {
