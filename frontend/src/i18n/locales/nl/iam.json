@@ -45,6 +45,7 @@
     "allows": "Staat toe:",
     "label": "{{resource}}: {{action}}",
     "notChecked": "Niets controleert dit recht meer: het geeft geen rechten.",
+    "ownerOnly": "Alleen eigenaren en beheerders kunnen dit; dit recht geeft geen rechten.",
     "pick": "Kies een recht…",
     "search": "Rechten zoeken",
     "systems": {

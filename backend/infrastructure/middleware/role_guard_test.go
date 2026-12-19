@@ -434,6 +434,8 @@ func TestRoleGuard_ownerOnlyRoutesTakeNoRule(t *testing.T) {
 
 	_, guard := build(middleware.RoleCustomerOwner)
 	assert.Equal(t, []iamDomain.RuleInfo{{Rule: "oms.invoices.create", Routes: []string{"POST /api/v1/invoices"}}}, guard.Catalogue())
+	assert.Equal(t, []iamDomain.Rule{"oms.invoices.order_repair", "settings.settings_api_keys.delete", "settings.settings_tenant.update"}, guard.OwnerOnlyRules(),
+		"the rules left out because only owners and admins make their writes, so an old grant of one can say so")
 
 	r, _ := build(middleware.RoleCustomerUser, "settings.tenant.update", "oms.invoices.order_repair", "oms.invoices.create")
 	for _, c := range []struct{ method, path string }{

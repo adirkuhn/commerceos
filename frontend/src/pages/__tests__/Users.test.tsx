@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, fireEvent, waitFor } from '@testing-library/react'
+import { screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { act } from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import Users from '../Users'
@@ -74,7 +74,7 @@ beforeEach(() => {
   vi.mocked(iamApi.listGroups).mockResolvedValue([])
   vi.mocked(iamApi.getUserActivities).mockResolvedValue({ activities: [] })
   vi.mocked(iamApi.listGroupPermissions).mockResolvedValue({ permissions: [] })
-  vi.mocked(iamApi.listPermissionRules).mockResolvedValue({ rules: [] })
+  vi.mocked(iamApi.listPermissionRules).mockResolvedValue({ rules: [], owner_only: [] })
 })
 
 describe('Users page — real member data', () => {
@@ -196,7 +196,7 @@ describe('Users page — groups panel', () => {
     vi.mocked(iamApi.listGroupPermissions).mockResolvedValue({ permissions: ['pms.product.create'] })
     vi.mocked(iamApi.listPermissionRules).mockResolvedValue({ rules: [
       { rule: 'contacts.customer_shipping_addresses.delete', routes: ['DELETE /api/v1/customers/:id/shipping-addresses/:addressId'] },
-    ] })
+    ], owner_only: [] })
     vi.mocked(iamApi.assignPermission).mockResolvedValue(null)
     renderAt(<Users />, '/users', '/users/groups/g-1')
 
@@ -206,6 +206,24 @@ describe('Users page — groups panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Assign' }))
 
     await waitFor(() => expect(iamApi.assignPermission).toHaveBeenCalledWith('test-token', 'g-1', { rule: 'contacts.customer_shipping_addresses.delete' }))
+  })
+
+  // #231 follow-up: an old grant of a rule the picker hides because only
+  // owners and admins make its writes says so -- not that nothing checks it.
+  it("tells an owner-only rule's old grant apart from a rule nothing checks", async () => {
+    vi.mocked(iamApi.listGroups).mockResolvedValue([group()])
+    vi.mocked(iamApi.listMembers).mockResolvedValue({ members: [] })
+    vi.mocked(iamApi.listGroupPermissions).mockResolvedValue({ permissions: ['deliveries.couriers.create', 'pms.product.create'] })
+    vi.mocked(iamApi.listPermissionRules).mockResolvedValue({ rules: [], owner_only: ['deliveries.couriers.create'] })
+    renderAt(<Users />, '/users', '/users/groups/g-1')
+
+    const ownerOnly = (await screen.findByText('deliveries.couriers.create')).closest('li')!
+    expect(within(ownerOnly).getByText('Only owners and admins can do this; this permission grants nothing.')).toBeInTheDocument()
+    expect(within(ownerOnly).queryByText(/Nothing checks this permission/)).not.toBeInTheDocument()
+
+    const unchecked = screen.getByText('pms.product.create').closest('li')!
+    expect(within(unchecked).getByText('Nothing checks this permission any more: it grants nothing.')).toBeInTheDocument()
+    expect(within(unchecked).queryByText(/Only owners and admins/)).not.toBeInTheDocument()
   })
 })
 

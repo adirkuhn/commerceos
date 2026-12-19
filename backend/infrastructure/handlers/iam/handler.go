@@ -108,6 +108,9 @@ type Handler struct {
 // rules the guard checks.
 type RuleCatalogue interface {
 	Catalogue() []iamDomain.RuleInfo
+	// OwnerOnlyRules: the rules left out because only owners and admins
+	// may make the writes they name.
+	OwnerOnlyRules() []iamDomain.Rule
 }
 
 // WithRuleCatalogue serves the grantable rules and refuses to assign any
@@ -370,16 +373,19 @@ func (h *Handler) ListGroupPermissions(c *gin.Context, id genia.Id) {
 }
 
 // ListPermissionRules: every rule an owner can grant, with the writes
-// each allows.
+// each allows, and the rules left out as owner-only (an old grant of one
+// grants nothing).
 func (h *Handler) ListPermissionRules(c *gin.Context) {
 	out := []genia.PermissionRule{}
+	ownerOnly := []string{}
 	if h.rules != nil {
 		for _, info := range h.rules.Catalogue() {
 			routes := append([]string{}, info.Routes...)
 			out = append(out, genia.PermissionRule{Rule: string(info.Rule), Routes: routes})
 		}
+		ownerOnly = rulesToStrings(h.rules.OwnerOnlyRules())
 	}
-	middleware.OK(c, gin.H{"rules": out})
+	middleware.OK(c, gin.H{"rules": out, "owner_only": ownerOnly})
 }
 
 // grantable: the rule is in the catalogue (any rule passes when no

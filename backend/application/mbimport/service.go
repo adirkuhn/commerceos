@@ -64,8 +64,7 @@ func CandidateKey(kind, id string) string { return kind + "/" + id }
 const listedProblems = 200
 
 func ownerOnly(ctx context.Context) error {
-	switch tenant.RoleFromContext(ctx) {
-	case tenant.RoleCustomerOwner, tenant.RoleSuperAdmin:
+	if tenant.IsTenantOwner(ctx) {
 		return nil
 	}
 	return mbimport.ErrOwnerOnly

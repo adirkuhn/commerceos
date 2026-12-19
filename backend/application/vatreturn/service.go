@@ -241,9 +241,7 @@ func (s *Service) returns(ctx context.Context) ([]Summary, error) {
 // later changes show as corrections. It returns the list of returns, which
 // works out no correction (see returns).
 func (s *Service) FileElsewhere(ctx context.Context, throughID string) ([]Summary, error) {
-	switch tenant.RoleFromContext(ctx) {
-	case tenant.RoleCustomerOwner, tenant.RoleSuperAdmin:
-	default:
+	if !tenant.IsTenantOwner(ctx) {
 		return nil, ErrOwnerOnly
 	}
 	if err := s.layOut(ctx); err != nil {

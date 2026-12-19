@@ -404,9 +404,7 @@ func (s *Service) Close(ctx context.Context, id string) (periods.Year, error) {
 // Reopen reopens year id, the last closed one, for its owner: its closing
 // entry is reversed on the same day.
 func (s *Service) Reopen(ctx context.Context, id string) (periods.Year, error) {
-	switch tenant.RoleFromContext(ctx) {
-	case tenant.RoleCustomerOwner, tenant.RoleSuperAdmin:
-	default:
+	if !tenant.IsTenantOwner(ctx) {
 		return periods.Year{}, ErrOwnerOnly
 	}
 	var out periods.Year

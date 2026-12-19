@@ -45,6 +45,7 @@
     "allows": "Allows:",
     "label": "{{resource}}: {{action}}",
     "notChecked": "Nothing checks this permission any more: it grants nothing.",
+    "ownerOnly": "Only owners and admins can do this; this permission grants nothing.",
     "pick": "Pick a permission…",
     "search": "Search permissions",
     "systems": {

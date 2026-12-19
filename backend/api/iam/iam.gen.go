@@ -91,7 +91,9 @@ type PermissionRule struct {
 // PermissionRulesResponse defines model for PermissionRulesResponse.
 type PermissionRulesResponse struct {
 	Data *struct {
-		Rules []PermissionRule `json:"rules"`
+		// OwnerOnly Rules not offered because only owners and admins may make the writes they name (settings, the books, couriers, ...). A group may still hold one from before: it grants nothing, and the Users page says only owners and admins can do it.
+		OwnerOnly []string         `json:"owner_only"`
+		Rules     []PermissionRule `json:"rules"`
 	} `json:"data,omitempty"`
 	Error interface{} `json:"error,omitempty"`
 }
@@ -194,7 +196,7 @@ type ServerInterface interface {
 	// ListMyPermissions The signed-in user's own effective rules (through their groups), for every role. The user comes from the token, never the path, so it can't read anyone else's -- that is listUserPermissions, owner and admin only. The admin uses it to offer only the actions the user may take.
 	// (GET /iam/me/permissions)
 	ListMyPermissions(c *gin.Context)
-	// ListPermissionRules Every rule an owner can grant a group: exactly the rules the role guard checks ({system}.{resource}.{action}, one kind of change on one kind of record), plus the rules a use case checks itself. Each lists the writes it allows ("METHOD /api/v1/path"); a use case's own rule lists none. Writes only owners and admins may make (settings, the ledger, the journal, ...) take no rule and are not listed; a rule that allows only such writes is not offered. Assigning any other rule is refused (IAM_PERMISSION_UNKNOWN).
+	// ListPermissionRules Every rule an owner can grant a group: exactly the rules the role guard checks ({system}.{resource}.{action}, one kind of change on one kind of record), plus the rules a use case checks itself. Each lists the writes it allows ("METHOD /api/v1/path"); a use case's own rule lists none. Writes only owners and admins may make (settings, the ledger, the journal, ...) take no rule and are not listed; a rule that allows only such writes is not offered, but named in owner_only. Assigning any other rule is refused (IAM_PERMISSION_UNKNOWN).
 	// (GET /iam/permission-rules)
 	ListPermissionRules(c *gin.Context)
 	// ListUserActivities This user's sales-order activity log across all their orders, newest first -- see api/oms's SalesOrderActivity for the same log sliced by order instead of by user.
@@ -608,39 +610,41 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Flfb9s4Ev8qA90BSXCKnezuPZz3Kdcavdw1TZE/6MM2MBhxbLEWSS2HSmIE/u4HkrItyVJsN3WvvRdD",
-	"Fofz7/fjkBw9R4mWuVaoLEWD5yhnhkm0aPw/wf2vigZRzmwaxZFiEqOBG4gjg38WwiCPBtYUGEeUpCiZ",
-	"m2FnuZMia4SaRPN5HJkiww5dfmg3bQWhOe/yzQ2OdnTQeYiUa0XoAx8ao417SLSyqKx7ZHmeiYRZoVX/",
-	"C2nl3q00/tXgOBpEf+mv8tkPo9T32q5K/cEaR0qMyJ2yaBChN+fel1OcxjPOL1Deo7nCPwsk70NudI7G",
-	"iuDlItL2jC+D/2MpeBcvBPX9F0xsNI+jMyIxUR/RSEEktOq0toDwZVNeqs3OG4PM4juji7zTRC0rz5Fk",
-	"T+9RTWwaDf5+chI3LS8QrwmeOkEp1PJ/vMFhr6PN4aHM7WyJ2rqvzHrgVZFl7N6lxpFsHpdgro/M22zU",
-	"mPEVNuryieZtEMWRRCI26YCv4VWbnx62FnseUz5iHsuxNtI9Obfx2ArplvWaKw2M18Zb+byCem3AomLK",
-	"jjqmFTnf0cMGPXwhWdkoHamHEVcTUbN515XL94LsZtyFRUmbqkvAZoUaM4bNoh2JWK7LTQ5t5ccudkOF",
-	"o82W629lmFbL0Tozavlo4LrQ0IbQLgFUCmdZHxtVUxcW647iE5O5k43eDt8Pb4bQZ7noP5z2k4Kslmio",
-	"PxC8T6nIc6Emx4xzg0RI/UH5eM7bVlYT/0XBXtlzuxlLLPUWlkYLI6OlkR7HDO3mhbHYtkN8dxtTszPG",
-	"zgBtvQoaOGyCPyj/duDvHF2+mvoKFle1vDaYW1+2fqIN+pbQnCVWPAjn3q4AsOXMrTlWMTjbCE1F/6uR",
-	"qdrtCmQ2CvMaIEVvMuGCAEr1I9gUwYkdEFjDFGVuowKLT3YAkpkp8lEukinyGOQsZybBzJcIicqOyk2u",
-	"bWjMRNYxiakEs/qgNhzNCJ9ybWznwLpOnzI49EIQhCAIHfXgVk2VflQ+OoIxyzK4Z8kUrAYqpGRm1mur",
-	"mV9zguk4aki0bEE1xrlw+WfZxwpW4RayBi+xDKmMvUN3GcI6ukM1yQSlPuAQLz7Z1ki3viz4U07Dp7hy",
-	"q6rzbeVbJQO1vK6z31kUaqzXw/HVB/4GY6HweGKYUMhhVeRAMsUm6IjVg7Msg7D7ADMI//50c5wbbTFx",
-	"lD4MRzagROfI4UEwuHp/fQRMcViBk82gjByWO6J+VGji1X/GpVAxaANU5Iv/YHSGvc/u6GeF9XvrGy0l",
-	"mgQvr+H87ALOPp5HcfSAhkJkp70Th4LOUbFcRIPo195J79co9pdXv477gsn+xCXA/52gp6Rjj79zuvtu",
-	"5I6N74JI48b6y8nJN7uvrp9QW+6sehre5ppaHK3c9sqLOJL9p+azb+Zky31yXqdyeVdqpOn026bppRSV",
-	"i8Dh/tvJP7rULf0LfQIv/csvW0t7uxXu9J8Fn4eV5c9xa9C89e9X0OyJRPXrcweBXGJ+2yHUuH1ZvEO7",
-	"93g2ov118VQbbn+0z1uJ9AWP5ne+ZiTpehoqJ7g9LbqWM+JWi+6HhuG7r85+5fr6cpkvr8f75HXzBv4/",
-	"ZnbrbnLGeSUde+L2Wr/1OzN7DwVzN2a/yNX+c3kCfHFvuUKpH7CJ1U+VsJ0W99ewPN4oVX7emN+14dFo",
-	"HLxcPyoNin0i0dYH+SHriP/W0cjMvspJx3eV/4uq8uodsMLi/rMpMtxQVh70FNtw+7kOr/soFr4PuyoV",
-	"EreuEBezH7M8nG6f00pnJLpJEdySQ34sFLgaekCgHxXgeIyJFQ8IvusLhzY1upikYFMUBgItj2IYawP4",
-	"gGYWbvfgFDo1kGiJBGOjZWig6SmqGJST9S/cFT4G0iAsJEwdWDDIODA10woBM8IDguNjsCmzIAgyQfaW",
-	"0FTyEoPvO5T9CSkUaJXNgg/hf0FIzoDVoMdjNF7Am2eJSyD5Z++vZDOwbOobFMvVt2LF8bKz3kmNRuv+",
-	"+5Cj/pWgq+VQhXwY0CoyBKbKDCZMwcQwZYEFaAeATyyxZbICBfyTzhAmBTMckhSTKcHhM83Iopz3ng2S",
-	"LkyC895zSO88BgfmVCgOegxJytQEQavaW4OJNvwohjwrqGKOOVwgYe4nmBKWMBv3YMiS1PMhiD8aYQPM",
-	"LMv0I8Hh5+hiePOvy7fLj0SObJ+jo98rSkue+zwEXUor7MGnoM0TxSeHVvwizxLJpgiHhNYKNaHY+5Ah",
-	"n6AJz190YRTLYuj1ekeeU6D0IuHc992Utt4ocueSH/I8LwPwxqlI0mVs5Kd4DiPvQdgnhZq49QLapmiC",
-	"FkFgcFwQcjg8P7sYfRxeXZxfX59ffhjdfvjPh8tPH45qBHfUrxxT+/UGfyfV618R9sn0ju8V2xD9JhW0",
-	"KGm+NXscuuCLXixkegIsMZrIJb6sbF6GXKV6RLIwFoasq0OECI5NWtIBwbXTd+lEF98YfCV08BOT6FVT",
-	"JhLkcD8LOkEosq7E6bF75xzzUOy6w60ddJsYbruVNarpD7KZ1SA8U4HbJYqNTen39vr/mpQ662geFvMK",
-	"k0WDqKwibvy/AQAA//8=",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

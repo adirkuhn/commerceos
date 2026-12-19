@@ -46,6 +46,7 @@
     "allows": "Permite:",
     "label": "{{resource}}: {{action}}",
     "notChecked": "Nada verifica mais esta permissão: ela não dá acesso a nada.",
+    "ownerOnly": "Só proprietários e administradores podem fazer isso; esta permissão não dá acesso a nada.",
     "pick": "Escolha uma permissão…",
     "search": "Buscar permissões",
     "systems": {

@@ -20,6 +20,7 @@ function GroupDetail({ token, group, members }: { token: string; group: Group; m
   const [pickUserId, setPickUserId] = useState('')
   const [revokeError, setRevokeError] = useState<string | null>(null)
   const known = new Set(grantable.rules.map(r => r.rule))
+  const ownerOnly = new Set(grantable.ownerOnly)
 
   const memberByID = new Map(members.map(m => [m.user_id, m]))
   const notInGroup = members.filter(m => !groupMembers.members.includes(m.user_id))
@@ -70,7 +71,7 @@ function GroupDetail({ token, group, members }: { token: string; group: Group; m
                 <span className="block">{ruleLabel(t, rule)}</span>
                 <span className="block font-mono text-2xs text-ink-4">{rule}</span>
                 {!grantable.loading && !grantable.error && !known.has(rule) && (
-                  <span className="block text-2xs text-warning">{t('rules.notChecked')}</span>
+                  <span className="block text-2xs text-warning">{t(ownerOnly.has(rule) ? 'rules.ownerOnly' : 'rules.notChecked')}</span>
                 )}
               </span>
               <button
