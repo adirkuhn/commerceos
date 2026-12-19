@@ -16,6 +16,7 @@ import { LineItemFormRow } from './LineItemFormRow'
 import { Money } from '../format/amountVisibility'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
+import { showApiError } from '../components/common/errorToast'
 
 // ── Line Items ───────────────────────────────────────────────────────────────
 
@@ -88,8 +89,10 @@ export function LineItemsSection({ purchaseOrderId, lineItems, currencyCode, ini
     // extract anything, so the user knows manual entry is the fallback.
     const isPDF = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
     if (isPDF) {
-      const aiConnections = await integrationsApi.listAIConnections(token ?? '').catch(() => [])
-      if (!aiConnections.some(c => c.enabled) && !(await confirm({
+      // A failed check shows its error and does not stop the upload: the
+      // warning is only a hint.
+      const aiConnections = await integrationsApi.listAIConnections(token ?? '').catch(err => { showApiError(err); return null })
+      if (aiConnections && !aiConnections.some(c => c.enabled) && !(await confirm({
         title: t('lines.noAiTitle'),
         message: t('lines.noAiMessage'),
         confirmLabel: t('lines.uploadAnyway'),

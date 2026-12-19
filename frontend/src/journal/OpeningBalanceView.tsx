@@ -44,8 +44,9 @@ export function OpeningBalanceView({ token, accounts, currency, canPost }: {
   useEffect(() => {
     let live = true
     // A new opening balance is dated the day the books start, when the
-    // shop picked one; the lock failing to load keeps 1 January.
-    Promise.all([getOpening(token), getPeriodLock(token).catch(() => null)])
+    // shop picked one. The lock failing to load keeps 1 January and says
+    // so: a failed read must not pass for "no lock".
+    Promise.all([getOpening(token), getPeriodLock(token).catch(err => { showApiError(err); return null })])
       .then(([e, lock]) => {
         if (!live) return
         show(e)
