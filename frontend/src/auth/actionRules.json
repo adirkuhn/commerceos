@@ -1,8 +1,13 @@
 {
   "products.create": {
-    "button": "Products: New product (a simple one with its SKU in one call, or one with variants)",
+    "button": "Products: New product (a simple one, with its SKU, in one call)",
     "rules": ["pms.products.create"],
-    "routes": ["POST /api/v1/pms/products/simple", "POST /api/v1/pms/products"]
+    "routes": ["POST /api/v1/pms/products/simple"]
+  },
+  "products.createWithVariants": {
+    "button": "New product: Add variants (the product, then its variants and their SKUs)",
+    "rules": ["pms.products.create", "pms.product_variants.create", "pms.variant_skus.create"],
+    "routes": ["POST /api/v1/pms/products", "POST /api/v1/pms/products/:id/variants", "POST /api/v1/pms/variants/:id/skus"]
   },
   "products.duplicate": {
     "button": "Products: Duplicate (row)",
@@ -30,9 +35,9 @@
     "routes": ["PATCH /api/v1/pms/categories/:id"]
   },
   "collections.create": {
-    "button": "Collections: Add collection (a manual one with its products)",
+    "button": "Collections: Add collection (a manual one with its products, in one call)",
     "rules": ["pms.collections.create"],
-    "routes": ["POST /api/v1/collections", "PUT /api/v1/collections/:collectionId/products"]
+    "routes": ["POST /api/v1/collections"]
   },
   "collections.delete": {
     "button": "Collections: Delete (row)",
@@ -120,9 +125,9 @@
     "routes": ["POST /api/v1/bank-accounts"]
   },
   "bank.import": {
-    "button": "Bank: Import statement (read, map a CSV's columns, import)",
+    "button": "Bank: Import statement (read, then import with a CSV's column mapping)",
     "rules": ["finance.bank_imports.create"],
-    "routes": ["POST /api/v1/bank-imports/preview", "PUT /api/v1/bank-accounts/:id/csv-mapping", "POST /api/v1/bank-imports"]
+    "routes": ["POST /api/v1/bank-imports/preview", "POST /api/v1/bank-imports"]
   },
   "customers.create": {
     "button": "Customers: Add customer; New customer in the order form",

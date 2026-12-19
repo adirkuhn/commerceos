@@ -15,6 +15,7 @@ import (
 
 	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 type fakePermissions struct {
@@ -346,4 +347,52 @@ func TestRoleGuard_includedRoutes(t *testing.T) {
 	w := call(r, http.MethodPost, variants)
 	require.Equal(t, http.StatusForbidden, w.Code)
 	assert.Equal(t, "pms.products.variants", errorOf(t, w).Detail)
+}
+
+// #231: a write let through only by an including rule reaches only the
+// caller's own records -- the guard says so in the request's context, for
+// the use case to check. Through the route's own rule, or as owner or
+// admin, it is not marked.
+func TestRoleGuard_includedGrantMarksOwnRecordsOnly(t *testing.T) {
+	access := middleware.RouteAccess{
+		Systems:       map[string]middleware.System{"sales-orders": {Name: "oms"}, "sales-order-drafts": {Name: "oms"}},
+		Includes:      map[iamDomain.Rule][]string{"oms.sales_orders.create": {"PUT /api/v1/sales-order-drafts/:id"}},
+		OwnRecordOnly: []string{"PUT /api/v1/sales-order-drafts/:id"},
+	}
+	send := func(role middleware.Role, granted ...iamDomain.Rule) (int, bool) {
+		r := gin.New()
+		r.Use(func(c *gin.Context) {
+			claims := validClaims()
+			claims.Role = role
+			c.Request.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+		})
+		r.Use(middleware.JWT([]byte(testSecret)))
+		perms := &fakePermissions{granted: map[iamDomain.Rule]bool{}}
+		for _, g := range granted {
+			perms.granted[g] = true
+		}
+		guard := middleware.NewRoleGuard(access, perms)
+		r.Use(guard.Handler())
+		var marked bool
+		r.POST("/api/v1/sales-orders", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+		r.PUT("/api/v1/sales-order-drafts/:id", func(c *gin.Context) {
+			marked = tenant.OwnRecordsOnly(c.Request.Context())
+			c.Status(http.StatusNoContent)
+		})
+		guard.Load(r.Routes())
+		w := call(r, http.MethodPut, "/api/v1/sales-order-drafts/x")
+		return w.Code, marked
+	}
+
+	code, marked := send(middleware.RoleCustomerUser, "oms.sales_orders.create")
+	assert.Equal(t, http.StatusNoContent, code)
+	assert.True(t, marked, "through the including rule: own records only")
+
+	code, marked = send(middleware.RoleCustomerUser, "oms.sales_orders.create", "oms.sales_order_drafts.update")
+	assert.Equal(t, http.StatusNoContent, code)
+	assert.False(t, marked, "the route's own rule: any record")
+
+	code, marked = send(middleware.RoleCustomerAdmin)
+	assert.Equal(t, http.StatusNoContent, code)
+	assert.False(t, marked, "owner and admin: any record")
 }

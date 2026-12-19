@@ -386,10 +386,10 @@ func TestRoleGuard_includedRoutes(t *testing.T) {
 		method, path string
 		own, incl    iamDomain.Rule
 	}{
-		{http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.product_variants.create", "pms.products.create"},
-		{http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variant_skus.create", "pms.products.create"},
 		{http.MethodPost, "/api/v1/bank-imports/preview", "finance.bank_imports.preview", "finance.bank_imports.create"},
-		{http.MethodPut, "/api/v1/bank-accounts/:id/csv-mapping", "finance.bank_account_csv_mapping.update", "finance.bank_imports.create"},
+		{http.MethodPost, "/api/v1/sales-order-drafts", "oms.sales_order_drafts.create", "oms.sales_orders.create"},
+		{http.MethodPut, "/api/v1/sales-order-drafts/:id", "oms.sales_order_drafts.update", "oms.sales_orders.create"},
+		{http.MethodDelete, "/api/v1/sales-order-drafts/:id", "oms.sales_order_drafts.delete", "oms.sales_orders.create"},
 	}
 	user := roleToken(t, middleware.RoleCustomerUser)
 	r := testRouter(t)
@@ -406,9 +406,36 @@ func TestRoleGuard_includedRoutes(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, w.Code, key)
 		assert.Equal(t, string(tc.own), apiError(w).Detail, key)
 	}
+}
+
+// #231: a "create" rule changes no record that existed before the action.
+// The sub-steps that address an existing record by its path -- a
+// product's variants and SKUs, a collection's products, an account's CSV
+// mapping -- need their own rule; the action sends them with its own call
+// instead (a simple product with its SKU, a collection with its products,
+// an import with its mapping).
+func TestRoleGuard_createRulesChangeNoExistingRecord(t *testing.T) {
+	cases := []struct {
+		held         iamDomain.Rule
+		method, path string
+		own          iamDomain.Rule
+	}{
+		{"pms.products.create", http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.product_variants.create"},
+		{"pms.products.create", http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variant_skus.create"},
+		{"pms.collections.create", http.MethodPut, "/api/v1/collections/:collectionId/products", "pms.collection_products.update"},
+		{"finance.bank_imports.create", http.MethodPut, "/api/v1/bank-accounts/:id/csv-mapping", "finance.bank_account_csv_mapping.update"},
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+	r := testRouter(t)
+	for _, tc := range cases {
+		grant(t, grants{tc.held: true})
+		w := send(r, tc.method, tc.path, user)
+		require.Equal(t, http.StatusForbidden, w.Code, "%s with %s", tc.path, tc.held)
+		assert.Equal(t, string(tc.own), apiError(w).Detail, tc.path)
+	}
 	// An including rule allows only what is declared.
-	grant(t, grants{"pms.products.create": true})
-	for _, key := range []string{"PATCH /api/v1/pms/variants/:id", "PATCH /api/v1/pms/skus/:id", "DELETE /api/v1/pms/variants/:id"} {
+	grant(t, grants{"oms.sales_orders.create": true})
+	for _, key := range []string{"PATCH /api/v1/sales-orders/:id", "DELETE /api/v1/sales-orders/:id"} {
 		method, path, _ := strings.Cut(key, " ")
 		assert.Equal(t, "READ_ONLY_ROLE", apiError(send(r, method, path, user)).Code, key)
 	}

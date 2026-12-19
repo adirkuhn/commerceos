@@ -15,15 +15,19 @@ interface ProductVariantsCardProps {
   enableVariantsError: string
   onEnableVariants: () => void
   onDisableVariants: () => void
+  // False hides the switch into variants mode (a new product, for a user
+  // without the rules to add its variants and SKUs).
+  canEnableVariants?: boolean
 }
 
 // The "Variants" card: either the switch into variants mode, or (once on)
 // the variants manager itself.
 export function ProductVariantsCard({
   detail, savedProductId, variantsMode, showWooVariationsToggle, syncVariantsAsWooVariations, onSyncVariantsAsWooVariationsChange,
-  enablingVariants, enableVariantsError, onEnableVariants, onDisableVariants,
+  enablingVariants, enableVariantsError, onEnableVariants, onDisableVariants, canEnableVariants = true,
 }: ProductVariantsCardProps) {
   const { t } = useTranslation('pms')
+  if (!variantsMode && !canEnableVariants) return null
   return (
     <FormCard title={t('variantsCard.title')}>
       {variantsMode ? (

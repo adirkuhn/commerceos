@@ -430,11 +430,33 @@ func (s *Service) read(ctx context.Context, data []byte, accountID string) ([]st
 // Import reads a statement file into the account it names (by IBAN), or
 // into accountID when given. Rows already on the account are skipped.
 func (s *Service) Import(ctx context.Context, file Upload, accountID string) ([]banking.Import, error) {
+	return s.ImportWithMapping(ctx, file, accountID, nil)
+}
+
+// ImportWithMapping is Import with, when mapping is given, the column
+// mapping of accountID's CSV exports, saved in the same transaction before
+// the file is read with it (#231): importing a CSV and mapping its columns
+// is one call under one rule, and changes only the mapping of the account
+// imported into.
+func (s *Service) ImportWithMapping(ctx context.Context, file Upload, accountID string, mapping *bankfile.CSVMapping) ([]banking.Import, error) {
 	if err := checkFile(file.Data); err != nil {
 		return nil, err
 	}
+	if mapping != nil {
+		if accountID == "" {
+			return nil, banking.ErrNoAccountForFile
+		}
+		if err := mapping.Validate(); err != nil {
+			return nil, banking.ErrInvalidMapping
+		}
+	}
 	var out []banking.Import
 	err := s.run(ctx, "importBankStatement", func(ctx context.Context) error {
+		if mapping != nil {
+			if err := s.saveMapping(ctx, accountID, *mapping); err != nil {
+				return err
+			}
+		}
 		stmts, format, err := s.read(ctx, file.Data, accountID)
 		if err != nil {
 			return err
@@ -593,13 +615,16 @@ func (s *Service) SaveMapping(ctx context.Context, accountID string, m bankfile.
 	if err := m.Validate(); err != nil {
 		return banking.ErrInvalidMapping
 	}
-	return s.run(ctx, "saveBankCSVMapping", func(ctx context.Context) error {
-		if _, err := s.repo.GetAccount(ctx, accountID); err != nil {
-			return err
-		}
-		if err := s.repo.SaveMapping(ctx, accountID, m); err != nil {
-			return err
-		}
-		return eventrecord.Record(ctx, s.outbox, events.BankCSVMappingUpdated, accountID, eventrecord.Data{"format": FormatCSV})
-	})
+	return s.run(ctx, "saveBankCSVMapping", func(ctx context.Context) error { return s.saveMapping(ctx, accountID, m) })
+}
+
+// saveMapping stores a valid mapping on the account, in ctx's transaction.
+func (s *Service) saveMapping(ctx context.Context, accountID string, m bankfile.CSVMapping) error {
+	if _, err := s.repo.GetAccount(ctx, accountID); err != nil {
+		return err
+	}
+	if err := s.repo.SaveMapping(ctx, accountID, m); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, s.outbox, events.BankCSVMappingUpdated, accountID, eventrecord.Data{"format": FormatCSV})
 }

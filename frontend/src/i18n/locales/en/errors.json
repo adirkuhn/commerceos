@@ -536,6 +536,7 @@
   "QUOTE_EMPTY": "Add a line before making the quote final.",
   "QUOTE_IS_DRAFT": "Make the quote final first.",
   "SALES_ORDER_DRAFT_NOT_FOUND": "This draft order no longer exists. It may have been turned into an order already.",
+  "SALES_ORDER_DRAFT_NOT_YOURS": "You can change or discard only the draft orders you started. Ask an owner or admin for the rule to change other drafts.",
   "SALES_ORDER_DRAFT_CONTENT": "The draft order could not be read.",
   "SALES_ORDER_DRAFT_TOO_LARGE": "The draft order is too large to save.",
   "DOCUMENT_INVALID_RECIPIENT": "Send it to one valid email address.",

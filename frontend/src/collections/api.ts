@@ -40,8 +40,11 @@ export async function getCollection(token: string, id: string): Promise<Collecti
   return (await request<Collection>(`/${id}`, { method: 'GET' }, token)).data!
 }
 
-export async function createCollection(token: string, input: CollectionInput): Promise<Collection> {
-  return (await request<Collection>('', { method: 'POST', body: JSON.stringify(input) }, token)).data!
+// createCollection creates a collection; a manual one with its products,
+// in order, in the same call (#231).
+export async function createCollection(token: string, input: CollectionInput, productIds?: string[]): Promise<Collection> {
+  const body = productIds ? { ...input, product_ids: productIds } : input
+  return (await request<Collection>('', { method: 'POST', body: JSON.stringify(body) }, token)).data!
 }
 
 export async function updateCollection(token: string, id: string, input: CollectionInput): Promise<Collection> {

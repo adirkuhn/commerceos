@@ -33,13 +33,15 @@ type fakeSvc struct {
 	created    banking.AccountInput
 	imported   appbanking.Upload
 	importedTo string
-	mapping    *bankfile.CSVMapping
-	err        error
-	deleteErr  error
-	feedsOn    bool
-	appID      string
-	keyPEM     string
-	cleanup    int
+	// importMapping is the CSV mapping the last import carried.
+	importMapping *bankfile.CSVMapping
+	mapping       *bankfile.CSVMapping
+	err           error
+	deleteErr     error
+	feedsOn       bool
+	appID         string
+	keyPEM        string
+	cleanup       int
 }
 
 func newFake() *fakeSvc {
@@ -105,8 +107,8 @@ func (f *fakeSvc) DeleteTransaction(context.Context, string) error { return nil 
 func (f *fakeSvc) Preview(_ context.Context, data []byte, _ string) (*appbanking.Preview, error) {
 	return &appbanking.Preview{Format: "csv", Delimiter: ";", Rows: [][]string{{"a", "b"}}}, nil
 }
-func (f *fakeSvc) Import(_ context.Context, u appbanking.Upload, accountID string) ([]banking.Import, error) {
-	f.imported, f.importedTo = u, accountID
+func (f *fakeSvc) ImportWithMapping(_ context.Context, u appbanking.Upload, accountID string, m *bankfile.CSVMapping) ([]banking.Import, error) {
+	f.imported, f.importedTo, f.importMapping = u, accountID, m
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -145,7 +147,7 @@ func do(t *testing.T, r *gin.Engine, method, path, body string) *httptest.Respon
 	return w
 }
 
-func upload(t *testing.T, r *gin.Engine, path string, data []byte, accountID string) *httptest.ResponseRecorder {
+func upload(t *testing.T, r *gin.Engine, path string, data []byte, accountID string, fields ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
@@ -154,6 +156,9 @@ func upload(t *testing.T, r *gin.Engine, path string, data []byte, accountID str
 	_, _ = fw.Write(data)
 	if accountID != "" {
 		require.NoError(t, mw.WriteField("account_id", accountID))
+	}
+	for i := 0; i+1 < len(fields); i += 2 {
+		require.NoError(t, mw.WriteField(fields[i], fields[i+1]))
 	}
 	require.NoError(t, mw.Close())
 	req := httptest.NewRequest(http.MethodPost, path, &buf)
@@ -241,6 +246,36 @@ func TestImport(t *testing.T) {
 	w = upload(t, r, "/api/v1/bank-imports/preview", []byte("a;b"), "")
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `"delimiter":"semicolon"`)
+}
+
+// #231: the import carries the CSV's column mapping for its own account
+// (csv_mapping, a CsvMapping as JSON), saved with the import.
+func TestImport_withMapping(t *testing.T) {
+	f := newFake()
+	r := router(f)
+
+	w := upload(t, r, "/api/v1/bank-imports", []byte("a;b"), "acc-1", "csv_mapping",
+		`{"delimiter":"semicolon","decimal_comma":true,"date_format":"dd-mm-yyyy","skip_rows":1,"date_column":0,"amount_column":1,
+		"debit_column":null,"credit_column":null,"counterparty_column":null,"iban_column":null,"description_column":null,
+		"reference_column":null,"payout_column":null,"fee_column":null,"type_column":null}`)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	require.NotNil(t, f.importMapping)
+	assert.Equal(t, ';', f.importMapping.Delimiter)
+	require.NotNil(t, f.importMapping.Amount)
+	assert.Equal(t, 1, *f.importMapping.Amount)
+
+	upload(t, r, "/api/v1/bank-imports", []byte("<Document/>"), "acc-1")
+	assert.Nil(t, f.importMapping, "no mapping sent: the account's own is used")
+
+	for _, bad := range []string{`{"delimiter":`, `{"delimiter":"semicolon"}`, `{"delimiter":"nope","decimal_comma":true,"date_format":"dd-mm-yyyy","skip_rows":1,"date_column":0,"amount_column":1,
+		"debit_column":null,"credit_column":null,"counterparty_column":null,"iban_column":null,"description_column":null,
+		"reference_column":null,"payout_column":null,"fee_column":null,"type_column":null}`} {
+		f.importedTo = ""
+		w = upload(t, r, "/api/v1/bank-imports", []byte("a;b"), "acc-1", "csv_mapping", bad)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code, bad)
+		assert.Contains(t, w.Body.String(), "BANK_IMPORT_INVALID_MAPPING", bad)
+		assert.Empty(t, f.importedTo, "nothing imported")
+	}
 }
 
 func TestCSVMapping(t *testing.T) {

@@ -21,9 +21,10 @@ paths:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/CollectionListResponse' } } } }
     post:
       operationId: createCollection
+      summary: Create a collection; a manual one with its products (product_ids), in one go
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/CollectionInput' } } }
+        content: { application/json: { schema: { $ref: '#/components/schemas/CollectionCreateInput' } } }
       responses:
         '201': { description: created, content: { application/json: { schema: { $ref: '#/components/schemas/CollectionResponse' } } } }
         '409': { $ref: '#/components/responses/Error' }
@@ -155,6 +156,30 @@ components:
         sort: { $ref: '#/components/schemas/CollectionSort' }
         published: { type: boolean, nullable: true }
         translations: { allOf: [{ $ref: '#/components/schemas/CollectionTranslations' }], nullable: true }
+
+    CollectionCreateInput:
+      description: >
+        A new collection's settings and, for a manual one, its products in
+        order (409 CONFLICT for a smart one). Saved together, so creating a
+        collection never needs the right to change another collection's
+        products.
+      type: object
+      required: [name, slug, type, sort]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        slug: { type: string, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$', maxLength: 64 }
+        description: { type: string, maxLength: 5000, nullable: true }
+        image_asset_id: { type: string, format: uuid, nullable: true }
+        seo_title: { type: string, maxLength: 70, nullable: true }
+        seo_description: { type: string, maxLength: 320, nullable: true }
+        type: { $ref: '#/components/schemas/CollectionType' }
+        match: { allOf: [{ $ref: '#/components/schemas/CollectionMatch' }], nullable: true }
+        rules: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/CollectionRule' }, nullable: true }
+        sort: { $ref: '#/components/schemas/CollectionSort' }
+        published: { type: boolean, nullable: true }
+        translations: { allOf: [{ $ref: '#/components/schemas/CollectionTranslations' }], nullable: true }
+        product_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid }, nullable: true }
 
     CollectionInputReplace:
       description: The whole record for a PUT; every property is sent, null where empty.

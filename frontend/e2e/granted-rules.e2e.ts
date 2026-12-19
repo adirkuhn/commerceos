@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import type { APIRequestContext } from '@playwright/test'
-import { test, expect, api, mintToken, keepModules, removeBankAccount, CONFIGURED } from './fixtures'
+import { test, expect, api, mintToken, keepModules, removeBankAccount, CONFIGURED, API_BASE_URL } from './fixtures'
 
 // An owner grants a read-only user (customer_user) one rule on the Users
-// page's terms -- "create products", "import statements" -- and the user
-// then sees the action and carries it through, every step of it (#222,
-// #207). The group, its grant and everything the test made are removed
+// page's terms -- "create products", "import statements", "create orders"
+// -- and the user then sees the action and carries it through, every step
+// of it (#222, #207), without changing anything that existed before it
+// (#231). The group, its grant and everything the test made are removed
 // again.
 const READER = randomUUID()
 const run = randomUUID().slice(0, 8)
@@ -80,6 +81,37 @@ test.describe('rules granted to a read-only user', () => {
       await removeBankAccount(request, mintToken(), account.id)
       await revoke()
       await restoreModules()
+    }
+  })
+
+  // #231: "create orders" saves and discards the user's own draft orders,
+  // not a colleague's.
+  test('granted "create orders", the user changes only their own draft orders', async ({ request }) => {
+    const owner = mintToken()
+    const reader = mintToken('customer_user', undefined, READER)
+    const revoke = await grant(request, 'oms.sales_orders.create')
+    const colleagues = await api<{ id: string }>(request, owner, '/sales-order-drafts', { method: 'POST', body: { content: { customer_note: `E2E colleague ${run}` } } })
+    let mine = ''
+    const send = (method: string, id: string, body?: unknown) =>
+      request.fetch(`${API_BASE_URL}/sales-order-drafts/${id}`, {
+        method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${reader}` }, data: body,
+      })
+    try {
+      for (const res of [await send('PUT', colleagues.id, { content: { customer_note: 'changed' } }), await send('DELETE', colleagues.id)]) {
+        expect(res.status()).toBe(403)
+        expect((await res.json()).error.code).toBe('SALES_ORDER_DRAFT_NOT_YOURS')
+      }
+      const kept = await api<{ content: { customer_note: string } }>(request, owner, `/sales-order-drafts/${colleagues.id}`, { method: 'GET' })
+      expect(kept.content.customer_note).toBe(`E2E colleague ${run}`)
+
+      mine = (await api<{ id: string }>(request, reader, '/sales-order-drafts', { method: 'POST', body: { content: { customer_note: 'mine' } } })).id
+      expect((await send('PUT', mine, { content: { customer_note: 'mine, changed' } })).status()).toBe(200)
+      expect((await send('DELETE', mine)).status()).toBe(204)
+      mine = ''
+    } finally {
+      if (mine) await api(request, owner, `/sales-order-drafts/${mine}`, { method: 'DELETE' }).catch(() => undefined)
+      await api(request, owner, `/sales-order-drafts/${colleagues.id}`, { method: 'DELETE' }).catch(() => undefined)
+      await revoke()
     }
   })
 })

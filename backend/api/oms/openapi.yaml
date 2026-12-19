@@ -194,6 +194,10 @@ paths:
     put:
       operationId: updateSalesOrderDraft
       summary: Save over a draft order's content
+      description: >
+        A user who may change drafts only through "create orders" (not the
+        drafts' own rule) may change only drafts they started (403
+        SALES_ORDER_DRAFT_NOT_YOURS).
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
@@ -209,6 +213,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalesOrderDraftResponse'
+        '403':
+          $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
         '422':
@@ -216,11 +222,16 @@ paths:
     delete:
       operationId: deleteSalesOrderDraft
       summary: Throw a draft order away
+      description: >
+        A user who may discard drafts only through "create orders" may
+        discard only drafts they started (403 SALES_ORDER_DRAFT_NOT_YOURS).
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
         '204':
           description: deleted
+        '403':
+          $ref: '#/components/responses/Error'
         '404':
           $ref: '#/components/responses/Error'
 

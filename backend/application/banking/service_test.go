@@ -465,6 +465,38 @@ func TestImport_MappedCSV(t *testing.T) {
 	assert.Contains(t, err.Error(), "row 2")
 }
 
+// #231: an import carries its CSV's column mapping for the account it goes
+// into, and saves it with the import -- one call, one rule ("import
+// statements"), no change to another account's mapping. The mapping still
+// raises its own event.
+func TestImport_SavesTheMappingItCarries(t *testing.T) {
+	svc, d := setup(t)
+	a, err := svc.CreateAccount(shopCtx(), banking.AccountInput{Name: "Till", Kind: banking.KindCash, Currency: "EUR", Active: true})
+	require.NoError(t, err)
+	csv := []byte("Datum;Omschrijving;Bedrag\n01-11-2026;Example Client B.V.;12,50\n02-11-2026;Coffee;-3,00\n")
+	two, one := 2, 1
+	m := bankfile.CSVMapping{Delimiter: ';', DecimalComma: true, DateFormat: "dd-mm-yyyy", SkipRows: 1, Date: 0, Description: &one, Amount: &two}
+
+	_, err = svc.ImportWithMapping(shopCtx(), bankingapp.Upload{Data: csv}, "", &m)
+	assert.ErrorIs(t, err, banking.ErrNoAccountForFile, "a mapping belongs to the account chosen")
+	_, err = svc.ImportWithMapping(shopCtx(), bankingapp.Upload{Data: csv}, a.ID, &bankfile.CSVMapping{Delimiter: ';', DateFormat: "dd-mm-yyyy"})
+	assert.ErrorIs(t, err, banking.ErrInvalidMapping)
+	assert.Empty(t, d.repo.mappings)
+
+	got, err := svc.ImportWithMapping(shopCtx(), bankingapp.Upload{Data: csv}, a.ID, &m)
+	require.NoError(t, err)
+	assert.Equal(t, 2, got[0].Added)
+	assert.Equal(t, m, d.repo.mappings[a.ID], "saved for the next import")
+	assert.Contains(t, d.outbox.Subjects(), events.BankCSVMappingUpdated.Subject)
+	assert.Contains(t, d.outbox.Subjects(), events.BankStatementImported.Subject)
+
+	// Without one, the saved mapping reads the next file.
+	more := []byte("Datum;Omschrijving;Bedrag\n03-11-2026;Tea;-2,00\n")
+	got, err = svc.ImportWithMapping(shopCtx(), bankingapp.Upload{Data: more}, a.ID, nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, got[0].Added)
+}
+
 func TestManualTransactions(t *testing.T) {
 	svc, d := setup(t)
 	a, err := svc.CreateAccount(shopCtx(), banking.AccountInput{Name: "Till", Kind: banking.KindCash, Currency: "EUR", Active: true})

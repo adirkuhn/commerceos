@@ -102,6 +102,8 @@ func TestSalesOrderDraft_errors(t *testing.T) {
 	}{
 		"gone":      {omsDomain.ErrDraftNotFound, http.StatusNotFound},
 		"too large": {omsDomain.ErrDraftTooLarge, http.StatusUnprocessableEntity},
+		// #231: a colleague's draft, for one who may change only their own.
+		"not yours": {omsDomain.ErrOrderDraftNotYours, http.StatusForbidden},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -110,7 +112,9 @@ func TestSalesOrderDraft_errors(t *testing.T) {
 			testDrafts.err = tc.err
 
 			w := draftsRouterDo(t, http.MethodPut, "/api/v1/sales-order-drafts/"+draftID, `{"content":{}}`)
+			assert.Equal(t, tc.want, w.Code)
 
+			w = draftsRouterDo(t, http.MethodDelete, "/api/v1/sales-order-drafts/"+draftID, "")
 			assert.Equal(t, tc.want, w.Code)
 		})
 	}

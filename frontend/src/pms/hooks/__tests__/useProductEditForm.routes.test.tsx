@@ -35,7 +35,9 @@ describe('New product routes', () => {
     expectWritesCoveredBy('products.create', writes)
   })
 
-  it('saves a product with variants through the routes of products.create', async () => {
+  // #231: adding variants and SKUs needs their own rules, which the
+  // "Add variants" switch of a new product checks.
+  it('saves a product with variants through the routes of products.createWithVariants', async () => {
     const writes = recordWrites(method => (method === 'GET' ? detail : { id: 'p1', name: 'Tee' }))
     const { result } = form()
     act(() => {
@@ -45,6 +47,6 @@ describe('New product routes', () => {
     await act(() => result.current.handleSave({ preventDefault: () => {} } as FormEvent))
 
     expect(result.current.formError).toBe('')
-    expectWritesCoveredBy('products.create', writes)
+    expectWritesCoveredBy('products.createWithVariants', writes)
   })
 })

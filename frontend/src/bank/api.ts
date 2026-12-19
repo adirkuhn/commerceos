@@ -115,10 +115,11 @@ export function saveMapping(token: string, accountId: string, mapping: CsvMappin
   return codedRequest<CsvMapping>('PUT', `${account(accountId)}/csv-mapping`, token, mapping)
 }
 
-async function formRequest<T>(url: string, token: string, file: File, accountId: string): Promise<T> {
+async function formRequest<T>(url: string, token: string, file: File, accountId: string, fields: Record<string, string> = {}): Promise<T> {
   const form = new FormData()
   form.set('file', file)
   if (accountId) form.set('account_id', accountId)
+  for (const [k, v] of Object.entries(fields)) form.set(k, v)
   const res = await fetch(url, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
   const envelope = await res.json().catch(() => null)
   if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
@@ -130,9 +131,13 @@ export function previewStatement(token: string, file: File, accountId: string): 
   return formRequest<ImportPreview>(`${api()}/bank-imports/preview`, token, file, accountId)
 }
 
-/** Reads a statement into the account it names, or into accountId. */
-export function importStatement(token: string, file: File, accountId: string): Promise<BankImport[]> {
-  return formRequest<BankImport[]>(`${api()}/bank-imports`, token, file, accountId)
+/**
+ * Reads a statement into the account it names, or into accountId. A CSV's
+ * column mapping for accountId may come along: it is saved with the import,
+ * in one call (#231).
+ */
+export function importStatement(token: string, file: File, accountId: string, mapping?: CsvMapping): Promise<BankImport[]> {
+  return formRequest<BankImport[]>(`${api()}/bank-imports`, token, file, accountId, mapping ? { csv_mapping: JSON.stringify(mapping) } : {})
 }
 
 /** Reads a payment provider's payout report into its account, booking what it can. */

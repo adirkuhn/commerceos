@@ -141,3 +141,29 @@ func TestCreateSalesOrder_fromAGoneDraftCreatesNoOrder(t *testing.T) {
 
 	assert.ErrorIs(t, err, omsDomain.ErrDraftNotFound, "confirming twice does not make two orders")
 }
+
+// #231: a caller let through only by an including rule ("create orders",
+// tenant.OwnRecordsOnly) may change and discard their own draft, not a
+// colleague's. Anyone else -- owner, admin, holder of the drafts' own
+// rules -- may change any draft.
+func TestOrderDrafts_includedRuleReachesOnlyOwnDrafts(t *testing.T) {
+	repo := newStubDraftRepo()
+	repo.byID["mine"] = &omsDomain.OrderDraft{ID: "mine", CreatedBy: "user-1", Content: json.RawMessage(`{}`)}
+	repo.byID["theirs"] = &omsDomain.OrderDraft{ID: "theirs", CreatedBy: "user-2", Content: json.RawMessage(`{"customer_note":"keep"}`)}
+	uc := appoms.NewOrderDraftsUseCase(newMockGormDBN(t, 6), repo)
+	own := tenant.WithOwnRecordsOnly(draftCtx())
+
+	_, err := uc.Update(own, "theirs", json.RawMessage(`{"customer_note":"x"}`))
+	assert.ErrorIs(t, err, omsDomain.ErrOrderDraftNotYours)
+	assert.JSONEq(t, `{"customer_note":"keep"}`, string(repo.byID["theirs"].Content), "a colleague's draft is untouched")
+	assert.ErrorIs(t, uc.Delete(own, "theirs"), omsDomain.ErrOrderDraftNotYours)
+	assert.Contains(t, repo.byID, "theirs")
+
+	_, err = uc.Update(own, "mine", json.RawMessage(`{"customer_note":"x"}`))
+	require.NoError(t, err)
+	require.NoError(t, uc.Delete(own, "mine"))
+
+	_, err = uc.Update(draftCtx(), "theirs", json.RawMessage(`{"customer_note":"y"}`))
+	require.NoError(t, err, "the drafts' own rule, owner or admin: any draft")
+	require.NoError(t, uc.Delete(draftCtx(), "theirs"))
+}

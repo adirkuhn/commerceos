@@ -238,26 +238,19 @@ var routeAccess = middleware.RouteAccess{
 	},
 
 	// Rules that also allow the sub-steps of their action (#222, the
-	// owner's option A): an owner grants "create products" or "import
-	// statements", and the admin's button for it calls these routes too
+	// owner's option A): an owner grants "import statements" or "create
+	// orders", and the admin's button for it calls these routes too
 	// (frontend/src/auth/actionRules.json lists every button's routes;
 	// TestEveryAdminActionIsCoveredByItsRules checks them). Each route
-	// still accepts its own rule as well.
+	// still accepts its own rule as well. A route that addresses a record
+	// by its path is included only for the caller's own records
+	// (OwnRecordOnly, #231); everything else an action makes goes with its
+	// main call (a simple product with its SKU, a manual collection with
+	// its products, a CSV import with its column mapping).
 	Includes: map[iamDomain.Rule][]string{
-		// A simple product is saved with its variant and SKU.
-		"pms.products.create": {
-			"POST /api/v1/pms/products/:id/variants",
-			"POST /api/v1/pms/variants/:id/skus",
-		},
-		// A manual collection is saved with its products.
-		"pms.collections.create": {
-			"PUT /api/v1/collections/:collectionId/products",
-		},
-		// A statement is read first, and a CSV's columns are mapped once
-		// for the account it goes into.
+		// A statement is read before it is imported.
 		"finance.bank_imports.create": {
 			"POST /api/v1/bank-imports/preview",
-			"PUT /api/v1/bank-accounts/:id/csv-mapping",
 		},
 		// A new order is typed as a draft that saves itself, and is
 		// confirmed or discarded.
@@ -266,6 +259,15 @@ var routeAccess = middleware.RouteAccess{
 			"PUT /api/v1/sales-order-drafts/:id",
 			"DELETE /api/v1/sales-order-drafts/:id",
 		},
+	},
+
+	// Included routes that address a record by its path: through the
+	// including rule alone, only a record the caller made
+	// (tenant.OwnRecordsOnly; the use case checks it, #231).
+	OwnRecordOnly: []string{
+		// application/oms OrderDraftsUseCase: one's own drafts only.
+		"PUT /api/v1/sales-order-drafts/:id",
+		"DELETE /api/v1/sales-order-drafts/:id",
 	},
 
 	// Sent as POST because the list of ids is long, but they only read.

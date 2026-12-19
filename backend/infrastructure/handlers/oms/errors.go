@@ -55,7 +55,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, omsDomain.ErrOrderPickingInProgress), errors.Is(err, omsDomain.ErrOrderPackingInProgress),
 		errors.Is(err, omsDomain.ErrPickingSessionHasPendingChanges), errors.Is(err, omsDomain.ErrSalesOrderNotEditable):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
-	case errors.Is(err, omsDomain.ErrPermissionDenied):
+	case errors.Is(err, omsDomain.ErrPermissionDenied), errors.Is(err, omsDomain.ErrOrderDraftNotYours):
 		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
 	default:
 		log.Printf("oms: unhandled error: %v", err)
