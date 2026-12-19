@@ -58,12 +58,23 @@ func (h *Handler) CreateSKU(c *gin.Context, id genpms.Id) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
+	sku, err := h.createSKU.Execute(c.Request.Context(), createSKUInputFromRequest(id, req))
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	resp := toGenSKU(*sku)
+	c.JSON(http.StatusCreated, genpms.SKUResponse{Data: &resp})
+}
+
+// createSKUInputFromRequest maps a CreateSKURequest -- sent on its own or
+// inside a CreateSimpleProductRequest -- to the use case's input.
+func createSKUInputFromRequest(variantID string, req genpms.CreateSKURequest) apppms.CreateSKUInput {
 	barcode := ""
 	if req.Barcode != nil {
 		barcode = *req.Barcode
 	}
-	sku, err := h.createSKU.Execute(c.Request.Context(), apppms.CreateSKUInput{
-		VariantID:              id,
+	return apppms.CreateSKUInput{
+		VariantID:              variantID,
 		SKUCode:                req.SkuCode,
 		Barcode:                barcode,
 		PriceMinorUnits:        req.PriceMinorUnits,
@@ -83,14 +94,9 @@ func (h *Handler) CreateSKU(c *gin.Context, id genpms.Id) {
 		ScaleCode:              req.ScaleCode,
 		PricingMode:            genSKUPricingModeOrEmpty(req.PricingMode),
 		PricePerKiloMinorUnits: req.PricePerKiloMinorUnits,
-		VATCodeID:             req.VatCodeId,
+		VATCodeID:              req.VatCodeId,
 		Status:                 pmsDomain.SKUStatus(req.Status),
-	})
-	if err := mapError(c, err); err != nil {
-		return
 	}
-	resp := toGenSKU(*sku)
-	c.JSON(http.StatusCreated, genpms.SKUResponse{Data: &resp})
 }
 
 func (h *Handler) UpdateSKU(c *gin.Context, id genpms.Id) {
@@ -124,7 +130,7 @@ func (h *Handler) UpdateSKU(c *gin.Context, id genpms.Id) {
 		ScaleCode:              req.ScaleCode,
 		PricingMode:            genSKUPricingModeOrEmpty(req.PricingMode),
 		PricePerKiloMinorUnits: req.PricePerKiloMinorUnits,
-		VATCodeID:             req.VatCodeId,
+		VATCodeID:              req.VatCodeId,
 		Status:                 pmsDomain.SKUStatus(req.Status),
 	})
 	if err := mapError(c, err); err != nil {
@@ -172,7 +178,7 @@ func toGenSKU(s pmsDomain.SKU) genpms.SKU {
 		ScaleCode:               s.ScaleCode,
 		PricingMode:             &pricingMode,
 		PricePerKiloMinorUnits:  s.PricePerKiloMinorUnits,
-		VatCodeId:              s.VATCodeID,
+		VatCodeId:               s.VATCodeID,
 		WooTaxClassSlug:         s.WooTaxClassSlug,
 		WooTaxStatus:            s.WooTaxStatus,
 		Status:                  genpms.SKUStatus(s.Status),

@@ -285,6 +285,7 @@
   "errors": {
     "addSku": "SKU toevoegen mislukt",
     "chooseMergeTarget": "kies het product om mee samen te voegen",
+    "createSimpleProduct": "Er is niets opgeslagen: {{reason}} Pas het aan en sla opnieuw op.",
     "enableVariants": "Varianten inschakelen mislukt",
     "mergePreview": "Voorbeeld van samenvoegen mislukt",
     "saveProduct": "Product opslaan mislukt",

@@ -73,6 +73,40 @@ func (h *Handler) CreateProduct(c *gin.Context) {
 	c.JSON(http.StatusCreated, genpms.ProductResponse{Data: &resp})
 }
 
+// CreateSimpleProduct makes a product without variants with its default
+// variant and SKU in one go (see CreateSimpleProductUseCase).
+func (h *Handler) CreateSimpleProduct(c *gin.Context) {
+	var req genpms.CreateSimpleProductRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	in := apppms.CreateSimpleProductInput{Product: apppms.CreateProductInput{
+		Name:       req.Name,
+		CategoryID: req.CategoryId,
+		Status:     pmsDomain.ProductStatus(req.Status),
+	}}
+	if req.Description != nil {
+		in.Product.Description = *req.Description
+	}
+	if req.Tags != nil {
+		in.Product.Tags = *req.Tags
+	}
+	if req.VariantName != nil {
+		in.VariantName = *req.VariantName
+	}
+	if req.Sku != nil {
+		sku := createSKUInputFromRequest("", *req.Sku)
+		in.SKU = &sku
+	}
+	detail, err := h.createSimpleProduct.Execute(c.Request.Context(), in)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	resp := toGenProductDetail(*detail)
+	c.JSON(http.StatusCreated, genpms.ProductDetailResponse{Data: &resp})
+}
+
 func (h *Handler) GetProduct(c *gin.Context, id genpms.Id) {
 	detail, err := h.getProduct.Execute(c.Request.Context(), id)
 	if err := mapError(c, err); err != nil {

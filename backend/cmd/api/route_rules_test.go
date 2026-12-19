@@ -96,6 +96,14 @@ var bulkOfSameChange = map[string]bool{
 	"POST /api/v1/incoming-documents/bulk/:action": true,
 }
 
+// oneCallOfSameChange are routes added after #208 that make in one call
+// what the rule's own route makes together with its first sub-records:
+// a simple product with its default variant and SKU (#223), which #222
+// counts as part of creating a product.
+var oneCallOfSameChange = map[string]bool{
+	"POST /api/v1/pms/products/simple": true,
+}
+
 // routesByRule reads a snapshot: the routes each rule allows (a ByParam
 // line counts as its route).
 func routesByRule(t *testing.T, snapshot string) map[string]map[string]bool {
@@ -171,7 +179,7 @@ func TestRouteRulesNeverWiden(t *testing.T) {
 			continue
 		}
 		for route := range routes {
-			assert.True(t, old[route] || bulkOfSameChange[route], "%s now allows %s, which it did not before #208", rule, route)
+			assert.True(t, old[route] || bulkOfSameChange[route] || oneCallOfSameChange[route], "%s now allows %s, which it did not before #208", rule, route)
 		}
 	}
 	// The acceptance of #208.

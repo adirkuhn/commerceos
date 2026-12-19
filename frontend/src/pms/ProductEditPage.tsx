@@ -4,7 +4,7 @@ import { useQueryEnum, useQueryString } from '../routing/useQueryState'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
 import { ProductBolTab } from './ProductBolTab'
-import type { Category, Product, ProductStatus } from './types'
+import type { Category, CreateSimpleProductPayload, Product, ProductDetail, ProductStatus } from './types'
 import { parsePriceToMinorUnits } from './productFormat'
 import { ProductWooCommerceTab } from './ProductWooCommerceTab'
 import { MediaSection } from './MediaSection'
@@ -51,13 +51,14 @@ interface ProductEditorProps {
   onCreateCategory: (payload: { name: string }) => Promise<{ id: string; name: string }>
   onUpdateCategory: (id: string, payload: { name: string; parent_id?: string | null; target_markup_basis_points?: number | null }) => Promise<Category>
   onCreate: (payload: { name: string; description?: string; category_id?: string | null; status: ProductStatus; has_variants?: boolean; sync_variants_as_woo_variations?: boolean; tags?: string[] }) => Promise<Product>
+  onCreateSimple: (payload: CreateSimpleProductPayload) => Promise<ProductDetail>
   onUpdate: (id: string, payload: { name: string; slug?: string; description?: string; category_id?: string | null; status: ProductStatus; has_variants?: boolean; sync_variants_as_woo_variations?: boolean; tags?: string[] }) => Promise<Product>
   onClose: () => void
 }
 
 const MERGE_CHOOSING = 'choose'
 
-export function ProductEditPage({ productId, categories, onCreateCategory, onUpdateCategory, onCreate, onUpdate, onClose }: ProductEditorProps) {
+export function ProductEditPage({ productId, categories, onCreateCategory, onUpdateCategory, onCreate, onCreateSimple, onUpdate, onClose }: ProductEditorProps) {
   const { token, user } = useAuth()
   const { t } = useTranslation('pms')
   const navigate = useNavigate()
@@ -65,7 +66,7 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
   const [mergeParam, setMergeParam] = useQueryString('merge', { history: 'push' })
   const mergeTargetId = mergeParam && mergeParam !== MERGE_CHOOSING ? mergeParam : null
   const { vatCodes, defaultVatCode, tenantSettings, rateFor } = useSkuTaxContext()
-  const form = useProductEditForm({ token, productId, tenantSettings, onCreate, onUpdate })
+  const form = useProductEditForm({ token, productId, tenantSettings, onCreate, onCreateSimple, onUpdate })
   const { savedProductId, detail, fields, setField, sku, setSkuField, patchSku, currentSku, showFlatSKU } = form
   const connections = useChannelConnections(token)
   const [requestedTab, setActiveTab] = useQueryEnum<EditorTab>('tab', EDITOR_TABS, 'general')

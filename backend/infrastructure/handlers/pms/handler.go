@@ -37,6 +37,9 @@ type listProductsUC interface {
 type createProductUC interface {
 	Execute(ctx context.Context, in apppms.CreateProductInput) (*pmsDomain.Product, error)
 }
+type createSimpleProductUC interface {
+	Execute(ctx context.Context, in apppms.CreateSimpleProductInput) (*apppms.ProductDetail, error)
+}
 type getProductUC interface {
 	Execute(ctx context.Context, id string) (*apppms.ProductDetail, error)
 }
@@ -189,6 +192,7 @@ type Handler struct {
 	setAutomaticCostPrice  setManualCostPriceUC
 	listSKUSupplierCosts   listSKUSupplierCostsUC
 	getSKUSummary          getSKUSummaryUC
+	createSimpleProduct    createSimpleProductUC
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -238,6 +242,7 @@ func NewHandler(
 	setAutomaticCostPrice setManualCostPriceUC,
 	listSKUSupplierCosts listSKUSupplierCostsUC,
 	getSKUSummary getSKUSummaryUC,
+	createSimpleProduct createSimpleProductUC,
 ) *Handler {
 	return &Handler{
 		listBarcodeAliases:     listBarcodeAliases,
@@ -285,6 +290,7 @@ func NewHandler(
 		setAutomaticCostPrice:  setAutomaticCostPrice,
 		listSKUSupplierCosts:   listSKUSupplierCosts,
 		getSKUSummary:          getSKUSummary,
+		createSimpleProduct:    createSimpleProduct,
 	}
 }
 
@@ -327,6 +333,9 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage, ou
 	batchLister := invapp.NewListBatchesUseCase(db, batchRepo, movementRepo, warehouseRepo)
 	discardLister := invapp.NewListDiscardsUseCase(db, discardRepo)
 
+	createProduct := apppms.NewCreateProductUseCase(db, productRepo, outboxRepo)
+	createVariant := apppms.NewCreateVariantUseCase(db, productRepo, variantRepo, outboxRepo)
+	createSKU := apppms.NewCreateSKUUseCase(db, variantRepo, skuRepo, priceHistoryRepo, outboxRepo)
 	listProducts := apppms.NewListProductsUseCase(db, productRepo)
 	catalog := apppms.NewListPOSProductCatalogUseCase(db, listProducts, variantRepo, skuRepo, mediaRepo, barcodeAliasRepo, scaleCodeAliasRepo)
 
@@ -336,15 +345,15 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage, ou
 		apppms.NewUpdateCategoryUseCase(db, categoryRepo, outboxRepo),
 		apppms.NewDeleteCategoryUseCase(db, categoryRepo, outboxRepo),
 		catalog,
-		apppms.NewCreateProductUseCase(db, productRepo, outboxRepo),
+		createProduct,
 		apppms.NewGetProductUseCase(db, productRepo, variantRepo, skuRepo),
 		apppms.NewUpdateProductUseCase(db, productRepo, variantRepo, listingRepo, outboxRepo, productHistoryRepo),
 		apppms.NewDuplicateProductUseCase(db, productRepo, variantRepo, skuRepo, outboxRepo),
 		apppms.NewDeleteProductUseCase(db, productRepo, listingRepo, outboxRepo),
-		apppms.NewCreateVariantUseCase(db, productRepo, variantRepo, outboxRepo),
+		createVariant,
 		apppms.NewUpdateVariantUseCase(db, variantRepo, mediaRepo, productHistoryRepo, outboxRepo),
 		apppms.NewDeleteVariantUseCase(db, variantRepo, listingRepo, outboxRepo),
-		apppms.NewCreateSKUUseCase(db, variantRepo, skuRepo, priceHistoryRepo, outboxRepo),
+		createSKU,
 		apppms.NewUpdateSKUUseCase(db, variantRepo, skuRepo, outboxRepo, priceHistoryRepo),
 		apppms.NewDeleteSKUUseCase(db, skuRepo, variantRepo, listingRepo, outboxRepo),
 		apppms.NewSetManualCostPriceUseCase(db, skuRepo, outboxRepo),
@@ -395,6 +404,7 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage, ou
 		apppms.NewSetAutomaticCostPriceUseCase(db, skuRepo, outboxRepo),
 		procurementapp.NewListSKUSupplierCostsUseCase(db, repositories.NewSupplierCostRepo(db), settingsRepo, repositories.NewSupplierRepo(db)),
 		apppms.NewGetSKUSummaryUseCase(db, skuRepo, variantRepo, productRepo),
+		apppms.NewCreateSimpleProductUseCase(db, createProduct, createVariant, createSKU),
 	)
 	genpms.RegisterHandlers(rg, h)
 }

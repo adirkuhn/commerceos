@@ -200,6 +200,9 @@ var routeAccess = middleware.RouteAccess{
 		// the path would both call purchase_orders.documents.
 		"POST /api/v1/procurement/purchase-orders/:id/documents": "buying.purchase_order_documents.create",
 		"POST /api/v1/procurement/purchase-orders/documents":     "buying.purchase_orders.create_from_document",
+		// A simple product with its default variant and SKU in one go
+		// (#223): the same change as creating a product.
+		"POST /api/v1/pms/products/simple": "pms.products.create",
 	},
 
 	// Bulk routes whose path parameter is the change: the same rule as
