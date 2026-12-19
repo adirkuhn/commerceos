@@ -99,6 +99,21 @@ describe('Collections', () => {
     expect(await screen.findByText('Red shoes')).toBeInTheDocument()
   })
 
+  it('saves an existing manual collection with its products, in one call (#243)', async () => {
+    vi.mocked(api.getCollection).mockResolvedValue(col({ product_ids: ['p1'] }))
+    vi.mocked(pms.getProduct).mockResolvedValue({ product: { name: 'Red shoes' } } as never)
+    vi.mocked(api.updateCollection).mockResolvedValue(col({ name: 'Top picks' }))
+    renderPage('/collections/c1')
+
+    const name = await screen.findByDisplayValue('Summer')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Top picks')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.updateCollection).toHaveBeenCalledWith('tok', 'c1', expect.objectContaining({ name: 'Top picks', type: 'manual' }), ['p1']))
+    expect(api.setCollectionProducts).not.toHaveBeenCalled()
+  })
+
   it('deletes after confirmation', async () => {
     vi.mocked(api.deleteCollection).mockResolvedValue()
     renderPage()
@@ -143,5 +158,32 @@ describe('Collections for a read-only user (#210)', () => {
       expect(screen.getByRole('button', { name: 'Add collection' })).toBeTruthy()
       expect(screen.getAllByRole('button', { name: /delete/i })[0]).toBeTruthy()
     })
+  })
+})
+
+describe('Collection editor for a read-only user (#243)', () => {
+  beforeEach(() => {
+    vi.mocked(api.getCollection).mockResolvedValue(col({ product_ids: [] }))
+  })
+
+  it('offers no Save without "update collections"', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['pms.collections.create', 'pms.collection_products.update']
+
+    renderPage('/collections/c1')
+    await screen.findByDisplayValue('Summer')
+    await act(async () => { await Promise.resolve() })
+
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+  })
+
+  it('offers Save with "update collections"', async () => {
+    auth.role = 'customer_user'
+    auth.rules = ['pms.collections.update']
+
+    renderPage('/collections/c1')
+    await screen.findByDisplayValue('Summer')
+
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
 })

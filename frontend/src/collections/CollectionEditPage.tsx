@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { ArrowLeft } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
+import { actionRules } from '../auth/actionRules'
+import { useCanWrite } from '../auth/useCanWrite'
 import { getProduct } from '../pms/api'
 import { emptyInput, slugify, toInput, validationMessage, withType } from './form'
 import { ManualProducts } from './ManualProducts'
@@ -37,6 +39,8 @@ export function CollectionEditPage({ collection, onSave, onClose, onSaved }: Pro
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const set = (patch: Partial<CollectionInput>) => setInput(i => ({ ...i, ...patch }))
+  // Save is offered for the rules of the one call it makes (#243).
+  const canSave = useCanWrite(actionRules(collection ? 'collections.update' : 'collections.create'))
 
   useEffect(() => {
     const missing = (collection?.product_ids ?? []).filter(id => !names[id])
@@ -48,6 +52,7 @@ export function CollectionEditPage({ collection, onSave, onClose, onSaved }: Pro
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    if (!canSave) return
     const problem = validationMessage(input)
     if (problem) {
       setError(problem)
@@ -74,9 +79,11 @@ export function CollectionEditPage({ collection, onSave, onClose, onSaved }: Pro
           <input type="checkbox" role="switch" checked={!!input.published} onChange={e => set({ published: e.target.checked })} />
           {t('edit.visible')}
         </label>
-        <button type="submit" disabled={saving} className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium disabled:opacity-50">
-          {saving ? t('common:actions.saving') : t('common:actions.save')}
-        </button>
+        {canSave && (
+          <button type="submit" disabled={saving} className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium disabled:opacity-50">
+            {saving ? t('common:actions.saving') : t('common:actions.save')}
+          </button>
+        )}
       </div>
       {error && <p role="alert" className="mx-5 mt-3 text-xs text-danger bg-red-50 dark:bg-red-500/10 rounded-lg px-3 py-2">{error}</p>}
       <div className="grid gap-5 p-5 max-w-3xl">

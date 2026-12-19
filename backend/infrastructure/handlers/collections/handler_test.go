@@ -63,10 +63,10 @@ func (f createF) Execute(ctx context.Context, d collections.Draft, ids []string)
 	return f(ctx, d, ids)
 }
 
-type updateF func(context.Context, string, collections.Draft) (*collections.Collection, error)
+type updateF func(context.Context, string, collections.Draft, []string) (*collections.Collection, error)
 
-func (f updateF) Execute(ctx context.Context, id string, d collections.Draft) (*collections.Collection, error) {
-	return f(ctx, id, d)
+func (f updateF) Execute(ctx context.Context, id string, d collections.Draft, ids []string) (*collections.Collection, error) {
+	return f(ctx, id, d, ids)
 }
 
 type deleteF func(context.Context, string) error
@@ -107,8 +107,8 @@ func routerGuarded(s *stub, perms permissions) *gin.Engine {
 			c := s.sample()
 			return &c, s.err
 		}),
-		Update: updateF(func(_ context.Context, _ string, d collections.Draft) (*collections.Collection, error) {
-			s.gotDraft = d
+		Update: updateF(func(_ context.Context, _ string, d collections.Draft, ids []string) (*collections.Collection, error) {
+			s.gotDraft, s.gotIDs = d, ids
 			c := s.sample()
 			return &c, s.err
 		}),
@@ -257,4 +257,49 @@ func TestCollections_createWithProducts(t *testing.T) {
 
 	w = do(router(&stub{err: collections.ErrNotManual}), http.MethodPost, "/api/v1/collections", body, token(t, middleware.RoleCustomerOwner))
 	assert.Equal(t, http.StatusConflict, w.Code)
+}
+
+// #243: an existing manual collection is saved with its products in the
+// same call; with product_ids null the products are left alone.
+func TestCollections_updateWithProducts(t *testing.T) {
+	owner := token(t, middleware.RoleCustomerOwner)
+	s := &stub{}
+	body := `{"name":"Picks","slug":"picks","type":"manual","sort":"manual","product_ids":["` + prodID + `"]}`
+	w := do(router(s), http.MethodPut, "/api/v1/collections/"+colID, body, owner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, "Picks", s.gotDraft.Name)
+	assert.Equal(t, []string{prodID}, s.gotIDs)
+	assert.Contains(t, w.Body.String(), `"product_ids":["`+prodID+`"]`)
+
+	s = &stub{}
+	w = do(router(s), http.MethodPut, "/api/v1/collections/"+colID, `{"name":"Picks","slug":"picks","type":"manual","sort":"manual","product_ids":[]}`, owner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.NotNil(t, s.gotIDs, "an empty list empties the collection")
+	assert.Empty(t, s.gotIDs)
+
+	s = &stub{}
+	w = do(router(s), http.MethodPut, "/api/v1/collections/"+colID, `{"name":"Picks","slug":"picks","type":"manual","sort":"manual","product_ids":null}`, owner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Nil(t, s.gotIDs, "product_ids null: the products stay")
+
+	w = do(router(&stub{err: collections.ErrNotManual}), http.MethodPut, "/api/v1/collections/"+colID, body, owner)
+	assert.Equal(t, http.StatusConflict, w.Code)
+}
+
+// #243: "update collections" alone saves a manual collection's details and
+// products: one call, one rule.
+func TestCollections_customerUserWithTheUpdateRule(t *testing.T) {
+	body := `{"name":"Picks","slug":"picks","type":"manual","sort":"manual","product_ids":["` + prodID + `"]}`
+	user := token(t, middleware.RoleCustomerUser)
+
+	s := &stub{}
+	w := do(routerGuarded(s, permissions{"pms.collections.update": true}), http.MethodPut, "/api/v1/collections/"+colID, body, user)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{prodID}, s.gotIDs)
+
+	s = &stub{}
+	w = do(routerGuarded(s, permissions{"pms.collection_products.update": true}), http.MethodPut, "/api/v1/collections/"+colID, body, user)
+	require.Equal(t, http.StatusForbidden, w.Code)
+	assert.Contains(t, w.Body.String(), "pms.collections.update")
+	assert.Nil(t, s.gotIDs, "nothing saved")
 }

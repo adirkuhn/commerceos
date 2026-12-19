@@ -39,6 +39,11 @@
     "rules": ["pms.collections.create"],
     "routes": ["POST /api/v1/collections"]
   },
+  "collections.update": {
+    "button": "Collection editor: Save (an existing collection, a manual one with its products, in one call)",
+    "rules": ["pms.collections.update"],
+    "routes": ["PUT /api/v1/collections/:collectionId"]
+  },
   "collections.delete": {
     "button": "Collections: Delete (row)",
     "rules": ["pms.collections.delete"],
