@@ -90,23 +90,6 @@ func roleGatedWrites(t *testing.T, e *gin.Engine) map[string]bool {
 	return out
 }
 
-// gateInHandler are owner/admin-only writes whose role check runs inside
-// the handler (after the request is read), so roleGatedWrites can't see
-// it; each is in routeAccess.OwnerOnly.
-var gateInHandler = []string{
-	// iam: the generated wrapper's per-route middleware
-	// (handlers/iam RegisterHandler).
-	"POST /api/v1/iam/groups",
-	"PATCH /api/v1/iam/groups/:id",
-	"DELETE /api/v1/iam/groups/:id",
-	"POST /api/v1/iam/groups/:id/members",
-	"DELETE /api/v1/iam/groups/:id/members/:user_id",
-	"POST /api/v1/iam/groups/:id/permissions",
-	"DELETE /api/v1/iam/groups/:id/permissions/:rule",
-	// handlers/invoices repairRoles.
-	"POST /api/v1/invoices/order-total-repair",
-}
-
 // ownerOnlyWrites: the registered write routes routeAccess.OwnerOnly names.
 func ownerOnlyWrites(t *testing.T, e *gin.Engine) map[string]bool {
 	t.Helper()
@@ -120,21 +103,26 @@ func ownerOnlyWrites(t *testing.T, e *gin.Engine) map[string]bool {
 }
 
 // TestOwnerOnlyIsEveryFixedRoleGate: routeAccess.OwnerOnly names exactly
-// the writes behind a fixed owner/admin role gate. A new owner-only group
-// left out would put its rules on the Users page, where they would grant
-// nothing; a route listed that no gate guards would hide a rule that works.
+// the writes only owners and admins can make: behind a fixed owner/admin
+// role gate in the route's chain, or an admin check (tenant.IsTenantAdmin,
+// ...) its handler or a use case it calls reaches (read from the call
+// graph). A new owner-only group or use case left out would put its rules
+// on the Users page, where they would grant nothing; a route listed that
+// nothing guards would hide a rule that works.
 func TestOwnerOnlyIsEveryFixedRoleGate(t *testing.T) {
 	r := testRouter(t)
 	gated := roleGatedWrites(t, r)
-	for _, key := range gateInHandler {
-		gated[key] = true
-	}
+	checked := adminCheckedWrites(t, r)
 	declared := ownerOnlyWrites(t, r)
 	for key := range gated {
 		assert.True(t, declared[key], "%s is behind a fixed owner/admin role gate: list it in routeAccess.OwnerOnly so its rule is not offered", key)
 	}
+	for key, calls := range checked {
+		gated[key] = true
+		assert.True(t, declared[key], "%s turns away anyone but owners and admins in its handler or use case (%s): list it in routeAccess.OwnerOnly so its rule is not offered", key, strings.Join(calls, " -> "))
+	}
 	for key := range declared {
-		assert.True(t, gated[key], "%s is in routeAccess.OwnerOnly but no fixed role gate guards it", key)
+		assert.True(t, gated[key], "%s is in routeAccess.OwnerOnly but neither a fixed role gate nor an admin check guards it", key)
 	}
 	for _, entry := range routeAccess.OwnerOnly {
 		matched := false
@@ -166,8 +154,9 @@ func TestRoleGatedWrites_findsANewOwnerOnlyGroup(t *testing.T) {
 	assert.Equal(t, map[string]bool{"POST /api/v1/new-area": true}, roleGatedWrites(t, r))
 }
 
-// permissionRules is what GET /iam/permission-rules answers an owner.
-func permissionRules(t *testing.T, r *gin.Engine) []iamDomain.RuleInfo {
+// permissionRules is what GET /iam/permission-rules answers an owner: the
+// rules offered, and those left out as owner-only.
+func permissionRules(t *testing.T, r *gin.Engine) ([]iamDomain.RuleInfo, []iamDomain.Rule) {
 	t.Helper()
 	w := send(r, http.MethodGet, "/api/v1/iam/permission-rules", roleToken(t, middleware.RoleCustomerOwner))
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
@@ -177,6 +166,7 @@ func permissionRules(t *testing.T, r *gin.Engine) []iamDomain.RuleInfo {
 				Rule   iamDomain.Rule `json:"rule"`
 				Routes []string       `json:"routes"`
 			} `json:"rules"`
+			OwnerOnly []iamDomain.Rule `json:"owner_only"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
@@ -184,21 +174,21 @@ func permissionRules(t *testing.T, r *gin.Engine) []iamDomain.RuleInfo {
 	for i, r := range body.Data.Rules {
 		out[i] = iamDomain.RuleInfo{Rule: r.Rule, Routes: r.Routes}
 	}
-	return out
+	return out, body.Data.OwnerOnly
 }
 
 // TestPermissionRulesOfferNoOwnerOnlyRoute (#231 follow-up): GET
 // /iam/permission-rules offers exactly the rules of the snapshot
-// (route_rules.golden) less the routes behind a fixed owner/admin role
-// gate -- a rule there would grant nothing -- plus the use cases' own
-// rules.
+// (route_rules.golden) less the routes only owners and admins can make
+// (a fixed role gate, or an admin check in the handler or use case) -- a
+// rule there would grant nothing -- plus the use cases' own rules. The
+// rules left out are listed as owner-only, so the Users page can tell an
+// old grant of one apart from a rule nothing checks any more.
 func TestPermissionRulesOfferNoOwnerOnlyRoute(t *testing.T) {
 	r := testRouter(t)
-	gated := roleGatedWrites(t, r)
-	for _, key := range gateInHandler {
-		gated[key] = true
-	}
+	gated := ownerOnlyGated(t, r)
 	want := map[iamDomain.Rule][]string{}
+	all := map[iamDomain.Rule]bool{}
 	for _, line := range strings.Split(strings.TrimSpace(readFile(t, routeRulesGolden)), "\n") {
 		route, rule, _ := strings.Cut(line, " -> ")
 		if !strings.Contains(rule, ".") {
@@ -206,6 +196,14 @@ func TestPermissionRulesOfferNoOwnerOnlyRoute(t *testing.T) {
 		}
 		rule, also, hasAlso := strings.Cut(rule, " (also ")
 		key, _, _ := strings.Cut(route, " (")
+		all[iamDomain.Rule(rule)] = true
+		if hasAlso {
+			for _, incl := range strings.Split(strings.TrimSuffix(also, ")"), ", ") {
+				if incl != ownRecordsOnly {
+					all[iamDomain.Rule(incl)] = true
+				}
+			}
+		}
 		if gated[key] {
 			continue
 		}
@@ -224,9 +222,19 @@ func TestPermissionRulesOfferNoOwnerOnlyRoute(t *testing.T) {
 		}
 	}
 	got := map[iamDomain.Rule][]string{}
-	for _, info := range permissionRules(t, r) {
+	offered, ownerOnly := permissionRules(t, r)
+	for _, info := range offered {
 		got[info.Rule] = info.Routes
 	}
+	hidden := []iamDomain.Rule{}
+	for rule := range all {
+		if _, ok := want[rule]; !ok {
+			hidden = append(hidden, rule)
+		}
+	}
+	slices.Sort(hidden)
+	assert.Contains(t, hidden, iamDomain.Rule("deliveries.couriers.create"), "a rule checked in its use case only")
+	assert.Equal(t, hidden, ownerOnly, "the rules left out are listed as owner-only")
 	for rule := range want {
 		slices.Sort(want[rule])
 	}
@@ -245,5 +253,27 @@ func TestPermissionRulesOfferNoOwnerOnlyRoute(t *testing.T) {
 			key, _, _ := strings.Cut(route, " (")
 			assert.False(t, gated[key], "%s is offered for %s, which only owners and admins may call", rule, route)
 		}
+	}
+}
+
+// The call-graph check sees an admin check behind a handler's use-case
+// interface, a helper on the way (application/banking admin), and a fixed
+// role gate run inside the handler (iam, the order-total repair); a write
+// open to rules reaches none.
+func TestAdminCheckedWrites_findsChecksInUseCases(t *testing.T) {
+	checked := adminCheckedWrites(t, testRouter(t))
+	for key, check := range map[string]string{
+		"POST /api/v1/deliveries/couriers":         "internal/tenant.IsTenantAdmin",
+		"POST /api/v1/bank-connections/:id/sync":   "internal/tenant.IsTenantAdmin",
+		"POST /api/v1/vat-returns/filed-elsewhere": "internal/tenant.IsTenantOwner",
+		"POST /api/v1/iam/groups":                  "infrastructure/middleware.RequireRole$1",
+		"POST /api/v1/invoices/order-total-repair": "infrastructure/middleware.RequireRole$1",
+	} {
+		if assert.Contains(t, checked, key) {
+			assert.Equal(t, check, checked[key][len(checked[key])-1], key)
+		}
+	}
+	for _, key := range []string{"POST /api/v1/pms/products", "POST /api/v1/collections", "POST /api/v1/invoices"} {
+		assert.NotContains(t, checked, key, "open to rules")
 	}
 }

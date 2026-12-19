@@ -79,9 +79,7 @@ func (s *Service) PreviewBooksStart(ctx context.Context, to *time.Time) (BooksSt
 // for good, with the open years and VAT periods that ended before it.
 // Moving it back posts them again, in the background.
 func (s *Service) SetBooksStart(ctx context.Context, to *time.Time) (Overview, error) {
-	switch tenant.RoleFromContext(ctx) {
-	case tenant.RoleCustomerOwner, tenant.RoleSuperAdmin:
-	default:
+	if !tenant.IsTenantOwner(ctx) {
 		return Overview{}, ErrBooksStartOwnerOnly
 	}
 	var out Overview

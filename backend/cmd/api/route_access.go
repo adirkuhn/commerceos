@@ -270,11 +270,14 @@ var routeAccess = middleware.RouteAccess{
 		"DELETE /api/v1/sales-order-drafts/:id",
 	},
 
-	// Writes only owners and admins (some: only the platform's super
-	// admin) may make, whatever rules a user holds: each is behind a fixed
-	// role gate. No rule is offered for them on the Users page
-	// (#231 follow-up). TestOwnerOnlyIsEveryFixedRoleGate keeps this
-	// equal to the gates. A path covers every write at or under it.
+	// Writes only owners and admins (some: only the shop's owner or the
+	// platform's super admin) may make, whatever rules a user holds: each
+	// is behind a fixed role gate, or an admin check in its handler or use
+	// case. No rule is offered for them on the Users page, and the role
+	// guard turns a customer_user away there (#231 follow-up).
+	// TestOwnerOnlyIsEveryFixedRoleGate keeps this equal to the gates and
+	// checks (it reads the call graph). A path covers every write at or
+	// under it.
 	OwnerOnly: []string{
 		// Settings, sender identities, payment methods (router.go).
 		"/api/v1/settings",
@@ -320,6 +323,37 @@ var routeAccess = middleware.RouteAccess{
 		// Super admin only: the scheduler and dead letters.
 		"/api/v1/scheduler",
 		"/api/v1/admin",
+
+		// Checked in the use case (tenant.IsTenantAdmin) -- the shop's
+		// set-up and money out:
+		// bank connections and their settings (application/banking),
+		"/api/v1/bank-connection-settings",
+		"/api/v1/bank-connections",
+		// custom fields (application/customfields),
+		"/api/v1/custom-fields",
+		// couriers, their payouts and delivery settings
+		// (application/deliveries),
+		"/api/v1/deliveries/couriers",
+		"/api/v1/deliveries/payouts",
+		"PUT /api/v1/deliveries/settings",
+		// exchange-rate settings and the ECB fetch (application/fx),
+		"PUT /api/v1/fx/settings",
+		"POST /api/v1/fx/ecb-fetch",
+		// the incoming mailbox (application/emailin),
+		"/api/v1/incoming-mailbox",
+		// company lookup settings and key (application/lookups),
+		"/api/v1/lookup-settings",
+		// merging two products, which can't be undone (application/pms),
+		"POST /api/v1/pms/products/:id/merge",
+		// the setup checklist (application/setup),
+		"/api/v1/setup-checklist",
+		// carriers, method mappings, shipping providers, the shop's
+		// addresses and default shipping connection (application/shipping).
+		"/api/v1/shipping/carriers",
+		"/api/v1/shipping/method-mappings",
+		"/api/v1/shipping/providers",
+		"PUT /api/v1/shipping/addresses",
+		"PATCH /api/v1/shipping/preferences",
 	},
 
 	// Routes that also remove a record the request names in its body:

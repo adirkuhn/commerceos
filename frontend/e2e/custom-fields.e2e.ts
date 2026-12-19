@@ -133,9 +133,10 @@ test.describe('custom fields', () => {
     const staff = await call('POST', '/custom-fields', { entity: 'customer', key: 'segment', labels: { en: 'Segment' }, type: 'text' },
       mintToken('customer_user'))
     expect(staff.status()).toBe(403)
-    // The role guard on /api/v1 (#170) refuses a customer_user without the
-    // rule before the service's own admin check.
-    expect((await staff.json()).error.code).toBe('READ_ONLY_ROLE')
+    // Custom fields are for owners and admins only (the service checks it):
+    // the role guard on /api/v1 turns a customer_user away for the role, as
+    // no rule can let them in (#231 follow-up).
+    expect((await staff.json()).error.code).toBe('FORBIDDEN')
     expect((await call('POST', '/custom-fields', { entity: 'product', key: 'x', labels: { en: 'X' }, type: 'text' })).status()).toBe(400)
     const noOptions = await call('POST', '/custom-fields', { entity: 'customer', key: 'segment', labels: { en: 'Segment' }, type: 'select' })
     expect(noOptions.status()).toBe(422)

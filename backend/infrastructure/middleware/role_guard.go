@@ -285,6 +285,7 @@ type loadedRules struct {
 	byParam    map[string]ParamRules
 	includedBy map[string][]iamDomain.Rule
 	catalogue  []iamDomain.RuleInfo
+	ownerOnly  []iamDomain.Rule
 }
 
 func NewRoleGuard(access RouteAccess, perms PermissionChecker) *RoleGuard {
@@ -330,8 +331,35 @@ func (g *RoleGuard) Load(routes gin.RoutesInfo) {
 			offeredByParam[key] = pr
 		}
 	}
+	offeredRules := catalogue(offered, offeredByParam, includedBy, g.access.UseCaseRules)
 	g.loaded.Store(&loadedRules{byRoute: rules, byParam: byParam, includedBy: includedBy,
-		catalogue: catalogue(offered, offeredByParam, includedBy, g.access.UseCaseRules)})
+		catalogue: offeredRules, ownerOnly: ownerOnlyRules(rules, byParam, includedBy, offeredRules)})
+}
+
+// ownerOnlyRules: the rules the guard derives that the catalogue leaves
+// out, because every write they allow is owner-only, sorted.
+func ownerOnlyRules(rules map[string]iamDomain.Rule, byParam map[string]ParamRules, includedBy map[string][]iamDomain.Rule, offered []iamDomain.RuleInfo) []iamDomain.Rule {
+	left := map[iamDomain.Rule]bool{}
+	for key, rule := range rules {
+		left[rule] = true
+		for _, incl := range includedBy[key] {
+			left[incl] = true
+		}
+	}
+	for _, pr := range byParam {
+		for _, rule := range pr.Rules {
+			left[rule] = true
+		}
+	}
+	for _, info := range offered {
+		delete(left, info.Rule)
+	}
+	out := make([]iamDomain.Rule, 0, len(left))
+	for rule := range left {
+		out = append(out, rule)
+	}
+	slices.Sort(out)
+	return out
 }
 
 // IncludedBy turns Includes around: for each route, the rules that
@@ -372,6 +400,11 @@ func (g *RoleGuard) Rule(method, path string, param func(string) string) (iamDom
 // guard checks, plus the use cases' own -- each with the writes it
 // allows, sorted by rule.
 func (g *RoleGuard) Catalogue() []iamDomain.RuleInfo { return g.loaded.Load().catalogue }
+
+// OwnerOnlyRules lists the rules the catalogue leaves out because only
+// owners and admins may make the writes they name (RouteAccess.OwnerOnly):
+// an old grant of one grants nothing, and the Users page says why.
+func (g *RoleGuard) OwnerOnlyRules() []iamDomain.Rule { return g.loaded.Load().ownerOnly }
 
 func catalogue(rules map[string]iamDomain.Rule, byParam map[string]ParamRules, includedBy map[string][]iamDomain.Rule, useCaseRules []iamDomain.Rule) []iamDomain.RuleInfo {
 	byRule := map[iamDomain.Rule][]string{}

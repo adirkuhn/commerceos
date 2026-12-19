@@ -43,6 +43,9 @@ export interface PermissionRule {
 
 export interface PermissionRulesResponse {
   rules: PermissionRule[]
+  // Rules not offered because only owners and admins may make the writes
+  // they name; a group's old grant of one grants nothing.
+  owner_only: string[]
 }
 
 // UserActivity mirrors oms's SalesOrderActivity -- the same log, sliced by

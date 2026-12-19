@@ -523,6 +523,10 @@ type stubCatalogue []iamDomain.RuleInfo
 
 func (s stubCatalogue) Catalogue() []iamDomain.RuleInfo { return s }
 
+func (stubCatalogue) OwnerOnlyRules() []iamDomain.Rule {
+	return []iamDomain.Rule{"settings.tenant.update"}
+}
+
 var catalogue = stubCatalogue{
 	{Rule: "contacts.customer_shipping_addresses.delete", Routes: []string{"DELETE /api/v1/customers/:id/shipping-addresses/:addressId"}},
 	{Rule: "contacts.customers.delete", Routes: []string{"DELETE /api/v1/customers/:id"}},
@@ -548,9 +552,12 @@ func TestListPermissionRules_200(t *testing.T) {
 				Rule   string   `json:"rule"`
 				Routes []string `json:"routes"`
 			} `json:"rules"`
+			OwnerOnly []string `json:"owner_only"`
 		} `json:"data"`
 	}
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, []string{"settings.tenant.update"}, body.Data.OwnerOnly,
+		"the rules not offered because only owners and admins make their writes")
 	require.Len(t, body.Data.Rules, 3)
 	assert.Equal(t, "contacts.customer_shipping_addresses.delete", body.Data.Rules[0].Rule)
 	assert.Equal(t, []string{"DELETE /api/v1/customers/:id/shipping-addresses/:addressId"}, body.Data.Rules[0].Routes)

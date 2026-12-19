@@ -80,6 +80,30 @@ test.describe('rules granted to a read-only user', () => {
     }
   })
 
+  // #231 follow-up: writes whose use case checks for an owner or admin
+  // (couriers, custom fields, ...) take no rule either: not offered, named
+  // as owner-only, and the reader is turned away for the role.
+  test('a write checked for owners and admins in its use case offers no rule', async ({ request }) => {
+    const owner = mintToken()
+    const reader = mintToken('customer_user', undefined, READER)
+    const catalogue = await api<{ rules: { rule: string }[]; owner_only: string[] }>(request, owner, '/iam/permission-rules', { method: 'GET' })
+    const offered = catalogue.rules.map(r => r.rule)
+    for (const rule of ['deliveries.couriers.create', 'settings.custom_fields.create']) {
+      expect(offered).not.toContain(rule)
+      expect(catalogue.owner_only).toContain(rule)
+    }
+    expect(catalogue.owner_only).not.toContain('pms.collections.create')
+
+    const res = await request.fetch(`${API_BASE_URL}/custom-fields`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${reader}` },
+      data: { entity: 'customer', label: `E2E owner-only ${run}`, type: 'text' },
+    })
+    expect(res.status()).toBe(403)
+    const err = (await res.json()).error
+    expect(err.code).toBe('FORBIDDEN')
+    expect(err.message).toBe('insufficient role')
+  })
+
   test('granted "import statements", the user reads, maps and imports a CSV', async ({ page, request }) => {
     const restoreModules = await keepModules(request)
     const owner = mintToken()

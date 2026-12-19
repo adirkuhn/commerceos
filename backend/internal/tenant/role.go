@@ -33,3 +33,14 @@ func IsTenantAdmin(ctx context.Context) bool {
 	}
 	return false
 }
+
+// IsTenantOwner: the shop's owner or a super admin -- the roles allowed
+// what an admin may not do either (filing VAT elsewhere, reopening a
+// year, moving the books' start, the old-app import).
+func IsTenantOwner(ctx context.Context) bool {
+	switch RoleFromContext(ctx) {
+	case RoleSuperAdmin, RoleCustomerOwner:
+		return true
+	}
+	return false
+}

@@ -149,7 +149,8 @@ paths:
         lists the writes it allows ("METHOD /api/v1/path"); a use case's
         own rule lists none. Writes only owners and admins may make
         (settings, the ledger, the journal, ...) take no rule and are not
-        listed; a rule that allows only such writes is not offered.
+        listed; a rule that allows only such writes is not offered, but
+        named in owner_only.
         Assigning any other rule is refused (IAM_PERMISSION_UNKNOWN).
       responses:
         '200':
@@ -368,12 +369,20 @@ components:
       properties:
         data:
           type: object
-          required: [rules]
+          required: [rules, owner_only]
           properties:
             rules:
               type: array
               items:
                 $ref: '#/components/schemas/PermissionRule'
+            owner_only:
+              description: >-
+                Rules not offered because only owners and admins may make
+                the writes they name (settings, the books, couriers, ...).
+                A group may still hold one from before: it grants nothing,
+                and the Users page says only owners and admins can do it.
+              type: array
+              items: { type: string, example: settings.tenant.update }
         error:
           nullable: true
 
