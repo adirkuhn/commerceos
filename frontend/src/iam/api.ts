@@ -86,6 +86,13 @@ export function listGroupPermissions(token: string, groupId: string): Promise<Pe
   return request<PermissionsResponse>(`${base()}/groups/${groupId}/permissions`, { method: 'GET' }, token)
 }
 
+// The signed-in user's own effective rules; every role may ask (the
+// server takes the user from the token). Another user's rules:
+// getUserEffectivePermissions, owners and admins only.
+export function getMyPermissions(token: string): Promise<PermissionsResponse> {
+  return request<PermissionsResponse>(`${base()}/me/permissions`, { method: 'GET' }, token)
+}
+
 export function getUserEffectivePermissions(token: string, userId: string): Promise<PermissionsResponse> {
   return request<PermissionsResponse>(`${base()}/users/${userId}/permissions`, { method: 'GET' }, token)
 }

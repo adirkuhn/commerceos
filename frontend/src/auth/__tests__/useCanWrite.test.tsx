@@ -1,0 +1,85 @@
+// @vitest-environment jsdom
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { clearRulesCache, useCanWrite } from '../useCanWrite'
+import { ErrorToasts } from '../../components/common/errorToast'
+
+// Runs against the real iam client and the server's real response shape
+// (only fetch is stubbed), so a wrong endpoint or envelope can't hide
+// behind a mocked api module (#207).
+
+const auth = vi.hoisted(() => ({ role: 'customer_user' as string }))
+vi.mock('../AuthContext', () => ({
+  useAuth: () => ({
+    token: 'test-token', user: { user_id: 'u1', tenant_id: 't1', role: auth.role, exp: 0, iat: 0 },
+    login: vi.fn(), logout: vi.fn(), isAuthenticated: true,
+  }),
+}))
+
+function respond(status: number, body: unknown) {
+  const fetchMock = vi.fn().mockResolvedValue({ ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) })
+  vi.stubGlobal('fetch', fetchMock)
+  return fetchMock
+}
+
+beforeEach(() => {
+  clearRulesCache()
+  auth.role = 'customer_user'
+})
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('useCanWrite', () => {
+  it('reads the signed-in user\'s own rules from /iam/me/permissions', async () => {
+    const fetchMock = respond(200, { data: { permissions: ['contacts.customers.create'] }, error: null })
+
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+
+    await waitFor(() => expect(result.current).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(String(url)).toMatch(/\/iam\/me\/permissions$/)
+    expect(init.headers.Authorization).toBe('Bearer test-token')
+  })
+
+  it('hides an action whose rule the user does not hold', async () => {
+    respond(200, { data: { permissions: ['contacts.customers.create'] }, error: null })
+
+    const { result } = renderHook(() => useCanWrite('contacts.customers.merge'))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve() })
+    expect(result.current).toBe(false)
+  })
+
+  it('offers every action to owners and admins without asking', () => {
+    auth.role = 'customer_admin'
+    const fetchMock = respond(200, { data: { permissions: [] }, error: null })
+
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+
+    expect(result.current).toBe(true)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('shows an error other than 403 and keeps the action hidden', async () => {
+    respond(500, { data: null, error: { code: 'TEST_RULES_DOWN', message: 'rules unavailable' } })
+
+    render(<ErrorToasts />)
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('rules unavailable')
+    expect(result.current).toBe(false)
+  })
+
+  it('keeps a 403 quiet and the action hidden', async () => {
+    respond(403, { data: null, error: { code: 'FORBIDDEN', message: 'insufficient role' } })
+
+    render(<ErrorToasts />)
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(result.current).toBe(false)
+  })
+})
