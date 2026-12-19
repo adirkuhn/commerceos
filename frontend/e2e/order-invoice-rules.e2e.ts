@@ -5,6 +5,8 @@ import { test, expect, api, mintToken } from './fixtures'
 // so no real order of the shop matches it while the test runs. A test
 // order (one free line, no stock) is made and moved to the rule's status;
 // the scheduler makes the draft. Rule, draft and order are deleted again.
+// The invoices module is switched on once by global setup: switched on and
+// off per test, one test could switch it off under another (#224).
 //
 // Method, its title and the rule's name are this test run's own: tests run
 // side by side (fullyParallel, --repeat-each), and cleaning up by a shared
@@ -16,7 +18,6 @@ type VatCode = { id: string; kind: string; active: boolean }
 type Warehouse = { id: string }
 
 test.describe('order -> invoice rules', () => {
-  let invoicesWasOn = false
   let orderId = ''
   let run = ''
   const method = () => `e2e-rule-test-${run}`
@@ -40,18 +41,13 @@ test.describe('order -> invoice rules', () => {
     orderId = ''
   }
 
-  test.beforeEach(async ({ page, request }) => {
+  test.beforeEach(async ({ page }) => {
     run = Math.random().toString(36).slice(2, 8)
-    const token = mintToken()
-    const list = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    invoicesWasOn = list.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
   })
 
   test.afterEach(async ({ request }) => {
     await cleanUp(request)
-    if (!invoicesWasOn) await api(request, mintToken(), '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
   })
 
   test('a rule makes a draft invoice when an order reaches its status', async ({ page, request, token }) => {

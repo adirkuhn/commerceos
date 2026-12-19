@@ -70,7 +70,16 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS orders_x_idx ON orders (tenant_id, x);
 DROP INDEX CONCURRENTLY IF EXISTS orders_x_idx;
 ```
 
-If a concurrent build fails, it leaves an INVALID index behind, and `IF NOT EXISTS` will then skip it. Drop that index before you run the migration again. An index on a table the same migration creates needs none of this. `backend/infrastructure/db/migration_index_test.go` enforces this rule for every migration except the numbered ones and a closed list from before the check. Those are never rewritten, and the list is never added to.
+If a concurrent build fails, it leaves an INVALID index behind, and `IF NOT EXISTS` will then skip it. Drop that index before you run the migration again. An index on a table the same migration creates needs none of this. A `UNIQUE` or `PRIMARY KEY` constraint added with `ALTER TABLE … ADD CONSTRAINT` builds an index too, in place and with the same lock. On an existing table, build the unique index concurrently in its own migration as above, then add the constraint over it in the next migration (this takes only a short lock; Postgres renames the index to the constraint's name):
+
+```sql
+-- 1st migration, NO TRANSACTION as above:
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS orders_x_key ON orders (tenant_id, x);
+-- 2nd migration:
+ALTER TABLE orders ADD CONSTRAINT orders_x_key UNIQUE USING INDEX orders_x_key;
+```
+
+Constraints written inside `CREATE TABLE` are on a new, empty table and need none of this. `backend/infrastructure/db/migration_index_test.go` enforces these rules for every migration except the numbered ones and a closed list of older ones that broke them before they were checked. Those are never rewritten, and the list is never added to.
 
 ### Multi-tenancy via PostgreSQL Row Level Security (RLS)
 
