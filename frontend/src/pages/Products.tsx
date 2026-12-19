@@ -5,6 +5,7 @@ import { useQueryPage, useQueryString } from '../routing/useQueryState'
 import { Plus, Search, Package, Trash2, Edit3, Copy } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useProducts } from '../pms/hooks/useProducts'
@@ -38,6 +39,10 @@ function archivedPayload(p: Product): UpdateProductPayload {
 export default function Products() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canAdd = useCanWrite('pms.products.create')
+  const canDuplicate = useCanWrite('pms.products.duplicate')
+  const canDelete = useCanWrite('pms.products.delete')
   const { t } = useTranslation(['pms', 'common'])
 
   // Search (?q=), page (?page=) and the open product (/products/<id>, or
@@ -159,12 +164,14 @@ export default function Products() {
             />
           </div>
           <div className={clsx('flex items-center gap-2 ml-auto', LIST_TOOLBAR_ACTION)}>
-            <button
-              onClick={openNew}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
-            >
-              <Plus size={13} /> {t('list.new')}
-            </button>
+            {canAdd && (
+              <button
+                onClick={openNew}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
+              >
+                <Plus size={13} /> {t('list.new')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -242,26 +249,30 @@ export default function Products() {
                     >
                       <Edit3 size={12} className="text-ink-3" />
                     </button>
-                    <button aria-label={t('list.duplicate')}
-                      onClick={e => { e.stopPropagation(); handleDuplicate(p.id) }}
-                      disabled={duplicatingId === p.id}
-                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors disabled:opacity-50"
-                      title={t('list.duplicate')}
-                    >
-                      <Copy size={12} className="text-ink-3" />
-                    </button>
-                    <button aria-label={t('common:actions.delete')}
-                      onClick={async e => {
-                        e.stopPropagation()
-                        if (await confirm({ title: t('list.deleteTitle', { name: p.name }), message: t('list.deleteMessage'), confirmLabel: t('list.deleteConfirm'), destructive: true })) {
-                          await handleDelete(p)
-                        }
-                      }}
-                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
-                      title={t('common:actions.delete')}
-                    >
-                      <Trash2 size={12} className="text-ink-3 hover:text-danger" />
-                    </button>
+                    {canDuplicate && (
+                      <button aria-label={t('list.duplicate')}
+                        onClick={e => { e.stopPropagation(); handleDuplicate(p.id) }}
+                        disabled={duplicatingId === p.id}
+                        className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors disabled:opacity-50"
+                        title={t('list.duplicate')}
+                      >
+                        <Copy size={12} className="text-ink-3" />
+                      </button>
+                    )}
+                    {canDelete && (
+                      <button aria-label={t('common:actions.delete')}
+                        onClick={async e => {
+                          e.stopPropagation()
+                          if (await confirm({ title: t('list.deleteTitle', { name: p.name }), message: t('list.deleteMessage'), confirmLabel: t('list.deleteConfirm'), destructive: true })) {
+                            await handleDelete(p)
+                          }
+                        }}
+                        className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
+                        title={t('common:actions.delete')}
+                      >
+                        <Trash2 size={12} className="text-ink-3 hover:text-danger" />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

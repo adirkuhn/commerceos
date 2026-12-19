@@ -3,6 +3,7 @@ import { Plus, ShoppingBag, Trash2, Edit3, Upload, Sparkles, AlertTriangle } fro
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { useStackNavigation } from '../routing/useStackNavigation'
 import { useQueryEnum, useQueryString } from '../routing/useQueryState'
@@ -25,6 +26,10 @@ const STATUS_TABS: readonly (PurchaseOrderStatus | 'all')[] = ['all', 'draft', '
 export default function Procurement() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canAdd = useCanWrite('buying.purchase_orders.create')
+  const canUpload = useCanWrite('buying.purchase_orders.create_from_document')
+  const canDelete = useCanWrite('buying.purchase_orders.delete')
   const { t } = useTranslation(['procurement', 'common'])
   const { purchaseOrders, loading, error, create, remove, refresh } = usePurchaseOrders(token ?? '')
   const { suppliers } = useSuppliers(token ?? '')
@@ -114,20 +119,24 @@ export default function Procurement() {
               {/* Icon-only in the toolbar band, which has no room for three labels. */}
               <AlertTriangle size={13} aria-hidden /> <span className="sr-only">{t('list.discrepancies')}</span>
             </button>
-            <button
-              onClick={() => setUploadModalOpen(true)}
-              title={t('list.uploadDocument')}
-              className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover transition-colors font-medium"
-            >
-              {/* Icon-only in the toolbar band, which has no room for three labels. */}
-              <Upload size={13} aria-hidden /> <span className="sr-only">{t('list.uploadDocument')}</span>
-            </button>
-            <button
-              onClick={openNew}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
-            >
-              <Plus size={13} /> {t('list.add')}
-            </button>
+            {canUpload && (
+              <button
+                onClick={() => setUploadModalOpen(true)}
+                title={t('list.uploadDocument')}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover transition-colors font-medium"
+              >
+                {/* Icon-only in the toolbar band, which has no room for three labels. */}
+                <Upload size={13} aria-hidden /> <span className="sr-only">{t('list.uploadDocument')}</span>
+              </button>
+            )}
+            {canAdd && (
+              <button
+                onClick={openNew}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
+              >
+                <Plus size={13} /> {t('list.add')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -220,13 +229,15 @@ export default function Procurement() {
                     >
                       <Edit3 size={12} className="text-ink-3" />
                     </button>
-                    <button aria-label={t('common:actions.delete')}
-                      onClick={e => { e.stopPropagation(); handleDelete(po) }}
-                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
-                      title={t('common:actions.delete')}
-                    >
-                      <Trash2 size={12} className="text-ink-3 hover:text-danger" />
-                    </button>
+                    {canDelete && (
+                      <button aria-label={t('common:actions.delete')}
+                        onClick={e => { e.stopPropagation(); handleDelete(po) }}
+                        className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
+                        title={t('common:actions.delete')}
+                      >
+                        <Trash2 size={12} className="text-ink-3 hover:text-danger" />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Plus, Search, Ticket, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import Pagination from '../components/common/Pagination'
 import { useCoupons } from '../coupons/hooks/useCoupons'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
@@ -34,6 +35,9 @@ export default function Coupons() {
   const { t } = useTranslation(['coupons', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canAdd = useCanWrite('marketing.coupons.create')
+  const canDelete = useCanWrite('marketing.coupons.delete')
   const { coupons, loading, error, create, update, remove } = useCoupons(token ?? '')
   const currency = useTenantSettings(token ?? '').settings?.default_currency || FALLBACK_CURRENCY
 
@@ -92,12 +96,14 @@ export default function Coupons() {
             />
           </div>
           <div className={clsx('flex items-center gap-2 ml-auto', LIST_TOOLBAR_ACTION)}>
-            <button
-              onClick={openNew}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
-            >
-              <Plus size={13} /> {t('list.add')}
-            </button>
+            {canAdd && (
+              <button
+                onClick={openNew}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
+              >
+                <Plus size={13} /> {t('list.add')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -153,13 +159,15 @@ export default function Coupons() {
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                    <button aria-label={t('common:actions.delete')}
-                      onClick={e => { e.stopPropagation(); handleDelete(c) }}
-                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
-                      title={t('common:actions.delete')}
-                    >
-                      <Trash2 size={12} className="text-ink-3 hover:text-danger" />
-                    </button>
+                    {canDelete && (
+                      <button aria-label={t('common:actions.delete')}
+                        onClick={e => { e.stopPropagation(); handleDelete(c) }}
+                        className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
+                        title={t('common:actions.delete')}
+                      >
+                        <Trash2 size={12} className="text-ink-3 hover:text-danger" />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

@@ -26,9 +26,13 @@ function totals(accounts: BankAccount[]): [string, number][] {
 // Bank (/bank): the shop's financial accounts with their balances. A
 // statement file can be dropped in from here: it finds its account by the
 // IBAN in it.
-export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections }: {
+// canAdd / canImport: whether the user may add an account or import a
+// statement; without them the buttons are left out.
+export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections, canAdd = true, canImport = true }: {
   token: string
   onOpen: (id: string) => void
+  canAdd?: boolean
+  canImport?: boolean
   onRules?: () => void
   onPayments?: () => void
   onConnections?: () => void
@@ -75,12 +79,16 @@ export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections
           {onRules && (
             <button type="button" onClick={onRules} className={secondary}><ListChecks size={13} /> {t('rules.heading')}</button>
           )}
-          <button type="button" onClick={() => setImporting(true)} disabled={list.length === 0} className={secondary}>
-            <Upload size={13} /> {t('accounts.import')}
-          </button>
-          <button type="button" onClick={() => setAdding(true)} className={primary}>
-            <Plus size={13} /> {t('accounts.new')}
-          </button>
+          {canImport && (
+            <button type="button" onClick={() => setImporting(true)} disabled={list.length === 0} className={secondary}>
+              <Upload size={13} /> {t('accounts.import')}
+            </button>
+          )}
+          {canAdd && (
+            <button type="button" onClick={() => setAdding(true)} className={primary}>
+              <Plus size={13} /> {t('accounts.new')}
+            </button>
+          )}
         </div>
       </div>
       <PaymentDuplicates token={token} reload={reload} onMerged={() => setReload(n => n + 1)} />

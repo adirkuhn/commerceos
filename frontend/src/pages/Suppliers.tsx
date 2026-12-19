@@ -3,6 +3,7 @@ import { Plus, Search, Truck, Trash2, Edit3, ArrowLeft } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useSuppliers } from '../suppliers/hooks/useSuppliers'
@@ -37,6 +38,9 @@ const STATUS_STYLE: Record<SupplierStatus, string> = {
 export default function Suppliers() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canAdd = useCanWrite('contacts.suppliers.create')
+  const canDelete = useCanWrite('contacts.suppliers.delete')
   const { t } = useTranslation(['suppliers', 'common'])
   const { suppliers, loading, error, create, update, remove, refresh } = useSuppliers(token ?? '')
   const loadDuplicates = useCallback(() => listSupplierDuplicates(token ?? ''), [token])
@@ -103,12 +107,14 @@ export default function Suppliers() {
             />
           </div>
           <div className={clsx('flex items-center gap-2 ml-auto', LIST_TOOLBAR_ACTION)}>
-            <button
-              onClick={openNew}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
-            >
-              <Plus size={13} /> {t('add')}
-            </button>
+            {canAdd && (
+              <button
+                onClick={openNew}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs hover:bg-accent-solid-hover transition-colors font-medium"
+              >
+                <Plus size={13} /> {t('add')}
+              </button>
+            )}
           </div>
         </div>
 
@@ -173,13 +179,15 @@ export default function Suppliers() {
                     >
                       <Edit3 size={12} className="text-ink-3" />
                     </button>
-                    <button aria-label={t('common:actions.delete')}
-                      onClick={e => { e.stopPropagation(); handleDelete(s) }}
-                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
-                      title={t('common:actions.delete')}
-                    >
-                      <Trash2 size={12} className="text-ink-3 hover:text-danger" />
-                    </button>
+                    {canDelete && (
+                      <button aria-label={t('common:actions.delete')}
+                        onClick={e => { e.stopPropagation(); handleDelete(s) }}
+                        className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors"
+                        title={t('common:actions.delete')}
+                      >
+                        <Trash2 size={12} className="text-ink-3 hover:text-danger" />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

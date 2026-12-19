@@ -15,6 +15,20 @@ import { IncomingList } from '../IncomingList'
 beforeEach(() => vi.clearAllMocks())
 
 describe('IncomingList', () => {
+  it('offers no upload or new document when the user may not make one (#210)', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([incomingDoc()])
+
+    renderAt(<IncomingList token="t" onOpen={vi.fn()} canCreate={false} />, '/incoming')
+
+    await screen.findByRole('button', { name: 'F-2026-17' })
+    expect(screen.queryByRole('button', { name: 'Choose files' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('incoming-file-input')).not.toBeInTheDocument()
+    fireEvent.drop(screen.getByTestId('incoming-drop'), { dataTransfer: { files: [new File(['x'], 'a.pdf', { type: 'application/pdf' })], types: ['Files'] } })
+    expect(api.uploadIncoming).not.toHaveBeenCalled()
+    expect(api.createIncoming).not.toHaveBeenCalled()
+  })
+
   it('lists documents with supplier, amount, state and a duplicate mark', async () => {
     vi.mocked(api.listIncoming).mockResolvedValue([
       incomingDoc({ possible_duplicate: true }),

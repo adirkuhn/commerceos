@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next'
 import { Layers, Plus, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useConfirm } from '../components/common/useConfirm'
 import { CollectionEditPage } from '../collections/CollectionEditPage'
@@ -32,6 +33,9 @@ function EditRoute({ id, onSave, onClose, onSaved }: { id: string; onSave: Param
 
 export default function Collections() {
   const { token } = useAuth()
+  // The role guard's rules for these actions (backend route_access.go).
+  const canAdd = useCanWrite('pms.collections.create')
+  const canDelete = useCanWrite('pms.collections.delete')
   const { t } = useTranslation(['collections', 'common'])
   const { collections, loading, error, save, remove } = useCollections(token ?? '')
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/collections')
@@ -55,9 +59,11 @@ export default function Collections() {
     <div className="flex flex-col h-full">
       <div className={clsx('flex items-center gap-3 px-5 py-3 border-b border-line bg-sunken shrink-0', LIST_TOOLBAR_SINGLE)}>
         <p className="text-xs text-ink-4">{t('list.intro')}</p>
-        <button onClick={openNew} className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
-          <Plus size={13} /> {t('list.add')}
-        </button>
+        {canAdd && (
+          <button onClick={openNew} className="ml-auto flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
+            <Plus size={13} /> {t('list.add')}
+          </button>
+        )}
       </div>
       {(error || actionError) && <p role="alert" className="px-5 py-2 text-xs text-danger">{error || actionError}</p>}
       <div className="flex-1 overflow-auto">
@@ -87,10 +93,12 @@ export default function Collections() {
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
-                  <button aria-label={t('list.deleteAria', { name: c.name })} onClick={e => { e.stopPropagation(); void handleDelete(c) }}
-                    className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover opacity-0 group-hover:opacity-100 focus:opacity-100">
-                    <Trash2 size={12} className="text-ink-3 hover:text-danger" />
-                  </button>
+                  {canDelete && (
+                    <button aria-label={t('list.deleteAria', { name: c.name })} onClick={e => { e.stopPropagation(); void handleDelete(c) }}
+                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover opacity-0 group-hover:opacity-100 focus:opacity-100">
+                      <Trash2 size={12} className="text-ink-3 hover:text-danger" />
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}

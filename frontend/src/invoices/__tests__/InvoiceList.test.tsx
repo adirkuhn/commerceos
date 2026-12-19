@@ -12,6 +12,16 @@ import { InvoiceList } from '../InvoiceList'
 beforeEach(() => vi.clearAllMocks())
 
 describe('InvoiceList', () => {
+  it('leaves out New and Record external when the user may not make them (#210)', async () => {
+    vi.mocked(api.listInvoicePage).mockResolvedValue(page([invoice()]))
+
+    renderAt(<InvoiceList token="t" onOpen={vi.fn()} />, '/invoices')
+
+    await screen.findByRole('button', { name: 'Draft' })
+    expect(screen.queryByRole('button', { name: /new invoice/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Record external invoice' })).not.toBeInTheDocument()
+  })
+
   it('lists drafts and issued invoices with amount and status', async () => {
     vi.mocked(api.listInvoicePage).mockResolvedValue(page([invoice(), { ...issued(), id: 'inv-2', overdue: true, settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 2725, state: 'overdue' } }]))
     const onOpen = vi.fn()
