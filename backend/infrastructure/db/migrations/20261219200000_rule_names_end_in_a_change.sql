@@ -54,6 +54,10 @@ SELECT e.event_id, 'iam.group_permission.assigned',
 FROM events e;
 
 -- +goose Down
--- Nothing to undo: the copied grants name rules the previous version
--- never checks, so they grant nothing there.
+-- Nothing to undo. Seven of the copied grants name rules the previous
+-- version never checks, so they grant nothing there. The eighth,
+-- oms.sent_emails.delete, it does check (deleting one sent email): a
+-- group that held only oms.sent_emails.bulk_delete may now delete one
+-- there too, which bulk_delete already allowed (a bulk of one), so the
+-- grants stay.
 SELECT 1;

@@ -122,6 +122,65 @@ describe('useCanWrite', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
+  // #232: a failed read leaves no cache entry; focus and a refusal must
+  // still read again, or the hidden actions never come back.
+  it('reads the rules again on focus after a failed read', async () => {
+    respond(500, { data: null, error: { code: 'TEST_RULES_DOWN', message: 'rules unavailable' } })
+    render(<ErrorToasts />)
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+    await screen.findByRole('alert')
+    expect(result.current).toBe(false)
+
+    const fetchMock = respond(200, { data: { permissions: ['contacts.customers.create'] }, error: null })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+
+    await waitFor(() => expect(result.current).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the rules again after a READ_ONLY_ROLE refusal that follows a failed read', async () => {
+    respond(500, { data: null, error: { code: 'TEST_RULES_DOWN', message: 'rules unavailable' } })
+    render(<ErrorToasts />)
+    const { result } = renderHook(() => useCanWrite('contacts.customers.create'))
+    await screen.findByRole('alert')
+
+    const fetchMock = respond(200, { data: { permissions: ['contacts.customers.create'] }, error: null })
+    act(() => { CodedApiError.fromEnvelope({ code: 'READ_ONLY_ROLE', message: 'read only' }, 403) })
+
+    await waitFor(() => expect(result.current).toBe(true))
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('after a failed read still asks at most once per 2 s', async () => {
+    respond(500, { data: null, error: { code: 'TEST_RULES_DOWN', message: 'rules unavailable' } })
+    render(<ErrorToasts />)
+    renderHook(() => useCanWrite('contacts.customers.create'))
+    await screen.findByRole('alert')
+
+    const fetchMock = respond(500, { data: null, error: { code: 'TEST_RULES_DOWN', message: 'rules unavailable' } })
+    act(() => {
+      window.dispatchEvent(new Event('focus'))
+      window.dispatchEvent(new Event('focus'))
+    })
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask on focus for owners and admins', async () => {
+    auth.role = 'customer_admin'
+    const fetchMock = respond(200, { data: { permissions: [] }, error: null })
+    renderHook(() => useCanWrite('contacts.customers.create'))
+
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await act(async () => { await Promise.resolve() })
+
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('reads them once for many actions on a focus', async () => {
     respond(200, { data: { permissions: [] }, error: null })
     renderHook(() => [useCanWrite('a.b.create'), useCanWrite('a.b.delete'), useCanWrite('a.c.create')])
