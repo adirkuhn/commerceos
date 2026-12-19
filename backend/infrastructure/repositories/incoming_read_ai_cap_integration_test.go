@@ -110,5 +110,61 @@ func TestIncomingRead_ConcurrentReadersAskTheAIAtMostMaxAIReads(t *testing.T) {
 	assert.GreaterOrEqual(t, calls, 1)
 	assert.LessOrEqual(t, calls, incoming.MaxAIReads, "never more AI calls than the cap")
 	assert.Equal(t, calls, rec.AIReads, "every ask counted, none left reserved")
+	assert.Zero(t, rec.AIReadsReserved, "every reader ended its reservation (#224)")
+	assert.Nil(t, rec.AIReadReservedAt)
+	assert.Equal(t, incoming.ReadDone, rec.Status)
+}
+
+// QA4 (#224): a reader that crashed after taking the last AI read left it
+// reserved in the database. The next reading, once the reservation is
+// older than incoming.AIReadReservationTimeout, gives it back in its first
+// transaction and asks the AI; the reservation's columns round-trip.
+func TestIncomingRead_AStaleAIReadReservationIsGivenBack(t *testing.T) {
+	t.Parallel()
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewIncomingDocumentRepo(gdb)
+	tenantID, ctx := newTestTenant()
+	now := time.Now().UTC()
+	var docID string
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		seedIncoming(t, ctx, gdb)
+		d := &incoming.Document{TenantID: tenantID, Kind: incoming.PurchaseInvoice, Status: incoming.Draft, Currency: "EUR", CreatedAt: now, UpdatedAt: now}
+		require.NoError(t, repo.Create(ctx, d))
+		require.NoError(t, repo.AddAttachment(ctx, &incoming.Attachment{DocumentID: d.ID, FileName: "scan.pdf", ContentType: "application/pdf",
+			SizeBytes: 8, SHA256: "cd0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcd", URL: "mem://scan", CreatedAt: now}))
+		docID = d.ID
+		rec, err := repo.LockRecognition(ctx, *d, now)
+		require.NoError(t, err)
+		crashed := now.Add(-incoming.AIReadReservationTimeout - time.Minute)
+		rec.AIReads, rec.AIReadsReserved, rec.AIReadReservedAt = incoming.MaxAIReads, 1, &crashed
+		return repo.SaveRecognition(ctx, rec)
+	}))
+	get := func() *incoming.Recognition {
+		var rec *incoming.Recognition
+		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+			var err error
+			rec, err = repo.GetRecognition(ctx, docID)
+			return err
+		}))
+		require.NotNil(t, rec)
+		return rec
+	}
+	stored := get()
+	assert.Equal(t, 1, stored.AIReadsReserved)
+	require.NotNil(t, stored.AIReadReservedAt)
+
+	ai := &capAI{}
+	reader := incomingread.NewReader(incomingread.Deps{
+		DB: gdb, Documents: repo, Recognitions: repo, Memory: repo, Suppliers: repositories.NewSupplierRepo(gdb),
+		VATCodes: repositories.NewVATCodeRepo(gdb), Company: capCompany{}, Shop: repositories.NewTenantSettingsRepo(gdb),
+		Files: capFiles{}, TextLayer: capText{}, AI: ai, Outbox: repositories.NewOutboxRepository(gdb),
+	})
+	require.NoError(t, reader.Read(ctx, docID))
+
+	assert.EqualValues(t, 1, ai.calls.Load(), "the read the crashed reader took is given back and asked")
+	rec := get()
+	assert.Equal(t, incoming.MaxAIReads, rec.AIReads)
+	assert.Zero(t, rec.AIReadsReserved)
+	assert.Nil(t, rec.AIReadReservedAt)
 	assert.Equal(t, incoming.ReadDone, rec.Status)
 }
