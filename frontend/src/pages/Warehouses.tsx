@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, Search, Warehouse as WarehouseIcon, Trash2, Edit3, ArrowLeft } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
@@ -21,8 +22,8 @@ export default function Warehouses() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('wms.warehouses.create')
-  const canDelete = useCanWrite('wms.warehouses.delete')
+  const canAdd = useCanWrite(actionRules('warehouses.create'))
+  const canDelete = useCanWrite(actionRules('warehouses.delete'))
   const { t } = useTranslation(['warehouses', 'common'])
   const { warehouses, loading, error, create, update, remove } = useWarehouses(token ?? '')
 

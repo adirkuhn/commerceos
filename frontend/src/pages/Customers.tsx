@@ -5,6 +5,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useCustomers } from '../customers/hooks/useCustomers'
@@ -44,9 +45,9 @@ export default function Customers() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('contacts.customers.create')
-  const canMerge = useCanWrite('contacts.customers.merge')
-  const canFillNames = useCanWrite('contacts.customers.company_names_from_billing')
+  const canAdd = useCanWrite(actionRules('customers.create'))
+  const canMerge = useCanWrite(actionRules('customers.merge'))
+  const canFillNames = useCanWrite(actionRules('customers.companyNamesFromBilling'))
   const { customers, loading, error, create, update, remove, refresh } = useCustomers(token ?? '')
   const loadDuplicates = useCallback(() => listCustomerDuplicates(token ?? ''), [token])
   const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeCustomers(token ?? '', keepId, dropId), [token])

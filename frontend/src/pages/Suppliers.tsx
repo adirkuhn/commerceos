@@ -4,6 +4,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useSuppliers } from '../suppliers/hooks/useSuppliers'
@@ -39,8 +40,8 @@ export default function Suppliers() {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
-  const canAdd = useCanWrite('contacts.suppliers.create')
-  const canDelete = useCanWrite('contacts.suppliers.delete')
+  const canAdd = useCanWrite(actionRules('suppliers.create'))
+  const canDelete = useCanWrite(actionRules('suppliers.delete'))
   const { t } = useTranslation(['suppliers', 'common'])
   const { suppliers, loading, error, create, update, remove, refresh } = useSuppliers(token ?? '')
   const loadDuplicates = useCallback(() => listSupplierDuplicates(token ?? ''), [token])

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { UserPlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../../api/apiErrorText'
+import { useCanWrite } from '../../auth/useCanWrite'
+import { actionRules } from '../../auth/actionRules'
 import { getCustomer } from '../../customers/api'
 import { CustomerPicker } from '../../customers/CustomerPicker'
 import type { ContactPerson, Customer } from '../../customers/types'
@@ -44,6 +46,8 @@ export function OrderCustomerCard({ token, customer, billing = {}, onEditAddress
 }) {
   const { t } = useTranslation(['orders', 'customers', 'documents'])
   const [creating, setCreating] = useState(false)
+  // Adding a customer from here is the customers' own rule.
+  const canAddCustomer = useCanWrite(actionRules('customers.create'))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const company = customer?.customer_type === 'company'
@@ -90,7 +94,7 @@ export function OrderCustomerCard({ token, customer, billing = {}, onEditAddress
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <p className="text-2xs font-medium caps-label text-ink-4">{t('form.billTo')}</p>
-        {!customer && (
+        {!customer && canAddCustomer && (
           <button type="button" onClick={() => setCreating(true)} className="flex items-center gap-1 text-2xs font-medium text-accent hover:underline">
             <UserPlus size={12} /> {t('form.newCustomer')}
           </button>

@@ -219,6 +219,37 @@ var routeAccess = middleware.RouteAccess{
 		"oms.line_item.refund",
 	},
 
+	// Rules that also allow the sub-steps of their action (#222, the
+	// owner's option A): an owner grants "create products" or "import
+	// statements", and the admin's button for it calls these routes too
+	// (frontend/src/auth/actionRules.json lists every button's routes;
+	// TestEveryAdminActionIsCoveredByItsRules checks them). Each route
+	// still accepts its own rule as well.
+	Includes: map[iamDomain.Rule][]string{
+		// A simple product is saved with its variant and SKU.
+		"pms.products.create": {
+			"POST /api/v1/pms/products/:id/variants",
+			"POST /api/v1/pms/variants/:id/skus",
+		},
+		// A manual collection is saved with its products.
+		"pms.collections.create": {
+			"PUT /api/v1/collections/:collectionId/products",
+		},
+		// A statement is read first, and a CSV's columns are mapped once
+		// for the account it goes into.
+		"finance.bank_imports.create": {
+			"POST /api/v1/bank-imports/preview",
+			"PUT /api/v1/bank-accounts/:id/csv-mapping",
+		},
+		// A new order is typed as a draft that saves itself, and is
+		// confirmed or discarded.
+		"oms.sales_orders.create": {
+			"POST /api/v1/sales-order-drafts",
+			"PUT /api/v1/sales-order-drafts/:id",
+			"DELETE /api/v1/sales-order-drafts/:id",
+		},
+	},
+
 	// Sent as POST because the list of ids is long, but they only read.
 	Read: []string{
 		"POST /api/v1/invoices/bulk/pdf",

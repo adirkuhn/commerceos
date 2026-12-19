@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useQueryEnum, useQueryString } from '../routing/useQueryState'
 import clsx from 'clsx'
 import { useAuth } from '../auth/AuthContext'
+import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import { ProductBolTab } from './ProductBolTab'
 import type { Category, Product, ProductStatus } from './types'
 import { parsePriceToMinorUnits } from './productFormat'
@@ -60,6 +62,9 @@ const MERGE_CHOOSING = 'choose'
 export function ProductEditPage({ productId, categories, onCreateCategory, onUpdateCategory, onCreate, onUpdate, onClose }: ProductEditorProps) {
   const { token, user } = useAuth()
   const { t } = useTranslation('pms')
+  // Adding a category and setting its margin are changes of their own.
+  const canAddCategory = useCanWrite(actionRules('categories.create'))
+  const canUpdateCategory = useCanWrite(actionRules('categories.update'))
   const navigate = useNavigate()
   // ?merge=choose while picking the existing product, then ?merge=<its id>.
   const [mergeParam, setMergeParam] = useQueryString('merge', { history: 'push' })
@@ -214,8 +219,10 @@ export function ProductEditPage({ productId, categories, onCreateCategory, onUpd
                 productId={savedProductId ?? null}
                 status={fields.status} onStatusChange={s => setField('status', s)}
                 categoryId={fields.categoryId} onCategoryChange={id => setField('categoryId', id)}
-                categories={categories} onAddCategory={handleAddCategory}
-                onUpdateCategoryMargin={(id, margin) => onUpdateCategory(id, { name: categories.find(c => c.id === id)!.name, target_markup_basis_points: margin })}
+                categories={categories} onAddCategory={canAddCategory ? handleAddCategory : undefined}
+                onUpdateCategoryMargin={canUpdateCategory
+                  ? (id, margin) => onUpdateCategory(id, { name: categories.find(c => c.id === id)!.name, target_markup_basis_points: margin })
+                  : undefined}
               />
             </div>
           </form>

@@ -31,9 +31,12 @@ function narrow(f: ListFilter): IncomingFilter {
 // Incoming (/incoming): what the shop received, newest first. Files dropped
 // anywhere on the page become drafts of the kind picked next to the
 // button, one per file. Documents can be picked to book or delete together.
-// canCreate: whether the user may make documents (upload, drop, New);
-// without it those are left out.
-export function IncomingList({ token, onOpen, canCreate = true }: { token: string; onOpen: (id: string) => void; canCreate?: boolean }) {
+// canCreate: whether the user may make documents (upload, drop); canNew:
+// whether they may also start an empty one and type it (New); without
+// them those are left out.
+export function IncomingList({ token, onOpen, canCreate = true, canNew = canCreate }: {
+  token: string; onOpen: (id: string) => void; canCreate?: boolean; canNew?: boolean
+}) {
   const { t } = useTranslation(['incoming', 'common'])
   const { formatDate } = useDateFormat()
   const { confirm, confirmDialog } = useConfirm()
@@ -171,10 +174,12 @@ export function IncomingList({ token, onOpen, canCreate = true }: { token: strin
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
               <FileUp size={13} /> {t('drop.pick')}
             </button>
-            <button type="button" onClick={() => { void startEmpty() }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
-              <Plus size={13} /> {t('list.new')}
-            </button>
+            {canNew && (
+              <button type="button" onClick={() => { void startEmpty() }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover">
+                <Plus size={13} /> {t('list.new')}
+              </button>
+            )}
           </div>
         )}
       </div>

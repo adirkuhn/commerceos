@@ -6,6 +6,7 @@ import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useSalesOrders } from '../oms/hooks/useSalesOrders'
@@ -92,7 +93,7 @@ export default function SalesOrders() {
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const canCreate = useCanWrite('oms.sales_orders.create')
+  const canCreate = useCanWrite(actionRules('salesOrders.create'))
   // Filters/sort/page are seeded from the URL on first render and kept in
   // sync with it (see the effect below) -- reloading the page, or sharing
   // the link, reproduces the exact same view instead of resetting it.

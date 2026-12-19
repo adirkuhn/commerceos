@@ -51,6 +51,18 @@ describe('useCanWrite', () => {
     expect(result.current).toBe(false)
   })
 
+  it('offers an action needing several rules only when the user holds them all', async () => {
+    respond(200, { data: { permissions: ['oms.invoices.create'] }, error: null })
+
+    const { result } = renderHook(() => ({
+      both: useCanWrite(['oms.invoices.create', 'oms.invoices.update']),
+      one: useCanWrite(['oms.invoices.create']),
+    }))
+
+    await waitFor(() => expect(result.current.one).toBe(true))
+    expect(result.current.both).toBe(false)
+  })
+
   it('offers every action to owners and admins without asking', () => {
     auth.role = 'customer_admin'
     const fetchMock = respond(200, { data: { permissions: [] }, error: null })

@@ -18,8 +18,9 @@ interface ProductSidebarProps {
   categories: Category[]
   // Resolves true once the category exists (and was selected), so the
   // "new category" input can be cleared; false leaves it for a retry.
-  onAddCategory: (name: string) => Promise<boolean>
-  onUpdateCategoryMargin: (categoryId: string, margin: number | null) => Promise<Category>
+  // Left out when the user may not add a category / change its margin.
+  onAddCategory?: (name: string) => Promise<boolean>
+  onUpdateCategoryMargin?: (categoryId: string, margin: number | null) => Promise<Category>
 }
 
 // Right-hand column of the General tab: status, category (with inline
@@ -30,7 +31,7 @@ export function ProductSidebar({ productId, status, onStatusChange, categoryId, 
   const [newCategoryName, setNewCategoryName] = useState('')
 
   const handleAddCategory = async () => {
-    if (!newCategoryName.trim()) return
+    if (!newCategoryName.trim() || !onAddCategory) return
     if (await onAddCategory(newCategoryName.trim())) setNewCategoryName('')
   }
 
@@ -62,7 +63,7 @@ export function ProductSidebar({ productId, status, onStatusChange, categoryId, 
               <option key={c.id} value={c.id}>{'    '.repeat(c.depth)}{c.depth > 0 ? '↳ ' : ''}{c.name}</option>
             ))}
           </select>
-          <div className="flex gap-1.5 mt-1.5">
+          {onAddCategory && <div className="flex gap-1.5 mt-1.5">
             <input
               type="text" value={newCategoryName} onChange={e => setNewCategoryName(e.target.value)}
               placeholder={t('sidebar.newCategory')}
@@ -71,8 +72,8 @@ export function ProductSidebar({ productId, status, onStatusChange, categoryId, 
             <button type="button" onClick={handleAddCategory} className="px-3 py-1.5 rounded-lg bg-fill text-2xs font-medium text-ink-2 hover:bg-hover transition-colors">
               {t('sidebar.add')}
             </button>
-          </div>
-          {categoryId && (
+          </div>}
+          {categoryId && onUpdateCategoryMargin && (
             <CategoryMarginEditor
               category={categories.find(c => c.id === categoryId) ?? null}
               onSave={margin => onUpdateCategoryMargin(categoryId, margin)}

@@ -29,6 +29,16 @@ describe('IncomingList', () => {
     expect(api.createIncoming).not.toHaveBeenCalled()
   })
 
+  it('offers upload but not New when the user may make documents but not type them (#222)', async () => {
+    vi.mocked(api.listIncoming).mockResolvedValue([incomingDoc()])
+
+    renderAt(<IncomingList token="t" onOpen={vi.fn()} canCreate canNew={false} />, '/incoming')
+
+    await screen.findByRole('button', { name: 'F-2026-17' })
+    expect(screen.getByRole('button', { name: 'Choose files' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New' })).not.toBeInTheDocument()
+  })
+
   it('lists documents with supplier, amount, state and a duplicate mark', async () => {
     vi.mocked(api.listIncoming).mockResolvedValue([
       incomingDoc({ possible_duplicate: true }),
