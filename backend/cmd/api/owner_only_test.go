@@ -61,9 +61,23 @@ func routeChains(t *testing.T, e *gin.Engine) map[string]gin.HandlersChain {
 // staff handover routes) does not count.
 func roleGatedWrites(t *testing.T, e *gin.Engine) map[string]bool {
 	t.Helper()
+	return gatedWritesFor(t, e, middleware.RoleCustomerUser)
+}
+
+// superAdminGatedWrites is every write route behind a fixed role gate
+// that turns away the shop's owner too: RequireRole(RoleSuperAdmin).
+func superAdminGatedWrites(t *testing.T, e *gin.Engine) map[string]bool {
+	t.Helper()
+	return gatedWritesFor(t, e, middleware.RoleCustomerOwner)
+}
+
+// gatedWritesFor: the write routes a fixed role gate in their chain turns
+// role away at.
+func gatedWritesFor(t *testing.T, e *gin.Engine, role middleware.Role) map[string]bool {
+	t.Helper()
 	out := map[string]bool{}
 	signIn := middleware.JWT([]byte(routeTestSecret))
-	user := roleToken(t, middleware.RoleCustomerUser)
+	user := roleToken(t, role)
 	for key, chain := range routeChains(t, e) {
 		method, _, _ := strings.Cut(key, " ")
 		if !isWrite(method) {
@@ -80,7 +94,7 @@ func roleGatedWrites(t *testing.T, e *gin.Engine) map[string]bool {
 			c.Request = httptest.NewRequest(method, "/", nil)
 			c.Request.Header.Set("Authorization", "Bearer "+user)
 			signIn(c)
-			require.False(t, c.IsAborted(), "the customer_user's token is refused")
+			require.False(t, c.IsAborted(), "the %s token is refused", role)
 			h(c)
 			if c.IsAborted() && w.Code == http.StatusForbidden {
 				out[key] = true
@@ -90,7 +104,8 @@ func roleGatedWrites(t *testing.T, e *gin.Engine) map[string]bool {
 	return out
 }
 
-// ownerOnlyWrites: the registered write routes routeAccess.OwnerOnly names.
+// ownerOnlyWrites: the registered write routes routeAccess.OwnerOnly or
+// SuperAdminOnly names.
 func ownerOnlyWrites(t *testing.T, e *gin.Engine) map[string]bool {
 	t.Helper()
 	out := map[string]bool{}
@@ -102,6 +117,12 @@ func ownerOnlyWrites(t *testing.T, e *gin.Engine) map[string]bool {
 	return out
 }
 
+// isSuperAdminOnly: routeAccess.SuperAdminOnly names the route key.
+func isSuperAdminOnly(key string) bool {
+	method, path, _ := strings.Cut(key, " ")
+	return routeAccess.IsSuperAdminOnly(method, path)
+}
+
 // TestOwnerOnlyIsEveryFixedRoleGate: routeAccess.OwnerOnly names exactly
 // the writes only owners and admins can make: behind a fixed owner/admin
 // role gate in the route's chain, or an admin check (tenant.IsTenantAdmin,
@@ -109,9 +130,14 @@ func ownerOnlyWrites(t *testing.T, e *gin.Engine) map[string]bool {
 // graph). A new owner-only group or use case left out would put its rules
 // on the Users page, where they would grant nothing; a route listed that
 // nothing guards would hide a rule that works.
+//
+// Routes only the platform's super admin may make (RequireRole(RoleSuperAdmin),
+// or tenant.IsSuperAdmin in the handler or use case) go in
+// routeAccess.SuperAdminOnly instead, and only those (#244).
 func TestOwnerOnlyIsEveryFixedRoleGate(t *testing.T) {
 	r := testRouter(t)
 	gated := roleGatedWrites(t, r)
+	super := superAdminGatedWrites(t, r)
 	checked := adminCheckedWrites(t, r)
 	declared := ownerOnlyWrites(t, r)
 	for key := range gated {
@@ -119,21 +145,41 @@ func TestOwnerOnlyIsEveryFixedRoleGate(t *testing.T) {
 	}
 	for key, calls := range checked {
 		gated[key] = true
+		if calls[len(calls)-1] == shortName(scan.named[superAdminCheck]) {
+			super[key] = true
+		}
 		assert.True(t, declared[key], "%s turns away anyone but owners and admins in its handler or use case (%s): list it in routeAccess.OwnerOnly so its rule is not offered", key, strings.Join(calls, " -> "))
 	}
+	ownerList := middleware.RouteAccess{OwnerOnly: routeAccess.OwnerOnly}
 	for key := range declared {
-		assert.True(t, gated[key], "%s is in routeAccess.OwnerOnly but neither a fixed role gate nor an admin check guards it", key)
-	}
-	for _, entry := range routeAccess.OwnerOnly {
-		matched := false
-		for key := range declared {
-			method, path, _ := strings.Cut(key, " ")
-			if (middleware.RouteAccess{OwnerOnly: []string{entry}}).IsOwnerOnly(method, path) {
-				matched = true
-				break
-			}
+		assert.True(t, gated[key], "%s is in routeAccess.OwnerOnly (or SuperAdminOnly) but neither a fixed role gate nor an admin check guards it", key)
+		method, path, _ := strings.Cut(key, " ")
+		assert.False(t, ownerList.IsOwnerOnly(method, path) && isSuperAdminOnly(key), "%s is in both routeAccess.OwnerOnly and SuperAdminOnly: one list only", key)
+		if super[key] {
+			assert.True(t, isSuperAdminOnly(key), "%s is for the platform's super admin only (RequireRole(RoleSuperAdmin) or tenant.IsSuperAdmin): list it in routeAccess.SuperAdminOnly, not OwnerOnly", key)
+		} else {
+			assert.False(t, isSuperAdminOnly(key), "%s is in routeAccess.SuperAdminOnly, but owners and admins may make it", key)
 		}
-		assert.True(t, matched, "routeAccess.OwnerOnly entry %q names no write route", entry)
+	}
+	for _, list := range []struct {
+		name    string
+		entries []string
+		access  func(entry string) middleware.RouteAccess
+	}{
+		{"OwnerOnly", routeAccess.OwnerOnly, func(e string) middleware.RouteAccess { return middleware.RouteAccess{OwnerOnly: []string{e}} }},
+		{"SuperAdminOnly", routeAccess.SuperAdminOnly, func(e string) middleware.RouteAccess { return middleware.RouteAccess{SuperAdminOnly: []string{e}} }},
+	} {
+		for _, entry := range list.entries {
+			matched := false
+			for key := range declared {
+				method, path, _ := strings.Cut(key, " ")
+				if list.access(entry).IsOwnerOnly(method, path) {
+					matched = true
+					break
+				}
+			}
+			assert.True(t, matched, "routeAccess.%s entry %q names no write route", list.name, entry)
+		}
 	}
 }
 
@@ -268,11 +314,16 @@ func TestAdminCheckedWrites_findsChecksInUseCases(t *testing.T) {
 		"POST /api/v1/vat-returns/filed-elsewhere": "internal/tenant.IsTenantOwner",
 		"POST /api/v1/iam/groups":                  "infrastructure/middleware.RequireRole$1",
 		"POST /api/v1/invoices/order-total-repair": "infrastructure/middleware.RequireRole$1",
+		// #244: dead letters check for a super admin in their use case.
+		"POST /api/v1/admin/dead-letters/:stream/:seq/retry": "internal/tenant.IsSuperAdmin",
+		"DELETE /api/v1/admin/dead-letters/:stream/:seq":     "internal/tenant.IsSuperAdmin",
 	} {
 		if assert.Contains(t, checked, key) {
 			assert.Equal(t, check, checked[key][len(checked[key])-1], key)
 		}
 	}
+	// Every use case reaches tenant.IsSuperAdmin through tenant.WithTenant
+	// (the RLS bypass): that is no check on the caller.
 	for _, key := range []string{"POST /api/v1/pms/products", "POST /api/v1/collections", "POST /api/v1/invoices"} {
 		assert.NotContains(t, checked, key, "open to rules")
 	}

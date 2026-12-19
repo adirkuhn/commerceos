@@ -56,10 +56,12 @@ func JWT(secret []byte) gin.HandlerFunc {
 		// Every user id is a uuid (lm2's, and a scanner's, which is its
 		// pairer's): a token without one names no user. Refused here, not
 		// sent on to Postgres to fail as a uuid with a 500.
-		if _, err := uuid.Parse(claims.UserID); err != nil {
+		userID, ok := canonicalUUID(claims.UserID)
+		if !ok {
 			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
 			return
 		}
+		claims.UserID = userID
 
 		c.Set(claimsGinKey, claims)
 
@@ -80,6 +82,22 @@ func JWT(secret []byte) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// canonicalUUID is raw in the standard 36-character form, lower case.
+// Only that form is a user id (#244): uuid.Parse also reads a urn:uuid:
+// prefix, braces and the 32 digits without dashes, which would be stored
+// as sent and miss "who made this" comparisons. Upper case is the same id
+// and is passed on lower case, as Postgres stores it.
+func canonicalUUID(raw string) (string, bool) {
+	if len(raw) != 36 {
+		return "", false
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil || !strings.EqualFold(id.String(), raw) {
+		return "", false
+	}
+	return id.String(), true
 }
 
 // RequireRole aborts with 403 if the caller's role is not in the allowed list.
