@@ -103,3 +103,12 @@ func TestCreateSimpleProduct_aBadKeyIsCoded422(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Contains(t, w.Body.String(), `"code":"PRODUCT_CREATE_KEY"`)
 }
+
+// QA6 (#239): a key sent again with another request is a coded 422.
+func TestCreateSimpleProduct_aReusedKeyIsCoded422(t *testing.T) {
+	s := &stubs{createSimpleProduct: stubCreateSimpleProduct{err: pmsDomain.ErrProductCreateKeyReused}}
+	w := doRequest(newTestRouter(s), http.MethodPost, "/api/v1/pms/products/simple", map[string]any{"name": "Linen towel", "status": "draft"})
+
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), `"code":"IDEMPOTENCY_KEY_REUSED"`)
+}
