@@ -270,8 +270,8 @@ var routeAccess = middleware.RouteAccess{
 		"DELETE /api/v1/sales-order-drafts/:id",
 	},
 
-	// Writes only owners and admins (some: only the shop's owner or the
-	// platform's super admin) may make, whatever rules a user holds: each
+	// Writes only owners and admins (some: only the shop's owner) may
+	// make, whatever rules a user holds: each
 	// is behind a fixed role gate, or an admin check in its handler or use
 	// case. No rule is offered for them on the Users page, and the role
 	// guard turns a customer_user away there (#231 follow-up).
@@ -320,9 +320,6 @@ var routeAccess = middleware.RouteAccess{
 		"/api/v1/assistant",
 		"/api/v1/newsletter",
 		"/api/v1/theme",
-		// Super admin only: the scheduler and dead letters.
-		"/api/v1/scheduler",
-		"/api/v1/admin",
 
 		// Checked in the use case (tenant.IsTenantAdmin) -- the shop's
 		// set-up and money out:
@@ -354,6 +351,18 @@ var routeAccess = middleware.RouteAccess{
 		"/api/v1/shipping/providers",
 		"PUT /api/v1/shipping/addresses",
 		"PATCH /api/v1/shipping/preferences",
+	},
+
+	// Writes only the platform's super admin may make, not even the shop's
+	// owner: owner-only to the guard as well. Each is behind
+	// RequireRole(RoleSuperAdmin), or a tenant.IsSuperAdmin check in its
+	// handler or use case; TestOwnerOnlyIsEveryFixedRoleGate keeps this
+	// equal to them (#244).
+	SuperAdminOnly: []string{
+		// The scheduler (router.go) and dead letters (handlers/deadletters,
+		// application/deadletters).
+		"/api/v1/scheduler",
+		"/api/v1/admin",
 	},
 
 	// Routes that also remove a record the request names in its body:

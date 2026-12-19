@@ -92,15 +92,35 @@ type RouteAccess struct {
 	// or a path ("/api/v1/settings": every write at or under it). cmd/api
 	// TestOwnerOnlyIsEveryFixedRoleGate keeps it equal to the gates.
 	OwnerOnly []string
+	// SuperAdminOnly: writes only the platform's super admin may make
+	// (the scheduler, dead letters): behind RequireRole(RoleSuperAdmin),
+	// or a tenant.IsSuperAdmin check in their handler or use case. Not
+	// even an owner gets past, so to the guard they are owner-only too
+	// (IsOwnerOnly). Entries as for OwnerOnly; a route is in one list
+	// only. cmd/api TestOwnerOnlyIsEveryFixedRoleGate keeps it equal to
+	// the gates and checks (#244).
+	SuperAdminOnly []string
 }
 
-// IsOwnerOnly: the write is in OwnerOnly. Reads are never owner-only here.
+// IsOwnerOnly: the write is in OwnerOnly or SuperAdminOnly -- no rule
+// gets a customer_user there. Reads are never owner-only here.
 func (a RouteAccess) IsOwnerOnly(method, path string) bool {
+	return listed(a.OwnerOnly, method, path) || listed(a.SuperAdminOnly, method, path)
+}
+
+// IsSuperAdminOnly: the write is in SuperAdminOnly.
+func (a RouteAccess) IsSuperAdminOnly(method, path string) bool {
+	return listed(a.SuperAdminOnly, method, path)
+}
+
+// listed: a write named by one of entries, a route ("METHOD /path") or a
+// path covering every write at or under it.
+func listed(entries []string, method, path string) bool {
 	if method == http.MethodGet || method == http.MethodHead {
 		return false
 	}
 	key := RouteKey(method, path)
-	for _, entry := range a.OwnerOnly {
+	for _, entry := range entries {
 		if strings.Contains(entry, " ") {
 			if entry == key {
 				return true

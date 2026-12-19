@@ -459,6 +459,29 @@ func TestRoleGuard_ownerOnlyRoutesTakeNoRule(t *testing.T) {
 	assert.False(t, access.IsOwnerOnly(http.MethodGet, "/api/v1/settings/tenant"), "reads are open")
 }
 
+// #244: super-admin-only writes (the scheduler, dead letters) are listed
+// on their own, and are owner-only to the guard as well: no rule for
+// them, and a customer_user is turned away.
+func TestRouteAccess_superAdminOnly(t *testing.T) {
+	access := middleware.RouteAccess{
+		OwnerOnly:      []string{"/api/v1/settings"},
+		SuperAdminOnly: []string{"/api/v1/admin", "POST /api/v1/scheduler/jobs/:jobKey/run-now"},
+	}
+	for _, c := range []struct {
+		method, path     string
+		ownerOnly, super bool
+	}{
+		{http.MethodDelete, "/api/v1/admin/dead-letters/:stream/:seq", true, true},
+		{http.MethodPost, "/api/v1/scheduler/jobs/:jobKey/run-now", true, true},
+		{http.MethodPatch, "/api/v1/settings/tenant", true, false},
+		{http.MethodGet, "/api/v1/admin/dead-letters", false, false},
+		{http.MethodPost, "/api/v1/administration", false, false},
+	} {
+		assert.Equal(t, c.ownerOnly, access.IsOwnerOnly(c.method, c.path), "%s %s owner-only", c.method, c.path)
+		assert.Equal(t, c.super, access.IsSuperAdminOnly(c.method, c.path), "%s %s super-admin only", c.method, c.path)
+	}
+}
+
 // #231 follow-up: a route that also removes a record the request names in
 // its body (POST /sales-orders with a draft_id) marks a customer_user who
 // passes by the route's rule but holds none of OwnRecordUnless's rules:
