@@ -7,6 +7,7 @@ import type {
   APIResponse,
   MembersResponse,
   PermissionsResponse,
+  PermissionRulesResponse,
   UserActivitiesResponse,
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
@@ -84,6 +85,10 @@ export function revokePermission(token: string, groupId: string, rule: string): 
 
 export function listGroupPermissions(token: string, groupId: string): Promise<PermissionsResponse> {
   return request<PermissionsResponse>(`${base()}/groups/${groupId}/permissions`, { method: 'GET' }, token)
+}
+
+export function listPermissionRules(token: string): Promise<PermissionRulesResponse> {
+  return request<PermissionRulesResponse>(`${base()}/permission-rules`, { method: 'GET' }, token)
 }
 
 export function getUserEffectivePermissions(token: string, userId: string): Promise<PermissionsResponse> {

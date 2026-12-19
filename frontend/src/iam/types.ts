@@ -33,6 +33,18 @@ export interface PermissionsResponse {
   permissions: string[]
 }
 
+// A rule an owner can grant a group (GET /iam/permission-rules): exactly
+// the rules the API's role guard checks, with the writes each allows
+// ("METHOD /api/v1/path"; none for a rule an action checks itself).
+export interface PermissionRule {
+  rule: string
+  routes: string[]
+}
+
+export interface PermissionRulesResponse {
+  rules: PermissionRule[]
+}
+
 // UserActivity mirrors oms's SalesOrderActivity -- the same log, sliced by
 // acting user instead of by order (no per-user detail page existed before
 // this, so it surfaces here as a Users page side panel).

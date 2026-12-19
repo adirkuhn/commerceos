@@ -268,7 +268,7 @@ Payload (`events.EntityAction`):
 | `iam.group.updated` | action | A permission group changed (changes: name, description). | envelope |
 | `iam.group_member.added` | action | A user joined a permission group. entity_id is the group. data: user_id. | envelope |
 | `iam.group_member.removed` | action | A user left a permission group. entity_id is the group. data: user_id. | envelope |
-| `iam.group_permission.assigned` | action | A permission rule was granted to a group (re-granting an existing rule raises nothing). entity_id is the group. data: rule. | envelope |
+| `iam.group_permission.assigned` | action | A permission rule was granted to a group (re-granting an existing rule raises nothing). entity_id is the group. data: rule; replaces: the old rule, when a migration copied a grant to a renamed rule (actor system). | envelope |
 | `iam.group_permission.revoked` | action | A permission rule was taken from a group. entity_id is the group. data: rule. | envelope |
 | `iam.scanner_pairing_code.claimed` | action | A scanner device claimed a pairing code and got a session acting as the pairing user (the actor). data: user_id, role. | envelope |
 | `iam.scanner_pairing_code.created` | action | A user asked to pair a scanner device. data: user_id, role, expires_at. | envelope |

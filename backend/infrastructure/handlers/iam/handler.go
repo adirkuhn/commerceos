@@ -99,6 +99,21 @@ type Handler struct {
 	listPermissions  listGroupPermissionsUC
 	userPermissions  userEffectivePermissionsUC
 	userActivities   listUserActivitiesUC
+	rules            RuleCatalogue
+}
+
+// RuleCatalogue lists the rules an owner can grant: the role guard's
+// (middleware.RoleGuard.Catalogue), so the Users page offers exactly the
+// rules the guard checks.
+type RuleCatalogue interface {
+	Catalogue() []iamDomain.RuleInfo
+}
+
+// WithRuleCatalogue serves the grantable rules and refuses to assign any
+// other.
+func (h *Handler) WithRuleCatalogue(rules RuleCatalogue) *Handler {
+	h.rules = rules
+	return h
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -154,8 +169,9 @@ func RegisterHandler(rg gin.IRouter, h *Handler) {
 	})
 }
 
-// Register is the production wiring: creates repos + use cases, then calls RegisterHandler.
-func Register(rg gin.IRouter, db *gorm.DB) {
+// Register is the production wiring: creates repos + use cases, then calls
+// RegisterHandler. rules is the role guard's rule catalogue.
+func Register(rg gin.IRouter, db *gorm.DB, rules RuleCatalogue) {
 	groupRepo := repositories.NewGroupRepo(db)
 	userGroupRepo := repositories.NewUserGroupRepo(db)
 	gpRepo := repositories.NewGroupPermissionRepo(db)
@@ -175,7 +191,7 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 		appiam.NewListGroupPermissionsUseCase(db, groupRepo, gpRepo),
 		appiam.NewGetUserEffectivePermissionsUseCase(db, gpRepo),
 		appoms.NewListUserActivitiesUseCase(db, repositories.NewSalesOrderActivityRepo(db)),
-	)
+	).WithRuleCatalogue(rules)
 	RegisterHandler(rg, h)
 }
 
@@ -308,6 +324,10 @@ func (h *Handler) AssignGroupPermission(c *gin.Context, id genia.Id) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", httperrs.ErrRequiredFieldsMissing)
 		return
 	}
+	if !h.grantable(iamDomain.Rule(req.Rule)) {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", iamDomain.ErrPermissionUnknown)
+		return
+	}
 	err := h.assignPermission.Execute(c.Request.Context(), appiam.AssignPermissionInput{
 		GroupID: id,
 		Rule:    req.Rule,
@@ -335,6 +355,33 @@ func (h *Handler) ListGroupPermissions(c *gin.Context, id genia.Id) {
 		return
 	}
 	middleware.OK(c, gin.H{"permissions": rulesToStrings(rules)})
+}
+
+// ListPermissionRules: every rule an owner can grant, with the writes
+// each allows.
+func (h *Handler) ListPermissionRules(c *gin.Context) {
+	out := []genia.PermissionRule{}
+	if h.rules != nil {
+		for _, info := range h.rules.Catalogue() {
+			routes := append([]string{}, info.Routes...)
+			out = append(out, genia.PermissionRule{Rule: string(info.Rule), Routes: routes})
+		}
+	}
+	middleware.OK(c, gin.H{"rules": out})
+}
+
+// grantable: the rule is in the catalogue (any rule passes when no
+// catalogue is wired, as in handler tests of other routes).
+func (h *Handler) grantable(rule iamDomain.Rule) bool {
+	if h.rules == nil {
+		return true
+	}
+	for _, info := range h.rules.Catalogue() {
+		if info.Rule == rule {
+			return true
+		}
+	}
+	return false
 }
 
 func (h *Handler) ListUserPermissions(c *gin.Context, userId genia.UserId) {

@@ -156,7 +156,15 @@ func TestEveryWriteRouteIsGuarded(t *testing.T) {
 			continue
 		}
 		checked++
-		w := send(r, rt.Method, rt.Path, user)
+		path := rt.Path
+		if pr, ok := routeAccess.ByParam[key]; ok {
+			// The parameter picks the rule: try one value that has one.
+			for value := range pr.Rules {
+				path = strings.Replace(path, ":"+pr.Param, value, 1)
+				break
+			}
+		}
+		w := send(r, rt.Method, path, user)
 		e := apiError(w)
 		if !assert.Equal(t, http.StatusForbidden, w.Code, "%s: a customer_user without rules must get 403 (classify it in route_access.go)", key) {
 			continue
@@ -230,7 +238,16 @@ func TestRoleGuard_representativeWrites(t *testing.T) {
 		{http.MethodDelete, "/api/v1/customers/:id", "contacts.customers.delete"},
 		{http.MethodPost, "/api/v1/customers/company-names-from-billing", "contacts.customers.company_names_from_billing"},
 		{http.MethodDelete, "/api/v1/integrations/connections/:id", "integrations.connections.delete"},
-		{http.MethodPost, "/api/v1/bank-transactions/:id/matches", "finance.bank_transactions.matches"},
+		{http.MethodPost, "/api/v1/bank-transactions/:id/matches", "finance.bank_transaction_matches.create"},
+		// #208: a sub-record's change has its own rule.
+		{http.MethodDelete, "/api/v1/customers/:id/shipping-addresses/:addressId", "contacts.customer_shipping_addresses.delete"},
+		{http.MethodDelete, "/api/v1/customers/:id/contact-persons/:personId", "contacts.customer_contact_persons.delete"},
+		{http.MethodDelete, "/api/v1/invoices/:id/payments/:payment_id", "oms.invoice_payments.delete"},
+		{http.MethodPut, "/api/v1/invoices/:id/layout", "oms.invoice_layout.update"},
+		{http.MethodPut, "/api/v1/invoices/:id/exchange-rate", "oms.invoice_exchange_rate.update"},
+		{http.MethodPut, "/api/v1/invoices/:id/sender-identity", "oms.invoice_sender_identity.update"},
+		{http.MethodPost, "/api/v1/incoming-documents/bulk/delete", "finance.incoming_documents.delete"},
+		{http.MethodPost, "/api/v1/incoming-documents/bulk/book", "finance.incoming_documents.book"},
 		{http.MethodPost, "/api/v1/pms/products", "pms.products.create"},
 		{http.MethodPost, "/api/v1/procurement/purchase-orders", "buying.purchase_orders.create"},
 		{http.MethodPost, "/api/v1/inventory/batches/:id/write-off", "wms.batches.write_off"},

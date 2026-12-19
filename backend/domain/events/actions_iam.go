@@ -14,7 +14,7 @@ var (
 	GroupMemberRemoved = defineAction("iam.group_member.removed",
 		"A user left a permission group. entity_id is the group. data: user_id.")
 	GroupPermissionAssigned = defineAction("iam.group_permission.assigned",
-		"A permission rule was granted to a group (re-granting an existing rule raises nothing). entity_id is the group. data: rule.")
+		"A permission rule was granted to a group (re-granting an existing rule raises nothing). entity_id is the group. data: rule; replaces: the old rule, when a migration copied a grant to a renamed rule (actor system).")
 	GroupPermissionRevoked = defineAction("iam.group_permission.revoked",
 		"A permission rule was taken from a group. entity_id is the group. data: rule.")
 	ScannerPairingCodeCreated = defineAction("iam.scanner_pairing_code.created",

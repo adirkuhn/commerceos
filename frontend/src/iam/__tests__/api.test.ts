@@ -155,16 +155,16 @@ describe('removeMember', () => {
 
 describe('listGroupPermissions', () => {
   it('returns permissions response', async () => {
-    mockFetch({ permissions: ['pms.product.create'] })
+    mockFetch({ permissions: ['pms.products.create'] })
     const result = await api.listGroupPermissions(TOKEN, 'g1')
-    expect(result.permissions).toContain('pms.product.create')
+    expect(result.permissions).toContain('pms.products.create')
   })
 })
 
 describe('assignPermission', () => {
   it('calls correct endpoint', async () => {
     mockFetch(null)
-    await api.assignPermission(TOKEN, 'g1', { rule: 'pms.product.create' })
+    await api.assignPermission(TOKEN, 'g1', { rule: 'pms.products.create' })
     const fetchMock = vi.mocked(fetch)
     expect(fetchMock).toHaveBeenCalledWith(
       'https://api.commerceos.dev.localhost/api/v1/iam/groups/g1/permissions',
@@ -176,18 +176,30 @@ describe('assignPermission', () => {
 describe('revokePermission', () => {
   it('calls correct endpoint with rule in path', async () => {
     mockFetch(null)
-    await api.revokePermission(TOKEN, 'g1', 'pms.product.create')
+    await api.revokePermission(TOKEN, 'g1', 'pms.products.create')
     const fetchMock = vi.mocked(fetch)
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.commerceos.dev.localhost/api/v1/iam/groups/g1/permissions/pms.product.create',
+      'https://api.commerceos.dev.localhost/api/v1/iam/groups/g1/permissions/pms.products.create',
       expect.objectContaining({ method: 'DELETE' }),
+    )
+  })
+})
+
+describe('listPermissionRules', () => {
+  it('reads the rules an owner can grant', async () => {
+    mockFetch({ rules: [{ rule: 'pms.products.create', routes: ['POST /api/v1/pms/products'] }] })
+    const result = await api.listPermissionRules(TOKEN)
+    expect(result.rules[0].rule).toBe('pms.products.create')
+    expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+      'https://api.commerceos.dev.localhost/api/v1/iam/permission-rules',
+      expect.objectContaining({ method: 'GET' }),
     )
   })
 })
 
 describe('getUserEffectivePermissions', () => {
   it('returns effective permissions', async () => {
-    mockFetch({ permissions: ['pms.product.create', 'oms.order.read'] })
+    mockFetch({ permissions: ['pms.products.create', 'oms.invoices.send'] })
     const result = await api.getUserEffectivePermissions(TOKEN, 'user-1')
     expect(result.permissions).toHaveLength(2)
   })

@@ -1,6 +1,9 @@
 package main
 
-import "github.com/adirkuhn/commerceos/infrastructure/middleware"
+import (
+	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
+	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+)
 
 // routeAccess is the one place that says who may change state through
 // which route (issue #170). middleware.RoleGuard applies it to every route
@@ -107,7 +110,7 @@ var routeAccess = middleware.RouteAccess{
 		// platform.
 		"integrations": {Name: "integrations", Namespace: true},
 		"iam":          {Name: "iam", Namespace: true},
-		"assistant":    {Name: "assistant"},
+		"assistant":    {Name: "assistant", Namespace: true},
 		"theme":        {Name: "storefront", Namespace: true},
 		"admin":        {Name: "platform", Namespace: true},
 		"scheduler":    {Name: "platform", Namespace: true},
@@ -187,6 +190,33 @@ var routeAccess = middleware.RouteAccess{
 		"POST /api/v1/quotes/bulk/finalise",
 		"POST /api/v1/quotes/bulk/mark-sent",
 		"POST /api/v1/quotes/bulk/send",
+	},
+
+	// Rules the path does not tell right (#208: one kind of change on one
+	// kind of record per rule).
+	Named: map[string]iamDomain.Rule{
+		// Attaching a document to a purchase order, and starting a new
+		// purchase order from a document: two different changes, which
+		// the path would both call purchase_orders.documents.
+		"POST /api/v1/procurement/purchase-orders/:id/documents": "buying.purchase_order_documents.create",
+		"POST /api/v1/procurement/purchase-orders/documents":     "buying.purchase_orders.create_from_document",
+	},
+
+	// Bulk routes whose path parameter is the change: the same rule as
+	// that change on one record.
+	ByParam: map[string]middleware.ParamRules{
+		"POST /api/v1/incoming-documents/bulk/:action": {Param: "action", Rules: map[string]iamDomain.Rule{
+			"delete": "finance.incoming_documents.delete",
+			"book":   "finance.incoming_documents.book",
+		}},
+	},
+
+	// Rules a use case checks itself, on top of the route's: offered on
+	// the Users page like the route rules.
+	UseCaseRules: []iamDomain.Rule{
+		// A customer_user refunding a line while packing (the route is
+		// staff work; application/oms RefundLineItemUseCase).
+		"oms.line_item.refund",
 	},
 
 	// Sent as POST because the list of ids is long, but they only read.

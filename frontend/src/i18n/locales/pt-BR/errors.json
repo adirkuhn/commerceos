@@ -140,6 +140,7 @@
   "IAM_GROUP_NOT_FOUND": "Grupo não encontrado.",
   "IAM_NOT_MEMBER": "Este usuário não está no grupo.",
   "IAM_PERMISSION_INVALID": "Esta permissão não é válida. Use o formato sistema.recurso.ação.",
+  "IAM_PERMISSION_UNKNOWN": "Nada verifica esta permissão, então ela não daria acesso a nada. Escolha uma da lista.",
   "IAM_PERMISSION_NOT_ASSIGNED": "Esta permissão não está atribuída ao grupo.",
   "IMPORT_ALREADY_RUNNING": "Já há uma importação em andamento para esta conexão.",
   "IMPORT_JOB_NOT_FOUND": "Importação não encontrada.",

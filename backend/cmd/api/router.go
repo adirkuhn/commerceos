@@ -167,7 +167,8 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Who may write through which route: one table for the whole API
 	// (route_access.go). Before every group's own middleware, so a write a
 	// role may not make answers 403 before module gates or validation.
-	v1.Use(middleware.RoleGuard(routeAccess, perms))
+	guard := middleware.NewRoleGuard(routeAccess, perms)
+	v1.Use(guard.Handler())
 
 	iamSpec, err := genia.GetSpec()
 	if err != nil {
@@ -179,7 +180,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	iamGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(iamSpec, &ginmiddleware.Options{
 		SilenceServersWarning: true,
 	}))
-	iam.Register(iamGroup, db)
+	iam.Register(iamGroup, db, guard)
 
 	integrationsSpec, err := genintegrations.GetSpec()
 	if err != nil {
@@ -1009,5 +1010,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		r.Static("/api/v1/uploads", cfg.MediaUploadDir)
 	}
 
+	// Every route is registered: work out each write's rule (#208).
+	guard.Load(r.Routes())
 	return r
 }

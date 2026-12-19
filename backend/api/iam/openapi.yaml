@@ -139,6 +139,24 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /iam/permission-rules:
+    get:
+      operationId: listPermissionRules
+      summary: >
+        Every rule an owner can grant a group: exactly the rules the role
+        guard checks ({system}.{resource}.{action}, one kind of change on
+        one kind of record), plus the rules a use case checks itself. Each
+        lists the writes it allows ("METHOD /api/v1/path"); a use case's
+        own rule lists none. Assigning any other rule is refused
+        (IAM_PERMISSION_UNKNOWN).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PermissionRulesResponse'
+
   /iam/groups/{id}/permissions:
     parameters:
       - $ref: '#/components/parameters/id'
@@ -311,6 +329,29 @@ components:
             members:
               type: array
               items: { type: string }
+        error:
+          nullable: true
+
+    PermissionRule:
+      type: object
+      required: [rule, routes]
+      properties:
+        rule: { type: string, example: contacts.customer_shipping_addresses.delete }
+        routes:
+          type: array
+          items: { type: string, example: "DELETE /api/v1/customers/:id/shipping-addresses/:addressId" }
+
+    PermissionRulesResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          required: [rules]
+          properties:
+            rules:
+              type: array
+              items:
+                $ref: '#/components/schemas/PermissionRule'
         error:
           nullable: true
 

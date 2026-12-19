@@ -3,18 +3,23 @@ import { useTranslation } from 'react-i18next'
 import { useGroups } from '../hooks/useGroups'
 import { useGroupMembers } from '../hooks/useGroupMembers'
 import { useGroupPermissions } from '../hooks/useGroupPermissions'
+import { usePermissionRules } from '../hooks/usePermissionRules'
+import { RulePicker, ruleLabel } from './RulePicker'
 import { GroupList } from './GroupList'
 import { GroupForm } from './GroupForm'
 import type { CompanyMember } from '../../team/types'
 import type { Group } from '../types'
 import { fullName } from '../../format/personName'
+import { apiErrorText } from '../../api/apiErrorText'
 
 function GroupDetail({ token, group, members }: { token: string; group: Group; members: CompanyMember[] }) {
   const { t } = useTranslation(['iam', 'common'])
   const groupMembers = useGroupMembers(token, group.id)
   const groupPerms = useGroupPermissions(token, group.id)
+  const grantable = usePermissionRules(token)
   const [pickUserId, setPickUserId] = useState('')
-  const [newRule, setNewRule] = useState('')
+  const [revokeError, setRevokeError] = useState<string | null>(null)
+  const known = new Set(grantable.rules.map(r => r.rule))
 
   const memberByID = new Map(members.map(m => [m.user_id, m]))
   const notInGroup = members.filter(m => !groupMembers.members.includes(m.user_id))
@@ -60,29 +65,27 @@ function GroupDetail({ token, group, members }: { token: string; group: Group; m
         {groupPerms.error && <p className="text-xs text-danger mb-2">{groupPerms.error}</p>}
         <ul className="space-y-1 mb-3">
           {groupPerms.permissions.map(rule => (
-            <li key={rule} className="flex items-center justify-between text-xs font-mono text-ink-2">
-              <span>{rule}</span>
-              <button onClick={() => groupPerms.revoke(rule)} className="text-danger hover:text-red-300 font-sans">{t('groups.revoke')}</button>
+            <li key={rule} className="flex items-center justify-between gap-2 text-xs text-ink-2">
+              <span className="min-w-0">
+                <span className="block">{ruleLabel(t, rule)}</span>
+                <span className="block font-mono text-2xs text-ink-4">{rule}</span>
+                {!grantable.loading && !grantable.error && !known.has(rule) && (
+                  <span className="block text-2xs text-warning">{t('rules.notChecked')}</span>
+                )}
+              </span>
+              <button
+                onClick={() => { setRevokeError(null); groupPerms.revoke(rule).catch(e => setRevokeError(apiErrorText(e) ?? t('unknownError'))) }}
+                className="text-danger hover:text-red-300 shrink-0"
+              >
+                {t('groups.revoke')}
+              </button>
             </li>
           ))}
           {groupPerms.permissions.length === 0 && <li className="text-xs text-ink-4">{t('groups.noPermissions')}</li>}
         </ul>
-        <div className="flex gap-2">
-          <input
-            aria-label={t('groups.newRule')}
-            placeholder={'pms.product.create'}
-            value={newRule}
-            onChange={e => setNewRule(e.target.value)}
-            className="flex-1 px-2 py-1 text-xs rounded border border-line bg-sunken text-ink font-mono"
-          />
-          <button
-            onClick={() => { if (newRule) { groupPerms.assign(newRule); setNewRule('') } }}
-            disabled={!newRule}
-            className="px-3 py-1 text-xs rounded bg-accent-solid text-white disabled:opacity-50"
-          >
-            {t('groups.assign')}
-          </button>
-        </div>
+        {revokeError && <p role="alert" className="text-xs text-danger mb-2">{revokeError}</p>}
+        {grantable.error && <p role="alert" className="text-xs text-danger mb-2">{grantable.error}</p>}
+        <RulePicker rules={grantable.rules} granted={groupPerms.permissions} onAssign={groupPerms.assign} />
       </div>
     </div>
   )
