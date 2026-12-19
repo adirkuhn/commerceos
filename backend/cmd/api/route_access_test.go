@@ -139,7 +139,8 @@ var ruleFormat = regexp.MustCompile(`^[a-z]+\.[a-z_]+\.[a-z_]+$`)
 // TestEveryWriteRouteIsGuarded walks every route the API registers: each
 // write must refuse a customer_user without rules with READ_ONLY_ROLE and
 // name a valid rule, unless the route access table lists it as staff work
-// or a read, or it is a public route (publicWrites). A new route fails
+// or a read, or it is a public route (publicWrites). An owner-only route
+// (routeAccess.OwnerOnly) is refused for the role. A new route fails
 // here until it is classified.
 func TestEveryWriteRouteIsGuarded(t *testing.T) {
 	r := testRouter(t)
@@ -167,6 +168,11 @@ func TestEveryWriteRouteIsGuarded(t *testing.T) {
 		w := send(r, rt.Method, path, user)
 		e := apiError(w)
 		if !assert.Equal(t, http.StatusForbidden, w.Code, "%s: a customer_user without rules must get 403 (classify it in route_access.go)", key) {
+			continue
+		}
+		if routeAccess.IsOwnerOnly(rt.Method, rt.Path) {
+			// No rule to name: only owners and admins.
+			assert.True(t, refusedForRole(w), "%s is owner-only: refused for the role", key)
 			continue
 		}
 		assert.Equal(t, "READ_ONLY_ROLE", e.Code, key)
@@ -343,7 +349,9 @@ type adminAction struct {
 // route the action behind it calls, so no offered action is refused
 // halfway. A route an action starts calling, or a rule a button stops
 // checking, fails here until a rule covers it (its own, or an including
-// rule declared in route_access.go).
+// rule declared in route_access.go). An owner/admin-only route (a fixed
+// role gate, routeAccess.OwnerOnly) refuses it whatever its rules: an
+// action must not call one.
 func TestEveryAdminActionIsCoveredByItsRules(t *testing.T) {
 	raw, err := os.ReadFile(actionRulesFile)
 	require.NoError(t, err)
@@ -356,6 +364,7 @@ func TestEveryAdminActionIsCoveredByItsRules(t *testing.T) {
 	for _, rt := range r.Routes() {
 		registered[middleware.RouteKey(rt.Method, rt.Path)] = true
 	}
+	gated := roleGatedWrites(t, r)
 	user := roleToken(t, middleware.RoleCustomerUser)
 	for name, action := range actions {
 		require.NotEmpty(t, action.Rules, name)
@@ -374,8 +383,20 @@ func TestEveryAdminActionIsCoveredByItsRules(t *testing.T) {
 			assert.NotEqual(t, "READ_ONLY_ROLE", apiError(w).Code,
 				"%s (%s): a read-only user holding %v is refused %s; the rule it needs: %s",
 				name, action.Button, action.Rules, key, apiError(w).Detail)
+			// Behind a fixed role gate: refused for the role, whatever
+			// the rules -- found by the gate in the route's chain too,
+			// since a group's module check or request validation may
+			// answer first here.
+			assert.False(t, refusedForRole(w) || gated[key] || routeAccess.IsOwnerOnly(method, path),
+				"%s (%s): %s is for owners and admins only (a fixed role gate), so no rule lets a read-only user make it", name, action.Button, key)
 		}
 	}
+}
+
+// refusedForRole: the 403 of a fixed owner/admin role gate
+// (middleware.RequireRole), which no rule gets past.
+func refusedForRole(w *httptest.ResponseRecorder) bool {
+	return w.Code == http.StatusForbidden && apiError(w).Code == "FORBIDDEN" && apiError(w).Message == "insufficient role"
 }
 
 // TestRoleGuard_includedRoutes (#222, option A): a rule allows the
@@ -485,6 +506,12 @@ func TestRoleGuard_ruleNamesEndInAChange(t *testing.T) {
 	r := testRouter(t)
 	for _, tc := range cases {
 		key := tc.method + " " + tc.path
+		if routeAccess.IsOwnerOnly(tc.method, tc.path) {
+			// Refused for the role, naming no rule: the rule is the one
+			// the snapshot shows.
+			assert.Equal(t, tc.rule, routeAccess.Rules(r.Routes())[key], key)
+			continue
+		}
 		grant(t, grants{})
 		w := send(r, tc.method, tc.path, user)
 		require.Equal(t, http.StatusForbidden, w.Code, key)

@@ -397,6 +397,66 @@ func TestRoleGuard_includedGrantMarksOwnRecordsOnly(t *testing.T) {
 	assert.False(t, marked, "owner and admin: any record")
 }
 
+// #231 follow-up: an owner-only route (behind a fixed owner/admin role
+// gate) takes no rule. The catalogue doesn't offer one for it -- a rule
+// that only reaches owner-only routes is left out -- and the guard turns a
+// customer_user away whatever they were granted, as the gate would.
+func TestRoleGuard_ownerOnlyRoutesTakeNoRule(t *testing.T) {
+	access := middleware.RouteAccess{
+		Systems: map[string]middleware.System{"settings": {Name: "settings"}, "invoices": {Name: "oms"}},
+		OwnerOnly: []string{
+			"/api/v1/settings",                   // every write under it
+			"POST /api/v1/invoices/order-repair", // one route
+		},
+	}
+	build := func(role middleware.Role, granted ...iamDomain.Rule) (*gin.Engine, *middleware.RoleGuard) {
+		perms := &fakePermissions{granted: map[iamDomain.Rule]bool{}}
+		for _, g := range granted {
+			perms.granted[g] = true
+		}
+		r := gin.New()
+		r.Use(func(c *gin.Context) {
+			claims := validClaims()
+			claims.Role = role
+			c.Request.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+		})
+		r.Use(middleware.JWT([]byte(testSecret)))
+		guard := middleware.NewRoleGuard(access, perms)
+		r.Use(guard.Handler())
+		ok := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+		r.PATCH("/api/v1/settings/tenant", ok)
+		r.DELETE("/api/v1/settings/api-keys/:id", ok)
+		r.POST("/api/v1/invoices", ok)
+		r.POST("/api/v1/invoices/order-repair", ok)
+		guard.Load(r.Routes())
+		return r, guard
+	}
+
+	_, guard := build(middleware.RoleCustomerOwner)
+	assert.Equal(t, []iamDomain.RuleInfo{{Rule: "oms.invoices.create", Routes: []string{"POST /api/v1/invoices"}}}, guard.Catalogue())
+
+	r, _ := build(middleware.RoleCustomerUser, "settings.tenant.update", "oms.invoices.order_repair", "oms.invoices.create")
+	for _, c := range []struct{ method, path string }{
+		{http.MethodPatch, "/api/v1/settings/tenant"},
+		{http.MethodDelete, "/api/v1/settings/api-keys/x"},
+		{http.MethodPost, "/api/v1/invoices/order-repair"},
+	} {
+		w := call(r, c.method, c.path)
+		require.Equal(t, http.StatusForbidden, w.Code, c.path)
+		assert.Equal(t, "FORBIDDEN", errorOf(t, w).Code, "an owner-only route names no rule to ask for")
+	}
+	assert.Equal(t, http.StatusNoContent, call(r, http.MethodPost, "/api/v1/invoices").Code)
+
+	for _, role := range []middleware.Role{middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin} {
+		r, _ := build(role)
+		assert.Equal(t, http.StatusNoContent, call(r, http.MethodPatch, "/api/v1/settings/tenant").Code, role)
+	}
+
+	assert.True(t, access.IsOwnerOnly(http.MethodPatch, "/api/v1/settings/tenant"))
+	assert.False(t, access.IsOwnerOnly(http.MethodPost, "/api/v1/settings-other"), "a path prefix ends at a segment")
+	assert.False(t, access.IsOwnerOnly(http.MethodGet, "/api/v1/settings/tenant"), "reads are open")
+}
+
 // #231 follow-up: a route that also removes a record the request names in
 // its body (POST /sales-orders with a draft_id) marks a customer_user who
 // passes by the route's rule but holds none of OwnRecordUnless's rules:

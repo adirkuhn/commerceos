@@ -16,6 +16,7 @@ import (
 
 	appcollections "github.com/adirkuhn/commerceos/application/collections"
 	"github.com/adirkuhn/commerceos/domain/collections"
+	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	handler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -82,7 +83,18 @@ func (f productCollectionsF) Execute(ctx context.Context, id string) ([]collecti
 	return f(ctx, id)
 }
 
-func router(s *stub) *gin.Engine {
+func router(s *stub) *gin.Engine { return routerGuarded(s, nil) }
+
+// permissions answers the role guard: the rules a customer_user holds.
+type permissions map[iamDomain.Rule]bool
+
+func (p permissions) HasPermission(_ context.Context, _ string, rule iamDomain.Rule) (bool, error) {
+	return p[rule], nil
+}
+
+// routerGuarded mounts the API behind the role guard (as the API does)
+// when perms is given.
+func routerGuarded(s *stub, perms permissions) *gin.Engine {
 	uc := handler.UseCases{
 		List: listF(func(context.Context, bool, int, int) ([]collections.Collection, int64, error) {
 			return []collections.Collection{s.sample()}, 1, s.err
@@ -110,7 +122,15 @@ func router(s *stub) *gin.Engine {
 	r := gin.New()
 	g := r.Group("/api/v1")
 	g.Use(middleware.JWT([]byte(secret)))
+	var guard *middleware.RoleGuard
+	if perms != nil {
+		guard = middleware.NewRoleGuard(middleware.RouteAccess{Systems: map[string]middleware.System{"collections": {Name: "pms"}}}, perms)
+		g.Use(guard.Handler())
+	}
 	handler.Register(g, handler.NewHandler(uc))
+	if guard != nil {
+		guard.Load(r.Routes())
+	}
 	return r
 }
 
@@ -133,10 +153,34 @@ func do(r *gin.Engine, method, path, body, tok string) *httptest.ResponseRecorde
 }
 
 func TestCollections_authAndRoles(t *testing.T) {
-	r := router(&stub{})
+	r := routerGuarded(&stub{}, permissions{})
 	assert.Equal(t, http.StatusUnauthorized, do(r, http.MethodGet, "/api/v1/collections", "", "").Code)
 	assert.Equal(t, http.StatusOK, do(r, http.MethodGet, "/api/v1/collections", "", token(t, middleware.RoleCustomerUser)).Code)
 	assert.Equal(t, http.StatusForbidden, do(r, http.MethodPost, "/api/v1/collections", `{}`, token(t, middleware.RoleCustomerUser)).Code)
+}
+
+// #231 follow-up: collections are open to rules, like products. A
+// customer_user holding pms.collections.create creates a manual collection
+// with its products in one call; without it, READ_ONLY_ROLE naming that
+// rule. No fixed owner/admin gate stands in between.
+func TestCollections_customerUserWithTheCreateRule(t *testing.T) {
+	body := `{"name":"Picks","slug":"picks","type":"manual","sort":"manual","product_ids":["` + prodID + `"]}`
+	user := token(t, middleware.RoleCustomerUser)
+
+	s := &stub{}
+	w := do(routerGuarded(s, permissions{"pms.collections.create": true}), http.MethodPost, "/api/v1/collections", body, user)
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	assert.Equal(t, []string{prodID}, s.gotIDs)
+
+	s = &stub{}
+	w = do(routerGuarded(s, permissions{"pms.collections.update": true}), http.MethodPost, "/api/v1/collections", body, user)
+	require.Equal(t, http.StatusForbidden, w.Code)
+	var resp middleware.APIResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.NotNil(t, resp.Error)
+	assert.Equal(t, "READ_ONLY_ROLE", resp.Error.Code)
+	assert.Equal(t, "pms.collections.create", resp.Error.Detail)
+	assert.Nil(t, s.gotIDs, "nothing created")
 }
 
 func TestCollections_createMapsRules(t *testing.T) {

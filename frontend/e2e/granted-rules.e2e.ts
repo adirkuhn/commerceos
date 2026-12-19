@@ -51,6 +51,35 @@ test.describe('rules granted to a read-only user', () => {
     }
   })
 
+  // #231 follow-up: collections are open to rules (no fixed owner/admin
+  // gate any more); settings stay owner-only and are not offered.
+  test('granted "create collections", the user adds a collection; owner-only rules are not offered', async ({ request }) => {
+    const owner = mintToken()
+    const reader = mintToken('customer_user', undefined, READER)
+    const body = { name: `E2E granted collection ${run}`, slug: `e2e-granted-${run}`, type: 'manual', sort: 'manual' }
+    const create = () => request.fetch(`${API_BASE_URL}/collections`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${reader}` }, data: body,
+    })
+    const offered = (await api<{ rules: { rule: string }[] }>(request, owner, '/iam/permission-rules', { method: 'GET' })).rules.map(r => r.rule)
+    expect(offered).toContain('pms.collections.create')
+    expect(offered).not.toContain('settings.tenant.update')
+
+    const refused = await create()
+    expect(refused.status()).toBe(403)
+    expect((await refused.json()).error.code).toBe('READ_ONLY_ROLE')
+
+    const revoke = await grant(request, 'pms.collections.create')
+    let id = ''
+    try {
+      const res = await create()
+      expect(res.status()).toBe(201)
+      id = (await res.json()).data.id
+    } finally {
+      if (id) await api(request, owner, `/collections/${id}`, { method: 'DELETE' }).catch(() => undefined)
+      await revoke()
+    }
+  })
+
   test('granted "import statements", the user reads, maps and imports a CSV', async ({ page, request }) => {
     const restoreModules = await keepModules(request)
     const owner = mintToken()
