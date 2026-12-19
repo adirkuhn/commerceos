@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -106,7 +108,7 @@ func prepareCreateSKUInput(in *CreateSKUInput) error {
 }
 
 // create writes the SKU, its price history and its pms.product.changed
-// event inside the caller's tenant.WithTenant transaction; in must have
+// and pms.sku.created events inside the caller's tenant.WithTenant transaction; in must have
 // passed prepareCreateSKUInput (see CreateSimpleProductUseCase).
 func (uc *CreateSKUUseCase) create(ctx context.Context, in CreateSKUInput) (*pmsDomain.SKU, error) {
 	variant, err := uc.variantRepo.FindByID(ctx, in.VariantID)
@@ -175,6 +177,12 @@ func (uc *CreateSKUUseCase) create(ctx context.Context, in CreateSKUInput) (*pms
 	// re-trigger enrollment itself rather than leave the product
 	// permanently unsynced until some unrelated later edit happens to.
 	if err := enqueueProductChanged(ctx, uc.outboxRepo, variant.ProductID); err != nil {
+		return nil, err
+	}
+	if err := eventrecord.Record(ctx, uc.outboxRepo, events.SKUCreated, sku.ID, eventrecord.Data{
+		"product_id": variant.ProductID, "variant_id": sku.VariantID, "sku_code": sku.SKUCode,
+		"price_minor_units": sku.PriceMinorUnits, "currency_code": sku.CurrencyCode, "status": sku.Status,
+	}); err != nil {
 		return nil, err
 	}
 	return &sku, nil

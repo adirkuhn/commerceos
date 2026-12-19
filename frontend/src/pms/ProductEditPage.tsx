@@ -53,7 +53,7 @@ interface ProductEditorProps {
   onCreateCategory: (payload: { name: string }) => Promise<{ id: string; name: string }>
   onUpdateCategory: (id: string, payload: { name: string; parent_id?: string | null; target_markup_basis_points?: number | null }) => Promise<Category>
   onCreate: (payload: { name: string; description?: string; category_id?: string | null; status: ProductStatus; has_variants?: boolean; sync_variants_as_woo_variations?: boolean; tags?: string[] }) => Promise<Product>
-  onCreateSimple: (payload: CreateSimpleProductPayload) => Promise<ProductDetail>
+  onCreateSimple: (payload: CreateSimpleProductPayload, key?: string) => Promise<ProductDetail>
   onUpdate: (id: string, payload: { name: string; slug?: string; description?: string; category_id?: string | null; status: ProductStatus; has_variants?: boolean; sync_variants_as_woo_variations?: boolean; tags?: string[] }) => Promise<Product>
   onClose: () => void
 }

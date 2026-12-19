@@ -701,7 +701,7 @@ describe('creating a new product', () => {
     expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       sku_code: 'NEWSHIRT-1',
       price_minor_units: 2999,
-    }) }))
+    }) }), expect.any(String))
   })
 
   it('with variants toggled on, creates only the product (no default variant/SKU)', async () => {
@@ -768,7 +768,7 @@ describe('Tags', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create product' }))
 
     await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
-    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ tags: ['summer', 'sale'] }))
+    expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ tags: ['summer', 'sale'] }), expect.any(String))
   })
 
   it('prefills existing tags when editing a product', async () => {
@@ -1483,7 +1483,7 @@ describe('weight pool (unit_type / portioned_from_sku_id)', () => {
     await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
     expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       unit_type: 'kilo', scale_code: '2900633', pricing_mode: 'per_weight', price_per_kilo_minor_units: 1999,
-    }) }))
+    }) }), expect.any(String))
   })
 
   it('regression: does not fetch product detail until the product with its variant/SKU is written (race left Weight pool permanently hidden)', async () => {
@@ -1830,7 +1830,7 @@ describe('SKU weight/dimensions and virtual flag', () => {
     await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
     expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       is_virtual: false, weight_grams: 500, length_mm: 100, width_mm: 80, height_mm: 20,
-    }) }))
+    }) }), expect.any(String))
   })
 
   it('sends is_virtual:true and omits weight/dimensions for a virtual simple product', async () => {
@@ -1854,7 +1854,7 @@ describe('SKU weight/dimensions and virtual flag', () => {
     await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
     expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       is_virtual: true, weight_grams: undefined, length_mm: undefined, width_mm: undefined, height_mm: undefined,
-    }) }))
+    }) }), expect.any(String))
   })
 })
 
@@ -1892,7 +1892,7 @@ describe('VAT code picker + price preview', () => {
     await waitFor(() => expect(pmsApi.createSimpleProduct).toHaveBeenCalled())
     expect(pmsApi.createSimpleProduct).toHaveBeenCalledWith('test-token', expect.objectContaining({ sku: expect.objectContaining({
       vat_code_id: 'class-2',
-    }) }))
+    }) }), expect.any(String))
   })
 
   it('editing an existing SKU prefills its VAT code', async () => {

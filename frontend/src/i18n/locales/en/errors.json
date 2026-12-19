@@ -346,6 +346,7 @@
   "SKU_UNIT_TYPE_INVALID": "This unit type isn’t valid.",
   "SLUG_INVALID": "The URL may only contain lowercase letters, digits and single dashes.",
   "SLUG_TAKEN": "This URL is already in use.",
+  "PRODUCT_CREATE_KEY": "This save request has an invalid idempotency key.",
   "STOREFRONT_MODE_INVALID": "This storefront mode isn’t valid.",
   "STORE_NO_INTERNAL_CHANNEL": "This key isn’t linked to an active storefront channel.",
   "STORE_URL_INVALID": "The store URL must be a full http(s) address.",

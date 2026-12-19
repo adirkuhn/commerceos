@@ -16,7 +16,7 @@ interface UseProductsState {
 interface UseProductsActions {
   refresh: () => void
   create: (payload: CreateProductPayload) => Promise<Product>
-  createSimple: (payload: CreateSimpleProductPayload) => Promise<ProductDetail>
+  createSimple: (payload: CreateSimpleProductPayload, key?: string) => Promise<ProductDetail>
   update: (id: string, payload: UpdateProductPayload) => Promise<Product>
   remove: (id: string) => Promise<void>
 }
@@ -61,8 +61,8 @@ export function useProducts(token: string, params: { page?: number; perPage?: nu
     return product
   }, [token, load])
 
-  const createSimple = useCallback(async (payload: CreateSimpleProductPayload): Promise<ProductDetail> => {
-    const detail = await api.createSimpleProduct(token, payload)
+  const createSimple = useCallback(async (payload: CreateSimpleProductPayload, key?: string): Promise<ProductDetail> => {
+    const detail = await api.createSimpleProduct(token, payload, key)
     await load()
     notifyProductsChanged()
     return detail

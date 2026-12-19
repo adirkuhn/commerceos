@@ -404,7 +404,8 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage, ou
 		apppms.NewSetAutomaticCostPriceUseCase(db, skuRepo, outboxRepo),
 		procurementapp.NewListSKUSupplierCostsUseCase(db, repositories.NewSupplierCostRepo(db), settingsRepo, repositories.NewSupplierRepo(db)),
 		apppms.NewGetSKUSummaryUseCase(db, skuRepo, variantRepo, productRepo),
-		apppms.NewCreateSimpleProductUseCase(db, createProduct, createVariant, createSKU),
+		apppms.NewCreateSimpleProductUseCase(db, createProduct, createVariant, createSKU,
+			repositories.NewProductCreateKeyRepo(db), apppms.NewGetProductUseCase(db, productRepo, variantRepo, skuRepo)),
 	)
 	genpms.RegisterHandlers(rg, h)
 }

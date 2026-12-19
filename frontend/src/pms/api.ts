@@ -102,9 +102,13 @@ export function createProduct(token: string, payload: CreateProductPayload): Pro
 }
 
 // Saves a product without variants together with its default variant and
-// SKU: all or nothing, so a failed save can simply be sent again.
-export function createSimpleProduct(token: string, payload: CreateSimpleProductPayload): Promise<ProductDetail> {
-  return request<ProductDetail>(`${base()}/products/simple`, { method: 'POST', body: JSON.stringify(payload) }, token)
+// SKU: all or nothing, so a failed save can simply be sent again. key is
+// the form session's Idempotency-Key: sent again after a lost answer, the
+// server gives the product the first save made back (#232).
+export function createSimpleProduct(token: string, payload: CreateSimpleProductPayload, key?: string): Promise<ProductDetail> {
+  return request<ProductDetail>(`${base()}/products/simple`, {
+    method: 'POST', body: JSON.stringify(payload), ...(key ? { headers: { 'Idempotency-Key': key } } : {}),
+  }, token)
 }
 
 export function getProduct(token: string, id: string): Promise<ProductDetail> {

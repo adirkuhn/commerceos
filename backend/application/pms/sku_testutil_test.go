@@ -2,7 +2,11 @@ package pms_test
 
 import (
 	"context"
+	"encoding/json"
+	"testing"
 	"time"
+
+	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -171,4 +175,18 @@ func (s *stubSKUPriceHistoryRepo) CloseOpen(_ context.Context, skuID string, _ t
 
 func (s *stubSKUPriceHistoryRepo) ListBySKU(_ context.Context, _ string, _ int) ([]pmsDomain.SKUPriceHistory, error) {
 	return s.listResult, s.listErr
+}
+
+// recordedAction is an eventrecord payload as it is read back.
+type recordedAction struct {
+	Event    string         `json:"event"`
+	EntityID string         `json:"entity_id"`
+	Data     map[string]any `json:"data"`
+}
+
+func decodeAction(t *testing.T, payload []byte) recordedAction {
+	t.Helper()
+	var e recordedAction
+	require.NoError(t, json.Unmarshal(payload, &e))
+	return e
 }

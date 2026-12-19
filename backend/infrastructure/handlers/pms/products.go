@@ -74,8 +74,9 @@ func (h *Handler) CreateProduct(c *gin.Context) {
 }
 
 // CreateSimpleProduct makes a product without variants with its default
-// variant and SKU in one go (see CreateSimpleProductUseCase).
-func (h *Handler) CreateSimpleProduct(c *gin.Context) {
+// variant and SKU in one go (see CreateSimpleProductUseCase). The same
+// save sent again with its Idempotency-Key gets the first product back.
+func (h *Handler) CreateSimpleProduct(c *gin.Context, params genpms.CreateSimpleProductParams) {
 	var req genpms.CreateSimpleProductRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
@@ -94,6 +95,9 @@ func (h *Handler) CreateSimpleProduct(c *gin.Context) {
 	}
 	if req.VariantName != nil {
 		in.VariantName = *req.VariantName
+	}
+	if params.IdempotencyKey != nil {
+		in.IdempotencyKey = *params.IdempotencyKey
 	}
 	if req.Sku != nil {
 		sku := createSKUInputFromRequest("", *req.Sku)
