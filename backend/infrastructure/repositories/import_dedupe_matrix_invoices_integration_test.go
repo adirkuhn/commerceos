@@ -23,6 +23,7 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/workflows"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -135,7 +136,7 @@ func newInvoiceMatrixEnv(t *testing.T, settle bool, external bool, sales ...sale
 		Invoices: svc, Notifier: quietNotifier{}, Outbox: shop.outbox, Now: func() time.Time { return now }})
 	e.bank = bankingapp.NewService(db, bankRepo, shop.outbox).WithClock(func() time.Time { return now }).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), svc, repositories.NewIncomingDocumentRepo(db)).WithSources(bankRepo)
+		WithMatching(bankRepo, repositories.NewInvoiceRepo(db), svc, repositories.NewIncomingDocumentRepo(db), incominghandler.PaymentService(db, shop.outbox)).WithSources(bankRepo)
 	a, err := e.bank.CreateAccount(tenant.WithRole(shop.ctx, tenant.RoleCustomerAdmin), banking.AccountInput{Name: "Business",
 		Kind: banking.KindBank, IBAN: matrixIBAN, Currency: "EUR", Active: true})
 	require.NoError(t, err)

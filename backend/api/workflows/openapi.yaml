@@ -201,7 +201,8 @@ paths:
         rule was turned on (active_from) are invoiced, and an order gets one
         invoice at most. 409 ORDER_RULE_NAME_TAKEN; 422 for an unknown
         channel or status, ORDER_RULE_EMAIL_NEEDS_ISSUE,
-        ORDER_RULE_SETTLE_NEEDS_ISSUE.
+        ORDER_RULE_SETTLE_NEEDS_ISSUE, ORDER_RULE_EMAIL_NEEDS_SETTLE (an
+        emailed invoice must record the checkout payment).
       requestBody:
         required: true
         content:
@@ -598,7 +599,7 @@ components:
         action: { $ref: '#/components/schemas/OrderRuleAction' }
         send_email:
           type: boolean
-          description: Email the issued invoice to the customer with the workflow's email; only with action issue.
+          description: Email the issued invoice to the customer with the workflow's email; only with action issue and settle (422 ORDER_RULE_EMAIL_NEEDS_SETTLE otherwise).
         settle:
           type: boolean
           description: >-

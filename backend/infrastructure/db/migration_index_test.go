@@ -4,15 +4,48 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-// lastUncheckedMigration is the newest migration from before this check
-// (#180). Older ones are never rewritten; every newer one that builds an
-// index on a table it does not create itself must build it CONCURRENTLY,
-// so production keeps taking writes while the index builds.
-const lastUncheckedMigration = "20261219100000"
+// lastNumberedMigration is the last migration of the numbered scheme,
+// all from before this check (#180); newer ones are timestamped.
+const lastNumberedMigration = 911
+
+// uncheckedMigrations are the timestamped migrations from before this
+// check (#180) that build an index without CONCURRENTLY. They are never
+// rewritten. The list is closed: never add to it. Every other migration,
+// however it is stamped, must build an index on a table it does not
+// create itself CONCURRENTLY, so production keeps taking writes while the
+// index builds. (A cut-off at the newest migration let one stamped earlier
+// but added later through unchecked, #210.)
+var uncheckedMigrations = map[string]bool{
+	"20261216100000_party_dedupe.sql":                            true,
+	"20261216110000_incoming_document_dedupe.sql":                true,
+	"20261216120000_invoice_dedupe.sql":                          true,
+	"20261216130000_payment_product_dedupe.sql":                  true,
+	"20261216160000_invoice_sends_keep_email.sql":                true,
+	"20261217090100_sales_orders_payment_method_idx.sql":         true,
+	"20261217120000_sales_orders_date_paid_idx.sql":              true,
+	"20261217150000_listing_external_ean.sql":                    true,
+	"20261218090000_listing_for_sale_recheck.sql":                true,
+	"20261218163100_rule_failed_activities_index.sql":            true,
+	"20261218234500_customers_company_name_from_billing_idx.sql": true,
+}
+
+// indexChecked says whether the migration file name is held to the
+// CONCURRENTLY rule.
+func indexChecked(name string) bool {
+	if uncheckedMigrations[name] {
+		return false
+	}
+	version, _, _ := strings.Cut(name, "_")
+	if n, err := strconv.Atoi(version); err == nil && len(version) < 14 && n <= lastNumberedMigration {
+		return false
+	}
+	return true
+}
 
 var (
 	createIndexRE = regexp.MustCompile(`(?is)\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?\S+\s+ON\s+(?:ONLY\s+)?([a-z0-9_."]+)`)
@@ -56,8 +89,7 @@ func TestNewIndexMigrationsBuildConcurrently(t *testing.T) {
 	}
 	for _, f := range files {
 		name := filepath.Base(f)
-		version, _, _ := strings.Cut(name, "_")
-		if len(version) != len(lastUncheckedMigration) || version <= lastUncheckedMigration {
+		if !indexChecked(name) {
 			continue
 		}
 		sql, err := os.ReadFile(f)
@@ -88,5 +120,23 @@ func TestIndexProblems(t *testing.T) {
 				t.Errorf("problems = %v, want %d", got, tc.want)
 			}
 		})
+	}
+}
+
+// QA3 (#210): a migration stamped before the newest one, added later, is
+// checked too; only the closed list from before the check is not.
+func TestIndexChecked(t *testing.T) {
+	for name, want := range map[string]bool{
+		"20261218235900_late_index.sql":                              true,
+		"20261210000000_older_stamp.sql":                             true,
+		"20270101000000_next_year.sql":                               true,
+		"912_numbered_after_the_last.sql":                            true,
+		"911_delivery_payout_payments.sql":                           false,
+		"001_initial.sql":                                            false,
+		"20261218234500_customers_company_name_from_billing_idx.sql": false,
+	} {
+		if got := indexChecked(name); got != want {
+			t.Errorf("indexChecked(%s) = %v, want %v", name, got, want)
+		}
 	}
 }

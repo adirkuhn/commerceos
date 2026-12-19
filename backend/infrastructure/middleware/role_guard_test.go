@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -47,15 +48,19 @@ func guardedRouter(t *testing.T, role middleware.Role, perms middleware.Permissi
 		c.Request.Header.Set("Authorization", "Bearer "+token)
 	})
 	r.Use(middleware.JWT([]byte(testSecret)))
-	r.Use(middleware.RoleGuard(testAccess, perms))
+	guard := middleware.NewRoleGuard(testAccess, perms)
+	r.Use(guard.Handler())
 	ok := func(c *gin.Context) { c.Status(http.StatusNoContent) }
 	r.GET("/api/v1/invoices", ok)
 	r.POST("/api/v1/invoices", ok)
 	r.POST("/api/v1/invoices/:id/send", ok)
 	r.DELETE("/api/v1/invoices/:id", ok)
+	r.POST("/api/v1/invoices/:id/payments", ok)
+	r.DELETE("/api/v1/invoices/:id/payments/:paymentId", ok)
 	r.PATCH("/api/v1/pms/products/:id", ok)
 	r.POST("/api/v1/invoices/bulk/pdf", ok)
 	r.POST("/api/v1/picking-sessions/:id/scan", ok)
+	guard.Load(r.Routes())
 	return r
 }
 
@@ -106,6 +111,43 @@ func TestRoleGuard_customerUserWithTheRuleMayWrite(t *testing.T) {
 		"one rule grants only its own write")
 }
 
+// #208: a rule grants one kind of change on one kind of record. Deleting
+// an invoice's payment is not deleting the invoice, and the other way
+// round.
+func TestRoleGuard_subRecordRuleIsNotTheRecordRule(t *testing.T) {
+	const inv = "/api/v1/invoices/11111111-1111-1111-1111-111111111111"
+	perms := &fakePermissions{granted: map[iamDomain.Rule]bool{"oms.invoice_payments.delete": true}}
+	r := guardedRouter(t, middleware.RoleCustomerUser, perms)
+	assert.Equal(t, http.StatusNoContent, call(r, http.MethodDelete, inv+"/payments/22222222-2222-2222-2222-222222222222").Code)
+	w := call(r, http.MethodDelete, inv)
+	require.Equal(t, http.StatusForbidden, w.Code, "deleting a payment does not allow deleting the invoice")
+	assert.Equal(t, "oms.invoices.delete", errorOf(t, w).Detail)
+
+	perms = &fakePermissions{granted: map[iamDomain.Rule]bool{"oms.invoices.delete": true}}
+	r = guardedRouter(t, middleware.RoleCustomerUser, perms)
+	assert.Equal(t, http.StatusNoContent, call(r, http.MethodDelete, inv).Code)
+	w = call(r, http.MethodDelete, inv+"/payments/22222222-2222-2222-2222-222222222222")
+	require.Equal(t, http.StatusForbidden, w.Code, "deleting the invoice does not allow deleting its payments")
+	assert.Equal(t, "oms.invoice_payments.delete", errorOf(t, w).Detail)
+}
+
+// A route Load has not classified (no system for it) is refused, not
+// guessed.
+func TestRoleGuard_unclassifiedWriteIsRefused(t *testing.T) {
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		claims := validClaims()
+		claims.Role = middleware.RoleCustomerUser
+		c.Request.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+	})
+	r.Use(middleware.JWT([]byte(testSecret)))
+	guard := middleware.NewRoleGuard(testAccess, &fakePermissions{granted: map[iamDomain.Rule]bool{"x.unknown.create": true}})
+	r.Use(guard.Handler())
+	r.POST("/api/v1/unknown", func(c *gin.Context) { c.Status(http.StatusNoContent) })
+	guard.Load(r.Routes())
+	assert.Equal(t, http.StatusForbidden, call(r, http.MethodPost, "/api/v1/unknown").Code)
+}
+
 func TestRoleGuard_ownerAdminAndSuperAdminWrite(t *testing.T) {
 	for _, role := range []middleware.Role{middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin} {
 		perms := &fakePermissions{}
@@ -125,20 +167,133 @@ func TestRoleGuard_permissionLookupFailureIs500(t *testing.T) {
 	assert.Equal(t, http.StatusInternalServerError, call(r, http.MethodPost, "/api/v1/invoices").Code)
 }
 
-func TestRouteAccess_Rule(t *testing.T) {
-	for _, tc := range []struct{ method, path, rule string }{
-		{http.MethodPost, "/api/v1/invoices", "oms.invoices.create"},
-		{http.MethodPost, "/api/v1/invoices/:id", "oms.invoices.create"},
-		{http.MethodPut, "/api/v1/invoices/:id", "oms.invoices.update"},
-		{http.MethodPost, "/api/v1/invoices/:id/send", "oms.invoices.send"},
-		{http.MethodPost, "/api/v1/pms/products", "pms.products.create"},
-		{http.MethodPost, "/api/v1/pms/products/:id/merge-preview", "pms.products.merge_preview"},
-		{http.MethodDelete, "/api/v1/pms", "pms.pms.delete"},
-	} {
-		rule, err := testAccess.Rule(tc.method, tc.path)
-		require.NoError(t, err, tc.path)
-		assert.Equal(t, iamDomain.Rule(tc.rule), rule, "%s %s", tc.method, tc.path)
+func routes(keys ...string) gin.RoutesInfo {
+	var out gin.RoutesInfo
+	for _, k := range keys {
+		method, path, _ := strings.Cut(k, " ")
+		out = append(out, gin.RouteInfo{Method: method, Path: path})
 	}
-	_, err := testAccess.Rule(http.MethodPost, "/api/v1/unknown")
-	assert.Error(t, err, "a path whose first segment has no system is unclassified")
+	return out
+}
+
+func TestRouteAccess_Rules(t *testing.T) {
+	access := middleware.RouteAccess{
+		Systems: map[string]middleware.System{
+			"invoices":  {Name: "oms"},
+			"customers": {Name: "contacts"},
+			"pms":       {Name: "pms", Namespace: true},
+		},
+		Named: map[string]iamDomain.Rule{
+			"POST /api/v1/invoices/:id/duplicate": "oms.invoices.create",
+		},
+	}
+	table := access.Rules(routes(
+		"GET /api/v1/invoices",
+		"POST /api/v1/invoices",
+		"PUT /api/v1/invoices/:id",
+		"DELETE /api/v1/invoices/:id",
+		"POST /api/v1/invoices/:id/send",
+		"POST /api/v1/invoices/:id/duplicate",
+		"PUT /api/v1/invoices/:id/layout",
+		"POST /api/v1/invoices/:id/payments",
+		"DELETE /api/v1/invoices/:id/payments/:paymentId",
+		"POST /api/v1/invoices/bulk/send",
+		"POST /api/v1/customers/:id/shipping-addresses",
+		"PATCH /api/v1/customers/:id/shipping-addresses/:addressId",
+		"DELETE /api/v1/customers/:id/shipping-addresses/:addressId",
+		"GET /api/v1/customers/:id/notes",
+		"POST /api/v1/customers/:id/notes",
+		"POST /api/v1/customers/company-names-from-billing",
+		"GET /api/v1/customers/company-names-from-billing",
+		"POST /api/v1/customers/:id/line-items",
+		"POST /api/v1/customers/:id/line-items/:lineId/link",
+		"POST /api/v1/pms/products",
+		"POST /api/v1/pms/products/:id/merge-preview",
+		"POST /api/v1/pms/categories/:id/children",
+		"DELETE /api/v1/pms",
+		"POST /api/v1/unknown",
+		"POST /elsewhere",
+	))
+	assert.Equal(t, map[string]iamDomain.Rule{
+		"POST /api/v1/invoices":                                      "oms.invoices.create",
+		"PUT /api/v1/invoices/:id":                                   "oms.invoices.update",
+		"DELETE /api/v1/invoices/:id":                                "oms.invoices.delete",
+		"POST /api/v1/invoices/:id/send":                             "oms.invoices.send",
+		"POST /api/v1/invoices/:id/duplicate":                        "oms.invoices.create",
+		"PUT /api/v1/invoices/:id/layout":                            "oms.invoice_layout.update",
+		"POST /api/v1/invoices/:id/payments":                         "oms.invoice_payments.create",
+		"DELETE /api/v1/invoices/:id/payments/:paymentId":            "oms.invoice_payments.delete",
+		"POST /api/v1/invoices/bulk/send":                            "oms.invoices.send",
+		"POST /api/v1/customers/:id/shipping-addresses":              "contacts.customer_shipping_addresses.create",
+		"PATCH /api/v1/customers/:id/shipping-addresses/:addressId":  "contacts.customer_shipping_addresses.update",
+		"DELETE /api/v1/customers/:id/shipping-addresses/:addressId": "contacts.customer_shipping_addresses.delete",
+		"POST /api/v1/customers/:id/line-items":                      "contacts.customer_line_items.create",
+		"POST /api/v1/customers/:id/line-items/:lineId/link":         "contacts.customer_line_items.link",
+		"POST /api/v1/customers/:id/notes":                           "contacts.customer_notes.create",
+		"POST /api/v1/customers/company-names-from-billing":          "contacts.customers.company_names_from_billing",
+		"POST /api/v1/pms/products":                                  "pms.products.create",
+		"POST /api/v1/pms/products/:id/merge-preview":                "pms.products.merge_preview",
+		"POST /api/v1/pms/categories/:id/children":                   "pms.categories.children",
+		"DELETE /api/v1/pms":                                         "pms.pms.delete",
+	}, table, "unclassified and non-API routes get no rule")
+}
+
+func TestSingular(t *testing.T) {
+	for plural, one := range map[string]string{
+		"customers": "customer", "invoices": "invoice", "addresses": "address",
+		"categories": "category", "batches": "batch", "boxes": "box",
+		"sales-orders": "sales-order", "statuses": "status", "series": "series",
+	} {
+		assert.Equal(t, one, middleware.Singular(plural), plural)
+	}
+}
+
+// A route whose path parameter picks the change (/bulk/:action) takes its
+// rule from that parameter; a value without a rule is refused.
+func TestRoleGuard_ruleByPathParameter(t *testing.T) {
+	access := middleware.RouteAccess{
+		Systems: map[string]middleware.System{"incoming-documents": {Name: "finance"}},
+		ByParam: map[string]middleware.ParamRules{
+			"POST /api/v1/incoming-documents/bulk/:action": {Param: "action", Rules: map[string]iamDomain.Rule{
+				"delete": "finance.incoming_documents.delete",
+				"book":   "finance.incoming_documents.book",
+			}},
+		},
+		UseCaseRules: []iamDomain.Rule{"oms.line_item.refund"},
+	}
+	perms := &fakePermissions{granted: map[iamDomain.Rule]bool{"finance.incoming_documents.book": true}}
+	r := gin.New()
+	r.Use(func(c *gin.Context) {
+		claims := validClaims()
+		claims.Role = middleware.RoleCustomerUser
+		c.Request.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+	})
+	r.Use(middleware.JWT([]byte(testSecret)))
+	guard := middleware.NewRoleGuard(access, perms)
+	r.Use(guard.Handler())
+	ok := func(c *gin.Context) { c.Status(http.StatusNoContent) }
+	r.POST("/api/v1/incoming-documents", ok)
+	r.POST("/api/v1/incoming-documents/bulk/:action", ok)
+	guard.Load(r.Routes())
+
+	assert.Equal(t, http.StatusNoContent, call(r, http.MethodPost, "/api/v1/incoming-documents/bulk/book").Code)
+	w := call(r, http.MethodPost, "/api/v1/incoming-documents/bulk/delete")
+	require.Equal(t, http.StatusForbidden, w.Code)
+	assert.Equal(t, "finance.incoming_documents.delete", errorOf(t, w).Detail)
+	assert.Equal(t, http.StatusForbidden, call(r, http.MethodPost, "/api/v1/incoming-documents/bulk/other").Code)
+
+	assert.Equal(t, []iamDomain.RuleInfo{
+		{Rule: "finance.incoming_documents.book", Routes: []string{"POST /api/v1/incoming-documents/bulk/:action (action=book)"}},
+		{Rule: "finance.incoming_documents.create", Routes: []string{"POST /api/v1/incoming-documents"}},
+		{Rule: "finance.incoming_documents.delete", Routes: []string{"POST /api/v1/incoming-documents/bulk/:action (action=delete)"}},
+		{Rule: "oms.line_item.refund", Routes: []string{}},
+	}, guard.Catalogue(), "the catalogue is every rule the guard checks, plus the use cases' own")
+}
+
+// Staff and read routes need no rule, so the catalogue doesn't offer one
+// for them.
+func TestRoleGuard_catalogueLeavesOutOpenRoutes(t *testing.T) {
+	guard := middleware.NewRoleGuard(testAccess, &fakePermissions{})
+	guard.Load(routes("POST /api/v1/picking-sessions/:id/scan", "POST /api/v1/invoices/bulk/pdf", "POST /api/v1/invoices"))
+	assert.Equal(t, []iamDomain.RuleInfo{{Rule: "oms.invoices.create", Routes: []string{"POST /api/v1/invoices"}}}, guard.Catalogue())
 }

@@ -112,6 +112,26 @@ func (r *Recognition) MayAskAI() bool {
 	return r == nil || r.AIReads < MaxAIReads
 }
 
+// ReserveAIRead takes one of the document's AI reads before the AI
+// connection is asked: false when none is left. Taken under the
+// recognition's lock (RecognitionLocker), two readers at once cannot both
+// take the last one.
+func (r *Recognition) ReserveAIRead() bool {
+	if !r.MayAskAI() {
+		return false
+	}
+	r.AIReads++
+	return true
+}
+
+// ReleaseAIRead gives a reserved AI read back when the AI connection was
+// not asked after all.
+func (r *Recognition) ReleaseAIRead() {
+	if r.AIReads > 0 {
+		r.AIReads--
+	}
+}
+
 // NewRecognition starts a pending reading of a document.
 func NewRecognition(d Document, now time.Time) *Recognition {
 	return &Recognition{DocumentID: d.ID, TenantID: d.TenantID, Status: ReadPending, Marks: map[Field]Mark{}, UpdatedAt: now}
@@ -379,4 +399,14 @@ type RecognitionRepository interface {
 	// GetRecognition returns nil, nil for a document never read.
 	GetRecognition(ctx context.Context, documentID string) (*Recognition, error)
 	SaveRecognition(ctx context.Context, r *Recognition) error
+}
+
+// RecognitionLocker is a RecognitionRepository that also locks a
+// document's recognition for its reader.
+type RecognitionLocker interface {
+	RecognitionRepository
+	// LockRecognition returns the document's recognition locked until the
+	// transaction in ctx ends (SELECT … FOR UPDATE), first storing a
+	// pending one when it has none: readers of one document take turns.
+	LockRecognition(ctx context.Context, d Document, now time.Time) (*Recognition, error)
 }

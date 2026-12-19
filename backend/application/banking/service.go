@@ -60,10 +60,11 @@ type Service struct {
 	shop shopday.Settings
 
 	// Matching; nil until WithMatching.
-	match       banking.MatchRepository
-	invoices    Invoices
-	invoicePays InvoicePayments
-	incoming    Incoming
+	match        banking.MatchRepository
+	invoices     Invoices
+	invoicePays  InvoicePayments
+	incoming     Incoming
+	incomingPays IncomingPayments
 	// Proposed matches; nil until WithProposals.
 	proposals banking.ProposalRepository
 

@@ -122,7 +122,7 @@ func TestOrderRules_RefusedAtTheContract(t *testing.T) {
 
 func TestOrderRules_Errors(t *testing.T) {
 	cases := map[error]int{workflows.ErrRuleNotFound: 404, workflows.ErrRuleNameTaken: 409, workflows.ErrRuleEmailNeedsIssue: 422,
-		workflows.ErrRuleSettleNeedsIssue: 422, workflows.ErrNotFound: 404, workflows.ErrRulePaymentAccountNotFound: 422}
+		workflows.ErrRuleSettleNeedsIssue: 422, workflows.ErrRuleEmailNeedsSettle: 422, workflows.ErrNotFound: 404, workflows.ErrRulePaymentAccountNotFound: 422}
 	for err, code := range cases {
 		w := serveRules(t, &ruleStub{ruleErr: err}, http.MethodPut, "/api/v1/order-invoice-rules/r-1", ruleBody)
 		assert.Equal(t, code, w.Code, err.Error())

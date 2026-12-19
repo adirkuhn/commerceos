@@ -35,10 +35,10 @@ func TestOrderRuleRepo_Integration(t *testing.T) {
 	require.NoError(t, tenant.WithTenant(ctxB, db, func(ctx context.Context) error { return flows.Create(ctx, wfB) }))
 
 	pos, err := workflows.NewOrderRule(tenantA, wf.ID, workflows.RuleInput{Name: "POS", Enabled: true, Sources: []string{"pos"},
-		TriggerStatus: "completed", Action: "issue", Settle: true, HoldZeroVAT: true}, now)
+		TriggerStatus: "completed", Action: "issue", SendEmail: true, Settle: true, HoldZeroVAT: true}, now)
 	require.NoError(t, err)
 	woo, err := workflows.NewOrderRule(tenantA, wf.ID, workflows.RuleInput{Name: "Woo shipped", Sources: []string{"woocommerce", "bol"},
-		PaymentMethods: []string{"ideal", "paypal"}, TriggerStatus: "shipped", Action: "issue", SendEmail: true}, now.Add(time.Second))
+		PaymentMethods: []string{"ideal", "paypal"}, TriggerStatus: "shipped", Action: "issue"}, now.Add(time.Second))
 	require.NoError(t, err)
 	other, err := workflows.NewOrderRule(tenantB, wfB.ID, workflows.RuleInput{Name: "POS", Enabled: true, TriggerStatus: "completed", Action: "draft"}, now)
 	require.NoError(t, err)
@@ -59,6 +59,8 @@ func TestOrderRuleRepo_Integration(t *testing.T) {
 		assert.Empty(t, all[0].PaymentMethods)
 		assert.True(t, all[0].Settle)
 		assert.False(t, all[1].Settle)
+		assert.True(t, all[0].SendEmail)
+		assert.False(t, all[1].SendEmail)
 		assert.True(t, all[0].HoldZeroVAT)
 		assert.False(t, all[1].HoldZeroVAT)
 		assert.Equal(t, pos.ActiveFrom.Format("2006-01-02"), all[0].ActiveFrom.Format("2006-01-02"))

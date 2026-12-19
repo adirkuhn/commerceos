@@ -134,8 +134,8 @@ func (s *Service) BookPayout(ctx context.Context, transactionID string, in Payou
 // reportPayout is the payout read from a report of provider account
 // providerID, still without a bank row, that bank row t could have
 // received (banking.PayoutFitsRow); nil when there is none, or when the
-// payout is in a locked period (its report kept it unbooked). More than
-// one is refused: never guess.
+// payout is in a locked period and its fee is not booked (its report
+// kept it unbooked). More than one is refused: never guess.
 func (s *Service) reportPayout(ctx context.Context, t banking.Transaction, providerID string) (*banking.ProviderPayout, error) {
 	if s.payoutBooking == nil || s.locks == nil {
 		return nil, nil
@@ -167,7 +167,12 @@ func (s *Service) reportPayout(ctx context.Context, t banking.Transaction, provi
 	if err != nil {
 		return nil, err
 	}
-	if lock.Locked(fit[0].PaidOn) {
+	// A payout in a locked period whose fee its report booked before the
+	// lock is linked all the same: only the net is booked, on the row's
+	// open date, so nothing in the locked period changes (#209). One whose
+	// report was read in the lock has its fee still unbooked: the row is
+	// booked by hand, fee and all, as before.
+	if p := fit[0]; lock.Locked(p.PaidOn) && p.FeeTransactionID == nil && p.Totals().FeesMinor != 0 {
 		return nil, nil
 	}
 	return &fit[0], nil
@@ -176,7 +181,9 @@ func (s *Service) reportPayout(ctx context.Context, t banking.Transaction, provi
 // linkReportPayout books bank row t as the net of payout p, read from
 // provider account a's report, as the arrival of its row does
 // (matchArrivedPayouts): the net moves from the provider account, the fee
-// stays the one the report booked.
+// stays the one the report booked. It writes the payout's bank row and
+// the row's match, dated on the row: nothing on the payout's own date,
+// which may be locked.
 func (s *Service) linkReportPayout(ctx context.Context, t banking.Transaction, a banking.Account, p *banking.ProviderPayout) (banking.PayoutSplit, error) {
 	pl := payoutPlan{p: p, known: true, bankBefore: p.BankTransactionID, feeBefore: p.FeeTransactionID,
 		lineKey: map[int]string{}, bankRow: &banking.PayoutRowCandidate{Transaction: t}}

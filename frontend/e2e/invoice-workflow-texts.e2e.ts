@@ -5,7 +5,7 @@ import { createTestShop, purgeTestShop } from './test-shop'
 // to another workflow (#71, #72): the send form starts from the email that
 // fits the invoice as it is now, a planned email still in the old
 // workflow's words takes the new one's, and the invoice itself (number,
-// payment text) stays as issued. Issuing posts to the books, so this runs
+// payment text) stays as issued until a payment settles it (#191). Issuing posts to the books, so this runs
 // on a throwaway test shop (e2e/test-shop.ts), purged afterwards.
 
 const test = base.extend<object, { shopId: string }>({
@@ -91,7 +91,7 @@ test.describe('invoice emails follow the workflow and whether the invoice is pai
     await test.step('issued and unpaid: the default workflow\'s email; plan it for later', async () => {
       await page.goto(`/invoices/${issued.id}`)
       paymentText = (await page.getByTestId('payment-text').textContent()) ?? ''
-      expect(paymentText).not.toBe('')
+      expect(paymentText, 'unpaid: the invoice asks to be paid').toMatch(/Please pay /)
       await openSendForm()
       await expect(form.getByLabel('Subject')).toHaveValue(standard)
       await form.getByRole('radio', { name: /Later, at/ }).check()
@@ -126,7 +126,9 @@ test.describe('invoice emails follow the workflow and whether the invoice is pai
       await expect(form.getByLabel('Subject')).toHaveValue(TRADE_PAID)
       await expect(form.getByTestId('send-preview-subject')).toHaveText(`Trade invoice ${issued.number}, paid: thank you`)
       await page.screenshot({ path: 'e2e-screenshots/invoice-paid-send-form.png', fullPage: true })
-      await expect(page.getByTestId('payment-text')).toHaveText(paymentText)
+      // Settled in full by a later payment, the invoice says so instead of
+      // asking to be paid (#191).
+      await expect(page.getByTestId('payment-text')).toHaveText('This invoice has already been paid. Thank you!')
     })
   })
 })

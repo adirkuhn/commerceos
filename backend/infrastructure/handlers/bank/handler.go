@@ -22,6 +22,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -93,7 +94,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds
 	conns := repositories.NewBankConnectionRepo()
 	return appbanking.NewService(db, repo, outbox).
 		WithShop(repositories.NewTenantSettingsRepo(db)).
-		WithMatching(repo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox), repositories.NewIncomingDocumentRepo(db)).
+		WithMatching(repo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox),
+			repositories.NewIncomingDocumentRepo(db), incominghandler.PaymentService(db, outbox)).
 		WithProposals(repo).
 		WithBatches(repo, repositories.NewCompanyProfileRepo(db)).
 		WithFeeds(feeds, conns, conns, notifier).

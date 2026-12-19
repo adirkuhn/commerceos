@@ -37,7 +37,7 @@ docker-compose.yml     local stack (Postgres + MinIO are external networks, not 
 - **Response envelope:** `{data, error:{code,message}}`. Paths `/api/v1/...`, UUIDs only.
 - **Money:** integer minor units; percentages in basis points. No money library.
 - **Secrets:** integration credentials encrypted at rest (`internal/crypto`, `INTEGRATIONS_ENCRYPTION_SECRET`).
-- **Auth/RBAC:** roles `super_admin`, `customer_owner`, `customer_admin`, `customer_user` (read-only by default). `middleware.JWT`, `RequireRole`, `RequireRoleForWrites`, `RequirePermission(rule)` (IAM group rules `{system}.{resource}.{action}`).
+- **Auth/RBAC:** roles `super_admin`, `customer_owner`, `customer_admin`, `customer_user` (read-only by default). `middleware.JWT`, `RequireRole`, `RequireRoleForWrites`, `RoleGuard` with group rules `{system}.{resource}.{action}`, one per kind of change on one kind of record (`backend/cmd/api/route_access.go`).
 
 ## 4. Processes (`backend/cmd`)
 

@@ -22,6 +22,12 @@ describe('activityText', () => {
     expect(activityText(t('nl'), { activity_type: 'invoice_rule_held', summary: 'x', metadata: { rule_name: 'POS', lines: 2 } })).toContain('0% btw')
   })
 
+  it('says a rule kept a paid order\'s invoice as draft rather than email it asking to be paid (#205)', () => {
+    const held = { activity_type: 'invoice_rule_held', summary: 'x', metadata: { rule_name: 'Woo', invoice_id: 'i', reason: 'email_needs_settle' } }
+    expect(activityText(t('en'), held)).toBe('Rule “Woo” kept the invoice as draft: it emails without recording the payment, and the order is paid')
+    expect(activityText(t('nl'), held)).toContain('betaald')
+  })
+
   it('says the till charged no VAT on lines that were taxed', () => {
     expect(activityText(t('en'), { activity_type: 'untaxed_lines_taxed', summary: 'x', metadata: { lines: 2 } }))
       .toBe("The till charged no VAT on 2 line(s): taxed at the product's VAT code, else the shop's default. Check the till's tax settings.")

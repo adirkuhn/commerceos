@@ -152,6 +152,12 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 			return nil
 		}
 	}
+	// A rule saved before #205 can email without recording the payment:
+	// on a paid order that emails "please pay". Kept as a draft instead.
+	if rule.Action == workflows.RuleIssue && rule.SendEmail && !rule.Settle && paidFor(order) {
+		a.heldUnsettled(ctx, rule, order, inv.ID)
+		return nil
+	}
 	paid := false
 	if rule.Action == workflows.RuleIssue {
 		// A paid order's invoice says it was paid only with its payment
@@ -319,6 +325,25 @@ func (a *Applier) held(ctx context.Context, rule workflows.OrderRule, order *oms
 	}
 	if _, err := a.d.Notifier.Execute(ctx, appnotifications.CreateNotificationInput{Type: notificationsDomain.TypeOrderRuleHeld,
 		Params: map[string]any{"number": order.Number, "rule": rule.Name, "lines": lines}, Link: "/invoices/" + invoiceID}); err != nil {
+		log.Printf("order %s: notify rule held: %v", order.ID, err)
+	}
+}
+
+// heldUnsettled tells the shop and the order's activity that a rule which
+// emails without recording the payment kept a paid order's invoice as a
+// draft: not issued or emailed, so the customer is never asked to pay
+// again.
+func (a *Applier) heldUnsettled(ctx context.Context, rule workflows.OrderRule, order *oms.SalesOrder, invoiceID string) {
+	const reason = "email_needs_settle"
+	a.record(ctx, order.ID, oms.ActivityTypeInvoiceRuleHeld,
+		"Rule "+rule.Name+" kept the invoice as draft: it emails without recording the payment, and the order is paid",
+		map[string]any{"rule_name": rule.Name, "invoice_id": invoiceID, "reason": reason},
+		events.OrderRuleHeld, eventrecord.Data{"rule_id": rule.ID, "invoice_id": invoiceID, "reason": reason})
+	if a.d.Notifier == nil {
+		return
+	}
+	if _, err := a.d.Notifier.Execute(ctx, appnotifications.CreateNotificationInput{Type: notificationsDomain.TypeOrderRuleHeldUnsettled,
+		Params: map[string]any{"number": order.Number, "rule": rule.Name}, Link: "/invoices/" + invoiceID}); err != nil {
 		log.Printf("order %s: notify rule held: %v", order.ID, err)
 	}
 }

@@ -14,7 +14,7 @@ var Types = []Type{
 	TypeChannelSyncFailing, TypeChannelSyncRecovered,
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
 	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
-	TypeOrderRuleFailed, TypeOrderRuleHeld,
+	TypeOrderRuleFailed, TypeOrderRuleHeld, TypeOrderRuleHeldUnsettled,
 	TypeIncomingEmailFailing,
 	TypeBankConnectionFailing, TypeBankConsentExpiring,
 }
@@ -250,6 +250,11 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.English:    {Title: "Invoice for order {{number}} kept as draft", Message: "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT. Check their VAT and issue it."},
 		locale.Portuguese: {Title: "Fatura do pedido {{number}} mantida como rascunho", Message: "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA. Confira o IVA delas e emita a fatura."},
 		locale.Dutch:      {Title: "Factuur voor order {{number}} als concept bewaard", Message: "Regel “{{rule}}” heeft de factuur als concept bewaard: {{lines}} regel(s) met 0% btw. Controleer de btw ervan en verstuur de factuur."},
+	},
+	TypeOrderRuleHeldUnsettled: {
+		locale.English:    {Title: "Invoice for order {{number}} kept as draft", Message: "Rule “{{rule}}” emails the invoice without recording the payment, and this order is paid. Turn on recording the payment in the rule, then issue the invoice."},
+		locale.Portuguese: {Title: "Fatura do pedido {{number}} mantida como rascunho", Message: "A regra “{{rule}}” envia a fatura por e-mail sem registrar o pagamento, e este pedido está pago. Ative o registro do pagamento na regra e depois emita a fatura."},
+		locale.Dutch:      {Title: "Factuur voor order {{number}} als concept bewaard", Message: "Regel “{{rule}}” mailt de factuur zonder de betaling vast te leggen, en deze order is betaald. Zet het vastleggen van de betaling aan in de regel en maak de factuur daarna definitief."},
 	},
 	TypeIncomingEmailFailing: {
 		locale.English:    {Title: "Mailbox for documents not read", Message: "The mailbox for incoming documents could not be read. Its settings say why; it is tried again later."},

@@ -7,7 +7,8 @@ import { formatMonthName } from '../../format/date'
 // text can be typed; two selects can only make a real month.
 // value and onChange use 'YYYY-MM', '' for none: until both a month and a
 // year are chosen, onChange gets ''. With min ('YYYY-MM'), no earlier
-// month is offered, and a pick before it gets '' too.
+// month is offered: choosing min's year with an earlier month moves the
+// month up to min's; a month before min's year still gets ''.
 export function MonthYearSelect({ value, onChange, labelledBy, disabled, className, fromYear = 2000, min }: {
   value: string
   onChange: (month: string) => void
@@ -41,6 +42,9 @@ export function MonthYearSelect({ value, onChange, labelledBy, disabled, classNa
   const tooEarly = (m: string) => !!minYear && year === minYear && m < minMonth
 
   const pick = (y: string, m: string) => {
+    // min's year with an earlier month (the year just changed): keep the
+    // year and move the month up to min's, so the choice is not lost.
+    if (y && m && y === minYear && m < minMonth) m = minMonth
     setYear(y)
     setMonth(m)
     const v = y && m ? `${y}-${m}` : ''

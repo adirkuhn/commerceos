@@ -9,7 +9,7 @@
     "nameField": "Nome *",
     "nameRequired": "O nome é obrigatório",
     "newButton": "+ Novo grupo",
-    "newRule": "Nova regra de permissão",
+    "newRule": "Permissão a conceder",
     "newTitle": "Novo grupo",
     "noMembers": "Nenhum membro ainda.",
     "none": "Nenhum grupo ainda.",
@@ -34,13 +34,38 @@
   },
   "permissions": {
     "assignFailed": "Não foi possível atribuir a permissão",
-    "assigning": "Atribuindo...",
-    "format": "Formato: {sistema}.{recurso}.{ação} — ex.: pms.product.create",
-    "loading": "Carregando permissões...",
-    "none": "Nenhuma permissão atribuída.",
-    "title_one": "Permissões ({{count}})",
-    "title_many": "Permissões ({{count}})",
-    "title_other": "Permissões ({{count}})"
+    "assigning": "Atribuindo..."
+  },
+  "rules": {
+    "actionOwnCheck": "A própria ação verifica, não uma única requisição.",
+    "actions": {
+      "create": "adicionar",
+      "delete": "excluir",
+      "update": "alterar"
+    },
+    "allows": "Permite:",
+    "label": "{{resource}}: {{action}}",
+    "notChecked": "Nada verifica mais esta permissão: ela não dá acesso a nada.",
+    "pick": "Escolha uma permissão…",
+    "search": "Buscar permissões",
+    "systems": {
+      "assistant": "Assistente",
+      "buying": "Compras",
+      "contacts": "Contatos",
+      "deliveries": "Entregas próprias",
+      "finance": "Finanças",
+      "iam": "Usuários e grupos",
+      "integrations": "Integrações",
+      "marketing": "Marketing",
+      "messages": "Mensagens",
+      "oms": "Vendas",
+      "platform": "Plataforma",
+      "pms": "Produtos",
+      "settings": "Configurações",
+      "shipping": "Envio",
+      "storefront": "Loja virtual",
+      "wms": "Estoque"
+    }
   },
   "unexpectedError": "Erro inesperado",
   "unknownError": "Erro desconhecido",

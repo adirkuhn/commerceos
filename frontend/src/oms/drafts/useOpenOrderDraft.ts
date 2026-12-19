@@ -6,6 +6,7 @@ import type { PriceListRow } from '../../pricelist/types'
 import type { OrderDraft } from '../create/orderDraft'
 import { getOrderDraft } from './draftsApi'
 import { draftFromContent } from './orderDraftContent'
+import { showApiError } from '../../components/common/errorToast'
 
 // A saved draft order opened in the form: its lines at their products'
 // current VAT rate and stock, and its customer. Null draft until loaded
@@ -22,7 +23,7 @@ export function useOpenOrderDraft(token: string, draftId: string | null) {
       const codes = [...new Set((d.content.line_items ?? []).filter(li => li.sku_id && li.sku_code).map(li => li.sku_code!))]
       const [pages, c] = await Promise.all([
         Promise.all(codes.map(code => listPriceList(token, { search: code, perPage: 20 }).then(p => p.rows))),
-        d.content.customer_id ? getCustomer(token, d.content.customer_id).catch(() => null) : Promise.resolve(null),
+        d.content.customer_id ? getCustomer(token, d.content.customer_id).catch(err => { showApiError(err); return null }) : Promise.resolve(null),
       ])
       if (cancelled) return
       const rows = new Map<string, PriceListRow>(pages.flat().map(r => [r.sku_id, r]))

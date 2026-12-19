@@ -90,6 +90,14 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
+// PaymentService builds the incoming use case for what records and
+// deletes a document's payments elsewhere (banking's matching), so the
+// document's rules and events stay the incoming use case's.
+func PaymentService(db *gorm.DB, outbox eventrecord.Enqueuer) *appincoming.Service {
+	return appincoming.NewService(db, repositories.NewIncomingDocumentRepo(db), repositories.NewVATCodeRepo(db),
+		repositories.NewTenantSettingsRepo(db), nil, outbox)
+}
+
 func (h *Handler) ListIncomingDocuments(c *gin.Context, p genincoming.ListIncomingDocumentsParams) {
 	f := incoming.Filter{SupplierID: deref(p.SupplierId), Query: deref(p.Q)}
 	if p.Kind != nil {
