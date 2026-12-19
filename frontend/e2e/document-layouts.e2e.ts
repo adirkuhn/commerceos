@@ -1,4 +1,4 @@
-import { test, expect, api, mintToken, API_BASE_URL } from './fixtures'
+import { test, expect, api, mintToken, makeOrder, API_BASE_URL } from './fixtures'
 
 type Layout = Record<string, unknown> & { id: string; kind: 'quote' | 'order' | 'invoice'; name: string; style: string; is_default: boolean }
 
@@ -23,9 +23,6 @@ test.describe('document layouts and PDFs', () => {
     test.setTimeout(90_000)
     const before = await api<Layout[]>(request, token, '/document-layouts', { method: 'GET' })
     test.skip(before.some(l => l.kind === 'invoice'), 'the shop has invoice layouts of its own')
-    const modules = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    const invoicesWasOn = modules.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
     let draftId = ''
     try {
       await page.goto('/settings/layouts')
@@ -94,15 +91,11 @@ test.describe('document layouts and PDFs', () => {
       expect(after.layout_id, 'its invoice prints in the default again').toBeNull()
     } finally {
       if (draftId) await api(request, token, `/invoices/${draftId}`, { method: 'DELETE' }).catch(() => undefined)
-      if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
     }
   })
 
   test('an invoice prints as a PDF in its document language', async ({ request }) => {
     const token = mintToken()
-    const modules = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    const wasOn = modules.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!wasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
     const draft = await api<{ id: string }>(request, token, '/invoices', { method: 'POST', body: {
       language: 'nl',
       bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' },
@@ -116,22 +109,25 @@ test.describe('document layouts and PDFs', () => {
       expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-')
     } finally {
       await api(request, token, `/invoices/${draft.id}`, { method: 'DELETE' })
-      if (!wasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
     }
   })
 
   test('a sales order prints as an order confirmation PDF', async ({ page, request, token }) => {
-    const { data } = await (await request.get(`${API_BASE_URL}/sales-orders?per_page=1`, { headers: { Authorization: `Bearer ${token}` } })).json()
-    test.skip(!data?.sales_orders?.length, 'the shop has no orders')
-    const order = data.sales_orders[0]
-    const res = await request.get(`${API_BASE_URL}/sales-orders/${order.id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
-    expect(res.status()).toBe(200)
-    expect(res.headers()['content-type']).toBe('application/pdf')
-    expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-')
+    // An order of its own: the shop's newest may be another spec's, deleted half way (#224).
+    const order = await makeOrder(request, token)
+    test.skip(!order, 'tenant needs a warehouse and a sales VAT code')
+    try {
+      const res = await request.get(`${API_BASE_URL}/sales-orders/${order!.id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
+      expect(res.status()).toBe(200)
+      expect(res.headers()['content-type']).toBe('application/pdf')
+      expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-')
 
-    await page.goto(`/sales-orders/${order.id}`)
-    await expect(page.getByRole('button', { name: 'Download' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
-    await page.screenshot({ path: 'e2e-screenshots/order-actions.png' })
+      await page.goto(`/sales-orders/${order!.id}`)
+      await expect(page.getByRole('button', { name: 'Download' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+      await page.screenshot({ path: 'e2e-screenshots/order-actions.png' })
+    } finally {
+      await order!.remove()
+    }
   })
 })

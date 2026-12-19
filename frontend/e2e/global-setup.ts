@@ -15,14 +15,52 @@ const API_BASE_URL = process.env.E2E_API_BASE_URL ?? 'https://api-commerceos.dev
 // Every module but the assistant, which calls an outside AI service.
 const MODULES_OFF = new Set(['assistant'])
 
-function token(tenantId: string, secret: string): string {
+export function token(tenantId: string, secret: string): string {
   const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url')
   const now = Math.floor(Date.now() / 1000)
   const head = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ user_id: randomUUID(), tenant_id: tenantId, role: 'customer_owner', iat: now, exp: now + 3600 })}`
   return `${head}.${createHmac('sha256', secret).update(head).digest('base64url')}`
 }
 
+// The module switches specs need on are switched on here, once, before any
+// spec runs. A spec that switched a shared module on and back off around
+// its tests could switch it off under another spec running alongside (#224).
+// For the dev shop, global teardown switches back off what this turned on.
+const MODULES_ON = ['invoices']
+
+export const SWITCHED_ON_ENV = 'E2E_MODULES_SWITCHED_ON'
+
+async function switchOnForDevShop(tenantId: string, secret: string) {
+  const ctx = await request.newContext({
+    ignoreHTTPSErrors: true,
+    extraHTTPHeaders: { Authorization: `Bearer ${token(tenantId, secret)}` },
+  })
+  try {
+    const res = await ctx.get(`${API_BASE_URL}/settings/modules`)
+    if (!res.ok()) throw new Error(`e2e setup: GET /settings/modules -> ${res.status()} ${await res.text()}`)
+    const modules = ((await res.json()) as { data: { id: string; enabled: boolean }[] }).data
+    const switched: string[] = []
+    for (const id of MODULES_ON) {
+      if (modules.find(m => m.id === id)?.enabled !== false) continue
+      const put = await ctx.put(`${API_BASE_URL}/settings/modules/${id}`, { data: { enabled: true } })
+      if (!put.ok()) throw new Error(`e2e setup: PUT /settings/modules/${id} -> ${put.status()} ${await put.text()}`)
+      switched.push(id)
+    }
+    // Global teardown runs in this same process and reads it back.
+    process.env[SWITCHED_ON_ENV] = switched.join(',')
+  } finally {
+    await ctx.dispose()
+  }
+}
+
 export default async function globalSetup() {
+  // Without the settings every spec skips; nothing to switch on.
+  if (process.env.E2E_TENANT_ID && process.env.E2E_JWT_SECRET) {
+    await switchOnForDevShop(process.env.E2E_TENANT_ID, process.env.E2E_JWT_SECRET)
+    return
+  }
+  // A test shop has every module but MODULES_OFF switched on below,
+  // MODULES_ON among them.
   if (process.env.E2E_TEST_SHOP !== '1' || process.env.E2E_TENANT_ID) return
   const secret = process.env.E2E_JWT_SECRET ?? ''
   if (!secret) throw new Error('E2E_TEST_SHOP=1 needs E2E_JWT_SECRET')

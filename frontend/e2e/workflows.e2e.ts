@@ -8,7 +8,6 @@ type Inv = { id: string; status: string; bill_to: { name: string } }
 
 test.describe('invoice workflows', () => {
   test.describe.configure({ mode: 'serial' })
-  let invoicesWasOn = false
   const drafts: string[] = []
 
   const cleanUp = async (request: Parameters<typeof api>[0]) => {
@@ -21,16 +20,11 @@ test.describe('invoice workflows', () => {
 
   test.beforeEach(async ({ page, request }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
-    const token = mintToken()
-    const list = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    invoicesWasOn = list.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
     await cleanUp(request)
   })
 
   test.afterEach(async ({ request }) => {
     await cleanUp(request)
-    if (!invoicesWasOn) await api(request, mintToken(), '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
   })
 
   test('a workflow with its own term and Dutch payment text, previewed on a sample invoice', async ({ page, request, token }) => {

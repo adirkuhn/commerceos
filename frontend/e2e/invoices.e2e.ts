@@ -12,15 +12,11 @@ type Inv = { id: string; status: string; number: string; lines: unknown[]; total
 
 test.describe('sales invoices', () => {
   test.describe.configure({ mode: 'serial' })
-  let invoicesWasOn = false
   const made: string[] = []
 
   test.beforeEach(async ({ page, request }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const token = mintToken()
-    const list = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    invoicesWasOn = list.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
     // Drafts a failed earlier run left behind. Only old ones: other specs
     // running at the same time make "(e2e)" drafts of their own.
     type Listed = Inv & { bill_to: { name: string }; created_at: string }
@@ -42,7 +38,6 @@ test.describe('sales invoices', () => {
       if (inv?.status === 'draft') await api(request, token, `/invoices/${id}`, { method: 'DELETE' })
       else if ((inv as { external?: boolean } | null)?.external) await api(request, token, `/invoices/${id}/external`, { method: 'DELETE' })
     }
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
   })
 
   test('a draft for someone without a customer, typed line by line', async ({ page, request }) => {
