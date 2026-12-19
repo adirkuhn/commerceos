@@ -322,6 +322,17 @@ var routeAccess = middleware.RouteAccess{
 		"/api/v1/admin",
 	},
 
+	// Routes that also remove a record the request names in its body:
+	// without one of these rules (the record's own), only a record the
+	// caller made (tenant.OwnRecordsOnly; the use case checks it).
+	OwnRecordUnless: map[string][]iamDomain.Rule{
+		// Confirming a draft (draft_id) removes it, like discarding it:
+		// "create orders" alone confirms one's own drafts; the drafts'
+		// delete rule, owners and admins any draft (application/oms
+		// CreateSalesOrderUseCase).
+		"POST /api/v1/sales-orders": {"oms.sales_order_drafts.delete"},
+	},
+
 	// Sent as POST because the list of ids is long, but they only read.
 	Read: []string{
 		"POST /api/v1/invoices/bulk/pdf",

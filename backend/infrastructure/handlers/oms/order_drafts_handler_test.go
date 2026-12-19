@@ -3,6 +3,7 @@ package oms_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -177,4 +178,35 @@ func TestCreateSalesOrder_confirmsADraft(t *testing.T) {
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	require.NotNil(t, create.gotInput.DraftID)
 	assert.Equal(t, draftID, *create.gotInput.DraftID)
+}
+
+// #231 follow-up: a caller who may confirm only their own drafts gets 403
+// SALES_ORDER_DRAFT_NOT_YOURS for a colleague's draft; their own goes
+// through.
+func TestCreateSalesOrder_confirmingAColleaguesDraftIsRefused(t *testing.T) {
+	const theirs = "7b1e2d3c-4f50-4a6b-8c7d-8e9fa0b1c2d3"
+	send := func(id string) *httptest.ResponseRecorder {
+		create := &stubCreateSalesOrder{out: &appoms.CreateSalesOrderResult{SalesOrder: omsDomain.SalesOrder{ID: "so-1"}}}
+		if id == theirs {
+			create.err = fmt.Errorf("createSalesOrder: %w", omsDomain.ErrOrderDraftNotYours)
+		}
+		r := newTestRouter(&stubListSalesOrders{}, &stubGetSalesOrder{}, create, &stubUpdateSalesOrder{},
+			&stubDeleteSalesOrder{}, &stubLinkLineItemSKU{}, &stubRetryStockDecrement{}, &stubForceAcceptStock{})
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/sales-orders", strings.NewReader(`{"draft_id":"`+id+`","warehouse_id":"w-1","currency_code":"EUR",
+			"occurred_at":"2026-11-27T09:00:00Z","line_items":[{"free_line":true,"name":"Installation","quantity":1,"price_minor_units":100}]}`))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		return w
+	}
+
+	w := send(theirs)
+	require.Equal(t, http.StatusForbidden, w.Code, w.Body.String())
+	var body struct {
+		Error struct{ Code string } `json:"error"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, "SALES_ORDER_DRAFT_NOT_YOURS", body.Error.Code)
+
+	assert.Equal(t, http.StatusCreated, send(draftID).Code)
 }

@@ -76,6 +76,13 @@ type RouteAccess struct {
 	// route with a path parameter must be listed here, with a test proving
 	// its use case checks it (cmd/api TestRouteRulesNeverWiden).
 	OwnRecordOnly []string
+	// OwnRecordUnless: routes that also change a record the request names
+	// in its body, not its path -- POST /sales-orders with a draft_id
+	// removes that draft (#231 follow-up). A customer_user let through by
+	// the route's rule but holding none of the listed rules (the record's
+	// own) carries tenant.WithOwnRecordsOnly, and the use case refuses a
+	// record the caller didn't make.
+	OwnRecordUnless map[string][]iamDomain.Rule
 	// OwnerOnly: writes behind a fixed owner/admin role gate
 	// (RequireRole / RequireRoleForWrites on their group, or a check in
 	// their handler) -- settings, the ledger, the journal, ... No rule
@@ -454,6 +461,16 @@ func (g *RoleGuard) Handler() gin.HandlerFunc {
 		if !allowed {
 			FailErr(c, http.StatusForbidden, "FORBIDDEN", fmt.Errorf("%w: %s", ErrReadOnlyRole, rule))
 			return
+		}
+		if anyRecord, ok := g.access.OwnRecordUnless[RouteKey(c.Request.Method, c.FullPath())]; ok && !tenant.OwnRecordsOnly(c.Request.Context()) {
+			held, err := g.holdsAny(ctx, claims.UserID, anyRecord)
+			if err != nil {
+				Fail(c, http.StatusInternalServerError, "INTERNAL", "permission check failed")
+				return
+			}
+			if !held {
+				c.Request = c.Request.WithContext(tenant.WithOwnRecordsOnly(c.Request.Context()))
+			}
 		}
 		c.Next()
 	}
