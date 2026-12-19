@@ -373,3 +373,31 @@ func TestDeletePaymentInTx_deletesABankPaymentWithItsEvent(t *testing.T) {
 
 	assert.ErrorIs(t, d.svc(t).DeletePaymentInTx(shopCtx(), doc.ID, "gone"), incoming.ErrPaymentNotFound)
 }
+
+// Banking books a payment that waited for its bank transaction through
+// the use case, in its own transaction (#224): one incoming.payment.booked
+// naming the transaction, the payload it had when banking recorded it.
+func TestBookPaymentInTx_booksAWaitingPaymentOnItsBankTransaction(t *testing.T) {
+	d := newDeps()
+	doc := bookedDoc(t, d)
+	got, err := d.svc(t).RecordPayment(shopCtx(), doc.ID, appincoming.PaymentInput{PaidOn: today, AmountMinor: 2420})
+	require.NoError(t, err)
+	p := got.Payments[0]
+	txID := "tx-1"
+	p.BankTransactionID, p.BankLink = &txID, "auto"
+	before := len(d.outbox.Events)
+
+	require.NoError(t, d.svc(t).BookPaymentInTx(shopCtx(), p))
+
+	stored := d.repo.byID[doc.ID].Payments[0]
+	assert.Equal(t, str("tx-1"), stored.BankTransactionID)
+	assert.Equal(t, "auto", stored.BankLink)
+	require.Len(t, d.outbox.Events, before+1, "one event")
+	e := d.outbox.Events[len(d.outbox.Events)-1]
+	assert.Equal(t, events.IncomingPaymentBooked.Subject, e.Subject)
+	assert.Equal(t, p.ID, e.Payload["entity_id"])
+	assert.Equal(t, map[string]any{"document_id": doc.ID, "bank_transaction_id": "tx-1"}, e.Data())
+
+	p.ID = "nope"
+	assert.ErrorIs(t, d.svc(t).BookPaymentInTx(shopCtx(), p), incoming.ErrPaymentNotFound)
+}

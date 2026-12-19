@@ -282,12 +282,7 @@ func (s *Service) BookPaymentOn(ctx context.Context, invoiceID, paymentID, accou
 				return invoices.ErrPaymentBooked
 			}
 			p.LedgerAccountID = &accountID
-			if err := s.repo.BookPayment(ctx, p); err != nil {
-				return err
-			}
-			return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentBooked, p.ID, eventrecord.Data{
-				"invoice_id": inv.ID, "ledger_account_id": accountID,
-			})
+			return s.bookPayment(ctx, p)
 		}
 		return invoices.ErrPaymentNotFound
 	})
@@ -295,6 +290,30 @@ func (s *Service) BookPaymentOn(ctx context.Context, invoiceID, paymentID, accou
 		return fmt.Errorf("bookInvoicePaymentOn: %w", err)
 	}
 	return nil
+}
+
+// BookPaymentInTx books p, a payment that waited for its bank transaction,
+// on the transaction p now names (p.BankTransactionID, p.BankLink), in the
+// caller's transaction: how banking matches a waiting payment, with the
+// same event as BookPaymentOn. The caller found p waiting.
+func (s *Service) BookPaymentInTx(ctx context.Context, p invoices.Payment) error {
+	return s.bookPayment(ctx, p)
+}
+
+// bookPayment stores where waiting payment p went (a bank transaction or
+// a ledger account) and records it as an event.
+func (s *Service) bookPayment(ctx context.Context, p invoices.Payment) error {
+	if err := s.repo.BookPayment(ctx, p); err != nil {
+		return err
+	}
+	data := eventrecord.Data{"invoice_id": p.InvoiceID}
+	switch {
+	case p.BankTransactionID != nil:
+		data["bank_transaction_id"] = *p.BankTransactionID
+	case p.LedgerAccountID != nil:
+		data["ledger_account_id"] = *p.LedgerAccountID
+	}
+	return eventrecord.Record(ctx, s.outbox, events.InvoicePaymentBooked, p.ID, data)
 }
 
 // CreateCreditNote drafts a credit note for an issued invoice: its lines

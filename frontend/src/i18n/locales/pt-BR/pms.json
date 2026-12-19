@@ -285,6 +285,7 @@
   "errors": {
     "addSku": "Não foi possível adicionar o SKU",
     "chooseMergeTarget": "escolha o produto com o qual mesclar",
+    "createSimpleProduct": "Nada foi salvo: {{reason}} Corrija e salve novamente.",
     "enableVariants": "Não foi possível ativar as variações",
     "mergePreview": "Não foi possível pré-visualizar a mesclagem",
     "saveProduct": "Não foi possível salvar o produto",

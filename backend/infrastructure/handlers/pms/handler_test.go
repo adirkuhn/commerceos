@@ -82,6 +82,17 @@ func (s *stubCreateProduct) Execute(_ context.Context, _ apppms.CreateProductInp
 	return s.out, s.err
 }
 
+type stubCreateSimpleProduct struct {
+	out   *apppms.ProductDetail
+	err   error
+	gotIn apppms.CreateSimpleProductInput
+}
+
+func (s *stubCreateSimpleProduct) Execute(_ context.Context, in apppms.CreateSimpleProductInput) (*apppms.ProductDetail, error) {
+	s.gotIn = in
+	return s.out, s.err
+}
+
 type stubGetProduct struct {
 	out *apppms.ProductDetail
 	err error
@@ -397,6 +408,7 @@ type stubs struct {
 	deleteCategory         stubDeleteCategory
 	listProducts           stubListProducts
 	createProduct          stubCreateProduct
+	createSimpleProduct    stubCreateSimpleProduct
 	getProduct             stubGetProduct
 	updateProduct          stubUpdateProduct
 	duplicateProduct       stubDuplicateProduct
@@ -469,6 +481,7 @@ func newTestHandler(s *stubs) *pmshandler.Handler {
 		&s.setAutomaticCostPrice,
 		&s.listSKUSupplierCosts,
 		&s.getSKUSummary,
+		&s.createSimpleProduct,
 	)
 }
 

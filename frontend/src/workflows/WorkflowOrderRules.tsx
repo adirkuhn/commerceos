@@ -83,9 +83,9 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
       draft.settle = false
     }
     // An emailed invoice records the payment (#205): without it a paid
-    // order's invoice asks the customer to pay again.
+    // order's invoice asks the customer to pay again. Settle is locked
+    // while the invoice is emailed (#224).
     if (p.send_email) draft.settle = true
-    if (p.settle === false) draft.send_email = false
     patch(row.key, { draft })
   }
 
@@ -209,8 +209,9 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
                 </select>
               </div>
               {d.action === 'issue' && (
-                <label className="flex items-center gap-2 text-xs text-ink-2 pb-1.5">
-                  <input type="checkbox" checked={d.settle} onChange={e => edit(row, { settle: e.target.checked })} /> {t('orderRules.settle')}
+                <label className={`flex items-center gap-2 text-xs pb-1.5 ${d.send_email && d.settle ? 'text-ink-4' : 'text-ink-2'}`}>
+                  <input type="checkbox" checked={d.settle} onChange={e => edit(row, { settle: e.target.checked })}
+                    disabled={d.send_email && d.settle} aria-describedby={d.send_email ? `${id}-settle-with-email` : undefined} /> {t('orderRules.settle')}
                 </label>
               )}
               {d.action === 'issue' && (
@@ -225,7 +226,7 @@ export function WorkflowOrderRules({ token, workflowId }: { token: string; workf
               )}
             </div>
             {d.action === 'issue' && d.settle && <p className="text-2xs text-ink-4">{t('orderRules.settleHelp')}</p>}
-            {d.action === 'issue' && d.send_email && <p className="text-2xs text-ink-4">{t('orderRules.settleWithEmail')}</p>}
+            {d.action === 'issue' && d.send_email && <p id={`${id}-settle-with-email`} className="text-2xs text-ink-4">{t('orderRules.settleWithEmail')}</p>}
             {d.action === 'issue' && <p className="text-2xs text-ink-4">{t(d.hold_zero_vat ? 'orderRules.holdZeroVatHelp' : 'orderRules.holdZeroVatOffHelp')}</p>}
             {row.saved?.enabled && row.saved.active_from && <p className="text-2xs text-ink-4">{t('orderRules.activeFrom', { date: formatDate(row.saved.active_from) })}</p>}
             {row.error && <p role="alert" className="text-2xs text-danger">{row.error}</p>}

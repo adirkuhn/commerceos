@@ -33,38 +33,49 @@ func NewCreateProductUseCase(db *gorm.DB, productRepo pmsDomain.ProductRepositor
 }
 
 func (uc *CreateProductUseCase) Execute(ctx context.Context, in CreateProductInput) (*pmsDomain.Product, error) {
-	var product pmsDomain.Product
+	var product *pmsDomain.Product
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		slug := Slugify(in.Name)
-		_, err := uc.productRepo.FindBySlug(ctx, slug)
-		if err == nil {
-			return pmsDomain.ErrDuplicateSlug
-		}
-		if !errors.Is(err, pmsDomain.ErrProductNotFound) {
-			return err
-		}
-
-		now := time.Now()
-		product = pmsDomain.Product{
-			TenantID:                    tenant.IDFromContext(ctx),
-			CategoryID:                  in.CategoryID,
-			Name:                        in.Name,
-			Slug:                        slug,
-			Description:                 in.Description,
-			Status:                      in.Status,
-			HasVariants:                 in.HasVariants,
-			SyncVariantsAsWooVariations: in.SyncVariantsAsWooVariations,
-			Tags:                        in.Tags,
-			CreatedAt:                   now,
-			UpdatedAt:                   now,
-		}
-		if err := uc.productRepo.Create(ctx, &product); err != nil {
-			return err
-		}
-		return enqueueProductChanged(ctx, uc.outboxRepo, product.ID)
+		var err error
+		product, err = uc.create(ctx, in)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("createProduct: %w", err)
+	}
+	return product, nil
+}
+
+// create writes the product and its pms.product.changed event inside the
+// caller's tenant.WithTenant transaction (see CreateSimpleProductUseCase).
+func (uc *CreateProductUseCase) create(ctx context.Context, in CreateProductInput) (*pmsDomain.Product, error) {
+	slug := Slugify(in.Name)
+	_, err := uc.productRepo.FindBySlug(ctx, slug)
+	if err == nil {
+		return nil, pmsDomain.ErrDuplicateSlug
+	}
+	if !errors.Is(err, pmsDomain.ErrProductNotFound) {
+		return nil, err
+	}
+
+	now := time.Now()
+	product := pmsDomain.Product{
+		TenantID:                    tenant.IDFromContext(ctx),
+		CategoryID:                  in.CategoryID,
+		Name:                        in.Name,
+		Slug:                        slug,
+		Description:                 in.Description,
+		Status:                      in.Status,
+		HasVariants:                 in.HasVariants,
+		SyncVariantsAsWooVariations: in.SyncVariantsAsWooVariations,
+		Tags:                        in.Tags,
+		CreatedAt:                   now,
+		UpdatedAt:                   now,
+	}
+	if err := uc.productRepo.Create(ctx, &product); err != nil {
+		return nil, err
+	}
+	if err := enqueueProductChanged(ctx, uc.outboxRepo, product.ID); err != nil {
+		return nil, err
 	}
 	return &product, nil
 }

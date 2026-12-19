@@ -102,10 +102,16 @@ describe('workflow order -> invoice rules', () => {
     await userEvent.click(box.getByRole('button', { name: 'Save rule' }))
     await waitFor(() => expect(api.updateOrderRule).toHaveBeenCalledWith('tok', 'r-1', expect.objectContaining({ send_email: true, settle: true })))
 
+    // Locked while the invoice is emailed (#224), with the reason.
+    expect(settle).toBeDisabled()
+    expect(settle).toHaveAccessibleDescription(/An emailed invoice records the payment/)
+    await userEvent.click(email)
+    expect(email).not.toBeChecked()
+    expect(settle).toBeEnabled()
+    expect(settle).toBeChecked()
+    expect(box.queryByText(/An emailed invoice records the payment/)).not.toBeInTheDocument()
     await userEvent.click(settle)
     expect(settle).not.toBeChecked()
-    expect(email).not.toBeChecked()
-    expect(box.queryByText(/An emailed invoice records the payment/)).not.toBeInTheDocument()
   })
 
   it('a rule saved before #205 that emails without recording the payment is fixed by ticking it', async () => {

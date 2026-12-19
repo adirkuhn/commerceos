@@ -2,9 +2,11 @@
 # commit and run on the runner (docker-compose.e2e.yml: its own Postgres, no
 # Traefik or MinIO). Every spec runs in one throwaway test shop
 # (frontend/e2e/global-setup.ts). Nightly and by hand; it does not block pull
-# requests. On a pull request it runs only when the pull request carries the
-# run-e2e label (added, or pushed to while labelled) or changes this setup
-# (the gate job decides; GitHub issue 206).
+# requests. On a pull request it runs when the pull request carries the
+# run-e2e label (added, or pushed to while labelled), or changes this setup,
+# the specs (frontend/e2e/**) or the backend code they drive
+# (backend/application/**, backend/cmd/api/**); the gate job decides (GitHub
+# issues 206, 224).
 #
 # By hand, specs / repeat_each / retries narrow a run, e.g. one spec three
 # times in a row without retries to show it is not flaky.
@@ -42,8 +44,9 @@ permissions:
   contents: read
 
 jobs:
-  # A pull request runs the suite only with the run-e2e label or when it
-  # changes the e2e setup itself; every other trigger always runs it.
+  # A pull request runs the suite with the run-e2e label or when it changes
+  # the e2e setup, a spec or the backend code the specs drive; every other
+  # trigger always runs it.
   gate:
     name: Run e2e?
     runs-on: ubuntu-24.04
@@ -73,8 +76,10 @@ jobs:
             run=true
           else
             files="$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')"
-            setup='\.github/workflows/e2e\.yml|docker-compose\.e2e\.yml|frontend/playwright\.config\.ts|frontend/e2e/(global-setup|global-teardown|test-shop)\.ts'
-            if grep -qxE "$setup" <<<"$files"; then run=true; fi
+            # A PR that changed specs or the API without the label skipped
+            # the suite and broke master (#206, #224).
+            paths='\.github/workflows/e2e\.yml|docker-compose\.e2e\.yml|frontend/playwright\.config\.ts|frontend/e2e/.+|backend/application/.+|backend/cmd/api/.+'
+            if grep -qxE "$paths" <<<"$files"; then run=true; fi
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
           echo "e2e runs: $run"

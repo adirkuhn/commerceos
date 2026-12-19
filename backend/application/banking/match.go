@@ -17,15 +17,15 @@ import (
 type Invoices interface {
 	Get(ctx context.Context, id string) (*invoices.Invoice, error)
 	List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error)
-	BookPayment(ctx context.Context, p invoices.Payment) error
 }
 
-// InvoicePayments records and deletes a sales invoice's payment through
-// the invoices use case, in matching's transaction: the invoice's rules
-// apply (an invoice that said it was paid asks to be paid again when its
-// payment goes) and it records the payment's events.
+// InvoicePayments records, books and deletes a sales invoice's payment
+// through the invoices use case, in matching's transaction: the invoice's
+// rules apply (an invoice that said it was paid asks to be paid again when
+// its payment goes) and it records the payment's events.
 type InvoicePayments interface {
 	AddPaymentInTx(ctx context.Context, p *invoices.Payment) error
+	BookPaymentInTx(ctx context.Context, p invoices.Payment) error
 	DeletePaymentInTx(ctx context.Context, invoiceID, paymentID string) error
 }
 
@@ -33,14 +33,14 @@ type InvoicePayments interface {
 type Incoming interface {
 	Get(ctx context.Context, id string) (*incoming.Document, error)
 	List(ctx context.Context, f incoming.Filter) ([]incoming.Document, error)
-	BookPayment(ctx context.Context, p incoming.Payment) error
 }
 
-// IncomingPayments records and deletes an incoming document's payment
-// through the incoming use case, in matching's transaction: the
+// IncomingPayments records, books and deletes an incoming document's
+// payment through the incoming use case, in matching's transaction: the
 // document's rules apply and it records the payment's events.
 type IncomingPayments interface {
 	AddPaymentInTx(ctx context.Context, p *incoming.Payment) error
+	BookPaymentInTx(ctx context.Context, p incoming.Payment) error
 	DeletePaymentInTx(ctx context.Context, documentID, paymentID string) error
 }
 
@@ -297,11 +297,10 @@ func (s *Service) payInvoice(ctx context.Context, t banking.Transaction, invoice
 			return banking.ErrCurrencyDiffers
 		}
 		p.BankTransactionID, p.BankLink = &t.ID, string(via)
-		if err := s.invoices.BookPayment(ctx, p); err != nil {
+		if err := s.invoicePays.BookPaymentInTx(ctx, p); err != nil {
 			return err
 		}
-		return s.matchedWaiting(ctx, t, banking.TargetInvoice, inv.ID, via, dir*amount,
-			events.InvoicePaymentBooked, p.ID, eventrecord.Data{"invoice_id": inv.ID, "bank_transaction_id": t.ID})
+		return s.matchedWaiting(ctx, t, banking.TargetInvoice, inv.ID, via, dir*amount)
 	}
 	if err := sameWay(inv.Settlement(s.now().UTC()).Balance, dir); err != nil {
 		return err
@@ -365,13 +364,10 @@ func waitingFor[P interface{ Waiting() bool }](payments []P, view func(P) payded
 }
 
 // matchedWaiting records a waiting payment matched with transaction t
-// (linked, with t's sign): the payment's booked event and t's matched.
-func (s *Service) matchedWaiting(ctx context.Context, t banking.Transaction, kind banking.Target, documentID string, via banking.Via,
-	linked int64, booked events.ActionType, paymentID string, data eventrecord.Data) error {
+// (linked, with t's sign), booked by its use case: drops the proposals
+// for it and records t's matched event.
+func (s *Service) matchedWaiting(ctx context.Context, t banking.Transaction, kind banking.Target, documentID string, via banking.Via, linked int64) error {
 	if err := s.dropProposals(ctx, t.ID, kind, documentID); err != nil {
-		return err
-	}
-	if err := eventrecord.Record(ctx, s.outbox, booked, paymentID, data); err != nil {
 		return err
 	}
 	return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{
@@ -417,11 +413,10 @@ func (s *Service) payIncoming(ctx context.Context, t banking.Transaction, docume
 			return banking.ErrCurrencyDiffers
 		}
 		p.BankTransactionID, p.BankLink = &t.ID, string(via)
-		if err := s.incoming.BookPayment(ctx, p); err != nil {
+		if err := s.incomingPays.BookPaymentInTx(ctx, p); err != nil {
 			return err
 		}
-		return s.matchedWaiting(ctx, t, banking.TargetIncoming, d.ID, via, dir*amount,
-			events.IncomingPaymentBooked, p.ID, eventrecord.Data{"document_id": d.ID, "bank_transaction_id": t.ID})
+		return s.matchedWaiting(ctx, t, banking.TargetIncoming, d.ID, via, dir*amount)
 	}
 	if err := sameWay(d.Settlement(s.now().UTC()).Balance, -dir); err != nil {
 		return err
@@ -646,9 +641,6 @@ func (s *Service) MatchRecorded(ctx context.Context, transactionID string, kind 
 		if err != nil {
 			return err
 		}
-		var event events.ActionType
-		var paymentID string
-		var data eventrecord.Data
 		var linked int64
 		switch kind {
 		case banking.TargetInvoice:
@@ -668,10 +660,9 @@ func (s *Service) MatchRecorded(ctx context.Context, transactionID string, kind 
 				return err
 			}
 			p.BankTransactionID, p.BankLink = &t.ID, string(banking.ViaAuto)
-			if err := s.invoices.BookPayment(ctx, p); err != nil {
+			if err := s.invoicePays.BookPaymentInTx(ctx, p); err != nil {
 				return err
 			}
-			event, paymentID, data = events.InvoicePaymentBooked, p.ID, eventrecord.Data{"invoice_id": inv.ID, "bank_transaction_id": t.ID}
 		case banking.TargetIncoming:
 			d, err := s.incoming.Get(ctx, documentID)
 			if err != nil {
@@ -689,18 +680,14 @@ func (s *Service) MatchRecorded(ctx context.Context, transactionID string, kind 
 				return err
 			}
 			p.BankTransactionID, p.BankLink = &t.ID, string(banking.ViaAuto)
-			if err := s.incoming.BookPayment(ctx, p); err != nil {
+			if err := s.incomingPays.BookPaymentInTx(ctx, p); err != nil {
 				return err
 			}
-			event, paymentID, data = events.IncomingPaymentBooked, p.ID, eventrecord.Data{"document_id": d.ID, "bank_transaction_id": t.ID}
 		default:
 			return banking.ErrLinkNotFound
 		}
 		ok = true
 		if err := s.dropProposals(ctx, t.ID, kind, documentID); err != nil {
-			return err
-		}
-		if err := eventrecord.Record(ctx, s.outbox, event, paymentID, data); err != nil {
 			return err
 		}
 		return eventrecord.Record(ctx, s.outbox, events.BankTransactionMatched, t.ID, eventrecord.Data{

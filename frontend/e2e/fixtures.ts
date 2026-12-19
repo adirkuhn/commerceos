@@ -160,6 +160,30 @@ export async function removeBankAccount(request: APIRequestContext, token: strin
   }
 }
 
+// A throwaway sales order of the test's own (one free line, no stock), for
+// a spec that only needs some order to open. Not "the shop's newest order":
+// that is often another spec's, deleted under it half way (#224).
+// undefined when the shop has no warehouse or sales VAT code; remove()
+// deletes it again.
+export interface E2EOrder { id: string; remove: () => Promise<void> }
+export async function makeOrder(request: APIRequestContext, token: string, status = 'processing'): Promise<E2EOrder | undefined> {
+  const [warehouse] = await api<{ id: string }[]>(request, token, '/inventory/warehouses', { method: 'GET' })
+  const vat = (await api<{ id: string; kind: string; active: boolean }[]>(request, token, '/vat-codes', { method: 'GET' }))
+    .find(c => c.kind === 'sales' && c.active)
+  if (!warehouse || !vat) return undefined
+  const { sales_order: order } = await api<{ sales_order: { id: string } }>(request, token, '/sales-orders', { method: 'POST', body: {
+    warehouse_id: warehouse.id, currency_code: 'EUR', occurred_at: new Date().toISOString(), status,
+    billing: { first_name: 'Jan', last_name: 'Voorbeeld (e2e)', email: 'jan@example.com' },
+    total_minor_units: 1210, tax_total_minor_units: 210,
+    line_items: [{ free_line: true, name: 'Item (e2e)', vat_code_id: vat.id, quantity: 1, price_minor_units: 1000,
+      subtotal_minor_units: 1000, subtotal_tax_minor_units: 210, total_minor_units: 1000, total_tax_minor_units: 210 }],
+  } })
+  return {
+    id: order.id,
+    remove: () => api(request, token, `/sales-orders/${order.id}`, { method: 'DELETE' }).then(() => undefined, () => undefined),
+  }
+}
+
 // The shop's first warehouse; the tests that need stock skip without one.
 export async function firstWarehouse(request: APIRequestContext, token: string): Promise<{ id: string; name: string } | undefined> {
   const [warehouse] = await api<{ id: string; name: string }[]>(request, token, '/inventory/warehouses', { method: 'GET' })

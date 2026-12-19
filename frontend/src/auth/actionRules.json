@@ -1,8 +1,8 @@
 {
   "products.create": {
-    "button": "Products: New product (a simple product with its SKU)",
+    "button": "Products: New product (a simple one with its SKU in one call, or one with variants)",
     "rules": ["pms.products.create"],
-    "routes": ["POST /api/v1/pms/products", "POST /api/v1/pms/products/:id/variants", "POST /api/v1/pms/variants/:id/skus"]
+    "routes": ["POST /api/v1/pms/products/simple", "POST /api/v1/pms/products"]
   },
   "products.duplicate": {
     "button": "Products: Duplicate (row)",

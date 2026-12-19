@@ -160,6 +160,25 @@ describe('createProduct', () => {
   })
 })
 
+describe('createSimpleProduct', () => {
+  it('posts the product with its SKU to the simple-product endpoint', async () => {
+    const detail: ProductDetail = { product: sampleProduct, variants: [{ ...sampleVariant, skus: [sampleSKU] }] }
+    mockFetch(detail, 201)
+    const payload = { name: 'Widget', status: 'draft' as const, sku: { sku_code: 'WID-L', price_minor_units: 100, currency_code: 'EUR', status: 'active' as const } }
+    const result = await api.createSimpleProduct(TOKEN, payload)
+    const [url, opts] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`${BASE}/products/simple`)
+    expect(opts.method).toBe('POST')
+    expect(JSON.parse(opts.body as string)).toEqual(payload)
+    expect(result.variants[0].skus?.[0].sku_code).toBe('WID-L')
+  })
+
+  it('keeps the error code of a refused save', async () => {
+    mockFetchError('SKU_CODE_TAKEN', 'sku code already exists', 409)
+    await expect(api.createSimpleProduct(TOKEN, { name: 'Widget', status: 'draft' })).rejects.toMatchObject({ code: 'SKU_CODE_TAKEN' })
+  })
+})
+
 describe('getProduct', () => {
   it('returns product detail with nested variants/skus', async () => {
     const detail: ProductDetail = { product: sampleProduct, variants: [{ ...sampleVariant, skus: [sampleSKU] }] }

@@ -34,7 +34,7 @@ type CreateSKUInput struct {
 	ScaleCode              *string
 	PricingMode            pmsDomain.SKUPricingMode
 	PricePerKiloMinorUnits *int64
-	VATCodeID             *string
+	VATCodeID              *string
 	Status                 pmsDomain.SKUStatus
 }
 
@@ -51,6 +51,25 @@ func NewCreateSKUUseCase(db *gorm.DB, variantRepo pmsDomain.VariantRepository, s
 }
 
 func (uc *CreateSKUUseCase) Execute(ctx context.Context, in CreateSKUInput) (*pmsDomain.SKU, error) {
+	if err := prepareCreateSKUInput(&in); err != nil {
+		return nil, fmt.Errorf("createSKU: %w", err)
+	}
+	var sku *pmsDomain.SKU
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		var err error
+		sku, err = uc.create(ctx, in)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("createSKU: %w", err)
+	}
+	return sku, nil
+}
+
+// prepareCreateSKUInput fills the defaults of a new SKU and checks the
+// rules that need no stored data, so a bad SKU is refused before anything
+// is written.
+func prepareCreateSKUInput(in *CreateSKUInput) error {
 	if in.UnitType == "" {
 		in.UnitType = pmsDomain.SKUUnitTypeUnit
 	}
@@ -60,101 +79,103 @@ func (uc *CreateSKUUseCase) Execute(ctx context.Context, in CreateSKUInput) (*pm
 	// works, rather than silently failing to find the SKU.
 	in.Barcode = strings.TrimSpace(in.Barcode)
 	if err := validateVirtualDimensions(in.IsVirtual, in.WeightGrams, in.LengthMM, in.WidthMM, in.HeightMM); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
 	}
 	if err := validateSalePrice(in.SalePriceMinorUnits, in.PriceMinorUnits); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
 	}
 	if err := validateSaleEndDate(in.SaleEndDate, in.SalePriceMinorUnits); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
 	}
 	if err := validateCasePackShape(in.CaseOfSKUID, in.UnitsPerCase); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
 	}
 	if err := validateSKUUnitType(in.UnitType); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
 	}
 	if err := validatePortionedFromShape(in.UnitType, in.PortionedFromSKUID); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
 	}
 	if in.PricingMode == "" {
 		in.PricingMode = pmsDomain.SKUPricingModeFixed
 	}
 	if err := validateSKUPricingMode(in.PricingMode, in.PricePerKiloMinorUnits); err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+		return err
+	}
+	return nil
+}
+
+// create writes the SKU, its price history and its pms.product.changed
+// event inside the caller's tenant.WithTenant transaction; in must have
+// passed prepareCreateSKUInput (see CreateSimpleProductUseCase).
+func (uc *CreateSKUUseCase) create(ctx context.Context, in CreateSKUInput) (*pmsDomain.SKU, error) {
+	variant, err := uc.variantRepo.FindByID(ctx, in.VariantID)
+	if err != nil {
+		return nil, err
 	}
 
-	var sku pmsDomain.SKU
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		variant, err := uc.variantRepo.FindByID(ctx, in.VariantID)
-		if err != nil {
-			return err
-		}
+	_, err = uc.skuRepo.FindByCode(ctx, in.SKUCode)
+	if err == nil {
+		return nil, pmsDomain.ErrDuplicateSKUCode
+	}
+	if !errors.Is(err, pmsDomain.ErrSKUNotFound) {
+		return nil, err
+	}
 
-		_, err = uc.skuRepo.FindByCode(ctx, in.SKUCode)
-		if err == nil {
-			return pmsDomain.ErrDuplicateSKUCode
+	if in.CaseOfSKUID != nil {
+		if err := validateCaseOfSKU(ctx, uc.skuRepo, "", *in.CaseOfSKUID); err != nil {
+			return nil, err
 		}
-		if !errors.Is(err, pmsDomain.ErrSKUNotFound) {
-			return err
+	}
+	if in.PortionedFromSKUID != nil {
+		if err := validatePortionedFromSKU(ctx, uc.skuRepo, "", *in.PortionedFromSKUID); err != nil {
+			return nil, err
 		}
+	}
 
-		if in.CaseOfSKUID != nil {
-			if err := validateCaseOfSKU(ctx, uc.skuRepo, "", *in.CaseOfSKUID); err != nil {
-				return err
-			}
-		}
-		if in.PortionedFromSKUID != nil {
-			if err := validatePortionedFromSKU(ctx, uc.skuRepo, "", *in.PortionedFromSKUID); err != nil {
-				return err
-			}
-		}
-
-		now := time.Now()
-		sku = pmsDomain.SKU{
-			TenantID:               tenant.IDFromContext(ctx),
-			VariantID:              in.VariantID,
-			SKUCode:                in.SKUCode,
-			Barcode:                in.Barcode,
-			PriceMinorUnits:        in.PriceMinorUnits,
-			SalePriceMinorUnits:    in.SalePriceMinorUnits,
-			SaleEndDate:            in.SaleEndDate,
-			CurrencyCode:           in.CurrencyCode,
-			WeightGrams:            in.WeightGrams,
-			LengthMM:               in.LengthMM,
-			WidthMM:                in.WidthMM,
-			HeightMM:               in.HeightMM,
-			IsVirtual:              in.IsVirtual,
-			TracksExpiry:           in.TracksExpiry,
-			CaseOfSKUID:            in.CaseOfSKUID,
-			UnitsPerCase:           in.UnitsPerCase,
-			UnitType:               in.UnitType,
-			PortionedFromSKUID:     in.PortionedFromSKUID,
-			ScaleCode:              in.ScaleCode,
-			PricingMode:            in.PricingMode,
-			PricePerKiloMinorUnits: in.PricePerKiloMinorUnits,
-			VATCodeID:             in.VATCodeID,
-			Status:                 in.Status,
-			CreatedAt:              now,
-			UpdatedAt:              now,
-		}
-		if err := uc.skuRepo.Create(ctx, &sku); err != nil {
-			return err
-		}
-		if err := writeSKUPriceHistory(ctx, uc.priceHistoryRepo, &sku, pmsDomain.PriceChangeReasonCreated); err != nil {
-			return err
-		}
-		// A brand-new variant-mode product's very first enrollment attempt
-		// (fired by CreateProductUseCase's own pms.product.changed, right
-		// when the product row is created) finds zero variants and bails
-		// out without ever creating a ProductChannelListing -- this SKU
-		// existing now is exactly what that attempt was missing, so it must
-		// re-trigger enrollment itself rather than leave the product
-		// permanently unsynced until some unrelated later edit happens to.
-		return enqueueProductChanged(ctx, uc.outboxRepo, variant.ProductID)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("createSKU: %w", err)
+	now := time.Now()
+	sku := pmsDomain.SKU{
+		TenantID:               tenant.IDFromContext(ctx),
+		VariantID:              in.VariantID,
+		SKUCode:                in.SKUCode,
+		Barcode:                in.Barcode,
+		PriceMinorUnits:        in.PriceMinorUnits,
+		SalePriceMinorUnits:    in.SalePriceMinorUnits,
+		SaleEndDate:            in.SaleEndDate,
+		CurrencyCode:           in.CurrencyCode,
+		WeightGrams:            in.WeightGrams,
+		LengthMM:               in.LengthMM,
+		WidthMM:                in.WidthMM,
+		HeightMM:               in.HeightMM,
+		IsVirtual:              in.IsVirtual,
+		TracksExpiry:           in.TracksExpiry,
+		CaseOfSKUID:            in.CaseOfSKUID,
+		UnitsPerCase:           in.UnitsPerCase,
+		UnitType:               in.UnitType,
+		PortionedFromSKUID:     in.PortionedFromSKUID,
+		ScaleCode:              in.ScaleCode,
+		PricingMode:            in.PricingMode,
+		PricePerKiloMinorUnits: in.PricePerKiloMinorUnits,
+		VATCodeID:              in.VATCodeID,
+		Status:                 in.Status,
+		CreatedAt:              now,
+		UpdatedAt:              now,
+	}
+	if err := uc.skuRepo.Create(ctx, &sku); err != nil {
+		return nil, err
+	}
+	if err := writeSKUPriceHistory(ctx, uc.priceHistoryRepo, &sku, pmsDomain.PriceChangeReasonCreated); err != nil {
+		return nil, err
+	}
+	// A brand-new variant-mode product's very first enrollment attempt
+	// (fired by CreateProductUseCase's own pms.product.changed, right
+	// when the product row is created) finds zero variants and bails
+	// out without ever creating a ProductChannelListing -- this SKU
+	// existing now is exactly what that attempt was missing, so it must
+	// re-trigger enrollment itself rather than leave the product
+	// permanently unsynced until some unrelated later edit happens to.
+	if err := enqueueProductChanged(ctx, uc.outboxRepo, variant.ProductID); err != nil {
+		return nil, err
 	}
 	return &sku, nil
 }

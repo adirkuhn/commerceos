@@ -688,6 +688,62 @@ func TestRead_AnAskCountsEvenWhenAnotherReaderFinishedFirst(t *testing.T) {
 	assert.Equal(t, 2, w.recs.recs["doc-1"].AIReads, "the ask is counted though the other reading stands")
 }
 
+// QA4 (#224): a reader that crashed after taking the last AI read left it
+// reserved. Older than incoming.AIReadReservationTimeout, the next reading
+// gives it back in its first transaction and may ask the AI; younger, the
+// other reader may still be at work and the cap stands.
+func TestRead_GivesBackAnAIReadAReaderThatCrashedLeftReserved(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		age   time.Duration
+		calls int
+	}{
+		{"stale", incoming.AIReadReservationTimeout + time.Minute, 1},
+		{"a reader may still be at work", incoming.AIReadReservationTimeout - time.Minute, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+			reservedAt := w.deps.Now().Add(-tc.age)
+			w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending,
+				AIReads: incoming.MaxAIReads, AIReadsReserved: 1, AIReadReservedAt: &reservedAt}
+			w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
+			ai := &fakeAI{}
+			w.deps.AI = ai
+
+			require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+			assert.Equal(t, tc.calls, ai.calls)
+			rec := w.recs.recs["doc-1"]
+			assert.Equal(t, incoming.MaxAIReads, rec.AIReads)
+			assert.Equal(t, incoming.ReadDone, rec.Status)
+			if tc.calls == 1 {
+				assert.Zero(t, rec.AIReadsReserved, "the stale reservation is gone and this read's ended")
+				assert.Nil(t, rec.AIReadReservedAt)
+			} else {
+				assert.Equal(t, 1, rec.AIReadsReserved, "the other reader's reservation stands")
+			}
+		})
+	}
+}
+
+// A finished read ends its reservation, asked or not: nothing is left for
+// a later reading to give back.
+func TestRead_EndsItsReservation(t *testing.T) {
+	for _, text := range []string{invoiceText, "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"} {
+		w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+		w.deps.TextLayer = fakeText{text: text}
+		ai := &fakeAI{}
+		w.deps.AI = ai
+
+		require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+		rec := w.recs.recs["doc-1"]
+		assert.Equal(t, ai.calls, rec.AIReads)
+		assert.Zero(t, rec.AIReadsReserved)
+		assert.Nil(t, rec.AIReadReservedAt)
+	}
+}
+
 // textThen reads like fakeText and runs then first: what happens while
 // the file is read, outside the transactions.
 type textThen struct {

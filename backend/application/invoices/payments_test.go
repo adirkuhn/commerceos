@@ -369,3 +369,32 @@ func TestRecordPayment_aSourcesNewPaymentKeepsItsID(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, got.Payments, 2)
 }
+
+// Banking books a payment that waited for its bank transaction through
+// the use case, in its own transaction (#224, as #173 for adding one):
+// one invoices.payment.booked naming the transaction, the payload it had
+// when banking recorded it.
+func TestBookPaymentInTx_booksAWaitingPaymentOnItsBankTransaction(t *testing.T) {
+	d := newDeps()
+	inv := issuedInvoice(t, d)
+	got, err := d.service(t).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 3025})
+	require.NoError(t, err)
+	p := got.Payments[0]
+	txID := "tx-1"
+	p.BankTransactionID, p.BankLink = &txID, "auto"
+	before := len(d.outbox.Events)
+
+	require.NoError(t, d.service(t).BookPaymentInTx(shopCtx(), p))
+
+	stored := d.repo.payments[inv.ID][0]
+	assert.Equal(t, str("tx-1"), stored.BankTransactionID)
+	assert.Equal(t, "auto", stored.BankLink)
+	require.Len(t, d.outbox.Events, before+1, "one event")
+	e := lastEvent(t, d)
+	assert.Equal(t, events.InvoicePaymentBooked.Subject, e.Subject)
+	assert.Equal(t, p.ID, e.Payload["entity_id"])
+	assert.Equal(t, map[string]any{"invoice_id": inv.ID, "bank_transaction_id": "tx-1"}, e.Data())
+
+	p.ID = "nope"
+	assert.ErrorIs(t, d.service(t).BookPaymentInTx(shopCtx(), p), invoices.ErrPaymentNotFound)
+}

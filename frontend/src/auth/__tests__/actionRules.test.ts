@@ -23,7 +23,7 @@ describe('actionRules.json', () => {
 
   it('fails an action that calls a route it does not list', () => {
     const action: Action = 'products.create'
-    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products', 'POST /api/v1/pms/variants/v1/skus'])).not.toThrow()
+    expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products/simple', 'POST /api/v1/pms/products'])).not.toThrow()
     expect(() => expectWritesCoveredBy(action, ['POST /api/v1/pms/products', 'PATCH /api/v1/pms/skus/s1'])).toThrow(/missing from/)
     expect(() => expectWritesCoveredBy(action, [])).toThrow()
   })

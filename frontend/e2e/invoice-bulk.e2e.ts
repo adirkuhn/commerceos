@@ -9,15 +9,11 @@ const billTo = (name: string) => ({ name, attention: '', address_1: '', address_
 
 test.describe('invoice list bulk actions', () => {
   test.describe.configure({ mode: 'serial' })
-  let invoicesWasOn = false
   const made: string[] = []
 
   test.beforeEach(async ({ page, request }) => {
     await page.addInitScript(() => localStorage.setItem('commerceos.amounts', 'visible'))
     const token = mintToken()
-    const list = await api<{ id: string; enabled: boolean }[]>(request, token, '/settings/modules', { method: 'GET' })
-    invoicesWasOn = list.find(m => m.id === 'invoices')?.enabled ?? false
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: true } })
     for (const name of ['Bulk A (e2e)', 'Bulk B (e2e)']) {
       const draft = await api<Inv>(request, token, '/invoices', { method: 'POST', body: { bill_to: billTo(name) } })
       made.push(draft.id)
@@ -30,7 +26,6 @@ test.describe('invoice list bulk actions', () => {
       const inv = await api<Inv>(request, token, `/invoices/${id}`, { method: 'GET' }).catch(() => null)
       if (inv?.status === 'draft') await api(request, token, `/invoices/${id}`, { method: 'DELETE' })
     }
-    if (!invoicesWasOn) await api(request, token, '/settings/modules/invoices', { method: 'PUT', body: { enabled: false } })
   })
 
   test('select drafts, download their PDFs in one zip, then delete them', async ({ page, request }) => {
