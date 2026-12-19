@@ -31,10 +31,10 @@ type incomingRecognitionModel struct {
 	ReadAt     *time.Time
 	UpdatedAt  time.Time
 	AIReads    int `gorm:"column:ai_reads"`
-	// AIReadsReserved and AIReadReservedAt: the reads of AIReads still
-	// reserved (incoming.Recognition.ReserveAIRead).
-	AIReadsReserved  int        `gorm:"column:ai_reads_reserved"`
-	AIReadReservedAt *time.Time `gorm:"column:ai_read_reserved_at"`
+	// AIReadReservations: the reads of AIReads still reserved
+	// (incoming.Recognition.ReserveAIRead). The older ai_reads_reserved
+	// and ai_read_reserved_at columns are no longer used.
+	AIReadReservations []byte `gorm:"column:ai_read_reservations;type:jsonb"`
 }
 
 // recognitionOrigins is the origins column.
@@ -126,7 +126,7 @@ func getRecognition(tx *gorm.DB, documentID string, lock bool) (*incoming.Recogn
 	}
 	rec := &incoming.Recognition{
 		DocumentID: m.DocumentID, TenantID: m.TenantID, Status: incoming.ReadStatus(m.Status), Source: m.Source, ErrorCode: m.ErrorCode,
-		ReadTotalMinor: m.ReadTotalMinor, MemoryDocumentID: m.MemoryDocumentID, ReadAt: m.ReadAt, UpdatedAt: m.UpdatedAt, AIReads: m.AIReads, AIReadsReserved: m.AIReadsReserved, AIReadReservedAt: m.AIReadReservedAt, Marks: map[incoming.Field]incoming.Mark{},
+		ReadTotalMinor: m.ReadTotalMinor, MemoryDocumentID: m.MemoryDocumentID, ReadAt: m.ReadAt, UpdatedAt: m.UpdatedAt, AIReads: m.AIReads, Marks: map[incoming.Field]incoming.Mark{},
 	}
 	for _, f := range m.Touched {
 		rec.Touched = append(rec.Touched, incoming.Field(f))
@@ -142,6 +142,11 @@ func getRecognition(tx *gorm.DB, documentID string, lock bool) (*incoming.Recogn
 			return nil, fmt.Errorf("recognition origins: %w", err)
 		}
 		rec.Origins, rec.LineOrigins = o.Fields, o.Lines
+	}
+	if len(m.AIReadReservations) > 0 {
+		if err := json.Unmarshal(m.AIReadReservations, &rec.AIReadReservations); err != nil {
+			return nil, fmt.Errorf("recognition AI read reservations: %w", err)
+		}
 	}
 	if len(m.Supplier) > 0 {
 		if err := json.Unmarshal(m.Supplier, &rec.Supplier); err != nil {
@@ -245,6 +250,14 @@ func recognitionRow(rec *incoming.Recognition) (incomingRecognitionModel, error)
 	if err != nil {
 		return incomingRecognitionModel{}, err
 	}
+	reservations := rec.AIReadReservations
+	if reservations == nil {
+		reservations = []incoming.AIReadReservation{}
+	}
+	rj, err := json.Marshal(reservations)
+	if err != nil {
+		return incomingRecognitionModel{}, err
+	}
 	touched := textArray{}
 	for _, f := range rec.Touched {
 		touched = append(touched, string(f))
@@ -253,7 +266,7 @@ func recognitionRow(rec *incoming.Recognition) (incomingRecognitionModel, error)
 		DocumentID: rec.DocumentID, TenantID: rec.TenantID, Status: string(rec.Status), Source: rec.Source, ErrorCode: rec.ErrorCode,
 		Marks: mj, Origins: oj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
 		LineChoice: cj, ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt, AIReads: rec.AIReads,
-		AIReadsReserved: rec.AIReadsReserved, AIReadReservedAt: rec.AIReadReservedAt,
+		AIReadReservations: rj,
 	}, nil
 }
 

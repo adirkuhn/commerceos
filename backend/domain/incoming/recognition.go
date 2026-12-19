@@ -100,11 +100,17 @@ type Recognition struct {
 	// AIReads is how many times the shop's AI connection was asked to
 	// read this document; reading it again stops asking at MaxAIReads.
 	AIReads int
-	// AIReadsReserved is how many of AIReads were taken by readers still
-	// at work (ReserveAIRead), and AIReadReservedAt when the newest was
-	// taken; nil when none is.
-	AIReadsReserved  int
-	AIReadReservedAt *time.Time
+	// AIReadReservations are the AI reads of AIReads taken by readers
+	// still at work (ReserveAIRead), each its own: a reader ends only its
+	// own.
+	AIReadReservations []AIReadReservation
+}
+
+// AIReadReservation is one AI read a reader took before asking the AI
+// connection, and when.
+type AIReadReservation struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
 }
 
 // MaxAIReads caps how often one document is sent to the shop's AI
@@ -120,56 +126,63 @@ func (r *Recognition) MayAskAI() bool {
 // AIReadReservationTimeout is how long a reserved AI read may wait for
 // its reader: a reader that crashed between reserving and recording its
 // read never gives it back, so older reservations are given back by the
-// next reader that reserves one. Far longer than reading a file takes.
+// next reader that reserves one. Far longer than reading a file takes,
+// and longer than AIReadTimeout.
 const AIReadReservationTimeout = 15 * time.Minute
 
-// ReserveAIRead takes one of the document's AI reads before the AI
-// connection is asked: false when none is left. Taken under the
-// recognition's lock (RecognitionLocker), two readers at once cannot both
-// take the last one. Reservations all older than AIReadReservationTimeout
+// AIReadTimeout is how long the AI connection is given to read a file:
+// shorter than AIReadReservationTimeout, so a reader's reservation is not
+// taken as stale while it still waits for the AI.
+const AIReadTimeout = 10 * time.Minute
+
+// ReserveAIRead takes one of the document's AI reads, as reservation id,
+// before the AI connection is asked: false when none is left. Taken under
+// the recognition's lock (RecognitionLocker), two readers at once cannot
+// both take the last one. Reservations older than AIReadReservationTimeout
 // are given back first. The reader ends its reservation with KeepAIRead
 // or ReleaseAIRead.
-func (r *Recognition) ReserveAIRead(now time.Time) bool {
-	if r.AIReadsReserved > 0 && r.AIReadReservedAt != nil && !now.Before(r.AIReadReservedAt.Add(AIReadReservationTimeout)) {
-		r.AIReads = max(r.AIReads-r.AIReadsReserved, 0)
-		r.AIReadsReserved, r.AIReadReservedAt = 0, nil
-	}
+func (r *Recognition) ReserveAIRead(id string, now time.Time) bool {
+	r.AIReadReservations = slices.DeleteFunc(r.AIReadReservations, func(res AIReadReservation) bool {
+		stale := !now.Before(res.At.Add(AIReadReservationTimeout))
+		if stale {
+			r.AIReads = max(r.AIReads-1, 0)
+		}
+		return stale
+	})
 	if !r.MayAskAI() {
 		return false
 	}
 	r.AIReads++
-	r.AIReadsReserved++
-	r.AIReadReservedAt = &now
+	r.AIReadReservations = append(r.AIReadReservations, AIReadReservation{ID: id, At: now})
 	return true
 }
 
-// KeepAIRead ends a reservation whose AI connection was asked: the read
-// counts.
-func (r *Recognition) KeepAIRead() {
-	r.endReservation()
-}
-
-// ReleaseAIRead gives a reserved AI read back when the AI connection was
-// not asked after all. A reservation given back already (stale) is not
-// given back twice.
-func (r *Recognition) ReleaseAIRead() {
-	if r.AIReadsReserved == 0 {
-		return
-	}
-	r.endReservation()
-	if r.AIReads > 0 {
-		r.AIReads--
+// KeepAIRead ends reservation id, whose AI connection was asked: the read
+// counts. Should it have been given back as stale meanwhile, the read is
+// counted again, as the AI was asked all the same.
+func (r *Recognition) KeepAIRead(id string) {
+	if !r.endReservation(id) {
+		r.AIReads++
 	}
 }
 
-func (r *Recognition) endReservation() {
-	if r.AIReadsReserved == 0 {
-		return
+// ReleaseAIRead gives reservation id back when the AI connection was not
+// asked after all. A reservation given back already (stale) is not given
+// back twice.
+func (r *Recognition) ReleaseAIRead(id string) {
+	if r.endReservation(id) {
+		r.AIReads = max(r.AIReads-1, 0)
 	}
-	r.AIReadsReserved--
-	if r.AIReadsReserved == 0 {
-		r.AIReadReservedAt = nil
+}
+
+// endReservation removes reservation id: false when there is none.
+func (r *Recognition) endReservation(id string) bool {
+	i := slices.IndexFunc(r.AIReadReservations, func(res AIReadReservation) bool { return res.ID == id })
+	if i < 0 {
+		return false
 	}
+	r.AIReadReservations = slices.Delete(r.AIReadReservations, i, i+1)
+	return true
 }
 
 // NewRecognition starts a pending reading of a document.
