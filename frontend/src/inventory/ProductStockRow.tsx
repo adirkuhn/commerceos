@@ -18,6 +18,7 @@ import { formatProductStock } from './productStock'
 import { useOnStockInvalidated } from './stockInvalidation'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
+import { showApiError } from '../components/common/errorToast'
 
 // ── Product row ───────────────────────────────────────────────────────────────
 
@@ -70,7 +71,7 @@ export function ProductStockRow({ token, productId, productName, productImageUrl
       return
     }
     setStockLoading(true)
-    Promise.all(skus.map(sku => inventoryApi.getSKUStockLevel(token, sku.id).then(l => [sku.id, l.total] as const).catch(() => [sku.id, 0] as const)))
+    Promise.all(skus.map(sku => inventoryApi.getSKUStockLevel(token, sku.id).then(l => [sku.id, l.total] as const).catch(err => { showApiError(err); return [sku.id, 0] as const })))
       .then(pairs => setStockBySKU(Object.fromEntries(pairs)))
       .finally(() => setStockLoading(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- skusKey is the stable dependency; skus itself is a new array every render

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { MonthYearSelect } from '../MonthYearSelect'
@@ -41,12 +42,29 @@ describe('MonthYearSelect', () => {
     const month = screen.getByRole('combobox', { name: 'Month' })
     await userEvent.selectOptions(month, 'February')
     await userEvent.selectOptions(year, '2025')
-    expect(onChange).toHaveBeenLastCalledWith('')
+    expect(onChange).toHaveBeenLastCalledWith('2025-03')
+    expect(month).toHaveValue('03')
     expect(within(month).getByRole('option', { name: 'February' })).toBeDisabled()
     expect(within(month).getByRole('option', { name: 'March' })).toBeEnabled()
     await userEvent.selectOptions(month, 'March')
     expect(onChange).toHaveBeenLastCalledWith('2025-03')
     await userEvent.selectOptions(year, '2026')
     expect(within(month).getByRole('option', { name: 'February' })).toBeEnabled()
+  })
+
+  // #210: choosing min's year with a later month before it kept the year
+  // only until the parent echoed '' back, which cleared both selects.
+  it('keeps the year and moves the month up to min when a year makes it too early', async () => {
+    const onChange = vi.fn()
+    function Parent() {
+      const [value, setValue] = useState('2027-01')
+      return <><span id="lbl">Start</span>
+        <MonthYearSelect value={value} onChange={v => { onChange(v); setValue(v) }} labelledBy="lbl" min="2026-03" /></>
+    }
+    render(<Parent />)
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Year' }), '2026')
+    expect(onChange).toHaveBeenLastCalledWith('2026-03')
+    expect(screen.getByRole('combobox', { name: 'Year' })).toHaveValue('2026')
+    expect(screen.getByRole('combobox', { name: 'Month' })).toHaveValue('03')
   })
 })

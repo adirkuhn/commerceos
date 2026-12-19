@@ -26,6 +26,7 @@ import { globalSearch } from '../../search/api'
 import { listSuppliers } from '../../suppliers/api'
 import type { Supplier } from '../../suppliers/types'
 import { OpeningBalanceView } from '../OpeningBalanceView'
+import { ErrorToasts } from '../../components/common/errorToast'
 import { TrialBalanceView } from '../TrialBalanceView'
 
 beforeEach(() => vi.clearAllMocks())
@@ -210,6 +211,15 @@ describe('OpeningBalanceView', () => {
       { ledger_account_id: 'sales', debit_minor: 0, credit_minor: 10000, description: '' },
     ]))
     expect(await screen.findByText('Opening balance saved.')).toBeInTheDocument()
+  })
+
+  // #210: a failed lock read is not "no lock": the shop sees it failed.
+  it('says when the lock on the books could not be read', async () => {
+    vi.mocked(api.getOpening).mockResolvedValue(null)
+    vi.mocked(api.getPeriodLock).mockRejectedValueOnce(new Error('Lock unavailable'))
+    renderAt(<><OpeningBalanceView token="t" accounts={ledger} currency="EUR" canPost /><ErrorToasts /></>, '/bookkeeping')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Lock unavailable')
+    expect(screen.getByLabelText('Start date')).toHaveValue(`${new Date().getFullYear()}-01-01`)
   })
 
   it('splits what is owed by customer and supplier', async () => {
