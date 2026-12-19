@@ -50,6 +50,11 @@ type RouteAccess struct {
 	// Named gives a route its rule where the one derived from its path
 	// (see Rules) is wrong.
 	Named map[string]iamDomain.Rule
+	// Collections: POST routes that add a record to a sub-collection the
+	// API does not list (no GET), so its last segment is a noun, not the
+	// change: create, as on a listed collection (#224:
+	// POST /pms/products/:id/variants -> pms.product_variants.create).
+	Collections []string
 	// ByParam: routes whose path parameter picks the change
 	// (/bulk/:action): the rule comes from that parameter's value.
 	ByParam map[string]ParamRules
@@ -113,6 +118,11 @@ func (a RouteAccess) Rules(routes gin.RoutesInfo) map[string]iamDomain.Rule {
 			// a GET right under a collection may be a preview of an
 			// action instead (/customers/company-names-from-billing).
 			collection[rt.Path] = true
+		}
+	}
+	for _, key := range a.Collections {
+		if method, path, ok := strings.Cut(key, " "); ok && method == http.MethodPost {
+			collection[path] = true
 		}
 	}
 	out := map[string]iamDomain.Rule{}

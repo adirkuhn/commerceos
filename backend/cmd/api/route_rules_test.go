@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -97,13 +98,26 @@ func TestRouteRulesGolden(t *testing.T) {
 // routes. Never regenerate it.
 const routeRulesBefore208 = "testdata/route_rules_before_208.golden"
 
-// fineRulesMigration copies the grants of rules #208 renamed.
-const fineRulesMigration = "../../infrastructure/db/migrations/20261219160000_fine_permission_rules.sql"
+// renameMigrations copy the grants of renamed rules: #208's, and #224's
+// (sub-collection creates named <parent>_<child>.create, bulk delete under
+// the delete rule).
+var renameMigrations = []string{
+	"../../infrastructure/db/migrations/20261219160000_fine_permission_rules.sql",
+	"../../infrastructure/db/migrations/20261219200000_rule_names_end_in_a_change.sql",
+}
 
 // bulkOfSameChange: routes that make, for many records at once, the same
 // change as a rule that existed before #208 -- now under that rule.
 var bulkOfSameChange = map[string]bool{
 	"POST /api/v1/incoming-documents/bulk/:action": true,
+	"POST /api/v1/sent-emails/bulk-delete":         true,
+}
+
+// singleOfBulk: the one-record route of a bulk route. A rule that allowed
+// the bulk route already allowed the change on any one record (a bulk of
+// one), so copying it to the one-record route's rule widens nothing.
+var singleOfBulk = map[string]string{
+	"POST /api/v1/sent-emails/bulk-delete": "DELETE /api/v1/sent-emails/:id",
 }
 
 // oneCallOfSameChange are routes added after #208 that make in one call
@@ -164,6 +178,12 @@ func renamedGrants(t *testing.T) (copied [][2]string, skipped [][2]string) {
 		if _, kept := now[oldRule]; kept {
 			continue
 		}
+		oldRoutes := maps.Clone(oldRoutes)
+		for route := range oldRoutes {
+			if single, ok := singleOfBulk[route]; ok {
+				oldRoutes[single] = true
+			}
+		}
 		for newRule, newRoutes := range now {
 			covers, inside := false, true
 			for route := range newRoutes {
@@ -222,17 +242,20 @@ func TestRouteRulesNeverWiden(t *testing.T) {
 	assert.False(t, now["contacts.customer_shipping_addresses.delete"]["DELETE /api/v1/customers/:id"])
 }
 
-// TestFineRulesMigrationCopiesRenamedGrants: the migration's list of
-// (old rule, new rule) is exactly renamedGrants, and no rename that would
-// widen a grant is copied.
+// TestFineRulesMigrationCopiesRenamedGrants: the copy-grants migrations'
+// lists of (old rule, new rule) together are exactly renamedGrants, and no
+// rename that would widen a grant is copied.
 func TestFineRulesMigrationCopiesRenamedGrants(t *testing.T) {
 	copied, skipped := renamedGrants(t)
 	assert.Empty(t, skipped, "a renamed rule's routes are split, never merged with another rule's")
 	pair := regexp.MustCompile(`\('([a-z_]+\.[a-z_]+\.[a-z_]+)', '([a-z_]+\.[a-z_]+\.[a-z_]+)'\)`)
 	var inMigration [][2]string
-	for _, m := range pair.FindAllStringSubmatch(readFile(t, fineRulesMigration), -1) {
-		inMigration = append(inMigration, [2]string{m[1], m[2]})
+	for _, path := range renameMigrations {
+		for _, m := range pair.FindAllStringSubmatch(readFile(t, path), -1) {
+			inMigration = append(inMigration, [2]string{m[1], m[2]})
+		}
 	}
+	slices.SortFunc(inMigration, func(a, b [2]string) int { return strings.Compare(a[0]+" "+a[1], b[0]+" "+b[1]) })
 	var want []string
 	for _, c := range copied {
 		want = append(want, fmt.Sprintf("    ('%s', '%s')", c[0], c[1]))

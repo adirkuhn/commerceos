@@ -1,12 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAuth } from './AuthContext'
 import { isReadOnlyRole } from './roles'
 import { getMyPermissions } from '../iam/api'
-import { CodedApiError } from '../api/codedApiError'
+import { CodedApiError, READ_ONLY_REFUSED } from '../api/codedApiError'
 import { showApiError } from '../components/common/errorToast'
 
-// The signed-in user's rules, read once per session (token + user).
+// The signed-in user's rules, read once per session (token + user) and
+// again whenever they may have changed (see refreshRules).
 const rulesCache = new Map<string, Promise<string[]>>()
+
+// #224: an owner may grant or take away a rule while the user is signed
+// in. The rules are read again when the window gets focus back (the user
+// returns from asking the owner), and when the server refuses a write with
+// READ_ONLY_ROLE (CodedApiError announces READ_ONLY_REFUSED): the hidden
+// actions then show, or the stale ones hide. At most once per
+// REFRESH_GAP_MS, so a burst of refusals asks once.
+const REFRESH_GAP_MS = 2000
+let version = 0
+let lastRefresh = 0
+const listeners = new Set<() => void>()
+
+function refreshRules(): void {
+  const now = Date.now()
+  if (rulesCache.size === 0 || now - lastRefresh < REFRESH_GAP_MS) return
+  lastRefresh = now
+  rulesCache.clear()
+  version++
+  listeners.forEach(l => l())
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('focus', refreshRules)
+  window.addEventListener(READ_ONLY_REFUSED, refreshRules)
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
 
 // A refusal means the user holds no rules to show; anything else is a
 // failure the user is told about (the actions stay hidden meanwhile).
@@ -40,6 +71,7 @@ export function useCanWrite(rule: string | readonly string[]): boolean {
   const { token, user } = useAuth()
   const readOnly = isReadOnlyRole(user?.role)
   const [held, setHeld] = useState<string[] | null>(null)
+  const read = useSyncExternalStore(subscribe, () => version)
 
   useEffect(() => {
     if (!readOnly || !token || !user?.user_id) return
@@ -50,7 +82,7 @@ export function useCanWrite(rule: string | readonly string[]): boolean {
       () => { if (live) setHeld([]) },
     )
     return () => { live = false }
-  }, [readOnly, token, user?.user_id])
+  }, [readOnly, token, user?.user_id, read])
 
   if (!readOnly) return true
   if (!held) return false
@@ -60,4 +92,5 @@ export function useCanWrite(rule: string | readonly string[]): boolean {
 // Only for tests.
 export function clearRulesCache(): void {
   rulesCache.clear()
+  lastRefresh = 0
 }
