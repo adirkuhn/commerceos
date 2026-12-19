@@ -16,6 +16,11 @@ const METHOD = 'e2e-rule-test'
 const RULE = 'Draft on processing (e2e)'
 
 test.describe('order -> invoice rules', () => {
+  // One after the other: every test's cleanUp deletes all (e2e) rules and
+  // every order paid with METHOD, so run beside the first test it deleted
+  // that test's order before the rule form listed its method (#206).
+  test.describe.configure({ mode: 'default' })
+
   let invoicesWasOn = false
   let orderId = ''
 
