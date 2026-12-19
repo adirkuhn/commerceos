@@ -19,6 +19,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -53,7 +54,8 @@ func newPayoutShop(t *testing.T) *payoutShop {
 		Documents: repositories.NewIncomingDocumentRepo(gdb), Bank: s.repo, Matches: s.repo, Outbox: s.outbox,
 	})
 	s.svc = bankingapp.NewService(gdb, s.repo, s.outbox).WithSources(s.repo).
-		WithMatching(s.repo, invRepo, invoicehandler.NewService(gdb, s.outbox), repositories.NewIncomingDocumentRepo(gdb)).
+		WithMatching(s.repo, invRepo, invoicehandler.NewService(gdb, s.outbox), repositories.NewIncomingDocumentRepo(gdb),
+			incominghandler.PaymentService(gdb, s.outbox)).
 		WithPayouts(s.repo).WithPayoutBooking(s.repo, repositories.NewPeriodsRepo(gdb))
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }
@@ -245,6 +247,59 @@ func TestPayoutBooking_LockedPeriodIsReportedNotBooked(t *testing.T) {
 	assert.Zero(t, got.Booking.FeesBooked)
 	assert.Zero(t, got.Booking.RowsMatched)
 	assert.Equal(t, before, s.balance(t, s.stripeLA))
+}
+
+// TestPayoutBooking_BookPayoutOfALockedReportPayoutBooksNoSecondFee
+// (#209): a report books payout P and its fee on 31 Dec, then Q4's VAT
+// return is filed; P's bank row arrives on 2 Jan. "Book payout" links the
+// row to P and moves the net on 2 Jan: the fee is not booked again and
+// nothing is written in the locked period.
+func TestPayoutBooking_BookPayoutOfALockedReportPayoutBooksNoSecondFee(t *testing.T) {
+	t.Parallel()
+	s := newPayoutShop(t)
+	s.paid(t, "2026-0003", "2026-12-30", 8000, "pi_3")
+	got, err := s.svc.ImportPayouts(s.ctx, s.stripeID, bankingapp.Upload{Data: []byte(
+		"automatic_payout_id,automatic_payout_effective_at,balance_transaction_id,created,currency,gross,fee,reporting_category\n" +
+			"po_B2,2026-12-31 00:00:00,txn_4,2026-12-30 10:00:00,eur,80.00,1.37,charge\n")})
+	require.NoError(t, err)
+	require.Equal(t, 1, got.Booking.FeesBooked)
+	require.Zero(t, got.Booking.RowsMatched, "no bank row yet")
+	stripeBefore, feesBefore := s.balance(t, s.stripeLA), s.balance(t, s.feesLedger)
+	require.Equal(t, int64(137), feesBefore)
+	lockedEntries := func() (n int64) {
+		require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+			return tx(ctx).Raw(`SELECT COUNT(*) FROM journal_entries WHERE entry_date <= '2026-12-31'`).Scan(&n).Error
+		}))
+		return n
+	}
+	entries := lockedEntries()
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		return tx(ctx).Exec(`INSERT INTO vat_periods (tenant_id, start_date, end_date, frequency, filed_at, filed_boxes)
+			VALUES (?, '2026-10-01', '2026-12-31', 'quarter', NOW(), '{}')`, s.tid).Error
+	}))
+	row := s.bankRow(t, "2027-01-02", 7863)
+
+	fee := int64(500)
+	r, err := s.svc.BookPayout(s.ctx, row, bankingapp.PayoutInput{ProviderAccountID: s.stripeID, FeeMinor: &fee})
+	require.NoError(t, err)
+	assert.Equal(t, banking.FeeReport, r.Split.Detail)
+	assert.Equal(t, int64(137), r.Split.FeeMinor)
+
+	problems, err := s.post.SyncAll(s.ctx, false)
+	require.NoError(t, err)
+	assert.Zero(t, problems, "everything posts: nothing dated in the locked period")
+	assert.Equal(t, feesBefore, s.balance(t, s.feesLedger), "the report's fee, once")
+	assert.Equal(t, stripeBefore-7863, s.balance(t, s.stripeLA), "the provider account pays out the net only")
+	assert.Equal(t, entries, lockedEntries(), "no entry in the locked period")
+	p, err := s.svc.GetProviderPayout(s.ctx, got.Payouts[0].ID)
+	require.NoError(t, err)
+	require.NotNil(t, p.BankTransactionID)
+	assert.Equal(t, row, *p.BankTransactionID)
+	var feeRows int64
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		return tx(ctx).Raw(`SELECT COUNT(*) FROM bank_transactions WHERE account_id = ?`, s.stripeID).Scan(&feeRows).Error
+	}))
+	assert.Equal(t, int64(1), feeRows, "one fee row: the report's")
 }
 
 // TestPayoutBooking_ChargebackBecomesARowToMatch: a chargeback no payment

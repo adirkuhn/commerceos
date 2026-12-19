@@ -125,12 +125,13 @@ func (s *Service) merged(ctx context.Context, deleted, merged events.ActionType,
 	return eventrecord.Record(ctx, s.d.Outbox, merged, keepID, data)
 }
 
-// check refuses a merge that cannot post drop's entries again.
-func (s *Service) check(ctx context.Context, kind parties.Kind, keepID, dropID string) ([]parties.Booking, error) {
-	if keepID == dropID {
-		return nil, parties.ErrMergeSame
+// check refuses a merge that cannot post drop's entries again, or one of
+// two shops (CheckPair, before drop's bookings are read).
+func (s *Service) check(ctx context.Context, kind parties.Kind, keep, drop parties.Ref) ([]parties.Booking, error) {
+	if err := parties.CheckPair(kind, keep, drop); err != nil {
+		return nil, err
 	}
-	drop, err := s.d.Store.Bookings(ctx, kind, dropID)
+	bookings, err := s.d.Store.Bookings(ctx, kind, drop.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +139,7 @@ func (s *Service) check(ctx context.Context, kind parties.Kind, keepID, dropID s
 	if err != nil {
 		return nil, err
 	}
-	return drop, parties.CheckMerge(keepID, dropID, drop, lock)
+	return bookings, parties.CheckMerge(kind, keep, drop, bookings, lock)
 }
 
 // MergeCustomers folds the customer dropID into keepID: keepID keeps its
@@ -157,7 +158,7 @@ func (s *Service) MergeCustomers(ctx context.Context, keepID, dropID string) err
 		if err != nil {
 			return err
 		}
-		bookings, err := s.check(ctx, parties.Customer, keep.ID, drop.ID)
+		bookings, err := s.check(ctx, parties.Customer, parties.Ref{ID: keep.ID, TenantID: keep.TenantID}, parties.Ref{ID: drop.ID, TenantID: drop.TenantID})
 		if err != nil {
 			return err
 		}
@@ -187,7 +188,7 @@ func (s *Service) MergeSuppliers(ctx context.Context, keepID, dropID string) err
 		if err != nil {
 			return err
 		}
-		bookings, err := s.check(ctx, parties.Supplier, keep.ID, drop.ID)
+		bookings, err := s.check(ctx, parties.Supplier, parties.Ref{ID: keep.ID, TenantID: keep.TenantID}, parties.Ref{ID: drop.ID, TenantID: drop.TenantID})
 		if err != nil {
 			return err
 		}
