@@ -31,6 +31,10 @@ type incomingRecognitionModel struct {
 	ReadAt     *time.Time
 	UpdatedAt  time.Time
 	AIReads    int `gorm:"column:ai_reads"`
+	// AIReadsReserved and AIReadReservedAt: the reads of AIReads still
+	// reserved (incoming.Recognition.ReserveAIRead).
+	AIReadsReserved  int        `gorm:"column:ai_reads_reserved"`
+	AIReadReservedAt *time.Time `gorm:"column:ai_read_reserved_at"`
 }
 
 // recognitionOrigins is the origins column.
@@ -122,7 +126,7 @@ func getRecognition(tx *gorm.DB, documentID string, lock bool) (*incoming.Recogn
 	}
 	rec := &incoming.Recognition{
 		DocumentID: m.DocumentID, TenantID: m.TenantID, Status: incoming.ReadStatus(m.Status), Source: m.Source, ErrorCode: m.ErrorCode,
-		ReadTotalMinor: m.ReadTotalMinor, MemoryDocumentID: m.MemoryDocumentID, ReadAt: m.ReadAt, UpdatedAt: m.UpdatedAt, AIReads: m.AIReads, Marks: map[incoming.Field]incoming.Mark{},
+		ReadTotalMinor: m.ReadTotalMinor, MemoryDocumentID: m.MemoryDocumentID, ReadAt: m.ReadAt, UpdatedAt: m.UpdatedAt, AIReads: m.AIReads, AIReadsReserved: m.AIReadsReserved, AIReadReservedAt: m.AIReadReservedAt, Marks: map[incoming.Field]incoming.Mark{},
 	}
 	for _, f := range m.Touched {
 		rec.Touched = append(rec.Touched, incoming.Field(f))
@@ -249,6 +253,7 @@ func recognitionRow(rec *incoming.Recognition) (incomingRecognitionModel, error)
 		DocumentID: rec.DocumentID, TenantID: rec.TenantID, Status: string(rec.Status), Source: rec.Source, ErrorCode: rec.ErrorCode,
 		Marks: mj, Origins: oj, Touched: touched, Supplier: sj, ReadTotalMinor: rec.ReadTotalMinor, MemoryDocumentID: rec.MemoryDocumentID,
 		LineChoice: cj, ReadAt: rec.ReadAt, UpdatedAt: rec.UpdatedAt, AIReads: rec.AIReads,
+		AIReadsReserved: rec.AIReadsReserved, AIReadReservedAt: rec.AIReadReservedAt,
 	}, nil
 }
 

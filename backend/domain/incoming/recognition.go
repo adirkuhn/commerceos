@@ -100,6 +100,11 @@ type Recognition struct {
 	// AIReads is how many times the shop's AI connection was asked to
 	// read this document; reading it again stops asking at MaxAIReads.
 	AIReads int
+	// AIReadsReserved is how many of AIReads were taken by readers still
+	// at work (ReserveAIRead), and AIReadReservedAt when the newest was
+	// taken; nil when none is.
+	AIReadsReserved  int
+	AIReadReservedAt *time.Time
 }
 
 // MaxAIReads caps how often one document is sent to the shop's AI
@@ -112,23 +117,58 @@ func (r *Recognition) MayAskAI() bool {
 	return r == nil || r.AIReads < MaxAIReads
 }
 
+// AIReadReservationTimeout is how long a reserved AI read may wait for
+// its reader: a reader that crashed between reserving and recording its
+// read never gives it back, so older reservations are given back by the
+// next reader that reserves one. Far longer than reading a file takes.
+const AIReadReservationTimeout = 15 * time.Minute
+
 // ReserveAIRead takes one of the document's AI reads before the AI
 // connection is asked: false when none is left. Taken under the
 // recognition's lock (RecognitionLocker), two readers at once cannot both
-// take the last one.
-func (r *Recognition) ReserveAIRead() bool {
+// take the last one. Reservations all older than AIReadReservationTimeout
+// are given back first. The reader ends its reservation with KeepAIRead
+// or ReleaseAIRead.
+func (r *Recognition) ReserveAIRead(now time.Time) bool {
+	if r.AIReadsReserved > 0 && r.AIReadReservedAt != nil && !now.Before(r.AIReadReservedAt.Add(AIReadReservationTimeout)) {
+		r.AIReads = max(r.AIReads-r.AIReadsReserved, 0)
+		r.AIReadsReserved, r.AIReadReservedAt = 0, nil
+	}
 	if !r.MayAskAI() {
 		return false
 	}
 	r.AIReads++
+	r.AIReadsReserved++
+	r.AIReadReservedAt = &now
 	return true
 }
 
+// KeepAIRead ends a reservation whose AI connection was asked: the read
+// counts.
+func (r *Recognition) KeepAIRead() {
+	r.endReservation()
+}
+
 // ReleaseAIRead gives a reserved AI read back when the AI connection was
-// not asked after all.
+// not asked after all. A reservation given back already (stale) is not
+// given back twice.
 func (r *Recognition) ReleaseAIRead() {
+	if r.AIReadsReserved == 0 {
+		return
+	}
+	r.endReservation()
 	if r.AIReads > 0 {
 		r.AIReads--
+	}
+}
+
+func (r *Recognition) endReservation() {
+	if r.AIReadsReserved == 0 {
+		return
+	}
+	r.AIReadsReserved--
+	if r.AIReadsReserved == 0 {
+		r.AIReadReservedAt = nil
 	}
 }
 
