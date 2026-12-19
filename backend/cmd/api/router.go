@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -1010,7 +1011,12 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		r.Static("/api/v1/uploads", cfg.MediaUploadDir)
 	}
 
-	// Every route is registered: work out each write's rule (#208).
-	guard.Load(r.Routes())
+	// Every route is registered: work out each write's rule (#208). The
+	// public writes are outside the guard, so no rule is offered for them.
+	public := map[string]bool{}
+	for _, key := range publicWrites {
+		public[key] = true
+	}
+	guard.Load(slices.DeleteFunc(r.Routes(), func(rt gin.RouteInfo) bool { return public[middleware.RouteKey(rt.Method, rt.Path)] }))
 	return r
 }

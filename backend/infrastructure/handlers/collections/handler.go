@@ -51,12 +51,11 @@ func NewHandler(uc UseCases) *Handler { return &Handler{uc: uc} }
 
 var _ gencollections.ServerInterface = (*Handler)(nil)
 
-// Register mounts the API on a JWT group: reads for every role, writes for
-// owner/admin.
+// Register mounts the API on a JWT group. Who may write is the role
+// guard's: owners and admins, and a customer_user holding the route's
+// rule (pms.collections.create, ...), as for products (#231 follow-up).
 func Register(rg gin.IRouter, h *Handler) {
-	g := rg.Group("")
-	g.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
-	gencollections.RegisterHandlers(g, h)
+	gencollections.RegisterHandlers(rg, h)
 }
 
 // NewUseCases wires the use cases on the real adapters.

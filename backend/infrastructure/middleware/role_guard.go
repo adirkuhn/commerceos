@@ -76,6 +76,35 @@ type RouteAccess struct {
 	// route with a path parameter must be listed here, with a test proving
 	// its use case checks it (cmd/api TestRouteRulesNeverWiden).
 	OwnRecordOnly []string
+	// OwnerOnly: writes behind a fixed owner/admin role gate
+	// (RequireRole / RequireRoleForWrites on their group, or a check in
+	// their handler) -- settings, the ledger, the journal, ... No rule
+	// gets a customer_user past the gate, so the catalogue offers none for
+	// them and the guard turns a customer_user away there as the gate
+	// would (#231 follow-up). An entry is a route ("METHOD /api/v1/path")
+	// or a path ("/api/v1/settings": every write at or under it). cmd/api
+	// TestOwnerOnlyIsEveryFixedRoleGate keeps it equal to the gates.
+	OwnerOnly []string
+}
+
+// IsOwnerOnly: the write is in OwnerOnly. Reads are never owner-only here.
+func (a RouteAccess) IsOwnerOnly(method, path string) bool {
+	if method == http.MethodGet || method == http.MethodHead {
+		return false
+	}
+	key := RouteKey(method, path)
+	for _, entry := range a.OwnerOnly {
+		if strings.Contains(entry, " ") {
+			if entry == key {
+				return true
+			}
+			continue
+		}
+		if path == entry || strings.HasPrefix(path, entry+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 // ParamRules is the rule of each value of a route's path parameter;
@@ -281,8 +310,21 @@ func (g *RoleGuard) Load(routes gin.RoutesInfo) {
 		}
 	}
 	includedBy := g.access.IncludedBy()
+	// The catalogue offers no rule for an owner-only route: it would grant
+	// nothing there.
+	offered, offeredByParam := map[string]iamDomain.Rule{}, map[string]ParamRules{}
+	for key, rule := range rules {
+		if method, path, _ := strings.Cut(key, " "); !g.access.IsOwnerOnly(method, path) {
+			offered[key] = rule
+		}
+	}
+	for key, pr := range byParam {
+		if method, path, _ := strings.Cut(key, " "); !g.access.IsOwnerOnly(method, path) {
+			offeredByParam[key] = pr
+		}
+	}
 	g.loaded.Store(&loadedRules{byRoute: rules, byParam: byParam, includedBy: includedBy,
-		catalogue: catalogue(rules, byParam, includedBy, g.access.UseCaseRules)})
+		catalogue: catalogue(offered, offeredByParam, includedBy, g.access.UseCaseRules)})
 }
 
 // IncludedBy turns Includes around: for each route, the rules that
@@ -378,6 +420,11 @@ func (g *RoleGuard) Handler() gin.HandlerFunc {
 		case RoleCustomerUser:
 		default:
 			FailErr(c, http.StatusForbidden, "FORBIDDEN", ErrReadOnlyRole)
+			return
+		}
+		if g.access.IsOwnerOnly(c.Request.Method, c.FullPath()) {
+			// The fixed role gate's own answer: no rule gets past it.
+			Fail(c, http.StatusForbidden, "FORBIDDEN", "insufficient role")
 			return
 		}
 		if g.open[RouteKey(c.Request.Method, c.FullPath())] {

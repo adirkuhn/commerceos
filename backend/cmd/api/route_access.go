@@ -270,6 +270,58 @@ var routeAccess = middleware.RouteAccess{
 		"DELETE /api/v1/sales-order-drafts/:id",
 	},
 
+	// Writes only owners and admins (some: only the platform's super
+	// admin) may make, whatever rules a user holds: each is behind a fixed
+	// role gate. No rule is offered for them on the Users page
+	// (#231 follow-up). TestOwnerOnlyIsEveryFixedRoleGate keeps this
+	// equal to the gates. A path covers every write at or under it.
+	OwnerOnly: []string{
+		// Settings, sender identities, payment methods (router.go).
+		"/api/v1/settings",
+		"/api/v1/sender-identities",
+		"/api/v1/payment-methods",
+		// The books: ledger, journal, VAT, assets, years (handlers
+		// bookkeeping, journal, vatreturn; router.go ledger group).
+		"/api/v1/chart",
+		"/api/v1/ledger-accounts",
+		"/api/v1/ledger-roles",
+		"/api/v1/vat-codes",
+		"/api/v1/books-start",
+		"/api/v1/fiscal-year-start",
+		"/api/v1/opening-balance",
+		"/api/v1/stock-books",
+		"/api/v1/posting-catch-up",
+		"/api/v1/posting-problems",
+		"/api/v1/journal-entries",
+		"/api/v1/financial-years",
+		"/api/v1/vat-returns",
+		"/api/v1/vat-frequency",
+		"/api/v1/oss",
+		"/api/v1/fixed-assets",
+		"/api/v1/fixed-asset-accounts",
+		// Order payments and their backfills (router.go).
+		"/api/v1/sales-order-backfills",
+		"POST /api/v1/integrations/connections/:id/backfill-order-payments",
+		// The route planner's connection (router.go).
+		"POST /api/v1/integrations/openrouteservice/connect",
+		"POST /api/v1/integrations/openrouteservice/connections/:id/test",
+		// Purchase planning (router.go).
+		"POST /api/v1/procurement/recommendations/purchase-orders",
+		// Users and groups (handlers/iam), the order-total repair
+		// (handlers/invoices): checked in the handler.
+		"/api/v1/iam/groups",
+		"POST /api/v1/invoices/order-total-repair",
+		// The import from the old bookkeeping app, the assistant, the
+		// newsletter list, the storefront's themes.
+		"/api/v1/moneybird-import",
+		"/api/v1/assistant",
+		"/api/v1/newsletter",
+		"/api/v1/theme",
+		// Super admin only: the scheduler and dead letters.
+		"/api/v1/scheduler",
+		"/api/v1/admin",
+	},
+
 	// Sent as POST because the list of ids is long, but they only read.
 	Read: []string{
 		"POST /api/v1/invoices/bulk/pdf",
@@ -280,8 +332,9 @@ var routeAccess = middleware.RouteAccess{
 
 // publicWrites are the write routes outside the JWT, so outside the role
 // guard: each authenticates its own caller (or is meant for anyone).
-// Only route_access_test.go reads this list; adding a route here is a
-// security decision, give the reason.
+// The tests check it, and the guard's rule catalogue leaves these routes
+// out (no rule applies to them); adding a route here is a security
+// decision, give the reason.
 var publicWrites = []string{
 	// Provider webhooks: verified by the connection's own secret.
 	"POST /api/v1/webhooks/v1/:tenant_id/:provider",
