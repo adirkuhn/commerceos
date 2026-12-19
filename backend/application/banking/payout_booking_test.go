@@ -539,3 +539,60 @@ func TestBookPayout_NoReportPayoutBooksAsBefore(t *testing.T) {
 	assert.Equal(t, int64(-400), d.feesBooked())
 	assert.NotNil(t, feeTxOf(matchDeps{deps: d.deps, match: d.match}, row))
 }
+
+// #209: the payout's fee was booked from its report, then its period was
+// locked; its bank row arrives after the lock. "Book payout" links the
+// row to the payout and moves the net, on the row's open date; the fee
+// is not booked again.
+func TestBookPayout_LockedReportPayoutIsLinkedNotBookedAgain(t *testing.T) {
+	svc, d := setupBooking(t, fixedLock{})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Booking.FeesBooked)
+	po := report.Payouts[0].ID
+	feeBefore := *d.payouts.all[po].FeeTransactionID
+	filed := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC) // the payout's day
+	svc = svc.WithPayoutBooking(d.booking, fixedLock{lock: periods.Lock{VATTo: &filed}})
+	row := d.bankRow("2026-11-05", bookingNet)
+	balance := d.providerBalance()
+	before := map[string]bool{}
+	for id := range d.match.allocs {
+		before[id] = true
+	}
+
+	fee := int64(500)
+	r, err := svc.BookPayout(shopCtx(), row, bankingapp.PayoutInput{ProviderAccountID: d.stripe.ID, FeeMinor: &fee})
+	require.NoError(t, err)
+
+	assert.Equal(t, int64(-1665), d.feesBooked(), "the report's fee, once")
+	assert.Nil(t, feeTxOf(matchDeps{deps: d.deps, match: d.match}, row), "no fee row of the hand booking")
+	p := d.payouts.all[po]
+	require.NotNil(t, p.BankTransactionID)
+	assert.Equal(t, row, *p.BankTransactionID)
+	assert.Equal(t, feeBefore, *p.FeeTransactionID)
+	assert.Equal(t, balance-bookingNet, d.providerBalance(), "the provider account pays out the net only")
+	assert.Equal(t, banking.FeeReport, r.Split.Detail)
+	require.Len(t, d.match.allocs, len(before)+1, "only the net is booked")
+	for id, a := range d.match.allocs {
+		if !before[id] {
+			assert.Equal(t, row, a.TransactionID, "booked on the bank row, on its open date")
+		}
+	}
+}
+
+// #209: a payout read from its report while its period was locked has no
+// fee booked: "Book payout" books it as before, the fee once.
+func TestBookPayout_LockedReportPayoutWithoutItsFeeBooksAsBefore(t *testing.T) {
+	filed := time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC)
+	svc, d := setupBooking(t, fixedLock{lock: periods.Lock{VATTo: &filed}})
+	report, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(bookingReport)})
+	require.NoError(t, err)
+	require.Equal(t, []string{"po_U1"}, report.Booking.Locked)
+	row := d.bankRow("2026-11-05", bookingNet)
+
+	fee := int64(400)
+	r, err := svc.BookPayout(shopCtx(), row, bankingapp.PayoutInput{ProviderAccountID: d.stripe.ID, FeeMinor: &fee})
+	require.NoError(t, err)
+	assert.Equal(t, banking.FeeTyped, r.Split.Detail)
+	assert.Equal(t, int64(-400), d.feesBooked(), "the fee, once")
+}
