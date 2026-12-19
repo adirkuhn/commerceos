@@ -1,5 +1,5 @@
 import i18next from 'i18next'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import * as pmsApi from '../api'
 import type { CreateSimpleProductPayload, Product, ProductDetail, ProductStatus, VariantWithSKUs } from '../types'
 import type { TenantSettings } from '../../settings/types'
@@ -7,6 +7,7 @@ import { useProductDetail } from './useProductDetail'
 import { productFieldsFromProduct, type ProductFields, type SetProductField } from '../productFields'
 import { EMPTY_FLAT_SKU_FORM, flatSkuBasePayload, flatSkuCreatePayload, flatSkuFormFromSKU, flatSkuUpdatePayload, type FlatSkuForm, type PatchFlatSku, type SetFlatSkuField } from '../flatSkuForm'
 import { apiErrorText } from '../../api/apiErrorText'
+import { CodedApiError } from '../../api/codedApiError'
 import { newSendKey } from '../../documents/sendOnce'
 
 export interface ProductWritePayload {
@@ -27,7 +28,7 @@ interface UseProductEditFormArgs {
   onCreate: (payload: ProductWritePayload) => Promise<Product>
   // A product without variants: product, default variant and SKU in one
   // all-or-nothing call (#223).
-  /** key: the form session's idempotency key (see createKey below). */
+  /** key: the save's idempotency key, one per form content (see createKey below). */
   onCreateSimple: (payload: CreateSimpleProductPayload, key?: string) => Promise<ProductDetail>
   onUpdate: (id: string, payload: ProductWritePayload) => Promise<Product>
 }
@@ -43,10 +44,17 @@ export function useProductEditForm({ token, productId, tenantSettings, onCreate,
   const [fields, setFields] = useState<ProductFields>(() => productFieldsFromProduct(existing))
   const setField: SetProductField = (key, value) => setFields(prev => ({ ...prev, [key]: value }))
   const [saving, setSaving] = useState(false)
-  // One key for every save of this new-product form: if a save's answer
-  // is lost after the product was made, Save again gets that product back
-  // instead of making a second one (#232).
-  const [createKey] = useState(newSendKey)
+  // One key per content of this new-product form: if a save's answer is
+  // lost after the product was made, Save again gets that product back
+  // instead of making a second one (#232). Changed after a failed save,
+  // the form is another save and takes a new key (#239): the server
+  // refuses a key sent again with other content.
+  const createKey = useRef<{ key: string; body: string } | null>(null)
+  const keyFor = (payload: CreateSimpleProductPayload) => {
+    const body = JSON.stringify(payload)
+    if (createKey.current?.body !== body) createKey.current = { key: newSendKey(), body }
+    return createKey.current.key
+  }
   const [formError, setFormError] = useState('')
 
   // Whether to show the full named-variants manager vs. the flat single-SKU
@@ -115,13 +123,17 @@ export function useProductEditForm({ token, productId, tenantSettings, onCreate,
       setSavedProductId(product.id)
       return
     }
+    const payload: CreateSimpleProductPayload = {
+      name: fields.name, description: fields.description, category_id: fields.categoryId || null, status: fields.status,
+      tags: fields.tags, ...(sku.skuCode ? { sku: flatSkuCreatePayload(sku) } : {}),
+    }
     let created: ProductDetail
     try {
-      created = await onCreateSimple({
-        name: fields.name, description: fields.description, category_id: fields.categoryId || null, status: fields.status,
-        tags: fields.tags, ...(sku.skuCode ? { sku: flatSkuCreatePayload(sku) } : {}),
-      }, createKey)
+      created = await onCreateSimple(payload, keyFor(payload))
     } catch (err) {
+      // The key was used for other content already: the next save is a
+      // new one.
+      if (err instanceof CodedApiError && err.code === 'IDEMPOTENCY_KEY_REUSED') createKey.current = null
       const reason = apiErrorText(err) ?? i18next.t('pms:errors.saveProduct')
       throw new Error(i18next.t('pms:errors.createSimpleProduct', { reason }))
     }

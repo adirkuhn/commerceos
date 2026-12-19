@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -78,6 +79,7 @@ func TestCreateSimpleProduct_Integration_IdempotencyKey(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
+	ctx = tenant.WithUserID(ctx, uuid.NewString())
 	uc := newCreateSimpleProductUC(db)
 	in := apppms.CreateSimpleProductInput{
 		Product: apppms.CreateProductInput{Name: "Wool blanket", Status: pmsDomain.ProductStatusDraft},
@@ -121,6 +123,7 @@ func TestCreateSimpleProduct_Integration_IdempotencyKey(t *testing.T) {
 	// Another tenant's same key is its own. (This connection bypasses
 	// RLS, so its product needs its own slug and SKU code.)
 	_, other := newTestTenant()
+	other = tenant.WithUserID(other, tenant.UserIDFromContext(ctx))
 	otherIn := in
 	otherIn.Product.Name = "Wool blanket XL"
 	otherSKU := *in.SKU
@@ -135,4 +138,52 @@ func TestCreateSimpleProduct_Integration_IdempotencyKey(t *testing.T) {
 		return repositories.NewProductRepo(db).Delete(ctx, id)
 	}))
 	assert.Zero(t, countRows(t, db, ctx, `SELECT count(*) FROM pms_product_create_keys WHERE product_id = ?`, id))
+}
+
+// QA6 (#239): a key is each user's own; sent again with another request
+// it is refused, nothing made; a key older than a day is forgotten when
+// the tenant next remembers one.
+func TestCreateSimpleProduct_Integration_IdempotencyKeyScope(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, base := newTestTenant()
+	alice, bob := tenant.WithUserID(base, uuid.NewString()), tenant.WithUserID(base, uuid.NewString())
+	uc := newCreateSimpleProductUC(db)
+	in := apppms.CreateSimpleProductInput{
+		Product:        apppms.CreateProductInput{Name: "Cotton apron", Status: pmsDomain.ProductStatusDraft},
+		IdempotencyKey: "form-session-1",
+	}
+
+	first, err := uc.Execute(alice, in)
+	require.NoError(t, err)
+
+	renamed := in
+	renamed.Product.Name = "Cotton apron, long"
+	_, err = uc.Execute(alice, renamed)
+	require.ErrorIs(t, err, pmsDomain.ErrProductCreateKeyReused)
+	assert.Zero(t, countRows(t, db, alice, `SELECT count(*) FROM products WHERE name = 'Cotton apron, long'`), "nothing made")
+
+	again, err := uc.Execute(alice, in)
+	require.NoError(t, err)
+	assert.Equal(t, first.Product.ID, again.Product.ID, "the same request still gets its product")
+
+	bobIn := in
+	bobIn.Product.Name = "Cotton apron for Bob"
+	bobs, err := uc.Execute(bob, bobIn)
+	require.NoError(t, err, "Bob's same key is his own")
+	assert.NotEqual(t, first.Product.ID, bobs.Product.ID)
+	assert.Equal(t, 2, countRows(t, db, alice, `SELECT count(*) FROM pms_product_create_keys WHERE idempotency_key = 'form-session-1'`))
+
+	// A day later Alice's key is forgotten: the same key makes a new
+	// product, and the old row is gone.
+	require.NoError(t, tenant.WithTenant(alice, db, func(ctx context.Context) error {
+		return tx(ctx).Exec(`UPDATE pms_product_create_keys SET created_at = NOW() - INTERVAL '25 hours' WHERE product_id = ?`, first.Product.ID).Error
+	}))
+	later := in
+	later.Product.Name = "Cotton apron, new"
+	fresh, err := uc.Execute(alice, later)
+	require.NoError(t, err)
+	assert.NotEqual(t, first.Product.ID, fresh.Product.ID)
+	assert.Zero(t, countRows(t, db, alice, `SELECT count(*) FROM pms_product_create_keys WHERE product_id = ?`, first.Product.ID), "the old key is pruned")
+	assert.Equal(t, 1, countRows(t, db, alice, `SELECT count(*) FROM pms_product_create_keys WHERE product_id = ?`, bobs.Product.ID))
 }

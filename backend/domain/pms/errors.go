@@ -13,6 +13,9 @@ var (
 	// ErrProductCreateKey guards a create request's Idempotency-Key
 	// (sendstate.CleanKey).
 	ErrProductCreateKey = errs.New("PRODUCT_CREATE_KEY", "the idempotency key must be at most 100 printable characters without spaces")
+	// ErrProductCreateKeyReused is a create request's Idempotency-Key
+	// sent again with another request than the one it was first used for.
+	ErrProductCreateKeyReused = errs.New("IDEMPOTENCY_KEY_REUSED", "the idempotency key was already used for another request")
 	// ErrInvalidSlug guards an explicit slug edit (UpdateProductUseCase):
 	// it must already be in slugified form (lowercase alphanumeric,
 	// single dashes, no leading/trailing dash) -- same shape Slugify

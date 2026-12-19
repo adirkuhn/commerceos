@@ -138,14 +138,17 @@ paths:
         leaving a product without a variant or making it twice. Raises the
         same events as createProduct, createVariant and createSKU. A
         product with variants is made with createProduct and createVariant.
-        Send an Idempotency-Key per form session: if the answer is lost and
-        the save is sent again with the same key, the product the first one
-        made is returned (201, as it is now) and nothing is made again.
+        Send an Idempotency-Key per save: if the answer is lost and the
+        same save is sent again with the same key, the product the first one
+        made is returned (201, as it is now) and nothing is made again. The
+        key sent with another request (a different body) is 422
+        IDEMPOTENCY_KEY_REUSED and nothing is made: a changed form takes a
+        new key. Keys are each user's own and kept for 24 hours.
       parameters:
         - name: Idempotency-Key
           in: header
           required: false
-          description: "One save of the new-product form: a repeat with the same key gets the product the first one made instead of a second product. At most 100 printable characters without spaces, else 422 PRODUCT_CREATE_KEY."
+          description: "One save of the new-product form: a repeat with the same key and body gets the product the first one made instead of a second product; the same key with another body is 422 IDEMPOTENCY_KEY_REUSED. Each user's own, kept 24 hours. At most 100 printable characters without spaces, else 422 PRODUCT_CREATE_KEY."
           schema: { type: string, minLength: 1, maxLength: 100 }
       requestBody:
         required: true

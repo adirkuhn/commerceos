@@ -147,6 +147,39 @@ describe('useProductEditForm', () => {
     expect(result.current.savedProductId).toBe('new-1')
   })
 
+  // #239: a save that failed, then the form changed: that is another
+  // save, with a key of its own -- the first key's product (if its
+  // answer was only lost) is not this one.
+  it('changing the form after a failed save starts a new idempotency key', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
+    const { result, onCreateSimple } = setup(null)
+    act(() => result.current.setField('name', 'New'))
+    onCreateSimple.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await act(() => result.current.handleSave(submit))
+
+    act(() => result.current.setField('name', 'Renamed'))
+    await act(() => result.current.handleSave(submit))
+
+    expect(onCreateSimple).toHaveBeenCalledTimes(2)
+    expect(onCreateSimple.mock.calls[1][0]).toMatchObject({ name: 'Renamed' })
+    expect(onCreateSimple.mock.calls[1][1]).toEqual(expect.any(String))
+    expect(onCreateSimple.mock.calls[1][1]).not.toBe(onCreateSimple.mock.calls[0][1])
+  })
+
+  it('a key refused as used for other content is not sent again', async () => {
+    vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
+    const { result, onCreateSimple } = setup(null)
+    act(() => result.current.setField('name', 'New'))
+    onCreateSimple.mockRejectedValueOnce(new CodedApiError('IDEMPOTENCY_KEY_REUSED', 'reused'))
+    await act(() => result.current.handleSave(submit))
+    expect(result.current.formError).not.toBe('')
+
+    await act(() => result.current.handleSave(submit))
+
+    expect(onCreateSimple.mock.calls[1][1]).not.toBe(onCreateSimple.mock.calls[0][1])
+    expect(result.current.savedProductId).toBe('new-1')
+  })
+
   it('each new-product form has its own idempotency key', async () => {
     vi.mocked(pmsApi.getProduct).mockResolvedValue({ product: { ...product, id: 'new-1' }, variants: [] })
     const first = setup(null)

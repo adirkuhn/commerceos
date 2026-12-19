@@ -2,6 +2,9 @@ package pms
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -23,9 +26,46 @@ type CreateSimpleProductInput struct {
 	// SKU is nil for a product without a SKU yet. Its VariantID is ignored.
 	SKU *CreateSKUInput
 	// IdempotencyKey is one save of the form (its Idempotency-Key): sent
-	// again, the product it made is returned and nothing is made. Empty
-	// makes a product each time.
+	// again, the product it made is returned and nothing is made; sent
+	// with another request, ErrProductCreateKeyReused. Each user's keys
+	// are their own, kept pmsDomain.ProductCreateKeyTTL. Empty makes a
+	// product each time.
 	IdempotencyKey string
+}
+
+// SimpleProductFingerprint is the fingerprint of what in asks for, as
+// written (its defaults filled in), its key left out: the same request
+// sent again has the same one.
+func SimpleProductFingerprint(in CreateSimpleProductInput) string {
+	in, _ = normaliseSimpleProduct(in) // an input it refuses makes nothing
+	return fingerprintOf(in)
+}
+
+// normaliseSimpleProduct is in as it is written: a simple product has no
+// variants, and its SKU's defaults are filled in. The caller's input
+// stays as given.
+func normaliseSimpleProduct(in CreateSimpleProductInput) (CreateSimpleProductInput, error) {
+	in.Product.HasVariants = false
+	in.Product.SyncVariantsAsWooVariations = false
+	if in.SKU != nil {
+		skuIn := *in.SKU
+		if err := prepareCreateSKUInput(&skuIn); err != nil {
+			return in, err
+		}
+		in.SKU = &skuIn
+	}
+	return in, nil
+}
+
+// fingerprintOf is the fingerprint of a normalised in.
+func fingerprintOf(in CreateSimpleProductInput) string {
+	in.IdempotencyKey = ""
+	b, err := json.Marshal(in)
+	if err != nil {
+		panic(fmt.Sprintf("SimpleProductFingerprint: %v", err)) // plain fields only: cannot fail
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
 }
 
 // productGetter reads a product with its variants and SKUs
@@ -59,26 +99,30 @@ func (uc *CreateSimpleProductUseCase) Execute(ctx context.Context, in CreateSimp
 	if !ok {
 		return nil, fmt.Errorf("createSimpleProduct: %w", pmsDomain.ErrProductCreateKey)
 	}
-	in.Product.HasVariants = false
-	in.Product.SyncVariantsAsWooVariations = false
-	if in.SKU != nil {
-		skuIn := *in.SKU // the caller's input stays as given
-		if err := prepareCreateSKUInput(&skuIn); err != nil {
-			return nil, fmt.Errorf("createSimpleProduct: %w", err)
-		}
-		in.SKU = &skuIn
+	in, err := normaliseSimpleProduct(in)
+	if err != nil {
+		return nil, fmt.Errorf("createSimpleProduct: %w", err)
 	}
 
 	var (
 		detail ProductDetail
 		// made is the product an earlier save with the same key made.
-		made string
+		made        string
+		createKey   = pmsDomain.ProductCreateKey{UserID: tenant.UserIDFromContext(ctx), Key: key}
+		fingerprint = fingerprintOf(in)
 	)
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		if key != "" {
-			var err error
-			if made, err = uc.keys.ProductForCreateKey(ctx, key); err != nil || made != "" {
+			before, err := uc.keys.ProductForCreateKey(ctx, createKey)
+			if err != nil {
 				return err
+			}
+			if before.ProductID != "" {
+				if before.Fingerprint != fingerprint {
+					return pmsDomain.ErrProductCreateKeyReused
+				}
+				made = before.ProductID
+				return nil
 			}
 		}
 		product, err := uc.product.create(ctx, in.Product)
@@ -105,7 +149,7 @@ func (uc *CreateSimpleProductUseCase) Execute(ctx context.Context, in CreateSimp
 		}
 		detail = ProductDetail{Product: *product, Variants: []VariantDetail{{Variant: *variant, SKUs: skus}}}
 		if key != "" {
-			return uc.keys.RememberCreateKey(ctx, key, product.ID)
+			return uc.keys.RememberCreateKey(ctx, createKey, pmsDomain.ProductMadeWithKey{ProductID: product.ID, Fingerprint: fingerprint})
 		}
 		return nil
 	})

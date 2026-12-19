@@ -13,6 +13,7 @@ import (
 
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 // newOneTxMockDB expects exactly one transaction, ending in commit or
@@ -47,21 +48,34 @@ type simpleProductFixture struct {
 // stubCreateKeys is the idempotency keys a create was asked with and the
 // products they made.
 type stubCreateKeys struct {
-	made    map[string]string
-	claimed []string
+	made    map[pmsDomain.ProductCreateKey]pmsDomain.ProductMadeWithKey
+	claimed []pmsDomain.ProductCreateKey
 }
 
-func (s *stubCreateKeys) ProductForCreateKey(_ context.Context, key string) (string, error) {
+func (s *stubCreateKeys) ProductForCreateKey(_ context.Context, key pmsDomain.ProductCreateKey) (pmsDomain.ProductMadeWithKey, error) {
 	s.claimed = append(s.claimed, key)
 	return s.made[key], nil
 }
 
-func (s *stubCreateKeys) RememberCreateKey(_ context.Context, key, productID string) error {
+func (s *stubCreateKeys) RememberCreateKey(_ context.Context, key pmsDomain.ProductCreateKey, made pmsDomain.ProductMadeWithKey) error {
 	if s.made == nil {
-		s.made = map[string]string{}
+		s.made = map[pmsDomain.ProductCreateKey]pmsDomain.ProductMadeWithKey{}
 	}
-	s.made[key] = productID
+	s.made[key] = made
 	return nil
+}
+
+// userCtx is a request of user.
+func userCtx(user string) context.Context {
+	return tenant.WithUserID(context.Background(), user)
+}
+
+// remembered is the product the stub remembered under key.
+func (s *stubCreateKeys) remembered(t *testing.T, key pmsDomain.ProductCreateKey) pmsDomain.ProductMadeWithKey {
+	t.Helper()
+	made, ok := s.made[key]
+	require.True(t, ok, "key %v remembered", key)
+	return made
 }
 
 type stubProductGetter struct {
@@ -194,12 +208,15 @@ func TestCreateSimpleProduct_remembersTheProductUnderItsKey(t *testing.T) {
 	in := simpleProductInput()
 	in.IdempotencyKey = " form-1 "
 
-	detail, err := uc.Execute(context.Background(), in)
+	detail, err := uc.Execute(userCtx("user-a"), in)
 
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
-	assert.Equal(t, []string{"form-1"}, f.keys.claimed, "the key, trimmed, is held before anything is written")
-	assert.Equal(t, map[string]string{"form-1": detail.Product.ID}, f.keys.made)
+	key := pmsDomain.ProductCreateKey{UserID: "user-a", Key: "form-1"}
+	assert.Equal(t, []pmsDomain.ProductCreateKey{key}, f.keys.claimed, "the user's key, trimmed, is held before anything is written")
+	made := f.keys.remembered(t, key)
+	assert.Equal(t, detail.Product.ID, made.ProductID)
+	assert.NotEmpty(t, made.Fingerprint, "what the request asked for is remembered with the key")
 	assert.Empty(t, f.get.got)
 }
 
@@ -208,11 +225,12 @@ func TestCreateSimpleProduct_remembersTheProductUnderItsKey(t *testing.T) {
 func TestCreateSimpleProduct_aRepeatedKeyGetsTheFirstProductBack(t *testing.T) {
 	db, mock := newOneTxMockDB(t, true)
 	uc, f := newSimpleProductUC(db)
-	f.keys.made = map[string]string{"form-1": "p-first"}
 	in := simpleProductInput()
 	in.IdempotencyKey = "form-1"
+	key := pmsDomain.ProductCreateKey{UserID: "user-a", Key: "form-1"}
+	f.keys.made = map[pmsDomain.ProductCreateKey]pmsDomain.ProductMadeWithKey{key: {ProductID: "p-first", Fingerprint: apppms.SimpleProductFingerprint(in)}}
 
-	detail, err := uc.Execute(context.Background(), in)
+	detail, err := uc.Execute(userCtx("user-a"), in)
 
 	require.NoError(t, err)
 	require.NoError(t, mock.ExpectationsWereMet())
@@ -221,6 +239,71 @@ func TestCreateSimpleProduct_aRepeatedKeyGetsTheFirstProductBack(t *testing.T) {
 	assert.False(t, f.variants.createCalled, "nothing made again")
 	assert.Nil(t, f.skus.created)
 	assert.Empty(t, f.outbox.calls, "no event for a repeat")
+}
+
+// QA6 (#239): the same key sent with another request (the user renamed
+// the product after a lost answer) is refused: the first product is not
+// this one, and nothing is made.
+func TestCreateSimpleProduct_aKeyReusedForAnotherRequestIsRefused(t *testing.T) {
+	db, mock := newOneTxMockDB(t, false)
+	uc, f := newSimpleProductUC(db)
+	first := simpleProductInput()
+	first.IdempotencyKey = "form-1"
+	key := pmsDomain.ProductCreateKey{UserID: "user-a", Key: "form-1"}
+	f.keys.made = map[pmsDomain.ProductCreateKey]pmsDomain.ProductMadeWithKey{key: {ProductID: "p-first", Fingerprint: apppms.SimpleProductFingerprint(first)}}
+	renamed := first
+	renamed.Product.Name = "Linen towel, large"
+
+	_, err := uc.Execute(userCtx("user-a"), renamed)
+
+	require.ErrorIs(t, err, pmsDomain.ErrProductCreateKeyReused)
+	require.NoError(t, mock.ExpectationsWereMet())
+	assert.Empty(t, f.get.got)
+	assert.False(t, f.variants.createCalled, "nothing made")
+	assert.Empty(t, f.outbox.calls)
+}
+
+// QA6 (#239): the fingerprint is what the request asks for, not the key
+// it came with nor the caller's input left as given.
+func TestSimpleProductFingerprint(t *testing.T) {
+	in := simpleProductInput()
+	same := simpleProductInput()
+	same.IdempotencyKey = "another-key"
+	assert.Equal(t, apppms.SimpleProductFingerprint(in), apppms.SimpleProductFingerprint(same))
+	explicit := simpleProductInput()
+	explicit.SKU.UnitType = pmsDomain.SKUUnitTypeUnit
+	assert.Equal(t, apppms.SimpleProductFingerprint(in), apppms.SimpleProductFingerprint(explicit), "as written: defaults filled in")
+
+	for name, change := range map[string]func(*apppms.CreateSimpleProductInput){
+		"name":    func(in *apppms.CreateSimpleProductInput) { in.Product.Name = "Other" },
+		"sku":     func(in *apppms.CreateSimpleProductInput) { in.SKU.SKUCode = "TOWEL-2" },
+		"price":   func(in *apppms.CreateSimpleProductInput) { in.SKU.PriceMinorUnits++ },
+		"no sku":  func(in *apppms.CreateSimpleProductInput) { in.SKU = nil },
+		"variant": func(in *apppms.CreateSimpleProductInput) { in.VariantName = "Default" },
+	} {
+		other := simpleProductInput()
+		change(&other)
+		assert.NotEqual(t, apppms.SimpleProductFingerprint(in), apppms.SimpleProductFingerprint(other), name)
+	}
+}
+
+// QA6 (#239): keys are each user's own: another user's same key is
+// another save.
+func TestCreateSimpleProduct_keysAreEachUsersOwn(t *testing.T) {
+	db, _ := newOneTxMockDB(t, true)
+	uc, f := newSimpleProductUC(db)
+	in := simpleProductInput()
+	in.IdempotencyKey = "form-1"
+	f.keys.made = map[pmsDomain.ProductCreateKey]pmsDomain.ProductMadeWithKey{
+		{UserID: "user-a", Key: "form-1"}: {ProductID: "p-first", Fingerprint: apppms.SimpleProductFingerprint(in)},
+	}
+
+	detail, err := uc.Execute(userCtx("user-b"), in)
+
+	require.NoError(t, err)
+	assert.NotEqual(t, "p-first", detail.Product.ID)
+	assert.Empty(t, f.get.got)
+	assert.Equal(t, detail.Product.ID, f.keys.remembered(t, pmsDomain.ProductCreateKey{UserID: "user-b", Key: "form-1"}).ProductID)
 }
 
 // Without a key nothing is held or remembered: each save makes a product.
