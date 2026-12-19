@@ -130,9 +130,11 @@ func (r *Recognition) MayAskAI() bool {
 // and longer than AIReadTimeout.
 const AIReadReservationTimeout = 15 * time.Minute
 
-// AIReadTimeout is how long the AI connection is given to read a file:
-// shorter than AIReadReservationTimeout, so a reader's reservation is not
-// taken as stale while it still waits for the AI.
+// AIReadTimeout is how long a reader may ask the AI connection to read a
+// file, counted from its reservation (ReserveAIRead), so reading the file
+// first takes from it: shorter than AIReadReservationTimeout, so a
+// reader's reservation is not taken as stale while it may still ask the
+// AI or wait for it.
 const AIReadTimeout = 10 * time.Minute
 
 // ReserveAIRead takes one of the document's AI reads, as reservation id,

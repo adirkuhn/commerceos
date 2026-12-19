@@ -48,7 +48,7 @@ func (s *repairStub) RepairOrderTotals(_ context.Context, ids []string) (*appinv
 func serveAs(s invoicehandler.Service, role middleware.Role, method, path string, body any) *httptest.ResponseRecorder {
 	r := gin.New()
 	g := r.Group("/api/v1", func(c *gin.Context) {
-		c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "tenant-1", Role: role})
+		c.Set("jwt_claims", &middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "tenant-1", Role: role})
 	})
 	geninvoices.RegisterHandlers(g, invoicehandler.NewHandler(s, docs))
 	var buf bytes.Buffer

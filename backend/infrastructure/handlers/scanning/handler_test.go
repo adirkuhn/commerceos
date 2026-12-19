@@ -75,7 +75,7 @@ func newTestRouter(h *scanning.Handler) *gin.Engine {
 	// Inject claims the way middleware.JWT would, so handler tests exercise
 	// the real "read claims from gin context" path without needing a real token.
 	r.Use(func(c *gin.Context) {
-		c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "tenant-1", Role: middleware.RoleCustomerOwner})
+		c.Set("jwt_claims", &middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "tenant-1", Role: middleware.RoleCustomerOwner})
 		c.Next()
 	})
 	genscanning.RegisterHandlers(r.Group("/api/v1"), h)
@@ -95,7 +95,7 @@ func TestGeneratePairingCodeHandler_usesCallersClaims(t *testing.T) {
 	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/iam/scanner-pairing")
 
 	require.Equal(t, http.StatusCreated, w.Code)
-	assert.Equal(t, "user-1", generate.gotInput.UserID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", generate.gotInput.UserID)
 	assert.Equal(t, "customer_owner", generate.gotInput.Role)
 	assert.Contains(t, w.Body.String(), "123456")
 	assert.Contains(t, w.Body.String(), "opaque-token-abc")
@@ -124,7 +124,7 @@ func TestRefreshScannerSessionHandler_usesCallersClaims(t *testing.T) {
 	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/iam/scanner-pairing/refresh")
 
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, "user-1", refresh.gotUserID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", refresh.gotUserID)
 	assert.Equal(t, "tenant-1", refresh.gotTenant)
 	assert.Equal(t, "customer_owner", refresh.gotRole)
 	assert.Contains(t, w.Body.String(), "refreshed-token-abc")

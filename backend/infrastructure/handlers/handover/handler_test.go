@@ -106,7 +106,7 @@ func do(t *testing.T, r *gin.Engine, method, path, body string, role middleware.
 	req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
 	req.Header.Set("Content-Type", "application/json")
 	if role != "" {
-		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "user-1", TenantID: "8d0c3f4e-1a2b-4c5d-9e8f-7a6b5c4d3e2f", Role: role,
+		tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "8d0c3f4e-1a2b-4c5d-9e8f-7a6b5c4d3e2f", Role: role,
 			RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte("s"))
 		require.NoError(t, err)
 		req.Header.Set("Authorization", "Bearer "+tok)
@@ -152,11 +152,11 @@ func TestConfirm(t *testing.T) {
 	w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/handovers", `{"handler":"carrier:postnl","shipment_ids":["`+shipmentID+`"]}`, middleware.RoleCustomerUser)
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
-	assert.Equal(t, appshipping.ConfirmHandoverInput{Handler: "carrier:postnl", ShipmentIDs: []string{shipmentID}, UserID: "user-1"}, s.confirmed)
+	assert.Equal(t, appshipping.ConfirmHandoverInput{Handler: "carrier:postnl", ShipmentIDs: []string{shipmentID}, UserID: "00000000-0000-4000-8000-000000000001"}, s.confirmed)
 	var got genhandover.HandoverResponse
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &got))
 	assert.Equal(t, "carrier:postnl", got.Data.Handler)
-	assert.Equal(t, "user-1", got.Data.CreatedBy)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", got.Data.CreatedBy)
 	require.Len(t, got.Data.Items, 1)
 }
 

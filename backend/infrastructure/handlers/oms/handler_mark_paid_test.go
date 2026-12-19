@@ -33,7 +33,7 @@ func TestMarkSalesOrderPaid_returnsThePaidOrder(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "so-1", uc.gotOrderID)
-	assert.Equal(t, "user-1", uc.gotUserID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", uc.gotUserID)
 	assert.Contains(t, w.Body.String(), `"status":"processing"`)
 }
 

@@ -131,7 +131,7 @@ func (s *stubListUserActivities) Execute(_ context.Context, _ string) ([]omsDoma
 
 func adminToken(t *testing.T) string {
 	t.Helper()
-	return tokenFor(t, "user-1", middleware.RoleCustomerOwner)
+	return tokenFor(t, "00000000-0000-4000-8000-000000000001", middleware.RoleCustomerOwner)
 }
 
 func tokenFor(t *testing.T, userID string, role middleware.Role) string {
@@ -320,7 +320,7 @@ func TestAddMember_200(t *testing.T) {
 		&stubListUserActivities{},
 	)
 	w := do(t, newTestRouter(h), http.MethodPost, "/api/v1/iam/groups/g1/members",
-		map[string]string{"user_id": "user-42"})
+		map[string]string{"user_id": "00000000-0000-4000-8000-000000000042"})
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
@@ -335,7 +335,7 @@ func TestAddMember_409_already_member(t *testing.T) {
 		&stubListUserActivities{},
 	)
 	w := do(t, newTestRouter(h), http.MethodPost, "/api/v1/iam/groups/g1/members",
-		map[string]string{"user_id": "user-42"})
+		map[string]string{"user_id": "00000000-0000-4000-8000-000000000042"})
 	assert.Equal(t, http.StatusConflict, w.Code)
 }
 
@@ -368,7 +368,7 @@ func TestListMembers_200(t *testing.T) {
 	h := iamhandler.NewHandler(
 		&stubCreateGroup{}, &stubUpdateGroup{}, &stubDeleteGroup{}, &stubGetGroup{},
 		&stubListGroups{}, &stubAddMember{}, &stubRemoveMember{},
-		&stubListMembers{out: []string{"user-1", "user-2"}},
+		&stubListMembers{out: []string{"00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"}},
 		&stubAssignPermission{}, &stubRevokePermission{},
 		&stubListGroupPermissions{}, &stubUserEffectivePermissions{},
 		&stubListUserActivities{},
@@ -464,7 +464,7 @@ func TestListUserActivities_200(t *testing.T) {
 		&stubAssignPermission{}, &stubRevokePermission{},
 		&stubListGroupPermissions{}, &stubUserEffectivePermissions{},
 		&stubListUserActivities{out: []omsDomain.SalesOrderActivity{
-			{ID: "a-1", SalesOrderID: "so-1", UserID: "user-1", ActivityType: "myparcel_shipment_created", Summary: "Shipment created", Metadata: []byte(`{}`)},
+			{ID: "a-1", SalesOrderID: "so-1", UserID: "00000000-0000-4000-8000-000000000001", ActivityType: "myparcel_shipment_created", Summary: "Shipment created", Metadata: []byte(`{}`)},
 		}},
 	)
 	w := do(t, newTestRouter(h), http.MethodGet, "/api/v1/iam/users/user-1/activities", nil)
@@ -491,7 +491,7 @@ func TestIAM_401_no_token(t *testing.T) {
 
 func TestIAM_403_insufficient_role(t *testing.T) {
 	claims := middleware.Claims{
-		UserID:   "user-1",
+		UserID:   "00000000-0000-4000-8000-000000000001",
 		TenantID: "tenant-1",
 		Role:     middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{
@@ -560,7 +560,7 @@ func TestListPermissionRules_200(t *testing.T) {
 func TestListPermissionRules_403_forCustomerUser(t *testing.T) {
 	r := newTestRouter(catalogueHandler(&stubAssignPermission{}))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/iam/permission-rules", nil)
-	claims := middleware.Claims{UserID: "u", TenantID: "t", Role: middleware.RoleCustomerUser,
+	claims := middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(testSecret))
 	require.NoError(t, err)
@@ -612,10 +612,10 @@ func TestMyPermissions_200_customer_user_reads_own_rules(t *testing.T) {
 	perms := &stubUserEffectivePermissions{out: []iamDomain.Rule{"contacts.customers.create"}}
 	r := newTestRouter(permsHandler(perms))
 
-	w := doAs(t, r, tokenFor(t, "reader-7", middleware.RoleCustomerUser), "/api/v1/iam/me/permissions")
+	w := doAs(t, r, tokenFor(t, "00000000-0000-4000-8000-000000000007", middleware.RoleCustomerUser), "/api/v1/iam/me/permissions")
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, "reader-7", perms.userID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000007", perms.userID)
 	assert.JSONEq(t, `{"data":{"permissions":["contacts.customers.create"]},"error":null}`, w.Body.String())
 }
 
@@ -625,7 +625,7 @@ func TestMyPermissions_200_every_role(t *testing.T) {
 		middleware.RoleCustomerOwner, middleware.RoleSuperAdmin,
 	} {
 		perms := &stubUserEffectivePermissions{}
-		w := doAs(t, newTestRouter(permsHandler(perms)), tokenFor(t, "u-1", role), "/api/v1/iam/me/permissions")
+		w := doAs(t, newTestRouter(permsHandler(perms)), tokenFor(t, "00000000-0000-4000-8000-000000000001", role), "/api/v1/iam/me/permissions")
 		assert.Equal(t, http.StatusOK, w.Code, role)
 		assert.JSONEq(t, `{"data":{"permissions":[]},"error":null}`, w.Body.String(), role)
 	}
@@ -641,9 +641,9 @@ func TestMyPermissions_401_no_token(t *testing.T) {
 // Another user's rules stay admin-only -- the user's own id by path too:
 // a read-only user reads their rules only through /me.
 func TestUserPermissions_403_customer_user(t *testing.T) {
-	for _, id := range []string{"someone-else", "reader-7"} {
+	for _, id := range []string{"someone-else", "00000000-0000-4000-8000-000000000007"} {
 		perms := &stubUserEffectivePermissions{out: []iamDomain.Rule{"contacts.customers.create"}}
-		w := doAs(t, newTestRouter(permsHandler(perms)), tokenFor(t, "reader-7", middleware.RoleCustomerUser),
+		w := doAs(t, newTestRouter(permsHandler(perms)), tokenFor(t, "00000000-0000-4000-8000-000000000007", middleware.RoleCustomerUser),
 			"/api/v1/iam/users/"+id+"/permissions")
 		assert.Equal(t, http.StatusForbidden, w.Code, id)
 		assert.Empty(t, perms.userID, "rules must not be read")

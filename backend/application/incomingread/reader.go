@@ -105,7 +105,10 @@ type reading struct {
 // more than incoming.MaxAIReads times in all. Each reading ends only its
 // own reservation. A reservation a crashed reader left is given back by a
 // later reading, once older than incoming.AIReadReservationTimeout; the AI
-// is given less time than that (incoming.AIReadTimeout).
+// is given less time than that (incoming.AIReadTimeout), counted from the
+// reservation: a file slow to read takes from the AI's time, and once it
+// is up the AI is not asked. So no reservation is taken as stale while
+// its reader may still ask the AI.
 func (r *Reader) Read(ctx context.Context, documentID string) error {
 	var (
 		att  incoming.Attachment
@@ -119,6 +122,9 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		// for this reading (incoming.MaxAIReads), as reservation.
 		reserved    bool
 		reservation = uuid.NewString()
+		// aiUntil is when this reading's time for the AI is up: zero
+		// when it may not ask the AI.
+		aiUntil time.Time
 	)
 	err := tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
 		d, rec, err := r.lock(ctx, documentID)
@@ -142,7 +148,9 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		if known, err = r.d.Suppliers.List(ctx); err != nil {
 			return err
 		}
-		if reserved = rec.ReserveAIRead(reservation, r.d.Now().UTC()); reserved {
+		now := r.d.Now().UTC()
+		if reserved = rec.ReserveAIRead(reservation, now); reserved {
+			aiUntil = now.Add(incoming.AIReadTimeout)
 			return r.d.Recognitions.SaveRecognition(ctx, rec)
 		}
 		return nil
@@ -151,7 +159,7 @@ func (r *Reader) Read(ctx context.Context, documentID string) error {
 		return err
 	}
 
-	rd := r.readFile(ctx, att, kind, self, known, reserved)
+	rd := r.readFile(ctx, att, kind, self, known, aiUntil)
 	release := reserved && !rd.askedAI
 
 	err = tenant.WithTenant(ctx, r.d.DB, func(ctx context.Context) error {
@@ -248,8 +256,9 @@ func (r *Reader) self(ctx context.Context) (recognize.Self, error) {
 }
 
 // readFile reads one file; it never fails, a reading that did not work
-// says so in its status.
-func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind incoming.Kind, self recognize.Self, known []suppliersDomain.Supplier, mayAskAI bool) reading {
+// says so in its status. The AI may be asked until aiUntil (zero: not at
+// all).
+func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind incoming.Kind, self recognize.Self, known []suppliersDomain.Supplier, aiUntil time.Time) reading {
 	data, err := r.fetch(ctx, att.URL)
 	if err != nil {
 		log.Printf("incomingread: get file: %v", err)
@@ -266,16 +275,22 @@ func (r *Reader) readFile(ctx context.Context, att incoming.Attachment, kind inc
 	}
 	unidentified := kind.Payable() && docread.Unidentified(rd.e.Supplier, known, self)
 	wantsAI := !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable() || unidentified
-	if wantsAI && !mayAskAI {
+	// aiTime is what is left of the reading's time for the AI.
+	aiTime := aiUntil.Sub(r.d.Now().UTC())
+	mayAskAI := !aiUntil.IsZero() && aiTime > 0
+	switch {
+	case wantsAI && aiUntil.IsZero():
 		log.Printf("incomingread: file %s: asked the AI model %d times already, not again", att.ID, incoming.MaxAIReads)
+	case wantsAI && !mayAskAI:
+		log.Printf("incomingread: file %s: took too long to read to ask the AI model still", att.ID)
 	}
 	switch {
 	case !mayAskAI:
 	case !rd.e.Good() || len(rd.e.Lines) == 0 && kind.Payable():
-		r.askAI(ctx, f, &rd, unidentified, false)
+		r.askAI(ctx, aiTime, f, &rd, unidentified, false)
 	case unidentified:
 		// The rules read the rest well: the AI only names the supplier.
-		r.askAI(ctx, f, &rd, true, true)
+		r.askAI(ctx, aiTime, f, &rd, true, true)
 	}
 	if empty(rd.e) {
 		rd.status, rd.code = incoming.ReadUnreadable, CodeNothingRead
@@ -306,10 +321,11 @@ func (r *Reader) fetch(ctx context.Context, url string) ([]byte, error) {
 // askAI lets the shop's AI connection read the lines when the rules found
 // none (unless it is asked for the supplier only), and the supplier name
 // when they found none or an unbacked one. A failing model changes nothing
-// (docread logs it). It is given incoming.AIReadTimeout, less than the
-// reading's reservation stands.
-func (r *Reader) askAI(ctx context.Context, f docread.File, rd *reading, unidentified, supplierOnly bool) {
-	ctx, cancel := context.WithTimeout(ctx, incoming.AIReadTimeout)
+// (docread logs it). It is given aiTime, what is left of
+// incoming.AIReadTimeout from the reading's reservation: less than the
+// reservation stands.
+func (r *Reader) askAI(ctx context.Context, aiTime time.Duration, f docread.File, rd *reading, unidentified, supplierOnly bool) {
+	ctx, cancel := context.WithTimeout(ctx, aiTime)
 	defer cancel()
 	res, err := r.docs.AskAI(ctx, f, rd.e.Text, supplierOnly)
 	// Without a connection nothing was sent; a model that failed was

@@ -637,7 +637,7 @@ func TestGetSalesOrder_notFound(t *testing.T) {
 
 func TestListSalesOrderActivities_success(t *testing.T) {
 	list := &stubListSalesOrderActivities{out: []omsDomain.SalesOrderActivity{
-		{ID: "a-1", SalesOrderID: "so-1", UserID: "user-1", ActivityType: "myparcel_shipment_created", Summary: "Shipment created", Metadata: []byte(`{"barcode":"3SMYPA1"}`)},
+		{ID: "a-1", SalesOrderID: "so-1", UserID: "00000000-0000-4000-8000-000000000001", ActivityType: "myparcel_shipment_created", Summary: "Shipment created", Metadata: []byte(`{"barcode":"3SMYPA1"}`)},
 	}}
 	w := doRequest(newTestRouterWithActivities(list), "GET", "/api/v1/sales-orders/so-1/activities", nil)
 

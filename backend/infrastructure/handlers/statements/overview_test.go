@@ -38,7 +38,7 @@ func getOverview(t *testing.T, f fakeOverview) *httptest.ResponseRecorder {
 	g.Use(middleware.JWT([]byte(secret)))
 	handler.Mount(g, handler.NewHandler(&fake{}).WithOverview(f))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/financial-overview", nil)
-	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "u-1", TenantID: "t-1", Role: middleware.RoleCustomerOwner,
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t-1", Role: middleware.RoleCustomerOwner,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(secret))
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+tok)

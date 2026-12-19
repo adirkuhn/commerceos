@@ -64,7 +64,7 @@ func newRouter(t *testing.T, list *stubList, ack, unack *stubAck) *gin.Engine {
 }
 
 func token(t *testing.T) string {
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "user-1", TenantID: "t", Role: middleware.RoleCustomerUser,
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte("s"))
 	require.NoError(t, err)
 	return s
@@ -192,7 +192,7 @@ func TestAcknowledgeBatchExpiry_PassesTheCaller(t *testing.T) {
 	w := do(t, r, http.MethodPost, "/api/v1/inventory/batches/"+batchID+"/expiry-acknowledgements", `{"window_days":30}`, true)
 
 	assert.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
-	assert.Equal(t, appinventory.BatchExpiryAcknowledgementInput{BatchID: batchID, WindowDays: 30, By: "user-1"}, ack.got)
+	assert.Equal(t, appinventory.BatchExpiryAcknowledgementInput{BatchID: batchID, WindowDays: 30, By: "00000000-0000-4000-8000-000000000001"}, ack.got)
 }
 
 func TestAcknowledgeBatchExpiry_Errors(t *testing.T) {
@@ -221,7 +221,7 @@ func TestUnacknowledgeBatchExpiry(t *testing.T) {
 	r := newRouter(t, &stubList{}, &stubAck{}, unack)
 
 	assert.Equal(t, http.StatusNoContent, do(t, r, http.MethodDelete, path, "", true).Code)
-	assert.Equal(t, appinventory.BatchExpiryAcknowledgementInput{BatchID: batchID, WindowDays: 30, By: "user-1"}, unack.got)
+	assert.Equal(t, appinventory.BatchExpiryAcknowledgementInput{BatchID: batchID, WindowDays: 30, By: "00000000-0000-4000-8000-000000000001"}, unack.got)
 
 	assert.Equal(t, http.StatusUnauthorized, do(t, r, http.MethodDelete, path, "", false).Code)
 	assert.Equal(t, http.StatusBadRequest, do(t, r, http.MethodDelete, "/api/v1/inventory/batches/"+batchID+"/expiry-acknowledgements/45", "", true).Code)

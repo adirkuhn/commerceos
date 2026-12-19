@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -743,50 +744,60 @@ func TestRead_EndsItsReservation(t *testing.T) {
 	}
 }
 
-// QA5 (#232): reader A takes the last AI read and its AI is slow. Reader B
-// gives A's read back as stale, takes it and asks the AI. A ending ends
-// only its own reservation: B's stands, so reader C cannot make a 4th ask
-// while B is still asking.
+// QA5 (#232), QA6 (#239): reader A takes the last AI read, then its file
+// takes so long to read that A's time for the AI (incoming.AIReadTimeout
+// from its reservation) is up: A does not ask. Meanwhile reader B gives
+// A's reservation back as stale, takes it and asks the AI. A ending ends
+// only its own reservation: B's stands, so reader C cannot ask while B
+// is still asking. The AI is never asked more than incoming.MaxAIReads
+// times.
 func TestRead_ASlowReaderLeavesTheNextReadersReservationAlone(t *testing.T) {
 	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
 	w.recs.recs["doc-1"] = incoming.Recognition{DocumentID: "doc-1", Status: incoming.ReadPending, AIReads: incoming.MaxAIReads - 1}
-	w.deps.TextLayer = fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}
-	ai := &gatedAI{asking: make(chan string), answer: map[string]chan struct{}{"A": make(chan struct{}), "B": make(chan struct{})}}
-	reader := func(name string, after time.Duration) func() error {
+	const text = "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"
+	w.deps.TextLayer = fakeText{text: text}
+	ai := &gatedAI{asking: make(chan string), answer: map[string]chan struct{}{"B": make(chan struct{})}}
+	start := w.deps.Now()
+	reader := func(name string, after time.Duration) Deps {
 		d := w.deps
 		d.DB, d.AI = mockDB(t), ai.as(name)
-		start := w.deps.Now()
 		d.Now = func() time.Time { return start.Add(after) }
-		return func() error { return NewReader(d).Read(shopCtx(), "doc-1") }
+		return d
 	}
-	readA, readB, readC := reader("A", 0), reader("B", incoming.AIReadReservationTimeout+time.Minute), reader("C", incoming.AIReadReservationTimeout+time.Minute)
+	late := incoming.AIReadReservationTimeout + time.Minute
+	readB, readC := reader("B", late), reader("C", late)
 	pending := func() {
 		rec := w.recs.recs["doc-1"]
 		rec.Status = incoming.ReadPending
 		w.recs.recs["doc-1"] = rec
 	}
 
-	doneA, doneB := make(chan error), make(chan error)
-	go func() { doneA <- readA() }()
-	require.Equal(t, "A", <-ai.asking)
-	go func() { doneB <- readB() }()
-	require.Equal(t, "B", <-ai.asking, "A's reservation is stale: B may ask")
+	doneB := make(chan error)
+	var aNow atomic.Int64
+	depsA := reader("A", 0)
+	depsA.Now = func() time.Time { return start.Add(time.Duration(aNow.Load())) }
+	depsA.TextLayer = textThen{fakeText: fakeText{text: text}, then: func() {
+		// A's file is slow to read: by the time it is read, A's time
+		// for the AI is up and B finds A's reservation stale.
+		aNow.Store(int64(incoming.AIReadTimeout + time.Minute))
+		go func() { doneB <- NewReader(readB).Read(shopCtx(), "doc-1") }()
+		require.Equal(t, "B", <-ai.asking, "A's reservation is stale: B may ask")
+	}}
 
-	close(ai.answer["A"])
-	require.NoError(t, <-doneA)
+	require.NoError(t, NewReader(depsA).Read(shopCtx(), "doc-1"))
 	rec := w.recs.recs["doc-1"]
 	require.Len(t, rec.AIReadReservations, 1, "B's reservation is intact")
-	assert.Equal(t, w.deps.Now().Add(incoming.AIReadReservationTimeout+time.Minute), rec.AIReadReservations[0].At)
+	assert.Equal(t, start.Add(late), rec.AIReadReservations[0].At)
 
 	pending()
-	require.NoError(t, readC())
-	assert.Equal(t, 2, ai.calls, "C may not ask while B is asking: never a 4th ask")
+	require.NoError(t, NewReader(readC).Read(shopCtx(), "doc-1"))
+	assert.Equal(t, 1, ai.calls, "A's time was up and C may not ask while B is asking")
 
 	close(ai.answer["B"])
 	require.NoError(t, <-doneB)
 	rec = w.recs.recs["doc-1"]
 	assert.Empty(t, rec.AIReadReservations)
-	assert.Equal(t, incoming.MaxAIReads+1, rec.AIReads, "A's and B's asks both count")
+	assert.Equal(t, incoming.MaxAIReads, rec.AIReads, "the cap holds")
 }
 
 // QA5 (#232): the AI is given incoming.AIReadTimeout, less than a
@@ -802,6 +813,45 @@ func TestRead_GivesTheAILessTimeThanTheReservationStands(t *testing.T) {
 
 	require.True(t, ai.has, "the AI call has a deadline")
 	assert.WithinDuration(t, before.Add(incoming.AIReadTimeout), ai.deadline, time.Minute)
+}
+
+// QA6 (#239): the AI's time counts from the reservation, not from the
+// ask: the time the file took to read is taken off it.
+func TestRead_TheAIsTimeCountsFromTheReservation(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	start := w.deps.Now()
+	var now atomic.Int64
+	w.deps.Now = func() time.Time { return start.Add(time.Duration(now.Load())) }
+	const reading = 4 * time.Minute
+	w.deps.TextLayer = textThen{fakeText: fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}, then: func() { now.Store(int64(reading)) }}
+	ai := &deadlineAI{}
+	w.deps.AI = ai
+
+	before := time.Now()
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	require.True(t, ai.has, "the AI call has a deadline")
+	assert.WithinDuration(t, before.Add(incoming.AIReadTimeout-reading), ai.deadline, 30*time.Second)
+}
+
+// QA6 (#239): a file read so slowly that the AI's time is up when it is
+// read does not ask the AI, and gives its reservation back.
+func TestRead_NoAIOnceItsTimeIsUp(t *testing.T) {
+	w := newWorld(t, pdf(), []byte("%PDF-1.4"))
+	start := w.deps.Now()
+	var now atomic.Int64
+	w.deps.Now = func() time.Time { return start.Add(time.Duration(now.Load())) }
+	w.deps.TextLayer = textThen{fakeText: fakeText{text: "Factuurdatum: 12-05-2026\nTe betalen: 30,25\n"}, then: func() { now.Store(int64(incoming.AIReadTimeout)) }}
+	ai := &fakeAI{}
+	w.deps.AI = ai
+
+	require.NoError(t, NewReader(w.deps).Read(shopCtx(), "doc-1"))
+
+	assert.Zero(t, ai.calls)
+	rec := w.recs.recs["doc-1"]
+	assert.Zero(t, rec.AIReads, "the read is given back")
+	assert.Empty(t, rec.AIReadReservations)
+	assert.Equal(t, incoming.ReadDone, rec.Status)
 }
 
 // gatedAI is an AI connection shared by readers: each, by name, tells it
