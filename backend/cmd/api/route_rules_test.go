@@ -88,7 +88,7 @@ func TestRouteRulesGolden(t *testing.T) {
 const routeRulesBefore208 = "testdata/route_rules_before_208.golden"
 
 // fineRulesMigration copies the grants of rules #208 renamed.
-const fineRulesMigration = "../../infrastructure/db/migrations/20261219140000_fine_permission_rules.sql"
+const fineRulesMigration = "../../infrastructure/db/migrations/20261219160000_fine_permission_rules.sql"
 
 // bulkOfSameChange: routes that make, for many records at once, the same
 // change as a rule that existed before #208 -- now under that rule.

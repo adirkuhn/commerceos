@@ -43,7 +43,7 @@ func TestFinePermissionRulesMigration(t *testing.T) {
 	splits := groupWith("integrations.connections.update")
 	kept := groupWith("contacts.customers.delete", "oms.invoices.update")
 
-	raw, err := os.ReadFile("../db/migrations/20261219140000_fine_permission_rules.sql")
+	raw, err := os.ReadFile("../db/migrations/20261219160000_fine_permission_rules.sql")
 	require.NoError(t, err)
 	up, _, _ := strings.Cut(strings.SplitN(string(raw), "-- +goose Up", 2)[1], "-- +goose Down")
 	migrate := func() {
