@@ -396,3 +396,54 @@ func TestRoleGuard_includedGrantMarksOwnRecordsOnly(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, code)
 	assert.False(t, marked, "owner and admin: any record")
 }
+
+// #231 follow-up: a route that also removes a record the request names in
+// its body (POST /sales-orders with a draft_id) marks a customer_user who
+// passes by the route's rule but holds none of OwnRecordUnless's rules:
+// only their own record.
+func TestRoleGuard_ownRecordUnlessMarksOwnRecordsOnly(t *testing.T) {
+	access := middleware.RouteAccess{
+		Systems:         map[string]middleware.System{"sales-orders": {Name: "oms"}},
+		OwnRecordUnless: map[string][]iamDomain.Rule{"POST /api/v1/sales-orders": {"oms.sales_order_drafts.delete"}},
+	}
+	send := func(role middleware.Role, granted ...iamDomain.Rule) (int, bool) {
+		r := gin.New()
+		r.Use(func(c *gin.Context) {
+			claims := validClaims()
+			claims.Role = role
+			c.Request.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+		})
+		r.Use(middleware.JWT([]byte(testSecret)))
+		perms := &fakePermissions{granted: map[iamDomain.Rule]bool{}}
+		for _, g := range granted {
+			perms.granted[g] = true
+		}
+		guard := middleware.NewRoleGuard(access, perms)
+		r.Use(guard.Handler())
+		var marked bool
+		r.POST("/api/v1/sales-orders", func(c *gin.Context) {
+			marked = tenant.OwnRecordsOnly(c.Request.Context())
+			c.Status(http.StatusNoContent)
+		})
+		guard.Load(r.Routes())
+		w := call(r, http.MethodPost, "/api/v1/sales-orders")
+		return w.Code, marked
+	}
+
+	code, marked := send(middleware.RoleCustomerUser, "oms.sales_orders.create")
+	assert.Equal(t, http.StatusNoContent, code)
+	assert.True(t, marked, "the route's rule alone: own records only")
+
+	code, marked = send(middleware.RoleCustomerUser, "oms.sales_orders.create", "oms.sales_order_drafts.delete")
+	assert.Equal(t, http.StatusNoContent, code)
+	assert.False(t, marked, "with the record's own rule: any record")
+
+	code, _ = send(middleware.RoleCustomerUser, "oms.sales_order_drafts.delete")
+	assert.Equal(t, http.StatusForbidden, code, "the record's rule does not stand in for the route's")
+
+	for _, role := range []middleware.Role{middleware.RoleCustomerAdmin, middleware.RoleCustomerOwner} {
+		code, marked = send(role)
+		assert.Equal(t, http.StatusNoContent, code)
+		assert.False(t, marked, "%s: any record", role)
+	}
+}

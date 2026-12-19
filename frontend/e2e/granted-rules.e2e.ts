@@ -84,8 +84,8 @@ test.describe('rules granted to a read-only user', () => {
     }
   })
 
-  // #231: "create orders" saves and discards the user's own draft orders,
-  // not a colleague's.
+  // #231: "create orders" saves, discards and confirms the user's own
+  // draft orders, not a colleague's.
   test('granted "create orders", the user changes only their own draft orders', async ({ request }) => {
     const owner = mintToken()
     const reader = mintToken('customer_user', undefined, READER)
@@ -101,6 +101,15 @@ test.describe('rules granted to a read-only user', () => {
         expect(res.status()).toBe(403)
         expect((await res.json()).error.code).toBe('SALES_ORDER_DRAFT_NOT_YOURS')
       }
+      // Confirming a draft removes it: only one's own, too. Refused before
+      // anything is written (the warehouse is never looked at).
+      const confirm = await request.fetch(`${API_BASE_URL}/sales-orders`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${reader}` },
+        data: { draft_id: colleagues.id, warehouse_id: randomUUID(), currency_code: 'EUR', occurred_at: new Date().toISOString(),
+          line_items: [{ free_line: true, name: 'E2E line', quantity: 1, price_minor_units: 100 }] },
+      })
+      expect(confirm.status()).toBe(403)
+      expect((await confirm.json()).error.code).toBe('SALES_ORDER_DRAFT_NOT_YOURS')
       const kept = await api<{ content: { customer_note: string } }>(request, owner, `/sales-order-drafts/${colleagues.id}`, { method: 'GET' })
       expect(kept.content.customer_note).toBe(`E2E colleague ${run}`)
 

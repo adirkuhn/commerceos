@@ -150,6 +150,23 @@ func (uc *CreateSalesOrderUseCase) WithDrafts(drafts omsDomain.OrderDraftReposit
 	return uc
 }
 
+// consumeDraft removes the draft the order confirms. Confirming removes
+// it, so a caller who may create orders but not discard any draft
+// (tenant.OwnRecordsOnly, set by the role guard) may confirm only a draft
+// they started (#231 follow-up); the extra lookup runs only then.
+func (uc *CreateSalesOrderUseCase) consumeDraft(ctx context.Context, id string) error {
+	if tenant.OwnRecordsOnly(ctx) {
+		d, err := uc.drafts.FindByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := d.MayChange(tenant.UserIDFromContext(ctx), true); err != nil {
+			return err
+		}
+	}
+	return uc.drafts.Delete(ctx, id)
+}
+
 // WithNumbers gives an order sent without a number the tenant's next one
 // (CO-1001, ...), in the order's own transaction.
 func (uc *CreateSalesOrderUseCase) WithNumbers(numbers omsDomain.OrderNumbers) *CreateSalesOrderUseCase {
@@ -192,7 +209,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 	}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		if in.DraftID != nil {
-			if err := uc.drafts.Delete(ctx, *in.DraftID); err != nil {
+			if err := uc.consumeDraft(ctx, *in.DraftID); err != nil {
 				return err
 			}
 		}

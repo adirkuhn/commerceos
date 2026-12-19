@@ -20,6 +20,7 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 // ownRecordProofs (#231): for each route in routeAccess.OwnRecordOnly, a
@@ -163,4 +164,65 @@ func iamRule(method string) iamDomain.Rule {
 		return "oms.sales_order_drafts.delete"
 	}
 	return "oms.sales_order_drafts.update"
+}
+
+// #231 follow-up: confirming a draft (POST /sales-orders with draft_id)
+// removes it. Through the real routeAccess and role guard, "create
+// orders" alone marks the request own-records-only (the use case then
+// refuses a colleague's draft, TestCreateSalesOrder_ownRecordsOnly...);
+// the drafts' delete rule, an owner or an admin confirm any draft.
+func TestConfirmingADraft_ownDraftsOnlyWithoutTheDraftsDeleteRule(t *testing.T) {
+	send := func(token string, perms grants) (int, bool) {
+		r := gin.New()
+		r.Use(middleware.JWT([]byte(routeTestSecret)))
+		guard := middleware.NewRoleGuard(routeAccess, perms)
+		r.Use(guard.Handler())
+		var marked bool
+		r.POST("/api/v1/sales-orders", func(c *gin.Context) {
+			marked = tenant.OwnRecordsOnly(c.Request.Context())
+			c.Status(http.StatusCreated)
+		})
+		guard.Load(r.Routes())
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/sales-orders", strings.NewReader(`{}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		r.ServeHTTP(w, req)
+		return w.Code, marked
+	}
+	user := roleToken(t, middleware.RoleCustomerUser)
+
+	code, marked := send(user, grants{"oms.sales_orders.create": true})
+	require.Equal(t, http.StatusCreated, code)
+	assert.True(t, marked, `"create orders" alone: one's own drafts only`)
+
+	for name, c := range map[string]struct {
+		token string
+		perms grants
+	}{
+		"drafts' delete rule": {user, grants{"oms.sales_orders.create": true, "oms.sales_order_drafts.delete": true}},
+		"admin":               {roleToken(t, middleware.RoleCustomerAdmin), grants{}},
+		"owner":               {roleToken(t, middleware.RoleCustomerOwner), grants{}},
+	} {
+		code, marked := send(c.token, c.perms)
+		require.Equal(t, http.StatusCreated, code, name)
+		assert.False(t, marked, "%s: any draft", name)
+	}
+}
+
+// Every OwnRecordUnless route is a guarded write, and its rules are rules
+// an owner can grant.
+func TestOwnRecordUnlessNamesRealRulesAndRoutes(t *testing.T) {
+	rules := routeAccess.Rules(testRouter(t).Routes())
+	grantable := map[iamDomain.Rule]bool{}
+	for _, rule := range rules {
+		grantable[rule] = true
+	}
+	require.NotEmpty(t, routeAccess.OwnRecordUnless)
+	for route, anyRecord := range routeAccess.OwnRecordUnless {
+		_, guarded := rules[route]
+		assert.True(t, guarded, "%s is not a guarded write route", route)
+		for _, rule := range anyRecord {
+			assert.True(t, grantable[rule], "%s: %s is no route's rule", route, rule)
+		}
+	}
 }

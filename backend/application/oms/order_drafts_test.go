@@ -167,3 +167,43 @@ func TestOrderDrafts_includedRuleReachesOnlyOwnDrafts(t *testing.T) {
 	require.NoError(t, err, "the drafts' own rule, owner or admin: any draft")
 	require.NoError(t, uc.Delete(draftCtx(), "theirs"))
 }
+
+// Follow-up to #231: confirming a draft removes it, so a caller who may
+// create orders but not discard any draft (tenant.OwnRecordsOnly, set by
+// the role guard) may confirm only a draft they started. A colleague's
+// draft is refused before anything is written: no order, the draft stays.
+func TestCreateSalesOrder_ownRecordsOnlyConfirmsOnlyOwnDraft(t *testing.T) {
+	newUC := func(drafts *stubDraftRepo, orders *stubSalesOrderRepo) *appoms.CreateSalesOrderUseCase {
+		return appoms.NewCreateSalesOrderUseCase(newMockGormDB(t), orders, &stubOrigins{}, &stubSalesOrderLineItemRepo{},
+			&stubSalesOrderLineItemStockMovementRepo{}, &stubSKURepo{}, &stubRecordMovement{}, &eventrecordtest.Outbox{}, noVATCodes()).WithDrafts(drafts)
+	}
+	fresh := func() *stubDraftRepo {
+		repo := newStubDraftRepo()
+		repo.byID["mine"] = &omsDomain.OrderDraft{ID: "mine", CreatedBy: "user-1", Content: json.RawMessage(`{}`)}
+		repo.byID["theirs"] = &omsDomain.OrderDraft{ID: "theirs", CreatedBy: "user-2", Content: json.RawMessage(`{"customer_note":"keep"}`)}
+		return repo
+	}
+	confirm := func(ctx context.Context, uc *appoms.CreateSalesOrderUseCase, id string) error {
+		_, err := uc.Execute(ctx, appoms.CreateSalesOrderInput{DraftID: &id, Status: omsDomain.SalesOrderStatusPending,
+			LineItems: []appoms.CreateSalesOrderLineItemInput{{FreeLine: true, Name: "Installation", Quantity: 1}}})
+		return err
+	}
+	own := tenant.WithOwnRecordsOnly(draftCtx())
+
+	drafts, orders := fresh(), &stubSalesOrderRepo{}
+	assert.ErrorIs(t, confirm(own, newUC(drafts, orders), "theirs"), omsDomain.ErrOrderDraftNotYours)
+	assert.Empty(t, orders.created, "no order for a colleague's draft")
+	require.Contains(t, drafts.byID, "theirs", "the colleague's draft stays")
+	assert.JSONEq(t, `{"customer_note":"keep"}`, string(drafts.byID["theirs"].Content))
+	assert.Empty(t, drafts.deleted)
+
+	drafts, orders = fresh(), &stubSalesOrderRepo{}
+	require.NoError(t, confirm(own, newUC(drafts, orders), "mine"))
+	assert.Len(t, orders.created, 1)
+	assert.Equal(t, []string{"mine"}, drafts.deleted)
+
+	drafts, orders = fresh(), &stubSalesOrderRepo{}
+	require.NoError(t, confirm(draftCtx(), newUC(drafts, orders), "theirs"), "owner, admin or the drafts' delete rule: any draft")
+	assert.Len(t, orders.created, 1)
+	assert.Equal(t, []string{"theirs"}, drafts.deleted)
+}
