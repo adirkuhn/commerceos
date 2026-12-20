@@ -125,6 +125,10 @@ var routeAccess = middleware.RouteAccess{
 		"POST /api/v1/iam/scanner-pairing",
 		"POST /api/v1/iam/scanner-pairing/claim-token",
 		"POST /api/v1/iam/scanner-pairing/refresh",
+		// Connecting one's own phone (the /mobile-login page) and signing
+		// it out; the use case lets a plain user revoke only their own.
+		"POST /api/v1/iam/devices/authorizations",
+		"DELETE /api/v1/iam/devices/:id",
 
 		// Picking.
 		"POST /api/v1/sales-orders/:id/picking",
@@ -351,6 +355,9 @@ var routeAccess = middleware.RouteAccess{
 		"/api/v1/shipping/providers",
 		"PUT /api/v1/shipping/addresses",
 		"PATCH /api/v1/shipping/preferences",
+		// Signing out all phones of a user whose role changed or who was
+		// blocked or removed (application/iam RevokeUserDevices).
+		"DELETE /api/v1/iam/users/:user_id/devices",
 	},
 
 	// Writes only the platform's super admin may make, not even the shop's
@@ -400,6 +407,11 @@ var publicWrites = []string{
 	// A scanner claims its pairing with the one-time code an already
 	// signed-in user created; no token exists yet.
 	"POST /api/v1/iam/scanner-pairing/claim",
+	// The phone app trades the one-time code of /mobile-login (with its
+	// PKCE verifier) for a device token, and the device token for a
+	// session; both are the credential (rate limited per IP).
+	"POST /api/v1/iam/devices/token",
+	"POST /api/v1/iam/devices/session",
 	// The POS desktop app, authenticated by its lm2 licence.
 	"POST /api/v1/pos/sales-orders",
 	// A customer answering a quote online: the link's token is the

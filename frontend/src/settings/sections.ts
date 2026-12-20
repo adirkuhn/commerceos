@@ -4,7 +4,7 @@ import type { ModuleId } from '../modules/modules'
 export const SECTION_IDS = [
   'company', 'senders', 'modules', 'appearance', 'integrations', 'inventory', 'fulfillment', 'shipping', 'localization',
   'vat-codes', 'layouts', 'workflows', 'payment-methods', 'chart', 'bookkeeping', 'email-in', 'bank-connections', 'exchange-rates', 'lookups', 'custom-fields', 'moneybird-import',
-  'pricing', 'automation', 'security', 'notifications', 'setup',
+  'pricing', 'automation', 'security', 'notifications', 'mobile-app', 'setup',
 ] as const
 
 export type SectionId = typeof SECTION_IDS[number]
@@ -25,7 +25,7 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
   { id: 'warehouse', sections: ['inventory', 'fulfillment', 'shipping'] },
   { id: 'channels', sections: ['integrations', 'lookups', 'automation'] },
   { id: 'data', sections: ['custom-fields', 'moneybird-import'] },
-  { id: 'account', sections: ['notifications', 'security'] },
+  { id: 'account', sections: ['notifications', 'security', 'mobile-app'] },
 ]
 
 // Sections that belong to a module show only while it is on.

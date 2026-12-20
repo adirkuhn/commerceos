@@ -40,7 +40,7 @@ type deleteBatchUC interface {
 	Execute(ctx context.Context, id string) error
 }
 type listBatchesUC interface {
-	Execute(ctx context.Context, skuID string) ([]invDomain.Batch, error)
+	ExecuteWith(ctx context.Context, skuID string, opts appinventory.ListBatchesOptions) ([]invDomain.Batch, error)
 }
 type getSKUStockLevelUC interface {
 	Execute(ctx context.Context, skuID string) (*appinventory.StockLevel, error)

@@ -18,6 +18,8 @@ import { fullName } from '../format/personName'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { LIST_TOOLBAR_SINGLE } from '../components/common/listToolbar'
+import { PhonesList } from '../devices/PhonesList'
+import { useMemberNames } from '../team/hooks/useMemberNames'
 
 function roleLabel(t: TFunction<['iam', 'common']>, role: MemberRole): string {
   return role === 'customer_owner' ? t('users.roleOwner') : t('users.roleUser')
@@ -82,6 +84,9 @@ export default function Users() {
     ? membersState.members.find(m => m.user_id === view.userId) ?? null
     : null
   const [actionError, setActionError] = useState<string | null>(null)
+  const memberName = useMemberNames(effectiveToken)
+  // Remounts the phones list after a change signed a user's phones out.
+  const [phonesVersion, setPhonesVersion] = useState(0)
 
   if (!isOwner) {
     return (
@@ -103,6 +108,19 @@ export default function Users() {
       await membersState.remove(m.membership_id)
     } catch (e) {
       setActionError(apiErrorText(e) ?? t('unknownError'))
+    } finally {
+      setPhonesVersion(v => v + 1)
+    }
+  }
+
+  const handleRoleChange = async (m: CompanyMember, role: MemberRole) => {
+    setActionError(null)
+    try {
+      await membersState.updateRole(m.membership_id, role)
+    } catch (e) {
+      setActionError(apiErrorText(e) ?? t('unknownError'))
+    } finally {
+      setPhonesVersion(v => v + 1)
     }
   }
 
@@ -206,7 +224,7 @@ export default function Users() {
                         id={`role-${m.membership_id}`}
                         aria-label={t('users.roleFor', { name: fullName(m) })}
                         value={m.role}
-                        onChange={e => membersState.updateRole(m.membership_id, e.target.value as MemberRole)}
+                        onChange={e => handleRoleChange(m, e.target.value as MemberRole)}
                         className={clsx('px-2 py-0.5 rounded-sm text-2xs font-semibold border-0 outline-none focus-visible:ring-2 focus-visible:ring-focus/60', ROLE_COLORS[m.role])}
                       >
                         <option value="customer_owner">{t('users.roleOwner')}</option>
@@ -245,6 +263,9 @@ export default function Users() {
             {!membersState.loading && filtered.length === 0 && (
               <p className="px-5 py-4 text-xs text-ink-4">{t('users.noneFound')}</p>
             )}
+            <div className="px-5 py-4 border-t border-line">
+              <PhonesList key={phonesVersion} token={effectiveToken} all userName={memberName} />
+            </div>
           </div>
         </div>
 

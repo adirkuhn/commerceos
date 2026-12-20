@@ -18,7 +18,8 @@ function ConfigMissing() {
   )
 }
 
-export function LoginPage() {
+// subtitle replaces the usual one (the /mobile-login page names the phone).
+export function LoginPage({ subtitle }: { subtitle?: string } = {}) {
   const { t } = useTranslation('auth')
   const [googleError, setGoogleError] = useState<string | null>(null)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -52,7 +53,7 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title="CommerceOS" subtitle={t('login.subtitle')}>
+    <AuthLayout title="CommerceOS" subtitle={subtitle ?? t('login.subtitle')}>
       <div className="space-y-3">
         <button onClick={handleLogin} className={primaryButtonClass}>
           {t('login.withLm2')}

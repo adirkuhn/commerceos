@@ -28,6 +28,8 @@ import { isTenantAdmin } from './auth/roles'
 import { QuoteAnswerPage, quoteToken } from './quoteonline/QuoteAnswerPage'
 import { TimezoneBanner } from './setup/TimezoneBanner'
 import { ErrorToasts } from './components/common/errorToast'
+import { MobileLoginPage } from './devices/MobileLoginPage'
+import { MOBILE_LOGIN_PATH } from './devices/mobileLogin'
 
 const CALLBACK_PATH = (appEnv().VITE_LM2_CALLBACK_PATH as string) ?? '/auth/callback'
 const SCANNER_CALLBACK_PATH = '/scanner/auth/callback'
@@ -106,6 +108,8 @@ export function AppShell() {
     )
   }
   if (isCallback) return <CallbackPage />
+  // The phone app's sign-in: it runs the normal login itself when needed.
+  if (location.pathname === MOBILE_LOGIN_PATH) return <MobileLoginPage />
   // An invitee following an email link has no session yet -- same reasoning
   // as isCallback/isScanner, checked before the isAuthenticated gate below.
   if (isAcceptInvite) return <AcceptInvite />

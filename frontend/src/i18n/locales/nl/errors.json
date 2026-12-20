@@ -1156,5 +1156,11 @@
   "PAYMENT_MERGE_LOCKED": "De betaling die verdwijnt is geboekt in een afgesloten jaar, een aangegeven btw-periode of vóór de start van de boeken, en kan dus niet weg.",
   "PRODUCT_MERGE_CHANNEL_CONFLICT": "Beide producten staan op hetzelfde verkoopkanaal, elk met een eigen id daar. Samenvoegen zou de synchronisatie met dat kanaal breken: ontkoppel eerst de koppeling van het dubbele product (of verwijder het product in het kanaal).",
   "INVOICE_ORDER_NOT_PAID": "De order van deze factuur is niet bij het afrekenen betaald, dus er is geen orderbetaling om vast te leggen.",
-  "INVOICE_ORDER_PAYMENT_DIFFERS": "De order is voor een ander bedrag betaald dan de factuur. Leg de betaling met de hand vast."
+  "INVOICE_ORDER_PAYMENT_DIFFERS": "De order is voor een ander bedrag betaald dan de factuur. Leg de betaling met de hand vast.",
+  "DEVICE_CHALLENGE_INVALID": "De app stuurde een ongeldig aanmeldverzoek. Begin opnieuw met verbinden vanuit de app.",
+  "DEVICE_CODE_INVALID": "Deze aanmeldcode is ongeldig, verlopen of al gebruikt. Meld je opnieuw aan vanuit de app.",
+  "DEVICE_NAME_INVALID": "De naam van de telefoon moet 1 tot 100 tekens zijn.",
+  "DEVICE_NOT_FOUND": "Telefoon niet gevonden.",
+  "DEVICE_REVOKED": "Deze telefoon is afgemeld. Meld je opnieuw aan.",
+  "DEVICE_ROLE_NOT_ALLOWED": "Alleen gebruikers van de winkel zelf kunnen een telefoon verbinden."
 }

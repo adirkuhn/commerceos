@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AuthLayout } from './AuthLayout'
 import { useAuth } from './AuthContext'
+import { takeMobileLoginReturn } from '../devices/mobileLogin'
 
 export function CallbackPage() {
   const { login } = useAuth()
@@ -26,9 +27,11 @@ export function CallbackPage() {
     }
 
     login(token, refreshToken)
-    // Remove token from URL before redirecting
+    // Remove token from URL before redirecting. A phone sign-in that sent
+    // the user to log in (/mobile-login) continues there.
+    const next = takeMobileLoginReturn() ?? '/'
     window.history.replaceState({}, '', '/')
-    window.location.replace('/')
+    window.location.replace(next)
   }, [login, t])
 
   if (error) {

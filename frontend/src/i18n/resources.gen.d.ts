@@ -12,6 +12,7 @@ import type ns_customfields from './locales/en/customfields.json'
 import type ns_dashboard from './locales/en/dashboard.json'
 import type ns_dedupe from './locales/en/dedupe.json'
 import type ns_deliveries from './locales/en/deliveries.json'
+import type ns_devices from './locales/en/devices.json'
 import type ns_documents from './locales/en/documents.json'
 import type ns_entities from './locales/en/entities.json'
 import type ns_errors from './locales/en/errors.json'
@@ -71,6 +72,7 @@ declare module 'i18next' {
       dashboard: typeof ns_dashboard
       dedupe: typeof ns_dedupe
       deliveries: typeof ns_deliveries
+      devices: typeof ns_devices
       documents: typeof ns_documents
       entities: typeof ns_entities
       errors: typeof ns_errors

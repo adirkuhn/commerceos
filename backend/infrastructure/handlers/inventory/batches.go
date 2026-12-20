@@ -13,8 +13,10 @@ import (
 
 // ── Batch route handlers ─────────────────────────────────────────────────────
 
-func (h *Handler) ListBatches(c *gin.Context, skuId geninventory.SkuId) {
-	batches, err := h.listBatches.Execute(c.Request.Context(), skuId)
+func (h *Handler) ListBatches(c *gin.Context, skuId geninventory.SkuId, params geninventory.ListBatchesParams) {
+	batches, err := h.listBatches.ExecuteWith(c.Request.Context(), skuId, appinventory.ListBatchesOptions{
+		HideExpired: params.HideExpired != nil && *params.HideExpired,
+	})
 	if err := mapError(c, err); err != nil {
 		return
 	}

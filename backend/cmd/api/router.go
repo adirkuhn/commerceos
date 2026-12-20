@@ -19,6 +19,7 @@ import (
 	gencustomfields "github.com/adirkuhn/commerceos/api/customfields"
 	gendashboard "github.com/adirkuhn/commerceos/api/dashboard"
 	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
+	gendevices "github.com/adirkuhn/commerceos/api/devices"
 	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
@@ -34,6 +35,7 @@ import (
 	genlookups "github.com/adirkuhn/commerceos/api/lookups"
 	genmbimport "github.com/adirkuhn/commerceos/api/mbimport"
 	genmessagecenter "github.com/adirkuhn/commerceos/api/messagecenter"
+	genmobileauth "github.com/adirkuhn/commerceos/api/mobileauth"
 	gennewsletter "github.com/adirkuhn/commerceos/api/newsletter"
 	gennotifications "github.com/adirkuhn/commerceos/api/notifications"
 	genoms "github.com/adirkuhn/commerceos/api/oms"
@@ -86,6 +88,7 @@ import (
 	dashboardhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/dashboard"
 	deadlettershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deadletters"
 	deliverieshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deliveries"
+	deviceshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/devices"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	emailinhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailin"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
@@ -101,6 +104,7 @@ import (
 	lookupshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/lookups"
 	mbimporthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mbimport"
 	messagecenterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
+	mobileauthhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/mobileauth"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
 	notificationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/notifications"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
@@ -186,6 +190,16 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	iamGroup := v1.Group("")
 	iamGroup.Use(middleware.OpenAPIValidator(iamSpec))
 	iam.Register(iamGroup, db, guard)
+
+	// Phones signed in with the app: open to every role for their own
+	// (staff in route_access.go), so not under the iam group's admin guard.
+	devicesSpec, err := gendevices.GetSpec()
+	if err != nil {
+		log.Fatalf("devices: load openapi spec: %v", err)
+	}
+	devicesGroup := v1.Group("")
+	devicesGroup.Use(middleware.OpenAPIValidator(devicesSpec))
+	deviceshandler.Register(devicesGroup, db)
 
 	integrationsSpec, err := genintegrations.GetSpec()
 	if err != nil {
@@ -761,6 +775,16 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	scannerauthGroup := r.Group("/api/v1")
 	scannerauthGroup.Use(middleware.OpenAPIValidator(scannerauthSpec))
 	scannerauthhandler.Register(scannerauthGroup, db, []byte(cfg.JWTSecret))
+
+	// The phone app's public calls (connect settings, code and session
+	// exchange): no token exists yet, same as the scanner claim above.
+	mobileauthSpec, err := genmobileauth.GetSpec()
+	if err != nil {
+		log.Fatalf("mobileauth: load openapi spec: %v", err)
+	}
+	mobileauthGroup := r.Group("/api/v1")
+	mobileauthGroup.Use(middleware.OpenAPIValidator(mobileauthSpec))
+	mobileauthhandler.Register(mobileauthGroup, db, []byte(cfg.JWTSecret), cfg.FrontendBaseURL)
 
 	// Storefront API (cart recommendations first) -- authenticated by a
 	// per-connection storefront key, not the human JWT (the shopper's

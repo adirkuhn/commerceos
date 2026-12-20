@@ -1156,5 +1156,11 @@
   "PAYMENT_MERGE_LOCKED": "O pagamento a remover está lançado em um ano fechado, um período de IVA declarado ou antes do início da contabilidade, por isso não pode ser removido.",
   "PRODUCT_MERGE_CHANNEL_CONFLICT": "Os dois produtos estão listados no mesmo canal de vendas, cada um com seu próprio id lá. Unir quebraria a sincronização desse canal: desvincule primeiro a listagem do produto duplicado (ou remova o produto no canal).",
   "INVOICE_ORDER_NOT_PAID": "O pedido desta fatura não foi pago no checkout, então não há pagamento do pedido a registrar.",
-  "INVOICE_ORDER_PAYMENT_DIFFERS": "O pedido foi pago com um valor diferente do total da fatura. Registre o pagamento manualmente."
+  "INVOICE_ORDER_PAYMENT_DIFFERS": "O pedido foi pago com um valor diferente do total da fatura. Registre o pagamento manualmente.",
+  "DEVICE_CHALLENGE_INVALID": "O app enviou um pedido de login inválido. Comece a conectar de novo pelo app.",
+  "DEVICE_CODE_INVALID": "Este código de login é inválido, expirou ou já foi usado. Entre de novo pelo app.",
+  "DEVICE_NAME_INVALID": "O nome do celular deve ter de 1 a 100 caracteres.",
+  "DEVICE_NOT_FOUND": "Celular não encontrado.",
+  "DEVICE_REVOKED": "Este celular foi desconectado. Entre de novo.",
+  "DEVICE_ROLE_NOT_ALLOWED": "Só os usuários da própria loja podem conectar um celular."
 }

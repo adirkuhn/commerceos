@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-462 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+465 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -263,6 +263,9 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
+| `iam.device.authorized` | action | A phone traded its one-time code for a device login and acts as the user who connected it (the actor). data: user_id, name, role. | envelope |
+| `iam.device.revoked` | action | A phone's login was revoked: its sessions stop at once (changes: revoked_at). data: user_id, name. | envelope |
+| `iam.device_authorization.created` | action | A signed-in user let a phone connect: a one-time code for the app was made. data: device_name, role, expires_at. | envelope |
 | `iam.group.created` | action | A permission group was created. data: name, description. | envelope |
 | `iam.group.deleted` | action | A permission group was deleted. data: name. | envelope |
 | `iam.group.updated` | action | A permission group changed (changes: name, description). | envelope |
