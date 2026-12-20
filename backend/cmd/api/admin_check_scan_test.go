@@ -2,6 +2,8 @@ package main
 
 import (
 	"fmt"
+	"go/token"
+	"os"
 	"reflect"
 	"runtime"
 	"strings"
@@ -33,7 +35,8 @@ var adminChecks = map[string]bool{
 }
 
 // superAdminCheck turns away everyone but the platform's super admin
-// (#244); a route that reaches it is super-admin only.
+// (#244); a route that reaches it is super-admin only, unless the call is
+// marked scope-only (scopeOnlyMarker, #247).
 const superAdminCheck = modulePath + "internal/tenant.IsSuperAdmin"
 
 // superAdminPlumbing calls tenant.IsSuperAdmin without turning anyone
@@ -156,16 +159,32 @@ func handlerFunc(h gin.HandlerFunc) (*ssa.Function, string) {
 }
 
 // reachesAdminCheck: the calls from f to an admin check, as the chain of
-// functions on the way; nil when f reaches none. Only the API's own code
-// is followed: the call graph sends a library's callbacks (sync.Once, gin's
-// Next, ...) to every function any caller ever hands it.
+// functions on the way; nil when f reaches none.
 func reachesAdminCheck(f *ssa.Function) []string {
-	start := scan.graph.Nodes[f]
+	return reachesAdminCheckIn(scan.graph, scan.prog.Fset, f)
+}
+
+// reachesAdminCheckIn is reachesAdminCheck on the call graph g. Only the
+// API's own code is followed: the call graph sends a library's callbacks
+// (sync.Once, gin's Next, ...) to every function any caller ever hands
+// it. tenant.WithTenant runs its fn through one (gorm's Transaction), so
+// the function a caller hands to WithTenant is followed from that call
+// (#247): the checks inside it count, and only for that caller.
+// tenant.IsSuperAdmin marked scope-only at its call (scopeOnlyMarker) is
+// no check on the caller.
+func reachesAdminCheckIn(g *callgraph.Graph, fset *token.FileSet, f *ssa.Function) []string {
+	start := g.Nodes[f]
 	if start == nil {
 		return nil
 	}
 	from := map[*callgraph.Node]*callgraph.Node{start: nil}
 	queue := []*callgraph.Node{start}
+	visit := func(n, callee *callgraph.Node) {
+		if _, seen := from[callee]; !seen && followed(callee.Func) {
+			from[callee] = n
+			queue = append(queue, callee)
+		}
+	}
 	for len(queue) > 0 {
 		n := queue[0]
 		queue = queue[1:]
@@ -177,16 +196,88 @@ func reachesAdminCheck(f *ssa.Function) []string {
 			return path
 		}
 		for _, e := range n.Out {
-			if funcKey(e.Callee.Func) == superAdminCheck && superAdminPlumbing(n.Func) {
+			if funcKey(e.Callee.Func) == superAdminCheck && (superAdminPlumbing(n.Func) || scopeOnly(fset, e.Site)) {
 				continue
 			}
-			if _, seen := from[e.Callee]; !seen && followed(e.Callee.Func) {
-				from[e.Callee] = n
-				queue = append(queue, e.Callee)
+			visit(n, e.Callee)
+		}
+		for _, fn := range withTenantCallbacks(n.Func) {
+			if callee := g.Nodes[fn]; callee != nil {
+				visit(n, callee)
 			}
 		}
 	}
 	return nil
+}
+
+const withTenant = modulePath + "internal/tenant.WithTenant"
+
+// withTenantCallbacks: the functions f hands to tenant.WithTenant (a
+// function literal, or a named function or method value).
+func withTenantCallbacks(f *ssa.Function) []*ssa.Function {
+	var out []*ssa.Function
+	for _, b := range f.Blocks {
+		for _, ins := range b.Instrs {
+			call, ok := ins.(ssa.CallInstruction)
+			if !ok {
+				continue
+			}
+			common := call.Common()
+			if callee := common.StaticCallee(); callee == nil || funcKey(callee) != withTenant {
+				continue
+			}
+			for _, arg := range common.Args {
+				switch v := arg.(type) {
+				case *ssa.MakeClosure:
+					if fn, ok := v.Fn.(*ssa.Function); ok {
+						out = append(out, fn)
+					}
+				case *ssa.Function:
+					out = append(out, v)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// scopeOnlyMarker, in a comment on the line of a tenant.IsSuperAdmin call
+// or the line above it, says the call only widens what the caller sees
+// (every tenant's rows for the platform's super admin) and turns no one
+// away, so the route is not super-admin only:
+//
+//	// adminscan:scope-only -- a super admin lists every tenant's requests
+//	all := tenant.IsSuperAdmin(ctx)
+const scopeOnlyMarker = "adminscan:scope-only"
+
+// scopeOnly: the call at site carries scopeOnlyMarker.
+func scopeOnly(fset *token.FileSet, site ssa.CallInstruction) bool {
+	if site == nil || !site.Pos().IsValid() {
+		return false
+	}
+	pos := fset.Position(site.Pos())
+	lines := sourceLines(pos.Filename)
+	for _, l := range []int{pos.Line, pos.Line - 1} {
+		if l >= 1 && l <= len(lines) && strings.Contains(lines[l-1], scopeOnlyMarker) {
+			return true
+		}
+	}
+	return false
+}
+
+var sourceCache sync.Map // file name -> []string
+
+func sourceLines(file string) []string {
+	if v, ok := sourceCache.Load(file); ok {
+		return v.([]string)
+	}
+	raw, err := os.ReadFile(file)
+	if err != nil {
+		return nil
+	}
+	lines := strings.Split(string(raw), "\n")
+	sourceCache.Store(file, lines)
+	return lines
 }
 
 // followed: the API's own code, an admin check, or a synthetic wrapper
