@@ -229,8 +229,8 @@ func TestCreateDeviceAuthorization_refusesBadInput(t *testing.T) {
 		name      string
 		want      error
 	}{
-		"short challenge": {userCtx("t", "u", tenant.RoleCustomerOwner), "abc", "Pixel", iamDomain.ErrDeviceChallengeInvalid},
-		"empty name":      {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "  ", iamDomain.ErrDeviceNameInvalid},
+		"short challenge":            {userCtx("t", "u", tenant.RoleCustomerOwner), "abc", "Pixel", iamDomain.ErrDeviceChallengeInvalid},
+		"empty name":                 {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "  ", iamDomain.ErrDeviceNameInvalid},
 		"super admin without a shop": {userCtx("", "u", tenant.RoleSuperAdmin), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceShopRequired},
 		"no tenant":                  {userCtx("", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceShopRequired},
 		"no user":                    {userCtx("t", "", tenant.RoleCustomerOwner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceRoleNotAllowed},
@@ -238,7 +238,7 @@ func TestCreateDeviceAuthorization_refusesBadInput(t *testing.T) {
 		"scanner token":              {tenant.WithTokenKind(userCtx("t", "u", tenant.RoleCustomerOwner), tenant.TokenKindScanner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceSignInRequired},
 		"phone session token":        {tenant.WithTokenKind(userCtx("t", "u", tenant.RoleCustomerOwner), tenant.TokenKindDevice), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceSignInRequired},
 		"unknown token kind":         {tenant.WithTokenKind(userCtx("t", "u", tenant.RoleSuperAdmin), "foo"), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceSignInRequired},
-		"too long name":   {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), string(make([]byte, 101)), iamDomain.ErrDeviceNameInvalid},
+		"too long name":              {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), string(make([]byte, 101)), iamDomain.ErrDeviceNameInvalid},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

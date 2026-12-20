@@ -12,6 +12,7 @@
   "connected": "connected {{date}}",
   "lastSeen": "last used {{date}}",
   "revokedOn": "Revoked {{date}}",
+  "unknownUser": "Unknown user ({{id}})",
   "revoke": "Revoke",
   "revokeNamed": "Revoke {{name}}",
   "revokeTitle": "Revoke {{name}}?",

@@ -12,6 +12,7 @@
   "connected": "verbonden {{date}}",
   "lastSeen": "laatst gebruikt {{date}}",
   "revokedOn": "Ingetrokken {{date}}",
+  "unknownUser": "Onbekende gebruiker ({{id}})",
   "revoke": "Intrekken",
   "revokeNamed": "{{name}} intrekken",
   "revokeTitle": "{{name}} intrekken?",

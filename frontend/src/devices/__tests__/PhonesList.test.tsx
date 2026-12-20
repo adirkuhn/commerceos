@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { acceptConfirm } from '../../test/confirm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PhonesList } from '../PhonesList'
+import { shortUserId } from '../../packing/lockDisplay'
 
 const devices = [
   { id: 'd1', user_id: 'u1', name: 'Pixel 8', created_at: '2030-01-01T00:00:00Z', last_seen_at: null, revoked_at: null },
@@ -43,5 +44,22 @@ describe('PhonesList', () => {
 
     expect(await screen.findByText(/Ann ·/)).toBeInTheDocument()
     expect(calls[0]).toBe('GET /api/v1/iam/devices?all=true')
+  })
+
+  // A super admin's phone is the shop owner's, under a user who is not a
+  // shop member: the list says so instead of a blank or bare id.
+  it('shows a phone of a user who is not a member as an unknown user', async () => {
+    stubApi()
+    render(<PhonesList token="jwt" all userName={id => (id === 'u1' ? 'Ann' : shortUserId(id))} />)
+
+    expect(await screen.findByText(/Ann ·/)).toBeInTheDocument()
+    expect(screen.getByText(/Unknown user \(u2\) ·/)).toBeInTheDocument()
+  })
+
+  it('an empty name is an unknown user too', async () => {
+    stubApi()
+    render(<PhonesList token="jwt" all userName={() => ''} />)
+
+    expect(await screen.findByText(/Unknown user \(u1\) ·/)).toBeInTheDocument()
   })
 })

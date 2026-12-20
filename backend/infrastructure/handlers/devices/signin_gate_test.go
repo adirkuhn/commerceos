@@ -25,7 +25,9 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-type memAuths struct{ created []iamDomain.DeviceAuthorization }
+type memAuths struct {
+	created []iamDomain.DeviceAuthorization
+}
 
 func (m *memAuths) Create(_ context.Context, a *iamDomain.DeviceAuthorization) error {
 	a.ID = "auth-1"

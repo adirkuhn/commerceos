@@ -48,9 +48,10 @@ func TestDeviceExpired_onBothSidesOfTheLimit(t *testing.T) {
 		want     bool
 	}{
 		"seen just under the limit":          {limit * 3, ago(limit - time.Second), false},
-		"seen exactly at the limit":          {limit * 3, ago(limit), false},
+		"seen exactly 90 days ago is valid":  {limit * 3, ago(limit), false},
 		"seen just over the limit":           {limit * 3, ago(limit + time.Second), true},
 		"never seen, created under":          {limit - time.Second, nil, false},
+		"never seen, created exactly 90d":    {limit, nil, false},
 		"never seen, created over":           {limit + time.Second, nil, true},
 		"old but in daily use never expires": {limit * 30, ago(time.Hour), false},
 	}

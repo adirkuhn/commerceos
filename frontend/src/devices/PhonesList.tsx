@@ -5,6 +5,7 @@ import { listDevices, revokeDevice, type Device } from './api'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { shortUserId } from '../packing/lockDisplay'
 
 interface Props {
   token: string
@@ -16,7 +17,9 @@ interface Props {
 }
 
 // PhonesList is the phones signed in with the CommerceOS app, each with a
-// Revoke button that signs it out for good.
+// Revoke button that signs it out for good. A phone whose user is not a
+// known shop member (a super admin connects as the shop's owner) is shown
+// as an unknown user, never with a blank name.
 export function PhonesList({ token, all, userName }: Props) {
   const { t } = useTranslation('devices')
   const { formatDate } = useDateFormat()
@@ -38,6 +41,13 @@ export function PhonesList({ token, all, userName }: Props) {
   }, [token, all, t])
 
   useEffect(() => { load() }, [load])
+
+  // owner names the phone's user; userName falls back to the short id for
+  // a user who is not a known member.
+  const owner = (userId: string) => {
+    const name = userName?.(userId) ?? ''
+    return name === '' || name === shortUserId(userId) ? t('unknownUser', { id: userId.slice(0, 6) }) : name
+  }
 
   const revoke = async (d: Device) => {
     if (!(await confirm({ title: t('revokeTitle', { name: d.name }), message: t('revokeMessage'), confirmLabel: t('revoke'), destructive: true }))) return
@@ -63,7 +73,7 @@ export function PhonesList({ token, all, userName }: Props) {
               <div className="flex-1 min-w-0">
                 <p className="font-medium text-ink truncate">{d.name}</p>
                 <p className="text-ink-4">
-                  {all && userName ? `${userName(d.user_id)} · ` : ''}
+                  {all && userName ? `${owner(d.user_id)} · ` : ''}
                   {t('connected', { date: formatDate(d.created_at) })}
                   {d.last_seen_at ? ` · ${t('lastSeen', { date: formatDate(d.last_seen_at) })}` : ''}
                 </p>

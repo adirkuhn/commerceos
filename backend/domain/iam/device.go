@@ -37,9 +37,9 @@ var (
 
 // Device is a phone signed in to the shop with the CommerceOS app. The
 // app trades its token for short access tokens until the device is
-// revoked or expires (ExpiredReason). Only TokenHash (sha256) is kept.
+// revoked or expires (Expired). Only TokenHash (sha256) is kept.
 type Device struct {
-	ID string
+	ID       string
 	TenantID string
 	UserID   string
 	Name     string
