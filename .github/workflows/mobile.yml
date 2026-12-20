@@ -1,6 +1,8 @@
 # The phone app (mobile/): Kotlin Multiplatform + Compose Multiplatform.
-# Runs when mobile/ or this file changes, and on release tags (v*), which
-# also attach the Android APK to the GitHub release. The admin's
+# Runs when mobile/ or this file changes. On a release tag (v*), where
+# GitHub ignores path filters, it builds only when mobile/ or this file
+# changed since the previous v* tag, and then attaches the Android APK
+# and the unsigned IPA to the GitHub release. The admin's
 # User settings > Mobile app page links to that release for the download.
 # See mobile/README.md.
 name: Mobile
@@ -22,8 +24,33 @@ concurrency:
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+  # Path filters don't apply to tag pushes, so a tag compares itself with
+  # the previous v* tag. Every other event got here through the path filter.
+  changes:
+    name: Mobile changed?
+    runs-on: ubuntu-24.04
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          changed=true
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
+            if [ -n "$prev" ] && git diff --quiet "$prev" "$GITHUB_SHA" -- mobile .github/workflows/mobile.yml; then
+              changed=false
+            fi
+            echo "Previous tag: ${prev:-none}; mobile changed: $changed"
+          fi
+          echo "mobile=$changed" >> "$GITHUB_OUTPUT"
+
   android:
     name: Android (shared tests, APK)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -86,6 +113,8 @@ jobs:
 
   ios:
     name: iOS (shared tests, unsigned IPA)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: macos-15
     permissions:
       contents: write
