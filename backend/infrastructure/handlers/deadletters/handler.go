@@ -11,7 +11,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/nats-io/nats.go/jetstream"
-	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 	"gorm.io/gorm"
 
 	gendeadletters "github.com/adirkuhn/commerceos/api/deadletters"
@@ -60,8 +59,8 @@ func Register(rg gin.IRouter, db *gorm.DB, js jetstream.JetStream, outbox eventr
 }
 
 // Mount guards every route to super_admin, validates each request against
-// the OpenAPI contract (violations are 422 VALIDATION_ERROR in the standard
-// error envelope), then registers h.
+// the OpenAPI contract (violations are 400 VALIDATION_ERROR in the standard
+// error envelope, middleware.OpenAPIValidator), then registers h.
 func Mount(rg gin.IRouter, h *Handler) error {
 	spec, err := gendeadletters.GetSpec()
 	if err != nil {
@@ -69,15 +68,7 @@ func Mount(rg gin.IRouter, h *Handler) error {
 	}
 	g := rg.Group("")
 	g.Use(middleware.RequireRole(middleware.RoleSuperAdmin))
-	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-		ErrorHandler: func(c *gin.Context, message string, status int) {
-			if status != http.StatusNotFound {
-				status = http.StatusUnprocessableEntity
-			}
-			middleware.Fail(c, status, "VALIDATION_ERROR", message)
-		},
-	}))
+	g.Use(middleware.OpenAPIValidator(spec))
 	gendeadletters.RegisterHandlersWithOptions(g, h, gendeadletters.GinServerOptions{
 		ErrorHandler: func(c *gin.Context, err error, _ int) {
 			middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)

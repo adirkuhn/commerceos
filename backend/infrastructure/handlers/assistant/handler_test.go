@@ -246,7 +246,7 @@ func TestCreate_queuesAsTheCaller(t *testing.T) {
 	assert.Contains(t, w.Body.String(), `"status":"queued"`)
 }
 
-func TestCreate_contractViolationsAre422(t *testing.T) {
+func TestCreate_contractViolationsAre400(t *testing.T) {
 	for name, body := range map[string]any{
 		"empty text":   map[string]string{"text": ""},
 		"missing text": map[string]string{},
@@ -256,7 +256,7 @@ func TestCreate_contractViolationsAre422(t *testing.T) {
 			s := newStubs()
 			w := do(t, newRouter(t, s), http.MethodPost, "/api/v1/assistant/requests", body, middleware.RoleCustomerOwner)
 
-			assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+			assert.Equal(t, http.StatusBadRequest, w.Code)
 			assert.Equal(t, "VALIDATION_ERROR", errorCode(t, w))
 			assert.Empty(t, s.create.gotText)
 		})
@@ -291,10 +291,10 @@ func TestList_mapsFilterAndPage(t *testing.T) {
 	assert.Equal(t, reqID, *body.Data.NextCursor)
 }
 
-func TestList_unknownStatusIs422(t *testing.T) {
+func TestList_unknownStatusIs400(t *testing.T) {
 	w := do(t, newRouter(t, newStubs()), http.MethodGet, "/api/v1/assistant/requests?status=done", nil, middleware.RoleCustomerAdmin)
 
-	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
 func TestGet_returnsConversation(t *testing.T) {

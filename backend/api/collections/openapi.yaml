@@ -55,25 +55,6 @@ paths:
         '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/EmptyResponse' } } } }
         '404': { $ref: '#/components/responses/Error' }
 
-  /collections/{collectionId}/products:
-    parameters:
-      - { name: collectionId, in: path, required: true, schema: { type: string, format: uuid } }
-    put:
-      operationId: setCollectionProducts
-      summary: Replace a manual collection's products, in this order
-      description: >
-        Its own rule (pms.collection_products.update). Saving a whole
-        collection doesn't need it: PUT /collections/{collectionId} takes
-        product_ids.
-      requestBody:
-        required: true
-        content: { application/json: { schema: { $ref: '#/components/schemas/SetProductsRequest' } } }
-      responses:
-        '200': { description: ok, content: { application/json: { schema: { $ref: '#/components/schemas/CollectionResponse' } } } }
-        '404': { $ref: '#/components/responses/Error' }
-        '409': { $ref: '#/components/responses/Error' }
-        '422': { $ref: '#/components/responses/Error' }
-
   /pms/products/{id}/collections:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -190,10 +171,11 @@ components:
         The whole record for a PUT; every property is sent, null where empty.
         product_ids, for a manual collection, replaces its products in this
         order, in the same transaction as the settings (409 CONFLICT for a
-        smart one). null leaves the products as they are; an empty list
-        empties the collection.
+        smart one). null or left out leaves the products as they are (an
+        admin tab from before product_ids was added still saves); an empty
+        list empties the collection.
       type: object
-      required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations, product_ids]
+      required: [name, slug, type, sort, description, image_asset_id, seo_title, seo_description, match, rules, published, translations]
       additionalProperties: false
       properties:
         name: { type: string, minLength: 1, maxLength: 120 }
@@ -245,13 +227,6 @@ components:
         data: { type: array, items: { $ref: '#/components/schemas/Collection' } }
         total: { type: integer }
         error: { nullable: true }
-
-    SetProductsRequest:
-      type: object
-      required: [product_ids]
-      additionalProperties: false
-      properties:
-        product_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid } }
 
     ProductCollection:
       type: object

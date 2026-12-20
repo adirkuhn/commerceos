@@ -137,28 +137,15 @@ func TestCreateAndUpdate(t *testing.T) {
 
 func TestSwitchingToSmartClearsManualProducts(t *testing.T) {
 	d, repo, _ := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
-	require.NoError(t, appcollections.NewSetCollectionProductsUseCase(d).Execute(ctx, c.ID, []string{"p1", "p2"}))
+	c, err := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), []string{"p1", "p2"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"p1", "p2"}, repo.manual[c.ID])
 
 	smart := collections.Draft{Name: "Sale", Slug: "picks", Type: collections.TypeSmart, Match: collections.MatchAll,
 		Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}}
-	_, err := appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, smart, nil)
+	_, err = appcollections.NewUpdateCollectionUseCase(d).Execute(ctx, c.ID, smart, nil)
 	require.NoError(t, err)
 	assert.Empty(t, repo.manual[c.ID])
-}
-
-func TestSetCollectionProducts(t *testing.T) {
-	d, repo, _ := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
-	uc := appcollections.NewSetCollectionProductsUseCase(d)
-
-	require.NoError(t, uc.Execute(ctx, c.ID, []string{"p2", "p1"}))
-	assert.Equal(t, []string{"p2", "p1"}, repo.manual[c.ID])
-	assert.ErrorIs(t, uc.Execute(ctx, c.ID, []string{"p1", "p1"}), collections.ErrInvalidCollection)
-
-	s, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, collections.Draft{Name: "S", Slug: "s", Type: collections.TypeSmart,
-		Match: collections.MatchAll, Sort: collections.SortNewest, Rules: []collections.Rule{{Field: collections.FieldOnSale}}}, nil)
-	assert.ErrorIs(t, uc.Execute(ctx, s.ID, []string{"p1"}), collections.ErrNotManual)
 }
 
 func TestDelete(t *testing.T) {
@@ -201,8 +188,8 @@ func TestPublishedReads(t *testing.T) {
 
 func TestGetCollectionIncludesManualProducts(t *testing.T) {
 	d, _, _ := setup(t)
-	c, _ := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), nil)
-	require.NoError(t, appcollections.NewSetCollectionProductsUseCase(d).Execute(ctx, c.ID, []string{"p1"}))
+	c, err := appcollections.NewCreateCollectionUseCase(d).Execute(ctx, manualDraft("picks"), []string{"p1"})
+	require.NoError(t, err)
 
 	got, err := appcollections.NewGetCollectionUseCase(d).Execute(ctx, c.ID)
 	require.NoError(t, err)
@@ -232,7 +219,6 @@ func TestUpdateErrors(t *testing.T) {
 	assert.ErrorIs(t, err, collections.ErrInvalidCollection)
 	assert.Equal(t, "picks", repo.byID[c.ID].Slug)
 
-	assert.ErrorIs(t, appcollections.NewSetCollectionProductsUseCase(d).Execute(ctx, "missing", nil), collections.ErrCollectionNotFound)
 	_, err = appcollections.NewGetPublishedCollectionUseCase(d).Execute(ctx, "nope")
 	assert.ErrorIs(t, err, collections.ErrCollectionNotFound)
 	_, err = appcollections.NewResolveCollectionProductsUseCase(d).Execute(ctx, "nope")

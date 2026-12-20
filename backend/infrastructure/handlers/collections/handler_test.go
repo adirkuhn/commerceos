@@ -73,10 +73,6 @@ type deleteF func(context.Context, string) error
 
 func (f deleteF) Execute(ctx context.Context, id string) error { return f(ctx, id) }
 
-type setF func(context.Context, string, []string) error
-
-func (f setF) Execute(ctx context.Context, id string, ids []string) error { return f(ctx, id, ids) }
-
 type productCollectionsF func(context.Context, string) ([]collections.Collection, error)
 
 func (f productCollectionsF) Execute(ctx context.Context, id string) ([]collections.Collection, error) {
@@ -94,7 +90,11 @@ func (p permissions) HasPermission(_ context.Context, _ string, rule iamDomain.R
 
 // routerGuarded mounts the API behind the role guard (as the API does)
 // when perms is given.
-func routerGuarded(s *stub, perms permissions) *gin.Engine {
+func routerGuarded(s *stub, perms permissions) *gin.Engine { return routerWith(s, perms) }
+
+// routerWith mounts the API behind the role guard when perms is given,
+// then the extra middleware.
+func routerWith(s *stub, perms permissions, extra ...gin.HandlerFunc) *gin.Engine {
 	uc := handler.UseCases{
 		List: listF(func(context.Context, bool, int, int) ([]collections.Collection, int64, error) {
 			return []collections.Collection{s.sample()}, 1, s.err
@@ -105,15 +105,16 @@ func routerGuarded(s *stub, perms permissions) *gin.Engine {
 		Create: createF(func(_ context.Context, d collections.Draft, ids []string) (*collections.Collection, error) {
 			s.gotDraft, s.gotIDs = d, ids
 			c := s.sample()
+			c.Type = d.Type // a manual collection answers its products
 			return &c, s.err
 		}),
 		Update: updateF(func(_ context.Context, _ string, d collections.Draft, ids []string) (*collections.Collection, error) {
 			s.gotDraft, s.gotIDs = d, ids
 			c := s.sample()
+			c.Type = d.Type // a manual collection answers its products
 			return &c, s.err
 		}),
-		Delete:      deleteF(func(context.Context, string) error { return s.err }),
-		SetProducts: setF(func(_ context.Context, _ string, ids []string) error { s.gotIDs = ids; return s.err }),
+		Delete: deleteF(func(context.Context, string) error { return s.err }),
 		ProductCollections: productCollectionsF(func(_ context.Context, id string) ([]collections.Collection, error) {
 			s.gotProd = id
 			return []collections.Collection{s.sample()}, s.err
@@ -127,6 +128,7 @@ func routerGuarded(s *stub, perms permissions) *gin.Engine {
 		guard = middleware.NewRoleGuard(middleware.RouteAccess{Systems: map[string]middleware.System{"collections": {Name: "pms"}}}, perms)
 		g.Use(guard.Handler())
 	}
+	g.Use(extra...)
 	handler.Register(g, handler.NewHandler(uc))
 	if guard != nil {
 		guard.Load(r.Routes())
@@ -212,21 +214,13 @@ func TestCollections_errorMapping(t *testing.T) {
 		{collections.ErrCollectionNotFound, http.MethodGet, "/api/v1/collections/" + colID, "", http.StatusNotFound},
 		{collections.ErrSlugTaken, http.MethodPost, "/api/v1/collections", `{"name":"a","slug":"a","type":"manual","sort":"manual"}`, http.StatusConflict},
 		{collections.ErrInvalidCollection, http.MethodPut, "/api/v1/collections/" + colID, `{"name":"a","slug":"a","type":"manual","sort":"manual"}`, http.StatusUnprocessableEntity},
-		{collections.ErrNotManual, http.MethodPut, "/api/v1/collections/" + colID + "/products", `{"product_ids":[]}`, http.StatusConflict},
+		{collections.ErrNotManual, http.MethodPut, "/api/v1/collections/" + colID, `{"name":"a","slug":"a","type":"smart","sort":"newest","product_ids":["` + prodID + `"]}`, http.StatusConflict},
 		{assert.AnError, http.MethodDelete, "/api/v1/collections/" + colID, "", http.StatusInternalServerError},
 	}
 	for _, tc := range cases {
 		w := do(router(&stub{err: tc.err}), tc.method, tc.path, tc.body, owner)
 		assert.Equal(t, tc.status, w.Code, "%v %s", tc.err, w.Body.String())
 	}
-}
-
-func TestCollections_setProductsReturnsTheCollection(t *testing.T) {
-	s := &stub{}
-	w := do(router(s), http.MethodPut, "/api/v1/collections/"+colID+"/products", `{"product_ids":["`+prodID+`"]}`, token(t, middleware.RoleCustomerAdmin))
-	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, []string{prodID}, s.gotIDs)
-	assert.Contains(t, w.Body.String(), prodID)
 }
 
 func TestCollections_createPassesTranslations(t *testing.T) {

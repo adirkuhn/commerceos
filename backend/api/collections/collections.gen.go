@@ -215,13 +215,13 @@ type CollectionTranslations map[string]CollectionTexts
 // CollectionType defines model for CollectionType.
 type CollectionType string
 
-// CollectionUpdateInput The whole record for a PUT; every property is sent, null where empty. product_ids, for a manual collection, replaces its products in this order, in the same transaction as the settings (409 CONFLICT for a smart one). null leaves the products as they are; an empty list empties the collection.
+// CollectionUpdateInput The whole record for a PUT; every property is sent, null where empty. product_ids, for a manual collection, replaces its products in this order, in the same transaction as the settings (409 CONFLICT for a smart one). null or left out leaves the products as they are (an admin tab from before product_ids was added still saves); an empty list empties the collection.
 type CollectionUpdateInput struct {
 	Description    *string                 `json:"description"`
 	ImageAssetId   *openapi_types.UUID     `json:"image_asset_id"`
 	Match          *CollectionMatch        `json:"match"`
 	Name           string                  `json:"name"`
-	ProductIds     *[]openapi_types.UUID   `json:"product_ids"`
+	ProductIds     *[]openapi_types.UUID   `json:"product_ids,omitempty"`
 	Published      *bool                   `json:"published"`
 	Rules          *[]CollectionRule       `json:"rules"`
 	SeoDescription *string                 `json:"seo_description"`
@@ -263,11 +263,6 @@ type ProductCollectionListResponse struct {
 	Error interface{}          `json:"error,omitempty"`
 }
 
-// SetProductsRequest defines model for SetProductsRequest.
-type SetProductsRequest struct {
-	ProductIds []openapi_types.UUID `json:"product_ids"`
-}
-
 // Error defines model for Error.
 type Error = ErrorResponse
 
@@ -282,9 +277,6 @@ type CreateCollectionJSONRequestBody = CollectionCreateInput
 
 // UpdateCollectionJSONRequestBody defines body for UpdateCollection for application/json ContentType.
 type UpdateCollectionJSONRequestBody = CollectionUpdateInput
-
-// SetCollectionProductsJSONRequestBody defines body for SetCollectionProducts for application/json ContentType.
-type SetCollectionProductsJSONRequestBody = SetProductsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -303,9 +295,6 @@ type ServerInterface interface {
 	// UpdateCollection Replace the collection's settings and, for a manual one, its products (product_ids), in one go (turning it smart drops hand-picked products)
 	// (PUT /collections/{collectionId})
 	UpdateCollection(c *gin.Context, collectionId openapi_types.UUID)
-	// SetCollectionProducts Replace a manual collection's products, in this order
-	// (PUT /collections/{collectionId}/products)
-	SetCollectionProducts(c *gin.Context, collectionId openapi_types.UUID)
 	// ListProductCollections The collections a product is in, visible or not, by name
 	// (GET /pms/products/{id}/collections)
 	ListProductCollections(c *gin.Context, id openapi_types.UUID)
@@ -443,31 +432,6 @@ func (siw *ServerInterfaceWrapper) UpdateCollection(c *gin.Context) {
 	siw.Handler.UpdateCollection(c, collectionId)
 }
 
-// SetCollectionProducts operation middleware
-func (siw *ServerInterfaceWrapper) SetCollectionProducts(c *gin.Context) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "collectionId" -------------
-	var collectionId openapi_types.UUID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "collectionId", c.Param("collectionId"), &collectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter collectionId: %w", err), http.StatusBadRequest)
-		return
-	}
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		middleware(c)
-		if c.IsAborted() {
-			return
-		}
-	}
-
-	siw.Handler.SetCollectionProducts(c, collectionId)
-}
-
 // ListProductCollections operation middleware
 func (siw *ServerInterfaceWrapper) ListProductCollections(c *gin.Context) {
 
@@ -525,7 +489,6 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/collections/:collectionId", wrapper.DeleteCollection)
 	router.GET(options.BaseURL+"/collections/:collectionId", wrapper.GetCollection)
 	router.PUT(options.BaseURL+"/collections/:collectionId", wrapper.UpdateCollection)
-	router.PUT(options.BaseURL+"/collections/:collectionId/products", wrapper.SetCollectionProducts)
 	router.GET(options.BaseURL+"/pms/products/:id/collections", wrapper.ListProductCollections)
 }
 
@@ -534,43 +497,41 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"04L1x8dkdjf7dwAAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

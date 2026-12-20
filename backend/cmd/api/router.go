@@ -8,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
-	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 
 	genassets "github.com/adirkuhn/commerceos/api/assets"
 	genbank "github.com/adirkuhn/commerceos/api/bank"
@@ -178,9 +177,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group (see pmsGroup below) so the iam-only spec validator
 	// never applies to integrations/pms routes.
 	iamGroup := v1.Group("")
-	iamGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(iamSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	iamGroup.Use(middleware.OpenAPIValidator(iamSpec))
 	iam.Register(iamGroup, db, guard)
 
 	integrationsSpec, err := genintegrations.GetSpec()
@@ -190,9 +187,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group (see pmsGroup below) so the integrations-only spec
 	// validator never applies to iam/pms routes.
 	integrationsGroup := v1.Group("")
-	integrationsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(integrationsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	integrationsGroup.Use(middleware.OpenAPIValidator(integrationsSpec))
 
 	outboxRepo := repositories.NewOutboxRepository(db)
 	wooFactory := woocommerce.NewFactory()
@@ -212,9 +207,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the shipping-only spec validator never applies to
 	// iam/integrations/oms routes -- same reasoning as pmsGroup below.
 	shippingGroup := v1.Group("")
-	shippingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(shippingSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	shippingGroup.Use(middleware.OpenAPIValidator(shippingSpec))
 	shippinghandler.Register(shippingGroup, db, cfg.IntegrationsEncryptionSecret, cfg.PublicAPIBaseURL)
 
 	pmsSpec, err := genpms.GetSpec()
@@ -228,9 +221,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// reader reordering these calls.
 	pmsGroup := v1.Group("")
 	pmsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
-	pmsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(pmsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	pmsGroup.Use(middleware.OpenAPIValidator(pmsSpec))
 	fileStorage := buildFileStorage(cfg)
 	pmshandler.Register(pmsGroup, db, fileStorage, outboxRepo)
 
@@ -241,9 +232,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the inventory-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	inventoryGroup := v1.Group("")
-	inventoryGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(inventorySpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	inventoryGroup.Use(middleware.OpenAPIValidator(inventorySpec))
 	inventoryhandler.Register(inventoryGroup, db, outboxRepo, fileStorage)
 
 	settingsSpec, err := gensettings.GetSpec()
@@ -253,9 +242,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the settings-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	settingsGroup := v1.Group("")
-	settingsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(settingsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	settingsGroup.Use(middleware.OpenAPIValidator(settingsSpec))
 	// Tenant-wide settings: every role may read, only owners/admins change
 	// them (customer_user is read-only -- see CLAUDE.md Auth & RBAC).
 	settingsGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
@@ -267,7 +254,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	}
 	collectionsGroup := v1.Group("")
 	collectionsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
-	collectionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(collectionsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	collectionsGroup.Use(middleware.OpenAPIValidator(collectionsSpec))
 	collectionshandler.Register(collectionsGroup, collectionshandler.NewHandler(collectionshandler.NewUseCases(db)))
 
 	taxSpec, err := gentax.GetSpec()
@@ -277,9 +264,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the tax-only spec validator never applies to the
 	// other modules' routes — same reasoning as pmsGroup above.
 	taxGroup := v1.Group("")
-	taxGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(taxSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	taxGroup.Use(middleware.OpenAPIValidator(taxSpec))
 	taxhandler.Register(taxGroup, db)
 
 	promotionsSpec, err := genpromotions.GetSpec()
@@ -290,9 +275,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	promotionsGroup := v1.Group("")
 	promotionsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
-	promotionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(promotionsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	promotionsGroup.Use(middleware.OpenAPIValidator(promotionsSpec))
 	promotionshandler.Register(promotionsGroup, db)
 
 	couponsSpec, err := gencoupons.GetSpec()
@@ -303,9 +286,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	couponsGroup := v1.Group("")
 	couponsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
-	couponsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(couponsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	couponsGroup.Use(middleware.OpenAPIValidator(couponsSpec))
 	couponshandler.Register(couponsGroup, db)
 
 	fxSpec, err := genfx.GetSpec()
@@ -315,9 +296,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the fx-only spec validator never applies to the
 	// other modules' routes — same reasoning as pmsGroup above.
 	fxGroup := v1.Group("")
-	fxGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(fxSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	fxGroup.Use(middleware.OpenAPIValidator(fxSpec))
 	fxhandler.Register(fxGroup, db)
 
 	reviewsSpec, err := genreviews.GetSpec()
@@ -328,9 +307,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	reviewsGroup := v1.Group("")
 	reviewsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
-	reviewsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(reviewsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	reviewsGroup.Use(middleware.OpenAPIValidator(reviewsSpec))
 	reviewshandler.Register(reviewsGroup, db)
 
 	whatsappSpec, err := genwhatsapp.GetSpec()
@@ -340,9 +317,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the whatsapp-only spec validator never applies to
 	// the other modules' routes — same reasoning as pmsGroup above.
 	whatsappGroup := v1.Group("")
-	whatsappGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(whatsappSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	whatsappGroup.Use(middleware.OpenAPIValidator(whatsappSpec))
 	whatsapphandler.Register(whatsappGroup, db)
 
 	messagecenterSpec, err := genmessagecenter.GetSpec()
@@ -352,9 +327,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the messagecenter-only spec validator never applies
 	// to the other modules' routes — same reasoning as pmsGroup above.
 	messagecenterGroup := v1.Group("")
-	messagecenterGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(messagecenterSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	messagecenterGroup.Use(middleware.OpenAPIValidator(messagecenterSpec))
 	messagecenterhandler.Register(messagecenterGroup, db, fileStorage)
 
 	emailintegrationSpec, err := genemailintegration.GetSpec()
@@ -367,9 +340,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// api/integrations' already large composed handler -- see
 	// api/emailintegration/openapi.yaml's doc comment.
 	emailintegrationGroup := v1.Group("")
-	emailintegrationGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(emailintegrationSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	emailintegrationGroup.Use(middleware.OpenAPIValidator(emailintegrationSpec))
 	emailintegrationhandler.Register(emailintegrationGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	routeplannerSpec, err := genrouteplanner.GetSpec()
@@ -381,9 +352,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// emailintegration above).
 	routeplannerGroup := v1.Group("")
 	routeplannerGroup.Use(middleware.RequireRole(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
-	routeplannerGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(routeplannerSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	routeplannerGroup.Use(middleware.OpenAPIValidator(routeplannerSpec))
 	routeplannerhandler.Register(routeplannerGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	weightportionsSpec, err := genweightportions.GetSpec()
@@ -393,9 +362,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the weightportions-only spec validator never applies
 	// to the other modules' routes — same reasoning as pmsGroup above.
 	weightportionsGroup := v1.Group("")
-	weightportionsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(weightportionsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	weightportionsGroup.Use(middleware.OpenAPIValidator(weightportionsSpec))
 	weightportionshandler.Register(weightportionsGroup, db, outboxRepo)
 
 	stockexpirySpec, err := genstockexpiry.GetSpec()
@@ -407,9 +374,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Every role reads the close-to-expiry list; writes follow the role
 	// guard (route_access.go).
 	stockexpiryGroup := v1.Group("")
-	stockexpiryGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(stockexpirySpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	stockexpiryGroup.Use(middleware.OpenAPIValidator(stockexpirySpec))
 	stockexpiryhandler.Register(stockexpiryGroup, db, outboxRepo)
 
 	bolconfirmationsSpec, err := genbolconfirmations.GetSpec()
@@ -421,9 +386,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// above. Read-only, no RequireRole: any authenticated role may see an
 	// order's Bol confirmation status; tenant RLS is the isolation boundary.
 	bolconfirmationsGroup := v1.Group("")
-	bolconfirmationsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bolconfirmationsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	bolconfirmationsGroup.Use(middleware.OpenAPIValidator(bolconfirmationsSpec))
 	bolconfirmationshandler.Register(bolconfirmationsGroup, db)
 
 	orderpaymentsSpec, err := genorderpayments.GetSpec()
@@ -435,9 +398,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	orderpaymentsGroup := v1.Group("")
 	// It rewrites orders' payment info -- not for read-only customer_user.
 	orderpaymentsGroup.Use(middleware.RequireRole(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
-	orderpaymentsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(orderpaymentsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	orderpaymentsGroup.Use(middleware.OpenAPIValidator(orderpaymentsSpec))
 	orderpaymentshandler.Register(orderpaymentsGroup, db, wooFactory, cfg.IntegrationsEncryptionSecret)
 
 	reportsSpec, err := genreports.GetSpec()
@@ -448,9 +409,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	reportsGroup := v1.Group("")
 	reportsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleReports))
-	reportsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(reportsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	reportsGroup.Use(middleware.OpenAPIValidator(reportsSpec))
 	reportshandler.Register(reportsGroup, db)
 
 	notificationsSpec, err := gennotifications.GetSpec()
@@ -460,9 +419,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Own sub-group so the notifications-only spec validator never applies
 	// to the other modules' routes — same reasoning as pmsGroup above.
 	notificationsGroup := v1.Group("")
-	notificationsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(notificationsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	notificationsGroup.Use(middleware.OpenAPIValidator(notificationsSpec))
 	notificationshandler.Register(notificationsGroup, db)
 
 	schedulerSpec, err := genscheduler.GetSpec()
@@ -474,9 +431,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// api/scheduler/openapi.yaml's doc), not tenant self-service settings.
 	schedulerGroup := v1.Group("")
 	schedulerGroup.Use(middleware.RequireRole(middleware.RoleSuperAdmin))
-	schedulerGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(schedulerSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	schedulerGroup.Use(middleware.OpenAPIValidator(schedulerSpec))
 	schedulerhandler.Register(schedulerGroup, db)
 
 	// Dead-letter admin (COM-14): super_admin only, spec-validated -- both
@@ -495,9 +450,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("bookkeeping: load openapi spec: %v", err)
 	}
 	bookkeepingGroup := v1.Group("")
-	bookkeepingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bookkeepingSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	bookkeepingGroup.Use(middleware.OpenAPIValidator(bookkeepingSpec))
 	bookkeepinghandler.Register(bookkeepingGroup, db)
 
 	// Sales invoices come with Invoices.
@@ -506,9 +459,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("invoices: load openapi spec: %v", err)
 	}
 	invoicesGroup := v1.Group("")
-	invoicesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(invoicesSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	invoicesGroup.Use(middleware.OpenAPIValidator(invoicesSpec))
 	invoicesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
 	// Invoices and quotes print as PDFs and go out by email as the shop.
 	var documentsPlatformEmail messaging.Client = dochttp.NoEmail{}
@@ -527,9 +478,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("incoming: load openapi spec: %v", err)
 	}
 	incomingGroup := v1.Group("")
-	incomingGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(incomingSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	incomingGroup.Use(middleware.OpenAPIValidator(incomingSpec))
 	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage, ocrclient.New(cfg.OCRURL))
 
@@ -539,9 +488,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("bank: load openapi spec: %v", err)
 	}
 	bankGroup := v1.Group("")
-	bankGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(bankSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	bankGroup.Use(middleware.OpenAPIValidator(bankSpec))
 	bankGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL))
 
@@ -551,9 +498,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("emailin: load openapi spec: %v", err)
 	}
 	emailinGroup := v1.Group("")
-	emailinGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(emailinSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	emailinGroup.Use(middleware.OpenAPIValidator(emailinSpec))
 	emailinGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	emailinhandler.Register(emailinGroup, db, outboxRepo, emailininfra.IMAP{}, cfg.IntegrationsEncryptionSecret)
 
@@ -563,7 +508,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("layouts: load openapi spec: %v", err)
 	}
 	layoutsGroup := v1.Group("")
-	layoutsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(layoutsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	layoutsGroup.Use(middleware.OpenAPIValidator(layoutsSpec))
 	layoutshandler.Register(layoutsGroup, db, outboxRepo, documentsService)
 
 	// Sender identities: the trading names documents go out as; a
@@ -574,7 +519,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("senders: load openapi spec: %v", err)
 	}
 	sendersGroup := v1.Group("")
-	sendersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(sendersSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	sendersGroup.Use(middleware.OpenAPIValidator(sendersSpec))
 	sendersGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	sendershandler.Register(sendersGroup, db, outboxRepo)
 
@@ -586,7 +531,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("paymentmethods: load openapi spec: %v", err)
 	}
 	paymentMethodsGroup := v1.Group("")
-	paymentMethodsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(paymentMethodsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	paymentMethodsGroup.Use(middleware.OpenAPIValidator(paymentMethodsSpec))
 	paymentMethodsGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
 	paymentmethodshandler.Register(paymentMethodsGroup, db, outboxRepo)
 
@@ -598,7 +543,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("customfields: load openapi spec: %v", err)
 	}
 	customFieldsGroup := v1.Group("")
-	customFieldsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(customFieldsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	customFieldsGroup.Use(middleware.OpenAPIValidator(customFieldsSpec))
 	customfieldshandler.Register(customFieldsGroup, db, outboxRepo, moduleGate)
 
 	// Company lookups: VIES VAT number checks and KVK searches, off until
@@ -609,7 +554,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("lookups: load openapi spec: %v", err)
 	}
 	lookupsGroup := v1.Group("")
-	lookupsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(lookupsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	lookupsGroup.Use(middleware.OpenAPIValidator(lookupsSpec))
 	lookupshandler.Register(lookupsGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret)
 
 	// The first-run set-up checklist on Today, for owners and admins (the
@@ -619,7 +564,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("setup: load openapi spec: %v", err)
 	}
 	setupGroup := v1.Group("")
-	setupGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(setupSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	setupGroup.Use(middleware.OpenAPIValidator(setupSpec))
 	setuphandler.Register(setupGroup, db, outboxRepo)
 
 	// Invoice workflows: payment terms and texts, with Invoices.
@@ -628,7 +573,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("workflows: load openapi spec: %v", err)
 	}
 	workflowsGroup := v1.Group("")
-	workflowsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(workflowsSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	workflowsGroup.Use(middleware.OpenAPIValidator(workflowsSpec))
 	workflowsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleInvoices))
 	workflowshandler.Register(workflowsGroup, db, outboxRepo, documentsService)
 
@@ -638,9 +583,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("ledger: load openapi spec: %v", err)
 	}
 	ledgerGroup := v1.Group("")
-	ledgerGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(ledgerSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	ledgerGroup.Use(middleware.OpenAPIValidator(ledgerSpec))
 	ledgerGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	// Every role may read the chart; only owners/admins set it up or edit it.
 	ledgerGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
@@ -653,9 +596,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("journal: load openapi spec: %v", err)
 	}
 	journalGroup := v1.Group("")
-	journalGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(journalSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	journalGroup.Use(middleware.OpenAPIValidator(journalSpec))
 	journalGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	journalhandler.Register(journalGroup, db, outboxRepo)
 
@@ -665,9 +606,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("vatreturn: load openapi spec: %v", err)
 	}
 	vatGroup := v1.Group("")
-	vatGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(vatSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	vatGroup.Use(middleware.OpenAPIValidator(vatSpec))
 	vatGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	vatreturnhandler.Register(vatGroup, db, outboxRepo)
 
@@ -678,9 +617,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("statements: load openapi spec: %v", err)
 	}
 	statementsGroup := v1.Group("")
-	statementsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(statementsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	statementsGroup.Use(middleware.OpenAPIValidator(statementsSpec))
 	statementsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	statementshandler.Register(statementsGroup, db, outboxRepo)
 
@@ -690,9 +627,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("assets: load openapi spec: %v", err)
 	}
 	assetsGroup := v1.Group("")
-	assetsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(assetsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	assetsGroup.Use(middleware.OpenAPIValidator(assetsSpec))
 	assetsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	assetshandler.Register(assetsGroup, db, outboxRepo)
 
@@ -703,9 +638,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("mbimport: load openapi spec: %v", err)
 	}
 	mbimportGroup := v1.Group("")
-	mbimportGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(mbimportSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	mbimportGroup.Use(middleware.OpenAPIValidator(mbimportSpec))
 	mbimportGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	mbimporthandler.Register(mbimportGroup, db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
 
@@ -723,9 +656,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	suppliersGroup := v1.Group("")
 	suppliersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
-	suppliersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(suppliersSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	suppliersGroup.Use(middleware.OpenAPIValidator(suppliersSpec))
 	supplierhandler.Register(suppliersGroup, db)
 
 	customersSpec, err := gencustomers.GetSpec()
@@ -736,9 +667,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	customersGroup := v1.Group("")
 	customersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
-	customersGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(customersSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	customersGroup.Use(middleware.OpenAPIValidator(customersSpec))
 	customershandler.Register(customersGroup, db)
 
 	dashboardSpec, err := gendashboard.GetSpec()
@@ -750,9 +679,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// Read-only, no RequireRole -- any authenticated role can view their
 	// own tenant's summary figures.
 	dashboardGroup := v1.Group("")
-	dashboardGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(dashboardSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	dashboardGroup.Use(middleware.OpenAPIValidator(dashboardSpec))
 	dashboardhandler.Register(dashboardGroup, db)
 
 	searchSpec, err := gensearch.GetSpec()
@@ -764,9 +691,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// no RequireRole -- same "tenant RLS is the isolation boundary" call as
 	// dashboardGroup above; every role may read.
 	searchGroup := v1.Group("")
-	searchGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(searchSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	searchGroup.Use(middleware.OpenAPIValidator(searchSpec))
 	searchhandler.Register(searchGroup, db)
 
 	omsSpec, err := genoms.GetSpec()
@@ -779,9 +704,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// api/oms/generate.go's doc comment.
 	omsGroup := v1.Group("")
 	omsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
-	omsGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(omsSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	omsGroup.Use(middleware.OpenAPIValidator(omsSpec))
 	omshandler.Register(omsGroup, db, cfg.IntegrationsEncryptionSecret, documentsService)
 
 	procurementSpec, err := genprocurement.GetSpec()
@@ -792,9 +715,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	procurementGroup := v1.Group("")
 	procurementGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
-	procurementGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(procurementSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	procurementGroup.Use(middleware.OpenAPIValidator(procurementSpec))
 	procurementhandler.Register(procurementGroup, db, fileStorage)
 
 	purchaseplanningSpec, err := genpurchaseplanning.GetSpec()
@@ -807,9 +728,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	purchaseplanningGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	// Every role may see the plan; only owners/admins turn it into POs.
 	purchaseplanningGroup.Use(middleware.RequireRoleForWrites(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
-	purchaseplanningGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(purchaseplanningSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	purchaseplanningGroup.Use(middleware.OpenAPIValidator(purchaseplanningSpec))
 	purchaseplanninghandler.Register(purchaseplanningGroup, db, outboxRepo)
 
 	scanningSpec, err := genscanning.GetSpec()
@@ -820,9 +739,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// see api/scanning/generate.go's doc comment: any authenticated role
 	// should be able to pair their own scanner (staff in route_access.go).
 	scanningGroup := v1.Group("")
-	scanningGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(scanningSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	scanningGroup.Use(middleware.OpenAPIValidator(scanningSpec))
 	scanninghandler.Register(scanningGroup, db, []byte(cfg.JWTSecret))
 
 	// Scanner claim is the one genuinely public, unauthenticated route in
@@ -835,9 +752,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("scannerauth: load openapi spec: %v", err)
 	}
 	scannerauthGroup := r.Group("/api/v1")
-	scannerauthGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(scannerauthSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	scannerauthGroup.Use(middleware.OpenAPIValidator(scannerauthSpec))
 	scannerauthhandler.Register(scannerauthGroup, db, []byte(cfg.JWTSecret))
 
 	// Storefront API (cart recommendations first) -- authenticated by a
@@ -850,9 +765,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("storefront: load openapi spec: %v", err)
 	}
 	storefrontGroup := r.Group("/api/v1")
-	storefrontGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(storefrontSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	storefrontGroup.Use(middleware.OpenAPIValidator(storefrontSpec))
 	var emailClient messaging.Client = noop.Client{}
 	if cfg.SMTPHost != "" {
 		emailClient = smtp.NewClient(smtp.Config{
@@ -871,7 +784,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	}
 	newsletterGroup := v1.Group("")
 	newsletterGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleMarketing))
-	newsletterGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(newsletterSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	newsletterGroup.Use(middleware.OpenAPIValidator(newsletterSpec))
 	newsletterhandler.Register(newsletterGroup, newsletterhandler.NewHandler(newsletterhandler.NewUseCases(
 		newsletterhandler.NewDeps(db, cfg.IntegrationsEncryptionSecret, emailClient, cfg.StorefrontPublicURL))))
 
@@ -885,9 +798,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// (route_access.go).
 	supplierissuesGroup := v1.Group("")
 	supplierissuesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
-	supplierissuesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(supplierissuesSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	supplierissuesGroup.Use(middleware.OpenAPIValidator(supplierissuesSpec))
 	supplierissueshandler.Register(supplierissuesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret, emailClient)
 
 	deliveriesSpec, err := gendeliveries.GetSpec()
@@ -899,9 +810,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// follow the role guard (route_access.go).
 	deliveriesGroup := v1.Group("")
 	deliveriesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleDeliveries))
-	deliveriesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(deliveriesSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	deliveriesGroup.Use(middleware.OpenAPIValidator(deliveriesSpec))
 	deliverieshandler.Register(deliveriesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret, fileStorage)
 
 	shippingSetupSpec, err := genshippingsetup.GetSpec()
@@ -913,9 +822,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// without touching label creation on shippingGroup.
 	shippingSetupGroup := v1.Group("")
 	shippingSetupGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleShipping))
-	shippingSetupGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(shippingSetupSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	shippingSetupGroup.Use(middleware.OpenAPIValidator(shippingSetupSpec))
 	shippingsetuphandler.Register(shippingSetupGroup, db, outboxRepo)
 
 	handoverSpec, err := genhandover.GetSpec()
@@ -928,9 +835,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	handoverGroup := v1.Group("")
 	handoverGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleShipping))
 	handoverGroup.Use(middleware.RequireRole(handoverhandler.StaffRoles...))
-	handoverGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(handoverSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	handoverGroup.Use(middleware.OpenAPIValidator(handoverSpec))
 	handoverhandler.Register(handoverGroup, db, outboxRepo)
 
 	quotesSpec, err := genquotes.GetSpec()
@@ -942,9 +847,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// 2026-10-23, confirmed on #170: staff in route_access.go).
 	quotesGroup := v1.Group("")
 	quotesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
-	quotesGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quotesSpec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-	}))
+	quotesGroup.Use(middleware.OpenAPIValidator(quotesSpec))
 	quoteshandler.Register(quotesGroup, db, outboxRepo, documentsService)
 
 	// The page where a customer answers a quote online is public, like
@@ -955,7 +858,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("quoteonline: load openapi spec: %v", err)
 	}
 	quoteonlineGroup := r.Group("/api/v1")
-	quoteonlineGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(quoteonlineSpec, &ginmiddleware.Options{SilenceServersWarning: true}))
+	quoteonlineGroup.Use(middleware.OpenAPIValidator(quoteonlineSpec))
 	quoteonlinehandler.Register(quoteonlineGroup, documentsService, middleware.NewIPRateLimiter(quoteAnswerRequests, time.Minute))
 
 	themeSpec, err := gentheme.GetSpec()
@@ -967,7 +870,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		log.Fatalf("theme: %v", err)
 	}
 	themeHandler := themehandler.NewHandler(themeUseCases)
-	themeValidator := ginmiddleware.OapiRequestValidatorWithOptions(themeSpec, &ginmiddleware.Options{SilenceServersWarning: true})
+	themeValidator := middleware.OpenAPIValidator(themeSpec)
 	themeAdminGroup := v1.Group("")
 	themeAdminGroup.Use(themeValidator)
 	themehandler.RegisterAdmin(themeAdminGroup, themeHandler)
@@ -995,9 +898,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 		// POS client sending a bad request, not just successful ones.
 		posGroup.Use(middleware.RequestBodyLogger())
 		posGroup.Use(middleware.POSLicense(licenseVerifier))
-		posGroup.Use(ginmiddleware.OapiRequestValidatorWithOptions(posSpec, &ginmiddleware.Options{
-			SilenceServersWarning: true,
-		}))
+		posGroup.Use(middleware.OpenAPIValidator(posSpec))
 		poshandler.Register(posGroup, db)
 	}
 

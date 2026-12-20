@@ -83,7 +83,9 @@ func toGen(c collections.Collection, productIDs []string) gencollections.Collect
 			out.ImageAssetId = &id
 		}
 	}
-	if productIDs != nil {
+	// Only a manual collection has hand-picked products: a smart one
+	// answers none, whatever the request sent (#247).
+	if productIDs != nil && c.Type == collections.TypeManual {
 		ids := make([]uuid.UUID, 0, len(productIDs))
 		for _, p := range productIDs {
 			if id, err := uuid.Parse(p); err == nil {

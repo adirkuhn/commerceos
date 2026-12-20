@@ -8,7 +8,7 @@ info:
     lists and reads them, retries one for the consumer that failed it, or
     discards it. Reading never removes anything. Every route is super_admin
     only; every error body is an ErrorResponse. A request that breaks this
-    contract (unknown stream, bad sequence, limit out of range) is 422
+    contract (unknown stream, bad sequence, limit out of range) is 400
     VALIDATION_ERROR.
   version: "1.0"
 servers:
@@ -48,6 +48,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeadLetterListResponse'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -71,6 +73,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeadLetterResponse'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -93,6 +97,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':
@@ -125,6 +131,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/EmptyResponse'
+        '400':
+          $ref: '#/components/responses/Error'
         '401':
           $ref: '#/components/responses/Error'
         '403':

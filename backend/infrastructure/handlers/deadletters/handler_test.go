@@ -185,13 +185,13 @@ func TestListDeadLetters_lastPageHasNoCursor(t *testing.T) {
 	assert.Equal(t, deadletter.StreamWebhooks, s.list.got.Stream)
 }
 
-func TestListDeadLetters_contractViolationsAre422(t *testing.T) {
+func TestListDeadLetters_contractViolationsAre400(t *testing.T) {
 	for _, q := range []string{"", "?stream=orders", "?stream=events&limit=0", "?stream=events&limit=500", "?stream=events&cursor=-1"} {
 		t.Run(q, func(t *testing.T) {
 			s := newStubs()
 			w := do(t, newRouter(t, s), http.MethodGet, "/api/v1/admin/dead-letters"+q, middleware.RoleSuperAdmin)
 
-			assert.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
+			assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 			assert.Equal(t, "VALIDATION_ERROR", errorCode(t, w))
 		})
 	}
@@ -222,12 +222,12 @@ func TestGetDeadLetter_notFound(t *testing.T) {
 	assert.Equal(t, "DEAD_LETTER_NOT_FOUND", errorCode(t, w))
 }
 
-func TestGetDeadLetter_badPathIs422(t *testing.T) {
+func TestGetDeadLetter_badPathIs400(t *testing.T) {
 	for _, path := range []string{"/api/v1/admin/dead-letters/orders/7", "/api/v1/admin/dead-letters/events/0", "/api/v1/admin/dead-letters/events/x"} {
 		t.Run(path, func(t *testing.T) {
 			w := do(t, newRouter(t, newStubs()), http.MethodGet, path, middleware.RoleSuperAdmin)
 
-			assert.Equal(t, http.StatusUnprocessableEntity, w.Code, w.Body.String())
+			assert.Equal(t, http.StatusBadRequest, w.Code, w.Body.String())
 		})
 	}
 }

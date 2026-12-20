@@ -20,6 +20,7 @@ import (
 // ending in ": <property prefix>"), that may still leave properties out,
 // each with the reason. Keep it short.
 var putOptionalAllowed = map[string]string{
+	"collections PUT /collections/{collectionId}: product_ids":                        "left out means null, the products stay as they are: an admin tab still on the bundle from before #246 can save during a deploy (#247)",
 	"theme PUT /theme-editor/draft/documents/{kind}/{key}":                            "a theme draft is a free-form section tree saved whole as one JSON document; a block's settings are the ones it has",
 	"theme PUT /theme-editor/draft/settings":                                          "theme draft settings are saved whole as one JSON document; a setting left out takes the theme's default",
 	"integrations PUT /integrations/connections/{id}/bol-product-content/{productId}": "Bol catalogue attributes, saved whole as one document; an attribute left out is not offered to Bol",

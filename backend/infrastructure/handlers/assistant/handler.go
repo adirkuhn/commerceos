@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	ginmiddleware "github.com/oapi-codegen/gin-middleware"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 	"gorm.io/gorm"
 
@@ -98,8 +97,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, secret 
 }
 
 // Mount guards every route to admin roles, validates each request against
-// the OpenAPI contract (violations are 422 VALIDATION_ERROR in the standard
-// error envelope), then registers h.
+// the OpenAPI contract (violations are 400 VALIDATION_ERROR in the standard
+// error envelope, middleware.OpenAPIValidator), then registers h.
 func Mount(rg gin.IRouter, h *Handler) error {
 	spec, err := genassistant.GetSpec()
 	if err != nil {
@@ -107,15 +106,7 @@ func Mount(rg gin.IRouter, h *Handler) error {
 	}
 	g := rg.Group("")
 	g.Use(middleware.RequireRole(middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleSuperAdmin))
-	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{
-		SilenceServersWarning: true,
-		ErrorHandler: func(c *gin.Context, message string, status int) {
-			if status != http.StatusNotFound {
-				status = http.StatusUnprocessableEntity
-			}
-			middleware.Fail(c, status, "VALIDATION_ERROR", message)
-		},
-	}))
+	g.Use(middleware.OpenAPIValidator(spec))
 	genassistant.RegisterHandlersWithOptions(g, h, genassistant.GinServerOptions{
 		ErrorHandler: func(c *gin.Context, err error, _ int) {
 			middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)

@@ -57,7 +57,6 @@ POST /api/v1/chart/reset -> finance.chart.reset
 POST /api/v1/collections -> pms.collections.create
 DELETE /api/v1/collections/:collectionId -> pms.collections.delete
 PUT /api/v1/collections/:collectionId -> pms.collections.update
-PUT /api/v1/collections/:collectionId/products -> pms.collection_products.update
 POST /api/v1/coupons -> marketing.coupons.create
 DELETE /api/v1/coupons/:id -> marketing.coupons.delete
 PATCH /api/v1/coupons/:id -> marketing.coupons.update
