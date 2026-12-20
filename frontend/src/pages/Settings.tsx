@@ -36,6 +36,7 @@ import { SetupChecklistSection } from '../setup/SetupChecklistSection'
 import { MoneybirdImportSection } from '../mbimport/MoneybirdImportSection'
 import { useModules } from '../modules/ModulesProvider'
 import { SettingsNav } from '../settings/SettingsNav'
+import { MobileAppSection } from '../devices/MobileAppSection'
 import { isSectionId, SECTION_MODULE, type SectionId } from '../settings/sections'
 
 const DEFAULT_SECTION: SectionId = 'company'
@@ -142,6 +143,8 @@ export default function Settings() {
         {activeSection === 'security' && <SecuritySection lm2Url={lm2Origin()} />}
 
         {activeSection === 'notifications' && <NotificationPreferencesSection />}
+
+        {activeSection === 'mobile-app' && <MobileAppSection />}
 
       </div>
     </div>

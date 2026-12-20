@@ -64,3 +64,13 @@ type Batch struct {
 	// skips batches with no cost basis rather than treating nil as zero.
 	LandedCostMinorUnits *int64
 }
+
+// ExpiredBefore: a real batch whose expiry date is before day (a date at
+// midnight UTC). A general-ledger row or a batch without expiry never is.
+func (b Batch) ExpiredBefore(day time.Time) bool {
+	if b.IsGeneralLedger || b.ExpiryDate == nil {
+		return false
+	}
+	e := b.ExpiryDate.UTC()
+	return time.Date(e.Year(), e.Month(), e.Day(), 0, 0, 0, 0, time.UTC).Before(day)
+}

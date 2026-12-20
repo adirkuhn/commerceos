@@ -359,7 +359,10 @@
     "customFieldsKeywords": "eigen velden, extra velden, inkoopnummer, kostenplaats, verplicht, pdf",
     "exchangeRates": "Wisselkoersen",
     "exchangeRatesText": "Koersen per dag, ingevoerd of van de ECB",
-    "exchangeRatesKeywords": "wisselkoers, valuta, ECB, euro, dollar, FX, omrekenen, referentiekoers"
+    "exchangeRatesKeywords": "wisselkoers, valuta, ECB, euro, dollar, FX, omrekenen, referentiekoers",
+    "mobileApp": "Mobiele app",
+    "mobileAppText": "Verbind de CommerceOS-app op je telefoon en bekijk je telefoons",
+    "mobileAppKeywords": "telefoon, mobiel, app, Android, QR-code, apparaten, afmelden, intrekken"
   },
   "security": {
     "open": "lm2 openen",

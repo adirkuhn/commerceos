@@ -105,17 +105,22 @@ func (uc *ClaimPairingCodeUseCase) claim(ctx context.Context, lookup func(contex
 // ClaimPairingCodeUseCase (first mint) and RefreshScannerSessionUseCase
 // (reissue) so the claims shape/signing never drifts between the two.
 func mintScannerToken(userID, tenantID, role string, jwtSecret []byte) (string, error) {
-	now := time.Now()
+	return mintToken(userID, tenantID, role, jwtSecret, time.Now().Add(scannerSessionTTL))
+}
+
+// mintToken signs a JWT the middleware validates like an lm2 one: the
+// same claims, expiring at expiresAt. Scanner and phone sessions share it.
+func mintToken(userID, tenantID, role string, jwtSecret []byte, expiresAt time.Time) (string, error) {
 	c := claims{
 		UserID: userID, TenantID: tenantID, Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(now.Add(scannerSessionTTL)),
-			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(expiresAt),
+			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
 	}
 	token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, c).SignedString(jwtSecret)
 	if err != nil {
-		return "", fmt.Errorf("mintScannerToken: sign token: %w", err)
+		return "", fmt.Errorf("mintToken: sign token: %w", err)
 	}
 	return token, nil
 }

@@ -1,0 +1,191 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Devices API
+  version: "1.0"
+  description: >
+    Phones signed in with the CommerceOS app. JWT-protected and tenant
+    scoped (RLS). Any signed-in role connects, lists and revokes its own
+    phones; owners and admins list (all=true) and revoke every phone of
+    the shop, and revoke all phones of a user whose role changed or who
+    was blocked or removed.
+servers:
+  - url: /api/v1
+
+paths:
+  /iam/devices/authorizations:
+    post:
+      operationId: createDeviceAuthorization
+      summary: Let a phone connect as me (from the /mobile-login page)
+      description: >
+        Makes a one-time code, valid for five minutes, bound to the app's
+        code_challenge (PKCE S256: base64url without padding of the
+        sha256 of the code_verifier). Only its hash is stored. The page
+        hands it to the app at commerceos://auth?code=...
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDeviceAuthorizationRequest'
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceAuthorizationResponse'
+        '403':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /iam/devices:
+    get:
+      operationId: listDevices
+      summary: My phones; with all=true an owner or admin sees the shop's
+      parameters:
+        - name: all
+          in: query
+          required: false
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceListResponse'
+
+  /iam/devices/{id}:
+    delete:
+      operationId: revokeDevice
+      summary: Revoke a phone (sign it out for good)
+      description: >
+        The phone's own user may revoke it whatever their role (the app's
+        sign out does); an owner or admin may revoke any phone of the
+        shop. Revoking a revoked phone changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmptyResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /iam/users/{user_id}/devices:
+    delete:
+      operationId: revokeUserDevices
+      summary: Revoke all phones of a user
+      description: >
+        Owners and admins. The Users page calls it once lm2 confirmed that
+        the user's role changed or that the user was blocked or removed:
+        users live in lm2, so the phone signs in again and gets the new
+        role, or cannot.
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RevokeUserDevicesResponse'
+        '403':
+          $ref: '#/components/responses/Error'
+
+components:
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    CreateDeviceAuthorizationRequest:
+      type: object
+      required: [code_challenge, device_name]
+      properties:
+        code_challenge: { type: string }
+        device_name: { type: string }
+
+    DeviceAuthorization:
+      type: object
+      required: [code, expires_at]
+      properties:
+        code: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    DeviceAuthorizationResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/DeviceAuthorization' }
+        error: { nullable: true }
+
+    Device:
+      type: object
+      required: [id, user_id, name, created_at, last_seen_at, revoked_at]
+      properties:
+        id: { type: string }
+        user_id: { type: string }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+        last_seen_at: { type: string, format: date-time, nullable: true }
+        revoked_at: { type: string, format: date-time, nullable: true }
+
+    DeviceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Device' }
+
+    DeviceListResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/DeviceList' }
+        error: { nullable: true }
+
+    RevokedCount:
+      type: object
+      required: [revoked]
+      properties:
+        revoked: { type: integer }
+
+    RevokeUserDevicesResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/RevokedCount' }
+        error: { nullable: true }
+
+    EmptyResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

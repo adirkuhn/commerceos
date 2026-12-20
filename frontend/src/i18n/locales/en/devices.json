@@ -1,0 +1,37 @@
+{
+  "title": "Mobile app",
+  "subtitle": "Use CommerceOS on your phone.",
+  "qrTitle": "QR code to connect the CommerceOS app",
+  "scanHint": "Open the CommerceOS app on your phone and scan this code, or type the address below.",
+  "address": "Server address",
+  "openOnPhone": "Open on this phone",
+  "download": "Download the Android app",
+  "showAll": "Show every phone of the shop",
+  "phones": "Phones",
+  "none": "No phones are signed in yet.",
+  "connected": "connected {{date}}",
+  "lastSeen": "last used {{date}}",
+  "revokedOn": "Revoked {{date}}",
+  "revoke": "Revoke",
+  "revokeNamed": "Revoke {{name}}",
+  "revokeTitle": "Revoke {{name}}?",
+  "revokeMessage": "The phone is signed out at once and must sign in again.",
+  "loadFailed": "Could not load the phones.",
+  "revokeFailed": "Could not revoke the phone.",
+  "revokeUserFailed": "The change was saved, but signing out this user's phones failed: {{error}}",
+  "login": {
+    "title": "Connect your phone",
+    "signInFor": "Sign in to connect {{name}}.",
+    "allowQuestion": "Connect {{name}} to your account?",
+    "allowText": "The CommerceOS app on this phone will stay signed in as you until you revoke it under Settings ▸ Mobile app.",
+    "allow": "Connect phone",
+    "connecting": "Connecting…",
+    "cancel": "Cancel",
+    "failed": "Could not connect the phone. Try again from the app.",
+    "invalid": {
+      "redirect": "This sign-in link is not from the CommerceOS app. Start again from the app.",
+      "challenge": "This sign-in link is incomplete. Start again from the app.",
+      "deviceName": "This sign-in link has no phone name. Start again from the app."
+    }
+  }
+}

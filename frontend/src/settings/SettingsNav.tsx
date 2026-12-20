@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { BookOpen, CreditCard, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks, TextCursorInput, ArrowLeftRight } from 'lucide-react'
+import { BookOpen, CreditCard, Blocks, Building2, FileText, Palette, Receipt, Package, Truck, Globe, Zap, Shield, Bell, Plug, TrendingUp, PackageCheck, Workflow, Mail, Landmark, Download, Search, SearchCheck, Calculator, BadgeCheck, ListChecks, TextCursorInput, ArrowLeftRight, Smartphone } from 'lucide-react'
 import { groupSections, matchSections, SECTION_IDS, type SectionId, type SectionText } from './sections'
 
 type SettingsT = TFunction<['settings', 'common']>
@@ -11,7 +11,7 @@ const ICONS: Record<SectionId, React.ElementType> = {
   setup: ListChecks, company: Building2, senders: BadgeCheck, modules: Blocks, appearance: Palette, integrations: Plug, inventory: Package, fulfillment: PackageCheck,
   shipping: Truck, localization: Globe, 'vat-codes': Receipt, layouts: FileText, workflows: Workflow, 'payment-methods': CreditCard, chart: BookOpen, bookkeeping: Calculator,
   'email-in': Mail, 'bank-connections': Landmark, 'exchange-rates': ArrowLeftRight, lookups: SearchCheck, 'custom-fields': TextCursorInput, 'moneybird-import': Download, pricing: TrendingUp, automation: Zap,
-  security: Shield, notifications: Bell,
+  security: Shield, notifications: Bell, 'mobile-app': Smartphone,
 }
 
 // Each section's text, in the UI language.
@@ -43,6 +43,7 @@ function sectionText(t: SettingsT, id: SectionId): SectionText {
     case 'automation': return { id, label: t('sections.automation'), description: t('sections.automationText'), keywords: t('sections.automationKeywords') }
     case 'security': return { id, label: t('sections.security'), description: t('sections.securityText'), keywords: t('sections.securityKeywords') }
     case 'notifications': return { id, label: t('sections.notifications'), description: t('sections.notificationsText'), keywords: t('sections.notificationsKeywords') }
+    case 'mobile-app': return { id, label: t('sections.mobileApp'), description: t('sections.mobileAppText'), keywords: t('sections.mobileAppKeywords') }
   }
 }
 
