@@ -207,7 +207,7 @@ data class IncomingUpload(val data: IncomingDocument? = null, @SerialName("alrea
 @Serializable
 data class IncomingDocument(val id: String)
 
-/** The incoming document kinds the app sends. */
+/** The incoming document kinds: the app sends purchase_invoice; receipt may still be in an outbox from an older version. */
 enum class IncomingKind(val wire: String) {
     PurchaseInvoice("purchase_invoice"),
     Receipt("receipt"),

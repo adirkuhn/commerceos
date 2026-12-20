@@ -296,10 +296,14 @@ class AppModel(
         if (on) expiring.refresh()
     }
 
-    /** Saves the files on the phone; they go to Incoming in the background. */
-    fun queue(kind: IncomingKind, files: List<Upload>) = scope.launch {
+    /**
+     * Saves the files on the phone; they go to Incoming in the background.
+     * Sent as a purchase invoice, as email-in sends them: reading the
+     * document proposes its real kind (receipt, credit note) on the server.
+     */
+    fun queue(files: List<Upload>) = scope.launch {
         if (files.isEmpty()) return@launch
-        outbox.add(kind, files)
+        outbox.add(IncomingKind.PurchaseInvoice, files)
         _home.update { it.copy(waiting = outbox.pendingCount()) }
         _notices.emit(Notice.Saved)
         scheduleUpload()

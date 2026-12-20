@@ -14,7 +14,6 @@ interface TabTexts {
     val tabExpiring: String
 
     val add: String
-    val sendAs: String
     val takePhotoHint: String
     val uploadFileHint: String
     val account: String
@@ -129,7 +128,6 @@ object EnTabs : TabTexts {
     override val tabExpiring = "Expiring"
 
     override val add = "Add"
-    override val sendAs = "Send as"
     override val takePhotoHint = "Scan pages with the camera and send them to Incoming"
     override val uploadFileHint = "Send a PDF or an image from this phone to Incoming"
     override val account = "Account"
@@ -250,7 +248,6 @@ object NlTabs : TabTexts {
     override val tabExpiring = "Houdbaarheid"
 
     override val add = "Toevoegen"
-    override val sendAs = "Versturen als"
     override val takePhotoHint = "Scan pagina's met de camera en stuur ze naar Inkomend"
     override val uploadFileHint = "Stuur een pdf of afbeelding van deze telefoon naar Inkomend"
     override val account = "Account"
@@ -371,7 +368,6 @@ object PtBrTabs : TabTexts {
     override val tabExpiring = "Validade"
 
     override val add = "Adicionar"
-    override val sendAs = "Enviar como"
     override val takePhotoHint = "Digitalize páginas com a câmera e envie para Recebidos"
     override val uploadFileHint = "Envie um PDF ou uma imagem deste celular para Recebidos"
     override val account = "Conta"

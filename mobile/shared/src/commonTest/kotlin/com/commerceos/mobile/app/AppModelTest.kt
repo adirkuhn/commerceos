@@ -164,4 +164,22 @@ class AppModelTest {
         val login = model.screen.first { it is Screen.Login } as Screen.Login
         assertEquals("https://api.example.com", login.server.url)
     }
+
+    @Test
+    fun everyPhotoOrFileGoesToIncomingAsEmailInSendsIt() = runTest {
+        val kinds = mutableListOf<IncomingKind>()
+        val store = object : OutboxStore {
+            override suspend fun add(kind: IncomingKind, files: List<Upload>) {
+                kinds += kind
+            }
+            override suspend fun pending(): List<QueuedUpload> = emptyList()
+            override suspend fun remove(id: String) = Unit
+        }
+        val model = AppModel(credentials, server.http, Outbox(store), scope, deviceName = "Test phone", appVersion = "1.0.0")
+
+        model.queue(listOf(Upload("scan.jpg", "image/jpeg", byteArrayOf(1)))).join()
+        model.queue(listOf(Upload("bill.pdf", "application/pdf", byteArrayOf(2)))).join()
+
+        assertEquals(listOf(IncomingKind.PurchaseInvoice, IncomingKind.PurchaseInvoice), kinds, "the server's reading proposes the real kind")
+    }
 }

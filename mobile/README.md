@@ -24,7 +24,9 @@ bar with an account menu (the Expiring tab switch, Sign out), tabs at the
 bottom and a round **+** button.
 
 - **+**: *Take photo* (ML Kit document scanner / VisionKit) and *Upload
-  file* (PDF or image) send to `POST /incoming-documents` through an outbox
+  file* (PDF or image) send to `POST /incoming-documents` (as
+  `purchase_invoice`, like email-in; reading the document proposes its real
+  kind) through an outbox
   on the phone that keeps trying until the server takes them. Hidden when
   the financial module is off or the user's role may not upload.
 - **Home**: orders to pack (regular and frozen), to pick and to ship today,

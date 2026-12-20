@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,7 +54,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.commerceos.mobile.api.IncomingKind
 import com.commerceos.mobile.app.AppModel
 import com.commerceos.mobile.app.Notice
 import com.commerceos.mobile.app.Screen
@@ -91,14 +89,13 @@ fun MainScreen(model: AppModel, step: Screen.Home) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var scanningBarcode by rememberSaveable { mutableStateOf(false) }
     var noScanner by remember { mutableStateOf(false) }
-    var kind by rememberSaveable { mutableStateOf(IncomingKind.PurchaseInvoice) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { text -> scope.launch { snackbar.showSnackbar(text) } }
 
     // The launchers live here, not in the sheet: the sheet is gone by the time they answer.
-    val scan = rememberDocumentScanner(onPages = { model.queue(kind, it) }, onUnavailable = { noScanner = true })
-    val pick = rememberFilePicker(onFiles = { files -> files.forEach { model.queue(kind, listOf(it)) } })
+    val scan = rememberDocumentScanner(onPages = { model.queue(it) }, onUnavailable = { noScanner = true })
+    val pick = rememberFilePicker(onFiles = { files -> files.forEach { model.queue(listOf(it)) } })
 
     LaunchedEffect(model) {
         model.notices.collect { notice ->
@@ -194,8 +191,6 @@ fun MainScreen(model: AppModel, step: Screen.Home) {
 
     if (adding) {
         AddSheet(
-            kind = kind,
-            onKind = { kind = it },
             waiting = home.waiting,
             onDismiss = { adding = false },
             onScan = {
@@ -275,21 +270,12 @@ private fun TopBar(
     )
 }
 
-/** The sheet of the + button: send a photo or a file to Incoming, as an invoice or a receipt. */
+/** The sheet of the + button: send a photo or a file to Incoming; the server reads which kind it is. */
 @Composable
-private fun AddSheet(kind: IncomingKind, onKind: (IncomingKind) -> Unit, waiting: Int, onDismiss: () -> Unit, onScan: () -> Unit, onPick: () -> Unit) {
+private fun AddSheet(waiting: Int, onDismiss: () -> Unit, onScan: () -> Unit, onPick: () -> Unit) {
     val t = LocalTexts.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(bottom = 24.dp)) {
-            Row(
-                Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(t.sendAs, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                FilterChip(selected = kind == IncomingKind.PurchaseInvoice, onClick = { onKind(IncomingKind.PurchaseInvoice) }, label = { Text(t.kindInvoice) })
-                FilterChip(selected = kind == IncomingKind.Receipt, onClick = { onKind(IncomingKind.Receipt) }, label = { Text(t.kindReceipt) })
-            }
             AddItem(AppIcons.Camera, t.takePhoto, t.takePhotoHint, onScan)
             AddItem(AppIcons.Upload, t.uploadFile, t.uploadFileHint, onPick)
             if (waiting > 0) {

@@ -43,12 +43,8 @@ interface Texts : TabTexts {
     val allClear: String
     fun attention(kind: Attention, count: Long): String
 
-    val incoming: String
-    val incomingIntro: String
     val takePhoto: String
     val uploadFile: String
-    val kindInvoice: String
-    val kindReceipt: String
     val saved: String
     fun waiting(count: Int): String
     fun refused(count: Int): String
@@ -112,12 +108,8 @@ object En : Texts, TabTexts by EnTabs {
         Attention.UnmatchedSkus -> plural(count, "$count order with unmatched SKUs", "$count orders with unmatched SKUs")
     }
 
-    override val incoming = "Incoming"
-    override val incomingIntro = "Send a supplier's invoice or a receipt to Incoming."
     override val takePhoto = "Take photo"
     override val uploadFile = "Upload file"
-    override val kindInvoice = "Invoice"
-    override val kindReceipt = "Receipt"
     override val saved = "Saved. It goes to Incoming as soon as the server can be reached."
     override fun waiting(count: Int) = plural(count.toLong(), "1 document waiting to be sent", "$count documents waiting to be sent")
     override fun refused(count: Int) = plural(count.toLong(), "The server refused 1 document.", "The server refused $count documents.")
@@ -169,12 +161,8 @@ object Nl : Texts, TabTexts by NlTabs {
         Attention.UnmatchedSkus -> plural(count, "$count bestelling met onbekende SKUs", "$count bestellingen met onbekende SKUs")
     }
 
-    override val incoming = "Inkomend"
-    override val incomingIntro = "Stuur een factuur van een leverancier of een bonnetje naar Inkomend."
     override val takePhoto = "Foto maken"
     override val uploadFile = "Bestand uploaden"
-    override val kindInvoice = "Factuur"
-    override val kindReceipt = "Bonnetje"
     override val saved = "Bewaard. Het gaat naar Inkomend zodra de server bereikbaar is."
     override fun waiting(count: Int) = plural(count.toLong(), "1 document wacht om verstuurd te worden", "$count documenten wachten om verstuurd te worden")
     override fun refused(count: Int) = plural(count.toLong(), "De server heeft 1 document geweigerd.", "De server heeft $count documenten geweigerd.")
@@ -229,12 +217,8 @@ object PtBr : Texts, TabTexts by PtBrTabs {
         Attention.UnmatchedSkus -> pt(count, "$count pedido com SKUs não vinculados", "$count pedidos com SKUs não vinculados")
     }
 
-    override val incoming = "Recebidos"
-    override val incomingIntro = "Envie uma fatura de fornecedor ou um recibo para Recebidos."
     override val takePhoto = "Tirar foto"
     override val uploadFile = "Enviar arquivo"
-    override val kindInvoice = "Fatura"
-    override val kindReceipt = "Recibo"
     override val saved = "Salvo. Vai para Recebidos assim que o servidor estiver acessível."
     override fun waiting(count: Int) = pt(count.toLong(), "$count documento aguardando envio", "$count documentos aguardando envio")
     override fun refused(count: Int) = pt(count.toLong(), "O servidor recusou $count documento.", "O servidor recusou $count documentos.")

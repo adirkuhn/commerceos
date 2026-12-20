@@ -99,6 +99,7 @@ class SmokeTest {
         // The + button: its sheet sends a photo or a file to Incoming. Open the file picker and come back.
         find(By.desc("Add")).click()
         find(By.text("Take photo"))
+        assertFalse("no kind to choose: the server reads it", device.hasObject(By.text("Receipt")))
         screenshot("2-add-sheet")
         find(By.text("Upload file")).click()
         device.wait(Until.gone(By.pkg(APP).depth(0)), WAIT_MS)
