@@ -516,6 +516,7 @@
     "HTTP_ERROR": "Não foi possível acessar o servidor. Verifique sua conexão e tente de novo.",
     "INTERNAL": "Algo deu errado do nosso lado. Tente novamente.",
     "LANGUAGE_UNSUPPORTED": "Este idioma não é suportado.",
+    "METHOD_NOT_ALLOWED": "Esta ação não está disponível aqui.",
     "NOT_FOUND": "Não encontrado. Pode ter sido excluído.",
     "SALES_CHANNEL_NOT_FOUND": "Canal de vendas não encontrado.",
     "THEME_ASSET_ALT_TOO_LONG": "A descrição da imagem pode ter no máximo 250 caracteres.",

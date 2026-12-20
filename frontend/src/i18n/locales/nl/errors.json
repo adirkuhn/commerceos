@@ -151,6 +151,7 @@
   "LANGUAGE_UNSUPPORTED": "Deze taal wordt niet ondersteund.",
   "LINE_ITEM_ALREADY_LINKED": "Deze regel is al aan een SKU gekoppeld.",
   "LINE_ITEM_NAME_REQUIRED": "Geef het artikel een naam.",
+  "METHOD_NOT_ALLOWED": "Deze actie is hier niet beschikbaar.",
   "MODULE_IN_USE": "Een andere module die aan staat bouwt hierop voort. Zet die eerst uit.",
   "MODULE_OFF": "Dit onderdeel van CommerceOS staat uit voor je winkel.",
   "MODULE_REQUIREMENT_OFF": "Zet eerst de modules aan waar deze op voortbouwt.",

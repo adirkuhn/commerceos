@@ -516,6 +516,7 @@
     "HTTP_ERROR": "The server couldn’t be reached. Check your connection and try again.",
     "INTERNAL": "Something went wrong on our side. Please try again.",
     "LANGUAGE_UNSUPPORTED": "This language isn’t supported.",
+    "METHOD_NOT_ALLOWED": "This action isn’t available here.",
     "NOT_FOUND": "Not found. It may have been deleted.",
     "SALES_CHANNEL_NOT_FOUND": "Sales channel not found.",
     "THEME_ASSET_ALT_TOO_LONG": "The image description can be at most 250 characters.",

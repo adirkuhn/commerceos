@@ -153,6 +153,13 @@ import (
 // can build the same router and walk its routes (route_access_test.go).
 func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamContext, jsAPI jetstream.JetStream, perms middleware.PermissionChecker) *gin.Engine {
 	r := gin.New()
+	// Unknown paths and wrong methods answer in the standard envelope
+	// (404 NOT_FOUND, 405 METHOD_NOT_ALLOWED), not Gin's plain text (#250).
+	// The global middleware below runs first, so CORS still answers a
+	// preflight OPTIONS with 204.
+	r.HandleMethodNotAllowed = true
+	r.NoRoute(middleware.NotFoundRoute)
+	r.NoMethod(middleware.MethodNotAllowed)
 	r.Use(gin.Recovery())
 	r.Use(middleware.CORS(cfg.FrontendBaseURL))
 	r.Use(middleware.ErrorHandler())

@@ -151,6 +151,7 @@
   "LANGUAGE_UNSUPPORTED": "This language isn’t supported.",
   "LINE_ITEM_ALREADY_LINKED": "This line item is already linked to a SKU.",
   "LINE_ITEM_NAME_REQUIRED": "Give the item a name.",
+  "METHOD_NOT_ALLOWED": "This action isn’t available here.",
   "MODULE_IN_USE": "Another module that is on builds on this one. Turn that one off first.",
   "MODULE_OFF": "This part of CommerceOS is turned off for your shop.",
   "MODULE_REQUIREMENT_OFF": "Turn on the modules this one builds on first.",
