@@ -17,6 +17,7 @@ type parsedClaims struct {
 	UserID   string `json:"user_id"`
 	TenantID string `json:"tenant_id"`
 	Role     string `json:"role"`
+	Kind     string `json:"kind"`
 	jwt.RegisteredClaims
 }
 
@@ -40,6 +41,7 @@ func TestClaimPairingCode_mintsTokenWithPairingIdentityAndMarksClaimed(t *testin
 	assert.Equal(t, "user-1", claims.UserID)
 	assert.Equal(t, "tenant-1", claims.TenantID)
 	assert.Equal(t, "customer_owner", claims.Role)
+	assert.Equal(t, "scanner", claims.Kind, "a scanner token says what it is")
 }
 
 func TestClaimPairingCode_rejectsInvalidOrExpiredCode(t *testing.T) {

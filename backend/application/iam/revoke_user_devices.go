@@ -39,7 +39,7 @@ func (uc *RevokeUserDevicesUseCase) Execute(ctx context.Context, userID string) 
 			return err
 		}
 		for _, d := range ds {
-			if err := revokeDevice(ctx, uc.devices, uc.outbox, d, now); err != nil {
+			if err := revokeDevice(ctx, uc.devices, uc.outbox, d, now, ""); err != nil {
 				return err
 			}
 		}

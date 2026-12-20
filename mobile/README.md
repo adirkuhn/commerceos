@@ -12,8 +12,10 @@ What it does (stage 2):
   reads `GET /api/v1/mobile/config`.
 - **Sign in** in the system browser (Android Custom Tab, iOS
   `ASWebAuthenticationSession`) with PKCE. The browser comes back to
-  `commerceos://auth?code=…`; the app trades the code for a device token that
-  never expires, kept in the Android Keystore / iOS Keychain. A one-hour access
+  `commerceos://auth?code=…` (or `commerceos://auth?error=cancelled` when the
+  user cancels: the app says *Sign-in cancelled*); the app trades the code for
+  a device token, kept in the Android Keystore / iOS Keychain, that works
+  until it is revoked or goes unused for 90 days. A one-hour access
   token is fetched with it on start and whenever the server answers 401.
   There is no password on the phone. *Sign out* revokes the device on the
   server; so does revoking it in the *Phones* list on the Users settings page.

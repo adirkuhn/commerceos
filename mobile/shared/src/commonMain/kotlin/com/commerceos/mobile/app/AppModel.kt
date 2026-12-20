@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class Problem { NotAnAddress, NotAppCode, NotCommerceOS, Unreachable, UpdateApp, LoginFailed, Revoked }
+enum class Problem { NotAnAddress, NotAppCode, NotCommerceOS, Unreachable, UpdateApp, LoginFailed, LoginCancelled, Revoked }
 
 /** Where the user is: connecting to a server, signing in, or in the app. */
 sealed interface Screen {
@@ -169,16 +169,18 @@ class AppModel(
     fun open(link: String) {
         when (val redirect = AuthRedirect.parse(link)) {
             is AuthRedirect.Code -> scope.launch { finishSignIn(redirect.code) }
-            AuthRedirect.Failed -> scope.launch { failSignIn() }
+            AuthRedirect.Cancelled -> scope.launch { failSignIn(Problem.LoginCancelled) }
+            AuthRedirect.Failed -> scope.launch { failSignIn(Problem.LoginFailed) }
             null -> if (ServerAddress.parse(link) != null) connect(link)
         }
     }
 
-    private suspend fun failSignIn() {
+    /** The browser came back without a code: the user cancelled, or the page sent an error. */
+    private suspend fun failSignIn(problem: Problem) {
         started.join()
         credentials.savePendingVerifier(null)
         val login = _screen.value as? Screen.Login ?: return
-        _screen.value = login.copy(problem = Problem.LoginFailed, busy = false)
+        _screen.value = login.copy(problem = problem, busy = false)
     }
 
     private suspend fun finishSignIn(code: String) {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { hasLoginUrl, APP_ID, lm2Origin } from './loginConfig'
 import { AuthLayout, primaryButtonClass, secondaryButtonClass } from './AuthLayout'
@@ -18,8 +18,9 @@ function ConfigMissing() {
   )
 }
 
-// subtitle replaces the usual one (the /mobile-login page names the phone).
-export function LoginPage({ subtitle }: { subtitle?: string } = {}) {
+// subtitle replaces the usual one (the /mobile-login page names the phone);
+// footer goes under the sign-in buttons (its Cancel).
+export function LoginPage({ subtitle, footer }: { subtitle?: string; footer?: ReactNode } = {}) {
   const { t } = useTranslation('auth')
   const [googleError, setGoogleError] = useState<string | null>(null)
   const [googleLoading, setGoogleLoading] = useState(false)
@@ -62,6 +63,7 @@ export function LoginPage({ subtitle }: { subtitle?: string } = {}) {
           {googleLoading ? t('login.redirecting') : t('login.withGoogle')}
         </button>
         {googleError && <p role="alert" className="text-xs text-danger">{googleError}</p>}
+        {footer}
       </div>
     </AuthLayout>
   )

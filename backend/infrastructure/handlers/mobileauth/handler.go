@@ -62,10 +62,11 @@ var _ genmobileauth.ServerInterface = (*Handler)(nil)
 // the app has no token yet (see api/mobileauth/generate.go).
 func Register(rg gin.IRouter, db *gorm.DB, jwtSecret []byte, frontendBaseURL string) {
 	devices := repositories.NewDeviceRepo(db)
+	outbox := repositories.NewOutboxRepository(db)
 	h := NewHandler(
 		appiam.NewExchangeDeviceCodeUseCase(db, repositories.NewDeviceAuthorizationRepo(db), devices,
-			repositories.NewCompanyProfileRepo(db), jwtSecret, repositories.NewOutboxRepository(db)),
-		appiam.NewStartDeviceSessionUseCase(db, devices, jwtSecret),
+			repositories.NewCompanyProfileRepo(db), jwtSecret, outbox),
+		appiam.NewStartDeviceSessionUseCase(db, devices, jwtSecret, outbox),
 		frontendBaseURL,
 		middleware.NewIPRateLimiter(tokenMaxTries, limitWindow),
 		middleware.NewIPRateLimiter(sessionMaxHits, limitWindow),

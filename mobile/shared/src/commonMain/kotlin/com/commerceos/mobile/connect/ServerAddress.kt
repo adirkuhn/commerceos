@@ -101,20 +101,30 @@ data class ServerAddress private constructor(val url: String) {
 /** What the browser login hands back on commerceos://auth. */
 sealed interface AuthRedirect {
     data class Code(val code: String) : AuthRedirect
-    /** The login page sent an error back, or the link holds no code. */
+    /** The user gave up on the login page (its Cancel): commerceos://auth?error=cancelled. */
+    data object Cancelled : AuthRedirect
+    /** The login page sent another error back, or the link holds no code. */
     data object Failed : AuthRedirect
 
     companion object {
+        /** What the login page sends when the user cancels; also used when they close the browser sheet. */
+        const val CANCELLED = "${ServerAddress.SCHEME}://auth?error=cancelled"
+
         /** The redirect in link, or null when link is not a commerceos://auth link. */
         fun parse(link: String): AuthRedirect? {
             val base = link.substringBefore('?')
             if (!base.equals("${ServerAddress.SCHEME}://auth", ignoreCase = true)) return null
-            val code = link.substringAfter('?', "").split('&')
+            val params = link.substringAfter('?', "").split('&')
                 .map { it.split('=', limit = 2) }
-                .firstOrNull { it[0] == "code" && it.size == 2 }
+            fun param(name: String) = params.firstOrNull { it[0] == name && it.size == 2 }
                 ?.let { runCatching { it[1].decodeURLQueryComponent() }.getOrNull() }
                 ?.takeIf { it.isNotBlank() }
-            return if (code != null) Code(code) else Failed
+            val code = param("code")
+            return when {
+                code != null -> Code(code)
+                param("error") == "cancelled" -> Cancelled
+                else -> Failed
+            }
         }
     }
 }

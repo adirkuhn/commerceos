@@ -14,6 +14,7 @@ type refreshScannerSessionClaims struct {
 	UserID   string `json:"user_id"`
 	TenantID string `json:"tenant_id"`
 	Role     string `json:"role"`
+	Kind     string `json:"kind"`
 	jwt.RegisteredClaims
 }
 
@@ -34,6 +35,7 @@ func TestRefreshScannerSessionUseCase_mintsSameClaimsFreshExpiry(t *testing.T) {
 	require.Equal(t, "user-1", claims.UserID)
 	require.Equal(t, "tenant-1", claims.TenantID)
 	require.Equal(t, "customer_user", claims.Role)
+	require.Equal(t, "scanner", claims.Kind)
 	require.True(t, claims.ExpiresAt.After(time.Now().Add(11*time.Hour)), "expiry should be ~12h out")
 }
 

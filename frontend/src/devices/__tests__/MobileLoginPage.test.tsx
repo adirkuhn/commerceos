@@ -34,6 +34,34 @@ describe('MobileLoginPage', () => {
     expect(go).not.toHaveBeenCalled()
   })
 
+  it('a bad request still lets the user go back to the app, never to the website', () => {
+    const go = renderPage(search('https://evil.example/steal'), true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the app' }))
+
+    expect(go).toHaveBeenCalledWith('commerceos://auth?error=cancelled')
+  })
+
+  it('cancel hands back to the app, not the website', () => {
+    sessionStorage.setItem('commerceos_mobile_login', search())
+    const go = renderPage(search(), true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(go).toHaveBeenCalledWith('commerceos://auth?error=cancelled')
+    expect(go).not.toHaveBeenCalledWith('/')
+    expect(sessionStorage.getItem('commerceos_mobile_login')).toBeNull()
+  })
+
+  it('not signed in: cancel hands back to the app', () => {
+    const go = renderPage(search(), false)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(go).toHaveBeenCalledWith('commerceos://auth?error=cancelled')
+    expect(sessionStorage.getItem('commerceos_mobile_login')).toBeNull()
+  })
+
   it('asks to sign in first and remembers the request for the callback', () => {
     renderPage(search(), false)
 
@@ -65,5 +93,9 @@ describe('MobileLoginPage', () => {
 
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(go).not.toHaveBeenCalled()
+
+    // Giving up after the error goes back to the app too.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(go).toHaveBeenCalledWith('commerceos://auth?error=cancelled')
   })
 })

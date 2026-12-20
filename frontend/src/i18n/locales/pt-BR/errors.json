@@ -1162,5 +1162,7 @@
   "DEVICE_NAME_INVALID": "O nome do celular deve ter de 1 a 100 caracteres.",
   "DEVICE_NOT_FOUND": "Celular não encontrado.",
   "DEVICE_REVOKED": "Este celular foi desconectado. Entre de novo.",
-  "DEVICE_ROLE_NOT_ALLOWED": "Só os usuários da própria loja podem conectar um celular."
+  "DEVICE_ROLE_NOT_ALLOWED": "Este login não pode conectar um celular.",
+  "DEVICE_SHOP_REQUIRED": "Conecte um celular a partir de uma conta de loja.",
+  "DEVICE_SIGNIN_REQUIRED": "Entre você mesmo para conectar um celular: uma sessão de scanner ou de celular não pode."
 }

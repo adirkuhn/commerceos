@@ -229,11 +229,16 @@ func TestCreateDeviceAuthorization_refusesBadInput(t *testing.T) {
 		name      string
 		want      error
 	}{
-		"short challenge": {userCtx("t", "u", tenant.RoleCustomerOwner), "abc", "Pixel", iamDomain.ErrDeviceChallengeInvalid},
-		"empty name":      {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "  ", iamDomain.ErrDeviceNameInvalid},
-		"super admin":     {userCtx("t", "u", tenant.RoleSuperAdmin), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceRoleNotAllowed},
-		"no tenant":       {userCtx("", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceRoleNotAllowed},
-		"too long name":   {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), string(make([]byte, 101)), iamDomain.ErrDeviceNameInvalid},
+		"short challenge":            {userCtx("t", "u", tenant.RoleCustomerOwner), "abc", "Pixel", iamDomain.ErrDeviceChallengeInvalid},
+		"empty name":                 {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "  ", iamDomain.ErrDeviceNameInvalid},
+		"super admin without a shop": {userCtx("", "u", tenant.RoleSuperAdmin), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceShopRequired},
+		"no tenant":                  {userCtx("", "u", tenant.RoleCustomerOwner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceShopRequired},
+		"no user":                    {userCtx("t", "", tenant.RoleCustomerOwner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceRoleNotAllowed},
+		"unknown role":               {userCtx("t", "u", tenant.Role("root")), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceRoleNotAllowed},
+		"scanner token":              {tenant.WithTokenKind(userCtx("t", "u", tenant.RoleCustomerOwner), tenant.TokenKindScanner), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceSignInRequired},
+		"phone session token":        {tenant.WithTokenKind(userCtx("t", "u", tenant.RoleCustomerOwner), tenant.TokenKindDevice), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceSignInRequired},
+		"unknown token kind":         {tenant.WithTokenKind(userCtx("t", "u", tenant.RoleSuperAdmin), "foo"), challengeFor(verifier), "Pixel", iamDomain.ErrDeviceSignInRequired},
+		"too long name":              {userCtx("t", "u", tenant.RoleCustomerOwner), challengeFor(verifier), string(make([]byte, 101)), iamDomain.ErrDeviceNameInvalid},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -250,6 +255,45 @@ func TestExchangeDeviceCode_acceptsTheRFC7636ExampleVerifier(t *testing.T) {
 	code := authorize(t, auths, tenant.RoleCustomerUser)
 	_, err := exchanger(t, auths, newFakeDevices(), &eventrecordtest.Outbox{}).Execute(context.Background(), code, verifier)
 	require.NoError(t, err)
+}
+
+// A super admin with their own shop connects a phone as that shop's
+// owner: the device row and every session carry customer_owner of the
+// token's tenant, never super_admin (so never bypass_rls).
+func TestSuperAdmin_connectsAPhoneAsTheShopsOwner(t *testing.T) {
+	auths := &fakeAuthorizations{}
+	devices := newFakeDevices()
+	outbox := &eventrecordtest.Outbox{}
+	code := authorize(t, auths, tenant.RoleSuperAdmin)
+	assert.Equal(t, "customer_owner", auths.rows["auth-1"].Role)
+
+	login, err := exchanger(t, auths, devices, outbox).Execute(context.Background(), code, verifier)
+
+	require.NoError(t, err)
+	d := devices.rows["device-new"]
+	assert.Equal(t, "customer_owner", d.Role)
+	assert.Equal(t, "tenant-1", d.TenantID)
+	assert.Equal(t, "customer_owner", login.Role)
+	c := parse(t, login.Session.AccessToken)
+	assert.Equal(t, "customer_owner", c.Role)
+	assert.Equal(t, "tenant-1", c.TenantID)
+
+	s, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{}).Execute(context.Background(), login.DeviceToken)
+	require.NoError(t, err)
+	c = parse(t, s.AccessToken)
+	assert.Equal(t, "customer_owner", c.Role)
+	assert.Equal(t, "tenant-1", c.TenantID)
+	assert.Equal(t, "device", c.Kind)
+}
+
+// An lm2 sign-in without a kind claim may authorize, whatever the role.
+func TestCreateDeviceAuthorization_aPersonalSignInWithoutKindPasses(t *testing.T) {
+	noKind := userCtx("t", "u", tenant.RoleCustomerUser)
+	for _, ctx := range []context.Context{noKind, tenant.WithTokenKind(noKind, "")} {
+		uc := appiam.NewCreateDeviceAuthorizationUseCase(newTxDB(t), &fakeAuthorizations{}, &eventrecordtest.Outbox{})
+		_, err := uc.Execute(ctx, appiam.CreateDeviceAuthorizationInput{CodeChallenge: rfcChallenge, DeviceName: "Pixel"})
+		require.NoError(t, err)
+	}
 }
 
 // ── token exchange ───────────────────────────────────────────────────────────
@@ -330,12 +374,12 @@ func TestExchangeDeviceCode_refusesAnUnknownCode(t *testing.T) {
 // ── session ──────────────────────────────────────────────────────────────────
 
 func device(id, tenantID, userID, role, token string) iamDomain.Device {
-	return iamDomain.Device{ID: id, TenantID: tenantID, UserID: userID, Name: "Phone " + id, Role: role, TokenHash: sha(token)}
+	return iamDomain.Device{ID: id, TenantID: tenantID, UserID: userID, Name: "Phone " + id, Role: role, TokenHash: sha(token), CreatedAt: time.Now()}
 }
 
 func TestStartDeviceSession_mintsAnHourWithTheDevicesRoleAndRecordsLastSeen(t *testing.T) {
 	devices := newFakeDevices(device("d1", "tenant-1", "user-1", "customer_user", "tok"))
-	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret)
+	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{})
 
 	s, err := uc.Execute(context.Background(), "tok")
 
@@ -344,6 +388,7 @@ func TestStartDeviceSession_mintsAnHourWithTheDevicesRoleAndRecordsLastSeen(t *t
 	assert.Equal(t, "user-1", c.UserID)
 	assert.Equal(t, "tenant-1", c.TenantID)
 	assert.Equal(t, "customer_user", c.Role)
+	assert.Equal(t, "device", c.Kind, "a phone session says what it is")
 	assert.WithinDuration(t, time.Now().Add(time.Hour), s.ExpiresAt, 5*time.Second)
 	require.NotNil(t, devices.rows["d1"].LastSeenAt)
 }
@@ -352,12 +397,60 @@ func TestStartDeviceSession_neverRaisesTheRoleAboveTheAuthorizingSignIn(t *testi
 	// The device was connected by a customer_user. Whatever happened to
 	// the user since, the session carries no more than that.
 	devices := newFakeDevices(device("d1", "tenant-1", "user-1", "customer_user", "tok"))
-	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret)
+	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{})
 
 	s, err := uc.Execute(context.Background(), "tok")
 
 	require.NoError(t, err)
 	assert.Equal(t, "customer_user", parse(t, s.AccessToken).Role)
+}
+
+// Every shop role keeps exactly its role; none is raised.
+func TestStartDeviceSession_eachShopRoleKeepsItsRole(t *testing.T) {
+	for _, r := range []string{"customer_user", "customer_admin", "customer_owner"} {
+		devices := newFakeDevices(device("d1", "tenant-1", "user-1", r, "tok"))
+		s, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{}).Execute(context.Background(), "tok")
+		require.NoError(t, err)
+		assert.Equal(t, r, parse(t, s.AccessToken).Role)
+	}
+}
+
+// A row with super_admin (none is ever made) fails closed.
+func TestStartDeviceSession_aSuperAdminRowIsRefused(t *testing.T) {
+	devices := newFakeDevices(device("d1", "tenant-1", "user-1", "super_admin", "tok"))
+	_, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{}).Execute(context.Background(), "tok")
+	assert.ErrorIs(t, err, iamDomain.ErrDeviceRevoked)
+}
+
+// A phone unused for longer than the limit is refused and revoked, with
+// the event; last_seen_at is not moved first.
+func TestStartDeviceSession_anExpiredDeviceIsRefusedAndRevoked(t *testing.T) {
+	old := time.Now().Add(-iamDomain.DeviceUnusedLimit - time.Minute)
+	d := device("d1", "tenant-1", "user-1", "customer_owner", "tok")
+	d.CreatedAt, d.LastSeenAt = old, &old
+	devices := newFakeDevices(d)
+	outbox := &eventrecordtest.Outbox{}
+
+	_, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, outbox).Execute(context.Background(), "tok")
+
+	assert.ErrorIs(t, err, iamDomain.ErrDeviceRevoked)
+	require.NotNil(t, devices.rows["d1"].RevokedAt)
+	assert.Equal(t, old, *devices.rows["d1"].LastSeenAt, "expiry is checked before last_seen_at moves")
+	e := onlyEvent(t, outbox)
+	assert.Equal(t, "iam.device.revoked", e.Subject)
+	assert.Contains(t, fmt.Sprint(e.Payload), "inactive")
+}
+
+func TestStartDeviceSession_aDeviceInsideTheLimitGetsASession(t *testing.T) {
+	recent := time.Now().Add(-iamDomain.DeviceUnusedLimit + time.Hour)
+	d := device("d1", "tenant-1", "user-1", "customer_owner", "tok")
+	d.CreatedAt, d.LastSeenAt = recent, &recent
+	devices := newFakeDevices(d)
+
+	_, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{}).Execute(context.Background(), "tok")
+
+	require.NoError(t, err)
+	assert.Nil(t, devices.rows["d1"].RevokedAt)
 }
 
 func TestStartDeviceSession_movesLastSeenAtMostHourly(t *testing.T) {
@@ -366,7 +459,7 @@ func TestStartDeviceSession_movesLastSeenAtMostHourly(t *testing.T) {
 	d.LastSeenAt = &recent
 	devices := newFakeDevices(d)
 
-	_, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret).Execute(context.Background(), "tok")
+	_, err := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{}).Execute(context.Background(), "tok")
 
 	require.NoError(t, err)
 	assert.Equal(t, recent, *devices.rows["d1"].LastSeenAt)
@@ -376,7 +469,7 @@ func TestStartDeviceSession_aRevokedDeviceIsRefused(t *testing.T) {
 	at := time.Now()
 	d := device("d1", "tenant-1", "user-1", "customer_owner", "tok")
 	d.RevokedAt = &at
-	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), newFakeDevices(d), deviceSecret)
+	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), newFakeDevices(d), deviceSecret, &eventrecordtest.Outbox{})
 
 	_, err := uc.Execute(context.Background(), "tok")
 
@@ -384,7 +477,7 @@ func TestStartDeviceSession_aRevokedDeviceIsRefused(t *testing.T) {
 }
 
 func TestStartDeviceSession_anUnknownTokenIsRefused(t *testing.T) {
-	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), newFakeDevices(), deviceSecret)
+	uc := appiam.NewStartDeviceSessionUseCase(newTxDB(t), newFakeDevices(), deviceSecret, &eventrecordtest.Outbox{})
 	_, err := uc.Execute(context.Background(), "nope")
 	assert.ErrorIs(t, err, iamDomain.ErrDeviceRevoked)
 }
@@ -406,7 +499,7 @@ func TestRevokeUserDevices_thenTheSessionIsRefused(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, n)
 	assert.Len(t, outbox.Events, 2)
-	session := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret)
+	session := appiam.NewStartDeviceSessionUseCase(newTxDB(t), devices, deviceSecret, &eventrecordtest.Outbox{})
 	for _, tok := range []string{"tok1", "tok2"} {
 		_, err := session.Execute(context.Background(), tok)
 		assert.ErrorIs(t, err, iamDomain.ErrDeviceRevoked)

@@ -21,6 +21,12 @@ paths:
         code_challenge (PKCE S256: base64url without padding of the
         sha256 of the code_verifier). Only its hash is stored. The page
         hands it to the app at commerceos://auth?code=...
+        The phone keeps the caller's role; a super admin's phone is the
+        owner of the shop in their token. Only a person's own sign-in may
+        call this: a scanner's or a phone's session token gets 403
+        DEVICE_SIGNIN_REQUIRED; a sign-in without a shop gets 403
+        DEVICE_SHOP_REQUIRED; no user or an unknown role gets 403
+        DEVICE_ROLE_NOT_ALLOWED.
       requestBody:
         required: true
         content:

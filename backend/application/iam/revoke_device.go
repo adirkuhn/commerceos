@@ -36,7 +36,7 @@ func (uc *RevokeDeviceUseCase) Execute(ctx context.Context, id string) error {
 		if d.UserID != tenant.UserIDFromContext(ctx) && !managesShopDevices(ctx) {
 			return iamDomain.ErrDeviceNotFound
 		}
-		return revokeDevice(ctx, uc.devices, uc.outbox, *d, time.Now())
+		return revokeDevice(ctx, uc.devices, uc.outbox, *d, time.Now(), "")
 	})
 	if err != nil {
 		return fmt.Errorf("revokeDevice: %w", err)
@@ -45,16 +45,19 @@ func (uc *RevokeDeviceUseCase) Execute(ctx context.Context, id string) error {
 }
 
 // revokeDevice revokes d and records iam.device.revoked; a no-op when it
-// is revoked already.
-func revokeDevice(ctx context.Context, devices iamDomain.DeviceRepository, outbox eventrecord.Enqueuer, d iamDomain.Device, now time.Time) error {
+// is revoked already. reason, when set, says why the system revoked it.
+func revokeDevice(ctx context.Context, devices iamDomain.DeviceRepository, outbox eventrecord.Enqueuer, d iamDomain.Device, now time.Time, reason string) error {
 	if d.RevokedAt != nil {
 		return nil
 	}
 	if err := devices.Revoke(ctx, d.ID, now); err != nil {
 		return err
 	}
-	return eventrecord.Record(ctx, outbox, events.DeviceRevoked, d.ID,
-		eventrecord.Data{"user_id": d.UserID, "name": d.Name},
+	data := eventrecord.Data{"user_id": d.UserID, "name": d.Name}
+	if reason != "" {
+		data["reason"] = reason
+	}
+	return eventrecord.Record(ctx, outbox, events.DeviceRevoked, d.ID, data,
 		eventrecord.NewChanges().Set("revoked_at", nil, now))
 }
 

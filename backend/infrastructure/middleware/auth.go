@@ -25,6 +25,9 @@ type Claims struct {
 	UserID   string `json:"user_id"`
 	TenantID string `json:"tenant_id"`
 	Role     Role   `json:"role"`
+	// Kind: who minted the token -- none for lm2's sign-in, "scanner" or
+	// "device" for the sessions CommerceOS mints itself.
+	Kind tenant.TokenKind `json:"kind,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -75,6 +78,7 @@ func JWT(secret []byte) gin.HandlerFunc {
 		ctx = tenant.WithTenantID(ctx, claims.TenantID)
 		ctx = tenant.WithRole(ctx, claims.Role)
 		ctx = tenant.WithUserID(ctx, claims.UserID)
+		ctx = tenant.WithTokenKind(ctx, claims.Kind)
 		if claims.Role == RoleSuperAdmin {
 			ctx = tenant.WithSuperAdmin(ctx)
 		}

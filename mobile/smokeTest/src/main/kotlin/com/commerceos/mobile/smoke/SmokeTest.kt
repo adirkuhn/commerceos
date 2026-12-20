@@ -11,6 +11,7 @@ import androidx.test.uiautomator.Until
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -68,6 +69,16 @@ class SmokeTest {
         // The login screen, then the browser login.
         find(By.text("Change server"))
         assertTrue("the app read /mobile/config", "/api/v1/mobile/config" in fake.requests)
+
+        // Cancel on the login page hands back to the app, which says so.
+        device.findObjects(By.text("Sign in")).last().click()
+        device.wait(Until.gone(By.pkg(APP).depth(0)), WAIT_MS)
+        shell("am start -W -a android.intent.action.VIEW -d commerceos://auth?error=cancelled $APP")
+        find(By.text("Sign-in cancelled."))
+        assertEquals(APP, device.currentPackageName)
+        assertFalse("a cancel trades no code", "/api/v1/iam/devices/token" in fake.requests)
+
+        // Then sign in for real.
         device.findObjects(By.text("Sign in")).last().click()
         device.wait(Until.gone(By.pkg(APP).depth(0)), WAIT_MS)
         assertNotEquals("a browser opened the login page", APP, device.currentPackageName)
