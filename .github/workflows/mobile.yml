@@ -205,8 +205,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Add the Android platform
         run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0' > /dev/null"
+      # Maven Central sometimes answers the shared runners with 429 Too Many
+      # Requests; a second try a minute later gets through.
       - name: Build the minified app and the smoke test
-        run: ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified
+        run: ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified || { sleep 60; ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified; }
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
