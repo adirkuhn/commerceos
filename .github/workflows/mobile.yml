@@ -53,11 +53,20 @@ jobs:
           name: commerceos-android-debug
           path: mobile/androidApp/build/outputs/apk/debug/androidApp-debug.apk
           if-no-files-found: error
-      # A release tag: a minified release APK, signed with the debug key
-      # (no release key yet), attached to the tag's GitHub release.
+      # A release tag: a minified release APK, signed with the release key
+      # from the repository secrets, attached to the tag's GitHub release.
       - name: Release APK
         if: startsWith(github.ref, 'refs/tags/v')
-        run: ./gradlew :androidApp:assembleRelease
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          ./gradlew :androidApp:assembleRelease
+          rm -f "$ANDROID_KEYSTORE_PATH"
       - name: Attach the APK to the release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -66,7 +75,7 @@ jobs:
         run: |
           apk="commerceos-android-$TAG.apk"
           cp androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
           gh release upload "$TAG" "$apk" --clobber
       - name: Sizes
         run: |
@@ -78,6 +87,8 @@ jobs:
   ios:
     name: iOS (shared tests, unsigned IPA)
     runs-on: macos-15
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: mobile
@@ -131,3 +142,16 @@ jobs:
           name: commerceos-ios-unsigned
           path: mobile/iosApp/CommerceOS-unsigned.ipa
           if-no-files-found: error
+      # A release tag: the unsigned IPA goes on the tag's GitHub release too,
+      # for AltStore to sign with the user's own Apple ID.
+      - name: Attach the IPA to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: mobile/iosApp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ipa="commerceos-ios-$TAG-unsigned.ipa"
+          cp CommerceOS-unsigned.ipa "$ipa"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
+          gh release upload "$TAG" "$ipa" --clobber
