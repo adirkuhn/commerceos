@@ -117,7 +117,7 @@
     "notifications": "Notifications",
     "notificationsUnread_one": "Notifications, {{count}} unread",
     "notificationsUnread_other": "Notifications, {{count}} unread",
-    "pairScanner": "Pair scanner",
+    "connectDevice": "Connect a phone or scanner",
     "qualifiedTitle": "{{group}}: {{page}}",
     "results": "Results",
     "searchEverything": "Search everything...",
@@ -169,5 +169,10 @@
     "searchIncomingFallback": "Document without a number",
     "searchTransactionFallback": "Bank transaction",
     "searchEntryFallback": "Journal entry"
+  },
+  "connectDevice": {
+    "appTab": "CommerceOS app",
+    "scannerTab": "Web scanner",
+    "title": "Connect a phone or scanner"
   }
 }
