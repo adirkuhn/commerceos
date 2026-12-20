@@ -27,16 +27,18 @@ function renderTopbar() {
   return render(<MemoryRouter><AppProvider><Topbar /></AppProvider></MemoryRouter>)
 }
 
-describe('Topbar Pair Scanner', () => {
-  it('generates a pairing code and shows it -- reachable from every page, not just Procurement', async () => {
+describe('Topbar connect button', () => {
+  it('opens the connect dialog on the app tab; the Web scanner tab pairs -- reachable from every page', async () => {
     vi.mocked(scannerApi.generatePairingCode).mockResolvedValue({
       id: 'pairing-1', tenant_id: 'tenant-1', code: '654321', token: 'opaque-abc', status: 'pending',
       expires_at: '', created_at: '',
     })
 
     renderTopbar()
-    await userEvent.click(screen.getByTitle('Pair scanner'))
+    await userEvent.click(screen.getByTitle('Connect a phone or scanner'))
 
+    expect(screen.getByRole('img', { name: 'QR code to connect the CommerceOS app' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('tab', { name: 'Web scanner' }))
     expect(await screen.findByRole('img', { name: 'Scan to pair' })).toBeInTheDocument()
     expect(screen.getByText('Waiting for scanner…')).toBeInTheDocument()
   })
@@ -48,11 +50,10 @@ describe('Topbar Pair Scanner', () => {
     })
 
     renderTopbar()
-    await userEvent.click(screen.getByTitle('Pair scanner'))
-    await screen.findByRole('img', { name: 'Scan to pair' })
+    await userEvent.click(screen.getByTitle('Connect a phone or scanner'))
     await userEvent.click(screen.getByTitle('Close'))
 
-    expect(screen.queryByRole('img', { name: 'Scan to pair' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
 
@@ -69,9 +70,9 @@ describe('Topbar appearance control', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
-  it('labels the Pair Scanner button for screen readers', () => {
+  it('labels the connect button for screen readers', () => {
     renderTopbar()
-    expect(screen.getByRole('button', { name: 'Pair scanner' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Connect a phone or scanner' })).toBeInTheDocument()
   })
 })
 

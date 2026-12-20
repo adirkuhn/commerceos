@@ -2,7 +2,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { PairScannerModal } from '../PairScannerModal'
+import { ScannerPairingPanel } from '../ScannerPairingPanel'
 import type { ScannerPairingCode } from '../types'
 
 vi.mock('../api', () => ({
@@ -24,11 +24,11 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-describe('PairScannerModal', () => {
+describe('ScannerPairingPanel', () => {
   it('defaults to showing the QR code', async () => {
     vi.mocked(api.generatePairingCode).mockResolvedValue(pairing())
 
-    render(<PairScannerModal token="desktop-token" onClose={() => {}} />)
+    render(<ScannerPairingPanel token="desktop-token" />)
 
     expect(await screen.findByRole('img', { name: 'Scan to pair' })).toBeInTheDocument()
   })
@@ -36,7 +36,7 @@ describe('PairScannerModal', () => {
   it('lists tabs in order: QR Code, Barcode, Digits', async () => {
     vi.mocked(api.generatePairingCode).mockResolvedValue(pairing())
 
-    render(<PairScannerModal token="desktop-token" onClose={() => {}} />)
+    render(<ScannerPairingPanel token="desktop-token" />)
     await screen.findByRole('img', { name: 'Scan to pair' })
 
     const tabs = screen.getAllByRole('button').map(b => b.textContent)
@@ -46,7 +46,7 @@ describe('PairScannerModal', () => {
   it('shows a barcode encoding the token when the Barcode tab is selected', async () => {
     vi.mocked(api.generatePairingCode).mockResolvedValue(pairing())
 
-    render(<PairScannerModal token="desktop-token" onClose={() => {}} />)
+    render(<ScannerPairingPanel token="desktop-token" />)
     await screen.findByRole('button', { name: 'Barcode' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Barcode' }))
@@ -57,7 +57,7 @@ describe('PairScannerModal', () => {
   it('shows the digit code when the Digits tab is selected', async () => {
     vi.mocked(api.generatePairingCode).mockResolvedValue(pairing())
 
-    render(<PairScannerModal token="desktop-token" onClose={() => {}} />)
+    render(<ScannerPairingPanel token="desktop-token" />)
     await screen.findByRole('button', { name: 'Digits' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Digits' }))
@@ -69,7 +69,7 @@ describe('PairScannerModal', () => {
     vi.mocked(api.generatePairingCode).mockResolvedValue(pairing())
     vi.mocked(api.getPairingCodeStatus).mockResolvedValue(pairing({ status: 'claimed' }))
 
-    render(<PairScannerModal token="desktop-token" onClose={() => {}} />)
+    render(<ScannerPairingPanel token="desktop-token" />)
     await screen.findByRole('img', { name: 'Scan to pair' })
 
     expect(await screen.findByText('Scanner paired', {}, { timeout: 3000 })).toBeInTheDocument()

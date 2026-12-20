@@ -254,7 +254,6 @@
     "pointAtQr": "Point the scanner's camera/lens at this QR code.",
     "qr": "QR code",
     "scanToPair": "Scan to pair",
-    "title": "Pair a scanner",
     "typeOnDevice": "Type this code on the scanner device.",
     "waiting": "Waiting for scanner…"
   },

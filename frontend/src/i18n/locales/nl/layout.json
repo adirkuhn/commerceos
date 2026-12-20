@@ -117,7 +117,7 @@
     "notifications": "Meldingen",
     "notificationsUnread_one": "Meldingen, {{count}} ongelezen",
     "notificationsUnread_other": "Meldingen, {{count}} ongelezen",
-    "pairScanner": "Scanner koppelen",
+    "connectDevice": "Telefoon of scanner koppelen",
     "qualifiedTitle": "{{group}}: {{page}}",
     "results": "Resultaten",
     "searchEverything": "Alles doorzoeken...",
@@ -169,5 +169,10 @@
     "searchIncomingFallback": "Document zonder nummer",
     "searchTransactionFallback": "Banktransactie",
     "searchEntryFallback": "Boeking"
+  },
+  "connectDevice": {
+    "appTab": "CommerceOS-app",
+    "scannerTab": "Webscanner",
+    "title": "Telefoon of scanner koppelen"
   }
 }

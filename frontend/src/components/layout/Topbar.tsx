@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Sun, Moon, Monitor, QrCode, Eye, EyeOff, Menu } from 'lucide-react'
 import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../auth/AuthContext'
-import { PairScannerModal } from '../../scanner/PairScannerModal'
+import { ConnectDeviceModal } from './ConnectDeviceModal'
 import NotificationBell from './NotificationBell'
 import TopbarSearch from './TopbarSearch'
 import type { ThemePreference } from '../../theme/themePreference'
@@ -19,7 +19,7 @@ export default function Topbar() {
   const appearanceLabel = { system: t('ui.appearanceSystem'), light: t('ui.appearanceLight'), dark: t('ui.appearanceDark') }[themePreference]
   const AppearanceIcon = APPEARANCE_ICON[themePreference]
   const { token } = useAuth()
-  const [pairScannerOpen, setPairScannerOpen] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
   const amounts = useAmountVisibility()
   const amountsLabel = amounts.visible ? t('ui.hideAmounts') : t('ui.showAmounts')
   const AmountsIcon = amounts.visible ? Eye : EyeOff
@@ -55,11 +55,11 @@ export default function Topbar() {
           <AmountsIcon size={16} className="text-ink-3" />
         </button>
 
-        {/* Pair a handheld scanner -- global, not tied to any one page */}
+        {/* Connect the CommerceOS app or pair a web scanner -- global, not tied to any one page */}
         <button
-          onClick={() => setPairScannerOpen(true)}
-          title={t('ui.pairScanner')}
-          aria-label={t('ui.pairScanner')}
+          onClick={() => setConnectOpen(true)}
+          title={t('ui.connectDevice')}
+          aria-label={t('ui.connectDevice')}
           className="hidden sm:flex w-8 h-8 items-center justify-center rounded-lg hover:bg-hover transition-colors"
         >
           <QrCode size={16} className="text-ink-3" />
@@ -81,8 +81,8 @@ export default function Topbar() {
         </button>
       </div>
 
-      {pairScannerOpen && token && (
-        <PairScannerModal token={token} onClose={() => setPairScannerOpen(false)} />
+      {connectOpen && token && (
+        <ConnectDeviceModal token={token} onClose={() => setConnectOpen(false)} />
       )}
     </header>
   )

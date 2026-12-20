@@ -118,7 +118,7 @@
     "notificationsUnread_one": "Notificações, {{count}} não lida",
     "notificationsUnread_many": "Notificações, {{count}} não lidas",
     "notificationsUnread_other": "Notificações, {{count}} não lidas",
-    "pairScanner": "Parear leitor",
+    "connectDevice": "Conectar celular ou leitor",
     "qualifiedTitle": "{{group}}: {{page}}",
     "results": "Resultados",
     "searchEverything": "Buscar em tudo...",
@@ -170,5 +170,10 @@
     "searchIncomingFallback": "Documento sem número",
     "searchTransactionFallback": "Transação bancária",
     "searchEntryFallback": "Lançamento"
+  },
+  "connectDevice": {
+    "appTab": "App CommerceOS",
+    "scannerTab": "Leitor web",
+    "title": "Conectar celular ou leitor"
   }
 }
