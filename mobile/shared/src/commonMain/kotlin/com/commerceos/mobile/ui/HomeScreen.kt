@@ -76,7 +76,8 @@ fun HomeScreen(model: AppModel, step: Screen.Home) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 title = {
                     Column {
-                        Text(step.device.tenantName.ifBlank { "CommerceOS" }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                        // The shop may have no name set: then the server's host says where this is.
+                        Text(step.device.tenantName.ifBlank { step.server.url.substringAfter("://") }, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                         if (step.device.userName.isNotBlank()) {
                             Text(step.device.userName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }

@@ -15,11 +15,16 @@ import com.commerceos.mobile.api.Upload
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.Url
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -37,13 +42,13 @@ class AppModelTest {
 
     private val server = FakeServer { request ->
         when (request.url.encodedPath) {
-            "/api/v1/mobile/config" -> json("""{"data":{"name":"Example shop","login_url":"https://admin.example.com/mobile-login","min_app_version":"0.0.1"}}""")
+            "/api/v1/mobile/config" -> json("""{"data":{"name":"Example shop","login_url":"https://admin.example.com/mobile-login","min_app_version":"1.0.0"}}""")
             "/api/v1/iam/devices/token" -> {
                 val body = Json.parseToJsonElement(request.text()).jsonObject
                 exchanged = body["code"]!!.jsonPrimitive.content to body["code_verifier"]!!.jsonPrimitive.content
                 json(
                     """{"data":{"device_id":"dev-1","device_token":"device-secret","access_token":"$ownerToken","access_expires_at":"2030-01-01T00:00:00Z",
-                    "user":{"id":"u1","name":"Sam","email":"sam@example.com","role":"customer_owner"},"tenant":{"id":"t1","name":"Example shop"}}}""",
+                    "user":{"id":"u1","name":"","email":"","role":"customer_owner"},"tenant":{"id":"t1","name":"Example shop"}}}""",
                 )
             }
             "/api/v1/dashboard/today" -> json("""{"data":{"to_pick":3,"to_pack":5,"stock_issues":1,"unmatched_skus":0,"expiring_batches":0,"expired_batches":0,"ship_today":2}}""")
@@ -60,9 +65,19 @@ class AppModelTest {
         override suspend fun remove(id: String) = Unit
     }
 
+    /**
+     * The model runs on a real dispatcher: the fake server answers on its own
+     * thread, and on the test's virtual clock sign-out's 5 s timeout would pass
+     * before it does.
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    @AfterTest
+    fun stop() = scope.cancel()
+
     @Test
     fun connectSignInThroughTheBrowserAndSignOut() = runTest {
-        val model = AppModel(credentials, server.http, Outbox(NoOutbox()), this, deviceName = "Test phone", appVersion = "0.1.0")
+        val model = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "Test phone", appVersion = "1.0.0")
         model.screen.first { it is Screen.Connect }
 
         model.connect("commerceos://connect?server=https%3A%2F%2Fapi.example.com")
@@ -96,10 +111,18 @@ class AppModelTest {
 
     @Test
     fun aServerThatNeedsANewerAppSaysSo() = runTest {
-        val old = AppModel(credentials, server.http, Outbox(NoOutbox()), this, deviceName = "Test phone", appVersion = "0.0.0")
+        val old = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "Test phone", appVersion = "0.0.0")
         old.connect("api.example.com")
         val step = old.screen.first { it is Screen.Connect && it.problem != null } as Screen.Connect
         assertEquals(Problem.UpdateApp, step.problem)
-        assertEquals("0.0.1", step.minVersion)
+        assertEquals("1.0.0", step.minVersion)
+    }
+
+    @Test
+    fun theDeviceNameFitsWhatTheServerTakes() = runTest {
+        val model = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "x".repeat(150), appVersion = "1.0.0")
+        model.connect("api.example.com")
+        model.screen.first { it is Screen.Login }
+        assertEquals(100, Url(assertNotNull(model.startSignIn())).parameters["device_name"]?.length)
     }
 }

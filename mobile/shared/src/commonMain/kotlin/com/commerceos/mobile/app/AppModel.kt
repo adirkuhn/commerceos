@@ -148,7 +148,9 @@ class AppModel(
         val pkce = Pkce.create()
         credentials.savePendingVerifier(pkce.verifier)
         _screen.value = login.copy(problem = null)
-        return loginPageUrl(login.config.loginUrl, pkce.challenge, deviceName)
+        // The server takes 1 to 100 characters.
+        val name = deviceName.trim().take(100).ifBlank { "Phone" }
+        return loginPageUrl(login.config.loginUrl, pkce.challenge, name)
     }
 
     /** A commerceos:// link: a browser login coming back, or a server's connect link. */
