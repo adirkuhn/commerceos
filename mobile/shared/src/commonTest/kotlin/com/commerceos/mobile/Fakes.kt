@@ -52,3 +52,7 @@ class FakeSession(server: FakeServer) : com.commerceos.mobile.app.Session {
 
     override suspend fun <T> call(block: suspend (com.commerceos.mobile.api.CommerceApi) -> T): T = block(api)
 }
+
+/** Waits on the real clock (runTest's own clock would skip the wait for the fake server's thread). */
+suspend fun <T> eventually(block: suspend () -> T): T =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.withTimeout(10_000) { block() } }

@@ -2,6 +2,7 @@ package com.commerceos.mobile.orders
 
 import com.commerceos.mobile.FakeServer
 import com.commerceos.mobile.FakeSession
+import com.commerceos.mobile.eventually
 import com.commerceos.mobile.api.Address
 import com.commerceos.mobile.api.LocalDelivery
 import com.commerceos.mobile.api.SalesOrder
@@ -15,7 +16,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,16 +94,16 @@ class OrdersTest {
         val model = OrdersModel(FakeSession(server), scope)
 
         model.setView(QueueView.Frozen)
-        val loaded = withTimeout(5_000) { model.state.first { !it.loading && it.entries.isNotEmpty() } }
+        val loaded = eventually { model.state.first { !it.loading && it.entries.isNotEmpty() } }
         assertEquals(2, loaded.counts?.frozen)
         assertEquals("view=frozen", server.requests.last().url.encodedQuery.split('&').first { it.startsWith("view") })
 
         model.setSearch("1042")
-        withTimeout(5_000) { model.state.first { !it.loading && server.requests.last().url.parameters["q"] == "1042" } }
+        eventually { model.state.first { !it.loading && server.requests.last().url.parameters["q"] == "1042" } }
         assertEquals("frozen", server.requests.last().url.parameters["view"], "the search keeps the view")
 
         model.open("o1")
-        val detail = withTimeout(5_000) { model.detail.first { it?.loading == false } }
+        val detail = eventually { model.detail.first { it?.loading == false } }
         assertEquals("1042", detail?.order?.number)
         model.close()
         assertNull(model.detail.value)
@@ -114,7 +114,7 @@ class OrdersTest {
         val server = FakeServer { json("""{"error":{"code":"FORBIDDEN","message":"Your role may not see this"}}""", HttpStatusCode.Forbidden) }
         val model = OrdersModel(FakeSession(server), scope)
         model.refresh()
-        val failed = withTimeout(5_000) { model.state.first { it.error != null } }
+        val failed = eventually { model.state.first { it.error != null } }
         assertEquals("Your role may not see this", failed.error)
     }
 }

@@ -2,6 +2,7 @@ package com.commerceos.mobile.expiring
 
 import com.commerceos.mobile.FakeServer
 import com.commerceos.mobile.FakeSession
+import com.commerceos.mobile.eventually
 import com.commerceos.mobile.MemoryStore
 import com.commerceos.mobile.api.ApiException
 import com.commerceos.mobile.api.NotCommerceOS
@@ -18,7 +19,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -75,12 +75,12 @@ class ExpiringTest {
         }
         val model = ExpiringModel(FakeSession(server), scope)
         model.refresh()
-        val loaded = withTimeout(5_000) { model.state.first { it.list != null && !it.loading } }
+        val loaded = eventually { model.state.first { it.list != null && !it.loading } }
         assertEquals(ExpiryAccess.Available, loaded.access)
         assertEquals(30, loaded.window)
 
         model.acknowledge("b1")
-        val after = withTimeout(5_000) { model.state.first { it.list?.items?.isEmpty() == true && !it.loading } }
+        val after = eventually { model.state.first { it.list?.items?.isEmpty() == true && !it.loading } }
         assertEquals(ExpiryAccess.Available, after.access, "nothing expiring keeps the tab")
         val ack = server.requests.first { it.method == HttpMethod.Post }
         assertEquals("""{"window_days":30}""", ack.text())
@@ -91,7 +91,7 @@ class ExpiringTest {
         val server = FakeServer { json("""{"error":{"code":"FORBIDDEN","message":"no"}}""", HttpStatusCode.Forbidden) }
         val model = ExpiringModel(FakeSession(server), scope)
         model.refresh()
-        assertEquals(ExpiryAccess.Refused, withTimeout(5_000) { model.state.first { it.access != ExpiryAccess.Unknown } }.access)
+        assertEquals(ExpiryAccess.Refused, eventually { model.state.first { it.access != ExpiryAccess.Unknown } }.access)
     }
 }
 

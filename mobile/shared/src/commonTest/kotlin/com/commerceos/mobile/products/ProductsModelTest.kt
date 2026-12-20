@@ -2,6 +2,7 @@ package com.commerceos.mobile.products
 
 import com.commerceos.mobile.FakeServer
 import com.commerceos.mobile.FakeSession
+import com.commerceos.mobile.eventually
 import com.commerceos.mobile.json
 import com.commerceos.mobile.text
 import io.ktor.http.HttpMethod
@@ -12,7 +13,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -55,7 +55,7 @@ class ProductsModelTest {
         val model = ProductsModel(FakeSession(server), scope)
 
         model.scanned("0012345678905")
-        val detail = withTimeout(5_000) { model.detail.first { it != null && !it.loading && it.stock != null } }!!
+        val detail = eventually { model.detail.first { it != null && !it.loading && it.stock != null } }!!
 
         assertEquals("s2", detail.selected)
         assertEquals("Apples", detail.name)
@@ -68,7 +68,7 @@ class ProductsModelTest {
     fun anUnknownCodeSaysSo() = runTest {
         val model = ProductsModel(FakeSession(server), scope)
         model.scanned("4000000000000")
-        val state = withTimeout(5_000) { model.state.first { it.notFound != null } }
+        val state = eventually { model.state.first { it.notFound != null } }
         assertEquals("4000000000000", state.notFound)
         assertNull(model.detail.value)
     }
@@ -77,7 +77,7 @@ class ProductsModelTest {
     fun aNewPriceIsAFullReplaceOfTheSelectedSku() = runTest {
         val model = ProductsModel(FakeSession(server), scope)
         model.open("p1", "s2")
-        withTimeout(5_000) { model.detail.first { it != null && !it.loading } }
+        eventually { model.detail.first { it != null && !it.loading } }
 
         assertNull(model.changePrice(549, null, null))
 
@@ -92,7 +92,7 @@ class ProductsModelTest {
     fun aRefusedStockChangeGivesTheServersText() = runTest {
         val model = ProductsModel(FakeSession(server), scope)
         model.open("p1", "s2")
-        withTimeout(5_000) { model.detail.first { it != null && !it.loading } }
+        eventually { model.detail.first { it != null && !it.loading } }
 
         assertEquals("Counted quantity is not valid", model.changeStock(StockAction.Recount("wh-1", null, 2)))
     }
