@@ -1,0 +1,53 @@
+[versions]
+# The app's own version: the Android versionName, the iOS bundle version and
+# what /mobile/config's min_app_version is compared with (AppInfo.VERSION).
+app-version = "1.0.0"
+app-code = "1"
+agp = "9.4.1"
+kotlin = "2.4.21"
+compose = "1.13.0"
+material-icons = "1.7.3"
+coroutines = "1.11.0"
+serialization = "1.13.0"
+ktor = "3.6.3"
+kotlinx-io = "0.9.3"
+kotlincrypto-sha2 = "0.8.0"
+activity = "1.13.0"
+browser = "1.10.0"
+camerax = "1.7.0"
+mlkit-barcode = "18.3.1"
+mlkit-document = "16.0.0"
+coroutines-play = "1.10.2"
+work = "2.11.2"
+
+[libraries]
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
+coroutines-play = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines-play" }
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+kotlinx-io = { module = "org.jetbrains.kotlinx:kotlinx-io-core", version.ref = "kotlinx-io" }
+ktor-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
+ktor-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
+ktor-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
+ktor-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
+sha2 = { module = "org.kotlincrypto.hash:sha2", version.ref = "kotlincrypto-sha2" }
+compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose" }
+compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
+compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose" }
+compose-icons = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "material-icons" }
+activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+browser = { module = "androidx.browser:browser", version.ref = "browser" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
+mlkit-barcode = { module = "com.google.android.gms:play-services-mlkit-barcode-scanning", version.ref = "mlkit-barcode" }
+mlkit-document = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkit-document" }
+work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
