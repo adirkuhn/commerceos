@@ -25,12 +25,12 @@ import com.commerceos.mobile.i18n.Texts
 
 /** The first screen: scan the admin's QR code or type the server address. */
 @Composable
-fun ConnectScreen(step: Screen.Connect, onConnect: (String) -> Unit) {
+fun ConnectScreen(step: Screen.Connect, onConnect: (String) -> Unit, onScanned: (String) -> Unit) {
     val t = LocalTexts.current
     var address by rememberSaveable(step.input) { mutableStateOf(step.input) }
     var scanning by remember { mutableStateOf(false) }
     if (scanning) {
-        QrScanner(onScanned = { scanning = false; onConnect(it) }, onCancel = { scanning = false })
+        QrScanner(onScanned = { scanning = false; onScanned(it) }, onCancel = { scanning = false })
         return
     }
     OnboardingPage(t.connectTitle, t.connectIntro) {
@@ -79,6 +79,7 @@ fun LoginScreen(step: Screen.Login, onSignIn: () -> Unit, onChangeServer: () -> 
 
 fun Problem.message(t: Texts, minVersion: String): String = when (this) {
     Problem.NotAnAddress -> t.connectNotAnAddress
+    Problem.NotAppCode -> t.connectNotAppCode
     Problem.NotCommerceOS -> t.connectNotCommerceOS
     Problem.Unreachable -> t.connectUnreachable
     Problem.UpdateApp -> t.connectUpdateApp(minVersion)

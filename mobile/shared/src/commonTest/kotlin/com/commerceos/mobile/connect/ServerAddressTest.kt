@@ -58,6 +58,24 @@ class ServerAddressTest {
         assertNull(ServerAddress.parse("commerceos://connect?server=javascript%3Aalert(1)"))
     }
 
+    /** A QR code must be the admin's connect link, or a full http(s) address; typing keeps the looser parse. */
+    @Test
+    fun aScannedCodeMustBeAConnectLinkOrAWebAddress() {
+        assertEquals("https://api.example.com", ServerAddress.scanned("commerceos://connect?server=https%3A%2F%2Fapi.example.com")?.url)
+        assertEquals("https://api.example.com", ServerAddress.scanned("https://api.example.com/")?.url)
+        assertEquals("http://10.0.0.5:8080", ServerAddress.scanned("HTTP://10.0.0.5:8080")?.url)
+        listOf(
+            // The web scanner's pairing token: a bare word that would pass as a host name when typed.
+            "j-nVX8WcoQhMWzdgmU-0kg",
+            "api.example.com",
+            "commerceos://auth?code=x",
+            "WIFI:S:shop;T:WPA;P:secret;;",
+            "",
+        ).forEach { assertNull(ServerAddress.scanned(it), "should refuse '$it'") }
+        // Typed, a bare host still works.
+        assertEquals("https://api.example.com", url("api.example.com"))
+    }
+
     @Test
     fun readsTheLoginRedirect() {
         assertEquals(AuthRedirect.Code("a b"), AuthRedirect.parse("commerceos://auth?code=a%20b"))

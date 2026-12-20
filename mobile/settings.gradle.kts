@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 rootProject.name = "commerceos-mobile"
 include(":shared")
 include(":androidApp")
+include(":smokeTest")

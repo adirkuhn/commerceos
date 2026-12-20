@@ -2,8 +2,9 @@
 # Runs when mobile/ or this file changes. On a release tag (v*), where
 # GitHub ignores path filters, it builds only when mobile/ or this file
 # changed since the previous v* tag, and then attaches the Android APK
-# and the unsigned IPA to the GitHub release. The admin's
-# User settings > Mobile app page links to that release for the download.
+# (with its R8 mapping, once the emulator smoke test passed) and the
+# unsigned IPA to the GitHub release. The admin's
+# Settings > Account > Mobile app page links to that release for the download.
 # See mobile/README.md.
 name: Mobile
 
@@ -80,30 +81,31 @@ jobs:
           name: commerceos-android-debug
           path: mobile/androidApp/build/outputs/apk/debug/androidApp-debug.apk
           if-no-files-found: error
-      # A release tag: a minified release APK, signed with the release key
-      # from the repository secrets, attached to the tag's GitHub release.
+      # The minified release APK on every run, so R8 problems show before a
+      # tag. A tag signs it with the release key from the repository secrets;
+      # other runs have no secrets and sign it with the build's debug key.
       - name: Release APK
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
+            export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          fi
           ./gradlew :androidApp:assembleRelease
-          rm -f "$ANDROID_KEYSTORE_PATH"
-      - name: Attach the APK to the release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          apk="commerceos-android-$TAG.apk"
-          cp androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
-          gh release upload "$TAG" "$apk" --clobber
+          rm -f "$RUNNER_TEMP/release.p12"
+      # R8's mapping turns a release crash's stack trace back into names
+      # (retrace); each build has its own.
+      - uses: actions/upload-artifact@v5
+        with:
+          name: commerceos-android-release
+          path: |
+            mobile/androidApp/build/outputs/apk/release/androidApp-release.apk
+            mobile/androidApp/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
       - name: Sizes
         run: |
           {
@@ -184,3 +186,85 @@ jobs:
           cp CommerceOS-unsigned.ipa "$ipa"
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
           gh release upload "$TAG" "$ipa" --clobber
+
+  # The minified app on an Android emulator: Connect, the QR scanner (the
+  # emulator's virtual camera), sign-in against a fake server, Home and
+  # Incoming. Any crash fails it (mobile/smokeTest).
+  android-smoke:
+    name: Android smoke test (minified, emulator)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Add the Android platform
+        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0' > /dev/null"
+      # Maven Central sometimes answers the shared runners with 429 Too Many
+      # Requests; a second try a minute later gets through.
+      - name: Build the minified app and the smoke test
+        run: ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified || { sleep 60; ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified; }
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Smoke test on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          working-directory: mobile
+          script: |
+            adb logcat -b crash -c || true
+            ./gradlew :smokeTest:connectedCheck || { adb logcat -b crash -d; exit 1; }
+            adb logcat -b crash -d > crash.log; if [ -s crash.log ]; then cat crash.log; echo "::error::The phone's crash log is not empty"; exit 1; fi
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: android-smoke-report
+          path: |
+            mobile/smokeTest/build/reports/
+            mobile/smokeTest/build/outputs/androidTest-results/
+            mobile/androidApp/build/outputs/mapping/minified/mapping.txt
+          if-no-files-found: ignore
+
+  # A release tag: the APK and its R8 mapping go on the GitHub release only
+  # after the smoke test passed, so a crashing APK is not released.
+  android-release:
+    name: Android release upload
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, android-smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: commerceos-android-release
+          path: release
+      - name: Attach the APK and its mapping to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          apk="commerceos-android-$TAG.apk"
+          mapping="commerceos-android-$TAG-mapping.txt"
+          cp release/apk/release/androidApp-release.apk "$apk"
+          cp release/mapping/release/mapping.txt "$mapping"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
+          gh release upload "$TAG" "$apk" "$mapping" --clobber

@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 
-enum class Problem { NotAnAddress, NotCommerceOS, Unreachable, UpdateApp, LoginFailed, Revoked }
+enum class Problem { NotAnAddress, NotAppCode, NotCommerceOS, Unreachable, UpdateApp, LoginFailed, Revoked }
 
 /** Where the user is: connecting to a server, signing in, or in the app. */
 sealed interface Screen {
@@ -130,6 +130,18 @@ class AppModel(
         }
         credentials.saveServer(server)
         _screen.value = Screen.Login(server, config)
+    }
+
+    /** Connects to the server in a scanned QR code; a code that is not the app's says so without asking any server. */
+    fun scanned(text: String) {
+        if (ServerAddress.scanned(text) != null) {
+            connect(text.trim())
+        } else {
+            scope.launch {
+                started.join()
+                if (_screen.value is Screen.Connect) _screen.value = Screen.Connect(problem = Problem.NotAppCode)
+            }
+        }
     }
 
     /** Back to the connect screen, from the login screen. */

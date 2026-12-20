@@ -5,7 +5,7 @@ import io.ktor.http.decodeURLQueryComponent
 /**
  * The address of a CommerceOS server's API, such as https://api.example.com:
  * typed in by hand or read from the QR code the admin shows under
- * User settings > Mobile app (commerceos://connect?server=...).
+ * Settings > Account > Mobile app (commerceos://connect?server=...).
  */
 @ConsistentCopyVisibility
 data class ServerAddress private constructor(val url: String) {
@@ -41,6 +41,18 @@ data class ServerAddress private constructor(val url: String) {
             val defaultPort = if (scheme == "https") 443 else 80
             val shownPort = if (port == null || port == defaultPort) "" else ":$port"
             return ServerAddress("$scheme://$host$shownPort$path")
+        }
+
+        /**
+         * The server in a scanned QR code: the admin's connect link, or a full
+         * http(s) address. Anything else (such as the web scanner's pairing
+         * code) is not the app's code, even if it would pass as a typed host.
+         */
+        fun scanned(text: String): ServerAddress? {
+            val code = text.trim()
+            val scheme = code.substringBefore("://", "").lowercase()
+            if (scheme != "http" && scheme != "https" && !code.startsWith("$LINK?", ignoreCase = true)) return null
+            return parse(code)
         }
 
         private fun hostAndPort(authority: String): Pair<String, Int?>? {

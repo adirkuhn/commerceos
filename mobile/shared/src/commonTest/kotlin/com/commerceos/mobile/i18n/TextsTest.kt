@@ -4,6 +4,7 @@ import com.commerceos.mobile.home.Attention
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class TextsTest {
     @Test
@@ -23,5 +24,33 @@ class TextsTest {
         assertEquals("2 bestellingen wachten op voorraad", Nl.attention(Attention.StockIssues, 2))
         assertEquals("0 lote vencido para baixar", PtBr.attention(Attention.ExpiredBatches, 0))
         assertEquals("pedidos para embalar", PtBr.toPack(5))
+    }
+
+    /** The admin's own labels (frontend settings.json: title › groups.account › sections.mobileApp). */
+    @Test
+    fun pointToTheAdminsMobileAppPage() {
+        val places = mapOf(
+            En to "Settings › Account › Mobile app",
+            Nl to "Instellingen › Account › Mobiele app",
+            PtBr to "Configurações › Conta › App de celular",
+        )
+        for ((texts, place) in places) {
+            for (text in listOf(texts.connectIntro, texts.scanHint, texts.loginIntro("Shop"), texts.connectNotAppCode)) {
+                assertTrue(place in text, "\"$text\" should name $place")
+            }
+        }
+    }
+
+    /** The admin's top-bar button and its tab (frontend layout.json: connectDevice.title, connectDevice.appTab). */
+    @Test
+    fun aWrongCodePointsToTheTopBarButtonToo() {
+        val places = mapOf(
+            En to listOf("Connect a phone or scanner", "CommerceOS app"),
+            Nl to listOf("Telefoon of scanner koppelen", "CommerceOS-app"),
+            PtBr to listOf("Conectar celular ou leitor", "App CommerceOS"),
+        )
+        for ((texts, labels) in places) {
+            for (label in labels) assertTrue(label in texts.connectNotAppCode, "\"${texts.connectNotAppCode}\" should name $label")
+        }
     }
 }

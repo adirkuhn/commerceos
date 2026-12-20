@@ -10,6 +10,7 @@ interface Texts {
     val connectContinue: String
     val connectScan: String
     val connectNotAnAddress: String
+    val connectNotAppCode: String
     val connectNotCommerceOS: String
     val connectUnreachable: String
     fun connectUpdateApp(version: String): String
@@ -67,24 +68,25 @@ private fun plural(count: Long, one: String, other: String) = if (count == 1L) o
 
 object En : Texts {
     override val connectTitle = "Connect to CommerceOS"
-    override val connectIntro = "Scan the QR code under User settings › Mobile app in CommerceOS, or type in the address of your server."
+    override val connectIntro = "Scan the QR code under Settings › Account › Mobile app in CommerceOS, or type in the address of your server."
     override val connectAddress = "Server address"
     override val connectContinue = "Continue"
     override val connectScan = "Scan QR code"
     override val connectNotAnAddress = "This is not a server address."
+    override val connectNotAppCode = "This isn't a CommerceOS app code. In CommerceOS, open Settings › Account › Mobile app, or the top bar's Connect a phone or scanner button, CommerceOS app tab."
     override val connectNotCommerceOS = "No CommerceOS found at this address."
     override val connectUnreachable = "The server could not be reached. Check the address and your connection."
     override fun connectUpdateApp(version: String) = "This server needs version $version of the app or newer. Update the app first."
     override val notEncrypted = "This connection is not encrypted. Only use it on a network you trust."
 
     override val scanTitle = "Scan the QR code"
-    override val scanHint = "Point the camera at the QR code under User settings › Mobile app in CommerceOS."
+    override val scanHint = "Point the camera at the QR code under Settings › Account › Mobile app in CommerceOS."
     override val scanNoCamera = "Allow the camera to scan the QR code, or type in the address."
     override val scanAllow = "Allow camera"
     override val close = "Close"
 
     override val loginTitle = "Sign in"
-    override fun loginIntro(shop: String) = "Sign in to $shop in your browser. This phone then stays signed in until you sign out or remove it under User settings."
+    override fun loginIntro(shop: String) = "Sign in to $shop in your browser. This phone then stays signed in until you sign out or remove it under Settings › Account › Mobile app."
     override val loginSignIn = "Sign in"
     override val loginChangeServer = "Change server"
     override val loginFailed = "Signing in did not work. Try again."
@@ -122,24 +124,25 @@ object En : Texts {
 
 object Nl : Texts {
     override val connectTitle = "Verbinden met CommerceOS"
-    override val connectIntro = "Scan de QR-code onder Gebruikersinstellingen › Mobiele app in CommerceOS, of typ het adres van je server."
+    override val connectIntro = "Scan de QR-code onder Instellingen › Account › Mobiele app in CommerceOS, of typ het adres van je server."
     override val connectAddress = "Serveradres"
     override val connectContinue = "Verder"
     override val connectScan = "QR-code scannen"
     override val connectNotAnAddress = "Dit is geen serveradres."
+    override val connectNotAppCode = "Dit is geen code voor de CommerceOS-app. Open in CommerceOS Instellingen › Account › Mobiele app, of in de bovenbalk de knop Telefoon of scanner koppelen, tabblad CommerceOS-app."
     override val connectNotCommerceOS = "Op dit adres is geen CommerceOS gevonden."
     override val connectUnreachable = "De server is niet bereikbaar. Controleer het adres en je verbinding."
     override fun connectUpdateApp(version: String) = "Deze server vraagt versie $version van de app of nieuwer. Werk de app eerst bij."
     override val notEncrypted = "Deze verbinding is niet versleuteld. Gebruik haar alleen op een netwerk dat je vertrouwt."
 
     override val scanTitle = "Scan de QR-code"
-    override val scanHint = "Richt de camera op de QR-code onder Gebruikersinstellingen › Mobiele app in CommerceOS."
+    override val scanHint = "Richt de camera op de QR-code onder Instellingen › Account › Mobiele app in CommerceOS."
     override val scanNoCamera = "Geef toegang tot de camera om de QR-code te scannen, of typ het adres."
     override val scanAllow = "Camera toestaan"
     override val close = "Sluiten"
 
     override val loginTitle = "Inloggen"
-    override fun loginIntro(shop: String) = "Log in bij $shop in je browser. Deze telefoon blijft daarna ingelogd tot je uitlogt of hem verwijdert onder Gebruikersinstellingen."
+    override fun loginIntro(shop: String) = "Log in bij $shop in je browser. Deze telefoon blijft daarna ingelogd tot je uitlogt of hem verwijdert onder Instellingen › Account › Mobiele app."
     override val loginSignIn = "Inloggen"
     override val loginChangeServer = "Andere server"
     override val loginFailed = "Inloggen is niet gelukt. Probeer het opnieuw."
@@ -180,24 +183,25 @@ object PtBr : Texts {
     private fun pt(count: Long, one: String, other: String) = if (count == 0L || count == 1L) one else other
 
     override val connectTitle = "Conectar ao CommerceOS"
-    override val connectIntro = "Escaneie o QR code em Configurações do usuário › App para celular no CommerceOS, ou digite o endereço do seu servidor."
+    override val connectIntro = "Escaneie o QR code em Configurações › Conta › App de celular no CommerceOS, ou digite o endereço do seu servidor."
     override val connectAddress = "Endereço do servidor"
     override val connectContinue = "Continuar"
     override val connectScan = "Escanear QR code"
     override val connectNotAnAddress = "Isto não é um endereço de servidor."
+    override val connectNotAppCode = "Este não é um código do app CommerceOS. No CommerceOS, abra Configurações › Conta › App de celular, ou o botão Conectar celular ou leitor na barra superior, aba App CommerceOS."
     override val connectNotCommerceOS = "Nenhum CommerceOS encontrado neste endereço."
     override val connectUnreachable = "Não foi possível acessar o servidor. Verifique o endereço e a sua conexão."
     override fun connectUpdateApp(version: String) = "Este servidor precisa da versão $version do app ou mais nova. Atualize o app primeiro."
     override val notEncrypted = "Esta conexão não é criptografada. Use-a somente em uma rede de confiança."
 
     override val scanTitle = "Escaneie o QR code"
-    override val scanHint = "Aponte a câmera para o QR code em Configurações do usuário › App para celular no CommerceOS."
+    override val scanHint = "Aponte a câmera para o QR code em Configurações › Conta › App de celular no CommerceOS."
     override val scanNoCamera = "Permita o uso da câmera para escanear o QR code, ou digite o endereço."
     override val scanAllow = "Permitir câmera"
     override val close = "Fechar"
 
     override val loginTitle = "Entrar"
-    override fun loginIntro(shop: String) = "Entre em $shop no navegador. Este celular continua conectado até você sair ou removê-lo em Configurações do usuário."
+    override fun loginIntro(shop: String) = "Entre em $shop no navegador. Este celular continua conectado até você sair ou removê-lo em Configurações › Conta › App de celular."
     override val loginSignIn = "Entrar"
     override val loginChangeServer = "Trocar de servidor"
     override val loginFailed = "Não foi possível entrar. Tente novamente."

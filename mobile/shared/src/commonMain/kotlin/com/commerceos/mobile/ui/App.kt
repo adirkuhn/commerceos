@@ -31,7 +31,7 @@ fun App(model: AppModel) {
             Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
                 when (val s = screen) {
                     Screen.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    is Screen.Connect -> ConnectScreen(s, onConnect = { model.connect(it) })
+                    is Screen.Connect -> ConnectScreen(s, onConnect = { model.connect(it) }, onScanned = model::scanned)
                     is Screen.Login -> LoginScreen(
                         s,
                         onSignIn = { scope.launch { model.startSignIn()?.let(browser) } },
