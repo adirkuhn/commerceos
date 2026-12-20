@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = libs.versions.app.code.get().toInt()
-        versionName = libs.versions.app.get()
+        versionName = libs.versions.app.version.get()
     }
 
     buildTypes {

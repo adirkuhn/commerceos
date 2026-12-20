@@ -1,7 +1,7 @@
 [versions]
 # The app's own version: the Android versionName, the iOS bundle version and
 # what /mobile/config's min_app_version is compared with (AppInfo.VERSION).
-app = "0.1.0"
+app-version = "0.1.0"
 app-code = "1"
 agp = "9.4.1"
 kotlin = "2.4.21"

@@ -7,7 +7,7 @@ plugins {
 
 // AppInfo.VERSION comes from the version catalog, so the Android app, the
 // iOS app and the min_app_version check share one number.
-val appVersion = libs.versions.app.get()
+val appVersion = libs.versions.app.version.get()
 val generateAppInfo by tasks.registering {
     val out = layout.buildDirectory.dir("generated/appinfo")
     inputs.property("version", appVersion)

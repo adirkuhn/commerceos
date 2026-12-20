@@ -63,7 +63,7 @@ cd mobile
 cd iosApp && xcodegen generate && open iosApp.xcodeproj   # then Run in Xcode (Mac)
 ```
 
-The app's version is `app` in `gradle/libs.versions.toml` (and
+The app's version is `app-version` in `gradle/libs.versions.toml` (and
 `MARKETING_VERSION` in `iosApp/project.yml`); a server whose
 `min_app_version` is higher asks the user to update.
 

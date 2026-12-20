@@ -32,6 +32,9 @@ class AppModelTest {
     private val credentials = Credentials(store)
     private var exchanged: Pair<String, String>? = null
 
+    /** An access token whose claims say an owner. */
+    private val ownerToken = "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyX2lkIjogInUxIiwgInRlbmFudF9pZCI6ICJ0MSIsICJyb2xlIjogImN1c3RvbWVyX293bmVyIn0.sig"
+
     private val server = FakeServer { request ->
         when (request.url.encodedPath) {
             "/api/v1/mobile/config" -> json("""{"data":{"name":"Example shop","login_url":"https://admin.example.com/mobile-login","min_app_version":"0.0.1"}}""")
@@ -39,7 +42,7 @@ class AppModelTest {
                 val body = Json.parseToJsonElement(request.text()).jsonObject
                 exchanged = body["code"]!!.jsonPrimitive.content to body["code_verifier"]!!.jsonPrimitive.content
                 json(
-                    """{"data":{"device_id":"dev-1","device_token":"device-secret","access_token":"access-1","access_expires_at":"2030-01-01T00:00:00Z",
+                    """{"data":{"device_id":"dev-1","device_token":"device-secret","access_token":"$ownerToken","access_expires_at":"2030-01-01T00:00:00Z",
                     "user":{"id":"u1","name":"Sam","email":"sam@example.com","role":"customer_owner"},"tenant":{"id":"t1","name":"Example shop"}}}""",
                 )
             }
@@ -83,7 +86,7 @@ class AppModelTest {
         assertEquals(5, state.today?.toPack)
         assertEquals(1, state.pack?.frozen)
         assertTrue(state.canUpload)
-        assertEquals("access-1", server.requests.first { it.url.encodedPath == "/api/v1/dashboard/today" }.bearer())
+        assertEquals(ownerToken, server.requests.first { it.url.encodedPath == "/api/v1/dashboard/today" }.bearer())
 
         model.signOut()
         assertIs<Screen.Login>(model.screen.first { it is Screen.Login })
