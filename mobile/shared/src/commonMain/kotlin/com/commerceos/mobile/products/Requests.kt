@@ -3,6 +3,7 @@ package com.commerceos.mobile.products
 import com.commerceos.mobile.api.ApiRequest
 import com.commerceos.mobile.api.Batch
 import com.commerceos.mobile.api.segment
+import com.commerceos.mobile.home.Abilities
 import com.commerceos.mobile.time.endOfDay
 import com.commerceos.mobile.time.startOfDay
 import kotlinx.serialization.json.JsonElement
@@ -68,12 +69,59 @@ sealed interface StockAction {
 
     /** Goods received as a new batch with its lot and expiry. */
     data class NewBatch(override val warehouseId: String, val lot: String, val expiry: String?, val quantity: Long) : StockAction
+
+    /** Goods received into the general (un-lotted) stock: a receipt movement, as receive would make a new batch. */
+    data class AddToGeneral(override val warehouseId: String, val quantity: Long) : StockAction
+
+    /** Stock written off from a batch, or the general stock when [batchId] is null; [available] is what the row holds. */
+    data class Remove(override val warehouseId: String, val batchId: String?, val quantity: Long, val reason: RemoveReason, val available: Long) : StockAction
+}
+
+/** Why stock is removed: the write-off's type (damaged or lost) and the reason it records. */
+enum class RemoveReason(val type: String, val wire: String) {
+    Damaged("damaged", "Damaged"),
+    Expired("lost", "Expired"),
+    Lost("lost", "Lost"),
+}
+
+/** What a stock row (the general stock of a warehouse, or a batch) can be changed by. */
+enum class RowAction { Add, Remove, Recount }
+
+/**
+ * The actions a row offers the user's role: received goods go into a
+ * batch through receive (open to every role) or into the general stock
+ * through a receipt movement (its own rule); removing and recounting each
+ * need their rule. An empty list: the row can't be changed.
+ */
+fun rowActions(row: Batch, abilities: Abilities): List<RowAction> = buildList {
+    if (if (row.general) abilities.addGeneral else abilities.receive) add(RowAction.Add)
+    if (abilities.remove) add(RowAction.Remove)
+    if (abilities.recount) add(RowAction.Recount)
+}
+
+/** The change [action] with [quantity] makes to [row]: a removal is damaged unless [reason] says otherwise. */
+fun stockActionFor(row: Batch, action: RowAction, quantity: Long, reason: RemoveReason?): StockAction {
+    val batchId = row.id.takeIf { !row.general }
+    return when (action) {
+        RowAction.Add -> if (batchId == null) StockAction.AddToGeneral(row.warehouseId, quantity) else StockAction.AddToBatch(row.warehouseId, batchId, quantity)
+        RowAction.Remove -> StockAction.Remove(row.warehouseId, batchId, quantity, reason ?: RemoveReason.Damaged, row.quantity)
+        RowAction.Recount -> StockAction.Recount(row.warehouseId, batchId, quantity)
+    }
+}
+
+/** What [row] holds once [action] with [quantity] is booked. */
+fun quantityAfter(row: Batch, action: RowAction, quantity: Long): Long = when (action) {
+    RowAction.Add -> row.quantity + quantity
+    RowAction.Remove -> row.quantity - quantity
+    RowAction.Recount -> quantity
 }
 
 /**
  * The request for a stock action: a recount (POST …/recount, batch_id
- * null for the general stock), or a receipt (POST …/receive), which
- * creates the new batch and books its stock in one go.
+ * null for the general stock); a receipt into a batch or a new batch
+ * (POST …/receive, which creates the batch and books its stock in one
+ * go) or into the general stock (POST …/movements, type receipt); a
+ * write-off (POST …/mark-damaged-lost).
  */
 fun stockRequest(skuId: String, action: StockAction): ApiRequest {
     val sku = segment(skuId)
@@ -103,17 +151,39 @@ fun stockRequest(skuId: String, action: StockAction): ApiRequest {
                 put("expiry_date", action.expiry?.let { JsonPrimitive(it) } ?: JsonNull)
             },
         )
+        is StockAction.AddToGeneral -> ApiRequest(
+            "POST", "/inventory/skus/$sku/movements",
+            buildJsonObject {
+                put("warehouse_id", action.warehouseId)
+                put("batch_id", JsonNull)
+                put("type", "receipt")
+                put("quantity_delta", action.quantity)
+            },
+        )
+        is StockAction.Remove -> ApiRequest(
+            "POST", "/inventory/skus/$sku/mark-damaged-lost",
+            buildJsonObject {
+                put("warehouse_id", action.warehouseId)
+                put("batch_id", action.batchId?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("quantity", action.quantity)
+                put("type", action.reason.type)
+                put("reason", action.reason.wire)
+            },
+        )
     }
 }
 
 /** Why a stock action can't be saved. */
-enum class StockProblem { NoWarehouse, Quantity, Expiry }
+enum class StockProblem { NoWarehouse, Quantity, Expiry, TooMany }
 
 fun stockProblem(action: StockAction, validDate: (String) -> Boolean): StockProblem? = when {
     action.warehouseId.isBlank() -> StockProblem.NoWarehouse
     action is StockAction.Recount && action.counted < 0 -> StockProblem.Quantity
     action is StockAction.AddToBatch && action.quantity < 1 -> StockProblem.Quantity
     action is StockAction.NewBatch && action.quantity < 1 -> StockProblem.Quantity
+    action is StockAction.AddToGeneral && action.quantity < 1 -> StockProblem.Quantity
+    action is StockAction.Remove && action.quantity < 1 -> StockProblem.Quantity
+    action is StockAction.Remove && action.quantity > action.available -> StockProblem.TooMany
     action is StockAction.NewBatch && action.expiry != null && !validDate(action.expiry) -> StockProblem.Expiry
     else -> null
 }

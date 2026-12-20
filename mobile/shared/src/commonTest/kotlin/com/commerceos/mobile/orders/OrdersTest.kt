@@ -4,6 +4,7 @@ import com.commerceos.mobile.FakeServer
 import com.commerceos.mobile.FakeSession
 import com.commerceos.mobile.eventually
 import com.commerceos.mobile.api.Address
+import com.commerceos.mobile.api.LineBatch
 import com.commerceos.mobile.api.LocalDelivery
 import com.commerceos.mobile.api.SalesOrder
 import com.commerceos.mobile.api.SalesOrderDetail
@@ -66,6 +67,35 @@ class OrdersTest {
             view.lines,
             "free lines and refunded quantities are not picked",
         )
+    }
+
+    @Test
+    fun eachLineShowsTheBatchesItsStockWasTakenFrom() {
+        val split = listOf(LineBatch("b1", "L-1", "2027-01-05", 2), LineBatch("b2", "L-2", null, 1))
+        val detail = SalesOrderDetail(
+            SalesOrder("o1", number = "1042"),
+            listOf(
+                SalesOrderLine("l1", skuId = "s1", name = "Apples", skuCode = "APL-1", quantity = 3, stockStatus = "decremented", batches = split),
+                SalesOrderLine("l2", skuId = "s2", name = "Pears", skuCode = "PER-1", quantity = 1, stockStatus = "pending"),
+            ),
+        )
+
+        val lines = orderViewOf(detail).lines
+
+        assertEquals(split, lines[0].batches, "a split line lists each batch with its quantity")
+        assertEquals(emptyList(), lines[1].batches, "nothing taken yet: no batch")
+    }
+
+    @Test
+    fun theOrderAnswerCarriesTheLinesBatches() {
+        val detail = com.commerceos.mobile.api.json.decodeFromString(
+            SalesOrderDetail.serializer(),
+            """{"sales_order":{"id":"o1"},"line_items":[{"id":"l1","quantity":3,"batches":[""" +
+                """{"batch_id":"b1","lot_number":"L-1","expiry_date":"2027-01-05","quantity":2},""" +
+                """{"batch_id":"b2","lot_number":"L-2","expiry_date":null,"quantity":1}]},{"id":"l2","quantity":1}]}""",
+        )
+        assertEquals(listOf(LineBatch("b1", "L-1", "2027-01-05", 2), LineBatch("b2", "L-2", null, 1)), detail.lines[0].batches)
+        assertEquals(emptyList(), detail.lines[1].batches, "an older server sends none")
     }
 
     @Test

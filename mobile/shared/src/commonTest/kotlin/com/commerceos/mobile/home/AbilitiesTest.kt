@@ -12,7 +12,7 @@ class AbilitiesTest {
     @Test
     fun ownersAndStaffRolesMayDoEverything() {
         val a = abilitiesOf("customer_owner", null, allOn)
-        assertEquals(Abilities(true, true, true, true, true, true, true, true), a)
+        assertEquals(Abilities(true, true, true, true, true, true, true, true, addGeneral = true, remove = true), a)
     }
 
     @Test
@@ -23,6 +23,8 @@ class AbilitiesTest {
         assertFalse(none.promote)
         assertFalse(none.acknowledgeExpiry)
         assertFalse(none.upload)
+        assertFalse(none.addGeneral)
+        assertFalse(none.remove)
         assertTrue(none.receive, "receiving goods is open to every role (staff)")
         assertTrue(none.orders)
         assertTrue(none.products)
@@ -32,6 +34,11 @@ class AbilitiesTest {
         assertTrue(some.acknowledgeExpiry)
         assertFalse(some.recount)
         assertFalse(some.promote)
+
+        val stock = abilitiesOf(READ_ONLY_ROLE, listOf(Rules.ADD_MOVEMENT, Rules.MARK_DAMAGED_LOST), allOn)
+        assertTrue(stock.addGeneral)
+        assertTrue(stock.remove)
+        assertFalse(stock.recount)
 
         val unread = abilitiesOf(READ_ONLY_ROLE, null, allOn)
         assertFalse(unread.changePrice, "rules not read: hidden")
@@ -47,6 +54,8 @@ class AbilitiesTest {
         assertFalse(noWarehouse.orders)
         assertFalse(noWarehouse.recount)
         assertFalse(noWarehouse.receive)
+        assertFalse(noWarehouse.addGeneral)
+        assertFalse(noWarehouse.remove)
         assertTrue(noWarehouse.products)
 
         val unknown = abilitiesOf("customer_admin", null, null)

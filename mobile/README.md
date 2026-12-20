@@ -34,16 +34,24 @@ bottom and a round **+** button.
   Today page builds it. Pull down to refresh.
 - **Orders**: the picking queue (`GET /picking-queue`, all / regular /
   frozen, searched by order number or customer with `q`); an order shows
-  its customer, ship-by or delivery day and the items to pick. Read only.
-- **Products**: search (`GET /pms/products?search=`) or scan a barcode
-  (EAN-13/8, UPC-A/E, Code 128/39, ITF; `GET
-  /pms/skus/barcode-lookup/{code}`). A product shows its price and sale
-  price and its stock: the general stock and the batches not yet expired.
-  *Change price* (a full-replace `PATCH /pms/skus/{id}`), *Change stock*
-  (recount a batch or the general stock, add to a batch, or a new batch
-  with lot and expiry through `POST …/receive`) and *Create promotion*
-  (`POST /promotions` for the SKU), each confirmed first; the server's own
-  error text shows when it refuses.
+  its customer, ship-by or delivery day and the items to pick, each with
+  the batches (lot, expiry, how many when split) its stock was taken from
+  (`batches` on `GET /sales-orders/{id}`). Read only.
+- **Products**: search (`GET /pms/products?search=`: every word may match
+  anywhere, typos tolerated) or scan a barcode (EAN-13/8, UPC-A/E, Code
+  128/39, ITF; `GET /pms/skus/barcode-lookup/{code}`). A product shows its
+  price and sale price (*Change price*: a full-replace `PATCH
+  /pms/skus/{id}`, confirmed first) and its stock rows: the general stock
+  of each warehouse, then each batch not yet expired with its lot and
+  expiry. Tapping a row opens its sheet: *Add* (received goods: `POST
+  …/receive` with the batch, or a `receipt` movement through `POST
+  …/movements` for the general stock), *Remove* (`POST
+  …/mark-damaged-lost`, damaged, expired or lost) or *Recount* (`POST
+  …/recount`, the difference is booked); the sheet shows what the row will
+  hold and the button books it. *New batch* takes a lot, an expiry date
+  and a quantity (`POST …/receive`). *Create promotion* makes a promotion
+  for the SKU (`POST /promotions`). The server's own error text shows when
+  it refuses.
 - **Expiring**: the close-to-expiry list by window, with *Mark as seen*.
   On by default; the account menu turns it off on this phone. Hidden when
   the list answers 403 or 404 (no access, or no such feature).

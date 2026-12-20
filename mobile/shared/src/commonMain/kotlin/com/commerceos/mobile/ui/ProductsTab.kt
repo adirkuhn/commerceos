@@ -1,27 +1,31 @@
 package com.commerceos.mobile.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -37,10 +41,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.commerceos.mobile.api.Batch
 import com.commerceos.mobile.api.ProductItem
 import com.commerceos.mobile.home.Abilities
 import com.commerceos.mobile.products.ProductDetailState
 import com.commerceos.mobile.products.ProductsModel
+import com.commerceos.mobile.products.rowActions
 
 /** The Products tab: search or scan, then one product's price and stock, and changing them. */
 @Composable
@@ -53,28 +59,34 @@ fun ProductsTab(model: ProductsModel, abilities: Abilities, onScan: () -> Unit, 
     val t = LocalTexts.current
     val state by model.state.collectAsState()
     LaunchedEffect(model) { model.ensureLoaded() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = ScreenPadding)) {
         TabTitle(t.tabProducts)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-                value = state.search,
-                onValueChange = model::setSearch,
-                placeholder = { Text(t.searchProducts) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-            )
-            FilledTonalIconButton(onClick = onScan) { Icon(AppIcons.Barcode, contentDescription = t.scanBarcode) }
+            SearchField(state.search, model::setSearch, t.searchProducts, Modifier.weight(1f))
+            FilledTonalIconButton(
+                onClick = onScan,
+                modifier = Modifier.size(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+            ) { Icon(AppIcons.Barcode, contentDescription = t.scanBarcode) }
         }
-        state.notFound?.let { Text(t.notFound(it), color = Brand.Warning, modifier = Modifier.padding(top = 8.dp)) }
-        PullToRefreshBox(isRefreshing = state.loading && state.results.isNotEmpty(), onRefresh = model::refresh, modifier = Modifier.fillMaxSize().padding(top = 8.dp)) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        state.notFound?.let { Text(t.notFound(it), color = Brand.Warning, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
+        // Typing keeps the list and shows a thin bar: the results never blink away.
+        Box(Modifier.fillMaxWidth().height(4.dp).padding(horizontal = 8.dp)) {
+            if ((state.loading && state.results.isNotEmpty()) || state.looking) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        PullToRefreshBox(isRefreshing = false, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)) {
                 state.error?.let { error -> item { ErrorWithRetry(error, model::refresh) } }
-                if ((state.loading && state.results.isEmpty()) || state.looking) item { Loading() }
+                if (state.loading && state.results.isEmpty()) item { Loading() }
                 if (!state.loading && state.error == null && state.results.isEmpty()) {
-                    item { Text(t.noProducts, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { EmptyState(AppIcons.Inventory, t.noProducts, t.noProductsHint.takeIf { state.search.isNotBlank() }) }
                 }
-                items(state.results, key = { it.id }) { product -> ProductRow(product, onClick = { model.open(product.id) }) }
+                itemsIndexed(state.results, key = { _, p -> p.id }) { i, product ->
+                    GroupedRow(first = i == 0, last = i == state.results.lastIndex) {
+                        ProductRow(product, onClick = { model.open(product.id) })
+                    }
+                }
             }
         }
     }
@@ -83,41 +95,55 @@ fun ProductsTab(model: ProductsModel, abilities: Abilities, onScan: () -> Unit, 
 @Composable
 private fun ProductRow(product: ProductItem, onClick: () -> Unit) {
     val t = LocalTexts.current
-    Card(Modifier.clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(product.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            val currency = product.currencyCode ?: "EUR"
+    val currency = product.currencyCode ?: "EUR"
+    ListRow(
+        product.name,
+        onClick = onClick,
+        trailing = {
             product.priceMinorUnits?.let { price ->
                 Column(horizontalAlignment = Alignment.End) {
                     val sale = product.salePriceMinorUnits
                     if (sale != null) {
                         Text(t.money(sale, currency), fontWeight = FontWeight.SemiBold, color = Brand.Success)
-                        Text(t.money(price, currency), style = MaterialTheme.typography.bodySmall, textDecoration = TextDecoration.LineThrough)
+                        Text(
+                            t.money(price, currency),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textDecoration = TextDecoration.LineThrough,
+                        )
                     } else {
-                        Text(t.money(price, currency))
+                        Text(t.money(price, currency), fontWeight = FontWeight.Medium)
                     }
                 }
             }
-        }
-    }
+        },
+    )
 }
 
-private enum class Editing { Price, Stock, Promotion }
+/** What is open over the product: a form, or one stock row's sheet. */
+private sealed interface Editing {
+    data object Price : Editing
+    data object Promotion : Editing
+    data object NewBatch : Editing
+    data class Row(val row: Batch) : Editing
+}
 
 @Composable
 private fun ProductDetail(model: ProductsModel, state: ProductDetailState, abilities: Abilities, notify: (String) -> Unit) {
     val t = LocalTexts.current
     var editing by remember { mutableStateOf<Editing?>(null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         when {
             state.error != null -> ErrorWithRetry(state.error, model::reload)
             state.loading -> Loading()
             else -> {
-                Text(state.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 if (state.options.size > 1) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.options.forEach { option ->
-                            FilterChip(selected = option.fields.id == state.selected, onClick = { model.select(option.fields.id) }, label = { Text(option.label) })
+                            ChoiceChip(option.label, option.fields.id == state.selected) { model.select(option.fields.id) }
                         }
                     }
                 }
@@ -125,49 +151,39 @@ private fun ProductDetail(model: ProductsModel, state: ProductDetailState, abili
                 if (sku != null) {
                     val f = sku.fields
                     Card {
-                        SectionLabel(t.price)
-                        Text(f.skuCode, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (!f.barcode.isNullOrBlank()) Text(f.barcode, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(t.money(f.price, f.currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        f.salePrice?.let { sale ->
-                            Text(
-                                "${t.salePrice}: ${t.money(sale, f.currency)}" + (f.saleEnd?.let { " " + t.saleUntil(it) } ?: ""),
-                                color = Brand.Success,
-                                fontWeight = FontWeight.SemiBold,
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                SectionLabel(t.price)
+                                val sale = f.salePrice
+                                if (sale != null) {
+                                    Text(t.money(sale, f.currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Brand.Success)
+                                    Text(
+                                        t.money(f.price, f.currency) + (f.saleEnd?.let { " · " + t.saleUntil(it) } ?: ""),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                } else {
+                                    Text(t.money(f.price, f.currency), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (abilities.changePrice) {
+                                IconButton(onClick = { editing = Editing.Price }) { Icon(Icons.Filled.Edit, contentDescription = t.changePrice) }
+                            }
+                        }
+                        val codes = listOfNotNull(f.skuCode.takeIf { it.isNotBlank() }, f.barcode?.takeIf { it.isNotBlank() })
+                        if (codes.isNotEmpty()) {
+                            Text(codes.joinToString("  ·  "), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    StockSection(state, abilities, unit = t.unit(f.unitType), onRow = { editing = Editing.Row(it) }, onNewBatch = { editing = Editing.NewBatch })
+                    if (abilities.promote) {
+                        ListCard {
+                            ListRow(
+                                t.createPromotion,
+                                leading = { IconTile(Icons.Filled.Star) },
+                                onClick = { editing = Editing.Promotion },
                             )
                         }
-                        if (abilities.changePrice) OutlinedButton(onClick = { editing = Editing.Price }) { Text(t.changePrice) }
-                    }
-                    Card {
-                        SectionLabel(t.stock)
-                        val stock = state.stock
-                        if (stock == null) {
-                            Text(t.noStockAccess, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            val unit = t.unit(f.unitType)
-                            val names = state.warehouses.associate { it.id to it.name }
-                            val many = state.warehouses.size > 1
-                            stock.general.forEach { row ->
-                                StockLine(t.generalStock + (if (many) " · ${names[row.warehouseId].orEmpty()}" else ""), null, row.quantity, unit)
-                            }
-                            stock.batches.forEach { batch ->
-                                StockLine(
-                                    t.lot(batch.lotNumber) + (if (many) " · ${names[batch.warehouseId].orEmpty()}" else ""),
-                                    batch.expiryDate?.let(t::expires) ?: t.noExpiry,
-                                    batch.quantity,
-                                    unit,
-                                )
-                            }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                            Row {
-                                Text(t.total, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                Text("${stock.total}$unit", fontWeight = FontWeight.Bold)
-                            }
-                            if (abilities.recount || abilities.receive) OutlinedButton(onClick = { editing = Editing.Stock }) { Text(t.changeStock) }
-                        }
-                    }
-                    if (abilities.promote) {
-                        OutlinedButton(onClick = { editing = Editing.Promotion }, modifier = Modifier.fillMaxWidth()) { Text(t.createPromotion) }
                     }
                 }
             }
@@ -178,11 +194,8 @@ private fun ProductDetail(model: ProductsModel, state: ProductDetailState, abili
         editing = null
         notify(text)
     }
-    when (editing) {
+    when (val e = editing) {
         Editing.Price -> PriceDialog(sku.fields, onSave = model::changePrice, onDone = { done(t.changeSaved) }, onDismiss = { editing = null })
-        Editing.Stock -> state.stock?.let { stock ->
-            StockDialog(sku.fields, stock, state.warehouses, abilities, onSave = model::changeStock, onDone = { done(t.changeSaved) }, onDismiss = { editing = null })
-        }
         Editing.Promotion -> PromotionDialog(
             productName = state.name,
             currency = sku.fields.currency,
@@ -190,17 +203,87 @@ private fun ProductDetail(model: ProductsModel, state: ProductDetailState, abili
             onDone = { done(t.promotionCreated) },
             onDismiss = { editing = null },
         )
+        Editing.NewBatch -> NewBatchSheet(
+            unit = t.unit(sku.fields.unitType),
+            warehouses = state.warehouses,
+            defaultWarehouse = state.stock?.general?.firstOrNull()?.warehouseId,
+            onSave = model::changeStock,
+            onDone = { done(t.changeSaved) },
+            onDismiss = { editing = null },
+        )
+        is Editing.Row -> StockRowSheet(
+            row = e.row,
+            label = stockRowLabel(e.row, state),
+            detail = stockRowDetail(e.row, state),
+            unit = t.unit(sku.fields.unitType),
+            actions = rowActions(e.row, abilities),
+            onSave = model::changeStock,
+            onDone = { done(t.changeSaved) },
+            onDismiss = { editing = null },
+        )
         null -> Unit
     }
 }
 
+/** A stock row's name: the general stock or the batch's lot. */
 @Composable
-private fun StockLine(label: String, detail: String?, quantity: Long, unit: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(label)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun stockRowLabel(row: Batch, state: ProductDetailState): String {
+    val t = LocalTexts.current
+    return if (row.general) t.generalStock else t.lot(row.lotNumber)
+}
+
+/** What else tells a row apart: its expiry, and its warehouse when the shop has more than one. */
+@Composable
+private fun stockRowDetail(row: Batch, state: ProductDetailState): String? {
+    val t = LocalTexts.current
+    val warehouse = state.warehouses.takeIf { it.size > 1 }?.firstOrNull { it.id == row.warehouseId }?.name
+    val expiry = if (row.general) null else row.expiryDate?.let(t::expires) ?: t.noExpiry
+    return listOfNotNull(expiry, warehouse).joinToString(" · ").ifBlank { null }
+}
+
+/**
+ * The stock: the general stock of each warehouse, then each batch still
+ * good, soonest expiry first, each with what it holds. A row the role may
+ * change opens its sheet; New batch books received goods with a lot.
+ */
+@Composable
+private fun StockSection(state: ProductDetailState, abilities: Abilities, unit: String, onRow: (Batch) -> Unit, onNewBatch: () -> Unit) {
+    val t = LocalTexts.current
+    val stock = state.stock
+    SectionHeader(t.stock) {
+        if (stock != null) Text(t.totalStock(stock.total, unit), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
+    if (stock == null) {
+        Card { Text(t.noStockAccess, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        return
+    }
+    val rows = stock.general + stock.batches
+    ListCard {
+        if (rows.isEmpty()) ListRow(t.noStock, titleWeight = FontWeight.Normal)
+        rows.forEachIndexed { i, row ->
+            if (i > 0) RowDivider(indent = true)
+            val actions = rowActions(row, abilities)
+            ListRow(
+                title = stockRowLabel(row, state),
+                subtitle = stockRowDetail(row, state),
+                leading = {
+                    if (row.general) IconTile(AppIcons.Inventory) else IconTile(AppIcons.Hourglass, tint = Brand.Warning, background = Brand.WarningTint)
+                },
+                trailing = { Text("${row.quantity}$unit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) },
+                onClick = if (actions.isNotEmpty()) ({ onRow(row) }) else null,
+            )
         }
-        Text("$quantity$unit", fontWeight = FontWeight.SemiBold)
+        if (abilities.receive) {
+            RowDivider()
+            ListRow(
+                t.newBatch,
+                leading = { IconTile(Icons.Filled.Add, tint = MaterialTheme.colorScheme.onPrimary, background = MaterialTheme.colorScheme.primary) },
+                onClick = onNewBatch,
+                titleWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+    if (rows.any { rowActions(it, abilities).isNotEmpty() }) {
+        Text(t.stockHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }

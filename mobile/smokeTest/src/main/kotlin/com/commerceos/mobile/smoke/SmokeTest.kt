@@ -23,9 +23,11 @@ import java.net.InetAddress
 /**
  * The minified app, driven as a user would: Connect, the QR scanner (the
  * camera starts), typing a server address, the browser login, then every
- * tab: Home, the + sheet (Incoming), Orders and one order, Products (search,
- * a product, the barcode camera), Expiring, and its switch in the account
- * menu. Any crash on the phone fails it.
+ * tab: Home, the + sheet (Incoming), Orders and one order with its batches,
+ * Products (a fuzzy search, a product, its stock rows' sheets, adding
+ * stock, the barcode camera), Expiring, and its switch in the account
+ * menu. The stock sheets are shot again at a 1.3 font scale, all on a
+ * 360 dp wide screen. Any crash on the phone fails it.
  */
 @RunWith(AndroidJUnit4::class)
 class SmokeTest {
@@ -46,11 +48,16 @@ class SmokeTest {
         // A fresh emulator may show "System UI isn't responding" over the app;
         // crashes are still caught from the crash log.
         shell("settings put global hide_error_dialogs 1")
+        // A 360 dp wide screen (the small phones the layout must fit) at the normal font size.
+        shell("wm density $DENSITY_360DP")
+        shell("settings put system font_scale 1.0")
     }
 
     @After
     fun tearDown() {
         server.shutdown()
+        shell("settings put system font_scale 1.0")
+        shell("wm density reset")
     }
 
     @Test
@@ -107,30 +114,57 @@ class SmokeTest {
         find(By.text(FakeCommerceOS.SHOP))
         assertEquals(APP, device.currentPackageName)
 
-        // Orders: the picking queue, then one order's items.
+        // Orders: the picking queue, then one order's items and the batches they came from.
         find(By.text("Orders")).click()
         find(By.text("Ann Example"))
         screenshot("3-orders")
-        find(By.text(FakeCommerceOS.ORDER)).click()
+        find(By.text("Ann Example")).click()
         find(By.text(FakeCommerceOS.SKU))
         find(By.text("3×"))
+        find(By.textStartsWith("Lot L-1"))
+        find(By.textStartsWith("Lot M-88"))
         screenshot("4-order")
         assertTrue("the app read the order", "/api/v1/sales-orders/order-1" in fake.requests)
         device.pressBack()
         find(By.text("Ann Example"))
 
-        // Products: search, open the product: price and stock.
+        // Products: a fuzzy search, open the product: price and its stock rows.
         find(By.text("Products")).click()
-        find(By.clazz("android.widget.EditText")).text = "Appl"
-        waitFor("the search was asked") { fake.requests.any { it.startsWith("/api/v1/pms/products?") && "search=Appl" in it } }
+        find(By.clazz("android.widget.EditText")).text = "gr app"
+        waitFor("the search was asked") { fake.requests.any { it.startsWith("/api/v1/pms/products?") && "search=gr%20app" in it } }
+        find(By.text("Granny Smith apples"))
+        screenshot("5-product-search")
         find(By.text(FakeCommerceOS.PRODUCT)).click()
         find(By.text("General stock"))
         find(By.text("Lot L-1"))
-        find(By.text("17"))
-        find(By.text("Change price"))
-        screenshot("5-product")
+        find(By.text("Total 20"))
+        find(By.desc("Change price"))
+        assertFalse("the name is in the top bar only", device.findObjects(By.text(FakeCommerceOS.PRODUCT)).size > 1)
+        screenshot("6-product")
+
+        // A stock row opens its sheet: Add, Remove, Recount.
+        stockSheets(suffix = "")
+
+        // Add 5 to the batch: one tap books it.
+        find(By.text("Lot L-1")).click()
+        find(By.text("Add")).click()
+        repeat(5) { find(By.desc("One more")).click() }
+        find(By.text("Add 5")).click()
+        waitFor("the receipt was sent") { "/api/v1/inventory/skus/sku-1/receive" in fake.requests }
+        find(By.text("Saved."))
+        find(By.text("General stock"))
+
+        // The same at a large font: nothing wraps or runs off a 360 dp screen.
+        shell("settings put system font_scale 1.3")
+        Thread.sleep(SETTLE_MS)
+        find(By.text("Lot L-1"))
+        screenshot("6-product-1.3")
+        stockSheets(suffix = "-1.3")
+        shell("settings put system font_scale 1.0")
+        Thread.sleep(SETTLE_MS)
+
         device.pressBack()
-        find(By.text(FakeCommerceOS.PRODUCT))
+        find(By.text("Granny Smith apples"))
 
         // The barcode scanner: the camera starts, then close it.
         find(By.desc("Scan barcode")).click()
@@ -144,7 +178,7 @@ class SmokeTest {
         find(By.text("Expiring")).click()
         find(By.text(FakeCommerceOS.EXPIRING))
         find(By.text("Mark as seen"))
-        screenshot("6-expiring")
+        screenshot("9-expiring")
 
         // The account menu's switch turns the tab off on this phone, and on again.
         find(By.desc("Account")).click()
@@ -152,13 +186,33 @@ class SmokeTest {
         device.pressBack()
         assertTrue("the Expiring tab is gone", device.wait(Until.gone(By.text("Expiring")), WAIT_MS))
         find(By.text("orders to pack"))
-        screenshot("7-expiring-off")
+        screenshot("10-expiring-off")
         find(By.desc("Account")).click()
         find(By.text("Expiring tab")).click()
         device.pressBack()
         find(By.text("Expiring"))
 
         assertNoCrash()
+    }
+
+    /** A batch row's sheet, its Remove step, then the New batch form; screenshots named with [suffix]. */
+    private fun stockSheets(suffix: String) {
+        find(By.text("Lot L-1")).click()
+        find(By.text("Remove"))
+        find(By.text("Recount"))
+        screenshot("7-stock-sheet$suffix")
+        find(By.text("Remove")).click()
+        find(By.text("Expired")).click()
+        repeat(2) { find(By.desc("One more")).click() }
+        find(By.text("Remove 2"))
+        screenshot("7-stock-remove$suffix")
+        device.pressBack()
+        assertTrue("the sheet closed", device.wait(Until.gone(By.text("Remove 2")), WAIT_MS))
+        find(By.text("New batch")).click()
+        find(By.text("Lot number"))
+        screenshot("8-new-batch$suffix")
+        device.pressBack()
+        assertTrue("the form closed", device.wait(Until.gone(By.text("Lot number")), WAIT_MS))
     }
 
     /** Waits until [check] holds. */
@@ -212,5 +266,9 @@ class SmokeTest {
         const val WAIT_MS = 20_000L
         const val CAMERA_MS = 5_000L
         const val SHOTS = "/data/local/tmp/smoke-screenshots"
+        /** The emulator's 1080 px wide screen at 480 dpi is 360 dp wide. */
+        const val DENSITY_360DP = 480
+        /** A font size change recreates the activity. */
+        const val SETTLE_MS = 2_000L
     }
 }

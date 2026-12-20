@@ -1,6 +1,14 @@
 package com.commerceos.mobile.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -13,9 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -32,20 +38,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.commerceos.mobile.api.Batch
-import com.commerceos.mobile.api.Warehouse
-import com.commerceos.mobile.home.Abilities
 import com.commerceos.mobile.products.DiscountType
 import com.commerceos.mobile.products.PromotionForm
 import com.commerceos.mobile.products.SkuFields
-import com.commerceos.mobile.products.StockAction
-import com.commerceos.mobile.products.StockView
-import com.commerceos.mobile.products.parseCount
 import com.commerceos.mobile.products.parseMoney
 import com.commerceos.mobile.products.parsePercent
 import com.commerceos.mobile.products.priceProblem
 import com.commerceos.mobile.products.promotionProblem
-import com.commerceos.mobile.products.stockProblem
 import com.commerceos.mobile.time.isDate
 import com.commerceos.mobile.time.isoDateUtc
 import com.commerceos.mobile.time.today
@@ -132,7 +131,7 @@ private fun amountText(minor: Long?): String {
 }
 
 @Composable
-private fun NumberField(label: String, value: String, onChange: (String) -> Unit, decimal: Boolean) {
+fun NumberField(label: String, value: String, onChange: (String) -> Unit, decimal: Boolean) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -143,17 +142,38 @@ private fun NumberField(label: String, value: String, onChange: (String) -> Unit
     )
 }
 
-/** A day picked from the calendar; [optional] adds a way to clear it. */
+/**
+ * A day picked from the calendar, shown as a field; [optional] adds a
+ * button to clear it.
+ */
 @Composable
-private fun DateField(label: String, value: String?, onChange: (String?) -> Unit, optional: Boolean) {
+fun DateField(label: String, value: String?, onChange: (String?) -> Unit, optional: Boolean) {
     val t = LocalTexts.current
     var picking by remember { mutableStateOf(false) }
-    Column {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { picking = true }) { Text(value ?: t.pickDate) }
-            if (optional && value != null) TextButton(onClick = { onChange(null) }) { Text(t.clearDate) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            OutlinedTextField(
+                value = value ?: "",
+                onValueChange = {},
+                label = { Text(label) },
+                placeholder = { Text(t.pickDate) },
+                trailingIcon = { Icon(Icons.Filled.DateRange, contentDescription = null) },
+                singleLine = true,
+                enabled = false,
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledTextColor = MaterialTheme.colorScheme.onSurface,
+                    disabledBorderColor = MaterialTheme.colorScheme.outline,
+                    disabledLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    disabledContainerColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            // The field only shows the day: a tap anywhere on it opens the calendar.
+            Box(Modifier.matchParentSize().padding(top = 8.dp).clickable { picking = true })
         }
+        if (optional && value != null) IconButton(onClick = { onChange(null) }) { Icon(Icons.Filled.Clear, contentDescription = t.clearDate) }
     }
     if (picking) {
         val state = rememberDatePickerState(initialSelectedDateMillis = value?.let(::utcMillis))
@@ -196,107 +216,6 @@ fun PriceDialog(sku: SkuFields, onSave: suspend (Long, Long?, String?) -> String
         NumberField(t.price, price, { price = it }, decimal = true)
         NumberField(t.salePrice, sale, { sale = it }, decimal = true)
         DateField(t.saleEnds, saleEnd, { saleEnd = it }, optional = true)
-    }
-}
-
-private enum class StockMode { Recount, Add, New }
-
-@Composable
-fun StockDialog(
-    sku: SkuFields,
-    stock: StockView,
-    warehouses: List<Warehouse>,
-    abilities: Abilities,
-    onSave: suspend (StockAction) -> String?,
-    onDone: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val t = LocalTexts.current
-    val unit = t.unit(sku.unitType)
-    val modes = buildList {
-        if (abilities.recount) add(StockMode.Recount)
-        if (abilities.receive && stock.batches.isNotEmpty()) add(StockMode.Add)
-        if (abilities.receive) add(StockMode.New)
-    }
-    var mode by remember { mutableStateOf(modes.first()) }
-    // What to count or add to: a general stock row or a batch.
-    val targets: List<Batch> = when (mode) {
-        StockMode.Recount -> stock.general + stock.batches
-        StockMode.Add -> stock.batches
-        StockMode.New -> emptyList()
-    }
-    var target by remember(mode) { mutableStateOf(targets.firstOrNull()) }
-    var quantity by remember(mode) { mutableStateOf("") }
-    var lot by remember { mutableStateOf("") }
-    var expiry by remember { mutableStateOf<String?>(null) }
-    var warehouseId by remember { mutableStateOf(warehouses.singleOrNull()?.id ?: stock.general.firstOrNull()?.warehouseId.orEmpty()) }
-    val names = warehouses.associate { it.id to it.name }
-    fun label(row: Batch) = (if (row.general) t.generalStock else t.lot(row.lotNumber) + (row.expiryDate?.let { " · " + t.expires(it) } ?: "")) +
-        (if (warehouses.size > 1) " · ${names[row.warehouseId].orEmpty()}" else "") + " (${row.quantity}$unit)"
-
-    FormDialog(t.changeStock, onDismiss, onDone, check = {
-        val count = parseCount(quantity)
-        val row = target
-        val action: StockAction? = when (mode) {
-            StockMode.Recount -> row?.let { StockAction.Recount(it.warehouseId, it.id.takeIf { _ -> !it.general }, count ?: -1L) }
-            StockMode.Add -> row?.let { StockAction.AddToBatch(it.warehouseId, it.id, count ?: 0L) }
-            StockMode.New -> StockAction.NewBatch(warehouseId, lot, expiry, count ?: 0L)
-        }
-        val problem = if (action == null) com.commerceos.mobile.products.StockProblem.NoWarehouse else stockProblem(action, ::isDate)
-        if (problem != null || action == null) {
-            Checked.Problem(t.stockProblem(problem!!))
-        } else {
-            val summary = when (action) {
-                is StockAction.Recount -> t.confirmRecount(label(row!!), action.counted, unit)
-                is StockAction.AddToBatch -> t.confirmAdd(label(row!!), action.quantity, unit)
-                is StockAction.NewBatch -> t.confirmNewBatch(action.lot, action.expiry, action.quantity, unit)
-            }
-            Checked.Confirm(summary) { onSave(action) }
-        }
-    }) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            modes.forEach { m ->
-                FilterChip(
-                    selected = mode == m,
-                    onClick = { mode = m },
-                    label = {
-                        Text(
-                            when (m) {
-                                StockMode.Recount -> t.recount
-                                StockMode.Add -> t.addStock
-                                StockMode.New -> t.newBatch
-                            },
-                        )
-                    },
-                )
-            }
-        }
-        if (mode == StockMode.Recount) Text(t.recountHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (mode != StockMode.New) {
-            Text(t.whatToCount, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            targets.forEach { row ->
-                Row(
-                    Modifier.fillMaxWidth().clickable { target = row },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = target == row, onClick = { target = row })
-                    Text(label(row), style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-        } else {
-            if (warehouses.size > 1) {
-                Text(t.warehouse, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                warehouses.forEach { w ->
-                    Row(Modifier.fillMaxWidth().clickable { warehouseId = w.id }, verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(selected = warehouseId == w.id, onClick = { warehouseId = w.id })
-                        Text(w.name)
-                    }
-                }
-            }
-            OutlinedTextField(value = lot, onValueChange = { lot = it }, label = { Text(t.lotNumber) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            DateField(t.expiryDate, expiry, { expiry = it }, optional = true)
-        }
-        NumberField(if (mode == StockMode.Recount) t.countedQuantity else t.quantity, quantity, { quantity = it }, decimal = false)
     }
 }
 

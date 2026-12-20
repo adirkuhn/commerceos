@@ -115,6 +115,17 @@ data class SalesOrderLine(
     val quantity: Long = 0,
     @SerialName("stock_status") val stockStatus: String = "",
     @SerialName("refunded_quantity") val refundedQuantity: Long = 0,
+    /** The batches the line's stock was taken from (GET /sales-orders/{id} only). */
+    val batches: List<LineBatch> = emptyList(),
+)
+
+/** How much of an order line was taken from one batch (lot). */
+@Serializable
+data class LineBatch(
+    @SerialName("batch_id") val batchId: String = "",
+    @SerialName("lot_number") val lotNumber: String = "",
+    @SerialName("expiry_date") val expiryDate: String? = null,
+    val quantity: Long = 0,
 )
 
 /** GET /sales-orders/{id}. */

@@ -1,29 +1,28 @@
 package com.commerceos.mobile.ui
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -32,10 +31,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.commerceos.mobile.api.LineBatch
 import com.commerceos.mobile.api.QueueEntry
+import com.commerceos.mobile.orders.LineView
 import com.commerceos.mobile.orders.OrderDetailState
 import com.commerceos.mobile.orders.OrdersModel
 import com.commerceos.mobile.orders.QueueView
@@ -53,17 +56,10 @@ fun OrdersTab(model: OrdersModel) {
     val t = LocalTexts.current
     val state by model.state.collectAsState()
     LaunchedEffect(model) { model.ensureLoaded() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = ScreenPadding)) {
         TabTitle(t.tabOrders)
-        OutlinedTextField(
-            value = state.query.search,
-            onValueChange = model::setSearch,
-            placeholder = { Text(t.searchOrders) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SearchField(state.query.search, model::setSearch, t.searchOrders)
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QueueView.entries.forEach { view ->
                 val count = when (view) {
                     QueueView.All -> null
@@ -75,28 +71,56 @@ fun OrdersTab(model: OrdersModel) {
                     QueueView.Regular -> t.regular
                     QueueView.Frozen -> t.frozen
                 }
-                FilterChip(
-                    selected = state.query.view == view,
-                    onClick = { model.setView(view) },
-                    label = { Text(if (count != null) "$label ($count)" else label) },
-                )
+                ChoiceChip(if (count != null) "$label · $count" else label, state.query.view == view) { model.setView(view) }
             }
         }
-        PullToRefreshBox(isRefreshing = state.loading && state.entries.isNotEmpty(), onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            if (state.loading && state.entries.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        PullToRefreshBox(isRefreshing = false, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)) {
                 state.error?.let { error -> item { ErrorWithRetry(error, model::refresh) } }
                 if (state.loading && state.entries.isEmpty()) item { Loading() }
                 if (!state.loading && state.error == null && state.entries.isEmpty()) {
-                    item { Text(t.noOrders, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item { EmptyState(AppIcons.Orders, t.noOrders, t.noOrdersHint.takeIf { state.query.search.isBlank() }) }
                 }
                 if (state.entries.isNotEmpty()) {
-                    item { Text(t.orderCount(state.total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    item {
+                        Text(
+                            t.orderCount(state.total),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp, top = 4.dp),
+                        )
+                    }
                 }
-                items(state.entries, key = { it.order.id }) { entry -> OrderRow(entry, onClick = { model.open(entry.order.id) }) }
+                itemsIndexed(state.entries, key = { _, e -> e.order.id }) { i, entry ->
+                    GroupedRow(first = i == 0, last = i == state.entries.lastIndex) {
+                        OrderRow(entry, onClick = { model.open(entry.order.id) })
+                    }
+                }
                 if (state.entries.isNotEmpty() && state.entries.size < state.total) {
-                    item { OutlinedButton(onClick = model::loadMore, enabled = !state.loading, modifier = Modifier.fillMaxWidth()) { Text(t.loadMore) } }
+                    item {
+                        OutlinedButton(onClick = model::loadMore, enabled = !state.loading, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) { Text(t.loadMore) }
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * A row of a long list drawn as one card: the first and last round their
+ * corners, a hairline between rows. Each row is its own lazy item.
+ */
+@Composable
+fun GroupedRow(first: Boolean, last: Boolean, content: @Composable () -> Unit) {
+    val r = 16.dp
+    val shape = RoundedCornerShape(topStart = if (first) r else 0.dp, topEnd = if (first) r else 0.dp, bottomStart = if (last) r else 0.dp, bottomEnd = if (last) r else 0.dp)
+    androidx.compose.material3.Surface(shape = shape, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Column {
+            if (!first) RowDivider()
+            content()
         }
     }
 }
@@ -105,43 +129,46 @@ fun OrdersTab(model: OrdersModel) {
 private fun OrderRow(entry: QueueEntry, onClick: () -> Unit) {
     val t = LocalTexts.current
     val order = entry.order
-    Card(Modifier.clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(orderNumber(order), fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-            val busy = when {
-                entry.lock?.activity == "picking" -> t.beingPicked
-                entry.lock?.activity == "packing" || entry.inPacking -> t.beingPacked
-                else -> null
-            }
-            busy?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Brand.Warning) }
-        }
-        customerName(order).takeIf { it.isNotBlank() }?.let { Text(it) }
-        val delivery = order.localDelivery?.takeIf { it.date.isNotBlank() }
-        val shipBy = order.shipByDate
-        val whenText = when {
-            delivery != null -> t.delivery(delivery.date, listOf(delivery.slotStart, delivery.slotEnd).filter { it.isNotBlank() }.joinToString("–").ifBlank { null })
-            shipBy != null -> t.shipBy(shipBy)
-            else -> null
-        }
-        whenText?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    val delivery = order.localDelivery?.takeIf { it.date.isNotBlank() }
+    val shipBy = order.shipByDate
+    val whenText = when {
+        delivery != null -> t.delivery(delivery.date, listOf(delivery.slotStart, delivery.slotEnd).filter { it.isNotBlank() }.joinToString("–").ifBlank { null })
+        shipBy != null -> t.shipBy(shipBy)
+        else -> null
     }
+    val busy = when {
+        entry.lock?.activity == "picking" -> t.beingPicked
+        entry.lock?.activity == "packing" || entry.inPacking -> t.beingPacked
+        else -> null
+    }
+    ListRow(
+        title = customerName(order).ifBlank { orderNumber(order) },
+        subtitle = listOfNotNull(orderNumber(order).takeIf { customerName(order).isNotBlank() }, whenText).joinToString(" · ").ifBlank { null },
+        onClick = onClick,
+        below = busy?.let { { Box(Modifier.padding(top = 4.dp)) { Tag(it, Brand.Warning, Brand.WarningTint) } } },
+    )
 }
 
 @Composable
 private fun OrderDetail(state: OrderDetailState, onRetry: () -> Unit) {
     val t = LocalTexts.current
     val order = state.order
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = ScreenPadding, end = ScreenPadding, top = 4.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         when {
             state.error != null -> ErrorWithRetry(state.error, onRetry)
             order == null -> Loading()
             else -> {
                 Card {
-                    SectionLabel(t.customer)
-                    Text(order.customer.ifBlank { "–" }, style = MaterialTheme.typography.titleMedium)
-                    order.deliveryDay?.let { Text(t.delivery(it, order.deliverySlot)) }
-                    order.shipBy?.let { Text(t.shipBy(it)) }
-                    if (order.shippingMethod.isNotBlank()) Text(order.shippingMethod, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(order.customer.ifBlank { "–" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    val facts = listOfNotNull(
+                        order.deliveryDay?.let { t.delivery(it, order.deliverySlot) },
+                        order.shipBy?.let { t.shipBy(it) },
+                        order.shippingMethod.takeIf { it.isNotBlank() },
+                    )
+                    facts.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 if (order.note.isNotBlank()) {
                     Card {
@@ -149,26 +176,17 @@ private fun OrderDetail(state: OrderDetailState, onRetry: () -> Unit) {
                         Text(order.note)
                     }
                 }
-                Card {
-                    SectionLabel(t.items)
+                SectionHeader(t.items) {
+                    Text(
+                        t.itemCount(order.lines.sumOf { it.quantity }),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                ListCard {
                     order.lines.forEachIndexed { i, line ->
-                        if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline)
-                        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("${line.quantity}×", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Column(Modifier.weight(1f)) {
-                                Text(line.name)
-                                if (line.skuCode.isNotBlank()) {
-                                    Text(line.skuCode, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                if (!line.linked) Text(t.notLinked, style = MaterialTheme.typography.bodySmall, color = Brand.Warning)
-                                if (line.stockPending) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Icon(Icons.Filled.Warning, contentDescription = null, tint = Brand.Warning, modifier = Modifier.size(16.dp))
-                                        Text(t.stockPending, style = MaterialTheme.typography.bodySmall, color = Brand.Warning)
-                                    }
-                                }
-                            }
-                        }
+                        if (i > 0) RowDivider(indent = true)
+                        LineRow(line)
                     }
                 }
             }
@@ -177,6 +195,48 @@ private fun OrderDetail(state: OrderDetailState, onRetry: () -> Unit) {
 }
 
 @Composable
-fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+private fun LineRow(line: LineView) {
+    val t = LocalTexts.current
+    Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        // The quantity in a tile, so a picker reads it first.
+        Box(
+            Modifier.defaultMinSize(minWidth = 40.dp, minHeight = 40.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)).padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("${line.quantity}×", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, textAlign = TextAlign.Center)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(line.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+            if (line.skuCode.isNotBlank()) {
+                Text(line.skuCode, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            line.batches.forEach { BatchTaken(it, showQuantity = line.batches.size > 1) }
+            if (!line.linked) Text(t.notLinked, style = MaterialTheme.typography.bodySmall, color = Brand.Warning)
+            if (line.stockPending) {
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Icon(Icons.Filled.Warning, contentDescription = null, tint = Brand.Warning, modifier = Modifier.size(16.dp))
+                    Text(t.stockPending, style = MaterialTheme.typography.bodySmall, color = Brand.Warning)
+                }
+            }
+        }
+    }
+}
+
+/** One batch a line was taken from: its lot and expiry, and how many when the line is split. */
+@Composable
+private fun BatchTaken(batch: LineBatch, showQuantity: Boolean) {
+    val t = LocalTexts.current
+    Row(
+        Modifier.padding(top = 4.dp).background(MaterialTheme.colorScheme.background, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(AppIcons.Hourglass, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(14.dp))
+        Text(
+            listOfNotNull(t.lot(batch.lotNumber), batch.expiryDate?.let(t::expires) ?: t.noExpiry).joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (showQuantity) Text("${batch.quantity}×", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = Color.Unspecified)
+    }
 }

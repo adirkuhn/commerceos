@@ -1,5 +1,6 @@
 package com.commerceos.mobile.orders
 
+import com.commerceos.mobile.api.LineBatch
 import com.commerceos.mobile.api.SalesOrder
 import com.commerceos.mobile.api.SalesOrderDetail
 import io.ktor.http.encodeURLParameter
@@ -46,8 +47,19 @@ data class OrderView(
     val lines: List<LineView>,
 )
 
-/** One line to pick: its SKU code, name and how many; [stockPending] when its stock could not be taken. */
-data class LineView(val skuCode: String, val name: String, val quantity: Long, val stockPending: Boolean, val linked: Boolean)
+/**
+ * One line to pick: its SKU code, name and how many; [stockPending] when
+ * its stock could not be taken; [batches] the lots it was taken from,
+ * soonest expiry first (none for general stock or nothing taken yet).
+ */
+data class LineView(
+    val skuCode: String,
+    val name: String,
+    val quantity: Long,
+    val stockPending: Boolean,
+    val linked: Boolean,
+    val batches: List<LineBatch> = emptyList(),
+)
 
 /**
  * The goods to pick: free lines are billed only (never picked) and a
@@ -67,7 +79,7 @@ fun orderViewOf(detail: SalesOrderDetail): OrderView {
         note = order.customerNote.trim(),
         lines = detail.lines.filter { !it.freeLine }.mapNotNull { line ->
             val quantity = line.quantity - line.refundedQuantity
-            if (quantity <= 0) null else LineView(line.skuCode, line.name, quantity, line.stockStatus == "pending", line.skuId != null)
+            if (quantity <= 0) null else LineView(line.skuCode, line.name, quantity, line.stockStatus == "pending", line.skuId != null, line.batches)
         },
     )
 }

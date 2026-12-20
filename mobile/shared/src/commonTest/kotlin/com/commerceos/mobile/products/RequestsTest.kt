@@ -89,6 +89,62 @@ class RequestsTest {
     }
 
     @Test
+    fun stockIntoTheGeneralStockIsAReceiptMovement() {
+        val request = stockRequest("sku-1", StockAction.AddToGeneral("wh-1", 6))
+        assertEquals("POST", request.method)
+        assertEquals("/inventory/skus/sku-1/movements", request.path, "receive would make a new batch")
+        assertEquals("""{"warehouse_id":"wh-1","batch_id":null,"type":"receipt","quantity_delta":6}""", request.body.toString())
+    }
+
+    @Test
+    fun removingStockWritesItOffWithItsReason() {
+        val damaged = stockRequest("sku-1", StockAction.Remove("wh-1", "batch-1", 2, RemoveReason.Damaged, available = 12))
+        assertEquals("POST", damaged.method)
+        assertEquals("/inventory/skus/sku-1/mark-damaged-lost", damaged.path)
+        assertEquals("""{"warehouse_id":"wh-1","batch_id":"batch-1","quantity":2,"type":"damaged","reason":"Damaged"}""", damaged.body.toString())
+
+        val expired = stockRequest("sku-1", StockAction.Remove("wh-1", null, 1, RemoveReason.Expired, available = 4)).body!!
+        assertEquals(JsonNull, expired["batch_id"], "null writes off general stock")
+        assertEquals("lost", expired["type"]!!.jsonPrimitive.content, "expired goods thrown away are lost")
+        assertEquals("Expired", expired["reason"]!!.jsonPrimitive.content)
+        assertEquals("lost", stockRequest("sku-1", StockAction.Remove("wh-1", null, 1, RemoveReason.Lost, 4)).body!!["type"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun aRowOffersWhatTheRoleMayDo() {
+        val general = Batch(warehouseId = "wh-1", quantity = 4, general = true)
+        val batch = Batch("b-1", "wh-1", "L-1", "2027-01-05", 12)
+        val all = com.commerceos.mobile.home.Abilities(recount = true, receive = true, addGeneral = true, remove = true)
+        assertEquals(listOf(RowAction.Add, RowAction.Remove, RowAction.Recount), rowActions(batch, all))
+        assertEquals(listOf(RowAction.Add, RowAction.Remove, RowAction.Recount), rowActions(general, all))
+
+        val staff = com.commerceos.mobile.home.Abilities(receive = true)
+        assertEquals(listOf(RowAction.Add), rowActions(batch, staff), "receiving into a batch is open to every role")
+        assertEquals(emptyList(), rowActions(general, staff), "booking into the general stock needs its rule")
+        assertEquals(listOf(RowAction.Recount), rowActions(general, com.commerceos.mobile.home.Abilities(recount = true)))
+    }
+
+    @Test
+    fun aRowActionBecomesItsRequest() {
+        val general = Batch(warehouseId = "wh-1", quantity = 4, general = true)
+        val batch = Batch("b-1", "wh-1", "L-1", "2027-01-05", 12)
+        assertEquals(StockAction.AddToBatch("wh-1", "b-1", 3), stockActionFor(batch, RowAction.Add, 3, null))
+        assertEquals(StockAction.AddToGeneral("wh-1", 3), stockActionFor(general, RowAction.Add, 3, null))
+        assertEquals(StockAction.Remove("wh-1", "b-1", 2, RemoveReason.Lost, 12), stockActionFor(batch, RowAction.Remove, 2, RemoveReason.Lost))
+        assertEquals(StockAction.Remove("wh-1", null, 2, RemoveReason.Damaged, 4), stockActionFor(general, RowAction.Remove, 2, null), "damaged unless chosen")
+        assertEquals(StockAction.Recount("wh-1", null, 9), stockActionFor(general, RowAction.Recount, 9, null))
+        assertEquals(StockAction.Recount("wh-1", "b-1", 0), stockActionFor(batch, RowAction.Recount, 0, null))
+    }
+
+    @Test
+    fun whatARowHoldsAfterTheChange() {
+        val batch = Batch("b-1", "wh-1", "L-1", "2027-01-05", 12)
+        assertEquals(15, quantityAfter(batch, RowAction.Add, 3))
+        assertEquals(10, quantityAfter(batch, RowAction.Remove, 2))
+        assertEquals(7, quantityAfter(batch, RowAction.Recount, 7))
+    }
+
+    @Test
     fun stockProblems() {
         val valid = { d: String -> d == "2027-03-01" }
         assertEquals(StockProblem.NoWarehouse, stockProblem(StockAction.NewBatch("", "L", null, 1), valid))
@@ -97,6 +153,10 @@ class RequestsTest {
         assertNull(stockProblem(StockAction.Recount("w", null, 0), valid), "counting none is a count")
         assertEquals(StockProblem.Expiry, stockProblem(StockAction.NewBatch("w", "L", "31-12-2027", 1), valid))
         assertNull(stockProblem(StockAction.NewBatch("w", "L", "2027-03-01", 1), valid))
+        assertEquals(StockProblem.Quantity, stockProblem(StockAction.AddToGeneral("w", 0), valid))
+        assertEquals(StockProblem.Quantity, stockProblem(StockAction.Remove("w", null, 0, RemoveReason.Lost, 4), valid))
+        assertEquals(StockProblem.TooMany, stockProblem(StockAction.Remove("w", "b", 5, RemoveReason.Lost, 4), valid))
+        assertNull(stockProblem(StockAction.Remove("w", "b", 4, RemoveReason.Lost, 4), valid), "all of it may go")
     }
 
     @Test

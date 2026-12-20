@@ -61,6 +61,9 @@ fun isAtLeast(version: String, minimum: String): Boolean {
 object Rules {
     const val CHANGE_PRICE = "pms.skus.update"
     const val RECOUNT = "wms.skus.recount"
+    /** Booking received goods into the general (un-lotted) stock: POST …/movements. */
+    const val ADD_MOVEMENT = "wms.sku_movements.create"
+    const val MARK_DAMAGED_LOST = "wms.skus.mark_damaged_lost"
     const val ACKNOWLEDGE_EXPIRY = "wms.batch_expiry_acknowledgements.create"
     const val CREATE_PROMOTION = "marketing.promotions.create"
 }
@@ -75,6 +78,10 @@ data class Abilities(
     val receive: Boolean = false,
     val promote: Boolean = false,
     val acknowledgeExpiry: Boolean = false,
+    /** Add received goods to the general stock (a batch takes them through receive, open to all). */
+    val addGeneral: Boolean = false,
+    /** Write stock off as damaged, lost or expired. */
+    val remove: Boolean = false,
 )
 
 /**
@@ -99,5 +106,7 @@ fun abilitiesOf(role: String?, permissions: List<String>?, modules: List<ModuleS
         receive = catalog && warehouse,
         promote = catalog && on("marketing", true) && may(Rules.CREATE_PROMOTION),
         acknowledgeExpiry = warehouse && may(Rules.ACKNOWLEDGE_EXPIRY),
+        addGeneral = catalog && warehouse && may(Rules.ADD_MOVEMENT),
+        remove = catalog && warehouse && may(Rules.MARK_DAMAGED_LOST),
     )
 }

@@ -181,7 +181,7 @@ fun MainScreen(model: AppModel, step: Screen.Home) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (tab) {
-                AppTab.Home -> HomeTab(home, onRefresh = model::reload)
+                AppTab.Home -> HomeTab(home, tabs, onRefresh = model::reload, onOpen = { chosen = it })
                 AppTab.Orders -> OrdersTab(model.orders)
                 AppTab.Products -> ProductsTab(model.products, home.abilities, onScan = { scanningBarcode = true }, notify = notify)
                 AppTab.Expiring -> ExpiringTab(model.expiring, home.abilities.acknowledgeExpiry)
@@ -275,35 +275,17 @@ private fun TopBar(
 private fun AddSheet(waiting: Int, onDismiss: () -> Unit, onScan: () -> Unit, onPick: () -> Unit) {
     val t = LocalTexts.current
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.padding(bottom = 24.dp)) {
-            AddItem(AppIcons.Camera, t.takePhoto, t.takePhotoHint, onScan)
-            AddItem(AppIcons.Upload, t.uploadFile, t.uploadFileHint, onPick)
+        Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+            SheetItem(AppIcons.Camera, t.takePhoto, t.takePhotoHint, onScan)
+            SheetItem(AppIcons.Upload, t.uploadFile, t.uploadFileHint, onPick)
             if (waiting > 0) {
                 Text(
                     t.waiting(waiting),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun AddItem(icon: ImageVector, title: String, hint: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.padding(8.dp).size(24.dp))
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
