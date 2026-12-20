@@ -1794,6 +1794,30 @@ components:
           description: >-
             cost_at_sale_minor_units * quantity -- this line's cost of
             goods sold. Same nullability as cost_at_sale_minor_units.
+        batches:
+          type: array
+          readOnly: true
+          description: >-
+            Only on getSalesOrder: the batches (lots) this line's stock was
+            taken from, soonest expiry first, with how much from each -- the
+            net of what was taken and put back. Stock taken from the
+            general, un-lotted stock is not listed; empty when nothing was
+            taken from a batch (stock still pending, a free line, an
+            unlinked SKU). Absent on every other response that reuses this
+            schema.
+          items: { $ref: '#/components/schemas/SalesOrderLineItemBatch' }
+
+    SalesOrderLineItemBatch:
+      type: object
+      required: [batch_id, lot_number, expiry_date, quantity]
+      properties:
+        batch_id: { type: string, format: uuid }
+        lot_number: { type: string }
+        expiry_date: { type: string, format: date, nullable: true }
+        quantity:
+          type: integer
+          format: int64
+          description: How much of the line was taken from this batch.
 
     SalesOrderPayment:
       type: object

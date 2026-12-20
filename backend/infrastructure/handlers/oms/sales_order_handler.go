@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	genoms "github.com/adirkuhn/commerceos/api/oms"
@@ -72,6 +73,10 @@ func (h *Handler) GetSalesOrder(c *gin.Context, id genoms.Id) {
 	lineItems := make([]genoms.SalesOrderLineItem, len(result.LineItems))
 	for i, li := range result.LineItems {
 		lineItems[i] = toGenSalesOrderLineItem(li)
+		if result.Batches != nil {
+			batches := toGenLineItemBatches(result.Batches[li.ID])
+			lineItems[i].Batches = &batches
+		}
 	}
 	order, ok := h.genSalesOrder(c, result.SalesOrder)
 	if !ok {
@@ -79,6 +84,20 @@ func (h *Handler) GetSalesOrder(c *gin.Context, id genoms.Id) {
 	}
 	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItems, ChargeLines: toGenChargeLines(result.ChargeLines), Payments: toGenSalesOrderPayments(result.SalesOrder.Payments)}
 	c.JSON(http.StatusOK, genoms.SalesOrderDetailResponse{Data: &resp})
+}
+
+// toGenLineItemBatches lists the batches a line took its stock from; an
+// empty list (never null) when none.
+func toGenLineItemBatches(batches []omsDomain.LineItemBatch) []genoms.SalesOrderLineItemBatch {
+	out := make([]genoms.SalesOrderLineItemBatch, len(batches))
+	for i, b := range batches {
+		id, _ := uuid.Parse(b.BatchID) // batch ids come from the database, always UUIDs
+		out[i] = genoms.SalesOrderLineItemBatch{BatchId: id, LotNumber: b.LotNumber, Quantity: b.Quantity}
+		if b.ExpiryDate != nil {
+			out[i].ExpiryDate = &openapi_types.Date{Time: *b.ExpiryDate}
+		}
+	}
+	return out
 }
 
 func toGenSalesOrderPayments(payments omsDomain.SalesOrderPayments) []genoms.SalesOrderPayment {

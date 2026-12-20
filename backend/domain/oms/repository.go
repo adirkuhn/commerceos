@@ -255,6 +255,26 @@ type SalesOrderLineItemStockMovement struct {
 	CreatedAt     time.Time
 }
 
+// LineItemBatch is how much of a line item's stock was taken from one
+// batch (lot): the net of every movement linked to the line on that
+// batch, so a restock that put some back is already subtracted. Stock
+// taken from the general, un-lotted ledger has no batch and no
+// LineItemBatch.
+type LineItemBatch struct {
+	LineItemID string
+	BatchID    string
+	LotNumber  string
+	ExpiryDate *time.Time
+	Quantity   int64
+}
+
+// LineItemBatchReader reads which batches the given line items took their
+// stock from, keyed by line item id, soonest expiry first: one query for
+// every line, a line with nothing taken from a batch is absent.
+type LineItemBatchReader interface {
+	BatchesByLineItems(ctx context.Context, lineItemIDs []string) (map[string][]LineItemBatch, error)
+}
+
 type SalesOrderLineItemStockMovementRepository interface {
 	Create(ctx context.Context, l *SalesOrderLineItemStockMovement) error
 	// ListByLineItem returns every movement linked to lineItemID, in the

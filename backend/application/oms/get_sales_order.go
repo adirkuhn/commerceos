@@ -14,6 +14,9 @@ type GetSalesOrderResult struct {
 	// LineItems are the order's goods; ChargeLines its shipping and fees.
 	LineItems   []omsDomain.SalesOrderLineItem
 	ChargeLines []omsDomain.SalesOrderLineItem
+	// Batches are the batches each goods line took its stock from, keyed
+	// by line item id; nil unless the use case was built WithBatches.
+	Batches map[string][]omsDomain.LineItemBatch
 }
 
 type GetSalesOrderUseCase struct {
@@ -21,10 +24,18 @@ type GetSalesOrderUseCase struct {
 	salesOrderRepo omsDomain.SalesOrderRepository
 	lineItemRepo   omsDomain.SalesOrderLineItemRepository
 	paymentRepo    omsDomain.SalesOrderPaymentRepository
+	batches        omsDomain.LineItemBatchReader
 }
 
 func NewGetSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, lineItemRepo omsDomain.SalesOrderLineItemRepository, paymentRepo omsDomain.SalesOrderPaymentRepository) *GetSalesOrderUseCase {
 	return &GetSalesOrderUseCase{db: db, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, paymentRepo: paymentRepo}
+}
+
+// WithBatches makes Execute also read which batches (lot, expiry) each
+// goods line took its stock from, in one query for the whole order.
+func (uc *GetSalesOrderUseCase) WithBatches(reader omsDomain.LineItemBatchReader) *GetSalesOrderUseCase {
+	uc.batches = reader
+	return uc
 }
 
 func (uc *GetSalesOrderUseCase) Execute(ctx context.Context, id string) (*GetSalesOrderResult, error) {
@@ -44,7 +55,15 @@ func (uc *GetSalesOrderUseCase) Execute(ctx context.Context, id string) (*GetSal
 			return err
 		}
 		result = GetSalesOrderResult{SalesOrder: *order, LineItems: lineItems, ChargeLines: charges}
-		return nil
+		if uc.batches == nil || len(lineItems) == 0 {
+			return nil
+		}
+		ids := make([]string, len(lineItems))
+		for i, li := range lineItems {
+			ids[i] = li.ID
+		}
+		result.Batches, err = uc.batches.BatchesByLineItems(ctx, ids)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("getSalesOrder: %w", err)

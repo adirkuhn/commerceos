@@ -291,6 +291,44 @@ func (r *SalesOrderLineItemStockMovementRepo) ListByLineItem(ctx context.Context
 	return out, nil
 }
 
+// BatchesByLineItems: see omsDomain.LineItemBatchReader. One query for
+// every line: the link rows (indexed on sales_order_line_item_id) joined
+// to their batch by its key, netted per line and batch.
+func (r *SalesOrderLineItemStockMovementRepo) BatchesByLineItems(ctx context.Context, lineItemIDs []string) (map[string][]omsDomain.LineItemBatch, error) {
+	out := map[string][]omsDomain.LineItemBatch{}
+	if len(lineItemIDs) == 0 {
+		return out, nil
+	}
+	tx, ok := txctx.FromContext(ctx)
+	if !ok {
+		return nil, errors.New("salesOrderLineItemStockMovementRepo: operation called outside a transaction")
+	}
+	var rows []struct {
+		LineItemID string
+		BatchID    string
+		LotNumber  string
+		ExpiryDate *time.Time
+		Quantity   int64
+	}
+	if err := tx.WithContext(ctx).Raw(`SELECT l.sales_order_line_item_id AS line_item_id, b.id AS batch_id, b.lot_number, b.expiry_date,
+		-SUM(l.quantity_delta) AS quantity
+		FROM sales_order_line_item_stock_movements l
+		JOIN batches b ON b.id = l.batch_id
+		WHERE l.sales_order_line_item_id IN ?
+		GROUP BY l.sales_order_line_item_id, b.id, b.lot_number, b.expiry_date
+		HAVING SUM(l.quantity_delta) < 0
+		ORDER BY l.sales_order_line_item_id, b.expiry_date ASC NULLS LAST, b.lot_number, b.id`, lineItemIDs).
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderLineItemStockMovementRepo.BatchesByLineItems: %w", err)
+	}
+	for _, row := range rows {
+		out[row.LineItemID] = append(out[row.LineItemID], omsDomain.LineItemBatch{
+			LineItemID: row.LineItemID, BatchID: row.BatchID, LotNumber: row.LotNumber, ExpiryDate: row.ExpiryDate, Quantity: row.Quantity,
+		})
+	}
+	return out, nil
+}
+
 func (r *SalesOrderLineItemStockMovementRepo) ExistsForLineItem(ctx context.Context, lineItemID string) (bool, error) {
 	tx, ok := txctx.FromContext(ctx)
 	if !ok {
