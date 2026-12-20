@@ -46,9 +46,16 @@ GitHub builds everything (`.github/workflows/mobile.yml`) on each change to
 `mobile/` and on release tags:
 
 - **Android** job (Ubuntu): the shared tests, then the debug APK as the
-  artifact `commerceos-android-debug`. On a `v*` tag also a minified release
-  APK, attached to the GitHub release as `commerceos-android-<tag>.apk`. There
-  is no release key yet: that APK is signed with the build's debug key.
+  artifact `commerceos-android-debug`, and the minified release APK with its
+  R8 `mapping.txt` as `commerceos-android-release` (signed with the debug key
+  except on a tag). Retrace a release crash's stack trace with that mapping.
+- **Android smoke test** job: the minified app (the `minified` build type:
+  the release build and its R8 rules, with the debug key) on an emulator,
+  driven by `smokeTest` with UiAutomator: Connect, the QR scanner, sign-in
+  against a fake server, Home and Incoming. Any crash fails it. On a `v*` tag
+  the release APK and its mapping are attached to the GitHub release only
+  after it passed, as `commerceos-android-<tag>.apk` and
+  `commerceos-android-<tag>-mapping.txt`.
 - **iOS** job (macOS): the shared tests on the iOS simulator, then an
   unsigned IPA as the artifact `commerceos-ios-unsigned`.
 
@@ -59,6 +66,7 @@ To build on your own computer you need JDK 21 and the Android SDK (platform
 cd mobile
 ./gradlew :shared:testAndroidHostTest        # the shared tests on the JVM
 ./gradlew :androidApp:assembleDebug          # androidApp/build/outputs/apk/debug/androidApp-debug.apk
+./gradlew :smokeTest:connectedCheck          # the smoke test on a connected phone or emulator (minified app)
 ./gradlew :shared:iosSimulatorArm64Test      # the shared tests on the iOS simulator (Mac)
 cd iosApp && xcodegen generate && open iosApp.xcodeproj   # then Run in Xcode (Mac)
 ```
