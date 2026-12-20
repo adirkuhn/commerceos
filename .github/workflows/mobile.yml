@@ -67,8 +67,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Add the Android platform
         run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0' > /dev/null"
+      # Maven Central sometimes answers 429 to GitHub runners: each Gradle
+      # step retries once after a minute, as the smoke test's build does.
       - name: Shared tests and debug APK
-        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug
+        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug || { sleep 60; ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug; }
       - name: Test report
         if: failure()
         uses: actions/upload-artifact@v5
@@ -95,7 +97,7 @@ jobs:
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
           fi
-          ./gradlew :androidApp:assembleRelease
+          ./gradlew :androidApp:assembleRelease || { sleep 60; ./gradlew :androidApp:assembleRelease; }
           rm -f "$RUNNER_TEMP/release.p12"
       # R8's mapping turns a release crash's stack trace back into names
       # (retrace); each build has its own.
@@ -140,7 +142,7 @@ jobs:
           print(ios[0]["udid"])')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
       - name: Shared tests on the iOS simulator
-        run: ./gradlew :shared:iosSimulatorArm64Test -PiosSimulator=${{ steps.sim.outputs.udid }}
+        run: ./gradlew :shared:iosSimulatorArm64Test -PiosSimulator=${{ steps.sim.outputs.udid }} || { sleep 60; ./gradlew :shared:iosSimulatorArm64Test -PiosSimulator=${{ steps.sim.outputs.udid }}; }
       - name: Test report
         if: failure()
         uses: actions/upload-artifact@v5
