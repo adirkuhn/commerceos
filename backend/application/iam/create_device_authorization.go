@@ -30,7 +30,8 @@ type DeviceAuthorizationCode struct {
 }
 
 // CreateDeviceAuthorizationUseCase: the signed-in user on /mobile-login
-// lets a phone connect as them. It makes a one-time code bound to the
+// lets a phone connect as them (a super admin: as owner of the shop in
+// their token, see iamDomain.DeviceRoleFor). It makes a one-time code bound to the
 // app's code_challenge (PKCE S256); only its hash is kept.
 type CreateDeviceAuthorizationUseCase struct {
 	db     *gorm.DB
@@ -43,9 +44,18 @@ func NewCreateDeviceAuthorizationUseCase(db *gorm.DB, repo iamDomain.DeviceAutho
 }
 
 func (uc *CreateDeviceAuthorizationUseCase) Execute(ctx context.Context, in CreateDeviceAuthorizationInput) (*DeviceAuthorizationCode, error) {
-	tenantID, userID, role := tenant.IDFromContext(ctx), tenant.UserIDFromContext(ctx), string(tenant.RoleFromContext(ctx))
-	if tenantID == "" || userID == "" || !iamDomain.DeviceRoleAllowed(role) {
+	// Only a person's own lm2 sign-in connects a phone: a scanner's or a
+	// phone's session token (or any token with a kind) never does.
+	if !tenant.IsPersonalSignIn(ctx) {
+		return nil, iamDomain.ErrDeviceSignInRequired
+	}
+	tenantID, userID := tenant.IDFromContext(ctx), tenant.UserIDFromContext(ctx)
+	if userID == "" {
 		return nil, iamDomain.ErrDeviceRoleNotAllowed
+	}
+	role, err := iamDomain.DeviceRoleFor(string(tenant.RoleFromContext(ctx)), tenantID)
+	if err != nil {
+		return nil, err
 	}
 	if !validChallenge(in.CodeChallenge) {
 		return nil, iamDomain.ErrDeviceChallengeInvalid
@@ -64,7 +74,9 @@ func (uc *CreateDeviceAuthorizationUseCase) Execute(ctx context.Context, in Crea
 		CodeHash: hashDeviceSecret(code), CodeChallenge: in.CodeChallenge,
 		ExpiresAt: now.Add(deviceCodeTTL), CreatedAt: now,
 	}
-	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	// The code is the shop's (tenantID), also for a super admin: written
+	// as that tenant, not under bypass_rls.
+	err = tenant.WithTenant(tenant.AsTenant(ctx, tenantID), uc.db, func(ctx context.Context) error {
 		if err := uc.repo.DeleteExpired(ctx, userID, now); err != nil {
 			return err
 		}

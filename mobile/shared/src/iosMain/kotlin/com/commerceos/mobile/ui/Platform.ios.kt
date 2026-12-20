@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitView
 import com.commerceos.mobile.api.Upload
+import com.commerceos.mobile.connect.AuthRedirect
 import com.commerceos.mobile.platform.toByteArray
 import kotlinx.cinterop.convert
 import platform.AVFoundation.AVAuthorizationStatusAuthorized
@@ -261,7 +262,8 @@ actual fun rememberBrowser(onRedirect: (String) -> Unit): (url: String) -> Unit 
                 val link = callback?.absoluteString
                 dispatch_async(dispatch_get_main_queue()) {
                     holder[0] = null
-                    if (link != null) redirect(link)
+                    // No callback: the user closed the sheet -- the same as Cancel on the page.
+                    redirect(link ?: AuthRedirect.CANCELLED)
                 }
             }
             session.presentationContextProvider = anchor

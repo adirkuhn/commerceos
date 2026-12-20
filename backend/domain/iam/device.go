@@ -23,21 +23,29 @@ var (
 	ErrDeviceChallengeInvalid = errs.New("DEVICE_CHALLENGE_INVALID", "the app sent an invalid sign-in challenge")
 	// ErrDeviceNameInvalid: the device name is empty or too long.
 	ErrDeviceNameInvalid = errs.New("DEVICE_NAME_INVALID", "the phone name must be 1 to 100 characters")
-	// ErrDeviceRoleNotAllowed: only a shop's own users connect phones (a
-	// super admin acts across shops and has none).
-	ErrDeviceRoleNotAllowed = errs.New("DEVICE_ROLE_NOT_ALLOWED", "only a shop's own users can connect a phone")
+	// ErrDeviceRoleNotAllowed: the sign-in names no user or an unknown
+	// role. Every real role may connect a phone; this fails closed for
+	// anything else.
+	ErrDeviceRoleNotAllowed = errs.New("DEVICE_ROLE_NOT_ALLOWED", "this sign-in cannot connect a phone")
+	// ErrDeviceShopRequired: the sign-in has no shop (a super admin acting
+	// across shops). A phone always belongs to one shop.
+	ErrDeviceShopRequired = errs.New("DEVICE_SHOP_REQUIRED", "connect a phone from a shop account")
+	// ErrDeviceSignInRequired: only a person's own sign-in (an lm2 token)
+	// may connect a phone, never a scanner's or a phone's session token.
+	ErrDeviceSignInRequired = errs.New("DEVICE_SIGNIN_REQUIRED", "sign in yourself to connect a phone")
 )
 
-// Device is a phone signed in to the shop with the CommerceOS app. Its
-// token never expires; the app trades it for short access tokens until
-// the device is revoked. Only TokenHash (sha256) is kept.
+// Device is a phone signed in to the shop with the CommerceOS app. The
+// app trades its token for short access tokens until the device is
+// revoked or expires (ExpiredReason). Only TokenHash (sha256) is kept.
 type Device struct {
-	ID       string
+	ID string
 	TenantID string
 	UserID   string
 	Name     string
-	// Role is the role of the sign-in that connected the phone; sessions
-	// carry it. A role change revokes the user's devices instead.
+	// Role is the role of the sign-in that connected the phone (a super
+	// admin's is customer_owner, see DeviceRoleFor); sessions carry it.
+	// A role change revokes the user's devices instead.
 	Role       string
 	TokenHash  string
 	CreatedAt  time.Time
@@ -88,15 +96,55 @@ type DeviceAuthorizationRepository interface {
 	MarkUsed(ctx context.Context, id string, at time.Time) error
 }
 
+// roleRank: the roles a phone may carry, lowest first. A phone keeps
+// the role it was authorized with, so it never ranks above that sign-in.
 var roleRank = map[string]int{
 	"customer_user":  1,
 	"customer_admin": 2,
 	"customer_owner": 3,
 }
 
-// DeviceRoleAllowed: the roles that may connect a phone -- a shop's own
-// users (a super admin acts across shops).
+// DeviceRoleAllowed: the roles a phone may carry -- a shop's own roles.
+// Anything else (super_admin, unknown, empty) fails closed.
 func DeviceRoleAllowed(role string) bool { return roleRank[role] > 0 }
+
+// DeviceRoleFor is the role a phone gets from the sign-in that connects
+// it, in the shop tenantID. A shop role keeps its own role. A super admin
+// connects as the owner of the shop in their token: a phone never carries
+// super_admin or bypasses RLS. Without a shop: ErrDeviceShopRequired; an
+// unknown role: ErrDeviceRoleNotAllowed.
+func DeviceRoleFor(signInRole, tenantID string) (string, error) {
+	role := signInRole
+	if role == "super_admin" {
+		role = "customer_owner"
+	}
+	if !DeviceRoleAllowed(role) {
+		return "", ErrDeviceRoleNotAllowed
+	}
+	if tenantID == "" {
+		return "", ErrDeviceShopRequired
+	}
+	return role, nil
+}
+
+// DeviceUnusedLimit: a phone unused for longer is refused and revoked at
+// its next session call. The one place for the limit (a default until
+// the owner decides).
+const DeviceUnusedLimit = 90 * 24 * time.Hour
+
+// DeviceExpiredInactive: why an expired phone was revoked, on its
+// iam.device.revoked event.
+const DeviceExpiredInactive = "inactive"
+
+// Expired: unused for longer than DeviceUnusedLimit, counted from
+// last_seen_at, or from created_at when it was never seen.
+func (d Device) Expired(now time.Time) bool {
+	seen := d.CreatedAt
+	if d.LastSeenAt != nil {
+		seen = *d.LastSeenAt
+	}
+	return now.Sub(seen) > DeviceUnusedLimit
+}
 
 // DeviceLastSeenEvery: last_seen_at moves at most this often.
 const DeviceLastSeenEvery = time.Hour

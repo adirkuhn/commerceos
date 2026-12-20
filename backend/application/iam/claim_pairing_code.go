@@ -29,6 +29,9 @@ type claims struct {
 	UserID   string `json:"user_id"`
 	TenantID string `json:"tenant_id"`
 	Role     string `json:"role"`
+	// Kind says which CommerceOS session this is (lm2's tokens have none),
+	// so a scanner or phone token cannot connect a new phone.
+	Kind tenant.TokenKind `json:"kind"`
 	jwt.RegisteredClaims
 }
 
@@ -105,14 +108,15 @@ func (uc *ClaimPairingCodeUseCase) claim(ctx context.Context, lookup func(contex
 // ClaimPairingCodeUseCase (first mint) and RefreshScannerSessionUseCase
 // (reissue) so the claims shape/signing never drifts between the two.
 func mintScannerToken(userID, tenantID, role string, jwtSecret []byte) (string, error) {
-	return mintToken(userID, tenantID, role, jwtSecret, time.Now().Add(scannerSessionTTL))
+	return mintToken(userID, tenantID, role, tenant.TokenKindScanner, jwtSecret, time.Now().Add(scannerSessionTTL))
 }
 
 // mintToken signs a JWT the middleware validates like an lm2 one: the
-// same claims, expiring at expiresAt. Scanner and phone sessions share it.
-func mintToken(userID, tenantID, role string, jwtSecret []byte, expiresAt time.Time) (string, error) {
+// same claims plus its kind, expiring at expiresAt. Scanner and phone
+// sessions share it.
+func mintToken(userID, tenantID, role string, kind tenant.TokenKind, jwtSecret []byte, expiresAt time.Time) (string, error) {
 	c := claims{
-		UserID: userID, TenantID: tenantID, Role: role,
+		UserID: userID, TenantID: tenantID, Role: role, Kind: kind,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(expiresAt),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

@@ -23,10 +23,11 @@
     "title": "Conecte seu celular",
     "signInFor": "Entre para conectar {{name}}.",
     "allowQuestion": "Conectar {{name}} à sua conta?",
-    "allowText": "O app CommerceOS neste celular fica conectado como você até você revogá-lo em Configurações ▸ App de celular.",
+    "allowText": "O app CommerceOS neste celular fica conectado como você até você revogá-lo em Configurações ▸ App de celular, ou até ficar 90 dias sem uso.",
     "allow": "Conectar celular",
     "connecting": "Conectando…",
     "cancel": "Cancelar",
+    "backToApp": "Voltar para o app",
     "failed": "Não foi possível conectar o celular. Tente de novo pelo app.",
     "invalid": {
       "redirect": "Este link de login não é do app CommerceOS. Comece de novo pelo app.",

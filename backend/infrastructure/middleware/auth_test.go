@@ -340,3 +340,25 @@ func TestJWT_upperCaseUserIDIsPassedOnLowerCase(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "0b7e4d2c-3a1f-4c9e-9d8b-6f2a5c1e7b40 0b7e4d2c-3a1f-4c9e-9d8b-6f2a5c1e7b40", w.Body.String())
 }
+
+func TestJWT_propagatesTheTokenKindToRequestContext(t *testing.T) {
+	for _, kind := range []string{"", "scanner", "device", "foo"} {
+		t.Run("kind="+kind, func(t *testing.T) {
+			r := gin.New()
+			r.Use(middleware.JWT([]byte(testSecret)))
+			r.GET("/kind", func(c *gin.Context) {
+				c.String(http.StatusOK, string(tenant.TokenKindFromContext(c.Request.Context())))
+			})
+			claims := validClaims()
+			claims.Kind = tenant.TokenKind(kind)
+			w := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/kind", nil)
+			req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+			r.ServeHTTP(w, req)
+
+			require.Equal(t, http.StatusOK, w.Code)
+			assert.Equal(t, kind, w.Body.String())
+		})
+	}
+}

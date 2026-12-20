@@ -1,13 +1,19 @@
 // The /mobile-login page: the phone app opens it in the system browser
 // with ?challenge=<PKCE S256 challenge>&device_name=<name>&redirect=commerceos://auth.
 // After the user signed in and allowed the phone, the page sends the
-// browser to commerceos://auth?code=<one-time code>.
+// browser to commerceos://auth?code=<one-time code>; when they give up,
+// to commerceos://auth?error=cancelled -- back to the app, never to the
+// admin website.
 
 export const MOBILE_LOGIN_PATH = '/mobile-login'
 
 // The one place the page ever sends a code: the app's own scheme and path,
 // exactly. Anything else is refused, so the page is no open redirect.
 export const APP_REDIRECT = 'commerceos://auth'
+
+// APP_CANCELLED hands the browser back to the app when the user gives up:
+// the app closes the browser and says the sign-in was cancelled.
+export const APP_CANCELLED = `${APP_REDIRECT}?error=cancelled`
 
 const PENDING_KEY = 'commerceos_mobile_login'
 

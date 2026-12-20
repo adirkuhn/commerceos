@@ -27,6 +27,7 @@ interface Texts {
     val loginSignIn: String
     val loginChangeServer: String
     val loginFailed: String
+    val loginCancelled: String
     val loginRevoked: String
 
     val refresh: String
@@ -90,6 +91,7 @@ object En : Texts {
     override val loginSignIn = "Sign in"
     override val loginChangeServer = "Change server"
     override val loginFailed = "Signing in did not work. Try again."
+    override val loginCancelled = "Sign-in cancelled."
     override val loginRevoked = "This phone was signed out. Sign in again."
 
     override val refresh = "Refresh"
@@ -146,6 +148,7 @@ object Nl : Texts {
     override val loginSignIn = "Inloggen"
     override val loginChangeServer = "Andere server"
     override val loginFailed = "Inloggen is niet gelukt. Probeer het opnieuw."
+    override val loginCancelled = "Inloggen geannuleerd."
     override val loginRevoked = "Deze telefoon is uitgelogd. Log opnieuw in."
 
     override val refresh = "Vernieuwen"
@@ -205,6 +208,7 @@ object PtBr : Texts {
     override val loginSignIn = "Entrar"
     override val loginChangeServer = "Trocar de servidor"
     override val loginFailed = "Não foi possível entrar. Tente novamente."
+    override val loginCancelled = "Login cancelado."
     override val loginRevoked = "Este celular foi desconectado. Entre novamente."
 
     override val refresh = "Atualizar"

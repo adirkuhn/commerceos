@@ -23,10 +23,11 @@
     "title": "Verbind je telefoon",
     "signInFor": "Meld je aan om {{name}} te verbinden.",
     "allowQuestion": "{{name}} met je account verbinden?",
-    "allowText": "De CommerceOS-app op deze telefoon blijft als jou aangemeld tot je hem intrekt via Instellingen ▸ Mobiele app.",
+    "allowText": "De CommerceOS-app op deze telefoon blijft als jou aangemeld tot je hem intrekt via Instellingen ▸ Mobiele app, of tot hij 90 dagen niet is gebruikt.",
     "allow": "Telefoon verbinden",
     "connecting": "Verbinden…",
     "cancel": "Annuleren",
+    "backToApp": "Terug naar de app",
     "failed": "De telefoon kon niet worden verbonden. Probeer het opnieuw vanuit de app.",
     "invalid": {
       "redirect": "Deze aanmeldlink komt niet van de CommerceOS-app. Begin opnieuw vanuit de app.",

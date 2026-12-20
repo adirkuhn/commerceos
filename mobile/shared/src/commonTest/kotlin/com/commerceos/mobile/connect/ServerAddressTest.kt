@@ -80,6 +80,9 @@ class ServerAddressTest {
     fun readsTheLoginRedirect() {
         assertEquals(AuthRedirect.Code("a b"), AuthRedirect.parse("commerceos://auth?code=a%20b"))
         assertEquals(AuthRedirect.Failed, AuthRedirect.parse("commerceos://auth?error=access_denied"))
+        assertEquals(AuthRedirect.Cancelled, AuthRedirect.parse("commerceos://auth?error=cancelled"))
+        assertEquals(AuthRedirect.Cancelled, AuthRedirect.parse(AuthRedirect.CANCELLED))
+        assertNull(AuthRedirect.parse("https://evil.example.com/auth?error=cancelled"))
         assertEquals(AuthRedirect.Failed, AuthRedirect.parse("commerceos://auth?code="))
         assertNull(AuthRedirect.parse("commerceos://connect?server=https%3A%2F%2Fapi.example.com"))
         assertNull(AuthRedirect.parse("https://evil.example.com/auth?code=x"))

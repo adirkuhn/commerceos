@@ -1162,5 +1162,7 @@
   "DEVICE_NAME_INVALID": "The phone's name must be 1 to 100 characters.",
   "DEVICE_NOT_FOUND": "Phone not found.",
   "DEVICE_REVOKED": "This phone is signed out. Sign in again.",
-  "DEVICE_ROLE_NOT_ALLOWED": "Only a shop's own users can connect a phone."
+  "DEVICE_ROLE_NOT_ALLOWED": "This sign-in cannot connect a phone.",
+  "DEVICE_SHOP_REQUIRED": "Connect a phone from a shop account.",
+  "DEVICE_SIGNIN_REQUIRED": "Sign in yourself to connect a phone: a scanner or phone session cannot."
 }

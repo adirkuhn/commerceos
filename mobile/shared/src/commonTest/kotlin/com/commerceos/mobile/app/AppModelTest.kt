@@ -110,6 +110,26 @@ class AppModelTest {
     }
 
     @Test
+    fun cancellingInTheBrowserSaysSoOnTheSignInScreen() = runTest {
+        val model = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "Test phone", appVersion = "1.0.0")
+        model.connect("api.example.com")
+        model.screen.first { it is Screen.Login }
+        assertNotNull(model.startSignIn())
+
+        model.open("commerceos://auth?error=cancelled")
+
+        val login = model.screen.first { it is Screen.Login && it.problem != null } as Screen.Login
+        assertEquals(Problem.LoginCancelled, login.problem)
+        assertNull(credentials.pendingVerifier())
+        assertNull(exchanged, "nothing is sent to the server")
+
+        // Any other error the page sends back says signing in failed.
+        assertNotNull(model.startSignIn())
+        model.open("commerceos://auth?error=access_denied")
+        assertEquals(Problem.LoginFailed, (model.screen.first { it is Screen.Login && it.problem == Problem.LoginFailed } as Screen.Login).problem)
+    }
+
+    @Test
     fun aServerThatNeedsANewerAppSaysSo() = runTest {
         val old = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "Test phone", appVersion = "0.0.0")
         old.connect("api.example.com")

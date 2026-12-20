@@ -213,9 +213,11 @@ type Claims struct {
     UserID   string `json:"user_id"`
     TenantID string `json:"tenant_id"` // empty for super_admin cross-tenant calls
     Role     string `json:"role"`
+    Kind     string `json:"kind,omitempty"` // none for lm2's sign-in; "scanner" / "device" for sessions CommerceOS mints
     jwt.RegisteredClaims
 }
 ```
+`tenant.IsPersonalSignIn(ctx)` is true only for a token without `kind`; connecting a phone (`POST /iam/devices/authorizations`) requires it (403 `DEVICE_SIGNIN_REQUIRED`).
 
 ### Fine-grained RBAC
 Rules are granted to groups (`iam_group_permissions`, users join groups). Rule format: `{system}.{resource}.{action}` — e.g. `pms.products.create`, `oms.invoices.send`.

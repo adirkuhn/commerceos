@@ -118,7 +118,8 @@ func fail(c *gin.Context, err error) bool {
 	switch {
 	case errors.Is(err, iamDomain.ErrDeviceNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
-	case errors.Is(err, iamDomain.ErrDeviceRoleNotAllowed):
+	case errors.Is(err, iamDomain.ErrDeviceRoleNotAllowed), errors.Is(err, iamDomain.ErrDeviceShopRequired),
+		errors.Is(err, iamDomain.ErrDeviceSignInRequired):
 		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
 	case errors.Is(err, iamDomain.ErrDeviceChallengeInvalid), errors.Is(err, iamDomain.ErrDeviceNameInvalid):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)

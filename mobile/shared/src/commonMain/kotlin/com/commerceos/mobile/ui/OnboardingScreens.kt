@@ -84,5 +84,6 @@ fun Problem.message(t: Texts, minVersion: String): String = when (this) {
     Problem.Unreachable -> t.connectUnreachable
     Problem.UpdateApp -> t.connectUpdateApp(minVersion)
     Problem.LoginFailed -> t.loginFailed
+    Problem.LoginCancelled -> t.loginCancelled
     Problem.Revoked -> t.loginRevoked
 }

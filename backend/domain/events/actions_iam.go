@@ -22,9 +22,9 @@ var (
 	ScannerPairingCodeClaimed = defineAction("iam.scanner_pairing_code.claimed",
 		"A scanner device claimed a pairing code and got a session acting as the pairing user (the actor). data: user_id, role.")
 	DeviceAuthorizationCreated = defineAction("iam.device_authorization.created",
-		"A signed-in user let a phone connect: a one-time code for the app was made. data: device_name, role, expires_at.")
+		"A signed-in user let a phone connect: a one-time code for the app was made. data: device_name, role (the phone's: a super admin's phone is the shop's customer_owner), expires_at.")
 	DeviceAuthorized = defineAction("iam.device.authorized",
 		"A phone traded its one-time code for a device login and acts as the user who connected it (the actor). data: user_id, name, role.")
 	DeviceRevoked = defineAction("iam.device.revoked",
-		"A phone's login was revoked: its sessions stop at once (changes: revoked_at). data: user_id, name.")
+		"A phone's login was revoked: its sessions stop at once (changes: revoked_at). data: user_id, name, reason (inactive when the system revoked a phone unused for too long; absent when a person revoked it).")
 )

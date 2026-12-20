@@ -101,7 +101,9 @@ func TestCreateDeviceAuthorization_errors(t *testing.T) {
 	}{
 		"missing fields": {nil, map[string]string{"device_name": "Pixel"}, http.StatusUnprocessableEntity, "REQUIRED_FIELDS_MISSING"},
 		"bad challenge":  {iamDomain.ErrDeviceChallengeInvalid, map[string]string{"code_challenge": "x", "device_name": "P"}, http.StatusUnprocessableEntity, "DEVICE_CHALLENGE_INVALID"},
-		"super admin":    {iamDomain.ErrDeviceRoleNotAllowed, map[string]string{"code_challenge": "x", "device_name": "P"}, http.StatusForbidden, "DEVICE_ROLE_NOT_ALLOWED"},
+		"unknown role":   {iamDomain.ErrDeviceRoleNotAllowed, map[string]string{"code_challenge": "x", "device_name": "P"}, http.StatusForbidden, "DEVICE_ROLE_NOT_ALLOWED"},
+		"no shop":        {iamDomain.ErrDeviceShopRequired, map[string]string{"code_challenge": "x", "device_name": "P"}, http.StatusForbidden, "DEVICE_SHOP_REQUIRED"},
+		"not a sign-in":  {iamDomain.ErrDeviceSignInRequired, map[string]string{"code_challenge": "x", "device_name": "P"}, http.StatusForbidden, "DEVICE_SIGNIN_REQUIRED"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

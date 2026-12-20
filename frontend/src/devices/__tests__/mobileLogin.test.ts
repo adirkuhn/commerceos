@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { appRedirect, connectLink, mobileServerAddress, parseMobileLogin, rememberMobileLogin, takeMobileLoginReturn } from '../mobileLogin'
+import { APP_CANCELLED, appRedirect, connectLink, mobileServerAddress, parseMobileLogin, rememberMobileLogin, takeMobileLoginReturn } from '../mobileLogin'
 
 const challenge = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
 const q = (p: Record<string, string>) => `?${new URLSearchParams(p).toString()}`
@@ -40,6 +40,12 @@ describe('appRedirect', () => {
   it('always goes to commerceos://auth with the code encoded', () => {
     expect(appRedirect('a-b_c')).toBe('commerceos://auth?code=a-b_c')
     expect(appRedirect('x&redirect=https://evil')).toBe('commerceos://auth?code=x%26redirect%3Dhttps%3A%2F%2Fevil')
+  })
+})
+
+describe('APP_CANCELLED', () => {
+  it('hands back to the app at exactly commerceos://auth?error=cancelled', () => {
+    expect(APP_CANCELLED).toBe('commerceos://auth?error=cancelled')
   })
 })
 
