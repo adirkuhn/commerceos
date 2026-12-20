@@ -85,6 +85,18 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 200, default: 20 }
         - name: search
           in: query
+          description: >-
+            Words, split on whitespace, each matching the product somewhere,
+            in any order, accent- and case-insensitive: in its name, slug or
+            a translated name, or a SKU code, barcode, scale code or alias.
+            A word of 3 characters or more matches anywhere ("gr app" and
+            "app gr" find "Green apples"); a shorter one matches the start
+            of a word (of a code: its start). A word of 4 characters or more
+            that matches nothing is read as a typo and matches close names
+            ("aplpe" finds "Green apples"). Ranked: a code containing the
+            whole search first, then a name starting with it, then names
+            with a word starting with each word, then the rest, each by
+            closeness to the name.
           schema: { type: string }
         - name: stock
           in: query
@@ -1075,7 +1087,7 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
         - name: search
           in: query
-          description: Matches product name/slug or any SKU code/barcode.
+          description: As the search of GET /pms/products.
           schema: { type: string, maxLength: 200 }
         - name: product_ids
           in: query

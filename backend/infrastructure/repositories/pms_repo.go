@@ -7,8 +7,9 @@ import (
 )
 
 // fuzzySearchSimilarityThreshold is the pg_trgm similarity() cutoff (0..1,
-// higher = stricter) below which a product name doesn't count as a fuzzy
-// match at all -- keeps a search for "Widget" from also fuzzy-matching
+// higher = stricter) below which a name doesn't count as a fuzzy match at
+// all (customers, suppliers, orders; product search sets the same value in
+// product_search_ids, 20261220130000_product_search_functions.sql) -- keeps a search for "Widget" from also fuzzy-matching
 // "Gadget" just because they share a few trigrams. 0.25 is more permissive
 // than pg_trgm's own 0.3 default: this app's product names skew short, and
 // a stricter cutoff missed short-name typos ("Widgt" vs "Widget") in
