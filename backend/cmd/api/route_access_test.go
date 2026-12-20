@@ -431,10 +431,11 @@ func TestRoleGuard_includedRoutes(t *testing.T) {
 
 // #231: a "create" rule changes no record that existed before the action.
 // The sub-steps that address an existing record by its path -- a
-// product's variants and SKUs, a collection's products, an account's CSV
-// mapping -- need their own rule; the action sends them with its own call
-// instead (a simple product with its SKU, a collection with its products,
-// an import with its mapping).
+// product's variants and SKUs, an account's CSV mapping -- need their own
+// rule; the action sends them with its own call instead (a simple product
+// with its SKU, an import with its mapping). A collection's products have
+// no route of their own any more (#247): its create and update calls send
+// them.
 func TestRoleGuard_createRulesChangeNoExistingRecord(t *testing.T) {
 	cases := []struct {
 		held         iamDomain.Rule
@@ -443,10 +444,6 @@ func TestRoleGuard_createRulesChangeNoExistingRecord(t *testing.T) {
 	}{
 		{"pms.products.create", http.MethodPost, "/api/v1/pms/products/:id/variants", "pms.product_variants.create"},
 		{"pms.products.create", http.MethodPost, "/api/v1/pms/variants/:id/skus", "pms.variant_skus.create"},
-		{"pms.collections.create", http.MethodPut, "/api/v1/collections/:collectionId/products", "pms.collection_products.update"},
-		// #243: saving a collection sends its products with the update
-		// call, so "update collections" needs no inclusion either.
-		{"pms.collections.update", http.MethodPut, "/api/v1/collections/:collectionId/products", "pms.collection_products.update"},
 		{"finance.bank_imports.create", http.MethodPut, "/api/v1/bank-accounts/:id/csv-mapping", "finance.bank_account_csv_mapping.update"},
 	}
 	user := roleToken(t, middleware.RoleCustomerUser)
@@ -532,4 +529,22 @@ func TestCollectionsAreRegisteredPosts(t *testing.T) {
 	for _, key := range routeAccess.Collections {
 		assert.True(t, strings.HasPrefix(key, "POST ") && registered[key], "%s is not a registered POST route", key)
 	}
+}
+
+// #247: PUT /collections/:collectionId/products is gone (the collection's
+// own POST and PUT send product_ids since #243). Its rule is no longer
+// offered, nor listed as owner-only, so a group's old grant of it shows on
+// the Users page as granting nothing (rules.notChecked), as #238 did for
+// other retired rules. No data changes.
+func TestRetiredCollectionProductsRule(t *testing.T) {
+	const retired = iamDomain.Rule("pms.collection_products.update")
+	r := testRouter(t)
+	for _, rt := range r.Routes() {
+		assert.NotEqual(t, "/api/v1/collections/:collectionId/products", rt.Path, "the route is gone")
+	}
+	offered, ownerOnly := permissionRules(t, r)
+	for _, info := range offered {
+		assert.NotEqual(t, retired, info.Rule, "the rule is not offered")
+	}
+	assert.NotContains(t, ownerOnly, retired, "nothing checks it: not owner-only either")
 }

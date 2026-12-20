@@ -38,9 +38,6 @@ type UseCases struct {
 	Delete interface {
 		Execute(ctx context.Context, id string) error
 	}
-	SetProducts interface {
-		Execute(ctx context.Context, id string, productIDs []string) error
-	}
 	ProductCollections interface {
 		Execute(ctx context.Context, productID string) ([]collections.Collection, error)
 	}
@@ -66,7 +63,7 @@ func NewUseCases(db *gorm.DB) UseCases {
 	return UseCases{
 		List: appcollections.NewListCollectionsUseCase(deps), Get: appcollections.NewGetCollectionUseCase(deps),
 		Create: appcollections.NewCreateCollectionUseCase(deps), Update: appcollections.NewUpdateCollectionUseCase(deps),
-		Delete: appcollections.NewDeleteCollectionUseCase(deps), SetProducts: appcollections.NewSetCollectionProductsUseCase(deps),
+		Delete: appcollections.NewDeleteCollectionUseCase(deps),
 		// The product check goes through the PMS module's own use case.
 		ProductCollections: appcollections.NewListProductCollectionsUseCase(db, getProduct, deps.Repo),
 	}
@@ -177,19 +174,6 @@ func (h *Handler) DeleteCollection(c *gin.Context, id uuid.UUID) {
 		return
 	}
 	middleware.OK(c, nil)
-}
-
-func (h *Handler) SetCollectionProducts(c *gin.Context, id uuid.UUID) {
-	var req gencollections.SetProductsRequest
-	if err := c.ShouldBindJSON(&req); err != nil {
-		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-		return
-	}
-	ids := productIDs(&req.ProductIds)
-	if fail(c, h.uc.SetProducts.Execute(c.Request.Context(), id.String(), ids)) {
-		return
-	}
-	h.GetCollection(c, id)
 }
 
 func (h *Handler) ListProductCollections(c *gin.Context, id uuid.UUID) {

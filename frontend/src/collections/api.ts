@@ -59,12 +59,6 @@ export async function deleteCollection(token: string, id: string): Promise<void>
   await request<null>(`/${id}`, { method: 'DELETE' }, token)
 }
 
-// setCollectionProducts replaces only a manual collection's products (its
-// own rule). The editor saves products with updateCollection instead.
-export async function setCollectionProducts(token: string, id: string, productIds: string[]): Promise<Collection> {
-  return (await request<Collection>(`/${id}/products`, { method: 'PUT', body: JSON.stringify({ product_ids: productIds }) }, token)).data!
-}
-
 // listProductCollections lists the collections a product is in: the manual
 // ones that picked it and the smart ones whose conditions it matches.
 export async function listProductCollections(token: string, productId: string): Promise<ProductCollection[]> {

@@ -19,7 +19,7 @@ paths:
     get:
       operationId: listAssistantRequests
       summary: The tenant's assistant requests, newest first
-      description: Invalid query parameters (or any request that breaks this contract) answer 422 VALIDATION_ERROR.
+      description: Invalid query parameters (or any request that breaks this contract) answer 400 VALIDATION_ERROR.
       parameters:
         - name: status
           in: query

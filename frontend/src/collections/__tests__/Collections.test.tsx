@@ -20,7 +20,7 @@ vi.mock('../../auth/AuthContext', () => ({
 vi.mock('../../iam/api', () => ({ getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })) }))
 vi.mock('../api', () => ({
   listCollections: vi.fn(), getCollection: vi.fn(), createCollection: vi.fn(), updateCollection: vi.fn(),
-  deleteCollection: vi.fn(), setCollectionProducts: vi.fn(),
+  deleteCollection: vi.fn(),
 }))
 vi.mock('../../pms/api', () => ({ listCategories: vi.fn(), listProducts: vi.fn(), getProduct: vi.fn() }))
 import * as api from '../api'
@@ -68,7 +68,6 @@ describe('Collections', () => {
       name: 'Summer Shoes', slug: 'summer-shoes', type: 'smart', match: 'all', sort: 'newest',
       rules: [{ field: 'category', value: 'cat-1', include_subcategories: true }],
     })))
-    expect(api.setCollectionProducts).not.toHaveBeenCalled()
   })
 
   it('creates a manual collection with hand-picked products, in one call', async () => {
@@ -81,7 +80,6 @@ describe('Collections', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.createCollection).toHaveBeenCalledWith('tok', expect.objectContaining({ name: 'Picks', type: 'manual' }), ['p1']))
-    expect(api.setCollectionProducts).not.toHaveBeenCalled()
   })
 
   it('explains what to fix instead of sending an invalid collection', async () => {
@@ -111,7 +109,6 @@ describe('Collections', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(api.updateCollection).toHaveBeenCalledWith('tok', 'c1', expect.objectContaining({ name: 'Top picks', type: 'manual' }), ['p1']))
-    expect(api.setCollectionProducts).not.toHaveBeenCalled()
   })
 
   it('deletes after confirmation', async () => {
@@ -168,7 +165,7 @@ describe('Collection editor for a read-only user (#243)', () => {
 
   it('offers no Save without "update collections"', async () => {
     auth.role = 'customer_user'
-    auth.rules = ['pms.collections.create', 'pms.collection_products.update']
+    auth.rules = ['pms.collections.create']
 
     renderPage('/collections/c1')
     await screen.findByDisplayValue('Summer')
