@@ -23,6 +23,10 @@ import platform.Foundation.CFBridgingRelease
 import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.NSTimeZone
+import platform.Foundation.dateWithTimeIntervalSince1970
+import platform.Foundation.localTimeZone
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
 import platform.Foundation.NSTemporaryDirectory
@@ -153,6 +157,4 @@ actual fun httpClient(): HttpClient = HttpClient(Darwin) {
 }
 
 actual fun utcOffsetSeconds(epochMillis: Long): Int =
-    platform.Foundation.NSTimeZone.localTimeZone.secondsFromGMTForDate(
-        platform.Foundation.NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0),
-    ).toInt()
+    NSTimeZone.localTimeZone.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0)).toInt()
