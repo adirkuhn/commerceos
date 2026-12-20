@@ -28,7 +28,7 @@ test.describe('mobile app', () => {
 
     await page.goto('/settings/mobile-app')
     await expect(page.getByRole('heading', { name: 'Mobile app', level: 2 })).toBeVisible()
-    await expect(page.getByTitle('QR code to connect the CommerceOS app')).toBeVisible()
+    await expect(page.getByRole('img', { name: 'QR code to connect the CommerceOS app' })).toBeVisible()
     await expect(page.getByTestId('mobile-server-address')).toHaveText(new URL(API_BASE_URL).origin)
     const phones = page.getByRole('region', { name: 'Phones' })
     await expect(phones.getByText(name)).toBeVisible()

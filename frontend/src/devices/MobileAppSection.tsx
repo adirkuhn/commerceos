@@ -31,8 +31,8 @@ export function MobileAppSection() {
         <p className="text-xs text-ink-4">{t('subtitle')}</p>
       </div>
       <div className="bg-raised rounded-xl border border-line p-5 flex flex-wrap gap-6 items-start">
-        <div className="bg-white p-3 rounded-lg">
-          <QRCodeSVG value={link} size={168} title={t('qrTitle')} />
+        <div role="img" aria-label={t('qrTitle')} className="bg-white p-3 rounded-lg">
+          <QRCodeSVG value={link} size={168} aria-hidden />
         </div>
         <div className="flex-1 min-w-[14rem] space-y-3 text-sm text-ink-2">
           <p>{t('scanHint')}</p>
