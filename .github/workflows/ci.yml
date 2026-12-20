@@ -5,10 +5,15 @@
 name: CI
 
 on:
+  # The phone apps have their own pipelines (android.yml, ios.yml): a push
+  # or pull request that only touches them skips this one. Tags always run
+  # it, since GitHub ignores path filters on tag pushes.
   push:
     branches: [master]
     tags: ["v*"]
+    paths-ignore: ["mobile/**", ".github/workflows/android.yml", ".github/workflows/ios.yml"]
   pull_request:
+    paths-ignore: ["mobile/**", ".github/workflows/android.yml", ".github/workflows/ios.yml"]
 
 permissions:
   contents: read

@@ -42,8 +42,16 @@ the device-login pull request and the `iam` OpenAPI spec.
 
 ## Build
 
-GitHub builds everything (`.github/workflows/mobile.yml`) on each change to
-`mobile/` and on release tags:
+GitHub builds the apps in two pipelines of their own, apart from the
+CommerceOS one (`ci.yml`, which skips changes that only touch `mobile/`):
+
+- `.github/workflows/android.yml`: runs on changes to `mobile/` outside
+  `iosApp/`, and on a release tag only when those changed since the
+  previous tag.
+- `.github/workflows/ios.yml`: runs on changes to `mobile/` outside
+  `androidApp/` and `smokeTest/`, with the same tag rule.
+
+Their jobs:
 
 - **Android** job (Ubuntu): the shared tests, then the debug APK as the
   artifact `commerceos-android-debug`, and the minified release APK with its

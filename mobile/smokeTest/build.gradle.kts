@@ -1,7 +1,7 @@
 // The app's smoke test on a phone or emulator, against the minified app (R8
 // with the release rules): it drives the installed app with UiAutomator from
 // its own process, as a user would, and fails on any crash. CI runs it on an
-// emulator (.github/workflows/mobile.yml):
+// emulator (.github/workflows/android.yml):
 //   ./gradlew :smokeTest:connectedCheck
 plugins {
     alias(libs.plugins.android.test)

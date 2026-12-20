@@ -18,7 +18,7 @@ android {
         versionName = libs.versions.app.version.get()
     }
 
-    // The release key comes from CI secrets (see .github/workflows/mobile.yml).
+    // The release key comes from CI secrets (see .github/workflows/android.yml).
     // Without them (local builds) the release APK falls back to the debug key.
     val releaseKeystore = System.getenv("ANDROID_KEYSTORE_PATH")?.let(::file)?.takeIf { it.exists() }
     signingConfigs {
