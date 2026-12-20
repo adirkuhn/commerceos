@@ -118,8 +118,8 @@ func (r *ProductRepo) FindBySlug(ctx context.Context, slug string) (*pmsDomain.P
 // doesn't: a category facet's count must reflect "how many if this
 // category were picked instead", not "how many within the already-picked
 // category/manual list").
-// Returns the search pattern too, since List's result ordering needs it.
-func applyProductFilter(q *gorm.DB, filter pmsDomain.ProductFilter, includeAndCategory bool) (*gorm.DB, string, error) {
+// Returns the search too, since List's result ordering needs it.
+func applyProductFilter(q *gorm.DB, filter pmsDomain.ProductFilter, includeAndCategory bool) (*gorm.DB, *productSearch, error) {
 	if filter.CategoryID != nil || filter.Tag != nil || filter.IncludeIDs != nil {
 		var ors []string
 		var args []any
@@ -130,7 +130,7 @@ func applyProductFilter(q *gorm.DB, filter pmsDomain.ProductFilter, includeAndCa
 		if filter.Tag != nil {
 			tagJSON, err := json.Marshal([]string{*filter.Tag})
 			if err != nil {
-				return nil, "", fmt.Errorf("marshal tag: %w", err)
+				return nil, nil, fmt.Errorf("marshal tag: %w", err)
 			}
 			ors = append(ors, "tags @> ?::jsonb")
 			args = append(args, string(tagJSON))
@@ -164,33 +164,10 @@ func applyProductFilter(q *gorm.DB, filter pmsDomain.ProductFilter, includeAndCa
 	if filter.Status != nil {
 		q = q.Where("status = ?", string(*filter.Status))
 	}
-	var pattern string
-	if filter.Search != nil && *filter.Search != "" {
-		// unaccent() so "acai" matches "Açaí", "feijao" matches "Feijão",
-		// etc. — plain ILIKE is case-insensitive but not accent-insensitive.
-		// similarity() (pg_trgm, 077_pg_trgm_extension.sql) is the typo
-		// -tolerant fallback on top of that -- "Wigdet"/"Widgt" still finds
-		// "Widget" even though neither is a substring of it. sku_code/
-		// barcode/scale_code (plus their alias tables -- a SKU can have
-		// several of each, see barcode_aliases/scale_code_aliases) are
-		// plain ASCII codes, not natural-language names, so neither
-		// unaccent() nor fuzzy matching applies there -- exact ILIKE only.
-		// EXISTS rather than a JOIN so a product with several matching
-		// SKUs/aliases still comes back exactly once.
-		pattern = "%" + *filter.Search + "%"
-		q = q.Where(
-			"unaccent(name) ILIKE unaccent(?) OR unaccent(slug) ILIKE unaccent(?) OR "+
-				"EXISTS (SELECT 1 FROM jsonb_each(products.translations) tr WHERE unaccent(tr.value->>'name') ILIKE unaccent(?)) OR "+
-				"similarity(immutable_unaccent(name), immutable_unaccent(?)) > ? OR EXISTS ("+
-				"SELECT 1 FROM skus s JOIN variants v ON v.id = s.variant_id "+
-				"WHERE v.product_id = products.id AND ("+
-				"s.sku_code ILIKE ? OR s.barcode ILIKE ? OR s.scale_code ILIKE ? OR "+
-				"EXISTS (SELECT 1 FROM barcode_aliases ba WHERE ba.sku_id = s.id AND ba.code ILIKE ?) OR "+
-				"EXISTS (SELECT 1 FROM scale_code_aliases sca WHERE sca.sku_id = s.id AND sca.code ILIKE ?)"+
-				")"+
-				")",
-			pattern, pattern, pattern, *filter.Search, fuzzySearchSimilarityThreshold, pattern, pattern, pattern, pattern, pattern,
-		)
+	search := newProductSearch(filter.Search)
+	if search != nil {
+		where, args := search.where()
+		q = q.Where(where, args...)
 	}
 	if filter.UpdatedAfter != nil {
 		q = q.Where("updated_at > ?", *filter.UpdatedAfter)
@@ -202,7 +179,7 @@ func applyProductFilter(q *gorm.DB, filter pmsDomain.ProductFilter, includeAndCa
 		q = q.Where("products.status <> ? AND "+productStockTotalSQL+" > 0 AND "+productStockTotalSQL+" <= "+productLowStockThresholdSQL,
 			string(pmsDomain.ProductStatusArchived), settingsDomain.DefaultLowStockThreshold)
 	}
-	return q, pattern, nil
+	return q, search, nil
 }
 
 // productStockTotalSQL is a product's total stock: every movement of every
@@ -221,7 +198,7 @@ func (r *ProductRepo) List(ctx context.Context, filter pmsDomain.ProductFilter) 
 	if err != nil {
 		return nil, 0, err
 	}
-	q, pattern, err := applyProductFilter(ownTenant(ctx, tx.Model(&productModel{})), filter, true)
+	q, search, err := applyProductFilter(ownTenant(ctx, tx.Model(&productModel{})), filter, true)
 	if err != nil {
 		return nil, 0, fmt.Errorf("productRepo.List: %w", err)
 	}
@@ -247,29 +224,11 @@ func (r *ProductRepo) List(ctx context.Context, filter pmsDomain.ProductFilter) 
 			SQL: "array_position(?::uuid[], products.id), products.id", Vars: []any{"{" + strings.Join(filter.OrderByIDs, ",") + "}"}, WithoutParentheses: true,
 		}})
 	}
-	if filter.Search != nil && *filter.Search != "" {
-		// Barcode is the primary key a scan or a typed code is ever really
-		// about -- a product whose SKU code/barcode/scale code actually
-		// matches must outrank one that only fuzzy-matched by name, no
-		// matter how high that name similarity scores (a name containing
-		// the search term verbatim scores very high despite being
-		// functionally unrelated to what was scanned). Tier 0 (code hit,
-		// including a barcode/scale-code alias) always sorts before tier 1
-		// (name-only hit); similarity is only the tiebreak within a tier.
-		orderedQuery = q.Clauses(clause.OrderBy{
-			Expression: clause.Expr{
-				SQL: "CASE WHEN EXISTS (" +
-					"SELECT 1 FROM skus s JOIN variants v ON v.id = s.variant_id " +
-					"WHERE v.product_id = products.id AND (" +
-					"s.sku_code ILIKE ? OR s.barcode ILIKE ? OR s.scale_code ILIKE ? OR " +
-					"EXISTS (SELECT 1 FROM barcode_aliases ba WHERE ba.sku_id = s.id AND ba.code ILIKE ?) OR " +
-					"EXISTS (SELECT 1 FROM scale_code_aliases sca WHERE sca.sku_id = s.id AND sca.code ILIKE ?)" +
-					")" +
-					") THEN 0 ELSE 1 END, " +
-					"similarity(immutable_unaccent(name), immutable_unaccent(?)) DESC, name asc",
-				Vars: []interface{}{pattern, pattern, pattern, pattern, pattern, *filter.Search},
-			},
-		})
+	if search != nil {
+		// Relevance (productSearch.orderBy): a code hit first, then the
+		// closest names. Recency isn't a useful signal once the user has
+		// typed something specific to find.
+		orderedQuery = q.Clauses(clause.OrderBy{Expression: search.orderBy()})
 	}
 	if err := orderedQuery.Limit(limit).Offset(filter.Offset).Find(&rows).Error; err != nil {
 		return nil, 0, fmt.Errorf("productRepo.List: %w", err)

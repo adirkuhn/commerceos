@@ -37,6 +37,17 @@ func (s *stubListPackingQueue) Execute(_ context.Context, page, perPage int, vie
 	return &appoms.ListQueueResult{}, nil
 }
 
+// stubListPickingQueue is the packing stub plus the picking queue's search.
+type stubListPickingQueue struct {
+	stubListPackingQueue
+	gotSearch string
+}
+
+func (s *stubListPickingQueue) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay, search string) (*appoms.ListQueueResult, error) {
+	s.gotSearch = search
+	return s.stubListPackingQueue.Execute(ctx, page, perPage, view, day)
+}
+
 type stubReleaseLock struct {
 	err          error
 	gotSessionID string
@@ -79,7 +90,7 @@ type lockStubs struct {
 	releasePicking  *stubReleaseLock
 	takeOverPacking *stubTakeOverPacking
 	takeOverPicking *stubTakeOverPicking
-	pickingQueue    *stubListPackingQueue
+	pickingQueue    *stubListPickingQueue
 	queue           *stubListPackingQueue
 	startPacking    *stubStartOrResumePacking
 	startPicking    *stubStartOrResumePicking
@@ -122,7 +133,7 @@ func routerFor(role middleware.Role, h *omshandler.Handler) *gin.Engine {
 
 func newLockStubs() lockStubs {
 	return lockStubs{queue: &stubListPackingQueue{}, startPacking: &stubStartOrResumePacking{}, startPicking: &stubStartOrResumePicking{}, markPicked: &stubMarkOrderPicked{},
-		releasePacking: &stubReleaseLock{}, releasePicking: &stubReleaseLock{}, takeOverPacking: &stubTakeOverPacking{}, takeOverPicking: &stubTakeOverPicking{}, pickingQueue: &stubListPackingQueue{}}
+		releasePacking: &stubReleaseLock{}, releasePicking: &stubReleaseLock{}, takeOverPacking: &stubTakeOverPacking{}, takeOverPicking: &stubTakeOverPicking{}, pickingQueue: &stubListPickingQueue{}}
 }
 
 func TestListPackingQueue_returnsEntriesWithLocks(t *testing.T) {
@@ -170,6 +181,17 @@ func TestListQueues_passTheView(t *testing.T) {
 	assert.Equal(t, omsDomain.QueueViewFrozen, s.queue.gotView)
 	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=regular", nil).Code)
 	assert.Equal(t, omsDomain.QueueViewRegular, s.pickingQueue.gotView)
+}
+
+func TestListPickingQueue_passesTheSearch(t *testing.T) {
+	s := newLockStubs()
+	r := newTestRouterAs(middleware.RoleCustomerUser, s)
+
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue?view=regular&q=Jos%C3%A9", nil).Code)
+	assert.Equal(t, "José", s.pickingQueue.gotSearch)
+	assert.Equal(t, omsDomain.QueueViewRegular, s.pickingQueue.gotView)
+	require.Equal(t, http.StatusOK, doRequest(r, "GET", "/api/v1/picking-queue", nil).Code)
+	assert.Empty(t, s.pickingQueue.gotSearch)
 }
 
 func TestListQueues_passTheDeliveryDay(t *testing.T) {

@@ -52,3 +52,61 @@ fun isAtLeast(version: String, minimum: String): Boolean {
     }
     return true
 }
+
+/**
+ * The rules the server's role guard needs for what the app can change
+ * (backend/cmd/api/testdata/route_rules.golden). Receiving stock is open
+ * to every role (staff), like the scanner's booking.
+ */
+object Rules {
+    const val CHANGE_PRICE = "pms.skus.update"
+    const val RECOUNT = "wms.skus.recount"
+    /** Booking received goods into the general (un-lotted) stock: POST …/movements. */
+    const val ADD_MOVEMENT = "wms.sku_movements.create"
+    const val MARK_DAMAGED_LOST = "wms.skus.mark_damaged_lost"
+    const val ACKNOWLEDGE_EXPIRY = "wms.batch_expiry_acknowledgements.create"
+    const val CREATE_PROMOTION = "marketing.promotions.create"
+}
+
+/** What the signed-in user may see and do on the phone; the server still checks every call. */
+data class Abilities(
+    val upload: Boolean = false,
+    val orders: Boolean = false,
+    val products: Boolean = false,
+    val changePrice: Boolean = false,
+    val recount: Boolean = false,
+    val receive: Boolean = false,
+    val promote: Boolean = false,
+    val acknowledgeExpiry: Boolean = false,
+    /** Add received goods to the general stock (a batch takes them through receive, open to all). */
+    val addGeneral: Boolean = false,
+    /** Write stock off as damaged, lost or expired. */
+    val remove: Boolean = false,
+)
+
+/**
+ * Who may do what, as the admin's useCanWrite decides it: every role but
+ * customer_user may write, a customer_user only what its groups hold
+ * (GET /iam/me/permissions). A module that is off hides what belongs to
+ * it; a module the answer leaves out, or all when it could not be read, counts as it starts
+ * (backend/domain/settings/modules.go).
+ */
+fun abilitiesOf(role: String?, permissions: List<String>?, modules: List<ModuleState>?): Abilities {
+    if (role == null) return Abilities()
+    fun on(id: String, default: Boolean) = modules?.firstOrNull { it.id == id }?.enabled ?: default
+    fun may(rule: String) = role != READ_ONLY_ROLE || permissions?.contains(rule) == true
+    val catalog = on("catalog", true)
+    val warehouse = on("warehouse", true)
+    return Abilities(
+        upload = canUseIncoming(role, permissions, modules),
+        orders = warehouse,
+        products = catalog,
+        changePrice = catalog && may(Rules.CHANGE_PRICE),
+        recount = catalog && warehouse && may(Rules.RECOUNT),
+        receive = catalog && warehouse,
+        promote = catalog && on("marketing", true) && may(Rules.CREATE_PROMOTION),
+        acknowledgeExpiry = warehouse && may(Rules.ACKNOWLEDGE_EXPIRY),
+        addGeneral = catalog && warehouse && may(Rules.ADD_MOVEMENT),
+        remove = catalog && warehouse && may(Rules.MARK_DAMAGED_LOST),
+    )
+}

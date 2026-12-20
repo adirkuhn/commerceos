@@ -41,6 +41,13 @@ import platform.AVFoundation.AVLayerVideoGravityResizeAspectFill
 import platform.AVFoundation.AVMediaTypeVideo
 import platform.AVFoundation.AVMetadataMachineReadableCodeObject
 import platform.AVFoundation.AVMetadataObjectTypeQRCode
+import platform.AVFoundation.AVMetadataObjectTypeInterleaved2of5Code
+import platform.AVFoundation.AVMetadataObjectTypeITF14Code
+import platform.AVFoundation.AVMetadataObjectTypeCode39Code
+import platform.AVFoundation.AVMetadataObjectTypeCode128Code
+import platform.AVFoundation.AVMetadataObjectTypeUPCECode
+import platform.AVFoundation.AVMetadataObjectTypeEAN8Code
+import platform.AVFoundation.AVMetadataObjectTypeEAN13Code
 import platform.AVFoundation.authorizationStatusForMediaType
 import platform.AVFoundation.requestAccessForMediaType
 import platform.AuthenticationServices.ASPresentationAnchor
@@ -81,7 +88,28 @@ internal fun topViewController(): UIViewController? {
 }
 
 @Composable
-actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
+actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) =
+    CodeScanner(LocalTexts.current.scanHint, listOf(AVMetadataObjectTypeQRCode!!), onScanned, onCancel)
+
+@Composable
+actual fun BarcodeScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) =
+    CodeScanner(
+        LocalTexts.current.barcodeHint,
+        // UPC-A is read as EAN-13 with a leading 0; the lookup tries both (scanCandidates).
+        listOfNotNull(
+            AVMetadataObjectTypeEAN13Code, AVMetadataObjectTypeEAN8Code, AVMetadataObjectTypeUPCECode,
+            AVMetadataObjectTypeCode128Code, AVMetadataObjectTypeCode39Code, AVMetadataObjectTypeITF14Code,
+            AVMetadataObjectTypeInterleaved2of5Code,
+        ),
+        onScanned,
+        onCancel,
+    )
+
+@Composable
+actual fun SystemBack(enabled: Boolean, onBack: () -> Unit) = Unit
+
+@Composable
+private fun CodeScanner(hint: String, types: List<String>, onScanned: (String) -> Unit, onCancel: () -> Unit) {
     val t = LocalTexts.current
     val scanned by rememberUpdatedState(onScanned)
     var allowed by remember { mutableStateOf(AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo!!) == AVAuthorizationStatusAuthorized) }
@@ -99,11 +127,11 @@ actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (allowed) {
             UIKitView(
-                factory = { QrCameraView { text -> scanned(text) } },
+                factory = { CodeCameraView(types) { text -> scanned(text) } },
                 modifier = Modifier.fillMaxSize(),
                 onRelease = { it.stop() },
             )
-            Text(t.scanHint, color = Color.White, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
+            Text(hint, color = Color.White, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp))
         } else if (asked) {
             OnboardingPage(t.scanTitle, t.scanNoCamera) {
                 // iOS asks only once; after a no, the camera is allowed in Settings.
@@ -116,8 +144,8 @@ actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
     }
 }
 
-/** The back camera's picture, reading QR codes with AVFoundation; the first one read is handed over. */
-private class QrCameraView(private val onScanned: (String) -> Unit) :
+/** The back camera's picture, reading codes of [types] with AVFoundation; the first one read is handed over. */
+private class CodeCameraView(private val types: List<String>, private val onScanned: (String) -> Unit) :
     UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)), AVCaptureMetadataOutputObjectsDelegateProtocol {
     private val session = AVCaptureSession()
     private val preview = AVCaptureVideoPreviewLayer(session = session)
@@ -132,7 +160,7 @@ private class QrCameraView(private val onScanned: (String) -> Unit) :
             if (session.canAddOutput(output)) {
                 session.addOutput(output)
                 output.setMetadataObjectsDelegate(this, dispatch_get_main_queue())
-                output.metadataObjectTypes = listOf(AVMetadataObjectTypeQRCode!!)
+                output.metadataObjectTypes = types
             }
         }
         preview.videoGravity = AVLayerVideoGravityResizeAspectFill!!

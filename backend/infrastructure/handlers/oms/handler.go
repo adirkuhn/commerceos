@@ -141,7 +141,7 @@ type Handler struct {
 
 	resolvePackScanCode resolvePickScanCodeUC
 	locks               SessionLockUseCases
-	listPickingQueue    listPackingQueueUC
+	listPickingQueue    listPickingQueueUC
 	packedOrders        listPackedOrdersUC
 
 	origins salesOrderOriginLister
@@ -173,7 +173,7 @@ func NewHandler(
 	touchPackingSession touchPackingSessionUC, resetPackingSession resetPackingSessionUC,
 	scanPackItem scanPackItemUC, deletePackScan deletePackScanUC, completePacking completePackingUC,
 	buildPickList buildPickListUC, listPackingQueue listPackingQueueUC, markOrderPicked markOrderPickedUC,
-	resolvePackScanCode resolvePickScanCodeUC, locks SessionLockUseCases, listPickingQueue listPackingQueueUC,
+	resolvePackScanCode resolvePickScanCodeUC, locks SessionLockUseCases, listPickingQueue listPickingQueueUC,
 	listSalesOrderLineChanges listSalesOrderLineChangesUC,
 ) *Handler {
 	return &Handler{
@@ -301,7 +301,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 
 	h := NewHandler(
 		appoms.NewListSalesOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db)),
-		appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, lineItemRepo, repositories.NewSalesOrderPaymentRepo(db)),
+		appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, lineItemRepo, repositories.NewSalesOrderPaymentRepo(db)).WithBatches(linkRepo),
 		NewCreateSalesOrderUseCase(db, outboxRepo),
 		updateSalesOrder,
 		appoms.NewDeleteSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, recordMovement, outboxRepo),

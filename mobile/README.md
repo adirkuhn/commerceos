@@ -5,7 +5,7 @@ Compose Multiplatform: one Kotlin code base for the logic and the screens, with
 small platform parts for the camera, the document scanner, the file picker,
 the browser login and the phone's secret store.
 
-What it does (stage 2):
+What it does:
 
 - **Connect**: scan the QR code under *Settings › Account › Mobile app* in the
   admin (`commerceos://connect?server=…`), or type the server address. The app
@@ -19,13 +19,45 @@ What it does (stage 2):
   token is fetched with it on start and whenever the server answers 401.
   There is no password on the phone. *Sign out* revokes the device on the
   server; so does revoking it in the *Phones* list on the Users settings page.
+The signed-in app is laid out as the MoneyHarpy app: the shop in the top
+bar with an account menu (the Expiring tab switch, Sign out), tabs at the
+bottom and a round **+** button.
+
+- **+**: *Take photo* (ML Kit document scanner / VisionKit) and *Upload
+  file* (PDF or image) send to `POST /incoming-documents` (as
+  `purchase_invoice`, like email-in; reading the document proposes its real
+  kind) through an outbox
+  on the phone that keeps trying until the server takes them. Hidden when
+  the financial module is off or the user's role may not upload.
 - **Home**: orders to pack (regular and frozen), to pick and to ship today,
   and *Needs attention*, built from `/dashboard/today` the way the admin's
   Today page builds it. Pull down to refresh.
-- **Incoming**: *Take photo* (ML Kit document scanner / VisionKit) and
-  *Upload file* (PDF or image) send to `POST /incoming-documents` through an
-  outbox on the phone that keeps trying until the server takes them. Hidden
-  when the financial module is off or the user's role may not upload.
+- **Orders**: the picking queue (`GET /picking-queue`, all / regular /
+  frozen, searched by order number or customer with `q`); an order shows
+  its customer, ship-by or delivery day and the items to pick, each with
+  the batches (lot, expiry, how many when split) its stock was taken from
+  (`batches` on `GET /sales-orders/{id}`). Read only.
+- **Products**: search (`GET /pms/products?search=`: every word may match
+  anywhere, typos tolerated) or scan a barcode (EAN-13/8, UPC-A/E, Code
+  128/39, ITF; `GET /pms/skus/barcode-lookup/{code}`). A product shows its
+  price and sale price (*Change price*: a full-replace `PATCH
+  /pms/skus/{id}`, confirmed first) and its stock rows: the general stock
+  of each warehouse, then each batch not yet expired with its lot and
+  expiry. Tapping a row opens its sheet: *Add* (received goods: `POST
+  …/receive` with the batch, or a `receipt` movement through `POST
+  …/movements` for the general stock), *Remove* (`POST
+  …/mark-damaged-lost`, damaged, expired or lost) or *Recount* (`POST
+  …/recount`, the difference is booked); the sheet shows what the row will
+  hold and the button books it. *New batch* takes a lot, an expiry date
+  and a quantity (`POST …/receive`). *Create promotion* makes a promotion
+  for the SKU (`POST /promotions`). The server's own error text shows when
+  it refuses.
+- **Expiring**: the close-to-expiry list by window, with *Mark as seen*.
+  On by default; the account menu turns it off on this phone. Hidden when
+  the list answers 403 or 404 (no access, or no such feature).
+- Every action the user's role can't do is hidden (`GET
+  /iam/me/permissions`, the rules of `route_rules.golden`), and so is what
+  belongs to a module that is off.
 - Texts in English, Dutch and Brazilian Portuguese, following the phone.
 
 The contract with the server (device login, `/mobile/config`) is described in
@@ -35,7 +67,7 @@ the device-login pull request and the `iam` OpenAPI spec.
 
 | Path | What |
 |---|---|
-| `shared/src/commonMain` | Logic and screens: `connect` (server address), `auth` (PKCE, device token, access token refresh), `api` (ktor client, models), `home` (needs attention, who may upload), `outbox` (upload queue on disk), `app` (`AppModel`, the app's state), `ui` (Compose screens), `i18n` (texts) |
+| `shared/src/commonMain` | Logic and screens: `connect` (server address), `auth` (PKCE, device token, access token refresh), `api` (ktor client, models), `home` (needs attention, who may do what, the tabs), `orders`, `products` (the requests the tab sends), `expiring`, `settings` (this phone's own choices), `outbox` (upload queue on disk), `app` (`AppModel`, the app's state), `ui` (Compose screens), `i18n` (texts) |
 | `shared/src/commonTest` | Unit tests; they run on the JVM (Android host tests) and on the iOS simulator |
 | `shared/src/androidMain` | Keystore secret store, CameraX + ML Kit QR reader, ML Kit document scanner, file picker, Custom Tab |
 | `shared/src/iosMain` | Keychain secret store, AVFoundation QR reader, VisionKit scanner, document picker, `ASWebAuthenticationSession`, `MainViewController` |
@@ -62,7 +94,9 @@ Their jobs:
 - **Android smoke test** job: the minified app (the `minified` build type:
   the release build and its R8 rules, with the debug key) on an emulator,
   driven by `smokeTest` with UiAutomator: Connect, the QR scanner, sign-in
-  against a fake server, Home and Incoming. Any crash fails it. On a `v*` tag
+  against a fake server, then every tab, the + sheet, an order, a product,
+  the barcode camera and the Expiring switch. Any crash fails it; its
+  screenshots are the artifact `android-smoke-screenshots`. On a `v*` tag
   the release APK and its mapping are attached to the GitHub release only
   after it passed, as `commerceos-android-<tag>.apk` and
   `commerceos-android-<tag>-mapping.txt`.

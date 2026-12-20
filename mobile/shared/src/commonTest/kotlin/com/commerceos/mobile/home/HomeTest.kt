@@ -15,6 +15,14 @@ class HomeTest {
     }
 
     @Test
+    fun aProblemOpensTheTabThatShowsIt() {
+        assertEquals(AppTab.Expiring, attentionTab(Attention.ExpiredBatches))
+        assertEquals(AppTab.Expiring, attentionTab(Attention.ExpiringBatches))
+        assertEquals(AppTab.Orders, attentionTab(Attention.StockIssues))
+        assertNull(attentionTab(Attention.UnmatchedSkus), "linking SKUs is done in the admin")
+    }
+
+    @Test
     fun problemsComeInTheAdminsOrderDangerFirst() {
         val items = attentionItems(TodayQueue(stockIssues = 2, unmatchedSkus = 1, expiringBatches = 5, expiredBatches = 3))
         assertEquals(

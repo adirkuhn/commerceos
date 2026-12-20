@@ -93,7 +93,7 @@ func TestListPickingQueue_listsAwaitingPickingOrdersMarkingThoseInPacking(t *tes
 	scans := &stubPackScanRepo{sessionsWithScans: []string{"pack-2"}}
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, packingRepo, scans)
 
-	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{}, "")
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
@@ -112,7 +112,7 @@ func TestListPickingQueue_propagatesScanLookupError(t *testing.T) {
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{listResult: []omsDomain.SalesOrder{{ID: "so-1"}}},
 		&stubPickingSessionRepo{}, &stubPackingSessionRepo{activeBySalesOrders: []omsDomain.PackingSession{{ID: "p", SalesOrderID: "so-1"}}}, &stubPackScanRepo{withScansErr: boom})
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{}, "")
 
 	assert.ErrorIs(t, err, boom)
 }
@@ -146,7 +146,7 @@ func TestListPickingQueue_regularViewLeavesFrozenOrdersOut(t *testing.T) {
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		WithOwnDelivery(ownFrozen)
 
-	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{})
+	_, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{}, "")
 
 	require.NoError(t, err)
 	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
@@ -213,7 +213,7 @@ func TestListQueue_allViewHasNoTabCounts(t *testing.T) {
 	salesOrderRepo := &stubSalesOrderRepo{}
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{})
 
-	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{})
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewAll, omsDomain.QueueDay{}, "")
 
 	require.NoError(t, err)
 	assert.Nil(t, result.Counts)
@@ -228,7 +228,7 @@ func TestListPickingQueue_frozenViewNarrowsToTheNextDeliveryDayWithItsDayCounts(
 	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		WithOwnDelivery(ownFrozen)
 
-	result, err := uc.Execute(context.Background(), 2, 100, omsDomain.QueueViewFrozen, omsDomain.QueueDay{Next: true})
+	result, err := uc.Execute(context.Background(), 2, 100, omsDomain.QueueViewFrozen, omsDomain.QueueDay{Next: true}, "")
 
 	require.NoError(t, err)
 	require.NotNil(t, salesOrderRepo.gotDayFilter)
@@ -278,4 +278,21 @@ func TestListPackingQueue_countErrorsFail(t *testing.T) {
 	_, err = appoms.NewListPackingQueueUseCase(newMockGormDB(t), &stubSalesOrderRepo{dayCountErr: boom}, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
 		Execute(context.Background(), 1, 20, omsDomain.QueueViewFrozen, omsDomain.QueueDay{})
 	assert.ErrorIs(t, err, boom)
+}
+
+func TestListPickingQueue_searchNarrowsThePageButNotTheTabCounts(t *testing.T) {
+	salesOrderRepo := &stubSalesOrderRepo{countFor: frozenCount}
+	uc := appoms.NewListPickingQueueUseCase(newMockGormDB(t), salesOrderRepo, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+		WithOwnDelivery(ownFrozen)
+
+	result, err := uc.Execute(context.Background(), 1, 20, omsDomain.QueueViewRegular, omsDomain.QueueDay{}, "  1042 ")
+
+	require.NoError(t, err)
+	assert.Equal(t, "1042", salesOrderRepo.gotListFilter.Search)
+	assert.True(t, salesOrderRepo.gotListFilter.AwaitingPicking)
+	require.NotNil(t, result.Counts)
+	assert.Equal(t, appoms.QueueCounts{Regular: 130, Frozen: 7}, *result.Counts, "the tabs count the whole queue")
+	for _, f := range salesOrderRepo.gotCountFilters {
+		assert.Empty(t, f.Search)
+	}
 }

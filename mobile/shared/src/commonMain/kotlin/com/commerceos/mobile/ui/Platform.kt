@@ -27,3 +27,15 @@ expect fun rememberFilePicker(onFiles: (List<Upload>) -> Unit): () -> Unit
  */
 @Composable
 expect fun rememberBrowser(onRedirect: (String) -> Unit): (url: String) -> Unit
+
+/**
+ * The camera reading a product barcode (EAN-13, EAN-8, UPC-A, UPC-E,
+ * Code 128, Code 39, ITF); the first one read is handed over, as text,
+ * for a lookup. Android: CameraX + ML Kit; iOS: AVFoundation.
+ */
+@Composable
+expect fun BarcodeScanner(onScanned: (String) -> Unit, onCancel: () -> Unit)
+
+/** The system back (Android's back gesture) closes what is open; iOS has none, the screen's own back arrow does. */
+@Composable
+expect fun SystemBack(enabled: Boolean, onBack: () -> Unit)

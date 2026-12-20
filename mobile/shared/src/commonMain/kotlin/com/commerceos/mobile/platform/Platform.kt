@@ -9,6 +9,15 @@ interface SecretStore {
     suspend fun put(key: String, value: String?)
 }
 
+/** A store in memory, for what need not outlive the app. */
+class MemorySecretStore : SecretStore {
+    private val values = mutableMapOf<String, String>()
+    override suspend fun get(key: String): String? = values[key]
+    override suspend fun put(key: String, value: String?) {
+        if (value == null) values.remove(key) else values[key] = value
+    }
+}
+
 /** The platform's secret store: Android values sealed with a Keystore key, iOS Keychain items. */
 expect class SecureStore() : SecretStore {
     override suspend fun get(key: String): String?
@@ -29,3 +38,6 @@ expect fun outboxDirectory(): String
 
 /** An HTTP client on the platform's own network stack. */
 expect fun httpClient(): HttpClient
+
+/** This phone's time zone's offset from UTC at [epochMillis], in seconds (summer time included). */
+expect fun utcOffsetSeconds(epochMillis: Long): Int

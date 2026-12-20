@@ -192,6 +192,13 @@ func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.List
 	if filter.Frozen != nil {
 		q = withFrozen(q, *filter.Frozen)
 	}
+	if s := strings.TrimSpace(filter.Search); s != "" {
+		// The same expressions as the trigram indexes
+		// idx_sales_orders_number_trgm / idx_sales_orders_billing_name_trgm.
+		pattern := "%" + escapeLike(s) + "%"
+		q = q.Where("(immutable_unaccent(sales_orders.number) ILIKE immutable_unaccent(?) OR "+
+			"immutable_unaccent(sales_orders.billing_first_name || ' ' || sales_orders.billing_last_name) ILIKE immutable_unaccent(?))", pattern, pattern)
+	}
 	return q
 }
 

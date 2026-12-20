@@ -26,3 +26,10 @@ fun attentionItems(queue: TodayQueue): List<AttentionItem> = buildList {
     if (queue.expiringBatches > 0) add(AttentionItem(Attention.ExpiringBatches, queue.expiringBatches))
     if (queue.unmatchedSkus > 0) add(AttentionItem(Attention.UnmatchedSkus, queue.unmatchedSkus))
 }
+
+/** The tab that shows a problem, when the phone has one: tapping it there opens that tab. */
+fun attentionTab(kind: Attention): AppTab? = when (kind) {
+    Attention.ExpiredBatches, Attention.ExpiringBatches -> AppTab.Expiring
+    Attention.StockIssues -> AppTab.Orders
+    Attention.UnmatchedSkus -> null
+}

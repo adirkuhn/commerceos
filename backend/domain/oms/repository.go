@@ -107,6 +107,10 @@ type ListSalesOrdersFilter struct {
 	// Frozen nil means "don't filter on this" -- see FrozenFilter;
 	// powers the picking/packing queues' regular and frozen views.
 	Frozen *FrozenFilter
+	// Search empty means "don't filter on this" -- otherwise narrows to
+	// orders whose number or billing customer's name contains it, accents
+	// and case aside (the picking queue's search, q).
+	Search string
 }
 
 type SalesOrderRepository interface {
@@ -249,6 +253,26 @@ type SalesOrderLineItemStockMovement struct {
 	BatchID       *string
 	QuantityDelta int64
 	CreatedAt     time.Time
+}
+
+// LineItemBatch is how much of a line item's stock was taken from one
+// batch (lot): the net of every movement linked to the line on that
+// batch, so a restock that put some back is already subtracted. Stock
+// taken from the general, un-lotted ledger has no batch and no
+// LineItemBatch.
+type LineItemBatch struct {
+	LineItemID string
+	BatchID    string
+	LotNumber  string
+	ExpiryDate *time.Time
+	Quantity   int64
+}
+
+// LineItemBatchReader reads which batches the given line items took their
+// stock from, keyed by line item id, soonest expiry first: one query for
+// every line, a line with nothing taken from a batch is absent.
+type LineItemBatchReader interface {
+	BatchesByLineItems(ctx context.Context, lineItemIDs []string) (map[string][]LineItemBatch, error)
 }
 
 type SalesOrderLineItemStockMovementRepository interface {

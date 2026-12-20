@@ -37,7 +37,7 @@ fun App(model: AppModel) {
                         onSignIn = { scope.launch { model.startSignIn()?.let(browser) } },
                         onChangeServer = model::changeServer,
                     )
-                    is Screen.Home -> HomeScreen(model, s)
+                    is Screen.Home -> MainScreen(model, s)
                 }
             }
         }

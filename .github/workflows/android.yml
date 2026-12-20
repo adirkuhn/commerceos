@@ -114,8 +114,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # The minified app on an Android emulator: Connect, the QR scanner (the
-  # emulator's virtual camera), sign-in against a fake server, Home and
-  # Incoming. Any crash fails it (mobile/smokeTest).
+  # emulator's virtual camera), sign-in against a fake server, then every
+  # tab (Home, the + sheet, Orders, Products with the barcode camera,
+  # Expiring and its switch). Any crash fails it (mobile/smokeTest); the
+  # screenshots it takes are the artifact android-smoke-screenshots.
   android-smoke:
     name: Android smoke test (minified, emulator)
     needs: changes
@@ -155,8 +157,16 @@ jobs:
           working-directory: mobile
           script: |
             adb logcat -b crash -c || true
-            ./gradlew :smokeTest:connectedCheck || { adb logcat -b crash -d; exit 1; }
+            ./gradlew :smokeTest:connectedCheck || { adb pull /data/local/tmp/smoke-screenshots smoke-screenshots || true; adb logcat -b crash -d; exit 1; }
+            adb pull /data/local/tmp/smoke-screenshots smoke-screenshots || true
             adb logcat -b crash -d > crash.log; if [ -s crash.log ]; then cat crash.log; echo "::error::The phone's crash log is not empty"; exit 1; fi
+      - name: Screenshots of every tab
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: android-smoke-screenshots
+          path: mobile/smoke-screenshots/
+          if-no-files-found: ignore
       - name: Test report
         if: failure()
         uses: actions/upload-artifact@v5
