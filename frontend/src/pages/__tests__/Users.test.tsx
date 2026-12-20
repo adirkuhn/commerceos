@@ -22,6 +22,12 @@ vi.mock('../../team/api', () => ({
   revokeInvite: vi.fn(),
 }))
 
+vi.mock('../../devices/api', () => ({
+  listDevices: vi.fn().mockResolvedValue([]),
+  revokeDevice: vi.fn(),
+  revokeUserDevices: vi.fn().mockResolvedValue({ revoked: 0 }),
+}))
+
 vi.mock('../../iam/api', () => ({
   listGroups: vi.fn(),
   createGroup: vi.fn(),
@@ -39,6 +45,7 @@ vi.mock('../../iam/api', () => ({
 
 import * as teamApi from '../../team/api'
 import * as iamApi from '../../iam/api'
+import * as devicesApi from '../../devices/api'
 import { acceptConfirm } from '../../test/confirm'
 
 function member(overrides: Partial<CompanyMember> = {}): CompanyMember {
@@ -112,6 +119,8 @@ describe('Users page — real member data', () => {
     fireEvent.change(screen.getByLabelText(/role for alex voorbeeld/i), { target: { value: 'customer_user' } })
 
     await waitFor(() => expect(teamApi.updateMemberRole).toHaveBeenCalledWith('test-token', 'm-1', 'customer_user'))
+    // lm2 confirmed: the user's phones are signed out to pick up the new role.
+    await waitFor(() => expect(devicesApi.revokeUserDevices).toHaveBeenCalledWith('test-token', 'u-1'))
   })
 
   it('removes a member after confirming', async () => {

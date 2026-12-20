@@ -114,6 +114,10 @@ PUT /api/v1/fx/rates/:currencyCode/:date -> finance.rates.update
 PUT /api/v1/fx/settings -> finance.settings.update
 POST /api/v1/handovers -> staff
 POST /api/v1/handovers/scan -> staff
+DELETE /api/v1/iam/devices/:id -> staff
+POST /api/v1/iam/devices/authorizations -> staff
+POST /api/v1/iam/devices/session -> public
+POST /api/v1/iam/devices/token -> public
 POST /api/v1/iam/groups -> iam.groups.create
 DELETE /api/v1/iam/groups/:id -> iam.groups.delete
 PATCH /api/v1/iam/groups/:id -> iam.groups.update
@@ -125,6 +129,7 @@ POST /api/v1/iam/scanner-pairing -> staff
 POST /api/v1/iam/scanner-pairing/claim -> public
 POST /api/v1/iam/scanner-pairing/claim-token -> staff
 POST /api/v1/iam/scanner-pairing/refresh -> staff
+DELETE /api/v1/iam/users/:user_id/devices -> iam.user_devices.delete
 POST /api/v1/incoming-documents -> finance.incoming_documents.create
 DELETE /api/v1/incoming-documents/:id -> finance.incoming_documents.delete
 PUT /api/v1/incoming-documents/:id -> finance.incoming_documents.update

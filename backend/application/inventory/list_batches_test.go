@@ -3,6 +3,7 @@ package inventory_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -122,4 +123,41 @@ func TestListBatches_doesNotDuplicateGeneralLedgerRowForWarehouseWithActivity(t 
 	require.NoError(t, err)
 	require.Len(t, batches, 1)
 	require.Equal(t, int64(7), batches[0].Quantity)
+}
+
+func TestListBatches_hideExpiredLeavesOutBatchesThatExpiredBeforeToday(t *testing.T) {
+	day := func(s string) *time.Time { d, _ := time.Parse("2006-01-02", s); return &d }
+	batchRepo := &stubBatchRepo{batches: []invDomain.Batch{
+		{ID: "yesterday", SKUID: "sku-1", WarehouseID: "wh-1", ExpiryDate: day("2030-05-09")},
+		{ID: "today", SKUID: "sku-1", WarehouseID: "wh-1", ExpiryDate: day("2030-05-10")},
+		{ID: "tomorrow", SKUID: "sku-1", WarehouseID: "wh-1", ExpiryDate: day("2030-05-11")},
+		{ID: "no-expiry", SKUID: "sku-1", WarehouseID: "wh-1"},
+	}}
+	warehouseRepo := &stubWarehouseRepo{warehouses: []invDomain.Warehouse{{ID: "wh-1"}}}
+	uc := appinv.NewListBatchesUseCase(newMockGormDB(t), batchRepo, &stubStockMovementRepo{}, warehouseRepo).
+		WithClock(func() time.Time { return time.Date(2030, 5, 10, 15, 0, 0, 0, time.UTC) })
+
+	batches, err := uc.ExecuteWith(context.Background(), "sku-1", appinv.ListBatchesOptions{HideExpired: true})
+
+	require.NoError(t, err)
+	var ids []string
+	for _, b := range batches {
+		if b.IsGeneralLedger {
+			ids = append(ids, "general")
+			continue
+		}
+		ids = append(ids, b.ID)
+	}
+	require.Equal(t, []string{"general", "today", "tomorrow", "no-expiry"}, ids, "the general stock is no batch and stays")
+}
+
+func TestListBatches_withoutHideExpiredListsEveryBatch(t *testing.T) {
+	past, _ := time.Parse("2006-01-02", "2000-01-01")
+	batchRepo := &stubBatchRepo{batches: []invDomain.Batch{{ID: "old", SKUID: "sku-1", WarehouseID: "wh-1", ExpiryDate: &past}}}
+	uc := appinv.NewListBatchesUseCase(newMockGormDB(t), batchRepo, &stubStockMovementRepo{}, &stubWarehouseRepo{})
+
+	batches, err := uc.ExecuteWith(context.Background(), "sku-1", appinv.ListBatchesOptions{})
+
+	require.NoError(t, err)
+	require.Len(t, batches, 2)
 }

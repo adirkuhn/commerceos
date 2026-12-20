@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"fmt"
+	"time"
 
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -14,10 +15,41 @@ type ListBatchesUseCase struct {
 	batchRepo     invDomain.BatchRepository
 	movementRepo  invDomain.StockMovementRepository
 	warehouseRepo invDomain.WarehouseRepository
+	now           func() time.Time
 }
 
 func NewListBatchesUseCase(db *gorm.DB, batchRepo invDomain.BatchRepository, movementRepo invDomain.StockMovementRepository, warehouseRepo invDomain.WarehouseRepository) *ListBatchesUseCase {
-	return &ListBatchesUseCase{db: db, batchRepo: batchRepo, movementRepo: movementRepo, warehouseRepo: warehouseRepo}
+	return &ListBatchesUseCase{db: db, batchRepo: batchRepo, movementRepo: movementRepo, warehouseRepo: warehouseRepo, now: time.Now}
+}
+
+// WithClock sets what "today" is (tests).
+func (uc *ListBatchesUseCase) WithClock(now func() time.Time) *ListBatchesUseCase {
+	uc.now = now
+	return uc
+}
+
+// ListBatchesOptions narrow the list.
+type ListBatchesOptions struct {
+	// HideExpired leaves out batches whose expiry date is before today
+	// (UTC). The general (un-lotted) stock rows are no batch and stay.
+	HideExpired bool
+}
+
+// ExecuteWith is Execute narrowed by opts.
+func (uc *ListBatchesUseCase) ExecuteWith(ctx context.Context, skuID string, opts ListBatchesOptions) ([]invDomain.Batch, error) {
+	batches, err := uc.Execute(ctx, skuID)
+	if err != nil || !opts.HideExpired {
+		return batches, err
+	}
+	now := uc.now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	kept := batches[:0]
+	for _, b := range batches {
+		if !b.ExpiredBefore(today) {
+			kept = append(kept, b)
+		}
+	}
+	return kept, nil
 }
 
 // Execute returns one row per warehouse the SKU has any general (un-lotted)

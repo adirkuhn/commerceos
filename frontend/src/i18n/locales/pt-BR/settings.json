@@ -361,7 +361,10 @@
     "customFieldsKeywords": "campos personalizados, campos extras, número do pedido, centro de custo, obrigatório, PDF",
     "exchangeRates": "Taxas de câmbio",
     "exchangeRatesText": "Taxas por dia, digitadas ou do BCE",
-    "exchangeRatesKeywords": "taxa de câmbio, moeda, BCE, euro, dólar, FX, conversão, taxa de referência"
+    "exchangeRatesKeywords": "taxa de câmbio, moeda, BCE, euro, dólar, FX, conversão, taxa de referência",
+    "mobileApp": "App de celular",
+    "mobileAppText": "Conecte o app CommerceOS no celular e veja seus celulares",
+    "mobileAppKeywords": "celular, telefone, app, Android, QR code, dispositivos, sair, revogar"
   },
   "security": {
     "open": "Abrir lm2",

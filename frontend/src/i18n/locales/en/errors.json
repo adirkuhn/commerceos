@@ -1156,5 +1156,11 @@
   "PAYMENT_MERGE_LOCKED": "The payment to remove is booked in a closed year, a filed VAT period or before the books start, so it cannot be removed.",
   "PRODUCT_MERGE_CHANNEL_CONFLICT": "Both products are listed on the same sales channel, each under its own id there. Merging would break that channel's sync: unlink the duplicate's listing (or remove the product in the channel) first.",
   "INVOICE_ORDER_NOT_PAID": "The order of this invoice was not paid at checkout, so there is no order payment to record.",
-  "INVOICE_ORDER_PAYMENT_DIFFERS": "The order was paid a different amount than the invoice comes to. Record the payment by hand."
+  "INVOICE_ORDER_PAYMENT_DIFFERS": "The order was paid a different amount than the invoice comes to. Record the payment by hand.",
+  "DEVICE_CHALLENGE_INVALID": "The app sent an invalid sign-in request. Start connecting again from the app.",
+  "DEVICE_CODE_INVALID": "This sign-in code is invalid, expired or already used. Sign in again from the app.",
+  "DEVICE_NAME_INVALID": "The phone's name must be 1 to 100 characters.",
+  "DEVICE_NOT_FOUND": "Phone not found.",
+  "DEVICE_REVOKED": "This phone is signed out. Sign in again.",
+  "DEVICE_ROLE_NOT_ALLOWED": "Only a shop's own users can connect a phone."
 }

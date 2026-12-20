@@ -1,0 +1,177 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Mobile App Auth API
+  version: "1.0"
+  description: >
+    Public, unauthenticated calls of the CommerceOS phone app. The access
+    token a session returns is a CommerceOS HS256 JWT with the same claims
+    as any other, validated by the same middleware; it lasts an hour.
+servers:
+  - url: /api/v1
+
+paths:
+  /mobile/config:
+    get:
+      operationId: getMobileConfig
+      summary: What the app needs to connect to this server
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MobileConfigResponse'
+
+  /iam/devices/token:
+    post:
+      operationId: exchangeDeviceCode
+      summary: Trade the one-time code for a device token
+      description: >
+        The code works once: the first try spends it, right or wrong. A
+        wrong code_verifier, an unknown, expired or used code all answer
+        400 DEVICE_CODE_INVALID. Rate-limited per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeDeviceCodeRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceLoginResponse'
+        '400':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+
+  /iam/devices/session:
+    post:
+      operationId: startDeviceSession
+      summary: Trade the device token for an access token (1h)
+      description: >
+        A revoked device or an unknown token answers 401 DEVICE_REVOKED:
+        the app signs in again. Rate-limited per IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartDeviceSessionRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceSessionResponse'
+        '401':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    MobileConfig:
+      type: object
+      required: [name, login_url, min_app_version]
+      properties:
+        name: { type: string }
+        login_url: { type: string }
+        min_app_version: { type: string }
+
+    MobileConfigResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/MobileConfig' }
+        error: { nullable: true }
+
+    ExchangeDeviceCodeRequest:
+      type: object
+      required: [code, code_verifier]
+      properties:
+        code: { type: string }
+        code_verifier: { type: string }
+
+    StartDeviceSessionRequest:
+      type: object
+      required: [device_token]
+      properties:
+        device_token: { type: string }
+
+    DeviceUser:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id: { type: string }
+        name:
+          type: string
+          description: Empty -- users live in lm2; the app shows the role.
+        email:
+          type: string
+          description: Empty -- users live in lm2.
+        role: { type: string }
+
+    DeviceTenant:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name:
+          type: string
+          description: The shop's trading name, else its legal name (company settings); may be empty.
+
+    DeviceLogin:
+      type: object
+      required: [device_id, device_token, access_token, access_expires_at, user, tenant]
+      properties:
+        device_id: { type: string }
+        device_token: { type: string }
+        access_token: { type: string }
+        access_expires_at: { type: string, format: date-time }
+        user: { $ref: '#/components/schemas/DeviceUser' }
+        tenant: { $ref: '#/components/schemas/DeviceTenant' }
+
+    DeviceLoginResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/DeviceLogin' }
+        error: { nullable: true }
+
+    DeviceSession:
+      type: object
+      required: [access_token, access_expires_at]
+      properties:
+        access_token: { type: string }
+        access_expires_at: { type: string, format: date-time }
+
+    DeviceSessionResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/DeviceSession' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

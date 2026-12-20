@@ -130,6 +130,13 @@ paths:
       summary: List every batch recorded for a SKU
       parameters:
         - $ref: '#/components/parameters/skuId'
+        - name: hide_expired
+          in: query
+          required: false
+          description: >
+            Leave out batches whose expiry date is before today (UTC). The
+            general (un-lotted) stock rows are no batch and stay.
+          schema: { type: boolean }
       responses:
         '200':
           description: ok

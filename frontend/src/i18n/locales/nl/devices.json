@@ -1,0 +1,37 @@
+{
+  "title": "Mobiele app",
+  "subtitle": "Gebruik CommerceOS op je telefoon.",
+  "qrTitle": "QR-code om de CommerceOS-app te verbinden",
+  "scanHint": "Open de CommerceOS-app op je telefoon en scan deze code, of typ het adres hieronder.",
+  "address": "Serveradres",
+  "openOnPhone": "Openen op deze telefoon",
+  "download": "Download de Android-app",
+  "showAll": "Toon alle telefoons van de winkel",
+  "phones": "Telefoons",
+  "none": "Er is nog geen telefoon aangemeld.",
+  "connected": "verbonden {{date}}",
+  "lastSeen": "laatst gebruikt {{date}}",
+  "revokedOn": "Ingetrokken {{date}}",
+  "revoke": "Intrekken",
+  "revokeNamed": "{{name}} intrekken",
+  "revokeTitle": "{{name}} intrekken?",
+  "revokeMessage": "De telefoon wordt meteen afgemeld en moet opnieuw aanmelden.",
+  "loadFailed": "De telefoons konden niet worden geladen.",
+  "revokeFailed": "De telefoon kon niet worden ingetrokken.",
+  "revokeUserFailed": "De wijziging is opgeslagen, maar het afmelden van de telefoons van deze gebruiker mislukte: {{error}}",
+  "login": {
+    "title": "Verbind je telefoon",
+    "signInFor": "Meld je aan om {{name}} te verbinden.",
+    "allowQuestion": "{{name}} met je account verbinden?",
+    "allowText": "De CommerceOS-app op deze telefoon blijft als jou aangemeld tot je hem intrekt via Instellingen ▸ Mobiele app.",
+    "allow": "Telefoon verbinden",
+    "connecting": "Verbinden…",
+    "cancel": "Annuleren",
+    "failed": "De telefoon kon niet worden verbonden. Probeer het opnieuw vanuit de app.",
+    "invalid": {
+      "redirect": "Deze aanmeldlink komt niet van de CommerceOS-app. Begin opnieuw vanuit de app.",
+      "challenge": "Deze aanmeldlink is onvolledig. Begin opnieuw vanuit de app.",
+      "deviceName": "Deze aanmeldlink heeft geen telefoonnaam. Begin opnieuw vanuit de app."
+    }
+  }
+}

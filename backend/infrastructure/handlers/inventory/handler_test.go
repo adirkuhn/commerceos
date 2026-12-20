@@ -108,11 +108,13 @@ type stubDeleteBatch struct{ err error }
 func (s *stubDeleteBatch) Execute(_ context.Context, _ string) error { return s.err }
 
 type stubListBatches struct {
-	out []invDomain.Batch
-	err error
+	out  []invDomain.Batch
+	err  error
+	opts appinventory.ListBatchesOptions
 }
 
-func (s *stubListBatches) Execute(_ context.Context, _ string) ([]invDomain.Batch, error) {
+func (s *stubListBatches) ExecuteWith(_ context.Context, _ string, opts appinventory.ListBatchesOptions) ([]invDomain.Batch, error) {
+	s.opts = opts
 	return s.out, s.err
 }
 
@@ -518,6 +520,20 @@ func TestListBatchesHandler_returnsBatches(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "LOT-1")
+}
+
+func TestListBatchesHandler_passesHideExpired(t *testing.T) {
+	list := &stubListBatches{}
+	h := newBatchTestHandler(&stubCreateBatch{}, &stubUpdateBatch{}, &stubDeleteBatch{}, list,
+		&stubGetSKUStockLevel{}, &stubRecordStockMovement{}, &stubRecordRecount{}, &stubTransferStock{}, &stubMarkDamagedOrLost{})
+
+	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/inventory/skus/sku-1/batches?hide_expired=true", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.True(t, list.opts.HideExpired)
+
+	w = doRequest(newTestRouter(h), http.MethodGet, "/api/v1/inventory/skus/sku-1/batches", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.False(t, list.opts.HideExpired)
 }
 
 func TestListBatchesHandler_includesQuantityAndGeneralLedgerRow(t *testing.T) {

@@ -359,7 +359,10 @@
     "customFieldsKeywords": "custom fields, extra fields, own fields, PO number, cost centre, required, PDF",
     "exchangeRates": "Exchange rates",
     "exchangeRatesText": "Rates per day, typed in or from the ECB",
-    "exchangeRatesKeywords": "exchange rate, currency, ECB, euro, dollar, FX, conversion, reference rate"
+    "exchangeRatesKeywords": "exchange rate, currency, ECB, euro, dollar, FX, conversion, reference rate",
+    "mobileApp": "Mobile app",
+    "mobileAppText": "Connect the CommerceOS phone app and see your phones",
+    "mobileAppKeywords": "phone, mobile, app, Android, QR code, devices, sign out, revoke"
   },
   "security": {
     "open": "Open lm2",

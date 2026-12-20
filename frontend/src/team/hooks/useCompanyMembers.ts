@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react'
 import type { CompanyMember, MemberRole } from '../types'
 import * as api from '../api'
 import { apiErrorText } from '../../api/apiErrorText'
+import { revokeUserDevices } from '../../devices/api'
 
 interface UseCompanyMembersState {
   members: CompanyMember[]
@@ -37,15 +38,37 @@ export function useCompanyMembers(token: string): UseCompanyMembersState & UseCo
 
   useEffect(() => { load() }, [load])
 
+  // Users live in lm2, so a phone keeps the role it signed in with: once
+  // lm2 confirmed a role change or a removal (a failed lm2 call throws
+  // first and revokes nothing), every phone of the user is signed out and
+  // must sign in again.
+  const signOutPhones = useCallback(async (membershipId: string) => {
+    const member = members.find(m => m.membership_id === membershipId)
+    if (!member) return
+    try {
+      await revokeUserDevices(token, member.user_id)
+    } catch (e) {
+      throw new Error(i18next.t('devices:revokeUserFailed', { error: apiErrorText(e) ?? '' }))
+    }
+  }, [token, members])
+
   const updateRole = useCallback(async (membershipId: string, role: MemberRole) => {
     await api.updateMemberRole(token, membershipId, role)
-    await load()
-  }, [token, load])
+    try {
+      await signOutPhones(membershipId)
+    } finally {
+      await load()
+    }
+  }, [token, load, signOutPhones])
 
   const remove = useCallback(async (membershipId: string) => {
     await api.removeMember(token, membershipId)
-    await load()
-  }, [token, load])
+    try {
+      await signOutPhones(membershipId)
+    } finally {
+      await load()
+    }
+  }, [token, load, signOutPhones])
 
   return { members, loading, error, refresh: load, updateRole, remove }
 }

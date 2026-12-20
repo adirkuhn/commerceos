@@ -1,0 +1,37 @@
+{
+  "title": "App de celular",
+  "subtitle": "Use o CommerceOS no seu celular.",
+  "qrTitle": "QR code para conectar o app CommerceOS",
+  "scanHint": "Abra o app CommerceOS no celular e escaneie este código, ou digite o endereço abaixo.",
+  "address": "Endereço do servidor",
+  "openOnPhone": "Abrir neste celular",
+  "download": "Baixar o app para Android",
+  "showAll": "Mostrar todos os celulares da loja",
+  "phones": "Celulares",
+  "none": "Nenhum celular conectado ainda.",
+  "connected": "conectado {{date}}",
+  "lastSeen": "último uso {{date}}",
+  "revokedOn": "Revogado {{date}}",
+  "revoke": "Revogar",
+  "revokeNamed": "Revogar {{name}}",
+  "revokeTitle": "Revogar {{name}}?",
+  "revokeMessage": "O celular sai na hora e precisa entrar de novo.",
+  "loadFailed": "Não foi possível carregar os celulares.",
+  "revokeFailed": "Não foi possível revogar o celular.",
+  "revokeUserFailed": "A mudança foi salva, mas não foi possível desconectar os celulares deste usuário: {{error}}",
+  "login": {
+    "title": "Conecte seu celular",
+    "signInFor": "Entre para conectar {{name}}.",
+    "allowQuestion": "Conectar {{name}} à sua conta?",
+    "allowText": "O app CommerceOS neste celular fica conectado como você até você revogá-lo em Configurações ▸ App de celular.",
+    "allow": "Conectar celular",
+    "connecting": "Conectando…",
+    "cancel": "Cancelar",
+    "failed": "Não foi possível conectar o celular. Tente de novo pelo app.",
+    "invalid": {
+      "redirect": "Este link de login não é do app CommerceOS. Comece de novo pelo app.",
+      "challenge": "Este link de login está incompleto. Comece de novo pelo app.",
+      "deviceName": "Este link de login não tem o nome do celular. Comece de novo pelo app."
+    }
+  }
+}
