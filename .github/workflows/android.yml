@@ -68,7 +68,7 @@ jobs:
       # Maven Central sometimes answers 429 to GitHub runners: each Gradle
       # step retries once after a minute, as the smoke test's build does.
       - name: Shared tests and debug APK
-        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug || { sleep 60; ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug; }
+        run: ./ci-gradle.sh :shared:testAndroidHostTest :androidApp:assembleDebug
       - name: Test report
         if: failure()
         uses: actions/upload-artifact@v5
@@ -90,13 +90,13 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
+          trap 'rm -f "$RUNNER_TEMP/release.p12"' EXIT
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             test -n "$ANDROID_KEYSTORE_BASE64" || { echo "::error::ANDROID_KEYSTORE_BASE64 secret missing"; exit 1; }
             export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.p12"
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
           fi
-          ./gradlew :androidApp:assembleRelease || { sleep 60; ./gradlew :androidApp:assembleRelease; }
-          rm -f "$RUNNER_TEMP/release.p12"
+          ./ci-gradle.sh :androidApp:assembleRelease
       # R8's mapping turns a release crash's stack trace back into names
       # (retrace); each build has its own.
       - uses: actions/upload-artifact@v5
@@ -137,7 +137,7 @@ jobs:
       # Maven Central sometimes answers the shared runners with 429 Too Many
       # Requests; a second try a minute later gets through.
       - name: Build the minified app and the smoke test
-        run: ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified || { sleep 60; ./gradlew :androidApp:assembleMinified :smokeTest:assembleMinified; }
+        run: ./ci-gradle.sh :androidApp:assembleMinified :smokeTest:assembleMinified
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -194,3 +194,11 @@ jobs:
           cp release/mapping/release/mapping.txt "$mapping"
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
           gh release upload "$TAG" "$apk" "$mapping" --clobber
+          # The fixed download the admin's "Download the Android app" link
+          # points at: releases/download/android-latest/commerceos-android.apk.
+          # A tag without Android changes builds no APK, so this keeps the
+          # newest one.
+          cp "$apk" commerceos-android.apk
+          gh release view android-latest > /dev/null 2>&1 || gh release create android-latest --target "$GITHUB_SHA" --latest=false --title "CommerceOS Android app" --notes "The newest CommerceOS Android app."
+          gh release edit android-latest --notes "The newest CommerceOS Android app: $TAG."
+          gh release upload android-latest commerceos-android.apk --clobber

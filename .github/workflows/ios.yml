@@ -119,3 +119,9 @@ jobs:
           cp CommerceOS-unsigned.ipa "$ipa"
           gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
           gh release upload "$TAG" "$ipa" --clobber
+          # The newest IPA also at a fixed address, for AltStore:
+          # releases/download/ios-latest/commerceos-ios-unsigned.ipa.
+          cp CommerceOS-unsigned.ipa commerceos-ios-unsigned.ipa
+          gh release view ios-latest > /dev/null 2>&1 || gh release create ios-latest --target "$GITHUB_SHA" --latest=false --title "CommerceOS iPhone app (unsigned)" --notes "The newest CommerceOS iPhone app, unsigned, for AltStore."
+          gh release edit ios-latest --notes "The newest CommerceOS iPhone app, unsigned, for AltStore: $TAG."
+          gh release upload ios-latest commerceos-ios-unsigned.ipa --clobber

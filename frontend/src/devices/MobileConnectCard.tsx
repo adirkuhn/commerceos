@@ -5,7 +5,9 @@ import { appEnv } from '../config/appEnv'
 import { connectLink, mobileServerAddress } from './mobileLogin'
 
 // Where the Android app is published.
-export const APP_DOWNLOAD_URL = 'https://github.com/adirkuhn/commerceos/releases'
+// The newest Android APK: the release pipeline (android.yml) keeps it on the
+// fixed android-latest release, also when a tag changed no app code.
+export const APP_DOWNLOAD_URL = 'https://github.com/adirkuhn/commerceos/releases/download/android-latest/commerceos-android.apk'
 
 // MobileConnectCard: the QR code and the address the CommerceOS app
 // connects to, and where to get the app. Shown on Settings ▸ Account ▸
