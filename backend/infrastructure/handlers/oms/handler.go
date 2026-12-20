@@ -141,7 +141,7 @@ type Handler struct {
 
 	resolvePackScanCode resolvePickScanCodeUC
 	locks               SessionLockUseCases
-	listPickingQueue    listPackingQueueUC
+	listPickingQueue    listPickingQueueUC
 	packedOrders        listPackedOrdersUC
 
 	origins salesOrderOriginLister
@@ -173,7 +173,7 @@ func NewHandler(
 	touchPackingSession touchPackingSessionUC, resetPackingSession resetPackingSessionUC,
 	scanPackItem scanPackItemUC, deletePackScan deletePackScanUC, completePacking completePackingUC,
 	buildPickList buildPickListUC, listPackingQueue listPackingQueueUC, markOrderPicked markOrderPickedUC,
-	resolvePackScanCode resolvePickScanCodeUC, locks SessionLockUseCases, listPickingQueue listPackingQueueUC,
+	resolvePackScanCode resolvePickScanCodeUC, locks SessionLockUseCases, listPickingQueue listPickingQueueUC,
 	listSalesOrderLineChanges listSalesOrderLineChangesUC,
 ) *Handler {
 	return &Handler{

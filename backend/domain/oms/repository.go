@@ -107,6 +107,10 @@ type ListSalesOrdersFilter struct {
 	// Frozen nil means "don't filter on this" -- see FrozenFilter;
 	// powers the picking/packing queues' regular and frozen views.
 	Frozen *FrozenFilter
+	// Search empty means "don't filter on this" -- otherwise narrows to
+	// orders whose number or billing customer's name contains it, accents
+	// and case aside (the picking queue's search, q).
+	Search string
 }
 
 type SalesOrderRepository interface {

@@ -2507,6 +2507,64 @@ func TestSalesOrderRepo_Integration_ListFiltersByAwaitingPicking(t *testing.T) {
 	assert.Equal(t, wantID, found[0].ID)
 }
 
+// TestSalesOrderRepo_Integration_ListSearchMatchesNumberOrBillingName
+// proves the picking queue's search (q): the order number or the billing
+// customer's name, accents and case aside, with LIKE wildcards taken as
+// text.
+func TestSalesOrderRepo_Integration_ListSearchMatchesNumberOrBillingName(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	salesOrderRepo := repositories.NewSalesOrderRepo(db)
+
+	ids := map[string]string{}
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		now := time.Now()
+		for _, s := range []struct{ number, first, last string }{
+			{"2026-0101", "José", "Ávila"},
+			{"2026-0102", "Ann", "Smith"},
+			{"2026-0103", "Bo", "100% Juice"},
+		} {
+			order := omsDomain.SalesOrder{
+				TenantID: tenant.IDFromContext(ctx), WarehouseID: warehouseID, Number: s.number,
+				Billing:      omsDomain.Address{FirstName: s.first, LastName: s.last},
+				CurrencyCode: "EUR", Status: omsDomain.SalesOrderStatusProcessing, OccurredAt: now, CreatedAt: now,
+			}
+			if err := salesOrderRepo.Create(ctx, &order); err != nil {
+				return err
+			}
+			ids[s.number] = order.ID
+		}
+		return nil
+	})
+	require.NoError(t, err)
+
+	search := func(q string) []string {
+		var found []omsDomain.SalesOrder
+		var total int64
+		require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+			var err error
+			found, total, err = salesOrderRepo.List(ctx, omsDomain.ListSalesOrdersFilter{Limit: 50, AwaitingPicking: true, Search: q})
+			return err
+		}))
+		out := make([]string, len(found))
+		for i, o := range found {
+			out[i] = o.ID
+		}
+		assert.Equal(t, int64(len(found)), total, "the total counts the search too")
+		return out
+	}
+
+	assert.ElementsMatch(t, []string{ids["2026-0102"]}, search("0102"))
+	assert.ElementsMatch(t, []string{ids["2026-0101"]}, search("jose avila"))
+	assert.ElementsMatch(t, []string{ids["2026-0102"]}, search("SMITH"))
+	assert.ElementsMatch(t, []string{ids["2026-0103"]}, search("100%"))
+	assert.Empty(t, search("0_01"), "_ is a character, not a wildcard")
+	assert.Empty(t, search("nobody"))
+	assert.Len(t, search(""), 3)
+}
+
 func TestSalesOrderRepo_Integration_ListMissingPaymentInfo(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)

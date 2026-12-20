@@ -502,6 +502,13 @@ paths:
             by delivery date then slot.
           schema: { type: string, enum: [all, regular, frozen], default: all }
         - $ref: '#/components/parameters/QueueDate'
+        - name: q
+          in: query
+          description: >
+            Matches the order number or the billing customer's name (accents
+            and case aside). Narrows the listed orders and total, not the
+            tab counts or the frozen view's day counts.
+          schema: { type: string, maxLength: 100 }
       responses:
         '200':
           description: ok

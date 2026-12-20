@@ -23,6 +23,13 @@ type listPackingQueueUC interface {
 	Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*appoms.ListQueueResult, error)
 }
 
+type listPickingQueueUC interface {
+	Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay, search string) (*appoms.ListQueueResult, error)
+}
+
+// queueLister is one page of a queue; the picking queue's search is bound in.
+type queueLister func(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*appoms.ListQueueResult, error)
+
 // lockActorFrom maps the caller's JWT to who is asking for a session lock:
 // super_admin/customer_owner/customer_admin may take over a lock someone
 // else is actively holding (see domain/oms.SessionLock.CanTakeOver).
@@ -39,14 +46,21 @@ func lockActorFrom(claims *middleware.Claims) omsDomain.LockActor {
 }
 
 func (h *Handler) ListPackingQueue(c *gin.Context, params genoms.ListPackingQueueParams) {
-	h.respondWithQueue(c, h.listPackingQueue, params.Page, params.PerPage, (*string)(params.View), params.Date)
+	h.respondWithQueue(c, h.listPackingQueue.Execute, params.Page, params.PerPage, (*string)(params.View), params.Date)
 }
 
 func (h *Handler) ListPickingQueue(c *gin.Context, params genoms.ListPickingQueueParams) {
-	h.respondWithQueue(c, h.listPickingQueue, params.Page, params.PerPage, (*string)(params.View), params.Date)
+	search := ""
+	if params.Q != nil {
+		search = *params.Q
+	}
+	list := func(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*appoms.ListQueueResult, error) {
+		return h.listPickingQueue.Execute(ctx, page, perPage, view, day, search)
+	}
+	h.respondWithQueue(c, list, params.Page, params.PerPage, (*string)(params.View), params.Date)
 }
 
-func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pageParam, perPageParam *int, viewParam, dateParam *string) {
+func (h *Handler) respondWithQueue(c *gin.Context, list queueLister, pageParam, perPageParam *int, viewParam, dateParam *string) {
 	page, perPage := 1, 20
 	if pageParam != nil {
 		page = *pageParam
@@ -70,7 +84,7 @@ func (h *Handler) respondWithQueue(c *gin.Context, uc listPackingQueueUC, pagePa
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	result, err := uc.Execute(c.Request.Context(), page, perPage, view, day)
+	result, err := list(c.Request.Context(), page, perPage, view, day)
 	if err := mapError(c, err); err != nil {
 		return
 	}

@@ -3,6 +3,7 @@ package oms
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -70,7 +71,9 @@ type orderQueue struct {
 	ownDelivery ownDeliveryMethods
 }
 
-func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*ListQueueResult, error) {
+// list: search narrows the listed page (see ListSalesOrdersFilter.Search),
+// never the tab or day counts, which always cover the whole queue.
+func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFilter, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay, search string) (*ListQueueResult, error) {
 	var own omsDomain.OwnDeliveryMethods
 	if view != omsDomain.QueueViewAll && q.ownDelivery != nil {
 		var err error
@@ -109,6 +112,7 @@ func (q orderQueue) list(ctx context.Context, filter omsDomain.ListSalesOrdersFi
 			resolved.Narrow(&filter)
 			result.Days, result.Day = days, &resolved
 		}
+		filter.Search = strings.TrimSpace(search)
 		orders, total, err := q.orderRepo.List(ctx, filter)
 		if err != nil {
 			return err
@@ -200,7 +204,7 @@ func (uc *ListPackingQueueUseCase) WithOwnDelivery(o ownDeliveryMethods) *ListPa
 }
 
 func (uc *ListPackingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*ListQueueResult, error) {
-	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}, page, perPage, view, day)
+	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}, page, perPage, view, day, "")
 	if err != nil {
 		return nil, fmt.Errorf("listPackingQueue: %w", err)
 	}
@@ -223,8 +227,10 @@ func (uc *ListPickingQueueUseCase) WithOwnDelivery(o ownDeliveryMethods) *ListPi
 	return uc
 }
 
-func (uc *ListPickingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay) (*ListQueueResult, error) {
-	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPicking: true}, page, perPage, view, day)
+// Execute: search (may be empty) matches the order number or the billing
+// customer's name.
+func (uc *ListPickingQueueUseCase) Execute(ctx context.Context, page, perPage int, view omsDomain.QueueView, day omsDomain.QueueDay, search string) (*ListQueueResult, error) {
+	result, err := uc.queue.list(ctx, omsDomain.ListSalesOrdersFilter{AwaitingPicking: true}, page, perPage, view, day, search)
 	if err != nil {
 		return nil, fmt.Errorf("listPickingQueue: %w", err)
 	}
