@@ -1,0 +1,52 @@
+# The iOS host app, generated into iosApp.xcodeproj with XcodeGen
+# (brew install xcodegen; xcodegen generate). The Kotlin side is the static
+# Shared framework built by Gradle in the pre-build script.
+name: iosApp
+options:
+  bundleIdPrefix: com.commerceos
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - iosApp
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: CommerceOS
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CADisableMinimumFrameDurationOnPhone: true
+        ITSAppUsesNonExemptEncryption: false
+        NSCameraUsageDescription: The camera scans the QR code of your CommerceOS server and takes photos of documents for Incoming.
+        NSAppTransportSecurity:
+          # Self-hosted servers on a home or office network may use plain http;
+          # the sign-in screen warns when a connection is not encrypted.
+          NSAllowsArbitraryLoads: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.commerceos.mobile
+            CFBundleURLSchemes: [commerceos]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.commerceos.mobile
+        PRODUCT_NAME: CommerceOS
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: [-framework, Shared]
+        CODE_SIGN_STYLE: Automatic
+    preBuildScripts:
+      - name: Build the Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode

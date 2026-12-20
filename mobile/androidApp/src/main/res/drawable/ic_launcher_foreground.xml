@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A white "C" ring with a red ticket mark, on the navy background. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:pathData="M68,38 A20,20 0 1,0 68,70" />
+    <path
+        android:fillColor="#F0444A"
+        android:pathData="M70,50 h6 v8 h-6 z" />
+</vector>

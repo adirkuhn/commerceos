@@ -1,0 +1,40 @@
+package com.commerceos.mobile
+
+import com.commerceos.mobile.platform.SecretStore
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.MockRequestHandleScope
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.HttpRequestData
+import io.ktor.client.request.HttpResponseData
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
+import io.ktor.http.headersOf
+
+/** A secret store in memory. */
+class MemoryStore : SecretStore {
+    val values = mutableMapOf<String, String>()
+    override suspend fun get(key: String): String? = values[key]
+    override suspend fun put(key: String, value: String?) {
+        if (value == null) values.remove(key) else values[key] = value
+    }
+}
+
+/** A fake server: [handle] answers each request; every request is kept in [requests]. */
+class FakeServer(private val handle: MockRequestHandleScope.(HttpRequestData) -> HttpResponseData) {
+    val requests = mutableListOf<HttpRequestData>()
+    val http = HttpClient(MockEngine { request ->
+        requests += request
+        handle(request)
+    })
+
+    fun count(path: String) = requests.count { it.url.encodedPath == path }
+}
+
+fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatusCode.OK) =
+    respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
+
+fun HttpRequestData.bearer(): String? = headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
+
+fun HttpRequestData.text(): String = (body as? TextContent)?.text.orEmpty()

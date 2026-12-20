@@ -1,0 +1,40 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "com.commerceos.mobile.android"
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = "com.commerceos.mobile"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = libs.versions.app.code.get().toInt()
+        versionName = libs.versions.app.get()
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // No release key yet: the release APK is signed with the debug key so it installs.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    buildFeatures { compose = true }
+}
+
+kotlin { jvmToolchain(21) }
+
+dependencies {
+    implementation(project(":shared"))
+    implementation(libs.activity.compose)
+    implementation(libs.work)
+}

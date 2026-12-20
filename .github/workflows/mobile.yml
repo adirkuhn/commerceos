@@ -1,0 +1,133 @@
+# The phone app (mobile/): Kotlin Multiplatform + Compose Multiplatform.
+# Runs when mobile/ or this file changes, and on release tags (v*), which
+# also attach the Android APK to the GitHub release. The admin's
+# User settings > Mobile app page links to that release for the download.
+# See mobile/README.md.
+name: Mobile
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  android:
+    name: Android (shared tests, APK)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Add the Android platform
+        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0' > /dev/null"
+      - name: Shared tests and debug APK
+        run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: android-test-report
+          path: mobile/shared/build/reports/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v5
+        with:
+          name: commerceos-android-debug
+          path: mobile/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          if-no-files-found: error
+      # A release tag: a minified release APK, signed with the debug key
+      # (no release key yet), attached to the tag's GitHub release.
+      - name: Release APK
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: ./gradlew :androidApp:assembleRelease
+      - name: Attach the APK to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          apk="commerceos-android-$TAG.apk"
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk "$apk"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG"
+          gh release upload "$TAG" "$apk" --clobber
+      - name: Sizes
+        run: |
+          {
+            echo "### Android"
+            find androidApp/build/outputs/apk -name '*.apk' -exec ls -l {} \; | awk '{print "- `" $9 "`: " $5 " bytes"}'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ios:
+    name: iOS (shared tests, unsigned IPA)
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = [d for runtime, ds in sorted(devices.items(), reverse=True) if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          print(ios[0]["udid"])')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Shared tests on the iOS simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test -PiosSimulator=${{ steps.sim.outputs.udid }}
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ios-test-report
+          path: mobile/shared/build/reports/
+          if-no-files-found: ignore
+      - name: Xcode project (XcodeGen)
+        working-directory: mobile/iosApp
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      # Unsigned: AltStore (or Sideloadly) signs it with the user's own Apple ID.
+      - name: Build the app without signing
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package the IPA
+        working-directory: mobile/iosApp
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/CommerceOS.app Payload/
+          zip -qry CommerceOS-unsigned.ipa Payload
+          echo "### iOS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`CommerceOS-unsigned.ipa\`: $(stat -f %z CommerceOS-unsigned.ipa) bytes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: commerceos-ios-unsigned
+          path: mobile/iosApp/CommerceOS-unsigned.ipa
+          if-no-files-found: error

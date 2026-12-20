@@ -1,0 +1,96 @@
+# CommerceOS phone app
+
+The CommerceOS app for Android and iPhone, built with Kotlin Multiplatform and
+Compose Multiplatform: one Kotlin code base for the logic and the screens, with
+small platform parts for the camera, the document scanner, the file picker,
+the browser login and the phone's secret store.
+
+What it does (stage 2):
+
+- **Connect**: scan the QR code under *User settings › Mobile app* in the
+  admin (`commerceos://connect?server=…`), or type the server address. The app
+  reads `GET /api/v1/mobile/config`.
+- **Sign in** in the system browser (Android Custom Tab, iOS
+  `ASWebAuthenticationSession`) with PKCE. The browser comes back to
+  `commerceos://auth?code=…`; the app trades the code for a device token that
+  never expires, kept in the Android Keystore / iOS Keychain. A one-hour access
+  token is fetched with it on start and whenever the server answers 401.
+  There is no password on the phone. *Sign out* revokes the device on the
+  server; so does revoking it in the *Phones* list on the Users settings page.
+- **Home**: orders to pack (regular and frozen), to pick and to ship today,
+  and *Needs attention*, built from `/dashboard/today` the way the admin's
+  Today page builds it. Pull down to refresh.
+- **Incoming**: *Take photo* (ML Kit document scanner / VisionKit) and
+  *Upload file* (PDF or image) send to `POST /incoming-documents` through an
+  outbox on the phone that keeps trying until the server takes them. Hidden
+  when the financial module is off or the user's role may not upload.
+- Texts in English, Dutch and Brazilian Portuguese, following the phone.
+
+The contract with the server (device login, `/mobile/config`) is described in
+the device-login pull request and the `iam` OpenAPI spec.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `shared/src/commonMain` | Logic and screens: `connect` (server address), `auth` (PKCE, device token, access token refresh), `api` (ktor client, models), `home` (needs attention, who may upload), `outbox` (upload queue on disk), `app` (`AppModel`, the app's state), `ui` (Compose screens), `i18n` (texts) |
+| `shared/src/commonTest` | Unit tests; they run on the JVM (Android host tests) and on the iOS simulator |
+| `shared/src/androidMain` | Keystore secret store, CameraX + ML Kit QR reader, ML Kit document scanner, file picker, Custom Tab |
+| `shared/src/iosMain` | Keychain secret store, AVFoundation QR reader, VisionKit scanner, document picker, `ASWebAuthenticationSession`, `MainViewController` |
+| `androidApp` | The Android app: `MainActivity` (links), `UploadWorker` (WorkManager sends the outbox, also after the app is closed) |
+| `iosApp` | The SwiftUI host (`project.yml` for XcodeGen); the outbox is sent while the app runs and each time it comes to the front |
+
+## Build
+
+GitHub builds everything (`.github/workflows/mobile.yml`) on each change to
+`mobile/` and on release tags:
+
+- **Android** job (Ubuntu): the shared tests, then the debug APK as the
+  artifact `commerceos-android-debug`. On a `v*` tag also a minified release
+  APK, attached to the GitHub release as `commerceos-android-<tag>.apk`. There
+  is no release key yet: that APK is signed with the build's debug key.
+- **iOS** job (macOS): the shared tests on the iOS simulator, then an
+  unsigned IPA as the artifact `commerceos-ios-unsigned`.
+
+To build on your own computer you need JDK 21 and the Android SDK (platform
+37); for iOS a Mac with Xcode and XcodeGen.
+
+```sh
+cd mobile
+./gradlew :shared:testAndroidHostTest        # the shared tests on the JVM
+./gradlew :androidApp:assembleDebug          # androidApp/build/outputs/apk/debug/androidApp-debug.apk
+./gradlew :shared:iosSimulatorArm64Test      # the shared tests on the iOS simulator (Mac)
+cd iosApp && xcodegen generate && open iosApp.xcodeproj   # then Run in Xcode (Mac)
+```
+
+The app's version is `app` in `gradle/libs.versions.toml` (and
+`MARKETING_VERSION` in `iosApp/project.yml`); a server whose
+`min_app_version` is higher asks the user to update.
+
+## Install on Android
+
+1. Download the APK: from the GitHub release (*User settings › Mobile app* in
+   the admin links there), or the `commerceos-android-debug` artifact of a
+   workflow run (it is a zip holding the APK).
+2. Open it on the phone and allow installing apps from that source when asked.
+3. Open CommerceOS and scan the QR code under *User settings › Mobile app*.
+
+The document scanner and the QR reader use Google Play services.
+
+## Install on iPhone with AltStore
+
+The IPA is unsigned; AltStore signs it with your own Apple ID, so no Apple
+developer account is needed (with a free Apple ID the app must be refreshed
+every 7 days, which AltStore does by itself when AltServer can be reached).
+
+1. Install AltServer on your Mac or Windows PC and AltStore on the iPhone, as
+   described on [altstore.io](https://altstore.io).
+2. Download the `commerceos-ios-unsigned` artifact of a workflow run and unzip
+   it: it holds `CommerceOS-unsigned.ipa`.
+3. Get the IPA onto the iPhone (AirDrop, Files or iCloud Drive), open
+   AltStore › *My Apps* › **+**, and pick the IPA.
+4. On the iPhone, trust your Apple ID under *Settings › General › VPN &
+   Device Management* if asked, then open CommerceOS and scan the QR code
+   under *User settings › Mobile app* with the app, or with the Camera app.
+
+Sideloadly works the same way with the same IPA.
