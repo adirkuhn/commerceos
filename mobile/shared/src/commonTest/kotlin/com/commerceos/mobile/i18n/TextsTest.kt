@@ -35,9 +35,22 @@ class TextsTest {
             PtBr to "Configurações › Conta › App de celular",
         )
         for ((texts, place) in places) {
-            for (text in listOf(texts.connectIntro, texts.scanHint, texts.loginIntro("Shop"))) {
+            for (text in listOf(texts.connectIntro, texts.scanHint, texts.loginIntro("Shop"), texts.connectNotAppCode)) {
                 assertTrue(place in text, "\"$text\" should name $place")
             }
+        }
+    }
+
+    /** The admin's top-bar button and its tab (frontend layout.json: connectDevice.title, connectDevice.appTab). */
+    @Test
+    fun aWrongCodePointsToTheTopBarButtonToo() {
+        val places = mapOf(
+            En to listOf("Connect a phone or scanner", "CommerceOS app"),
+            Nl to listOf("Telefoon of scanner koppelen", "CommerceOS-app"),
+            PtBr to listOf("Conectar celular ou leitor", "App CommerceOS"),
+        )
+        for ((texts, labels) in places) {
+            for (label in labels) assertTrue(label in texts.connectNotAppCode, "\"${texts.connectNotAppCode}\" should name $label")
         }
     }
 }

@@ -125,4 +125,23 @@ class AppModelTest {
         model.screen.first { it is Screen.Login }
         assertEquals(100, Url(assertNotNull(model.startSignIn())).parameters["device_name"]?.length)
     }
+
+    @Test
+    fun aScannedCodeThatIsNotTheAppsSaysSoWithoutAskingAServer() = runTest {
+        val model = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "Test phone", appVersion = "1.0.0")
+        model.screen.first { it is Screen.Connect }
+        model.scanned("j-nVX8WcoQhMWzdgmU-0kg")
+        val step = model.screen.first { it is Screen.Connect && it.problem != null } as Screen.Connect
+        assertEquals(Problem.NotAppCode, step.problem)
+        assertEquals("", step.input)
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test
+    fun aScannedConnectLinkConnects() = runTest {
+        val model = AppModel(credentials, server.http, Outbox(NoOutbox()), scope, deviceName = "Test phone", appVersion = "1.0.0")
+        model.scanned("commerceos://connect?server=https%3A%2F%2Fapi.example.com")
+        val login = model.screen.first { it is Screen.Login } as Screen.Login
+        assertEquals("https://api.example.com", login.server.url)
+    }
 }

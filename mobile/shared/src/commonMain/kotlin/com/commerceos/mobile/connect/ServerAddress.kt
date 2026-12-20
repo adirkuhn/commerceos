@@ -43,6 +43,18 @@ data class ServerAddress private constructor(val url: String) {
             return ServerAddress("$scheme://$host$shownPort$path")
         }
 
+        /**
+         * The server in a scanned QR code: the admin's connect link, or a full
+         * http(s) address. Anything else (such as the web scanner's pairing
+         * code) is not the app's code, even if it would pass as a typed host.
+         */
+        fun scanned(text: String): ServerAddress? {
+            val code = text.trim()
+            val scheme = code.substringBefore("://", "").lowercase()
+            if (scheme != "http" && scheme != "https" && !code.startsWith("$LINK?", ignoreCase = true)) return null
+            return parse(code)
+        }
+
         private fun hostAndPort(authority: String): Pair<String, Int?>? {
             val host: String
             val portText: String?

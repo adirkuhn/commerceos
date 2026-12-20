@@ -10,6 +10,7 @@ interface Texts {
     val connectContinue: String
     val connectScan: String
     val connectNotAnAddress: String
+    val connectNotAppCode: String
     val connectNotCommerceOS: String
     val connectUnreachable: String
     fun connectUpdateApp(version: String): String
@@ -72,6 +73,7 @@ object En : Texts {
     override val connectContinue = "Continue"
     override val connectScan = "Scan QR code"
     override val connectNotAnAddress = "This is not a server address."
+    override val connectNotAppCode = "This isn't a CommerceOS app code. In CommerceOS, open Settings › Account › Mobile app, or the top bar's Connect a phone or scanner button, CommerceOS app tab."
     override val connectNotCommerceOS = "No CommerceOS found at this address."
     override val connectUnreachable = "The server could not be reached. Check the address and your connection."
     override fun connectUpdateApp(version: String) = "This server needs version $version of the app or newer. Update the app first."
@@ -127,6 +129,7 @@ object Nl : Texts {
     override val connectContinue = "Verder"
     override val connectScan = "QR-code scannen"
     override val connectNotAnAddress = "Dit is geen serveradres."
+    override val connectNotAppCode = "Dit is geen code voor de CommerceOS-app. Open in CommerceOS Instellingen › Account › Mobiele app, of in de bovenbalk de knop Telefoon of scanner koppelen, tabblad CommerceOS-app."
     override val connectNotCommerceOS = "Op dit adres is geen CommerceOS gevonden."
     override val connectUnreachable = "De server is niet bereikbaar. Controleer het adres en je verbinding."
     override fun connectUpdateApp(version: String) = "Deze server vraagt versie $version van de app of nieuwer. Werk de app eerst bij."
@@ -185,6 +188,7 @@ object PtBr : Texts {
     override val connectContinue = "Continuar"
     override val connectScan = "Escanear QR code"
     override val connectNotAnAddress = "Isto não é um endereço de servidor."
+    override val connectNotAppCode = "Este não é um código do app CommerceOS. No CommerceOS, abra Configurações › Conta › App de celular, ou o botão Conectar celular ou leitor na barra superior, aba App CommerceOS."
     override val connectNotCommerceOS = "Nenhum CommerceOS encontrado neste endereço."
     override val connectUnreachable = "Não foi possível acessar o servidor. Verifique o endereço e a sua conexão."
     override fun connectUpdateApp(version: String) = "Este servidor precisa da versão $version do app ou mais nova. Atualize o app primeiro."
