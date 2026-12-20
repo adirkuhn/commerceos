@@ -53,7 +53,7 @@ GitHub builds everything (`.github/workflows/mobile.yml`) on each change to
   unsigned IPA as the artifact `commerceos-ios-unsigned`.
 
 To build on your own computer you need JDK 21 and the Android SDK (platform
-37); for iOS a Mac with Xcode and XcodeGen.
+37.2); for iOS a Mac with Xcode and XcodeGen.
 
 ```sh
 cd mobile

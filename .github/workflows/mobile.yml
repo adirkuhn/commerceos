@@ -38,7 +38,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v5
       - name: Add the Android platform
-        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-37.0' 'build-tools;36.0.0' > /dev/null"
+        run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-37.2' 'build-tools;36.0.0' > /dev/null"
       - name: Shared tests and debug APK
         run: ./gradlew :shared:testAndroidHostTest :androidApp:assembleDebug
       - name: Test report

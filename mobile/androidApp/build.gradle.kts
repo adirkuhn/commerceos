@@ -5,7 +5,10 @@ plugins {
 
 android {
     namespace = "com.commerceos.mobile.android"
-    compileSdk = 37
+    // Compose 1.13 needs 37.1 or later.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.commerceos.mobile"

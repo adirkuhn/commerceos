@@ -8,7 +8,7 @@ plugins {
 // AppInfo.VERSION comes from the version catalog, so the Android app, the
 // iOS app and the min_app_version check share one number.
 val appVersion = libs.versions.app.version.get()
-val generateAppInfo by tasks.registering {
+val generateAppInfo = tasks.register("generateAppInfo") {
     val out = layout.buildDirectory.dir("generated/appinfo")
     inputs.property("version", appVersion)
     outputs.dir(out)
@@ -28,7 +28,9 @@ kotlin {
 
     android {
         namespace = "com.commerceos.mobile.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
         minSdk = 26
         withHostTest {}
     }

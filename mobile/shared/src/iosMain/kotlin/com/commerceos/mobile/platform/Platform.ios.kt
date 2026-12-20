@@ -25,6 +25,7 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSLocale
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
@@ -141,7 +142,7 @@ actual fun deviceName(): String = UIDevice.currentDevice.name
 
 actual fun outboxDirectory(): String {
     val base = NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask).firstOrNull() as? NSURL
-    return (base?.path ?: NSFileManager.defaultManager.temporaryDirectory.path.orEmpty()) + "/outbox"
+    return (base?.path ?: NSTemporaryDirectory().trimEnd('/')) + "/outbox"
 }
 
 actual fun httpClient(): HttpClient = HttpClient(Darwin) {
