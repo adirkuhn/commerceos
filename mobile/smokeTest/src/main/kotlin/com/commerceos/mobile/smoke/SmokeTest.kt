@@ -39,6 +39,9 @@ class SmokeTest {
         shell("pm clear $APP")
         shell("pm grant $APP android.permission.CAMERA")
         shell("logcat -b crash -c")
+        // A fresh emulator may show "System UI isn't responding" over the app;
+        // crashes are still caught from the crash log.
+        shell("settings put global hide_error_dialogs 1")
     }
 
     @After
@@ -99,7 +102,12 @@ class SmokeTest {
 
     /** Waits for what the selector matches; a crash meanwhile fails with its stack trace. */
     private fun find(selector: BySelector): UiObject2 {
-        device.wait(Until.findObject(selector), WAIT_MS)?.let { return it }
+        val until = System.currentTimeMillis() + WAIT_MS
+        while (System.currentTimeMillis() < until) {
+            device.wait(Until.findObject(selector), 2_000)?.let { return it }
+            // Another app's "isn't responding" dialog: wait for it.
+            device.findObject(By.res("android:id/aerr_wait"))?.click()
+        }
         assertNoCrash()
         fail("not on the screen: $selector (showing ${device.currentPackageName})")
         error("unreachable")
