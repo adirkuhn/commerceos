@@ -1,0 +1,121 @@
+# The iPhone app (mobile/, Kotlin Multiplatform + Compose, SwiftUI host).
+# Runs when the shared code, the iPhone app or this file changes. On a
+# release tag (v*), where GitHub ignores path filters, it builds only when
+# those changed since the previous v* tag, and then attaches the unsigned
+# IPA (for AltStore) to the GitHub release. The Android app has its own
+# pipeline (android.yml). See mobile/README.md.
+name: iOS
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+    paths: ["mobile/**", "!mobile/androidApp/**", "!mobile/smokeTest/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["mobile/**", "!mobile/androidApp/**", "!mobile/smokeTest/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  # Path filters don't apply to tag pushes, so a tag compares itself with
+  # the previous v* tag. Every other event got here through the path filter.
+  changes:
+    name: iOS changed?
+    runs-on: ubuntu-24.04
+    outputs:
+      mobile: ${{ steps.diff.outputs.mobile }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          changed=true
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            prev=$(git describe --tags --abbrev=0 --match 'v*' "$GITHUB_SHA^" 2>/dev/null || true)
+            if [ -n "$prev" ] && git diff --quiet "$prev" "$GITHUB_SHA" -- mobile ':(exclude)mobile/androidApp' ':(exclude)mobile/smokeTest' .github/workflows/ios.yml; then
+              changed=false
+            fi
+            echo "Previous tag: ${prev:-none}; ios changed: $changed"
+          fi
+          echo "mobile=$changed" >> "$GITHUB_OUTPUT"
+
+  ios:
+    name: iOS (shared tests, unsigned IPA)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: macos-15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Pick a simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          ios = [d for runtime, ds in sorted(devices.items(), reverse=True) if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          print(ios[0]["udid"])')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Shared tests on the iOS simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test -PiosSimulator=${{ steps.sim.outputs.udid }} || { sleep 60; ./gradlew :shared:iosSimulatorArm64Test -PiosSimulator=${{ steps.sim.outputs.udid }}; }
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: ios-test-report
+          path: mobile/shared/build/reports/
+          if-no-files-found: ignore
+      - name: Xcode project (XcodeGen)
+        working-directory: mobile/iosApp
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      # Unsigned: AltStore (or Sideloadly) signs it with the user's own Apple ID.
+      - name: Build the app without signing
+        working-directory: mobile/iosApp
+        run: |
+          xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package the IPA
+        working-directory: mobile/iosApp
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/CommerceOS.app Payload/
+          zip -qry CommerceOS-unsigned.ipa Payload
+          echo "### iOS" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`CommerceOS-unsigned.ipa\`: $(stat -f %z CommerceOS-unsigned.ipa) bytes" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: commerceos-ios-unsigned
+          path: mobile/iosApp/CommerceOS-unsigned.ipa
+          if-no-files-found: error
+      # A release tag: the unsigned IPA goes on the tag's GitHub release too,
+      # for AltStore to sign with the user's own Apple ID.
+      - name: Attach the IPA to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: mobile/iosApp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ipa="commerceos-ios-$TAG-unsigned.ipa"
+          cp CommerceOS-unsigned.ipa "$ipa"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes "CommerceOS $TAG" || gh release view "$TAG" > /dev/null
+          gh release upload "$TAG" "$ipa" --clobber
