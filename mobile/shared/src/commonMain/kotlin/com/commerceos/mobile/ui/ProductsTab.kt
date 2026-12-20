@@ -37,10 +37,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.commerceos.mobile.api.Batch
 import com.commerceos.mobile.api.ProductItem
 import com.commerceos.mobile.home.Abilities
@@ -172,7 +172,7 @@ private fun ProductDetail(model: ProductsModel, state: ProductDetailState, abili
                         }
                         val codes = listOfNotNull(f.skuCode.takeIf { it.isNotBlank() }, f.barcode?.takeIf { it.isNotBlank() })
                         if (codes.isNotEmpty()) {
-                            Text(codes.joinToString("  ·  "), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(codes.joinToString(" · "), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum", letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     StockSection(state, abilities, unit = t.unit(f.unitType), onRow = { editing = Editing.Row(it) }, onNewBatch = { editing = Editing.NewBatch })

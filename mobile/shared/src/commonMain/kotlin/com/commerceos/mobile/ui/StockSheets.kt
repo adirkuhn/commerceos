@@ -203,8 +203,8 @@ private fun QuantityStep(row: Batch, action: RowAction, unit: String, onSave: su
         } else {
             Text(
                 when (action) {
-                    RowAction.Add -> t.addAmount(quantity ?: 0, unit)
-                    RowAction.Remove -> t.removeAmount(quantity ?: 0, unit)
+                    RowAction.Add -> quantity?.takeIf { it > 0 }?.let { t.addAmount(it, unit) } ?: t.add
+                    RowAction.Remove -> quantity?.takeIf { it > 0 }?.let { t.removeAmount(it, unit) } ?: t.remove
                     RowAction.Recount -> t.saveCount
                 },
                 textAlign = TextAlign.Center,
@@ -305,7 +305,7 @@ fun NewBatchSheet(
                 if (busy) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
                 } else {
-                    Text(t.addAmount(quantity ?: 0, unit), textAlign = TextAlign.Center)
+                    Text(quantity?.takeIf { it > 0 }?.let { t.addAmount(it, unit) } ?: t.add, textAlign = TextAlign.Center)
                 }
             }
         }

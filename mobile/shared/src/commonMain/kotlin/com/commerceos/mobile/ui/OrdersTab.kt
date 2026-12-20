@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,10 +33,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.commerceos.mobile.api.LineBatch
 import com.commerceos.mobile.api.QueueEntry
 import com.commerceos.mobile.orders.LineView
@@ -74,7 +75,7 @@ fun OrdersTab(model: OrdersModel) {
                 ChoiceChip(if (count != null) "$label · $count" else label, state.query.view == view) { model.setView(view) }
             }
         }
-        Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        Box(Modifier.fillMaxWidth().padding(top = 6.dp).height(4.dp).padding(horizontal = 8.dp)) {
             if (state.loading && state.entries.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
         }
         PullToRefreshBox(isRefreshing = false, onRefresh = model::refresh, modifier = Modifier.fillMaxSize()) {
@@ -208,7 +209,7 @@ private fun LineRow(line: LineView) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(line.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             if (line.skuCode.isNotBlank()) {
-                Text(line.skuCode, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(line.skuCode, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum", letterSpacing = 0.sp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             line.batches.forEach { BatchTaken(it, showQuantity = line.batches.size > 1) }
             if (!line.linked) Text(t.notLinked, style = MaterialTheme.typography.bodySmall, color = Brand.Warning)
