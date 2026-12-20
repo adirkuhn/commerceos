@@ -151,6 +151,7 @@
   "LANGUAGE_UNSUPPORTED": "Este idioma não é suportado.",
   "LINE_ITEM_ALREADY_LINKED": "Este item já está vinculado a um SKU.",
   "LINE_ITEM_NAME_REQUIRED": "Dê um nome ao item.",
+  "METHOD_NOT_ALLOWED": "Esta ação não está disponível aqui.",
   "MODULE_IN_USE": "Outro módulo ativo depende deste. Desative-o primeiro.",
   "MODULE_OFF": "Esta parte do CommerceOS está desativada para sua loja.",
   "MODULE_REQUIREMENT_OFF": "Ative primeiro os módulos dos quais este depende.",

@@ -29,6 +29,19 @@ func Fail(c *gin.Context, status int, code, message string) {
 	c.AbortWithStatusJSON(status, APIResponse{Error: &APIError{Code: code, Message: message}})
 }
 
+// NotFoundRoute answers a path no route serves (engine.NoRoute): 404
+// NOT_FOUND in the envelope, not Gin's plain-text "404 page not found".
+func NotFoundRoute(c *gin.Context) {
+	Fail(c, http.StatusNotFound, errs.ErrRouteNotFound.Code(), errs.ErrRouteNotFound.Error())
+}
+
+// MethodNotAllowed answers a served path asked with a method it does not
+// take (engine.NoMethod, with HandleMethodNotAllowed on): 405
+// METHOD_NOT_ALLOWED in the envelope. Gin has already set the Allow header.
+func MethodNotAllowed(c *gin.Context) {
+	Fail(c, http.StatusMethodNotAllowed, errs.ErrMethodNotAllowed.Code(), errs.ErrMethodNotAllowed.Error())
+}
+
 // ErrorHandler maps domain errors to HTTP responses. Register as gin middleware.
 func ErrorHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {

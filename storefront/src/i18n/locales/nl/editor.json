@@ -516,6 +516,7 @@
     "HTTP_ERROR": "De server is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.",
     "INTERNAL": "Er ging iets mis aan onze kant. Probeer het opnieuw.",
     "LANGUAGE_UNSUPPORTED": "Deze taal wordt niet ondersteund.",
+    "METHOD_NOT_ALLOWED": "Deze actie is hier niet beschikbaar.",
     "NOT_FOUND": "Niet gevonden. Mogelijk is het verwijderd.",
     "SALES_CHANNEL_NOT_FOUND": "Verkoopkanaal niet gevonden.",
     "THEME_ASSET_ALT_TOO_LONG": "De afbeeldingsbeschrijving mag maximaal 250 tekens zijn.",
