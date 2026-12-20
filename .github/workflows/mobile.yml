@@ -2,8 +2,9 @@
 # Runs when mobile/ or this file changes. On a release tag (v*), where
 # GitHub ignores path filters, it builds only when mobile/ or this file
 # changed since the previous v* tag, and then attaches the Android APK
-# and the unsigned IPA to the GitHub release. The admin's
-# User settings > Mobile app page links to that release for the download.
+# (with its R8 mapping, once the emulator smoke test passed) and the
+# unsigned IPA to the GitHub release. The admin's
+# Settings > Account > Mobile app page links to that release for the download.
 # See mobile/README.md.
 name: Mobile
 
@@ -191,6 +192,8 @@ jobs:
   # Incoming. Any crash fails it (mobile/smokeTest).
   android-smoke:
     name: Android smoke test (minified, emulator)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
