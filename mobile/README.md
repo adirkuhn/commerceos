@@ -7,7 +7,7 @@ the browser login and the phone's secret store.
 
 What it does (stage 2):
 
-- **Connect**: scan the QR code under *User settings › Mobile app* in the
+- **Connect**: scan the QR code under *Settings › Account › Mobile app* in the
   admin (`commerceos://connect?server=…`), or type the server address. The app
   reads `GET /api/v1/mobile/config`.
 - **Sign in** in the system browser (Android Custom Tab, iOS
@@ -69,11 +69,11 @@ The app's version is `app-version` in `gradle/libs.versions.toml` (and
 
 ## Install on Android
 
-1. Download the APK: from the GitHub release (*User settings › Mobile app* in
+1. Download the APK: from the GitHub release (*Settings › Account › Mobile app* in
    the admin links there), or the `commerceos-android-debug` artifact of a
    workflow run (it is a zip holding the APK).
 2. Open it on the phone and allow installing apps from that source when asked.
-3. Open CommerceOS and scan the QR code under *User settings › Mobile app*.
+3. Open CommerceOS and scan the QR code under *Settings › Account › Mobile app*.
 
 The document scanner and the QR reader use Google Play services.
 
@@ -91,6 +91,6 @@ every 7 days, which AltStore does by itself when AltServer can be reached).
    AltStore › *My Apps* › **+**, and pick the IPA.
 4. On the iPhone, trust your Apple ID under *Settings › General › VPN &
    Device Management* if asked, then open CommerceOS and scan the QR code
-   under *User settings › Mobile app* with the app, or with the Camera app.
+   under *Settings › Account › Mobile app* with the app, or with the Camera app.
 
 Sideloadly works the same way with the same IPA.

@@ -5,7 +5,7 @@ import io.ktor.http.decodeURLQueryComponent
 /**
  * The address of a CommerceOS server's API, such as https://api.example.com:
  * typed in by hand or read from the QR code the admin shows under
- * User settings > Mobile app (commerceos://connect?server=...).
+ * Settings > Account > Mobile app (commerceos://connect?server=...).
  */
 @ConsistentCopyVisibility
 data class ServerAddress private constructor(val url: String) {

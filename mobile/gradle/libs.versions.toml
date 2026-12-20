@@ -19,6 +19,10 @@ mlkit-barcode = "18.3.1"
 mlkit-document = "16.0.0"
 coroutines-play = "1.10.2"
 work = "2.11.2"
+test-junit = "1.2.1"
+test-runner = "1.6.2"
+uiautomator = "2.3.0"
+mockwebserver = "4.12.0"
 
 [libraries]
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -44,9 +48,14 @@ camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" 
 mlkit-barcode = { module = "com.google.android.gms:play-services-mlkit-barcode-scanning", version.ref = "mlkit-barcode" }
 mlkit-document = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkit-document" }
 work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+test-junit = { module = "androidx.test.ext:junit", version.ref = "test-junit" }
+test-runner = { module = "androidx.test:runner", version.ref = "test-runner" }
+test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
+mockwebserver = { module = "com.squareup.okhttp3:mockwebserver", version.ref = "mockwebserver" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
 android-kmp-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
