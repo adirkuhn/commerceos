@@ -99,3 +99,5 @@ actual fun httpClient(): HttpClient = HttpClient(Android) {
         requestTimeoutMillis = 120_000
     }
 }
+
+actual fun utcOffsetSeconds(epochMillis: Long): Int = java.util.TimeZone.getDefault().getOffset(epochMillis) / 1000

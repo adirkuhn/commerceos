@@ -151,3 +151,8 @@ actual fun httpClient(): HttpClient = HttpClient(Darwin) {
         requestTimeoutMillis = 120_000
     }
 }
+
+actual fun utcOffsetSeconds(epochMillis: Long): Int =
+    platform.Foundation.NSTimeZone.localTimeZone.secondsFromGMTForDate(
+        platform.Foundation.NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0),
+    ).toInt()

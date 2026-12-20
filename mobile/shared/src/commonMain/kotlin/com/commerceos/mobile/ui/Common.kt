@@ -49,3 +49,25 @@ fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
+
+/** The tab's big title, as the MoneyHarpy app shows it. */
+@Composable
+fun TabTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+}
+
+/** A small capital label over a section. */
+@Composable
+fun SectionLabel(text: String) {
+    Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** What went wrong (the server's own text when it gave one) and a button to try again. */
+@Composable
+fun ErrorWithRetry(error: String, onRetry: () -> Unit) {
+    val t = LocalTexts.current
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProblemText(error.ifBlank { t.loadFailed })
+        androidx.compose.material3.OutlinedButton(onClick = onRetry) { Text(t.retry) }
+    }
+}

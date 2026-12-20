@@ -54,3 +54,14 @@ class TextsTest {
         }
     }
 }
+
+class MoneyTest {
+    @Test
+    fun amountsInEachLanguage() {
+        assertEquals("€4.99", En.money(499, "EUR"))
+        assertEquals("€ 1.234,50", Nl.money(123450, "EUR"))
+        assertEquals("R$ 4,99", PtBr.money(499, "BRL"))
+        assertEquals("-€0.05", En.money(-5, "EUR"))
+        assertEquals("SEK 10.00", En.money(1000, "SEK"))
+    }
+}

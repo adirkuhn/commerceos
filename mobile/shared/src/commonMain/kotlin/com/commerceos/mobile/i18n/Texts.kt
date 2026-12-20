@@ -3,7 +3,7 @@ package com.commerceos.mobile.i18n
 import com.commerceos.mobile.home.Attention
 
 /** Every text the app shows, in the phone's language: English, Dutch or Brazilian Portuguese. */
-interface Texts {
+interface Texts : TabTexts {
     val connectTitle: String
     val connectIntro: String
     val connectAddress: String
@@ -67,7 +67,7 @@ fun textsFor(languageTag: String): Texts {
 
 private fun plural(count: Long, one: String, other: String) = if (count == 1L) one else other
 
-object En : Texts {
+object En : Texts, TabTexts by EnTabs {
     override val connectTitle = "Connect to CommerceOS"
     override val connectIntro = "Scan the QR code under Settings › Account › Mobile app in CommerceOS, or type in the address of your server."
     override val connectAddress = "Server address"
@@ -124,7 +124,7 @@ object En : Texts {
     override val scannerUnavailable = "The document scanner is not available on this phone. Use Upload file instead."
 }
 
-object Nl : Texts {
+object Nl : Texts, TabTexts by NlTabs {
     override val connectTitle = "Verbinden met CommerceOS"
     override val connectIntro = "Scan de QR-code onder Instellingen › Account › Mobiele app in CommerceOS, of typ het adres van je server."
     override val connectAddress = "Serveradres"
@@ -182,7 +182,7 @@ object Nl : Texts {
 }
 
 /** Brazilian Portuguese: 0 and 1 take the singular. */
-object PtBr : Texts {
+object PtBr : Texts, TabTexts by PtBrTabs {
     private fun pt(count: Long, one: String, other: String) = if (count == 0L || count == 1L) one else other
 
     override val connectTitle = "Conectar ao CommerceOS"

@@ -22,8 +22,10 @@ import java.net.InetAddress
 
 /**
  * The minified app, driven as a user would: Connect, the QR scanner (the
- * camera starts), typing a server address, the browser login, the home
- * screen and Incoming. Any crash on the phone fails it.
+ * camera starts), typing a server address, the browser login, then every
+ * tab: Home, the + sheet (Incoming), Orders and one order, Products (search,
+ * a product, the barcode camera), Expiring, and its switch in the account
+ * menu. Any crash on the phone fails it.
  */
 @RunWith(AndroidJUnit4::class)
 class SmokeTest {
@@ -40,6 +42,7 @@ class SmokeTest {
         shell("pm clear $APP")
         shell("pm grant $APP android.permission.CAMERA")
         shell("logcat -b crash -c")
+        shell("rm -rf $SHOTS")
         // A fresh emulator may show "System UI isn't responding" over the app;
         // crashes are still caught from the crash log.
         shell("settings put global hide_error_dialogs 1")
@@ -51,7 +54,7 @@ class SmokeTest {
     }
 
     @Test
-    fun connectScanSignInAndOpenIncoming() {
+    fun connectSignInAndVisitEveryTab() {
         launch()
 
         // Connect → the QR scanner: the camera starts, then close it.
@@ -91,16 +94,88 @@ class SmokeTest {
         find(By.text("orders to pack"))
         assertTrue("the code was traded for a device", "/api/v1/iam/devices/token" in fake.requests)
 
-        // Incoming: further down the home screen. Open the file picker and come back.
-        val upload = scrollTo(By.text("Upload file"))
-        assertTrue(device.hasObject(By.text("Take photo")))
-        upload.click()
+        screenshot("1-home")
+
+        // The + button: its sheet sends a photo or a file to Incoming. Open the file picker and come back.
+        find(By.desc("Add")).click()
+        find(By.text("Take photo"))
+        screenshot("2-add-sheet")
+        find(By.text("Upload file")).click()
         device.wait(Until.gone(By.pkg(APP).depth(0)), WAIT_MS)
         device.pressBack()
-        find(By.text("Upload file"))
+        find(By.text(FakeCommerceOS.SHOP))
         assertEquals(APP, device.currentPackageName)
 
+        // Orders: the picking queue, then one order's items.
+        find(By.text("Orders")).click()
+        find(By.text("Ann Example"))
+        screenshot("3-orders")
+        find(By.text(FakeCommerceOS.ORDER)).click()
+        find(By.text(FakeCommerceOS.SKU))
+        find(By.text("3×"))
+        screenshot("4-order")
+        assertTrue("the app read the order", "/api/v1/sales-orders/order-1" in fake.requests)
+        device.pressBack()
+        find(By.text("Ann Example"))
+
+        // Products: search, open the product: price and stock.
+        find(By.text("Products")).click()
+        find(By.clazz("android.widget.EditText")).text = "Appl"
+        waitFor("the search was asked") { fake.requests.any { it.startsWith("/api/v1/pms/products?") && "search=Appl" in it } }
+        find(By.text(FakeCommerceOS.PRODUCT)).click()
+        find(By.text("General stock"))
+        find(By.text("Lot L-1"))
+        find(By.text("17"))
+        find(By.text("Change price"))
+        screenshot("5-product")
+        device.pressBack()
+        find(By.text(FakeCommerceOS.PRODUCT))
+
+        // The barcode scanner: the camera starts, then close it.
+        find(By.desc("Scan barcode")).click()
+        find(By.desc("Close"))
+        Thread.sleep(CAMERA_MS)
         assertNoCrash()
+        find(By.desc("Close")).click()
+        find(By.desc("Scan barcode"))
+
+        // Expiring: the close-to-expiry list.
+        find(By.text("Expiring")).click()
+        find(By.text(FakeCommerceOS.EXPIRING))
+        find(By.text("Mark as seen"))
+        screenshot("6-expiring")
+
+        // The account menu's switch turns the tab off on this phone, and on again.
+        find(By.desc("Account")).click()
+        find(By.text("Expiring tab")).click()
+        device.pressBack()
+        assertTrue("the Expiring tab is gone", device.wait(Until.gone(By.text("Expiring")), WAIT_MS))
+        find(By.text("orders to pack"))
+        screenshot("7-expiring-off")
+        find(By.desc("Account")).click()
+        find(By.text("Expiring tab")).click()
+        device.pressBack()
+        find(By.text("Expiring"))
+
+        assertNoCrash()
+    }
+
+    /** Waits until [check] holds. */
+    private fun waitFor(what: String, check: () -> Boolean) {
+        val until = System.currentTimeMillis() + WAIT_MS
+        while (System.currentTimeMillis() < until) {
+            if (check()) return
+            Thread.sleep(200)
+        }
+        assertNoCrash()
+        fail("timed out: $what")
+    }
+
+    /** A screenshot for the CI artifact (pulled from the emulator by android.yml). */
+    private fun screenshot(name: String) {
+        device.waitForIdle()
+        shell("mkdir -p $SHOTS")
+        shell("screencap -p $SHOTS/$name.png")
     }
 
     private fun launch() {
@@ -124,15 +199,6 @@ class SmokeTest {
         error("unreachable")
     }
 
-    private fun scrollTo(selector: BySelector): UiObject2 {
-        repeat(6) {
-            device.findObject(selector)?.let { return it }
-            device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
-            device.waitForIdle()
-        }
-        return find(selector)
-    }
-
     private fun assertNoCrash() {
         val crashes = shell("logcat -b crash -d").trim()
         assertTrue("the crash log is not empty:\n$crashes", crashes.isEmpty())
@@ -144,5 +210,6 @@ class SmokeTest {
         const val APP = "com.commerceos.mobile"
         const val WAIT_MS = 20_000L
         const val CAMERA_MS = 5_000L
+        const val SHOTS = "/data/local/tmp/smoke-screenshots"
     }
 }

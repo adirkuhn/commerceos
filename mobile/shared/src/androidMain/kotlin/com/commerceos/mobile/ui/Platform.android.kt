@@ -70,7 +70,25 @@ private tailrec fun Context.activity(): ComponentActivity? = when (this) {
 }
 
 @Composable
-actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
+actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) =
+    CodeScanner(LocalTexts.current.scanHint, intArrayOf(Barcode.FORMAT_QR_CODE), onScanned, onCancel)
+
+/** The barcodes on retail goods. */
+private val PRODUCT_FORMATS = intArrayOf(
+    Barcode.FORMAT_EAN_13, Barcode.FORMAT_EAN_8, Barcode.FORMAT_UPC_A, Barcode.FORMAT_UPC_E,
+    Barcode.FORMAT_CODE_128, Barcode.FORMAT_CODE_39, Barcode.FORMAT_ITF,
+)
+
+@Composable
+actual fun BarcodeScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) =
+    CodeScanner(LocalTexts.current.barcodeHint, PRODUCT_FORMATS, onScanned, onCancel)
+
+@Composable
+actual fun SystemBack(enabled: Boolean, onBack: () -> Unit) = androidx.activity.compose.BackHandler(enabled, onBack)
+
+/** The camera reading codes of [formats], with [hint] under the picture. */
+@Composable
+private fun CodeScanner(hint: String, formats: IntArray, onScanned: (String) -> Unit, onCancel: () -> Unit) {
     val t = LocalTexts.current
     val context = LocalContext.current
     var allowed by remember {
@@ -81,9 +99,9 @@ actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
 
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         if (allowed) {
-            CameraPreview(onScanned)
+            CameraPreview(formats, onScanned)
             Text(
-                t.scanHint,
+                hint,
                 color = Color.White,
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp),
@@ -99,16 +117,16 @@ actual fun QrScanner(onScanned: (String) -> Unit, onCancel: () -> Unit) {
     }
 }
 
-/** The back camera with ML Kit reading QR codes from its frames. */
+/** The back camera with ML Kit reading codes of [formats] from its frames. */
 @androidx.annotation.OptIn(ExperimentalGetImage::class)
 @Composable
-private fun CameraPreview(onScanned: (String) -> Unit) {
+private fun CameraPreview(formats: IntArray, onScanned: (String) -> Unit) {
     val context = LocalContext.current
     val owner = context.activity() ?: return
     val scanned by rememberUpdatedState(onScanned)
     val executor = remember { Executors.newSingleThreadExecutor() }
     val scanner = remember {
-        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build())
+        BarcodeScanning.getClient(BarcodeScannerOptions.Builder().setBarcodeFormats(formats.first(), *formats.drop(1).toIntArray()).build())
     }
     var done by remember { mutableStateOf(false) }
     DisposableEffect(Unit) {

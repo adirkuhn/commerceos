@@ -9,17 +9,21 @@ import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.content.TextContent
 import io.ktor.http.isSuccess
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.json.JsonObject
 
 /** The server answered with an error; [code] is its envelope code, such as DEVICE_REVOKED. */
 open class ApiException(val status: Int, val code: String, message: String) : Exception(message)
@@ -85,6 +89,43 @@ class CommerceApi(private val http: HttpClient, private val server: ServerAddres
         return json.decodeFromString(IncomingUpload.serializer(), body)
     }
 
+    /** One page of the picking queue (see QueueQuery). */
+    suspend fun pickingQueue(path: String): OrderQueue = data(authorized { fetch(path, it) })
+
+    suspend fun salesOrder(id: String): SalesOrderDetail = data(authorized { fetch("/sales-orders/${segment(id)}", it) })
+
+    suspend fun products(search: String, page: Int, perPage: Int): List<ProductItem> =
+        data(authorized { fetch("/pms/products?page=$page&per_page=$perPage&search=${search.encodeURLParameter()}", it) })
+
+    suspend fun product(id: String): ProductDetail = data(authorized { fetch("/pms/products/${segment(id)}", it) })
+
+    /** A scanned code, looked up as it is: never anything else. */
+    suspend fun lookupBarcode(code: String): ResolvedBarcode = data(authorized { fetch("/pms/skus/barcode-lookup/${segment(code)}", it) })
+
+    suspend fun skuSummary(id: String): SkuSummary = data(authorized { fetch("/pms/skus/${segment(id)}", it) })
+
+    /** The SKU's batches without the expired ones, and the general stock of each warehouse. */
+    suspend fun batches(skuId: String): List<Batch> = data(authorized { fetch("/inventory/skus/${segment(skuId)}/batches?hide_expired=true", it) })
+
+    suspend fun warehouses(): List<Warehouse> = data(authorized { fetch("/inventory/warehouses", it) })
+
+    suspend fun closeToExpiry(window: Int?, page: Int = 1): CloseToExpiry =
+        data(authorized { fetch("/inventory/batches/close-to-expiry?page=$page&per_page=100" + (window?.let { "&window=$it" } ?: ""), it) })
+
+    /** Sends a write the app built (ApiRequest); the answer's text, or the server's error as an ApiException. */
+    suspend fun send(call: ApiRequest): String {
+        val res = authorized { token ->
+            request(server.api + call.path) {
+                method = HttpMethod.parse(call.method)
+                header(HttpHeaders.Authorization, "Bearer $token")
+                call.body?.let { jsonBody(it.toString()) }
+            }
+        }
+        val body = res.bodyAsText()
+        if (!res.status.isSuccess()) throw errorOf(res.status.value, body)
+        return body
+    }
+
     /** Revokes this phone's device on the server (signing out). */
     suspend fun revoke(deviceId: String) {
         val res = authorized { token -> http.delete("${server.api}/iam/devices/$deviceId") { header(HttpHeaders.Authorization, "Bearer $token") } }
@@ -101,6 +142,12 @@ class CommerceApi(private val http: HttpClient, private val server: ServerAddres
         return http.send(auth.refresh(stale = token))
     }
 }
+
+/** One id or code as a single path segment, whatever it holds. */
+internal fun segment(value: String): String = value.encodeURLParameter()
+
+/** A write to the API: built by the app's pure request functions, sent by CommerceApi.send. */
+data class ApiRequest(val method: String, val path: String, val body: JsonObject? = null)
 
 private fun io.ktor.client.request.HttpRequestBuilder.jsonBody(text: String) = setBody(TextContent(text, ContentType.Application.Json))
 

@@ -38,3 +38,17 @@ fun MockRequestHandleScope.json(body: String, status: HttpStatusCode = HttpStatu
 fun HttpRequestData.bearer(): String? = headers[HttpHeaders.Authorization]?.removePrefix("Bearer ")
 
 fun HttpRequestData.text(): String = (body as? TextContent)?.text.orEmpty()
+
+/** A signed-in session against a fake server, for the tabs' models. */
+class FakeSession(server: FakeServer) : com.commerceos.mobile.app.Session {
+    private val api = com.commerceos.mobile.api.CommerceApi(
+        server.http,
+        com.commerceos.mobile.connect.ServerAddress.parse("https://shop.example.com")!!,
+        com.commerceos.mobile.auth.Authenticator(
+            com.commerceos.mobile.api.PublicApi(server.http),
+            com.commerceos.mobile.auth.Credentials(MemoryStore()),
+        ).also { it.use("access-token") },
+    )
+
+    override suspend fun <T> call(block: suspend (com.commerceos.mobile.api.CommerceApi) -> T): T = block(api)
+}

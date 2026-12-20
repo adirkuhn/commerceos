@@ -20,7 +20,13 @@ import com.commerceos.mobile.auth.loginPageUrl
 import com.commerceos.mobile.connect.AuthRedirect
 import com.commerceos.mobile.connect.ServerAddress
 import com.commerceos.mobile.home.READ_ONLY_ROLE
-import com.commerceos.mobile.home.canUseIncoming
+import com.commerceos.mobile.home.Abilities
+import com.commerceos.mobile.home.abilitiesOf
+import com.commerceos.mobile.expiring.ExpiringModel
+import com.commerceos.mobile.orders.OrdersModel
+import com.commerceos.mobile.platform.MemorySecretStore
+import com.commerceos.mobile.products.ProductsModel
+import com.commerceos.mobile.settings.LocalSettings
 import com.commerceos.mobile.home.isAtLeast
 import com.commerceos.mobile.home.roleOf
 import com.commerceos.mobile.outbox.Delivery
@@ -57,9 +63,11 @@ data class HomeState(
     val failed: Boolean = false,
     val today: TodayQueue? = null,
     val pack: QueueCounts? = null,
-    val canUpload: Boolean = false,
+    val abilities: Abilities = Abilities(),
     val waiting: Int = 0,
-)
+) {
+    val canUpload: Boolean get() = abilities.upload
+}
 
 /** A one-off message for the user. */
 sealed interface Notice {
@@ -78,9 +86,33 @@ class AppModel(
     private val scope: CoroutineScope,
     private val deviceName: String,
     private val appVersion: String = AppInfo.VERSION,
+    private val settings: LocalSettings = LocalSettings(MemorySecretStore()),
 ) {
     private val publicApi = PublicApi(http)
     private val auth = Authenticator(publicApi, credentials)
+
+    /** The API as the signed-in device; a revoked device signs the app out. */
+    private val session = object : Session {
+        override suspend fun <T> call(block: suspend (CommerceApi) -> T): T {
+            val home = _screen.value as? Screen.Home ?: throw SignedOut()
+            try {
+                return block(CommerceApi(http, home.server, auth))
+            } catch (e: SignedOut) {
+                if (_screen.value is Screen.Home) forget(home.server, Problem.Revoked)
+                throw e
+            }
+        }
+    }
+
+    /** The tabs' own models. */
+    val orders = OrdersModel(session, scope)
+    val products = ProductsModel(session, scope)
+    val expiring = ExpiringModel(session, scope)
+
+    private val _expiringTab = MutableStateFlow(true)
+
+    /** This phone's switch for the Expiring tab. */
+    val expiringTab: StateFlow<Boolean> = _expiringTab.asStateFlow()
 
     /** Starts sending the outbox in the background; set by the platform (WorkManager on Android). */
     var scheduleUpload: () -> Unit = {}
@@ -98,6 +130,7 @@ class AppModel(
     private val started: Job = scope.launch { start() }
 
     private suspend fun start() {
+        _expiringTab.value = settings.expiringTab()
         val server = credentials.server()
         val device = credentials.device()
         when {
@@ -235,10 +268,11 @@ class AppModel(
                 HomeState(
                     today = today.await(),
                     pack = pack.await(),
-                    canUpload = canUseIncoming(role, permissions.await(), modules.await()),
+                    abilities = abilitiesOf(role, permissions.await(), modules.await()),
                     waiting = outbox.pendingCount(),
                 )
             }
+            if (_expiringTab.value) expiring.refresh()
         } catch (e: CancellationException) {
             throw e
         } catch (_: SignedOut) {
@@ -253,6 +287,13 @@ class AppModel(
         block()
     } catch (e: ApiException) {
         if (e.status == 403 || e.status == 404) null else throw e
+    }
+
+    /** Turns the Expiring tab on or off on this phone. */
+    fun setExpiringTab(on: Boolean) = scope.launch {
+        settings.setExpiringTab(on)
+        _expiringTab.value = on
+        if (on) expiring.refresh()
     }
 
     /** Saves the files on the phone; they go to Incoming in the background. */
@@ -284,6 +325,9 @@ class AppModel(
         credentials.saveDevice(null)
         auth.use(null)
         _home.value = HomeState()
+        orders.reset()
+        products.reset()
+        expiring.forget()
         toLogin(server, problem)
     }
 
