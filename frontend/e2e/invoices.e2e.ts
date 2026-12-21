@@ -446,7 +446,8 @@ test.describe('sales invoices', () => {
     await expect(page.getByRole('menuitem', { name: 'PDF' })).toHaveCount(0)
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'More' }).click()
-    await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Edit', exact: true })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Credit invoice' })).toBeVisible()
     await page.keyboard.press('Escape')
     await page.screenshot({ path: 'e2e-screenshots/external-invoice.png', fullPage: true })
 
