@@ -125,8 +125,11 @@ test.describe('company lookups', () => {
     await expect(page.getByRole('status')).toHaveText('The KVK website search answered from this server.')
     expect(seen.websiteChecked).toBe(1)
 
-    await toggle.check()
+    // The switch saves at once and shows the saved state, so it turns on
+    // when the server answers rather than on the click itself.
+    await toggle.click()
     await expect(page.getByRole('status')).toHaveText('KVK website search switched on.')
+    await expect(toggle).toBeChecked()
     expect(seen.website).toEqual([true])
     await page.screenshot({ path: 'e2e-screenshots/lookup-settings-kvk-website.png', fullPage: true })
   })
