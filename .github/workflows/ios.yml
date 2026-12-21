@@ -95,15 +95,26 @@ jobs:
       - name: Build the app without signing
         working-directory: mobile/iosApp
         run: |
-          version=()
-          if [[ -n "$ORG_GRADLE_PROJECT_appVersion" ]]; then
-            v=${ORG_GRADLE_PROJECT_appVersion#v}
-            IFS=. read -r major minor patch <<<"$v"
-            version=(MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="$((major * 1000000 + minor * 1000 + patch))")
-          fi
+          # The tag's number on a tag build, else the version catalog's,
+          # with the same build number rule as Android's version code.
+          v=${ORG_GRADLE_PROJECT_appVersion#v}
+          [[ -n "$v" ]] || v=$(sed -n 's/^app-version = "\(.*\)"$/\1/p' ../gradle/libs.versions.toml)
+          [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || { echo "::error::app version must look like 1.2.3, got '$v'"; exit 1; }
+          build=$((10#${BASH_REMATCH[1]} * 1000000 + 10#${BASH_REMATCH[2]} * 1000 + 10#${BASH_REMATCH[3]}))
+          echo "APP_VERSION=$v" >> "$GITHUB_ENV"
+          echo "APP_BUILD=$build" >> "$GITHUB_ENV"
           xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" "${version[@]}" build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="$build" build
+      # The app must say the number it was built with (every run checks it).
+      - name: Check the app's version
+        working-directory: mobile/iosApp
+        run: |
+          plist=build/Build/Products/Release-iphoneos/CommerceOS.app/Info.plist
+          got="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist") $(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$plist")"
+          echo "app: $got, expected: $APP_VERSION $APP_BUILD"
+          [[ "$got" == "$APP_VERSION $APP_BUILD" ]] || { echo "::error::iOS app version is $got, expected $APP_VERSION $APP_BUILD"; exit 1; }
       - name: Package the IPA
         working-directory: mobile/iosApp
         run: |

@@ -120,8 +120,9 @@ A release tag's build carries the tag's number: v1.2.3 gives version
 release installs over the last one and keeps the app's settings and login.
 CI passes it as `ORG_GRADLE_PROJECT_appVersion`; locally use
 `./gradlew -PappVersion=v1.2.3 …`. Other builds use `app-version` in
-`gradle/libs.versions.toml` (and `MARKETING_VERSION` in
-`iosApp/project.yml`). A server whose `min_app_version` is higher asks the
+`gradle/libs.versions.toml`; the iOS CI build passes it to xcodebuild and
+checks the app's Info.plist (`MARKETING_VERSION` in `iosApp/project.yml`
+is only for local Xcode builds). A server whose `min_app_version` is higher asks the
 user to update.
 
 ## Install on Android
