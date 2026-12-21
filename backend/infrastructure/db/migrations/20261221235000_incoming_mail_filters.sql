@@ -6,15 +6,12 @@
 -- the domain of a supplier's email address, or of a mail that brought a
 -- document a supplier was set on. mail_domain() reads the domain of an
 -- address, bare or as "Name <a@b.com>", lower-cased; the indexes on it
--- keep that lookup an index scan.
+-- (20261221235100, 20261221235200) keep that lookup an index scan.
 -- +goose StatementBegin
 CREATE FUNCTION mail_domain(v TEXT) RETURNS TEXT
     LANGUAGE sql IMMUTABLE PARALLEL SAFE
     RETURN NULLIF(lower(substring(coalesce(v, '') from '@([^@<>[:space:]]+)>?[[:space:]]*$')), '');
 -- +goose StatementEnd
-
-CREATE INDEX suppliers_mail_domain_idx ON suppliers (tenant_id, mail_domain(email)) WHERE email <> '';
-CREATE INDEX incoming_emails_mail_domain_idx ON incoming_emails (tenant_id, mail_domain(sender));
 
 -- Addresses (name@example.com) and whole domains (example.com, with its
 -- subdomains) whose mails become no documents, with or without files.
@@ -57,6 +54,4 @@ CREATE POLICY tenant_isolation ON incoming_skipped_emails
 -- +goose Down
 DROP TABLE incoming_skipped_emails;
 DROP TABLE incoming_ignored_senders;
-DROP INDEX incoming_emails_mail_domain_idx;
-DROP INDEX suppliers_mail_domain_idx;
 DROP FUNCTION mail_domain(TEXT);
