@@ -1,4 +1,4 @@
-import { test as base, expect, api, mintToken, CONFIGURED, NOT_CONFIGURED_REASON } from './fixtures'
+import { test as base, expect, api, mintToken, CONFIGURED, NOT_CONFIGURED_REASON, shopDate } from './fixtures'
 import { createTestShop, purgeTestShop } from './test-shop'
 
 // A workflow's invoice email, unpaid and paid, and an issued invoice moved
@@ -119,7 +119,7 @@ test.describe('invoice emails follow the workflow and whether the invoice is pai
     })
 
     await test.step('paid in full: the trade workflow\'s paid email', async () => {
-      const today = new Date().toISOString().slice(0, 10)
+      const today = shopDate()
       await call(`/invoices/${issued.id}/payments`, 'POST', { paid_on: today, amount_minor: issued.totals.gross_minor })
       await page.reload()
       await openSendForm()

@@ -1,4 +1,4 @@
-import { test as base, expect, api, mintToken, API_BASE_URL, CONFIGURED, NOT_CONFIGURED_REASON } from './fixtures'
+import { test as base, expect, api, mintToken, API_BASE_URL, CONFIGURED, NOT_CONFIGURED_REASON, shopDate } from './fixtures'
 import { createTestShop, purgeTestShop } from './test-shop'
 
 // The whole bookkeeping year of a fresh shop, on screen: set up the books,
@@ -188,7 +188,7 @@ test.describe('a fresh shop keeps its books for a year', () => {
     })
 
     await test.step('7. keep stock in the books, receive a purchase order and sell', async () => {
-      const today = new Date().toISOString().slice(0, 10)
+      const today = shopDate()
       await page.goto('/settings/bookkeeping')
       const section = page.getByTestId('stock-books')
       await section.getByLabel('Start date').fill(today)
