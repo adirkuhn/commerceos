@@ -3,6 +3,19 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// The release tag's number on a tag build (CI sets
+// ORG_GRADLE_PROJECT_appVersion=v1.2.3), else the version catalog's. The
+// version code grows with every release: 1.2.3 -> 1_002_003, so a new APK
+// installs over the old one and keeps its data.
+val appVersion: String = providers.gradleProperty("appVersion").orNull
+    ?.removePrefix("v")?.takeIf { it.isNotBlank() }
+    ?: libs.versions.app.version.get()
+val appVersionCode: Int = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersion)
+    ?.destructured?.let { (major, minor, patch) ->
+        require(minor.toInt() < 1000 && patch.toInt() < 1000) { "appVersion $appVersion: minor and patch must be below 1000" }
+        major.toInt() * 1_000_000 + minor.toInt() * 1_000 + patch.toInt()
+    } ?: error("appVersion must look like 1.2.3, got $appVersion")
+
 android {
     namespace = "com.commerceos.mobile.android"
     // Compose 1.13 needs 37.1 or later.
@@ -14,8 +27,8 @@ android {
         applicationId = "com.commerceos.mobile"
         minSdk = 26
         targetSdk = 36
-        versionCode = libs.versions.app.code.get().toInt()
-        versionName = libs.versions.app.version.get()
+        versionCode = appVersionCode
+        versionName = appVersion
     }
 
     // The release key comes from CI secrets (see .github/workflows/android.yml).
