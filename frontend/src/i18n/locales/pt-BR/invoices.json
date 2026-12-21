@@ -235,7 +235,7 @@
     "record": "Registrar fatura externa",
     "newTitle": "Registrar uma fatura externa",
     "editTitle": "Fatura externa {{number}}",
-    "intro": "Uma fatura que você fez em outro lugar (outro sistema, um marketplace, em papel). Ela é registrada como emitida, com o próprio número, para acompanhar aqui os pagamentos e atrasos. Ela não é impressa, enviada nem creditada aqui.",
+    "intro": "Uma fatura que você fez em outro lugar (outro sistema, um marketplace, em papel). Ela é registrada como emitida, com o próprio número, para acompanhar aqui os pagamentos e atrasos. Ela não é impressa nem enviada daqui; uma nota de crédito para ela é feita aqui.",
     "number": "Número",
     "numberPlaceholder": "Como na fatura",
     "date": "Data da fatura",
@@ -263,6 +263,7 @@
     "deleteConfirm": "Excluir",
     "deleteFailed": "Não foi possível excluir a fatura",
     "lockedByPayments": "Ela tem pagamentos e não pode mais ser alterada. Exclua os pagamentos primeiro.",
+    "lockedByCredit": "Ela tem uma nota de crédito e não pode mais ser alterada.",
     "title": "Fatura externa",
     "tooLarge": "O original pode ter no máximo 10 MB.",
     "wrongType": "O original deve ser um arquivo PDF, PNG ou JPEG."

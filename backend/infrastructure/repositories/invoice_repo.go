@@ -283,6 +283,11 @@ func (r *InvoiceRepo) Delete(ctx context.Context, id string) error {
 	}
 	res := tx.Where("id = ?", id).Delete(&invoiceModel{})
 	if res.Error != nil {
+		if strings.Contains(res.Error.Error(), "invoices_credits_invoice_id_fkey") {
+			// Only an external invoice is deleted once issued; a credit
+			// note, even a draft one, holds on to it.
+			return fmt.Errorf("invoiceRepo.Delete: %w", invoices.ErrExternalCredited)
+		}
 		return fmt.Errorf("invoiceRepo.Delete: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {

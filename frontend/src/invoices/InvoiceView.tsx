@@ -70,10 +70,12 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   const [error, setError] = useState('')
   const b = invoice.bill_to
   const isCreditNote = invoice.credits_invoice_id !== null
-  // Made elsewhere: its own paper is the original; only payments happen here.
+  // Made elsewhere: its own paper is the original; it is not printed or
+  // sent here, but paid and credited here like the shop's own.
   const external = invoice.external
-  const editable = external && invoice.payments.length === 0
-  const creditable = !external && !isCreditNote && invoice.totals.gross_minor + (invoice.settlement?.credited_minor ?? 0) > 0
+  const credited = invoice.credit_notes.length > 0
+  const editable = external && invoice.payments.length === 0 && !credited
+  const creditable = !isCreditNote && invoice.totals.gross_minor + (invoice.settlement?.credited_minor ?? 0) > 0
 
   const onCredit = async () => {
     setCrediting(true)
@@ -176,7 +178,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
         <DocumentLayout
           notices={<>
             {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
-            {external && !editable && <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-ink-3">{t('external.lockedByPayments')}</p>}
+            {external && !editable && <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-ink-3">{t(invoice.payments.length > 0 ? 'external.lockedByPayments' : 'external.lockedByCredit')}</p>}
             <DocumentExchangeRate shopCurrency={shopCurrency} currency={invoice.currency} rate={invoice.exchange_rate ?? null}
               grossInShop={invoice.gross_in_shop_currency ?? null} action="issued" />
           </>}

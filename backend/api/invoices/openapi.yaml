@@ -377,8 +377,8 @@ paths:
       description: >
         An invoice made outside the shop (old software, a marketplace, on
         paper), recorded so it is paid and chased like the shop's own. It is
-        issued at once with the number it was given; it is not printed, sent
-        or credited here. The original (PDF, PNG or JPEG, at most 10 MB) is
+        issued at once with the number it was given; it is not printed or
+        sent from here, but it can be credited here (creditInvoice). The original (PDF, PNG or JPEG, at most 10 MB) is
         optional.
       requestBody:
         required: true
@@ -401,8 +401,11 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     put:
       operationId: updateExternalInvoice
-      summary: Change an external invoice, until a payment is recorded
-      description: A new file replaces the original; drop_file removes it.
+      summary: Change an external invoice, until a payment or credit note is recorded
+      description: >
+        A new file replaces the original; drop_file removes it. 409
+        INVOICE_EXTERNAL_HAS_PAYMENTS once it has payments,
+        INVOICE_EXTERNAL_CREDITED once a credit note for it is issued.
       requestBody:
         required: true
         content:
@@ -420,7 +423,11 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
     delete:
       operationId: deleteExternalInvoice
-      summary: Delete an external invoice and its original, until a payment is recorded
+      summary: Delete an external invoice and its original, until a payment or credit note is recorded
+      description: >
+        409 INVOICE_EXTERNAL_HAS_PAYMENTS once it has payments,
+        INVOICE_EXTERNAL_CREDITED once it has a credit note (a draft one
+        too).
       responses:
         '204': { description: deleted }
         '404': { $ref: '#/components/responses/Error' }
@@ -828,7 +835,10 @@ paths:
       description: >
         The draft has the invoice's customer, billing details and lines
         negated; edit it down to credit part. Issuing takes the next number
-        of the same series. 409 INVOICE_NOT_ISSUED,
+        of the same series. An external (imported) invoice is credited the
+        same way: the credit note is the shop's own, numbered in the series
+        of the invoice's workflow (the shop's default when it has none); the
+        invoice keeps its number and original. 409 INVOICE_NOT_ISSUED,
         INVOICE_CREDIT_OF_CREDIT_NOTE or INVOICE_NOTHING_TO_CREDIT. Issuing
         the credit note gives 422 INVOICE_CREDIT_NOT_NEGATIVE or
         INVOICE_CREDIT_EXCEEDS_INVOICE.
@@ -1293,7 +1303,7 @@ components:
         id: { type: string }
         number: { type: string, description: Empty while a draft. }
         status: { $ref: '#/components/schemas/InvoiceStatus' }
-        external: { type: boolean, description: Made elsewhere and recorded here; not printed, sent or credited here. }
+        external: { type: boolean, description: Made elsewhere and recorded here; not printed or sent from here, but it can be credited here. }
         file_name: { type: string, nullable: true, description: The name of an external invoice's original, if one is attached. }
         overdue: { type: boolean, description: Issued, past its due date and not fully paid. }
         reminders_sent: { type: integer, description: How many payment reminders were sent for it. }

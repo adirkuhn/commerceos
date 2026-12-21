@@ -95,9 +95,11 @@ func TestReviseExternal_KeepsItExternal(t *testing.T) {
 	assert.Len(t, inv.Lines, 2)
 }
 
-func TestExternal_IsNotCredited(t *testing.T) {
-	_, err := external().CreditNote()
-	assert.ErrorIs(t, err, invoices.ErrExternalNotHere)
+func TestCanReviseExternal_RefusedOnceCredited(t *testing.T) {
+	inv := external()
+	inv.CreditNotes = []invoices.CreditNoteRef{{ID: "cn-1", GrossMinor: -100}}
+
+	assert.ErrorIs(t, inv.CanReviseExternal(), invoices.ErrExternalCredited)
 }
 
 func TestCheckExternalFile(t *testing.T) {

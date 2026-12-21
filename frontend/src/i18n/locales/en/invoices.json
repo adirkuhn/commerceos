@@ -235,7 +235,7 @@
     "record": "Record external invoice",
     "newTitle": "Record an external invoice",
     "editTitle": "External invoice {{number}}",
-    "intro": "An invoice you made elsewhere (other software, a marketplace, on paper). It is recorded as issued, with its own number, so its payments and overdue days are followed here. It is not printed, sent or credited here.",
+    "intro": "An invoice you made elsewhere (other software, a marketplace, on paper). It is recorded as issued, with its own number, so its payments and overdue days are followed here. It is not printed or sent from here; a credit note for it is made here.",
     "number": "Its number",
     "numberPlaceholder": "As on the invoice",
     "date": "Invoice date",
@@ -263,6 +263,7 @@
     "deleteConfirm": "Delete",
     "deleteFailed": "Could not delete the invoice",
     "lockedByPayments": "It has payments, so it can no longer be changed. Delete its payments first.",
+    "lockedByCredit": "It has a credit note, so it can no longer be changed.",
     "title": "External invoice",
     "tooLarge": "The original can be at most 10 MB.",
     "wrongType": "The original must be a PDF, PNG or JPEG file."

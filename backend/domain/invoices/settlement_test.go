@@ -175,6 +175,48 @@ func TestCreditNote_Refused(t *testing.T) {
 	assert.ErrorIs(t, err, invoices.ErrNothingToCredit)
 }
 
+func TestCreditNote_OfAnExternalInvoice(t *testing.T) {
+	inv := external()
+	inv.ID = "ext-1"
+
+	note, err := inv.CreditNote()
+
+	require.NoError(t, err)
+	assert.Equal(t, "ext-1", *note.CreditsInvoiceID)
+	assert.Equal(t, "OLD-17", note.CreditsNumber)
+	assert.False(t, note.External, "the credit note is the shop's own")
+	assert.Nil(t, note.File)
+	assert.Equal(t, invoices.Draft, note.Status)
+	require.Len(t, note.Lines, 1)
+	assert.Equal(t, int64(-1000), note.Lines[0].QuantityMilli)
+	assert.Equal(t, -inv.Totals().Gross, note.Totals().Gross)
+	assert.True(t, inv.External, "the invoice stays external")
+}
+
+func TestCreditNote_OfAnExternalInvoiceRefused(t *testing.T) {
+	notIssued := draft(line("a", 1000, 100, 0))
+	notIssued.External = true
+	full := external()
+	full.CreditNotes = []invoices.CreditNoteRef{{GrossMinor: -full.Totals().Gross}}
+
+	_, err := notIssued.CreditNote()
+	assert.ErrorIs(t, err, invoices.ErrNotIssued)
+	_, err = full.CreditNote()
+	assert.ErrorIs(t, err, invoices.ErrNothingToCredit)
+}
+
+func TestCheckCredit_OfAnExternalInvoice(t *testing.T) {
+	inv := external()
+	note, err := inv.CreditNote()
+	require.NoError(t, err)
+
+	note.Lines = []invoices.Line{line("Part", -1000, 5000, 2100)}
+	assert.NoError(t, invoices.CheckCredit(inv, note), "part of it")
+
+	note.Lines = []invoices.Line{line("Too much", -1000, 10001, 2100)}
+	assert.ErrorIs(t, invoices.CheckCredit(inv, note), invoices.ErrCreditExceedsInvoice)
+}
+
 func TestCheckCredit(t *testing.T) {
 	inv := issued()
 	inv.CreditNotes = []invoices.CreditNoteRef{{GrossMinor: -2100}}

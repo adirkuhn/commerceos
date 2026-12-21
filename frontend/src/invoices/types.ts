@@ -134,7 +134,7 @@ export interface Invoice {
   // Empty while a draft.
   number: string
   status: InvoiceStatus
-  // Made elsewhere and recorded here: not printed, sent or credited here.
+  // Made elsewhere and recorded here: not printed or sent from here, but credited here.
   external: boolean
   // The name of an external invoice's original, if one is attached.
   file_name: string | null
