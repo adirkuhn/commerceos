@@ -74,13 +74,17 @@ jobs:
       # step retries once after a minute, as the smoke test's build does.
       - name: Shared tests and debug APK
         run: ./ci-gradle.sh :shared:testAndroidHostTest :androidApp:assembleDebug
-      # The debug APK above has the catalog's version; a tag's build must
+      # The debug APK above has the catalog's version (the tag's on a tag); a build must
       # carry the tag's number in the app (AppInfo) and the APK (code too).
       - name: Version stamping
         run: |
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          # The build above: the tag's number on a tag, else the catalog's 1.0.0.
+          v=${ORG_GRADLE_PROJECT_appVersion#v}; v=${v:-1.0.0}
+          IFS=. read -r major minor patch <<<"$v"
+          code=$((10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))
           "$aapt2" dump badging androidApp/build/outputs/apk/debug/androidApp-debug.apk | head -1 | tee /dev/stderr \
-            | grep -q "versionCode='1000000' versionName='1.0.0'"
+            | grep -q "versionCode='$code' versionName='$v'"
           ./ci-gradle.sh -PappVersion=v9.8.7 :androidApp:assembleDebug
           grep -q 'VERSION = "9.8.7"' shared/build/generated/appinfo/com/commerceos/mobile/AppInfo.kt
           "$aapt2" dump badging androidApp/build/outputs/apk/debug/androidApp-debug.apk | head -1 | tee /dev/stderr \
