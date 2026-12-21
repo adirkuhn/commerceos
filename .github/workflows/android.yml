@@ -74,15 +74,20 @@ jobs:
       # step retries once after a minute, as the smoke test's build does.
       - name: Shared tests and debug APK
         run: ./ci-gradle.sh :shared:testAndroidHostTest :androidApp:assembleDebug
+      - uses: actions/upload-artifact@v5
+        with:
+          name: commerceos-android-debug
+          path: mobile/androidApp/build/outputs/apk/debug/androidApp-debug.apk
+          if-no-files-found: error
       # The debug APK above has the tag's number on a tag (the workflow's
-      # ORG_GRADLE_PROJECT_appVersion), else the catalog's 1.0.0. Then a
+      # ORG_GRADLE_PROJECT_appVersion), else the catalog's app-version. Then a
       # build with the variable set as a tag sets it proves the tag path on
       # every run: the app (AppInfo) and the APK (name and code).
       - name: Version stamping
         run: |
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           expect() {
-            local v=${1#v}; v=${v:-1.0.0}
+            local v=${1#v}; v=${v:-$(sed -n 's/^app-version = "\(.*\)"$/\1/p' gradle/libs.versions.toml)}
             IFS=. read -r major minor patch <<<"$v"
             local want="versionCode='$((10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))' versionName='$v'"
             local got; got=$("$aapt2" dump badging androidApp/build/outputs/apk/debug/androidApp-debug.apk | head -1)
@@ -100,11 +105,6 @@ jobs:
           name: android-test-report
           path: mobile/shared/build/reports/
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v5
-        with:
-          name: commerceos-android-debug
-          path: mobile/androidApp/build/outputs/apk/debug/androidApp-debug.apk
-          if-no-files-found: error
       # The minified release APK on every run, so R8 problems show before a
       # tag. A tag signs it with the release key from the repository secrets;
       # other runs have no secrets and sign it with the build's debug key.
