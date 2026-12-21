@@ -806,6 +806,7 @@
   "BANK_RULE_AMOUNTS": "A rule's amounts are zero or more, the lowest first.",
   "BANK_RULE_TEXT_TOO_LONG": "A rule's texts are at most 100 characters.",
   "BANK_RULE_NOT_FOUND": "Rule not found.",
+  "BANK_SEARCH_TARGET": "Choose a sales invoice or an incoming document to find its payment for.",
   "BANK_BATCH_NOT_FOUND": "Payment batch not found.",
   "BANK_BATCH_ACCOUNT": "Pay suppliers from an active euro bank account that has an IBAN.",
   "BANK_BATCH_DATE": "The payment date is today or later.",

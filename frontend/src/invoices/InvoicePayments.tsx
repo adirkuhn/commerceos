@@ -13,6 +13,9 @@ import { EntityLink } from '../entities/EntityLink'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 import { PaidTwice } from '../bank/PaymentDuplicates'
 import { showApiError } from '../components/common/errorToast'
+import { LinkPaymentDialog } from '../bank/LinkPaymentDialog'
+import { LinkPaymentButton } from '../bank/LinkPaymentButton'
+import { MATCH_KIND } from '../bank/types'
 
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
@@ -33,6 +36,11 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
   const { balance_minor: balance } = settlement
   const money = (minor: number) => <Money minor={minor} currency={invoice.currency} />
   const viaBank = usePaidLinks(token, invoice.payments)
+  const [linking, setLinking] = useState(false)
+  // Its payment can be found among the bank's transactions while something
+  // is open, or a payment typed in waits for its transaction.
+  const linkable = invoice.status === 'issued' && invoice.credits_invoice_id === null &&
+    (balance !== 0 || invoice.payments.some(p => p.bank_transaction_id === null))
 
   // An invoice issued with the paid text asks to be paid again once its
   // payment is gone: the shop is told before it goes.
@@ -62,13 +70,23 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
       {confirmDialog}
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xs font-semibold text-ink">{t('payments.title')}</h2>
-        {balance !== 0 && !adding && (
-          <button type="button" onClick={() => setAdding(true)}
-            className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover">
-            {balance > 0 ? t('payments.record') : t('payments.recordRefund')}
-          </button>
-        )}
+        <div className="flex items-center gap-2">
+          {linkable && (
+            <LinkPaymentButton action="invoices.linkPayment" onClick={() => setLinking(true)}
+              className="px-3 py-1.5 rounded-lg border border-line bg-raised text-ink-2 text-xs font-semibold hover:bg-hover" />
+          )}
+          {balance !== 0 && !adding && (
+            <button type="button" onClick={() => setAdding(true)}
+              className="px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-semibold hover:bg-accent-solid-hover">
+              {balance > 0 ? t('payments.record') : t('payments.recordRefund')}
+            </button>
+          )}
+        </div>
       </div>
+      {linking && (
+        <LinkPaymentDialog token={token} kind={MATCH_KIND.invoice} documentId={invoice.id} onClose={() => setLinking(false)}
+          onLinked={() => { setLinking(false); getInvoice(token, invoice.id).then(onChange).catch(showApiError) }} />
+      )}
 
       <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-sm max-w-xs">
         <dt className="text-ink-4">{t('payments.total')}</dt>

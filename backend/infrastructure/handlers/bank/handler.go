@@ -104,7 +104,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds
 		WithSources(repo).
 		WithBalances(repo).
 		WithPayouts(repo).
-		WithPayoutBooking(repo, repositories.NewPeriodsRepo(db))
+		WithPayoutBooking(repo, repositories.NewPeriodsRepo(db)).
+		WithPaymentSearch(repo)
 }
 
 var notFound = []error{banking.ErrNotFound, banking.ErrTransactionNotFound, banking.ErrImportNotFound, banking.ErrBatchNotFound,

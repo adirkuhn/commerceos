@@ -4,7 +4,7 @@ import { appEnv } from '../config/appEnv'
 import type {
   BankAccount, BankAccountInput, BankBalanceCheck, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
-  PaymentDuplicateKind, PaymentDuplicatePair, TransactionFilter, TransactionPage,
+  PaymentDuplicateKind, PaymentDuplicatePair, PaymentSearchFilter, PaymentSearchPage, TransactionFilter, TransactionPage,
   PayoutImportResult, PayoutPage, ProviderPayoutDetail,
 } from './types'
 
@@ -37,6 +37,16 @@ export async function listTransactions(token: string, filter: TransactionFilter)
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(filter)) if (v !== undefined && v !== '') params.set(k, String(v))
   const res = await fetch(`${api()}/bank-transactions?${params}`, { headers: { Authorization: `Bearer ${token}` } })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { data: envelope.data, meta: envelope.meta }
+}
+
+/** What could pay a sales invoice or incoming document: the likeliest transactions, then a page of those the filters find. */
+export async function searchPayments(token: string, filter: PaymentSearchFilter): Promise<PaymentSearchPage> {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(filter)) if (v !== undefined && v !== '') params.set(k, String(v))
+  const res = await fetch(`${api()}/bank-transactions/search?${params}`, { headers: { Authorization: `Bearer ${token}` } })
   const envelope = await res.json().catch(() => null)
   if (!res.ok || envelope?.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   return { data: envelope.data, meta: envelope.meta }

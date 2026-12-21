@@ -12,6 +12,9 @@ import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 import { OpenBatchNote } from '../bank/OpenBatchNote'
 import { PaidTwice } from '../bank/PaymentDuplicates'
 import { showApiError } from '../components/common/errorToast'
+import { LinkPaymentDialog } from '../bank/LinkPaymentDialog'
+import { LinkPaymentButton } from '../bank/LinkPaymentButton'
+import { MATCH_KIND } from '../bank/types'
 
 // What was paid for a booked purchase invoice or receipt, recorded by hand,
 // and what is left. On a credit note it is the money the supplier paid
@@ -30,6 +33,11 @@ export function IncomingPayments({ token, doc, onChange }: { token: string; doc:
   const sign = kindSign(doc.kind)
   const credit = sign < 0
   const say = (key: 'record' | 'none' | 'date' | 'balance') => credit ? t(`payments.credit.${key}`) : t(`payments.${key}`)
+  const [linking, setLinking] = useState(false)
+  // Its payment can be found among the bank's transactions while something
+  // is open, or a payment typed in waits for its transaction.
+  const linkable = booked && doc.kind !== 'general' &&
+    (doc.settlement.balance_minor !== 0 || doc.payments.some(p => p.bank_transaction_id === null))
 
   async function record() {
     const minor = parseMinor(amount)
@@ -59,12 +67,22 @@ export function IncomingPayments({ token, doc, onChange }: { token: string; doc:
     <section aria-label={t('payments.title')} className="space-y-2">
       <div className="flex items-center justify-between">
         <h2 className="text-xs font-semibold text-ink-2 caps-label">{t('payments.title')}</h2>
-        {booked && !adding && (
-          <button type="button" onClick={() => { setAdding(true); setAmount((sign * doc.settlement.balance_minor / 100).toFixed(2)) }} className="text-xs text-accent hover:underline">
-            {say('record')}
-          </button>
-        )}
+        <span className="flex items-center gap-3">
+          {linkable && (
+            <LinkPaymentButton action="incoming.linkPayment" onClick={() => setLinking(true)}
+              className="text-xs text-accent hover:underline" />
+          )}
+          {booked && !adding && (
+            <button type="button" onClick={() => { setAdding(true); setAmount((sign * doc.settlement.balance_minor / 100).toFixed(2)) }} className="text-xs text-accent hover:underline">
+              {say('record')}
+            </button>
+          )}
+        </span>
       </div>
+      {linking && (
+        <LinkPaymentDialog token={token} kind={MATCH_KIND.incoming} documentId={doc.id} onClose={() => setLinking(false)}
+          onLinked={() => { setLinking(false); getIncoming(token, doc.id).then(onChange).catch(showApiError) }} />
+      )}
       {!booked && <p className="text-2xs text-ink-4">{t('payments.bookFirst')}</p>}
       {booked && doc.payments.length === 0 && !adding && <p className="text-2xs text-ink-4">{say('none')}</p>}
       {booked && !credit && doc.settlement.balance_minor > 0 && <OpenBatchNote token={token} documentId={doc.id} />}

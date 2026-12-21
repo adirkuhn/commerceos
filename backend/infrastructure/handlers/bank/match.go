@@ -17,6 +17,7 @@ type matchService interface {
 	GetMatches(ctx context.Context, transactionID string) (*appbanking.Matches, error)
 	Suggest(ctx context.Context, transactionID string) (*appbanking.Suggestions, error)
 	Link(ctx context.Context, transactionID string, in appbanking.LinkInput) (*appbanking.Matches, error)
+	SearchPayments(ctx context.Context, in appbanking.PaymentSearchInput) (*appbanking.PaymentSearch, error)
 	Unlink(ctx context.Context, transactionID string, in appbanking.UnlinkInput) (*appbanking.Matches, error)
 	GetPayout(ctx context.Context, transactionID, providerAccountID string) (*appbanking.Payout, error)
 	BookPayout(ctx context.Context, transactionID string, in appbanking.PayoutInput) (*appbanking.PayoutResult, error)
@@ -72,7 +73,7 @@ func (h *Handler) LinkBankTransaction(c *gin.Context, id string) {
 		return
 	}
 	in := appbanking.LinkInput{InvoiceID: deref(body.InvoiceId), IncomingID: deref(body.IncomingDocumentId),
-		LedgerAccountID: body.LedgerAccountId, CounterAccountID: body.CounterAccountId, Note: deref(body.Note)}
+		LedgerAccountID: body.LedgerAccountId, CounterAccountID: body.CounterAccountId, Note: deref(body.Note), PaymentID: deref(body.PaymentId)}
 	if body.AmountMinor != nil {
 		in.AmountMinor = *body.AmountMinor
 	}
