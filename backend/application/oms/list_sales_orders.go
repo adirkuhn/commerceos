@@ -52,6 +52,9 @@ type ListSalesOrdersInput struct {
 	// domain/oms.ListSalesOrdersFilter.DeliveryFrom's doc.
 	DeliveryFrom *time.Time
 	DeliveryTo   *time.Time
+	// DeliveryRun nil means "don't filter" -- see
+	// domain/oms.DeliveryRunFilter.
+	DeliveryRun *omsDomain.DeliveryRunFilter
 }
 
 // tenantSettingsReader is the one settings call listing needs: the
@@ -100,7 +103,7 @@ func (uc *ListSalesOrdersUseCase) Execute(ctx context.Context, in ListSalesOrder
 			Limit: perPage, Offset: (page - 1) * perPage, SortBy: in.SortBy, SortDir: in.SortDir,
 			NeedsStockReview: in.NeedsStockReview, NeedsSKUReview: in.NeedsSKUReview, Fulfilled: in.Fulfilled, Packed: in.Packed, AwaitingPicking: in.AwaitingPicking,
 			Status: in.Status, Source: in.Source, CustomerID: in.CustomerID, QuoteID: in.QuoteID,
-			DeliveryFrom: in.DeliveryFrom, DeliveryTo: in.DeliveryTo,
+			DeliveryFrom: in.DeliveryFrom, DeliveryTo: in.DeliveryTo, DeliveryRun: in.DeliveryRun,
 		}
 		if in.ShipDue {
 			settings, err := uc.settings.Get(ctx)

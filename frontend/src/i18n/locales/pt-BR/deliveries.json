@@ -185,7 +185,7 @@
       "label": "Entregador",
       "choose": "Escolha um entregador",
       "day": "Dia de entrega",
-      "dayHint": "Vazio mantém o dia agendado de cada pedido.",
+      "dayHint": "O dia em que o entregador entrega: começa no dia agendado dos pedidos, senão hoje. Vazio mantém o dia agendado de cada pedido.",
       "assign": "Atribuir",
       "unassign": "Tirar do entregador",
       "done_one": "{{count}} pedido atribuído.",

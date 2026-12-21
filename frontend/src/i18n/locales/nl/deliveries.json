@@ -185,7 +185,7 @@
       "label": "Bezorger",
       "choose": "Kies een bezorger",
       "day": "Bezorgdag",
-      "dayHint": "Leeg houdt de geboekte dag van elke bestelling.",
+      "dayHint": "De dag waarop de koerier bezorgt: begint op de geboekte dag van de bestellingen, anders vandaag. Leeg houdt de geboekte dag van elke bestelling.",
       "assign": "Toewijzen",
       "unassign": "Van bezorger halen",
       "done_one": "{{count}} bestelling toegewezen.",

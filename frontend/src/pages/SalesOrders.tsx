@@ -448,6 +448,7 @@ export default function SalesOrders() {
             <Download size={13} aria-hidden /> {t('bulkDocs.download')}
           </button>
           <AssignCourierBar token={token ?? ''} orderIds={Array.from(checkedIds)} couriers={orderCouriers.couriers}
+            orderDays={salesOrders.filter(o => checkedIds.has(o.id)).map(o => o.local_delivery?.date ?? null)}
             onDone={message => { setCourierNotice(message); orderCouriers.refresh() }} />
           <button
             onClick={() => { setCheckedIds(new Set()); setBulkStatus(''); setBulkFulfilled(''); setBulkError(''); setCourierNotice('') }}

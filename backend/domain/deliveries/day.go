@@ -18,6 +18,14 @@ func DeliverableStatuses() []omsDomain.SalesOrderStatus {
 	}
 }
 
+// AssignedDeliverableStatuses are the extra statuses on a delivery day
+// for an order given to a courier: still to be paid, the courier brings
+// it and it is paid in cash or by invoice on delivery. Unassigned, such an
+// order stays off the day.
+func AssignedDeliverableStatuses() []omsDomain.SalesOrderStatus {
+	return []omsDomain.SalesOrderStatus{omsDomain.SalesOrderStatusAwaitingPayment}
+}
+
 // Stop is one order on a delivery day: who, where, when, and what to
 // bring.
 type Stop struct {

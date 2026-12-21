@@ -37,8 +37,9 @@ type settingsSource interface {
 	Execute(ctx context.Context) (*deliveriesDomain.Settings, error)
 }
 
-// ListDayUseCase is one day's own deliveries -- the driver's list and the
-// packing list: every still-deliverable order booked for that day, in
+// ListDayUseCase is one day's own deliveries -- the driver's list, the
+// routes and the packing list: every still-deliverable order booked for
+// that day or assigned to a courier for it (the assignment's day wins), in
 // driving order, with its items and the cold-chain ones marked.
 type ListDayUseCase struct {
 	orders     orderLister
@@ -53,7 +54,7 @@ func NewListDayUseCase(orders orderLister, reader orderReader, categories produc
 
 func (uc *ListDayUseCase) Execute(ctx context.Context, date time.Time) (*deliveriesDomain.Day, error) {
 	day := time.Date(date.Year(), date.Month(), date.Day(), 0, 0, 0, 0, time.UTC)
-	orders, err := uc.bookedOn(ctx, day)
+	orders, err := uc.onRun(ctx, day)
 	if err != nil {
 		return nil, fmt.Errorf("listDeliveryDay: %w", err)
 	}
@@ -87,12 +88,14 @@ func (uc *ListDayUseCase) Execute(ctx context.Context, date time.Time) (*deliver
 	return &result, nil
 }
 
-func (uc *ListDayUseCase) bookedOn(ctx context.Context, day time.Time) ([]omsDomain.SalesOrder, error) {
+func (uc *ListDayUseCase) onRun(ctx context.Context, day time.Time) ([]omsDomain.SalesOrder, error) {
 	var out []omsDomain.SalesOrder
 	for page := 1; ; page++ {
 		res, err := uc.orders.Execute(ctx, appoms.ListSalesOrdersInput{
-			Page: page, PerPage: dayListPageSize, DeliveryFrom: &day, DeliveryTo: &day,
-			Status: deliveriesDomain.DeliverableStatuses(),
+			Page: page, PerPage: dayListPageSize,
+			DeliveryRun: &omsDomain.DeliveryRunFilter{
+				Date: day, Status: deliveriesDomain.DeliverableStatuses(), AssignedStatus: deliveriesDomain.AssignedDeliverableStatuses(),
+			},
 		})
 		if err != nil {
 			return nil, err

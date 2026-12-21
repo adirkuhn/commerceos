@@ -59,6 +59,7 @@ export function PackingOrderQueue({
     ? entries.filter(({ sales_order: o }) => orderNumber(o).toLowerCase().includes(q) || customerName(o).toLowerCase().includes(q))
     : entries
   const tickedIds = entries.filter(e => ticked.has(e.sales_order.id)).map(e => e.sales_order.id)
+  const tickedDays = entries.filter(e => ticked.has(e.sales_order.id)).map(e => e.sales_order.local_delivery?.date ?? null)
   const allVisibleTicked = visible.length > 0 && visible.every(e => ticked.has(e.sales_order.id))
 
   function toggle(id: string) {
@@ -121,7 +122,7 @@ export function PackingOrderQueue({
             {tickedIds.length > 0 ? t('queue.pickListCount', { n: tickedIds.length }) : t('queue.pickList')}
           </button>
         </div>
-        {couriers && <QueueCourierBar couriers={couriers} orderIds={tickedIds} />}
+        {couriers && <QueueCourierBar couriers={couriers} orderIds={tickedIds} orderDays={tickedDays} />}
       </div>
       <ul className="flex-1 overflow-y-auto py-2">
         {loading && <li className="px-4 py-3 text-2xs text-ink-4">{t('common:status.loading')}</li>}

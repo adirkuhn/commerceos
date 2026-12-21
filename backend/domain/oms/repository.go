@@ -100,6 +100,10 @@ type ListSalesOrdersFilter struct {
 	// matter. Either end may be open.
 	DeliveryFrom *time.Time
 	DeliveryTo   *time.Time
+	// DeliveryRun nil means "don't filter on this" -- see
+	// DeliveryRunFilter; powers the Deliveries page, its routes and the
+	// driver's list.
+	DeliveryRun *DeliveryRunFilter
 	// DeliveryUnscheduled true narrows to orders without a booked own
 	// delivery day (the frozen queue's "not scheduled" orders). false
 	// means "don't filter on this".
@@ -111,6 +115,20 @@ type ListSalesOrdersFilter struct {
 	// orders whose number or billing customer's name contains it, accents
 	// and case aside (the picking queue's search, q).
 	Search string
+}
+
+// DeliveryRunFilter narrows to one day's own-delivery run: the orders a
+// courier is assigned for Date, plus the orders booked (LocalDelivery) for
+// Date that aren't assigned for another day. When both exist the
+// assignment's day wins -- it is the courier's plan, the shop moved the
+// order. Only Date's Y/M/D matter. An order on the run must be in Status,
+// or in AssignedStatus and assigned to a courier (an order still to be
+// paid goes out only when a courier has it: cash or invoice on delivery).
+// Both empty: any status.
+type DeliveryRunFilter struct {
+	Date           time.Time
+	Status         []SalesOrderStatus
+	AssignedStatus []SalesOrderStatus
 }
 
 type SalesOrderRepository interface {

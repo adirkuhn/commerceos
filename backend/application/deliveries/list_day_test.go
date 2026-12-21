@@ -89,9 +89,11 @@ func TestListDay_StopsInDrivingOrderWithColdChainMarked(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, orders.got, 1)
-	assert.Equal(t, &dec12, orders.got[0].DeliveryFrom)
-	assert.Equal(t, &dec12, orders.got[0].DeliveryTo)
-	assert.ElementsMatch(t, deliveriesDomain.DeliverableStatuses(), orders.got[0].Status)
+	assert.Equal(t, &omsDomain.DeliveryRunFilter{
+		Date: dec12, Status: deliveriesDomain.DeliverableStatuses(), AssignedStatus: deliveriesDomain.AssignedDeliverableStatuses(),
+	}, orders.got[0].DeliveryRun, "booked for the day or assigned to a courier for it, in one list")
+	assert.Nil(t, orders.got[0].DeliveryFrom)
+	assert.Empty(t, orders.got[0].Status)
 	require.Len(t, day.Stops, 2)
 	assert.Equal(t, "1001", day.Stops[0].Order.Number, "09:00 drives first")
 	assert.Equal(t, []deliveriesDomain.StopLine{
@@ -123,4 +125,17 @@ func TestListDay_OrderListErrorIsReturned(t *testing.T) {
 	_, err := uc.Execute(ctxAs(tenant.RoleCustomerUser), dec12)
 
 	assert.Error(t, err)
+}
+
+func TestListDay_AnAssignedOrderWithoutAnAppointmentComesAfterTheSlottedOnes(t *testing.T) {
+	assigned := omsDomain.SalesOrder{ID: "so-0", Number: "1000", Status: omsDomain.SalesOrderStatusAwaitingPayment}
+	orders := &fakeOrderLister{orders: []omsDomain.SalesOrder{assigned, booked("so-1", "1001", "14:00")}}
+	uc := deliveries.NewListDayUseCase(orders, fakeLineItems{}, fakeCategories{}, fakeSettingsSource{})
+
+	day, err := uc.Execute(ctxAs(tenant.RoleCustomerUser), dec12)
+
+	require.NoError(t, err)
+	require.Len(t, day.Stops, 2)
+	assert.Equal(t, "so-1", day.Stops[0].Order.ID, "the slotted stop first")
+	assert.Equal(t, "so-0", day.Stops[1].Order.ID, "no appointment: listed, after the slotted ones")
 }

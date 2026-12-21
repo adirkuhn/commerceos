@@ -14,16 +14,17 @@ export interface QueueCouriers {
   refresh: () => void
 }
 
-// Gives the ticked frozen orders to a courier, or takes them off theirs;
+// Gives the ticked frozen orders to a courier (on a day: their booked one,
+// else today, editable), or takes them off theirs;
 // sits under the queue's pick-list row while orders are ticked.
-export function QueueCourierBar({ couriers, orderIds }: { couriers: QueueCouriers; orderIds: string[] }) {
+export function QueueCourierBar({ couriers, orderIds, orderDays }: { couriers: QueueCouriers; orderIds: string[]; orderDays?: (string | null | undefined)[] }) {
   const { t } = useTranslation('deliveries')
   const [notice, setNotice] = useState('')
   if (orderIds.length === 0) return null
   return (
     <div className="space-y-1.5 pt-1 border-t border-line" data-testid="queue-courier-bar">
       <p className="text-2xs font-semibold text-ink-3">{t('couriers.assign.ticked', { count: orderIds.length })}</p>
-      <AssignCourierBar token={couriers.token} orderIds={orderIds} couriers={couriers.couriers} layout="stacked"
+      <AssignCourierBar token={couriers.token} orderIds={orderIds} orderDays={orderDays} couriers={couriers.couriers} layout="stacked"
         onDone={message => { setNotice(message); couriers.refresh() }} />
       {notice && <p role="status" className="text-2xs text-ink-2">{notice}</p>}
     </div>
