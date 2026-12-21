@@ -990,6 +990,7 @@
   "KVK_NOT_SET_UP": "KVK-opzoeken heeft de KVK API-sleutel van de winkel nodig. Een eigenaar of beheerder kan die toevoegen in Instellingen ▸ Opzoeken.",
   "KVK_KEY_REJECTED": "KVK weigerde de API-sleutel. Controleer de sleutel en de omgeving in Instellingen ▸ Opzoeken.",
   "KVK_RATE_LIMITED": "Te veel KVK-zoekopdrachten tegelijk. Wacht een minuut en probeer het opnieuw.",
+  "KVK_BLOCKED": "De KVK-website weigerde de zoekopdracht of gaf geen resultaten terug. Vul de gegevens zelf in.",
   "KVK_UNAVAILABLE": "KVK was nu niet bereikbaar. Probeer het later opnieuw.",
   "KVK_NOT_FOUND": "KVK kent geen bedrijf met dit nummer.",
   "KVK_QUERY_INVALID": "Zoek op een KVK-nummer van 8 cijfers of een naam van minstens 2 tekens.",

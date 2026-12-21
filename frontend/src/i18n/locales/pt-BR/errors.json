@@ -990,6 +990,7 @@
   "KVK_NOT_SET_UP": "As consultas ao KVK precisam da chave de API do KVK da loja. Um proprietário ou administrador pode adicioná-la em Configurações ▸ Consultas.",
   "KVK_KEY_REJECTED": "O KVK recusou a chave de API. Confira a chave e o ambiente em Configurações ▸ Consultas.",
   "KVK_RATE_LIMITED": "Consultas ao KVK demais de uma vez. Aguarde um minuto e tente de novo.",
+  "KVK_BLOCKED": "O site do KVK recusou a busca ou não devolveu resultados. Preencha os dados à mão.",
   "KVK_UNAVAILABLE": "Não foi possível acessar o KVK agora. Tente mais tarde.",
   "KVK_NOT_FOUND": "O KVK não tem nenhuma empresa com este número.",
   "KVK_QUERY_INVALID": "Pesquise por um número KVK de 8 dígitos ou por um nome de pelo menos 2 caracteres.",

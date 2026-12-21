@@ -29,7 +29,17 @@
     "removeKey": "Remover chave",
     "removeKeyConfirm": "Remover a chave de API do KVK?",
     "removeKeyText": "As consultas ao KVK param de funcionar até uma chave ser adicionada de novo.",
-    "keyRemoved": "Chave de API do KVK removida."
+    "keyRemoved": "Chave de API do KVK removida.",
+    "websiteTitle": "Busca pelo site do KVK (experimental)",
+    "websiteIntro": "Sem uma chave de API do KVK, Buscar no KVK pode usar a busca pública do site do KVK. Não precisa de chave e envia só o nome ou número digitado. Quando uma chave de API estiver configurada e as consultas KVK ligadas, a API oficial é sempre usada.",
+    "websiteWarning": "Este não é um serviço oficial do KVK. O KVK não oferece esta busca para outros programas: ela pode mudar, parar de funcionar ou bloquear buscas a qualquer momento, sem aviso. Use a API oficial do KVK para tudo de que você depende.",
+    "websiteEnabled": "Usar a busca do site do KVK enquanto não houver chave de API",
+    "websiteStandby": "A API oficial do KVK está configurada, então as buscas usam ela; o site não é usado.",
+    "websiteCheck": "Testar busca pelo site",
+    "checking": "Testando…",
+    "websiteWorks": "A busca do site do KVK respondeu a partir deste servidor.",
+    "websiteOn": "Busca pelo site do KVK ligada.",
+    "websiteOff": "Busca pelo site do KVK desligada."
   },
   "vat": {
     "check": "Verificar no VIES",
@@ -51,7 +61,8 @@
     "main": "estabelecimento principal",
     "loading": "Carregando dados",
     "failed": "Não foi possível pesquisar no registro do KVK.",
-    "close": "Fechar"
+    "close": "Fechar",
+    "websiteNote": "Experimental: busca pelo site do KVK, que nem sempre responde."
   },
   "icp": {
     "checked": "VIES: válido",

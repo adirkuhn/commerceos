@@ -37,6 +37,27 @@ func (e KvkEnvironment) Valid() bool {
 	}
 }
 
+// Defines values for KvkSource.
+const (
+	Api     KvkSource = "api"
+	Empty   KvkSource = ""
+	Website KvkSource = "website"
+)
+
+// Valid indicates whether the value is a known member of the KvkSource enum.
+func (e KvkSource) Valid() bool {
+	switch e {
+	case Api:
+		return true
+	case Empty:
+		return true
+	case Website:
+		return true
+	default:
+		return false
+	}
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -105,10 +126,21 @@ type KvkSearchResponse struct {
 	Error interface{}  `json:"error,omitempty"`
 }
 
+// KvkSource Where KVK searches go: api is the official KVK API; website the experimental search of the KVK website; empty when KVK cannot be searched.
+type KvkSource string
+
+// KvkWebsiteSearchInput defines model for KvkWebsiteSearchInput.
+type KvkWebsiteSearchInput struct {
+	Enabled bool `json:"enabled"`
+}
+
 // LookupAvailability defines model for LookupAvailability.
 type LookupAvailability struct {
-	// Kvk The KVK register can be searched (on
+	// Kvk The KVK register can be searched (the official API on with a key
 	Kvk bool `json:"kvk"`
+
+	// KvkSource Where KVK searches go: api is the official KVK API; website the experimental search of the KVK website; empty when KVK cannot be searched.
+	KvkSource KvkSource `json:"kvk_source"`
 
 	// Vies VAT numbers can be checked.
 	Vies bool `json:"vies"`
@@ -132,8 +164,14 @@ type LookupSettings struct {
 	KvkKeySetAt       *time.Time `json:"kvk_key_set_at"`
 
 	// KvkReady KVK is on and has a key.
-	KvkReady    bool `json:"kvk_ready"`
-	ViesEnabled bool `json:"vies_enabled"`
+	KvkReady bool `json:"kvk_ready"`
+
+	// KvkSource Where KVK searches go: api is the official KVK API; website the experimental search of the KVK website; empty when KVK cannot be searched.
+	KvkSource KvkSource `json:"kvk_source"`
+
+	// KvkWebsiteEnabled The experimental KVK website search is on.
+	KvkWebsiteEnabled bool `json:"kvk_website_enabled"`
+	ViesEnabled       bool `json:"vies_enabled"`
 }
 
 // LookupSettingsInput defines model for LookupSettingsInput.
@@ -195,6 +233,9 @@ type UpdateLookupSettingsJSONRequestBody = LookupSettingsInput
 // SetKvkKeyJSONRequestBody defines body for SetKvkKey for application/json ContentType.
 type SetKvkKeyJSONRequestBody = KvkKeyInput
 
+// SetKvkWebsiteSearchJSONRequestBody defines body for SetKvkWebsiteSearch for application/json ContentType.
+type SetKvkWebsiteSearchJSONRequestBody = KvkWebsiteSearchInput
+
 // CheckVatNumberJSONRequestBody defines body for CheckVatNumber for application/json ContentType.
 type CheckVatNumberJSONRequestBody = VatCheckInput
 
@@ -221,6 +262,12 @@ type ServerInterface interface {
 	// TestKvkKey Try the KVK API key with KVK, also while KVK lookups are off (owners and admins)
 	// (POST /lookup-settings/kvk-key/test)
 	TestKvkKey(c *gin.Context)
+	// SetKvkWebsiteSearch Switch the experimental KVK website search on or off (owners and admins)
+	// (PUT /lookup-settings/kvk-website)
+	SetKvkWebsiteSearch(c *gin.Context)
+	// CheckKvkWebsiteSearch Try the KVK website search from this server, also while it is off (owners and admins)
+	// (POST /lookup-settings/kvk-website/check)
+	CheckKvkWebsiteSearch(c *gin.Context)
 	// GetLookupAvailability Which lookups the shop's people can use now
 	// (GET /lookups)
 	GetLookupAvailability(c *gin.Context)
@@ -369,6 +416,32 @@ func (siw *ServerInterfaceWrapper) TestKvkKey(c *gin.Context) {
 	siw.Handler.TestKvkKey(c)
 }
 
+// SetKvkWebsiteSearch operation middleware
+func (siw *ServerInterfaceWrapper) SetKvkWebsiteSearch(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetKvkWebsiteSearch(c)
+}
+
+// CheckKvkWebsiteSearch operation middleware
+func (siw *ServerInterfaceWrapper) CheckKvkWebsiteSearch(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CheckKvkWebsiteSearch(c)
+}
+
 // GetLookupAvailability operation middleware
 func (siw *ServerInterfaceWrapper) GetLookupAvailability(c *gin.Context) {
 
@@ -453,6 +526,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.DELETE(options.BaseURL+"/lookup-settings/kvk-key", wrapper.RemoveKvkKey)
 	router.PUT(options.BaseURL+"/lookup-settings/kvk-key", wrapper.SetKvkKey)
 	router.POST(options.BaseURL+"/lookup-settings/kvk-key/test", wrapper.TestKvkKey)
+	router.PUT(options.BaseURL+"/lookup-settings/kvk-website", wrapper.SetKvkWebsiteSearch)
+	router.POST(options.BaseURL+"/lookup-settings/kvk-website/check", wrapper.CheckKvkWebsiteSearch)
 	router.POST(options.BaseURL+"/vat-checks", wrapper.CheckVatNumber)
 	router.GET(options.BaseURL+"/vat-checks/:vat_number", wrapper.GetVatCheck)
 	router.GET(options.BaseURL+"/kvk/search", wrapper.SearchKvk)
@@ -464,46 +539,53 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"/wIAAP//",
+	"7Fptb+M2Ev4rhO6AbgDFTrJp0TqfvFnv1ed0s5e3RVEsDFoa26wlUktSdo3A//0wJCVLFv223fTQxX0J",
+	"bIkeDmeeeXuY5yASaSY4cK2CznMgQWWCKzBfelIKiR8iwTVwjR9pliUsopoJ3v5dCY7PVDSFlOKnf0oY",
+	"B53gH+211LZ9q9pG2p2TH6xWqzCIQUWSZSgs6ARgtsPn7ielDuWvOs9BJkUGUjOrYky12ZjnSUJHCQQd",
+	"LXNYhU5YY30kYiNFLzMIOoHSkvFJsAqDFJSiE9+7VVg8EaPfIdK+J2EwmM+6cSxBKc+mTC+9m0Yi51qa",
+	"d3VT9O9vyevzH344PSc0yab09OKKQJrpJVlMgZPB04BwmoIilDgZhI6koHErCJvbTEWuYMjzdASyuddH",
+	"pqeEaUUS0BokoTwmNI6ZeR0G0Jq0yPkFPb1oBR00s2eDTChNk+FW4yotAbTfthI+50xCHHR+K9ZtaFyX",
+	"H1pzro33ye+NHp8zKXjqcFs/cyZFnEf4hTBF9BSIBJoQCROmNMgrokFpfDV4Gnyn7DdYCyQLtFlKYzjN",
+	"MzLKFeOgFCi0PvA8xbOst0CXgNIVRdeWGcxnA1j2eZbrJm5oxoYzMPBI6R83wCd6GnRen52FQcp48f08",
+	"3GPVQswWQ32QYswST2zRNZ53xXUF+Rh3StNRwtQU7VTBXOPks/ls1+sEJjQZjoVMm97rISTftJ5aV84/",
+	"YsHJQsiY8QkZC0ko/k2Nl0SuCSW5ymlC6GgkYc5M8vIGCsaUVxstaQxDfG3MwTSkyr/QPqBS0mXDEZUj",
+	"bzGUU6G+Yc0YYemW3e7cnzL3+NTJCaq5dCPLbsmDd6DyRB+RBrdhZsPrJv9Z9xqDEOCa6eXazZzUJHld",
+	"vAd2KWW8ufXDFMoo/04RXLR1q5EQCVC+E06H5sMjAFOmTpcdzUG2QOQeqIym+xFSwnwPVJzDG/A/Gjn3",
+	"IpcReErUFCSYqqeM6qDIRHQIzViRvsV4zCJGE7Oo+6F/RRYwUkyDeQt/ZCAZ2o0mTgQRY/MK17uljRIb",
+	"Uc6FJiMoto2rCR5DMWNBGLifb8vvH+1ra/QtmR44GieuIKKE0QYkipU+194IMcuz7pyyhI5Y4sKtvtNs",
+	"PvPjGw9c1D88efXY5FXNxt0PfSK4LYKUYGkJAyGNOQurF0bmJ5tdQyU+EN6qdPkekDlsrMJgXsC0doan",
+	"7gOxQaEK9aMpRDOIfcG5YVUj0igU1NQ6zMp/Ltc25R0bOVbCPWjN+ER5fT7cgbDQLaj1S3u8Ue2unIAZ",
+	"LIdjxicgM8l8TVc/xoQ9ZmBDdgbr1K2mYoHFm2nyasyk0uRHMlpqUBim2Jve/9w9vfj+h5MyRsvSPoPl",
+	"1kSPKinQQ2q0wfqJn9ArcKqZyZt1826RI4HGni4dQ4YpDAXsmadUNdT582DHn7mgqvqwGb+1HFfJakUo",
+	"GkX9qiH6h4enoNrysIauJpSqBmw4xQ8c/6EPjMsiCrYk2pcPhZc05v5jf41UVMg6Ng09UX2NGXfnJFEH",
+	"bleRp37vviw8ijD0f8I4KKKyhGkyWhIOC/OkVqAZn9OExURIgkVaTamEeLPYVEZtWwt2pYKt48B+nfdr",
+	"hufArOemVm/KMj/zw3JOtzfGfU4imjFNE2VrsuDJ0k3zyqSmmE2YVp49N8FIK42l1aZsMAsf1kz5aQcM",
+	"tkRg/SSVufbyyLG2ImiXGn8uIgopx8UCPmJ8LJq+MsKw0vUeSbVjMX4zsEJ/jRk3s+zbXEfTCr9AGC+b",
+	"1gJ+IdGCjFmSkChXWqT4ROXI0jkuB09FuZmcUtUibwR2bdK0cyTnmiU4OIkFB4mIpXHKOFELpk2braeQ",
+	"EsHNoE1oogThALF5jkU7c8O367qx+oVkMWW23swg01h+EoiNJhzmIIkEnUsOcYt8dEV8s7kMCTXCTR9n",
+	"VcEiq/dXuY5ZlOWjhEXbG/2Q5LzYL6y3EoX2KV0SpUWGtILxl5DYUY4SgdAnFKfNJcHE0SJdkpi8SWTO",
+	"lQ0+kweUSEFwIFTNlJlbmTZmUMBjtw4VsxDADZzCGmTaKsCgFiaIJVhrZiAruLF9ee+RKJqAIglTmLhN",
+	"N2Vdd3LlsIIDmhWDKQlFmWzANKI4uBZpCjKC23ty7dBiS4FCd2AuAKksgM9bZxgLIgOO008neN06a70O",
+	"wiCjemrCqj2bz9qZZQ9U+3k9w67w7cTOvRiHhofpx0En+BfoCuOAsiRNQYNUQee354Dhxp9zkMsiHXW2",
+	"TcNrKrqSWc4vmrnkU1jnui/Ozr4a0+1hYTx0tzBJ5fLscpu4Uj9LndvVPx2z+uLiqNXHyP7+7PXBq5Hx",
+	"yNOUyiWWzyqTEoOmLFFlCqsQd1duvtxgWhzyQ6KnVNdffacIXRORPgwhRtcQqrEr68pi5wAvkH704GgV",
+	"WsTb4K1AvO7ty7OfMBSHt+/eYajjx/e3D8P73sPw8QMmnQQwP6wph1xBHJLiZ4Per8O73r971w+9t2uC",
+	"QsI4V1DLxjNYXpHLiwvzq/889u5+HfbfP3Vv+m/xsRV2133oDW/6v/Qfem+vyPdnr83Tx/fdp27/pvvm",
+	"phcWKr65ub0eFDs28u/GhLGgymkUt8hjodcmM2NlMcOum7EgJJAo8LEHlZV2dKlnDcuoDMzMfkDG+Hyo",
+	"l88v9nYiL5w9Ngi6Hcnjb58O7l3N22SgRkvzvahzP7oe9sR01ehQFNO2hfdUVaiPbQVmY7Z5QQdumch2",
+	"ePELbfewDnvXgSjQeCP1yrRzyl3lpYyrE5MSc49pHjOcgTzW+ZyD0m9EvHwhw9j5YLVabYbl6m/qm+Mi",
+	"rB4FtsktBwCEvuCIdezS8UnGolkZJdWrSK+vPbGBRerU3SbGkICGJhbuIBVzsHeS30SEvBNyArq0mxtR",
+	"joqPe9AVg3z9oKjeAP8/GNBpA4Cs2tLUhks7Tl65tqA+UR4dC21zL4/EgFCenu2+uGyyl46uFnFRdrDI",
+	"+bbKHq3az9VnysO6OKabPc4DKL0tHi/9jDSNIsg0xAXJ/gWeO7Kt+EsahQe5bMSxmRAGT4PQUhO2i8YF",
+	"iZteC57jKGAU93md5yIjNNn2JrmObW8x/KMa3t4XISu07XvJK8HDyiXaSYv0DajX5ERnk7kwvEQ0pXwC",
+	"hpFAOsLQChU+wtMn681ryJfLZZ7bzm8oq/mK9gG0VKWWfwkS21FJq+/OUxTJvlTYf4YJXXakfCk44LBN",
+	"NW2V415jtCtUrg2VTn1ZMlFKpKCnhhHTU8BLX8oLfin0zZLlFLcebSVQvFUOvQNpE7+GM/UieF869ESq",
+	"PQfENvCc4l9S3P7ypLdxkLEUKdFTpogCOQdZy4FuaN6PtwNGptrN9IvHrfdefUvs1kz10fC2ReKvtA8Z",
+	"iCwBwyXnCggXC2uAOdWnJrDU9sjCwo1NuaFtrGkr7Kv9dVFkLO3y1H0Yvn/85U3vruBd6t2Doa1cGaC8",
+	"fg1guRizXyOA8Clx/2SRghGlNNVQhJXFNXnFhY1OR793iKJzW4wMs0b5ckGX9l4AtScJ1SBPLDdkdj4g",
+	"Fp+ofl/lzb52GanfIP3F5aNxb+QBX4Wbh/gbIWLMoQmt4rt+KTUr2nIHtbFDo128GVPt5/X93GoHK3pp",
+	"Iub65961baDf3T6+f1vWDKQUbRWr/C9PI08VLgv+x7A4ntFv0DkYjkpXL3/svY/NIWvfHMZw1+5zD+I+",
+	"L888ZKdR0xQZu1Muk6ATtGnG2vPzYPVp9d8BAA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

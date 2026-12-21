@@ -9,6 +9,7 @@ import type { LookupSettings } from '../types'
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
 vi.mock('../api', () => ({
   getLookupSettings: vi.fn(), saveLookupSettings: vi.fn(), setKvkKey: vi.fn(), removeKvkKey: vi.fn(), testKvkKey: vi.fn(),
+  setKvkWebsiteSearch: vi.fn(), checkKvkWebsiteSearch: vi.fn(),
 }))
 import * as api from '../api'
 import { LookupSettingsSection } from '../LookupSettingsSection'
@@ -18,6 +19,7 @@ const KEY = 'l7xxexample0000000000000000000000000'
 function settings(over: Partial<LookupSettings> = {}): LookupSettings {
   return {
     vies_enabled: false, kvk_enabled: false, kvk_environment: 'production', kvk_ready: false, kvk_key_set_at: null, kvk_key_fingerprint: '',
+    kvk_website_enabled: false, kvk_source: '',
     ...over,
   }
 }
@@ -89,5 +91,49 @@ describe('LookupSettingsSection', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Test key' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('KVK refused the API key.')
+  })
+
+  it('warns that the KVK website search is unofficial and switches it on and off', async () => {
+    vi.mocked(api.getLookupSettings).mockResolvedValue(settings())
+    vi.mocked(api.setKvkWebsiteSearch)
+      .mockResolvedValueOnce(settings({ kvk_website_enabled: true, kvk_source: 'website' }))
+      .mockResolvedValueOnce(settings())
+    renderAt(<LookupSettingsSection />, '/settings/lookups')
+
+    const toggle = await screen.findByRole('checkbox', { name: 'Use the KVK website search while no API key is set up' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.getByRole('heading', { name: 'KVK website search (experimental)' })).toBeInTheDocument()
+    expect(toggle).toHaveAccessibleDescription(/not an official KVK service.*may change, stop working or block searches/)
+
+    await userEvent.click(toggle)
+    await waitFor(() => expect(api.setKvkWebsiteSearch).toHaveBeenCalledWith('tok', true))
+    expect(await screen.findByRole('status')).toHaveTextContent('KVK website search switched on.')
+    expect(toggle).toBeChecked()
+    expect(api.saveLookupSettings).not.toHaveBeenCalled()
+
+    await userEvent.click(toggle)
+    await waitFor(() => expect(api.setKvkWebsiteSearch).toHaveBeenLastCalledWith('tok', false))
+    await waitFor(() => expect(toggle).not.toBeChecked())
+  })
+
+  it('says the official API takes over once it is set up', async () => {
+    vi.mocked(api.getLookupSettings).mockResolvedValue(settings({
+      kvk_enabled: true, kvk_ready: true, kvk_key_set_at: '2026-12-05T10:00:00Z', kvk_website_enabled: true, kvk_source: 'api',
+    }))
+    renderAt(<LookupSettingsSection />, '/settings/lookups')
+    expect(await screen.findByTestId('kvk-website-state')).toHaveTextContent('The official KVK API is set up')
+  })
+
+  it('checks the KVK website search, also while it is off', async () => {
+    vi.mocked(api.getLookupSettings).mockResolvedValue(settings())
+    vi.mocked(api.checkKvkWebsiteSearch).mockResolvedValueOnce(null).mockRejectedValueOnce(new CodedApiError('KVK_BLOCKED', 'blocked'))
+    renderAt(<LookupSettingsSection />, '/settings/lookups')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Check website search' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('The KVK website search answered from this server.')
+    expect(api.checkKvkWebsiteSearch).toHaveBeenCalledWith('tok')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Check website search' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The KVK website refused the search')
   })
 })

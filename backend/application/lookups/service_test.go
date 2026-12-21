@@ -123,17 +123,41 @@ func (f *fakeKVK) Profile(_ context.Context, a lookups.KVKAccess, n, est string)
 	return &lookups.KVKProfile{KVKNumber: n, EstablishmentNumber: est, Name: "Example Shop B.V."}, nil
 }
 
+type fakeWebsite struct {
+	searched []lookups.KVKQuery
+	profiles []string
+	err      error
+}
+
+func (f *fakeWebsite) Search(_ context.Context, q lookups.KVKQuery) ([]lookups.KVKResult, error) {
+	f.searched = append(f.searched, q)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []lookups.KVKResult{{KVKNumber: "87654321", Name: "Example Bakery", Main: true}}, nil
+}
+
+func (f *fakeWebsite) Profile(_ context.Context, n, est string) (*lookups.KVKProfile, error) {
+	f.profiles = append(f.profiles, n+"/"+est)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &lookups.KVKProfile{KVKNumber: n, EstablishmentNumber: est, Name: "Example Bakery"}, nil
+}
+
 type fixture struct {
-	svc    *applookups.Service
-	store  *memStore
-	vies   *fakeVIES
-	kvk    *fakeKVK
-	outbox *eventrecordtest.Outbox
+	svc     *applookups.Service
+	store   *memStore
+	vies    *fakeVIES
+	kvk     *fakeKVK
+	website *fakeWebsite
+	outbox  *eventrecordtest.Outbox
 }
 
 func setup(t *testing.T) fixture {
-	f := fixture{store: &memStore{checks: map[string]lookups.VATCheck{}}, vies: &fakeVIES{}, kvk: &fakeKVK{}, outbox: &eventrecordtest.Outbox{}}
-	f.svc = applookups.NewService(mockDB(t), f.store, f.store, f.vies, f.kvk, secret, f.outbox).WithClock(func() time.Time { return now })
+	f := fixture{store: &memStore{checks: map[string]lookups.VATCheck{}}, vies: &fakeVIES{}, kvk: &fakeKVK{}, website: &fakeWebsite{},
+		outbox: &eventrecordtest.Outbox{}}
+	f.svc = applookups.NewService(mockDB(t), f.store, f.store, f.vies, f.kvk, f.website, secret, f.outbox).WithClock(func() time.Time { return now })
 	return f
 }
 
@@ -154,7 +178,7 @@ func TestSettings_OffByDefault(t *testing.T) {
 	f := setup(t)
 	v, err := f.svc.Settings(adminCtx())
 	require.NoError(t, err)
-	assert.Equal(t, applookups.SettingsView{KVKEnvironment: lookups.KVKProduction}, *v)
+	assert.Equal(t, applookups.SettingsView{KVKEnvironment: lookups.KVKProduction}, *v, "the website search is off too")
 
 	av, err := f.svc.Availability(staffCtx())
 	require.NoError(t, err)
@@ -172,7 +196,11 @@ func TestSettings_AdminsOnly(t *testing.T) {
 	_, err = f.svc.RemoveKVKKey(staffCtx())
 	assert.ErrorIs(t, err, lookups.ErrForbidden)
 	assert.ErrorIs(t, f.svc.TestKVK(staffCtx()), lookups.ErrForbidden)
+	_, err = f.svc.SetKVKWebsite(staffCtx(), true)
+	assert.ErrorIs(t, err, lookups.ErrForbidden)
+	assert.ErrorIs(t, f.svc.CheckKVKWebsite(staffCtx()), lookups.ErrForbidden)
 	assert.Empty(t, f.outbox.Events)
+	assert.Empty(t, f.website.searched)
 }
 
 func TestSettings_KeyIsSealedAndNeverShown(t *testing.T) {
@@ -361,4 +389,128 @@ func TestLimiter_WindowSlides(t *testing.T) {
 	assert.True(t, l.Allow("b"), "per key")
 	clock = clock.Add(61 * time.Second)
 	assert.True(t, l.Allow("a"))
+}
+
+func otherShopCtx() context.Context {
+	return tenant.WithTenantID(context.Background(), "22222222-2222-2222-2222-222222222222")
+}
+
+func TestKVKWebsite_SwitchRecordsTheChange(t *testing.T) {
+	f := setup(t)
+	v, err := f.svc.SetKVKWebsite(adminCtx(), true)
+	require.NoError(t, err)
+	assert.True(t, v.KVKWebsiteEnabled)
+	assert.Equal(t, lookups.KVKSourceWebsite, v.KVKSource)
+	assert.True(t, f.store.settings.KVKWebsiteEnabled, "kept per shop")
+
+	_, err = f.svc.SetKVKWebsite(adminCtx(), false)
+	require.NoError(t, err)
+	require.Len(t, f.outbox.Events, 2)
+	on, off := f.outbox.Events[0], f.outbox.Events[1]
+	assert.Equal(t, "settings.lookup_settings.updated", on.Subject)
+	assert.Equal(t, "kvk_website_enabled", on.Payload["data"].(map[string]any)["change"])
+	assert.Equal(t, map[string][2]any{"kvk_website_enabled": {false, true}}, on.Changes())
+	assert.Equal(t, "kvk_website_disabled", off.Payload["data"].(map[string]any)["change"])
+	assert.Equal(t, map[string][2]any{"kvk_website_enabled": {true, false}}, off.Changes())
+}
+
+func TestKVKWebsite_UsedOnlyWhileTheAPIIsNotReady(t *testing.T) {
+	f := setup(t)
+	_, err := f.svc.SearchKVK(staffCtx(), "Example")
+	assert.ErrorIs(t, err, lookups.ErrKVKOff, "neither source: no lookup")
+
+	_, err = f.svc.SetKVKWebsite(adminCtx(), true)
+	require.NoError(t, err)
+	av, err := f.svc.Availability(staffCtx())
+	require.NoError(t, err)
+	assert.Equal(t, applookups.Availability{KVK: true, KVKSource: lookups.KVKSourceWebsite}, av)
+
+	res, err := f.svc.SearchKVK(staffCtx(), " 8765 4321 ")
+	require.NoError(t, err)
+	assert.Equal(t, "Example Bakery", res[0].Name)
+	assert.Equal(t, []lookups.KVKQuery{{KVKNumber: "87654321"}}, f.website.searched)
+	p, err := f.svc.KVKProfile(staffCtx(), "87654321", "000000000003")
+	require.NoError(t, err)
+	assert.Equal(t, "Example Bakery", p.Name)
+	assert.Equal(t, []string{"87654321/000000000003"}, f.website.profiles)
+
+	// The API on without a key is not ready: still the website.
+	_, err = f.svc.UpdateSettings(adminCtx(), false, true, lookups.KVKProduction)
+	require.NoError(t, err)
+	_, err = f.svc.SearchKVK(staffCtx(), "Example")
+	require.NoError(t, err)
+	assert.Len(t, f.website.searched, 2)
+	assert.Empty(t, f.kvk.searched)
+
+	// Once the API is ready it is used, and a failing API search does not
+	// move on to the website.
+	_, err = f.svc.SetKVKKey(adminCtx(), kvkKey)
+	require.NoError(t, err)
+	av, err = f.svc.Availability(staffCtx())
+	require.NoError(t, err)
+	assert.Equal(t, lookups.KVKSourceAPI, av.KVKSource)
+	_, err = f.svc.SearchKVK(staffCtx(), "Example")
+	require.NoError(t, err)
+	assert.Len(t, f.kvk.searched, 1)
+	f.kvk.err = lookups.ErrKVKUnavailable
+	_, err = f.svc.SearchKVK(staffCtx(), "Example")
+	assert.ErrorIs(t, err, lookups.ErrKVKUnavailable)
+	_, err = f.svc.KVKProfile(staffCtx(), "12345678", "")
+	assert.ErrorIs(t, err, lookups.ErrKVKUnavailable)
+	assert.Len(t, f.website.searched, 2)
+	assert.Len(t, f.website.profiles, 1)
+}
+
+func TestKVKWebsite_ErrorsPassThrough(t *testing.T) {
+	f := setup(t)
+	_, err := f.svc.SetKVKWebsite(adminCtx(), true)
+	require.NoError(t, err)
+	f.website.err = lookups.ErrKVKBlocked
+	_, err = f.svc.SearchKVK(staffCtx(), "Example")
+	assert.ErrorIs(t, err, lookups.ErrKVKBlocked)
+	_, err = f.svc.SearchKVK(staffCtx(), "x")
+	assert.ErrorIs(t, err, lookups.ErrKVKQueryInvalid)
+	assert.Len(t, f.website.searched, 1, "an invalid query asks nobody")
+}
+
+func TestKVKWebsite_RateLimitedPerShopAndOverall(t *testing.T) {
+	f := setup(t)
+	f.svc.WithLimit(2, time.Minute)
+	for _, ctx := range []context.Context{adminCtx(), tenant.WithRole(otherShopCtx(), tenant.RoleCustomerAdmin)} {
+		_, err := f.svc.SetKVKWebsite(ctx, true)
+		require.NoError(t, err)
+	}
+	// memStore keeps one shop's settings: both shops see the website on.
+	_, err := f.svc.SearchKVK(staffCtx(), "Example")
+	require.NoError(t, err)
+	_, err = f.svc.SearchKVK(otherShopCtx(), "Example")
+	require.NoError(t, err)
+	_, err = f.svc.SearchKVK(otherShopCtx(), "Example")
+	assert.ErrorIs(t, err, lookups.ErrKVKRateLimited, "all shops together count for the website")
+	assert.ErrorIs(t, f.svc.CheckKVKWebsite(adminCtx()), lookups.ErrKVKRateLimited, "the check counts too")
+	assert.Len(t, f.website.searched, 2)
+}
+
+func TestKVKWebsite_RateLimitedPerShop(t *testing.T) {
+	f := setup(t)
+	f.svc.WithLimit(3, time.Minute)
+	_, err := f.svc.SetKVKWebsite(adminCtx(), true)
+	require.NoError(t, err)
+	for range 3 {
+		_, err := f.svc.SearchKVK(staffCtx(), "Example")
+		require.NoError(t, err)
+	}
+	_, err = f.svc.SearchKVK(staffCtx(), "Example")
+	assert.ErrorIs(t, err, lookups.ErrKVKRateLimited)
+}
+
+func TestKVKWebsite_CheckWorksWhileOffWithANeutralWord(t *testing.T) {
+	f := setup(t)
+	require.NoError(t, f.svc.CheckKVKWebsite(adminCtx()))
+	require.Len(t, f.website.searched, 1)
+	assert.Equal(t, lookups.KVKQuery{Name: "bakkerij"}, f.website.searched[0])
+	assert.Empty(t, f.outbox.Events, "a check records nothing")
+
+	f.website.err = lookups.ErrKVKBlocked
+	assert.ErrorIs(t, f.svc.CheckKVKWebsite(adminCtx()), lookups.ErrKVKBlocked)
 }

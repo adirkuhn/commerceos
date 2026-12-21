@@ -29,7 +29,17 @@
     "removeKey": "Remove key",
     "removeKeyConfirm": "Remove the KVK API key?",
     "removeKeyText": "KVK lookups stop working until a key is added again.",
-    "keyRemoved": "KVK API key removed."
+    "keyRemoved": "KVK API key removed.",
+    "websiteTitle": "KVK website search (experimental)",
+    "websiteIntro": "Without a KVK API key, Find in KVK can use the public search on the KVK website instead. It needs no key and sends only the name or number typed. When an API key is set up and KVK lookups are on, the official API is always used instead.",
+    "websiteWarning": "This is not an official KVK service. KVK does not offer this search for other software: it may change, stop working or block searches at any time, without notice. Use the official KVK API for anything you rely on.",
+    "websiteEnabled": "Use the KVK website search while no API key is set up",
+    "websiteStandby": "The official KVK API is set up, so searches use it; the website search is not used.",
+    "websiteCheck": "Check website search",
+    "checking": "Checking…",
+    "websiteWorks": "The KVK website search answered from this server.",
+    "websiteOn": "KVK website search switched on.",
+    "websiteOff": "KVK website search switched off."
   },
   "vat": {
     "check": "Check with VIES",
@@ -51,7 +61,8 @@
     "main": "main establishment",
     "loading": "Loading details",
     "failed": "Could not search the KVK register.",
-    "close": "Close"
+    "close": "Close",
+    "websiteNote": "Experimental: searching the KVK website, which may not always answer."
   },
   "icp": {
     "checked": "VIES: valid",

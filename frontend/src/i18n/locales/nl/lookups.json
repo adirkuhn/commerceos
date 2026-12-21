@@ -29,7 +29,17 @@
     "removeKey": "Sleutel verwijderen",
     "removeKeyConfirm": "KVK API-sleutel verwijderen?",
     "removeKeyText": "KVK-opzoeken werkt niet meer tot er weer een sleutel is toegevoegd.",
-    "keyRemoved": "KVK API-sleutel verwijderd."
+    "keyRemoved": "KVK API-sleutel verwijderd.",
+    "websiteTitle": "Zoeken via de KVK-website (experimenteel)",
+    "websiteIntro": "Zonder KVK API-sleutel kan Zoeken in KVK in plaats daarvan de openbare zoekfunctie van de KVK-website gebruiken. Er is geen sleutel nodig en alleen de ingevulde naam of het nummer wordt verstuurd. Zodra een API-sleutel is ingesteld en KVK-opzoeken aan staat, wordt altijd de officiële API gebruikt.",
+    "websiteWarning": "Dit is geen officiële dienst van KVK. KVK biedt deze zoekfunctie niet aan voor andere software: hij kan zonder aankondiging veranderen, stoppen of zoekopdrachten blokkeren. Gebruik de officiële KVK API voor alles waar je op moet kunnen rekenen.",
+    "websiteEnabled": "De KVK-website gebruiken zolang er geen API-sleutel is ingesteld",
+    "websiteStandby": "De officiële KVK API is ingesteld, dus zoekopdrachten gebruiken die; de website wordt niet gebruikt.",
+    "websiteCheck": "Zoeken via website testen",
+    "checking": "Testen…",
+    "websiteWorks": "De zoekfunctie van de KVK-website antwoordde vanaf deze server.",
+    "websiteOn": "Zoeken via de KVK-website aangezet.",
+    "websiteOff": "Zoeken via de KVK-website uitgezet."
   },
   "vat": {
     "check": "Controleren met VIES",
@@ -51,7 +61,8 @@
     "main": "hoofdvestiging",
     "loading": "Gegevens laden",
     "failed": "Kon niet zoeken in het KVK-register.",
-    "close": "Sluiten"
+    "close": "Sluiten",
+    "websiteNote": "Experimenteel: zoekt via de KVK-website, die niet altijd antwoordt."
   },
   "icp": {
     "checked": "VIES: geldig",

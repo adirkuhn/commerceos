@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Building, KeyRound, Loader2, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Building, Globe, KeyRound, Loader2, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { getLookupSettings, removeKvkKey, saveLookupSettings, setKvkKey, testKvkKey } from './api'
+import { checkKvkWebsiteSearch, getLookupSettings, removeKvkKey, saveLookupSettings, setKvkKey, setKvkWebsiteSearch, testKvkKey } from './api'
 import { forgetLookupAvailability } from './useLookupAvailability'
 import type { KvkEnvironment, LookupSettings } from './types'
 
@@ -15,12 +15,14 @@ const primary = 'px-3 py-1.5 rounded-lg bg-accent-solid text-white text-xs font-
 const secondary = 'px-3 py-1.5 rounded-lg border border-line bg-raised text-xs text-ink-2 hover:bg-hover disabled:opacity-50'
 const check = 'rounded accent-accent-solid w-3.5 h-3.5'
 
-type Busy = '' | 'save' | 'key' | 'remove' | 'test'
+type Busy = '' | 'save' | 'key' | 'remove' | 'test' | 'website' | 'check'
 
 // Settings > Lookups: an owner or admin switches on checking EU VAT
 // numbers with VIES and finding businesses in the KVK register, and
 // pastes the shop's KVK API key (kept sealed, never shown again). Lookups
 // run only when someone clicks them, and send only the number or name.
+// Without a key, KVK searches can use the experimental search of the KVK
+// website instead: unofficial, off by default, switched on here.
 export function LookupSettingsSection() {
   const { t } = useTranslation(['lookups', 'common'])
   const { token } = useAuth()
@@ -74,6 +76,8 @@ export function LookupSettingsSection() {
     return s
   }, t('settings.keySaved'))
   const test = () => run('test', async () => { await testKvkKey(token ?? ''); return null }, t('settings.keyWorks'))
+  const switchWebsite = (on: boolean) => run('website', () => setKvkWebsiteSearch(token ?? '', on), on ? t('settings.websiteOn') : t('settings.websiteOff'))
+  const checkWebsite = () => run('check', async () => { await checkKvkWebsiteSearch(token ?? ''); return null }, t('settings.websiteWorks'))
 
   async function remove() {
     if (!(await confirm({ title: t('settings.removeKeyConfirm'), message: t('settings.removeKeyText'), confirmLabel: t('settings.removeKey'), destructive: true }))) return
@@ -174,6 +178,30 @@ export function LookupSettingsSection() {
             </button>
           </div>
         )}
+      </section>
+
+      <section className="bg-raised rounded-xl border border-line p-4 space-y-3" aria-labelledby="lookups-website">
+        <div>
+          <h3 id="lookups-website" className="flex items-center gap-1.5 text-xs font-semibold text-ink"><Globe size={13} aria-hidden /> {t('settings.websiteTitle')}</h3>
+          <p className="text-xs text-ink-4 mt-1">{t('settings.websiteIntro')}</p>
+        </div>
+        <p id="lookups-website-warning" className="flex items-start gap-1.5 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs text-ink-2">
+          <AlertTriangle size={13} className="text-warning shrink-0 mt-px" aria-hidden />
+          <span>{t('settings.websiteWarning')}</span>
+        </p>
+        <label className="flex items-center gap-2 text-xs text-ink-2 cursor-pointer">
+          <input type="checkbox" checked={saved.kvk_website_enabled} disabled={busy !== ''} onChange={e => void switchWebsite(e.target.checked)}
+            className={check} aria-describedby="lookups-website-warning" />
+          {t('settings.websiteEnabled')}
+        </label>
+        {saved.kvk_website_enabled && saved.kvk_source === 'api' && (
+          <p className="text-2xs text-ink-4" data-testid="kvk-website-state">{t('settings.websiteStandby')}</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => void checkWebsite()} disabled={busy !== ''} className={secondary}>
+            {busy === 'check' ? t('settings.checking') : t('settings.websiteCheck')}
+          </button>
+        </div>
       </section>
 
       {message && (

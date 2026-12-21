@@ -112,3 +112,14 @@ type KVK interface {
 	// that establishment's address instead of the main one's.
 	Profile(ctx context.Context, a KVKAccess, kvkNumber, establishment string) (*KVKProfile, error)
 }
+
+// KVKWebsite searches the KVK register through the public search of the
+// KVK website: no key, experimental and unofficial. Errors:
+// ErrKVKBlocked, ErrKVKRateLimited, ErrKVKNotFound (profile only),
+// ErrKVKUnavailable.
+type KVKWebsite interface {
+	Search(ctx context.Context, q KVKQuery) ([]KVKResult, error)
+	// Profile is what the search shows of a business: no trade names,
+	// and the address of the establishment asked for or else the main one.
+	Profile(ctx context.Context, kvkNumber, establishment string) (*KVKProfile, error)
+}

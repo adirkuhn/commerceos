@@ -6,7 +6,7 @@ import { CodedApiError } from '../../api/codedApiError'
 import type { KvkProfile } from '../types'
 
 vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
-const availability = { vies: false, kvk: true, token: 'tok' }
+const availability: { vies: boolean; kvk: boolean; kvk_source: '' | 'api' | 'website'; token: string } = { vies: false, kvk: true, kvk_source: 'api', token: 'tok' }
 vi.mock('../useLookupAvailability', () => ({ useLookupAvailability: () => availability }))
 vi.mock('../api', () => ({ searchKvk: vi.fn(), getKvkProfile: vi.fn() }))
 import * as api from '../api'
@@ -20,6 +20,7 @@ const profile: KvkProfile = {
 beforeEach(() => {
   vi.clearAllMocks()
   availability.kvk = true
+  availability.kvk_source = 'api'
 })
 
 describe('KvkFinder', () => {
@@ -57,5 +58,21 @@ describe('KvkFinder', () => {
     expect(await screen.findByText('No business found.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Search' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Too many KVK lookups at once.')
+  })
+
+  it('shows no website note while the official API is used', async () => {
+    render(<KvkFinder initial="" onPick={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Find in KVK' }))
+    expect(screen.queryByTestId('kvk-website-note')).not.toBeInTheDocument()
+  })
+
+  it('notes the website search in the dialog', async () => {
+    availability.kvk_source = 'website'
+    vi.mocked(api.searchKvk).mockRejectedValue(new CodedApiError('KVK_BLOCKED', 'blocked'))
+    render(<KvkFinder initial="Example" onPick={() => {}} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Find in KVK' }))
+    expect(screen.getByTestId('kvk-website-note')).toHaveTextContent('Experimental')
+    await userEvent.click(screen.getByRole('button', { name: 'Search' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fill in the details by hand.')
   })
 })

@@ -62,6 +62,18 @@ func (s *stub) TestKVK(context.Context) error {
 	s.call("test")
 	return s.err
 }
+func (s *stub) SetKVKWebsite(_ context.Context, on bool) (*applookups.SettingsView, error) {
+	if on {
+		s.call("website", "on")
+	} else {
+		s.call("website", "off")
+	}
+	return s.view, s.err
+}
+func (s *stub) CheckKVKWebsite(context.Context) error {
+	s.call("checkWebsite")
+	return s.err
+}
 func (s *stub) CheckVAT(_ context.Context, n string) (*applookups.VATCheckResult, error) {
 	s.call("check", n)
 	return &lookups.VATCheck{VATNumber: "NL123456782B01", Valid: true, Name: "EXAMPLE SHOP B.V.", CheckedAt: stamp}, s.err
@@ -119,7 +131,7 @@ func view() *applookups.SettingsView {
 func TestAvailability(t *testing.T) {
 	w := serve(t, &stub{}, http.MethodGet, "/api/v1/lookups", "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.JSONEq(t, `{"data":{"vies":true,"kvk":false}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"vies":true,"kvk":false,"kvk_source":""}}`, w.Body.String())
 }
 
 func TestSettings_RoundTrip(t *testing.T) {
@@ -211,4 +223,51 @@ func TestKVK(t *testing.T) {
 	w = serve(t, &stub{err: lookups.ErrKVKNotFound}, http.MethodGet, "/api/v1/kvk/profiles/12345678", "")
 	assert.Equal(t, http.StatusNotFound, w.Code)
 	assert.True(t, strings.Contains(w.Body.String(), "KVK_NOT_FOUND"))
+}
+
+func TestKVKWebsite_Setting(t *testing.T) {
+	v := view()
+	v.KVKReady, v.KVKKeySetAt, v.KVKKeyFingerprint, v.KVKWebsiteEnabled, v.KVKSource = false, nil, "", true, lookups.KVKSourceWebsite
+	s := &stub{view: v}
+	w := serve(t, s, http.MethodPut, "/api/v1/lookup-settings/kvk-website", `{"enabled":true}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"kvk_website_enabled":true`)
+	assert.Contains(t, w.Body.String(), `"kvk_source":"website"`)
+
+	w = serve(t, s, http.MethodPut, "/api/v1/lookup-settings/kvk-website", `{"enabled":false}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"on", "off"}, s.args)
+
+	w = serve(t, &stub{err: lookups.ErrForbidden}, http.MethodPut, "/api/v1/lookup-settings/kvk-website", `{"enabled":true}`)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestKVKWebsite_Check(t *testing.T) {
+	s := &stub{}
+	w := serve(t, s, http.MethodPost, "/api/v1/lookup-settings/kvk-website/check", "")
+	require.Equal(t, http.StatusNoContent, w.Code)
+	assert.Equal(t, []string{"checkWebsite"}, s.calls)
+
+	for _, tc := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{lookups.ErrForbidden, http.StatusForbidden, "LOOKUP_SETTINGS_ADMIN_ONLY"},
+		{lookups.ErrKVKBlocked, http.StatusServiceUnavailable, "KVK_BLOCKED"},
+		{lookups.ErrKVKUnavailable, http.StatusServiceUnavailable, "KVK_UNAVAILABLE"},
+		{lookups.ErrKVKRateLimited, http.StatusTooManyRequests, "KVK_RATE_LIMITED"},
+	} {
+		w := serve(t, &stub{err: tc.err}, http.MethodPost, "/api/v1/lookup-settings/kvk-website/check", "")
+		assert.Equal(t, tc.status, w.Code, tc.code)
+		assert.Contains(t, w.Body.String(), tc.code)
+	}
+}
+
+func TestKVK_BlockedWebsiteSearch(t *testing.T) {
+	w := serve(t, &stub{err: lookups.ErrKVKBlocked}, http.MethodGet, "/api/v1/kvk/search?q=Example", "")
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.Contains(t, w.Body.String(), "KVK_BLOCKED")
+	w = serve(t, &stub{err: lookups.ErrKVKBlocked}, http.MethodGet, "/api/v1/kvk/profiles/12345678", "")
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
 }

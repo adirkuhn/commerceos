@@ -14,6 +14,7 @@ import (
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/infrastructure/kvk"
+	"github.com/adirkuhn/commerceos/infrastructure/kvkweb"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
@@ -35,7 +36,7 @@ func ProposalActions(db *gorm.DB, outboxRepo outbox.Repository, secret string) [
 	vatCodes := appbookkeeping.NewListVATCodesUseCase(db, repositories.NewVATCodeRepo(db))
 	invoices := invoicehandler.NewService(db, outboxRepo)
 	lookupRepo := repositories.NewLookupRepo()
-	lookups := applookups.NewService(db, lookupRepo, lookupRepo, vies.New(), kvk.New(), secret, outboxRepo)
+	lookups := applookups.NewService(db, lookupRepo, lookupRepo, vies.New(), kvk.New(), kvkweb.Shared(), secret, outboxRepo)
 
 	return []appassistant.ProposalAction{
 		actions.NewCreateQuoteAction(priceList, customers,

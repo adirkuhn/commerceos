@@ -6,7 +6,10 @@ info:
     Checking EU VAT numbers with VIES and finding Dutch businesses in the KVK
     register, to fill customer, supplier and company forms. Both are off
     until an owner or admin switches them on; KVK also needs the shop's own
-    KVK API key, which is kept sealed and never returned. A lookup runs only
+    KVK API key, which is kept sealed and never returned. Without the official
+    API, a shop can switch on the experimental KVK website search: the public
+    search of the KVK website, unofficial, without a key, which may stop
+    working or be blocked at any time. A lookup runs only
     when someone asks for it and sends only the number or search term. VIES
     answers are kept per VAT number (the EU sales listing shows them);
     KVK results are not kept.
@@ -93,6 +96,41 @@ paths:
         '429': { $ref: '#/components/responses/Error' }
         '503': { $ref: '#/components/responses/Error' }
 
+  /lookup-settings/kvk-website:
+    put:
+      operationId: setKvkWebsiteSearch
+      summary: Switch the experimental KVK website search on or off (owners and admins)
+      description: >-
+        The website search is used only while the official KVK API is not
+        ready (on, with a key). It is unofficial: the KVK website may change
+        or block it at any time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KvkWebsiteSearchInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LookupSettingsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+
+  /lookup-settings/kvk-website/check:
+    post:
+      operationId: checkKvkWebsiteSearch
+      summary: Try the KVK website search from this server, also while it is off (owners and admins)
+      description: >-
+        Searches a common word, never anyone's data. 503 KVK_BLOCKED when the
+        website refuses the search or answers something other than results,
+        503 KVK_UNAVAILABLE when it cannot be reached, 429 KVK_RATE_LIMITED.
+      responses:
+        '204': { description: The website search answered with results }
+        '403': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/Error' }
+
   /vat-checks:
     post:
       operationId: checkVatNumber
@@ -140,7 +178,10 @@ paths:
       description: >-
         409 KVK_OFF or KVK_NOT_SET_UP while it cannot be used, 409
         KVK_KEY_REJECTED when KVK refuses the shop's key; 422
-        KVK_QUERY_INVALID; 429 KVK_RATE_LIMITED; 503 KVK_UNAVAILABLE.
+        KVK_QUERY_INVALID; 429 KVK_RATE_LIMITED; 503 KVK_UNAVAILABLE, or
+        KVK_BLOCKED when the experimental website search was refused. Uses
+        the official KVK API when it is ready, else the website search when
+        it is on.
       parameters:
         - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 120 } }
       responses:
@@ -185,10 +226,11 @@ components:
   schemas:
     LookupAvailability:
       type: object
-      required: [vies, kvk]
+      required: [vies, kvk, kvk_source]
       properties:
         vies: { type: boolean, description: VAT numbers can be checked. }
-        kvk: { type: boolean, description: The KVK register can be searched (on, with a key). }
+        kvk: { type: boolean, description: The KVK register can be searched (the official API on with a key, or the website search on). }
+        kvk_source: { $ref: '#/components/schemas/KvkSource' }
     LookupAvailabilityResponse:
       type: object
       properties:
@@ -200,6 +242,20 @@ components:
       enum: [production, test]
       description: production is the real register; test is KVK's test environment with made-up businesses.
 
+    KvkSource:
+      type: string
+      enum: ['', api, website]
+      description: >-
+        Where KVK searches go: api is the official KVK API; website the
+        experimental search of the KVK website; empty when KVK cannot be
+        searched.
+
+    KvkWebsiteSearchInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
     LookupSettingsInput:
       type: object
       required: [vies_enabled, kvk_enabled, kvk_environment]
@@ -210,7 +266,7 @@ components:
 
     LookupSettings:
       type: object
-      required: [vies_enabled, kvk_enabled, kvk_environment, kvk_ready, kvk_key_set_at, kvk_key_fingerprint]
+      required: [vies_enabled, kvk_enabled, kvk_environment, kvk_ready, kvk_key_set_at, kvk_key_fingerprint, kvk_website_enabled, kvk_source]
       properties:
         vies_enabled: { type: boolean }
         kvk_enabled: { type: boolean }
@@ -220,6 +276,8 @@ components:
         kvk_key_fingerprint:
           type: string
           description: Identifies the key without showing it (first 8 bytes of its SHA-256); empty without a key.
+        kvk_website_enabled: { type: boolean, description: The experimental KVK website search is on. }
+        kvk_source: { $ref: '#/components/schemas/KvkSource' }
     LookupSettingsResponse:
       type: object
       properties:
