@@ -1164,5 +1164,7 @@
   "DEVICE_REVOKED": "This phone is signed out. Sign in again.",
   "DEVICE_ROLE_NOT_ALLOWED": "This sign-in cannot connect a phone.",
   "DEVICE_SHOP_REQUIRED": "Connect a phone from a shop account.",
-  "DEVICE_SIGNIN_REQUIRED": "Sign in yourself to connect a phone: a scanner or phone session cannot."
+  "DEVICE_SIGNIN_REQUIRED": "Sign in yourself to connect a phone: a scanner or phone session cannot.",
+  "ORDER_CURSOR_INVALID": "The page cursor isn’t valid. Start again.",
+  "OFF_TOTAL_CHECK_INVALID": "Choose whether to compare the totals or the VAT."
 }

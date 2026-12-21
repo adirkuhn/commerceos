@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
@@ -36,6 +37,51 @@ func (e OrderStillOffTotalReason) Valid() bool {
 	case TotalDiffers:
 		return true
 	case Unexplained:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for POSDiscountOrderStatus.
+const (
+	Invoiced   POSDiscountOrderStatus = "invoiced"
+	Posted     POSDiscountOrderStatus = "posted"
+	Repairable POSDiscountOrderStatus = "repairable"
+	Repaired   POSDiscountOrderStatus = "repaired"
+	StillOff   POSDiscountOrderStatus = "still_off"
+)
+
+// Valid indicates whether the value is a known member of the POSDiscountOrderStatus enum.
+func (e POSDiscountOrderStatus) Valid() bool {
+	switch e {
+	case Invoiced:
+		return true
+	case Posted:
+		return true
+	case Repairable:
+		return true
+	case Repaired:
+		return true
+	case StillOff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListOrdersOffTotalParamsCheck.
+const (
+	Total ListOrdersOffTotalParamsCheck = "total"
+	Vat   ListOrdersOffTotalParamsCheck = "vat"
+)
+
+// Valid indicates whether the value is a known member of the ListOrdersOffTotalParamsCheck enum.
+func (e ListOrdersOffTotalParamsCheck) Valid() bool {
+	switch e {
+	case Total:
+		return true
+	case Vat:
 		return true
 	default:
 		return false
@@ -132,6 +178,19 @@ type BackfillWooOrderPaymentsResult struct {
 	Updated int `json:"updated"`
 }
 
+// DiscountSpreadLine defines model for DiscountSpreadLine.
+type DiscountSpreadLine struct {
+	LineId                string `json:"line_id"`
+	Name                  string `json:"name"`
+	TotalAfterMinorUnits  int64  `json:"total_after_minor_units"`
+	TotalBeforeMinorUnits int64  `json:"total_before_minor_units"`
+
+	// TotalIncludesTax Whether the totals include the VAT.
+	TotalIncludesTax         bool  `json:"total_includes_tax"`
+	TotalTaxAfterMinorUnits  int64 `json:"total_tax_after_minor_units"`
+	TotalTaxBeforeMinorUnits int64 `json:"total_tax_before_minor_units"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -139,6 +198,26 @@ type ErrorResponse struct {
 		Code    *string `json:"code,omitempty"`
 		Message *string `json:"message,omitempty"`
 	} `json:"error,omitempty"`
+}
+
+// OrderOffTotal defines model for OrderOffTotal.
+type OrderOffTotal struct {
+	CurrencyCode            string `json:"currency_code"`
+	DiscountTotalMinorUnits int64  `json:"discount_total_minor_units"`
+	Id                      string `json:"id"`
+
+	// LinesTaxMinorUnits Its lines' VAT.
+	LinesTaxMinorUnits int64 `json:"lines_tax_minor_units"`
+
+	// LinesTotalMinorUnits Its lines with their VAT.
+	LinesTotalMinorUnits int64     `json:"lines_total_minor_units"`
+	Number               string    `json:"number"`
+	OccurredAt           time.Time `json:"occurred_at"`
+
+	// Origin Where the order came from (pos
+	Origin             string `json:"origin"`
+	TaxTotalMinorUnits int64  `json:"tax_total_minor_units"`
+	TotalMinorUnits    int64  `json:"total_minor_units"`
 }
 
 // OrderStillOffTotal defines model for OrderStillOffTotal.
@@ -156,8 +235,95 @@ type OrderStillOffTotal struct {
 // OrderStillOffTotalReason order_open: still to be shipped, left alone. total_differs: WooCommerce has another total for it. lines_changed: it has a product line WooCommerce does not have. unexplained: WooCommerce's own lines do not make up the difference.
 type OrderStillOffTotalReason string
 
+// OrdersOffTotal defines model for OrdersOffTotal.
+type OrdersOffTotal struct {
+	// NextCursor Pass back as cursor for the next page; null on the last.
+	NextCursor *string         `json:"next_cursor"`
+	Orders     []OrderOffTotal `json:"orders"`
+}
+
+// OrdersOffTotalResponse defines model for OrdersOffTotalResponse.
+type OrdersOffTotalResponse struct {
+	Data  *OrdersOffTotal `json:"data,omitempty"`
+	Error interface{}     `json:"error,omitempty"`
+}
+
+// POSDiscountOrder defines model for POSDiscountOrder.
+type POSDiscountOrder struct {
+	CurrencyCode            string `json:"currency_code"`
+	DiscountTotalMinorUnits int64  `json:"discount_total_minor_units"`
+
+	// Lines The lines the spread changes, before and after.
+	Lines []DiscountSpreadLine `json:"lines"`
+
+	// LinesAfterMinorUnits Its lines with their VAT after the spread.
+	LinesAfterMinorUnits int64 `json:"lines_after_minor_units"`
+
+	// LinesBeforeMinorUnits Its lines with their VAT before the spread.
+	LinesBeforeMinorUnits int64  `json:"lines_before_minor_units"`
+	Number                string `json:"number"`
+	OrderId               string `json:"order_id"`
+
+	// Status repairable: its discount would come off its lines. repaired: it did. invoiced: an invoice was made from it, left alone. posted: its invoice is in the books, left alone. still_off: the spread would not make its lines add up, left alone.
+	Status POSDiscountOrderStatus `json:"status"`
+
+	// TotalMinorUnits The order's total; it never changes.
+	TotalMinorUnits int64 `json:"total_minor_units"`
+}
+
+// POSDiscountOrderStatus repairable: its discount would come off its lines. repaired: it did. invoiced: an invoice was made from it, left alone. posted: its invoice is in the books, left alone. still_off: the spread would not make its lines add up, left alone.
+type POSDiscountOrderStatus string
+
+// SpreadPOSDiscountsRequest defines model for SpreadPOSDiscountsRequest.
+type SpreadPOSDiscountsRequest struct {
+	// Apply Write the spread. Without it nothing changes and the result lists what would.
+	Apply *bool `json:"apply,omitempty"`
+
+	// Cursor The previous call's next_cursor; omit/null to start at the first order.
+	Cursor *string `json:"cursor,omitempty"`
+}
+
+// SpreadPOSDiscountsResponse defines model for SpreadPOSDiscountsResponse.
+type SpreadPOSDiscountsResponse struct {
+	Data  *SpreadPOSDiscountsResult `json:"data,omitempty"`
+	Error interface{}               `json:"error,omitempty"`
+}
+
+// SpreadPOSDiscountsResult defines model for SpreadPOSDiscountsResult.
+type SpreadPOSDiscountsResult struct {
+	// Applied Whether anything was written.
+	Applied bool `json:"applied"`
+
+	// Errors One entry per order that couldn't be written -- never stops the batch.
+	Errors []string `json:"errors"`
+
+	// NextCursor Pass back to continue; null once every order has been looked at.
+	NextCursor *string `json:"next_cursor"`
+
+	// Orders The orders repaired, or that would be.
+	Orders []POSDiscountOrder `json:"orders"`
+
+	// Processed Orders looked at in this batch.
+	Processed int `json:"processed"`
+
+	// Skipped The orders left alone (invoiced, posted, still_off), for the shop to decide on.
+	Skipped []POSDiscountOrder `json:"skipped"`
+}
+
 // Error defines model for Error.
 type Error = ErrorResponse
+
+// ListOrdersOffTotalParams defines parameters for ListOrdersOffTotal.
+type ListOrdersOffTotalParams struct {
+	Check *ListOrdersOffTotalParamsCheck `form:"check,omitempty" json:"check,omitempty"`
+
+	// Cursor The previous page's next_cursor; omit to start at the first order.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListOrdersOffTotalParamsCheck defines parameters for ListOrdersOffTotal.
+type ListOrdersOffTotalParamsCheck string
 
 // BackfillWooOrderPaymentsJSONRequestBody defines body for BackfillWooOrderPayments for application/json ContentType.
 type BackfillWooOrderPaymentsJSONRequestBody = BackfillWooOrderPaymentsRequest
@@ -167,6 +333,9 @@ type BackfillOrderChargeLinesJSONRequestBody = BackfillOrderChargeLinesRequest
 
 // BackfillOrderMissingLinesJSONRequestBody defines body for BackfillOrderMissingLines for application/json ContentType.
 type BackfillOrderMissingLinesJSONRequestBody = BackfillOrderMissingLinesRequest
+
+// SpreadPOSDiscountsJSONRequestBody defines body for SpreadPOSDiscounts for application/json ContentType.
+type SpreadPOSDiscountsJSONRequestBody = SpreadPOSDiscountsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -179,6 +348,12 @@ type ServerInterface interface {
 	// BackfillOrderMissingLines Add the product lines missing from one batch of the shop's WooCommerce orders
 	// (POST /sales-order-backfills/missing-lines)
 	BackfillOrderMissingLines(c *gin.Context)
+	// ListOrdersOffTotal List the orders whose lines do not add up to them
+	// (GET /sales-order-backfills/off-total)
+	ListOrdersOffTotal(c *gin.Context, params ListOrdersOffTotalParams)
+	// SpreadPOSDiscounts Take older till discounts off the lines of one batch of point-of-sale orders
+	// (POST /sales-order-backfills/pos-discounts)
+	SpreadPOSDiscounts(c *gin.Context)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -241,6 +416,62 @@ func (siw *ServerInterfaceWrapper) BackfillOrderMissingLines(c *gin.Context) {
 	siw.Handler.BackfillOrderMissingLines(c)
 }
 
+// ListOrdersOffTotal operation middleware
+func (siw *ServerInterfaceWrapper) ListOrdersOffTotal(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOrdersOffTotalParams
+
+	// ------------- Optional query parameter "check" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "check", c.Request.URL.Query(), &params.Check, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter check: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListOrdersOffTotal(c, params)
+}
+
+// SpreadPOSDiscounts operation middleware
+func (siw *ServerInterfaceWrapper) SpreadPOSDiscounts(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SpreadPOSDiscounts(c)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -270,6 +501,8 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.POST(options.BaseURL+"/sales-order-backfills/charge-lines", wrapper.BackfillOrderChargeLines)
 	router.POST(options.BaseURL+"/sales-order-backfills/missing-lines", wrapper.BackfillOrderMissingLines)
+	router.POST(options.BaseURL+"/sales-order-backfills/pos-discounts", wrapper.SpreadPOSDiscounts)
+	router.GET(options.BaseURL+"/sales-order-backfills/off-total", wrapper.ListOrdersOffTotal)
 	router.POST(options.BaseURL+"/integrations/connections/:id/backfill-order-payments", wrapper.BackfillWooOrderPayments)
 }
 
@@ -278,41 +511,62 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"1Fttb9s48v8qA/3/hySA7KTZ7QLn4l5ke08F9jbFNti+WBQGLY4sriVSS1JxjCLf/TAk9WjJcR7a7r2L",
+	"bWk4HM785jczzOcoUUWpJEprosXnSKMplTToPvxDa6Xpj0RJi9LSn6wsc5EwK5Q8/90oSd+ZJMOC0V//",
+	"rzGNFtH/nbdSz/2v5txJ+yXIj+7v7+OIo0m0KElYtIjQLUffh1dI4o8s2aQiz681R/02Y3qNPwmJ5hf8",
+	"o0LjVCq1KlFb4ZVOKm281n3pNxlCqfFWqMpAwvL8xIDEO7v0L7wBVQh7Lqs8B6vAWKYtMAs2Q0iFNhYU",
+	"aTCP4oieYasco4XVFcaR3ZUYLSJjtZBrp3/4Rq1+x8RG9/GBXQRz7G2DM/ugRQ9IrXK3LtYn2Nf5sTqS",
+	"tD0NnWyzb+hriYDS6h2UqL3VwGbMQqKqnMsTCyuEXEjkMJuBxFvUYKwqjbP1itkkIysLi4WTPjBvoznT",
+	"mu3oM8kyy0Qjs8j39fmQibIUcg1MckjRr22gYBwhVaQbFrRgECukxTVqEtxxj32x75kxsGLJhtyFAkTI",
+	"Ct+AcyAlEwTa2C7sP2MGVogScqU2yIHZIxwpjlSaLq2yLN9f/ueqWKE2oFJnNreMgW2mTL1B2q7NUGj4",
+	"9eoGpNoC4xyqkvQtlEY6FAmXkJBPgUo7gk4MuGUfdw6lVgkaM3YG1169ZvcgJNhMmPa4h9a/jyONf1RC",
+	"k7jfOrKH5921Ulw7Zf/sPj3k7f8Rxgi5/l8Hlv42XgxZBmKfCy0j4l4WWzQyDkrDVgtrUX4dlHmvFa8S",
+	"W8ce58jpuP/E4PKi4RpHxoo8X6o0HY+QEYBybwBXIJXtYJPHLBfQsQOxbbbrHdUhx3WafyDB12l640Bh",
+	"5CwrmQu5Qb50iuwr/G+1hYLJnUfXVuOCtg9SQRlOO6BvwizL1fqZODbQqmvSJwDbR6WcMd6zXUEm+iq4",
+	"lmpVOItI3OILQdv+Rl4C2UakPgPYJqTt2zrDZPNwxFXlMRH3LJBM0SYZOpysSk4e+EI4+QVwLVjtKFQL",
+	"m5m0sAeg0p8TCJkqSDIm1178A9FbH1+7zCMC8+/CJKqS9kNJCYrS375/UOQvBR81tGQFjp8AwdySpRb1",
+	"shBS6WUlhS/nUqULZv2Ofvh+1Iv82ytMlcYnvy5kklcczdKyu33Tf8zQZs4J0eO6gfCC++rXq5uO7VdK",
+	"5chkK9uyu2dujiQ8cYMDB6jPJ5zGAetNH8sDWh3e9qjBx7ytX21PQuUA4zroNwAuxcedr0Bj2Hrst328",
+	"HENQF5ZNrh5LThplsltOKsBDWPkS4Ak+MhFuPjvTKQxE9n37nTWeHJzUfnzEkkH2mMIT0mErbNaWc0eu",
+	"I12ROLo9lTjT8iWzPTsRrM2s8M6995IWa+FaPvP5/OwNYFHaHWwzlI7DbaTaynm0IKeK9zFAY1thQsIK",
+	"9HThtFRmb7E42iqVqKJAnaCXSN7D7p58zE97bxD/PvS9VRtzxAMv7Rt3bOVpD5ja45Q/HvT/T1Px1ifI",
+	"e0HXus0Ejycm6J6ZRxNdi9XusGN/zEIJ3Os3QKZyTkl/pyQHUTv/G5C4Zlbcovc1es9HRaIKrPsZR8aE",
+	"Rhbaln2NnCJLVaJchMrEKiJKJhNliTyGHFMLLFcS517bJRdpitos4KNSb4OvOtbCpPIJz20qVRqEnUPg",
+	"+55tLEBY/2xTTNDvPVFcoXGBlbFbnEMl8a7MmZD0due5EwNqK4NFQjlVsA26eipD8GqiTJyJUFYFuXK7",
+	"38ZFw37a0sSr6kqTZumOV3WQvhskTXwEU496xKRvmgN+eRy1ZAb8Q3V7z5UtULJ1SzW9DzFzZB/OKUZr",
+	"Hl+ETtefA3MF4Q8TyL55nlcGDUz9yLLn/fWHms06Qd8kb0/U7jcNONARG0e2A8U3MXjC5doKjlwd3VgY",
+	"Ye+TTaJRtnpcYvdadVR/FKMYJ7lHrhxM8+ilD5EMhzETBMtYZqsRBTWWTGjywIVLAbWjwJbKVw/5Kk3b",
+	"9DAH/0oAVS74HIS8VSKhb5isP8CW1W1/4h3C9jG9VMZ6EaZ5QxhfiCOslNqY/gtNe2bRdTWvZYPBjZah",
+	"w9UT0YHjdtcOOP1+yDnDRqI48gr2+kKf4qly8KAP3AwT7xsynC/+Q6gcdfhjSLbsc6QhNQqnPs6KDmDC",
+	"ARefDrsaJMbQ1AdyB8mmO2SsLPOdt2LKXF8nZbnBPYqrhe3FD3wUNlOVdcZVNhNyXZu3ns6Adp0iyIWx",
+	"BrbEipwDjRfEf8oRxJghn5OaRuU9oTc3KWf0fMVYz6huXDC586dHCBLGCuMn9Kye3MsOLL799LJhTZPj",
+	"gBroYlDBHh4+V3h0Yt7jIl96MhlHZuNKgoM7a1EeTmsMj0OOidvUcRY3JNVkys0/OCaCIyj5giYYAHXt",
+	"8HFvHtEQ0Xp/Rzc3Sb6Qqdq3yBUvhJwpme+ct6Uiz93MWuW8jgOz6LdjTwu0meIxWGFzjMFqJg1LSCAI",
+	"siETHDizeEY8vlsvBdOLolTaIu8yGu/I/hfQODM7mSCVmBRsdlcKQs3dnoRtJnKEEiWvLxC41XNGJG02",
+	"88Xh/t0CJWtJht22igyfpqhyfRD3lh92lb05YovQ3X2GbTgXU5WdwxUYLJlmFsEULM+hULzKEU5zsUFg",
+	"pTjfolhnll4TSpoz0Cx0ZJmElA6Dg5BWuWedp2t3xcecAMsJRneQM71GcN5nkEPGJM9DA4DOKVpEtX7X",
+	"H8C5IfzYnPjV+3dRHN2iNt4tXs0vHEKUKFkpokX03fxi/h35I7OZ8/eeFueJkhIT//dnwe/Pa2eaOTvP",
+	"ggO5NynG9h3xbYbJxoQR4+Xr+nw85pDv2Uyrap1RPR688TQEh5DrGJScZSqn0K37AWSKHF04a0wryZGf",
+	"waqykDCtdyBR+NwxcGCQSrtFghfH9azMnXPsBzPkJMiSzDPV7tmTj7jhAz1Sa5oKzDm5Xb6bw1tyALZm",
+	"QnqG3wldqKQVOXk9seiQAAjH6RgpIzpzv+PRYnKy5c5IswKtw/bfPkeCzEvnVnfFF75N1gKOzw/tLbEh",
+	"qfjkH0Zjf1R892IXzh6ahN73YTE0wHs34C4vLr6COtNX4tSGwuT7i++nhDfa+ut17unLy0c8/fri+Kcp",
+	"9VVFwfQuWkT/JD+Fwl/m6CM4ZTRKfC6F+hm5MNDG8EkHYUPSIdnnhuVoQkQ32eI8cVfRZk25Px7f14/B",
+	"W58NPMRusHRMuHDhA8wAKxxbrLtEnhvDDe3Bv9KAiKlof37l09UOBD9bANvPST4QnQbC+PspPkCH4U05",
+	"YAe+eVgXaHs5ptZvha4WDp1QAh16qttU9WV900xdK8XNHJoLcQ6ISKI3saM/F3+BFRoiIJbdIffvgGWb",
+	"kI3cZzfroNRDh0uSvUqLkY6usWxnYvcQvbPWamvmcC3bZOsrojhQ3sCVzBsq3Ds8uU5DvmVqOluo0y6Z",
+	"NjCXGIxyKMck6Ep6Y780Mg7vSUZfFsWmLsB+IxSbvMk6jWKXT0Saf4lbHOKJp8snpkckQzNrnJQdgpiA",
+	"Yg9hzM0xbAwcZfee1HaCSHGiVzW/q/FEqY2hsGsgZYTPBmQ5cLmTaTz2Smfs4Md4djEOQr47yrnpDFqE",
+	"hZwlG0N6D0O81zeKQSqqW5MNFOq2ZrV1VDtNySJWVUmGfA5XdZSPzlxCInEIIBXkSq5Re3Oi6QOn6NVc",
+	"tGguqNiigq4pt+bwboAKiyHO0L6rksSRnm3F+yXQo3sV8mvAx9g912+JH6MXVl8eQK6477X1a6uaujj3",
+	"n4KX/XA8hCMqTWfNfe012vE+UMnW2AT1AM32bknGgzZ9/Jhgh1N3Y+lv7sOZC6eOaJ/FhTlCGj3Yk3jL",
+	"7NkcfgqYt6gVV2nd6Ix7ptNoKy0NnPp9+HqphrIACUTEFhTlnnI4EGoHv/UWHPARUrgT8IcX6N7lxeUP",
+	"s4u/zl5d9qCynhHnaIzfZeeGKZx6uN6GTm07jd1i0Mv46hDl2Rx+7ndx98P7J2HsYLY2XjD9UaHetRWT",
+	"s2rULZKaXnPU3G0Po4L68y2zo8PYg91hcr6x7vBDjeFRpX0/6FBpF49vNxeFsOPbfX0RRwW7EwVt9tUF",
+	"fRIyfBqZQHz6glg1MXB9eYAir5n6N46x+9HFIRAqlZnVg5RDBZMjTqUS0s5UOiNZTdPKKo01v/CXtJsZ",
+	"XIgTyzYUB8LWUCF0jVdGTVzQaIKvX1L1KdDri7GqyoW9n6oE6tJopFzVUFc3NaYYhx1bhxLuHsWCeECp",
+	"VWiBDS6am7jDprZKU853cODSvY8IoSFRnIJHM4tjRIiUbJGyS4vcT31i1E6H3HjJmZKqos4kSDQzTyfk",
+	"jU8FzeNbLayjZh0WNTXtjF2G8341OdwkJT3dmppmBi8kyJ4mW74G+/ZUa38A9IU41vQo8SuTqwOjuJcH",
+	"rRtyCF9+9TCiZQ+hGZ722dUY5Hj1DOrbOklWOo8W0Tkrxfntq+j+0/1/AwAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

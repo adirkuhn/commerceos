@@ -954,6 +954,72 @@
       },
       "corrected": "Corrigida para {{amount}}",
       "reissued": "Creditada por {{credit}}, emitida de novo como {{invoice}}"
+    },
+    "posDiscounts": {
+      "title": "Descontos do caixa em pedidos antigos",
+      "hint": "Vendas do caixa de antes de os descontos saírem das linhas guardaram o desconto só no pedido, então as linhas somam mais do que foi pago. Verificar lista um lote de até 50 e o que a correção faria; nada muda até você corrigir. O desconto sai das linhas como numa venda nova: proporcional a cada linha, com o IVA recalculado pelo código de IVA da linha. O total do pedido, o total de IVA e o estoque ficam como estão. Pedidos que viraram fatura, ou cuja fatura está na contabilidade, só são listados: você decide sobre eles.",
+      "check": "Verificar pedidos",
+      "next": "Próximo lote",
+      "repair_one": "Corrigir {{count}} pedido",
+      "repair_other": "Corrigir {{count}} pedidos",
+      "failed": "Não foi possível fazer a verificação.",
+      "found_one": "{{count}} de {{checked}} pedidos neste lote mudaria.",
+      "found_other": "{{count}} de {{checked}} pedidos neste lote mudariam.",
+      "applied_one": "{{count}} pedido corrigido.",
+      "applied_other": "{{count}} pedidos corrigidos.",
+      "skippedCount_one": "{{count}} deixado como está.",
+      "skippedCount_other": "{{count}} deixados como estão.",
+      "confirmTitle_one": "Corrigir {{count}} pedido?",
+      "confirmTitle_other": "Corrigir {{count}} pedidos?",
+      "confirmMessage_one": "O desconto sai das linhas e o IVA delas é recalculado. O total do pedido fica igual e nenhum estoque muda.",
+      "confirmMessage_other": "Cada desconto sai das linhas do seu pedido e o IVA delas é recalculado. Os totais dos pedidos ficam iguais e nenhum estoque muda.",
+      "order": "Pedido",
+      "total": "Total",
+      "discount": "Desconto",
+      "linesBefore": "Linhas agora",
+      "linesAfter": "Linhas depois",
+      "what": "Correção",
+      "line": "{{name}}: {{before}} → {{after}} (IVA {{taxBefore}} → {{taxAfter}})",
+      "status": {
+        "repairable": "O desconto sai das linhas",
+        "repaired": "Corrigido",
+        "invoiced": "Deixado como está: faturado",
+        "posted": "Deixado como está: a fatura está na contabilidade",
+        "still_off": "Deixado como está: continuaria sem fechar"
+      }
+    },
+    "offTotal": {
+      "link": "Pedidos que não fecham",
+      "back": "Voltar para Contabilidade",
+      "title": "Pedidos que não fecham",
+      "intro": "Pedidos cujas linhas diferem do pedido em mais de 2 centavos. Ficam de fora: pedidos de valor zero, devoluções da loja online e vendas do caixa de antes de 12 de setembro de 2026 cujas linhas somam menos que o total (itens sem produto não eram enviados então).",
+      "checkLabel": "Comparar",
+      "check": {
+        "total": "Total",
+        "vat": "IVA"
+      },
+      "loading": "Carregando…",
+      "failed": "Não foi possível carregar a lista.",
+      "none": "Todos os pedidos fecham.",
+      "order": "Pedido",
+      "origin": "Origem",
+      "date": "Data",
+      "total": "Total",
+      "lines": "Linhas",
+      "difference": "Diferença",
+      "vat": "IVA",
+      "linesVat": "IVA das linhas",
+      "vatDifference": "Diferença de IVA",
+      "previous": "Anterior",
+      "nextPage": "Próxima",
+      "origins": {
+        "pos": "Caixa",
+        "woocommerce": "WooCommerce",
+        "bol": "bol.com",
+        "manual": "Manual",
+        "whatsapp": "WhatsApp",
+        "internal": "Interno"
+      }
     }
   }
 }

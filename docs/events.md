@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-465 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+466 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -436,6 +436,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order.created` | action | A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count. | envelope |
 | `oms.sales_order.deleted` | action | A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored. | envelope |
 | `oms.sales_order.delivery_rebooked` | action | A sales order's own delivery was booked, moved to another day or time range, or cleared, e.g. by a webshop re-import (changes: delivery_date, delivery_slot, delivery_presence_confirmed_at, ship_by_date; null when there is none). | envelope |
+| `oms.sales_order.discount_spread` | action | A till discount stored on an older point-of-sale order was taken off its lines (the till-discount repair), as a new sale's is; its total, VAT total and stock stay as they were. Each changed line raises oms.sales_order_line_item.updated with its amounts before and after. data: line_count, discount_total_minor_units, lines_total_before_minor_units, lines_total_after_minor_units. | envelope |
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |
 | `oms.sales_order.layout_changed` | action | The layout a sales order's confirmation prints in was changed (changes: layout_id). | envelope |
 | `oms.sales_order.missing_lines_added` | action | Product lines the first WooCommerce import left out were added to an older sales order (the missing-line backfill); its total and stock stay as they were (changes: tax_total_minor_units when shipping charged at 0% now takes the goods' VAT out of its amount). data: line_count, unlinked_line_count. | envelope |
@@ -449,7 +450,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order_line_item.added` | action | A line was added to a sales order. data: sales_order_id, sku_id, quantity, price_minor_units, total_minor_units. | envelope |
 | `oms.sales_order_line_item.linked` | action | A sales order line was linked to a catalog SKU (changes: sku_id). data: sales_order_id, source -- manual, or pick_scan (matched by product name when the SKU was scanned). | envelope |
 | `oms.sales_order_line_item.substituted` | action | A different product was given for an order line while picking or packing (its stock movements raise inventory events). data: sales_order_id, substitute_sku_id, quantity, original_qty_covered, return_to_stock, source (picking or packing). | envelope |
-| `oms.sales_order_line_item.updated` | action | A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair). | envelope |
+| `oms.sales_order_line_item.updated` | action | A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was; total_minor_units and total_tax_minor_units when a till discount was spread over it). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair, discount_spread). | envelope |
 
 ### payments
 

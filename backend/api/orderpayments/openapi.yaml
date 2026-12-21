@@ -75,6 +75,74 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /sales-order-backfills/pos-discounts:
+    post:
+      operationId: spreadPOSDiscounts
+      summary: Take older till discounts off the lines of one batch of point-of-sale orders
+      description: >-
+        Older point-of-sale orders stored their till discount without taking
+        it off their lines, so the lines come to more than the order. This
+        looks at up to 50 such orders (by id) and spreads each discount over
+        its goods lines as a new sale does: in proportion to their totals,
+        their VAT worked out again at their code's rate. The order's total
+        and VAT total never change and no stock moves. Without apply it only
+        lists what it would change; with apply it writes it. An order an
+        invoice was made from, one whose invoice is in the books, and one
+        the spread would not make add up are left alone and listed in
+        skipped. It can run again: an order that adds up is not looked at.
+        Call again with next_cursor until it comes back null.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpreadPOSDiscountsRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpreadPOSDiscountsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-order-backfills/off-total:
+    get:
+      operationId: listOrdersOffTotal
+      summary: List the orders whose lines do not add up to them
+      description: >-
+        One page (by id) of the shop's orders whose lines, with their VAT,
+        are more than 2 cents off the order's total (check=total), or whose
+        lines' VAT is more than 2 cents off the order's VAT total
+        (check=vat). Left out: orders of nothing, WooCommerce returns (their
+        refund lines are not kept: no goods and a negative total), and till sales from before 2026-09-12
+        whose lines come to less than their total (items without a product
+        were not sent then). Nothing changes.
+      parameters:
+        - name: check
+          in: query
+          required: false
+          schema: { type: string, enum: [total, vat], default: total }
+        - name: cursor
+          in: query
+          required: false
+          description: The previous page's next_cursor; omit to start at the first order.
+          schema: { type: string }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdersOffTotalResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/backfill-order-payments:
     post:
       operationId: backfillWooOrderPayments
@@ -229,6 +297,116 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/BackfillOrderMissingLinesResult' }
+        error: { nullable: true }
+
+    SpreadPOSDiscountsRequest:
+      type: object
+      properties:
+        cursor:
+          type: string
+          nullable: true
+          description: The previous call's next_cursor; omit/null to start at the first order.
+        apply:
+          type: boolean
+          default: false
+          description: Write the spread. Without it nothing changes and the result lists what would.
+
+    DiscountSpreadLine:
+      type: object
+      required: [line_id, name, total_before_minor_units, total_after_minor_units, total_tax_before_minor_units, total_tax_after_minor_units, total_includes_tax]
+      properties:
+        line_id: { type: string }
+        name: { type: string }
+        total_before_minor_units: { type: integer, format: int64 }
+        total_after_minor_units: { type: integer, format: int64 }
+        total_tax_before_minor_units: { type: integer, format: int64 }
+        total_tax_after_minor_units: { type: integer, format: int64 }
+        total_includes_tax: { type: boolean, description: Whether the totals include the VAT. }
+
+    POSDiscountOrder:
+      type: object
+      required: [order_id, number, currency_code, status, total_minor_units, discount_total_minor_units, lines_before_minor_units, lines_after_minor_units, lines]
+      properties:
+        order_id: { type: string }
+        number: { type: string }
+        currency_code: { type: string }
+        status:
+          type: string
+          enum: [repairable, repaired, invoiced, posted, still_off]
+          description: >-
+            repairable: its discount would come off its lines. repaired: it
+            did. invoiced: an invoice was made from it, left alone. posted:
+            its invoice is in the books, left alone. still_off: the spread
+            would not make its lines add up, left alone.
+        total_minor_units: { type: integer, format: int64, description: The order's total; it never changes. }
+        discount_total_minor_units: { type: integer, format: int64 }
+        lines_before_minor_units: { type: integer, format: int64, description: Its lines with their VAT before the spread. }
+        lines_after_minor_units: { type: integer, format: int64, description: Its lines with their VAT after the spread. }
+        lines:
+          type: array
+          description: The lines the spread changes, before and after.
+          items: { $ref: '#/components/schemas/DiscountSpreadLine' }
+
+    SpreadPOSDiscountsResult:
+      type: object
+      required: [applied, processed, orders, skipped, errors, next_cursor]
+      properties:
+        applied: { type: boolean, description: Whether anything was written. }
+        processed: { type: integer, description: Orders looked at in this batch. }
+        orders:
+          type: array
+          description: The orders repaired, or that would be.
+          items: { $ref: '#/components/schemas/POSDiscountOrder' }
+        skipped:
+          type: array
+          description: The orders left alone (invoiced, posted, still_off), for the shop to decide on.
+          items: { $ref: '#/components/schemas/POSDiscountOrder' }
+        errors:
+          type: array
+          description: One entry per order that couldn't be written -- never stops the batch.
+          items: { type: string }
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass back to continue; null once every order has been looked at.
+
+    SpreadPOSDiscountsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SpreadPOSDiscountsResult' }
+        error: { nullable: true }
+
+    OrderOffTotal:
+      type: object
+      required: [id, number, origin, currency_code, occurred_at, total_minor_units, lines_total_minor_units, tax_total_minor_units, lines_tax_minor_units, discount_total_minor_units]
+      properties:
+        id: { type: string }
+        number: { type: string }
+        origin: { type: string, description: Where the order came from (pos, woocommerce, ...); empty when not known. }
+        currency_code: { type: string }
+        occurred_at: { type: string, format: date-time }
+        total_minor_units: { type: integer, format: int64 }
+        lines_total_minor_units: { type: integer, format: int64, description: Its lines with their VAT. }
+        tax_total_minor_units: { type: integer, format: int64 }
+        lines_tax_minor_units: { type: integer, format: int64, description: Its lines' VAT. }
+        discount_total_minor_units: { type: integer, format: int64 }
+
+    OrdersOffTotal:
+      type: object
+      required: [orders, next_cursor]
+      properties:
+        orders:
+          type: array
+          items: { $ref: '#/components/schemas/OrderOffTotal' }
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass back as cursor for the next page; null on the last.
+
+    OrdersOffTotalResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/OrdersOffTotal' }
         error: { nullable: true }
 
     BackfillWooOrderPaymentsResponse:

@@ -949,6 +949,72 @@
       },
       "corrected": "Corrected to {{amount}}",
       "reissued": "Credited by {{credit}}, issued again as {{invoice}}"
+    },
+    "posDiscounts": {
+      "title": "Till discounts on older orders",
+      "hint": "Till sales from before discounts were taken off their lines kept the discount on the order only, so their lines come to more than was paid. Check lists one batch of up to 50 and what the repair would do; nothing changes until you repair. The discount comes off the lines as it does on a new sale: in proportion to each line, its VAT worked out again at the line’s VAT code. The order total, its VAT total and stock stay as they are. Orders an invoice was made from, or whose invoice is in the books, are only listed: you decide on those.",
+      "check": "Check orders",
+      "next": "Next batch",
+      "repair_one": "Repair {{count}} order",
+      "repair_other": "Repair {{count}} orders",
+      "failed": "The check could not run.",
+      "found_one": "{{count}} of {{checked}} orders in this batch would change.",
+      "found_other": "{{count}} of {{checked}} orders in this batch would change.",
+      "applied_one": "{{count}} order repaired.",
+      "applied_other": "{{count}} orders repaired.",
+      "skippedCount_one": "{{count}} left alone.",
+      "skippedCount_other": "{{count}} left alone.",
+      "confirmTitle_one": "Repair {{count}} order?",
+      "confirmTitle_other": "Repair {{count}} orders?",
+      "confirmMessage_one": "Its discount comes off its lines and their VAT is worked out again. The order total stays the same and no stock moves.",
+      "confirmMessage_other": "Each discount comes off its order’s lines and their VAT is worked out again. Order totals stay the same and no stock moves.",
+      "order": "Order",
+      "total": "Total",
+      "discount": "Discount",
+      "linesBefore": "Lines now",
+      "linesAfter": "Lines after",
+      "what": "Repair",
+      "line": "{{name}}: {{before}} → {{after}} (VAT {{taxBefore}} → {{taxAfter}})",
+      "status": {
+        "repairable": "Discount comes off the lines",
+        "repaired": "Repaired",
+        "invoiced": "Left alone: invoiced",
+        "posted": "Left alone: its invoice is in the books",
+        "still_off": "Left alone: would still not add up"
+      }
+    },
+    "offTotal": {
+      "link": "Orders that don’t add up",
+      "back": "Back to Bookkeeping",
+      "title": "Orders that don’t add up",
+      "intro": "Orders whose lines differ from the order by more than 2 cents. Left out: orders of nothing, webshop returns, and till sales from before 12 September 2026 whose lines come to less than their total (items without a product were not sent then).",
+      "checkLabel": "Compare",
+      "check": {
+        "total": "Total",
+        "vat": "VAT"
+      },
+      "loading": "Loading…",
+      "failed": "The list could not load.",
+      "none": "Every order adds up.",
+      "order": "Order",
+      "origin": "From",
+      "date": "Date",
+      "total": "Total",
+      "lines": "Lines",
+      "difference": "Difference",
+      "vat": "VAT",
+      "linesVat": "Lines VAT",
+      "vatDifference": "VAT difference",
+      "previous": "Previous",
+      "nextPage": "Next",
+      "origins": {
+        "pos": "Till",
+        "woocommerce": "WooCommerce",
+        "bol": "bol.com",
+        "manual": "Manual",
+        "whatsapp": "WhatsApp",
+        "internal": "Internal"
+      }
     }
   }
 }

@@ -23,6 +23,7 @@ import { ShippingSettingsSection } from '../settings/ShippingSettingsSection'
 import { VatCodesSection } from '../bookkeeping/VatCodesSection'
 import { ChartSection } from '../bookkeeping/ChartSection'
 import { BookkeepingSettingsSection } from '../bookkeeping/settings/BookkeepingSettingsSection'
+import { OrdersOffTotalPage } from '../bookkeeping/settings/OrdersOffTotalPage'
 import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
 import { PaymentMethodsSection } from '../paymentmethods/PaymentMethodsSection'
@@ -96,7 +97,7 @@ export default function Settings() {
 
         {activeSection === 'chart' && <ChartSection />}
 
-        {activeSection === 'bookkeeping' && <BookkeepingSettingsSection />}
+        {activeSection === 'bookkeeping' && (connectionId === 'orders-off-total' ? <OrdersOffTotalPage /> : <BookkeepingSettingsSection />)}
 
         {activeSection === 'email-in' && <EmailInSection />}
 

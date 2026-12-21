@@ -410,6 +410,7 @@ PUT /api/v1/recurring-invoices/:id/active -> oms.recurring_invoice_active.update
 DELETE /api/v1/reviews/:id -> marketing.reviews.delete
 POST /api/v1/sales-order-backfills/charge-lines -> oms.sales_order_backfills.charge_lines
 POST /api/v1/sales-order-backfills/missing-lines -> oms.sales_order_backfills.missing_lines
+POST /api/v1/sales-order-backfills/pos-discounts -> oms.sales_order_backfills.pos_discounts
 POST /api/v1/sales-order-drafts -> oms.sales_order_drafts.create (also oms.sales_orders.create)
 DELETE /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.delete (also oms.sales_orders.create, own records only)
 PUT /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.update (also oms.sales_orders.create, own records only)
