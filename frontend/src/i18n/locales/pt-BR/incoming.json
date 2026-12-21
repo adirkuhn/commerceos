@@ -278,7 +278,9 @@
     "title": "Recebido por e-mail",
     "from": "De",
     "subject": "Assunto",
-    "received": "Recebido"
+    "received": "Recebido",
+    "ignoreSender": "Ignorar e-mails deste remetente",
+    "confirmIgnore": "Ignorar todos os e-mails de {{from}} a partir de agora e excluir este rascunho? Você pode desfazer isso em Configurações › Documentos por e-mail."
   },
   "dedupe": {
     "kind": "Tipo",

@@ -26,6 +26,10 @@ type Service struct {
 	secret    string
 	outbox    eventrecord.Enqueuer
 	now       func() time.Time
+	// senders and skipped are the ignore list and the skipped mails (see
+	// WithSenders).
+	senders emailin.SenderRepository
+	skipped emailin.SkippedRepository
 }
 
 func NewService(db *gorm.DB, mailboxes emailin.Repository, dialer emailin.Dialer, secret string, outbox eventrecord.Enqueuer) *Service {

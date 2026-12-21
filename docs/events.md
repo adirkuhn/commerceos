@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-466 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+468 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -298,7 +298,7 @@ Payload (`events.EntityAction`):
 | `incoming.document.source_linked` | action | A source delivered a document already stored (the same file mailed, uploaded or ordered again, or the same supplier and number with the same total from an import); it was linked to the stored one instead of being stored twice. entity_id is the document (data: source). | envelope |
 | `incoming.document.updated` | action | A draft incoming document's details were changed; entity_id is the document (data: kind, lines). | envelope |
 | `incoming.email.added` | action | A mail's files were added as draft incoming documents; entity_id is the mail (data: documents; linked, its files stored already, linked to the documents holding them -- incoming.document.source_linked). Never the sender, subject or file names. | envelope |
-| `incoming.mailbox.checked` | action | The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, error_code). | envelope |
+| `incoming.mailbox.checked` | action | The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, skipped = mails that became no document, from an ignored sender or no bill; error_code). | envelope |
 | `incoming.mailbox.deleted` | action | The shop's mailbox for incoming documents was removed; entity_id is the tenant. | envelope |
 | `incoming.mailbox.updated` | action | The shop's mailbox for incoming documents was set up or changed; entity_id is the tenant (data: enabled, security). Never the server, user or password. | envelope |
 | `incoming.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a lease, a loan, a write-off); entity_id is the payment (data: document_id; bank_transaction_id or ledger_account_id). | envelope |
@@ -306,6 +306,8 @@ Payload (`events.EntityAction`):
 | `incoming.payment.merged` | action | The shop found a payment recorded twice on an incoming document and removed the second (incoming.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: document_id, merged_id). | envelope |
 | `incoming.payment.recorded` | action | A payment of an incoming document was recorded by hand; entity_id is the payment (data: document_id, amount_minor_units, currency, paid_on, balance_minor_units). | envelope |
 | `incoming.payment.source_linked` | action | A source (an import) delivered a payment the document has already (the same amount, dated at most two days apart); it was linked to the stored one instead of being recorded twice. entity_id is the payment (data: document_id, source). | envelope |
+| `incoming.sender.ignored` | action | An address or a whole domain was put on the shop's list of senders whose mails become no incoming documents; entity_id is the entry (data: domain = whether it is a whole domain; source = settings or document, document_id when the draft it came with was deleted with it -- incoming.document.deleted). Never the address. | envelope |
+| `incoming.sender.unignored` | action | An address or domain was taken off the shop's list of ignored senders; its mails become documents again. entity_id is the entry (data: domain). | envelope |
 
 ### integrations
 

@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
+import { MailFilters } from './MailFilters'
 import { deleteMailbox, getMailbox, saveMailbox, testMailbox, type MailSecurity, type Mailbox, type MailboxInput } from './mailboxApi'
 
 const PORTS: Record<MailSecurity, number> = { tls: 993, starttls: 143, none: 143 }
@@ -169,6 +170,7 @@ export function EmailInSection() {
           )}
         </div>
       </form>
+      {saved && <MailFilters token={token ?? ''} />}
     </div>
   )
 }

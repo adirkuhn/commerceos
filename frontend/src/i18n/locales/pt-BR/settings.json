@@ -724,7 +724,7 @@
   },
   "emailIn": {
     "title": "Documentos por e-mail",
-    "intro": "Encaminhe faturas e recibos para uma caixa de e-mail sua. A cada poucos minutos os e-mails não lidos são lidos: cada arquivo PDF, PNG, JPEG ou XML vira um rascunho em Recebidos, e um e-mail sem arquivo é guardado como PDF do e-mail. O e-mail lido é marcado como lido e movido.",
+    "intro": "Encaminhe faturas e recibos para uma caixa de e-mail própria. A cada poucos minutos os e-mails não lidos são lidos: cada arquivo PDF, PNG, JPEG ou XML vira um rascunho em Recebidos. Um e-mail sem arquivo é guardado como PDF do e-mail quando parece uma conta (uma palavra como fatura ou recibo, ou um valor com a moeda) ou vem de um fornecedor conhecido; os outros e-mails são ignorados. O e-mail lido é marcado como lido e movido.",
     "notSetUp": "Nenhuma caixa de e-mail configurada ainda.",
     "enabled": "Ler esta caixa de e-mail",
     "host": "Servidor de e-mail (IMAP)",
@@ -749,7 +749,27 @@
     "failing": "A leitura falhou {{count}} vezes seguidas: {{reason}} Próxima tentativa {{time}}.",
     "saveFailed": "Não foi possível salvar a caixa de e-mail.",
     "loadFailed": "Não foi possível carregar as configurações da caixa de e-mail.",
-    "hostPlaceholder": "imap.example.com"
+    "hostPlaceholder": "imap.example.com",
+    "ignoredTitle": "Remetentes ignorados",
+    "ignoredIntro": "E-mails destes endereços, ou de qualquer pessoa nestes domínios, não viram documentos, mesmo com anexo.",
+    "ignoredNone": "Nenhum remetente é ignorado.",
+    "ignoredDomain": "Domínio inteiro",
+    "ignoredAddress": "Endereço",
+    "ignoredRemove": "Deixar de ignorar {{sender}}",
+    "ignoredAddLabel": "Endereço ou domínio a ignorar",
+    "ignoredPlaceholder": "nome@exemplo.com ou exemplo.com",
+    "ignoredAdd": "Ignorar",
+    "skippedTitle": "E-mails pulados",
+    "skippedIntro": "E-mails dos últimos 90 dias que não viraram documento. Foram marcados como lidos e movidos como os outros. Para adicionar um mesmo assim, envie o arquivo em Recebidos.",
+    "skippedNone": "Nenhum e-mail foi pulado.",
+    "skippedNoSubject": "(sem assunto)",
+    "skipReason": {
+      "ignored_sender": "Remetente ignorado",
+      "not_a_bill": "Não é uma conta"
+    },
+    "ignoreThisSender": "Ignorar este remetente",
+    "filtersLoadFailed": "Não foi possível carregar os remetentes ignorados e os e-mails pulados.",
+    "filtersSaveFailed": "Não foi possível alterar os remetentes ignorados."
   },
   "stockBooks": {
     "title": "Estoque na contabilidade",

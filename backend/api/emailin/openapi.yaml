@@ -6,8 +6,13 @@ info:
     Owners and admins (JWT), else 403 EMAIL_IN_FORBIDDEN. The shop's IMAP
     mailbox: while enabled it is read every few minutes, and every unread
     mail's PDF, PNG, JPEG or XML files become draft incoming documents (a
-    mail without one is printed to a PDF), after which the mail is marked
-    read and moved to the processed folder. A mail is added once only. The
+    mail without one is printed to a PDF when it reads like a bill -- a
+    bill word in nl, en, pt or de, or an amount with its currency -- or
+    comes from a known supplier's domain), after which the mail is marked
+    read and moved to the processed folder. Mail from an ignored sender,
+    and mail with only text that is no bill, becomes no document: it is
+    marked read and moved too, and listed among the skipped mails for 90
+    days. A mail is added once only. The
     password is stored encrypted and never returned. Needs the Financial
     module, else 404 MODULE_OFF.
 servers:
@@ -75,6 +80,62 @@ paths:
         '403': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /incoming-mailbox/ignored-senders:
+    get:
+      operationId: listIgnoredSenders
+      summary: The addresses and domains whose mails become no documents
+      responses:
+        '200':
+          description: ok, in the order they were added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IgnoredSenderListResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: addIgnoredSender
+      summary: Ignore mails from an address, or from a whole domain and its subdomains
+      description: >
+        sender is an address (name@example.com, also "Name
+        <name@example.com>") or a domain (example.com or @example.com),
+        kept lower-case. One on the list already is answered as it is.
+        422 EMAIL_IN_INVALID_SENDER.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IgnoredSenderInput' }
+      responses:
+        '201':
+          description: on the list
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IgnoredSenderResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /incoming-mailbox/ignored-senders/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: deleteIgnoredSender
+      summary: Take an address or domain off the list; its mails become documents again
+      responses:
+        '204': { description: removed }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /incoming-mailbox/skipped-mails:
+    get:
+      operationId: listSkippedMails
+      summary: The newest 50 mails that became no document, of the last 90 days
+      responses:
+        '200':
+          description: ok, newest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SkippedMailListResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+
 components:
   responses:
     Error:
@@ -122,6 +183,51 @@ components:
         next_attempt_at: { type: string, format: date-time, nullable: true, description: "when the next check may run after failures" }
         last_checked_at: { type: string, format: date-time, nullable: true }
         last_error_code: { type: string, description: "the last failure's error code; empty after a success" }
+    IgnoredSenderInput:
+      type: object
+      required: [sender]
+      properties:
+        sender: { type: string, maxLength: 400 }
+    IgnoredSender:
+      type: object
+      required: [id, sender, domain, created_at]
+      properties:
+        id: { type: string }
+        sender: { type: string, description: "a lower-case address, or a domain" }
+        domain: { type: boolean, description: "a whole domain (with its subdomains), not one address" }
+        created_at: { type: string, format: date-time }
+    IgnoredSenderResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IgnoredSender' }
+    IgnoredSenderListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/IgnoredSender' }
+    SkipReason:
+      type: string
+      enum: [ignored_sender, not_a_bill]
+      description: "ignored_sender: its sender is on the list; not_a_bill: only text, no bill word or amount, and no known supplier"
+    SkippedMail:
+      type: object
+      required: [from, subject, reason, skipped_at]
+      properties:
+        from: { type: string }
+        subject: { type: string }
+        received_at: { type: string, format: date-time, nullable: true }
+        reason: { $ref: '#/components/schemas/SkipReason' }
+        skipped_at: { type: string, format: date-time }
+    SkippedMailListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SkippedMail' }
     MailboxResponse:
       type: object
       required: [data]

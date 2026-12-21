@@ -13,13 +13,14 @@ export default function Incoming() {
   // empty one, which saves itself as it is typed.
   const canCreate = useCanWrite(actionRules('incoming.upload'))
   const canNew = useCanWrite(actionRules('incoming.new'))
+  const canIgnoreSender = useCanWrite(actionRules('incoming.ignoreSender'))
   const location = useLocation()
   const navigate = useNavigate()
   const id = idFromPath(location.pathname, '/incoming')
   const open = (docId: string) => navigate(`/incoming/${encodeURIComponent(docId)}`)
   if (id) {
     return <IncomingDocumentPage key={id} token={token ?? ''} id={id} onBack={() => navigate('/incoming')} onOpen={open}
-      canMakeAssets={!!user && user.role !== 'customer_user'} />
+      canMakeAssets={!!user && user.role !== 'customer_user'} canIgnoreSender={canIgnoreSender} />
   }
   return <IncomingList token={token ?? ''} onOpen={open} canCreate={canCreate} canNew={canNew} />
 }

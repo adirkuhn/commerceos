@@ -278,7 +278,9 @@
     "title": "Received by email",
     "from": "From",
     "subject": "Subject",
-    "received": "Received"
+    "received": "Received",
+    "ignoreSender": "Ignore mails from this sender",
+    "confirmIgnore": "Ignore all mails from {{from}} from now on and delete this draft? You can undo this in Settings › Documents by email."
   },
   "dedupe": {
     "kind": "Kind",

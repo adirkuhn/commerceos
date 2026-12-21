@@ -11,6 +11,8 @@ const SHOWN = new Set(['application/pdf', 'image/png', 'image/jpeg'])
 export function IncomingFilePreview({ token, documentId, file }: { token: string; documentId: string; file: IncomingAttachment }) {
   const { t } = useTranslation('incoming')
   const [url, setUrl] = useState<string | null>(null)
+  // The name it downloads as: supplier and reference once known.
+  const [name, setName] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -19,10 +21,11 @@ export function IncomingFilePreview({ token, documentId, file }: { token: string
     setUrl(null)
     setFailed(false)
     fetchIncomingFile(token, documentId, file.id)
-      .then(blob => {
+      .then(({ blob, name }) => {
         if (!live) return
         made = URL.createObjectURL(blob)
         setUrl(made)
+        setName(name)
       })
       .catch(() => { if (live) setFailed(true) })
     return () => {
@@ -32,8 +35,8 @@ export function IncomingFilePreview({ token, documentId, file }: { token: string
   }, [token, documentId, file.id])
 
   const download = url && (
-    <a href={url} download={file.file_name} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
-      <Download size={12} /> {t('files.download', { name: file.file_name })}
+    <a href={url} download={name ?? file.file_name} className="inline-flex items-center gap-1 text-xs text-accent hover:underline">
+      <Download size={12} /> {t('files.download', { name: name ?? file.file_name })}
     </a>
   )
 

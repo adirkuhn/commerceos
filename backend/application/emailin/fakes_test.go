@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,17 +168,24 @@ func (n *fakeNotifier) Execute(_ context.Context, in appnotifications.CreateNoti
 	return &notificationsDomain.Notification{}, nil
 }
 
-// fakeParse reads a test mail: "id|subject|file names" -- file names
-// separated by commas, each with a PDF body.
+// fakeParse reads a test mail: "id|subject|file names|from|text" --
+// file names separated by commas, each with a PDF body; from and text are
+// optional.
 func fakeParse(raw []byte) (emailin.Message, error) {
-	var id, subject, files string
+	var id string
 	if _, err := fmt.Sscanf(string(raw), "%s", &id); err != nil || id == "broken" {
 		return emailin.Message{}, errors.New("unreadable")
 	}
-	parts := splitN(string(raw), '|', 3)
-	id, subject, files = parts[0], parts[1], parts[2]
-	m := emailin.Message{MessageID: id, From: "Jan Voorbeeld <jan@example.com>", Subject: subject, Date: now}
-	for _, f := range splitN(files, ',', 10) {
+	parts := strings.SplitN(string(raw), "|", 5)
+	for len(parts) < 5 {
+		parts = append(parts, "")
+	}
+	from := parts[3]
+	if from == "" {
+		from = "Jan Voorbeeld <jan@example.com>"
+	}
+	m := emailin.Message{MessageID: parts[0], From: from, Subject: parts[1], Date: now, Text: parts[4]}
+	for _, f := range strings.Split(parts[2], ",") {
 		if f == "" {
 			continue
 		}
@@ -190,20 +198,58 @@ func fakeParse(raw []byte) (emailin.Message, error) {
 	return m, nil
 }
 
-func splitN(s string, sep byte, n int) []string {
-	out := []string{}
-	start := 0
-	for i := 0; i < len(s) && len(out) < n-1; i++ {
-		if s[i] == sep {
-			out = append(out, s[start:i])
-			start = i + 1
+type fakeSenders struct {
+	ignored []emailin.IgnoredSender
+	known   map[string]bool
+	asked   []string
+}
+
+func (f *fakeSenders) ListIgnored(context.Context) ([]emailin.IgnoredSender, error) {
+	return f.ignored, nil
+}
+func (f *fakeSenders) AddIgnored(_ context.Context, s *emailin.IgnoredSender) error {
+	for _, e := range f.ignored {
+		if e.Sender == s.Sender {
+			*s = e
+			return nil
 		}
 	}
-	out = append(out, s[start:])
-	for len(out) < n && n <= 3 {
-		out = append(out, "")
+	s.ID = fmt.Sprintf("s%d", len(f.ignored)+1)
+	f.ignored = append(f.ignored, *s)
+	return nil
+}
+func (f *fakeSenders) DeleteIgnored(_ context.Context, id string) error {
+	for i, e := range f.ignored {
+		if e.ID == id {
+			f.ignored = append(f.ignored[:i], f.ignored[i+1:]...)
+			return nil
+		}
 	}
-	return out
+	return emailin.ErrSenderNotFound
+}
+func (f *fakeSenders) KnownSupplier(_ context.Context, address string) (bool, error) {
+	f.asked = append(f.asked, address)
+	return f.known[emailin.DomainOf(address)], nil
+}
+
+type fakeSkipped struct {
+	got    []emailin.Skipped
+	pruned []time.Time
+}
+
+func (f *fakeSkipped) RecordSkipped(_ context.Context, s emailin.Skipped) error {
+	f.got = append(f.got, s)
+	return nil
+}
+func (f *fakeSkipped) ListSkipped(_ context.Context, limit int) ([]emailin.Skipped, error) {
+	if len(f.got) > limit {
+		return f.got[:limit], nil
+	}
+	return f.got, nil
+}
+func (f *fakeSkipped) PruneSkipped(_ context.Context, before time.Time) error {
+	f.pruned = append(f.pruned, before)
+	return nil
 }
 
 func fakeBodyPDF(m emailin.Message) ([]byte, error) {

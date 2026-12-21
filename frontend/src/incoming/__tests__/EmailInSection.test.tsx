@@ -12,6 +12,10 @@ vi.mock('../mailboxApi', () => ({
   saveMailbox: vi.fn(),
   deleteMailbox: vi.fn(),
   testMailbox: vi.fn(),
+  listIgnoredSenders: vi.fn(),
+  addIgnoredSender: vi.fn(),
+  deleteIgnoredSender: vi.fn(),
+  listSkippedMails: vi.fn(),
 }))
 import * as api from '../mailboxApi'
 
@@ -22,6 +26,8 @@ const saved: Mailbox = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(api.listIgnoredSenders).mockResolvedValue([])
+  vi.mocked(api.listSkippedMails).mockResolvedValue([])
 })
 
 describe('EmailInSection', () => {
@@ -90,5 +96,54 @@ describe('EmailInSection', () => {
 
     await waitFor(() => expect(api.deleteMailbox).toHaveBeenCalledWith('tok'))
     expect(await screen.findByText('No mailbox set up yet.')).toBeInTheDocument()
+  })
+
+  it('lists the ignored senders and the skipped mails, and ignores a skipped mail\'s sender', async () => {
+    vi.mocked(api.getMailbox).mockResolvedValue(saved)
+    vi.mocked(api.listIgnoredSenders).mockResolvedValue([{ id: 's1', sender: 'ads.example', domain: true, created_at: '2026-12-01T09:00:00Z' }])
+    vi.mocked(api.listSkippedMails).mockResolvedValue([
+      { from: 'Accounts <no-reply@accounts.example.org>', subject: 'Security alert', reason: 'not_a_bill', skipped_at: '2026-12-03T09:00:00Z' },
+      { from: 'Ads <hello@mail.ads.example>', subject: 'Offer', reason: 'ignored_sender', skipped_at: '2026-12-03T08:00:00Z' },
+    ])
+    vi.mocked(api.addIgnoredSender).mockResolvedValue({ id: 's2', sender: 'no-reply@accounts.example.org', domain: false, created_at: '2026-12-03T10:00:00Z' })
+    render(<EmailInSection />)
+
+    const ignoredList = await screen.findByTestId('email-in-ignored-list')
+    expect(ignoredList).toHaveTextContent('ads.example')
+    expect(ignoredList).toHaveTextContent('Whole domain')
+    const skippedList = screen.getByTestId('email-in-skipped-list')
+    expect(skippedList).toHaveTextContent('Security alert')
+    expect(skippedList).toHaveTextContent('Not a bill')
+    expect(skippedList).toHaveTextContent('Ignored sender')
+    expect(within(skippedList).getAllByRole('button', { name: 'Ignore this sender' })).toHaveLength(1)
+
+    await userEvent.click(within(skippedList).getByRole('button', { name: 'Ignore this sender' }))
+
+    await waitFor(() => expect(api.addIgnoredSender).toHaveBeenCalledWith('tok', 'Accounts <no-reply@accounts.example.org>'))
+    expect(await screen.findByText('no-reply@accounts.example.org')).toBeInTheDocument()
+    expect(within(skippedList).queryByRole('button', { name: 'Ignore this sender' })).not.toBeInTheDocument()
+  })
+
+  it('adds and removes an ignored sender, and says why one is refused', async () => {
+    vi.mocked(api.getMailbox).mockResolvedValue(saved)
+    vi.mocked(api.addIgnoredSender)
+      .mockRejectedValueOnce(new CodedApiError('EMAIL_IN_INVALID_SENDER', 'bad'))
+      .mockResolvedValueOnce({ id: 's1', sender: 'news@shop.example', domain: false, created_at: '2026-12-03T10:00:00Z' })
+    vi.mocked(api.deleteIgnoredSender).mockResolvedValue(undefined)
+    render(<EmailInSection />)
+
+    const input = await screen.findByLabelText('Address or domain to ignore')
+    await userEvent.type(input, 'nonsense')
+    await userEvent.click(screen.getByRole('button', { name: 'Ignore' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address (name@example.com) or a domain (example.com).')
+
+    await userEvent.clear(input)
+    await userEvent.type(input, 'news@shop.example')
+    await userEvent.click(screen.getByRole('button', { name: 'Ignore' }))
+    expect(await screen.findByTestId('email-in-ignored-list')).toHaveTextContent('news@shop.example')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop ignoring news@shop.example' }))
+    await waitFor(() => expect(api.deleteIgnoredSender).toHaveBeenCalledWith('tok', 's1'))
+    expect(await screen.findByText('No senders are ignored.')).toBeInTheDocument()
   })
 })

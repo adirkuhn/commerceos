@@ -120,6 +120,19 @@ func (f *fakeSvc) Delete(_ context.Context, id string) error {
 	f.deleted = append(f.deleted, id)
 	return nil
 }
+func (f *fakeSvc) IgnoreSender(_ context.Context, id string) error {
+	switch id {
+	case "booked":
+		return incoming.ErrNotDraft
+	case "uploaded":
+		return incoming.ErrNotMailed
+	}
+	if _, err := f.doc(id); err != nil {
+		return err
+	}
+	f.deleted = append(f.deleted, id)
+	return nil
+}
 func (f *fakeSvc) Get(_ context.Context, id string) (*incoming.Document, error) { return f.doc(id) }
 func (f *fakeSvc) List(context.Context, incoming.Filter, incoming.PaymentState) ([]appincoming.Listed, error) {
 	return []appincoming.Listed{{Document: f.docs["d1"], PossibleDuplicate: true}}, nil
