@@ -1,8 +1,8 @@
 [versions]
 # The app's own version: the Android versionName, the iOS bundle version and
-# what /mobile/config's min_app_version is compared with (AppInfo.VERSION).
+# what /mobile/config's min_app_version is compared with (AppInfo.VERSION),
+# for local and branch builds. A release tag's build uses the tag's number.
 app-version = "1.0.0"
-app-code = "1"
 agp = "9.4.1"
 kotlin = "2.4.21"
 compose = "1.13.0"

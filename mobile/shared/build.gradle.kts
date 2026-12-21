@@ -5,9 +5,13 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// AppInfo.VERSION comes from the version catalog, so the Android app, the
-// iOS app and the min_app_version check share one number.
-val appVersion = libs.versions.app.version.get()
+// AppInfo.VERSION is the release tag's number on a tag build (CI sets
+// ORG_GRADLE_PROJECT_appVersion=v1.2.3), else the version catalog's, so
+// the Android app, the iOS app and the min_app_version check share one number.
+val appVersion: String = providers.gradleProperty("appVersion").orNull
+    ?.removePrefix("v")?.takeIf { it.isNotBlank() }
+    ?.also { require(Regex("""\d+\.\d+\.\d+""").matches(it)) { "appVersion must look like 1.2.3, got $it" } }
+    ?: libs.versions.app.version.get()
 val generateAppInfo = tasks.register("generateAppInfo") {
     val out = layout.buildDirectory.dir("generated/appinfo")
     inputs.property("version", appVersion)

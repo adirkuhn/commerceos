@@ -115,9 +115,14 @@ cd mobile
 cd iosApp && xcodegen generate && open iosApp.xcodeproj   # then Run in Xcode (Mac)
 ```
 
-The app's version is `app-version` in `gradle/libs.versions.toml` (and
-`MARKETING_VERSION` in `iosApp/project.yml`); a server whose
-`min_app_version` is higher asks the user to update.
+A release tag's build carries the tag's number: v1.2.3 gives version
+1.2.3 and version code 1002003 (Android) or build 1002003 (iOS), so each
+release installs over the last one and keeps the app's settings and login.
+CI passes it as `ORG_GRADLE_PROJECT_appVersion`; locally use
+`./gradlew -PappVersion=v1.2.3 …`. Other builds use `app-version` in
+`gradle/libs.versions.toml` (and `MARKETING_VERSION` in
+`iosApp/project.yml`). A server whose `min_app_version` is higher asks the
+user to update.
 
 ## Install on Android
 

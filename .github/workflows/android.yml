@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# A release tag's build carries the tag's number (v1.2.3 -> 1.2.3); other
+# builds keep the version catalog's (mobile/gradle/libs.versions.toml).
+env:
+  ORG_GRADLE_PROJECT_appVersion: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -69,6 +74,17 @@ jobs:
       # step retries once after a minute, as the smoke test's build does.
       - name: Shared tests and debug APK
         run: ./ci-gradle.sh :shared:testAndroidHostTest :androidApp:assembleDebug
+      # The debug APK above has the catalog's version; a tag's build must
+      # carry the tag's number in the app (AppInfo) and the APK (code too).
+      - name: Version stamping
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging androidApp/build/outputs/apk/debug/androidApp-debug.apk | head -1 | tee /dev/stderr \
+            | grep -q "versionCode='1000000' versionName='1.0.0'"
+          ./ci-gradle.sh -PappVersion=v9.8.7 :androidApp:assembleDebug
+          grep -q 'VERSION = "9.8.7"' shared/build/generated/appinfo/com/commerceos/mobile/AppInfo.kt
+          "$aapt2" dump badging androidApp/build/outputs/apk/debug/androidApp-debug.apk | head -1 | tee /dev/stderr \
+            | grep -q "versionCode='9008007' versionName='9.8.7'"
       - name: Test report
         if: failure()
         uses: actions/upload-artifact@v5
@@ -97,6 +113,14 @@ jobs:
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
           fi
           ./ci-gradle.sh :androidApp:assembleRelease
+      # A tag's APK must say its own number, or it can't install over the last one.
+      - name: Check the release APK's version
+        if: env.ORG_GRADLE_PROJECT_appVersion != ''
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          badge=$("$aapt2" dump badging androidApp/build/outputs/apk/release/androidApp-release.apk | head -1)
+          echo "$badge"
+          grep -q "versionName='${ORG_GRADLE_PROJECT_appVersion#v}'" <<<"$badge" || { echo "::error::APK version is not ${ORG_GRADLE_PROJECT_appVersion}"; exit 1; }
       # R8's mapping turns a release crash's stack trace back into names
       # (retrace); each build has its own.
       - uses: actions/upload-artifact@v5

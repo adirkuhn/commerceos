@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# A release tag's build carries the tag's number (v1.2.3 -> 1.2.3); other
+# builds keep the version catalog's (mobile/gradle/libs.versions.toml).
+env:
+  ORG_GRADLE_PROJECT_appVersion: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
@@ -90,9 +95,15 @@ jobs:
       - name: Build the app without signing
         working-directory: mobile/iosApp
         run: |
+          version=()
+          if [[ -n "$ORG_GRADLE_PROJECT_appVersion" ]]; then
+            v=${ORG_GRADLE_PROJECT_appVersion#v}
+            IFS=. read -r major minor patch <<<"$v"
+            version=(MARKETING_VERSION="$v" CURRENT_PROJECT_VERSION="$((major * 1000000 + minor * 1000 + patch))")
+          fi
           xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" "${version[@]}" build
       - name: Package the IPA
         working-directory: mobile/iosApp
         run: |
