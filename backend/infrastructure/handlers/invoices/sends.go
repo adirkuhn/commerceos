@@ -1,7 +1,6 @@
 package invoices
 
 import (
-	"mime"
 	"net/http"
 	"time"
 
@@ -9,6 +8,7 @@ import (
 
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
@@ -82,7 +82,7 @@ func (h *Handler) GetInvoiceUbl(c *gin.Context, id string) {
 		fail(c, err)
 		return
 	}
-	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+	c.Header("Content-Disposition", contentdisposition.Format("attachment", f.Name))
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Data(http.StatusOK, "application/xml", f.Data)
 }

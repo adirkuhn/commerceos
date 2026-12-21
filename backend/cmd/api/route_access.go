@@ -32,6 +32,7 @@ var routeAccess = middleware.RouteAccess{
 		"order-invoice-rules":         {Name: "oms"},
 		"order-invoice-rule-settings": {Name: "oms"},
 		"sent-emails":                 {Name: "oms"},
+		"file-links":                  {Name: "oms"},
 
 		// Warehouse.
 		"inventory":        {Name: "wms", Namespace: true},
@@ -388,6 +389,9 @@ var routeAccess = middleware.RouteAccess{
 		"POST /api/v1/invoices/bulk/pdf",
 		"POST /api/v1/quotes/bulk/pdf",
 		"POST /api/v1/sales-orders/bulk/pdf",
+		// A link to a document's file (#270): opening it reads that file
+		// through its own route, as the user who made the link.
+		"POST /api/v1/file-links",
 	},
 }
 

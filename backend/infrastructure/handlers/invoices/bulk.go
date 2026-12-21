@@ -2,7 +2,6 @@ package invoices
 
 import (
 	"log"
-	"mime"
 	"net/http"
 	"strings"
 
@@ -11,6 +10,7 @@ import (
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
@@ -64,7 +64,7 @@ func (h *Handler) BulkInvoicePdfs(c *gin.Context) {
 	if len(left) > 0 {
 		c.Header("X-Invoices-Left-Out", strings.Join(left, ","))
 	}
-	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+	c.Header("Content-Disposition", contentdisposition.Format("attachment", f.Name))
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Data(http.StatusOK, "application/zip", f.Data)
 }

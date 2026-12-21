@@ -105,7 +105,8 @@ test.describe('document layouts and PDFs', () => {
       const res = await request.get(`${API_BASE_URL}/invoices/${draft.id}/pdf`, { headers: { Authorization: `Bearer ${token}` } })
       expect(res.status()).toBe(200)
       expect(res.headers()['content-type']).toBe('application/pdf')
-      expect(res.headers()['content-disposition']).toContain('factuur-concept.pdf')
+      // Named after who it is for; a draft has the word for draft as its number (#270).
+      expect(res.headers()['content-disposition']).toContain('filename="Jan Voorbeeld (e2e) - concept.pdf"')
       expect((await res.body()).subarray(0, 5).toString()).toBe('%PDF-')
     } finally {
       await api(request, token, `/invoices/${draft.id}`, { method: 'DELETE' })

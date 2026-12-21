@@ -9,7 +9,6 @@ import (
 	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
 	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"log"
-	"mime"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -34,6 +33,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	"github.com/adirkuhn/commerceos/infrastructure/einvoice/ubl"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
@@ -111,12 +111,13 @@ func (ublWriter) Write(inv invoices.Invoice, seller settings.CompanyProfile, cod
 	if err != nil {
 		return nil, err
 	}
-	return &appdocuments.File{Name: ubl.Filename(inv), Data: data}, nil
+	// Named by the documents service, as the invoice's PDF.
+	return &appdocuments.File{Data: data}, nil
 }
 
 // WritePDF answers with the file inline, named for saving.
 func WritePDF(c *gin.Context, f *appdocuments.File) {
-	c.Header("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": f.Name}))
+	c.Header("Content-Disposition", contentdisposition.Format("inline", f.Name))
 	c.Data(http.StatusOK, "application/pdf", f.Data)
 }
 

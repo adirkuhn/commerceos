@@ -244,7 +244,7 @@ func TestPDFs_OneZip(t *testing.T) {
 		rc.Close()
 		got[zf.Name] = string(b)
 	}
-	assert.Equal(t, map[string]string{"invoice-2026-1.pdf": "%PDF 1", "invoice-2026-1-2.pdf": "%PDF 2"}, got)
+	assert.Equal(t, map[string]string{"invoice-2026-1.pdf": "%PDF 1", "invoice-2026-1 (2).pdf": "%PDF 2"}, got)
 }
 
 func TestPDFs_NoneMeansNoFile(t *testing.T) {

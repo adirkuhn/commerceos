@@ -302,7 +302,7 @@ test.describe('sales invoices', () => {
         Object.assign(s, { waiting: false, cancelled_at: new Date().toISOString(), recipients: undefined })
         return route.fulfill(reply(s))
       }
-      if (path.endsWith('/ubl')) return route.fulfill({ status: 200, contentType: 'application/xml', headers: { 'access-control-allow-origin': '*', 'content-disposition': 'attachment; filename=invoice-2099-0003.xml' }, body: '<Invoice/>' })
+      if (path.endsWith('/ubl')) return route.fulfill({ status: 200, contentType: 'application/xml', headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Disposition', 'content-disposition': `attachment; filename="Acme BV - 2099-0003.xml"; filename*=UTF-8''Acme%20BV%20-%202099-0003.xml` }, body: '<Invoice/>' })
       return route.continue()
     })
 
@@ -331,7 +331,8 @@ test.describe('sales invoices', () => {
     const download = page.waitForEvent('download')
     await page.getByRole('button', { name: 'Download' }).click()
     await page.getByRole('menuitem', { name: /UBL file/ }).click()
-    expect((await download).suggestedFilename()).toBe('invoice-2099-0003.xml')
+    // Saved under the name the API gives (#270).
+    expect((await download).suggestedFilename()).toBe('Acme BV - 2099-0003.xml')
     await page.screenshot({ path: 'e2e-screenshots/invoice-sending.png', fullPage: true })
   })
 

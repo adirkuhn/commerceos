@@ -99,6 +99,7 @@ DELETE /api/v1/document-layouts/:id -> settings.document_layouts.delete
 PUT /api/v1/document-layouts/:id -> settings.document_layouts.update
 POST /api/v1/document-layouts/:id/default -> settings.document_layouts.default
 POST /api/v1/document-layouts/preview -> settings.document_layouts.preview
+POST /api/v1/file-links -> read
 POST /api/v1/financial-years/:id/close -> finance.financial_years.close
 POST /api/v1/financial-years/:id/reopen -> finance.financial_years.reopen
 PUT /api/v1/fiscal-year-start -> finance.fiscal_year_start.update

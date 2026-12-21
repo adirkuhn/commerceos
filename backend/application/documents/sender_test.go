@@ -147,7 +147,7 @@ type sellerBook struct{ seller *settings.CompanyProfile }
 
 func (b *sellerBook) Write(inv invoices.Invoice, seller settings.CompanyProfile, _ []vat.Code, pdf *appdocuments.File) (*appdocuments.File, error) {
 	b.seller = &seller
-	return &appdocuments.File{Name: "invoice-" + inv.Number + ".xml", Data: pdf.Data}, nil
+	return &appdocuments.File{Name: "ubl-writer-name.xml", Data: pdf.Data}, nil
 }
 
 func TestInvoiceUBL_namesTheSellerAsItWentOut(t *testing.T) {

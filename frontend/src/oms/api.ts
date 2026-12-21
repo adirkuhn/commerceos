@@ -2,7 +2,7 @@ import type { QueueView } from './queueView/queueView'
 import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
-import { fetchPdf } from '../documents/pdf'
+import { fetchPdf, fileNameOf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 import type { DocumentEmailStart, DocumentSendRequest } from '../documents/DocumentSendForm'
@@ -312,7 +312,7 @@ export async function bulkSalesOrderPdfs(token: string, ids: string[]): Promise<
     const envelope = await res.json().catch(() => null)
     throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   }
-  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'orders.zip'
+  const name = fileNameOf(res.headers.get('Content-Disposition'), 'orders.zip')
   const leftOut = (res.headers.get('X-Sales-Orders-Left-Out') ?? '').split(',').filter(Boolean)
   return { zip: await res.blob(), name, leftOut }
 }

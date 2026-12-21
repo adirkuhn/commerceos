@@ -22,6 +22,7 @@ import (
 	gendevices "github.com/adirkuhn/commerceos/api/devices"
 	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
+	genfilelinks "github.com/adirkuhn/commerceos/api/filelinks"
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genhandover "github.com/adirkuhn/commerceos/api/handover"
 	genia "github.com/adirkuhn/commerceos/api/iam"
@@ -92,6 +93,7 @@ import (
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	emailinhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailin"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
+	filelinkshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/filelinks"
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	handoverhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/handover"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
@@ -880,6 +882,24 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	quotesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleSales))
 	quotesGroup.Use(middleware.OpenAPIValidator(quotesSpec))
 	quoteshandler.Register(quotesGroup, db, outboxRepo, documentsService)
+
+	// File links: a browser tab opens a document's file (PDF, UBL, the
+	// original) without the Authorization header, under the file's name
+	// (#270). Made behind the JWT; opened outside it, the link's ticket
+	// being the credential, through the whole router again as the file's
+	// own route (filelinkshandler.OpenFileLink).
+	filelinksSpec, err := genfilelinks.GetSpec()
+	if err != nil {
+		log.Fatalf("filelinks: load openapi spec: %v", err)
+	}
+	filelinksValidator := middleware.OpenAPIValidator(filelinksSpec)
+	filelinksHandler := filelinkshandler.NewHandler([]byte(cfg.JWTSecret), r.HandleContext)
+	filelinksGroup := v1.Group("")
+	filelinksGroup.Use(filelinksValidator)
+	filelinkshandler.RegisterPrivate(filelinksGroup, filelinksHandler)
+	filelinksPublicGroup := r.Group("/api/v1")
+	filelinksPublicGroup.Use(filelinksValidator)
+	filelinkshandler.RegisterPublic(filelinksPublicGroup, filelinksHandler)
 
 	// The page where a customer answers a quote online is public, like
 	// the scanner claim: the link's token is its only credential, so it

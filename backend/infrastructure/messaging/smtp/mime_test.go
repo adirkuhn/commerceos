@@ -72,6 +72,28 @@ func TestBuildMessage_withAttachment(t *testing.T) {
 	assert.ErrorIs(t, err, io.EOF)
 }
 
+func TestBuildMessage_attachmentNameWithAccents(t *testing.T) {
+	raw := buildMessage("shop@example.com", messaging.Message{To: "jan@example.com", Subject: "Fatura", HTMLBody: "<p>x</p>",
+		Attachments: []messaging.Attachment{
+			{Filename: "Café Zé - 2026-0001.pdf", ContentType: "application/pdf", Data: []byte("%PDF")},
+			{Filename: "Café Zé - 2026-0001.xml", ContentType: "application/xml", Data: []byte("<Invoice/>")},
+		}}, "b1")
+
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	require.NoError(t, err)
+	_, params, err := mime.ParseMediaType(m.Header.Get("Content-Type"))
+	require.NoError(t, err)
+	r := multipart.NewReader(m.Body, params["boundary"])
+	_, err = r.NextPart()
+	require.NoError(t, err)
+	for _, want := range []string{"Café Zé - 2026-0001.pdf", "Café Zé - 2026-0001.xml"} {
+		att, err := r.NextPart()
+		require.NoError(t, err)
+		assert.Equal(t, want, att.FileName(), "UTF-8 name (RFC 2231)")
+		assert.Contains(t, att.Header.Get("Content-Disposition"), `filename="Cafe Ze - 2026-0001.`, "ASCII stand-in")
+	}
+}
+
 func TestBuildMessage_senderIdentity(t *testing.T) {
 	raw := buildMessage("shop@example.com", messaging.Message{To: "jan@example.com", Subject: "Invoice",
 		FromName: "Example Outlet", FromAddress: "outlet@example.org"}, "b1")

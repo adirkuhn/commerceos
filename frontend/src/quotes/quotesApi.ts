@@ -2,7 +2,7 @@ import { CodedApiError } from '../api/codedApiError'
 import type { ConvertQuoteResult, QuoteAnswering, QuoteBulkAction, QuoteBulkOutcome, QuoteEmail, QuoteInput, QuoteSend, QuoteStatus, QuoteStockCheck, SavedQuote, SavedQuotePage, SavedQuoteSummary } from './types'
 import type { DocumentSendRequest } from '../documents/DocumentSendForm'
 import { appEnv } from '../config/appEnv'
-import { fetchPdf } from '../documents/pdf'
+import { fetchPdf, fileNameOf } from '../documents/pdf'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
 import type { PublicQuote } from '../quoteonline/api'
@@ -127,7 +127,7 @@ export async function bulkQuotePdfs(token: string, ids: string[]): Promise<{ zip
     const envelope = await res.json().catch(() => null)
     throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   }
-  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'quotes.zip'
+  const name = fileNameOf(res.headers.get('Content-Disposition'), 'quotes.zip')
   const leftOut = (res.headers.get('X-Quotes-Left-Out') ?? '').split(',').filter(Boolean)
   return { zip: await res.blob(), name, leftOut }
 }

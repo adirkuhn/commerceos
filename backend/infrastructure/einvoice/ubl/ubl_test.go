@@ -201,11 +201,6 @@ func TestWrite_OnlyIssued(t *testing.T) {
 	assert.ErrorIs(t, err, ubl.ErrNotIssued)
 }
 
-func TestFilename(t *testing.T) {
-	assert.Equal(t, "invoice-2026-0001.xml", ubl.Filename(invoices.Invoice{Number: "2026-0001"}))
-	assert.Equal(t, "invoice-A-1.xml", ubl.Filename(invoices.Invoice{Number: "A/1"}))
-}
-
 // An invoice copied from an order states each line's net and the VAT as
 // charged: the same total as the invoice and the order (issue #116).
 func TestWrite_CopiedLinesStateTheirAmountsAsCharged(t *testing.T) {

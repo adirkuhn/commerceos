@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"mime"
 	"net/http"
 	"strconv"
 
@@ -13,6 +12,7 @@ import (
 	geninvoices "github.com/adirkuhn/commerceos/api/invoices"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
@@ -58,7 +58,7 @@ func (h *Handler) GetExternalInvoiceOriginal(c *gin.Context, id string) {
 		kind = o.ContentType
 	}
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Content-Disposition", mime.FormatMediaType("inline", map[string]string{"filename": o.Name}))
+	c.Header("Content-Disposition", contentdisposition.Format("inline", o.Name))
 	c.Data(http.StatusOK, kind, o.Data)
 }
 

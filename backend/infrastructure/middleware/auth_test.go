@@ -362,3 +362,57 @@ func TestJWT_propagatesTheTokenKindToRequestContext(t *testing.T) {
 		})
 	}
 }
+
+func TestFileLinkToken_opensOnlyItsPathForReading(t *testing.T) {
+	r := gin.New()
+	r.Use(middleware.JWT([]byte(testSecret)))
+	ok := func(c *gin.Context) {
+		claims := middleware.ClaimsFromGin(c)
+		c.String(http.StatusOK, claims.UserID+" "+string(claims.Role))
+	}
+	r.GET("/api/v1/invoices/:id/pdf", ok)
+	r.POST("/api/v1/invoices/:id/pdf", ok)
+	r.GET("/api/v1/invoices/:id", ok)
+	from := validClaims()
+	ticket, err := middleware.FileLinkToken([]byte(testSecret), &from, "/api/v1/invoices/1/pdf", time.Now().Add(2*time.Minute))
+	require.NoError(t, err)
+
+	call := func(method, path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Authorization", "Bearer "+ticket)
+		r.ServeHTTP(w, req)
+		return w
+	}
+	w := call(http.MethodGet, "/api/v1/invoices/1/pdf")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, from.UserID+" "+string(from.Role), w.Body.String(), "as the user who made it")
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodGet, "/api/v1/invoices/1").Code, "another route")
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodGet, "/api/v1/invoices/2/pdf").Code, "another record")
+	assert.Equal(t, http.StatusUnauthorized, call(http.MethodPost, "/api/v1/invoices/1/pdf").Code, "a write")
+}
+
+func TestFileLinkToken_expiresWithTheSessionAtTheLatest(t *testing.T) {
+	from := validClaims()
+	from.ExpiresAt = jwt.NewNumericDate(time.Now().Add(30 * time.Second))
+	ticket, err := middleware.FileLinkToken([]byte(testSecret), &from, "/api/v1/quotes/1/pdf", time.Now().Add(2*time.Minute))
+	require.NoError(t, err)
+	claims, err := middleware.ParseFileLink([]byte(testSecret), ticket)
+	require.NoError(t, err)
+	assert.Equal(t, from.ExpiresAt.Unix(), claims.ExpiresAt.Unix())
+	assert.Equal(t, "/api/v1/quotes/1/pdf", claims.Path)
+}
+
+func TestParseFileLink_refusesASessionTokenAndAnExpiredLink(t *testing.T) {
+	_, err := middleware.ParseFileLink([]byte(testSecret), makeToken(t, validClaims()))
+	assert.Error(t, err, "a session token is no link")
+
+	from := validClaims()
+	expired, err := middleware.FileLinkToken([]byte(testSecret), &from, "/api/v1/quotes/1/pdf", time.Now().Add(-time.Minute))
+	require.NoError(t, err)
+	_, err = middleware.ParseFileLink([]byte(testSecret), expired)
+	assert.Error(t, err)
+
+	_, err = middleware.ParseFileLink([]byte("other secret"), expired)
+	assert.Error(t, err)
+}
