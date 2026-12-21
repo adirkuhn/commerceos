@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -73,7 +74,7 @@ class SmokeTest {
         find(By.desc("Close")).click()
 
         // Type the address of the fake server.
-        find(By.clazz("android.widget.EditText")).text = base
+        type(By.clazz("android.widget.EditText"), base)
         find(By.text("Continue")).click()
 
         // The login screen, then the browser login.
@@ -130,7 +131,7 @@ class SmokeTest {
 
         // Products: a fuzzy search, open the product: price and its stock rows.
         find(By.text("Products")).click()
-        find(By.clazz("android.widget.EditText")).text = "gr app"
+        type(By.clazz("android.widget.EditText"), "gr app")
         waitFor("the search was asked") { fake.requests.any { it.startsWith("/api/v1/pms/products?") && "search=gr%20app" in it } }
         find(By.text("Granny Smith apples"))
         screenshot("5-product-search")
@@ -239,6 +240,23 @@ class SmokeTest {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         context.startActivity(intent)
         find(By.pkg(APP).depth(0))
+    }
+
+    /**
+     * Types [text] into what the selector matches. Compose may redraw the
+     * field between finding and typing (a list reloading under it), which
+     * leaves the found object stale: find it again and retry.
+     */
+    private fun type(selector: BySelector, text: String) {
+        repeat(5) { attempt ->
+            try {
+                find(selector).text = text
+                return
+            } catch (e: StaleObjectException) {
+                if (attempt == 4) throw e
+                Thread.sleep(300)
+            }
+        }
     }
 
     /** Waits for what the selector matches; a crash meanwhile fails with its stack trace. */
