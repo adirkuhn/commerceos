@@ -32,6 +32,7 @@ var (
 	ErrRuleAmounts         = errs.New("BANK_RULE_AMOUNTS", "a rule's amounts are zero or more, the lowest first")
 	ErrRuleTextTooLong     = errs.New("BANK_RULE_TEXT_TOO_LONG", "a rule's texts are at most 100 characters")
 	ErrRuleNotFound        = errs.New("BANK_RULE_NOT_FOUND", "rule not found")
+	ErrSearchTarget        = errs.New("BANK_SEARCH_TARGET", "name either a sales invoice or an incoming document to find its payment for")
 )
 
 // MatchState is how far a transaction is matched, worked out from what
@@ -312,6 +313,10 @@ type Candidate struct {
 	OpenMinor int64
 	Currency  string
 	DueDate   *time.Time
+	// Date is the document's own date (an invoice's issue date): a
+	// transaction near it counts as near too. Only the document side's
+	// search sets it; the bank side goes by the due date alone.
+	Date      *time.Time
 	PartyName string
 	PartyIBAN string
 	// Refund is money going back: a sales invoice the customer is owed
@@ -441,37 +446,7 @@ func Suggest(t Transaction, cands []Candidate, limit int) []Suggestion {
 		if c.MoneyIn() != in || c.OpenMinor <= 0 {
 			continue
 		}
-		s := Suggestion{Candidate: c}
-		add := func(r Reason, p int) { s.Score += p; s.Reasons = append(s.Reasons, r) }
-		if c.Batch != nil && abs(t.AmountMinor) == c.Batch.ItemAmount {
-			add(ReasonBatch, pointsBatch)
-		}
-		if c.RF != "" && rfs[c.RF] {
-			add(ReasonRF, pointsRF)
-		}
-		if mentions(text, c.Number) || mentions(text, c.Reference) {
-			add(ReasonNumber, pointsNumber)
-		}
-		if abs(t.AmountMinor) == c.OpenMinor {
-			add(ReasonAmount, pointsAmount)
-		}
-		if c.PartyIBAN != "" && bank.NormalizeIBAN(c.PartyIBAN) == bank.NormalizeIBAN(t.CounterpartyIBAN) {
-			add(ReasonIBAN, pointsIBAN)
-		}
-		if SameParty(c.PartyName, t.CounterpartyName) {
-			add(ReasonName, pointsName)
-		}
-		if c.DueDate != nil && !t.BookingDate.IsZero() {
-			days := abs(int64(t.BookingDate.Sub(*c.DueDate).Hours() / 24))
-			switch {
-			case days <= 7:
-				add(ReasonDate, pointsDateNear)
-				s.dateNear = true
-			case days <= 31:
-				add(ReasonDate, pointsDateMonth)
-			}
-		}
-		if s.Score >= minScore {
+		if s := score(t, c, text, rfs); s.Score >= minScore {
 			out = append(out, s)
 		}
 	}
@@ -490,6 +465,59 @@ func Suggest(t Transaction, cands []Candidate, limit int) []Suggestion {
 		out = out[:limit]
 	}
 	return out
+}
+
+// score is how well t fits c and why; text is t's description and bank
+// reference (alnumUpper), rfs the RF references they hold.
+func score(t Transaction, c Candidate, text string, rfs map[string]bool) Suggestion {
+	s := Suggestion{Candidate: c}
+	add := func(r Reason, p int) { s.Score += p; s.Reasons = append(s.Reasons, r) }
+	if c.Batch != nil && abs(t.AmountMinor) == c.Batch.ItemAmount {
+		add(ReasonBatch, pointsBatch)
+	}
+	if c.RF != "" && rfs[c.RF] {
+		add(ReasonRF, pointsRF)
+	}
+	if mentions(text, c.Number) || mentions(text, c.Reference) {
+		add(ReasonNumber, pointsNumber)
+	}
+	if abs(t.AmountMinor) == c.OpenMinor {
+		add(ReasonAmount, pointsAmount)
+	}
+	if c.PartyIBAN != "" && bank.NormalizeIBAN(c.PartyIBAN) == bank.NormalizeIBAN(t.CounterpartyIBAN) {
+		add(ReasonIBAN, pointsIBAN)
+	}
+	if SameParty(c.PartyName, t.CounterpartyName) {
+		add(ReasonName, pointsName)
+	}
+	if days, ok := c.daysFrom(t.BookingDate); ok {
+		switch {
+		case days <= 7:
+			add(ReasonDate, pointsDateNear)
+			s.dateNear = true
+		case days <= 31:
+			add(ReasonDate, pointsDateMonth)
+		}
+	}
+	return s
+}
+
+// daysFrom is how many days day is from the document's due date, or from
+// its own date when that is nearer and known; ok is false without either.
+func (c Candidate) daysFrom(day time.Time) (int64, bool) {
+	if day.IsZero() {
+		return 0, false
+	}
+	best, ok := int64(0), false
+	for _, d := range []*time.Time{c.DueDate, c.Date} {
+		if d == nil {
+			continue
+		}
+		if n := abs(int64(day.Sub(*d).Hours() / 24)); !ok || n < best {
+			best, ok = n, true
+		}
+	}
+	return best, ok
 }
 
 // AutoMatch is the one sales invoice t pays beyond doubt: money in whose

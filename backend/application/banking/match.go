@@ -175,18 +175,23 @@ func (s *Service) invoiceCandidates(ctx context.Context, currency string) ([]ban
 		if open == 0 || (currency != "" && inv.Currency != currency) {
 			continue
 		}
-		// A negative balance is money the customer is owed back.
-		c := banking.Candidate{Kind: banking.TargetInvoice, ID: inv.ID, Number: inv.Number, Reference: inv.Reference,
-			OpenMinor: abs(open), Refund: open < 0, Currency: inv.Currency, DueDate: inv.DueDate, PartyName: inv.BillTo.Name}
-		if rf, ok := invoices.RFReference(inv.Number); ok {
-			c.RF = rf
-		}
-		if inv.CustomerID != nil {
-			c.PartyIBAN = ibans[*inv.CustomerID]
-		}
-		out = append(out, c)
+		out = append(out, invoiceCandidate(inv, open, ibans))
 	}
 	return out, nil
+}
+
+// invoiceCandidate is inv as a candidate with open its balance; a
+// negative balance is money the customer is owed back.
+func invoiceCandidate(inv invoices.Invoice, open int64, ibans map[string]string) banking.Candidate {
+	c := banking.Candidate{Kind: banking.TargetInvoice, ID: inv.ID, Number: inv.Number, Reference: inv.Reference,
+		OpenMinor: abs(open), Refund: open < 0, Currency: inv.Currency, DueDate: inv.DueDate, PartyName: inv.BillTo.Name}
+	if rf, ok := invoices.RFReference(inv.Number); ok {
+		c.RF = rf
+	}
+	if inv.CustomerID != nil {
+		c.PartyIBAN = ibans[*inv.CustomerID]
+	}
+	return c
 }
 
 func (s *Service) incomingCandidates(ctx context.Context, currency string) ([]banking.Candidate, error) {
@@ -218,21 +223,26 @@ func (s *Service) incomingCandidates(ctx context.Context, currency string) ([]ba
 		if open == 0 || (currency != "" && d.Currency != currency) {
 			continue
 		}
-		// A negative balance is money the supplier owes back.
-		c := banking.Candidate{Kind: banking.TargetIncoming, ID: d.ID, Reference: d.Reference, OpenMinor: abs(open), Refund: open < 0,
-			Currency: d.Currency, DueDate: d.DueDate, PartyName: d.SupplierName}
-		if d.SupplierID != nil {
-			c.PartyIBAN = ibans[*d.SupplierID]
-		}
-		if it, ok := inBatch[d.ID]; ok && open > 0 {
-			c.Batch = &banking.CandidateBatch{BatchID: it.BatchID, ItemID: it.ItemID, ItemAmount: it.Open, ExecutionDate: it.ExecutionDate}
-			if c.PartyIBAN == "" {
-				c.PartyIBAN = it.CreditorIBAN
-			}
-		}
-		out = append(out, c)
+		out = append(out, incomingCandidate(d, open, ibans, inBatch))
 	}
 	return out, nil
+}
+
+// incomingCandidate is d as a candidate with open its balance; a negative
+// balance is money the supplier owes back.
+func incomingCandidate(d incoming.Document, open int64, ibans map[string]string, inBatch map[string]banking.OpenBatchItem) banking.Candidate {
+	c := banking.Candidate{Kind: banking.TargetIncoming, ID: d.ID, Reference: d.Reference, OpenMinor: abs(open), Refund: open < 0,
+		Currency: d.Currency, DueDate: d.DueDate, PartyName: d.SupplierName}
+	if d.SupplierID != nil {
+		c.PartyIBAN = ibans[*d.SupplierID]
+	}
+	if it, ok := inBatch[d.ID]; ok && open > 0 {
+		c.Batch = &banking.CandidateBatch{BatchID: it.BatchID, ItemID: it.ItemID, ItemAmount: it.Open, ExecutionDate: it.ExecutionDate}
+		if c.PartyIBAN == "" {
+			c.PartyIBAN = it.CreditorIBAN
+		}
+	}
+	return c
 }
 
 // batchItemsByDocument are the open items of downloaded payment batches,
@@ -577,6 +587,10 @@ type LinkInput struct {
 	CounterAccountID *string
 	AmountMinor      int64
 	Note             string
+	// PaymentID is, with InvoiceID or IncomingID, the document's payment
+	// typed in by hand that waits for its bank transaction: it is linked
+	// to the transaction (for its own amount) instead of a payment added.
+	PaymentID string
 }
 
 // Link matches (part of) a transaction by hand and returns its matches.
@@ -588,7 +602,16 @@ func (s *Service) Link(ctx context.Context, transactionID string, in LinkInput) 
 			return err
 		}
 		open := t.OpenMinor()
+		if in.InvoiceID != "" || in.IncomingID != "" {
+			if err := s.checkOpen(ctx, t.BookingDate); err != nil {
+				return err
+			}
+		}
 		switch {
+		case in.PaymentID != "" && in.InvoiceID != "":
+			err = s.linkWaitingInvoicePayment(ctx, *t, in.InvoiceID, in.PaymentID)
+		case in.PaymentID != "" && in.IncomingID != "":
+			err = s.linkWaitingIncomingPayment(ctx, *t, in.IncomingID, in.PaymentID)
 		case in.InvoiceID != "":
 			amount := in.AmountMinor
 			if amount == 0 {

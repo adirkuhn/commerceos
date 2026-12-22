@@ -806,6 +806,7 @@
   "BANK_RULE_AMOUNTS": "De bedragen van een regel zijn nul of meer, het laagste eerst.",
   "BANK_RULE_TEXT_TOO_LONG": "De teksten van een regel zijn hoogstens 100 tekens.",
   "BANK_RULE_NOT_FOUND": "Regel niet gevonden.",
+  "BANK_SEARCH_TARGET": "Kies een verkoopfactuur of een inkomend document om de betaling voor te zoeken.",
   "BANK_BATCH_NOT_FOUND": "Betaalopdracht niet gevonden.",
   "BANK_BATCH_ACCOUNT": "Betaal leveranciers vanaf een actieve euro-bankrekening met een IBAN.",
   "BANK_BATCH_DATE": "De betaaldatum is vandaag of later.",

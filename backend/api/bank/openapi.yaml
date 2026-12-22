@@ -220,6 +220,43 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/BankTransactionListResponse' }
 
+  /bank-transactions/search:
+    get:
+      operationId: searchBankPayments
+      summary: Find a sales invoice's or incoming document's payment among all the shop's transactions
+      description: >
+        Name exactly one of invoice_id or incoming_document_id: an issued
+        sales invoice (not a credit note) or a booked purchase invoice,
+        receipt or supplier credit note, with something open or a payment
+        typed in that waits for its bank transaction (else 422
+        BANK_LINK_TARGET_NOT_OPEN; neither or both: 422 BANK_SEARCH_TARGET).
+        Only transactions going the money's way, on accounts in the
+        document's currency, are offered: money in for a sales invoice or a
+        supplier's refund, money out for a bill or a refund to a customer.
+        suggestions are the not fully matched transactions that likely pay
+        it, best first, scored as /bank-transactions/{id}/suggestions scores
+        documents; results are those the filters find, matched or not, newest
+        first, a page at a time. Link one with POST
+        /bank-transactions/{id}/matches.
+      parameters:
+        - { name: invoice_id, in: query, schema: { type: string } }
+        - { name: incoming_document_id, in: query, schema: { type: string } }
+        - { name: q, in: query, description: 'text in the counterparty, its IBAN, the description or the bank''s reference; letters and digits count, case, spaces and punctuation do not', schema: { type: string, maxLength: 200 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: amount_min, in: query, description: 'the least amount, positive, in cents; the same as amount_max for an exact amount', schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: amount_max, in: query, description: the most amount, positive, in cents, schema: { type: integer, format: int64, minimum: 0 } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BankPaymentSearchResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /bank-transactions/{id}:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -410,7 +447,9 @@ paths:
         owed money, or money in from a supplier that owes the shop, is a
         refund (a negative payment). 422 BANK_LINK_SIGN (the document's
         balance goes the other way),
-        BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN.
+        BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN,
+        PERIOD_LOCKED (a payment on a transaction dated in a closed year or
+        filed VAT period).
       requestBody:
         required: true
         content:
@@ -1487,6 +1526,69 @@ components:
       required: [data]
       properties:
         data: { $ref: '#/components/schemas/BankTransaction' }
+    BankPaymentSearchResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data: { $ref: '#/components/schemas/BankPaymentSearch' }
+        meta:
+          type: object
+          required: [total, page, per_page]
+          properties:
+            total: { type: integer, description: how many results the filters find in all }
+            page: { type: integer }
+            per_page: { type: integer }
+    BankPaymentSearch:
+      type: object
+      required: [target, suggestions, results]
+      properties:
+        target: { $ref: '#/components/schemas/BankPaymentTarget' }
+        suggestions:
+          type: array
+          items: { $ref: '#/components/schemas/BankTransactionSuggestion' }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/BankFoundTransaction' }
+    BankPaymentTarget:
+      type: object
+      required: [kind, id, label, currency, open_minor, money_in, waiting_payments]
+      properties:
+        kind: { type: string, enum: [invoice, incoming] }
+        id: { type: string }
+        label: { type: string, description: "the invoice's number, the document's reference" }
+        currency: { type: string }
+        open_minor: { type: integer, format: int64, description: what is still open of it, positive }
+        money_in: { type: boolean, description: 'money coming in pays it (a sales invoice, a supplier''s refund); else money going out' }
+        waiting_payments:
+          type: array
+          description: >
+            its payments typed in by hand that wait for their bank transaction:
+            linking one (payment_id) links it instead of adding a payment
+          items: { $ref: '#/components/schemas/BankWaitingPayment' }
+    BankWaitingPayment:
+      type: object
+      required: [id, paid_on, amount_minor]
+      properties:
+        id: { type: string }
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64, description: positive, as a link takes it }
+    BankFoundTransaction:
+      type: object
+      required: [transaction, account_name]
+      properties:
+        transaction: { $ref: '#/components/schemas/BankTransaction' }
+        account_name: { type: string }
+    BankTransactionSuggestion:
+      type: object
+      required: [transaction, account_name, score, best, reasons]
+      properties:
+        transaction: { $ref: '#/components/schemas/BankTransaction' }
+        account_name: { type: string }
+        score: { type: integer }
+        best: { type: boolean, description: the one transaction that clearly stands out; the rest are only other possibilities }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/BankMatchReason' }
     BankTransactionListResponse:
       type: object
       required: [data, meta]
@@ -1732,6 +1834,14 @@ components:
         counter_account_id: { type: string, description: another account of the shop the money moved from or to }
         amount_minor: { type: integer, format: int64, description: "with the transaction's sign; for an invoice or document what it pays, positive; 0 or left out: as much as fits" }
         note: { type: string, maxLength: 200 }
+        payment_id:
+          type: string
+          description: >
+            with invoice_id or incoming_document_id: the document's payment
+            typed in by hand that waits for its bank transaction, linked to
+            this one for its own amount instead of a payment added (422
+            INVOICE_PAYMENT_BOOKED / INCOMING_PAYMENT_BOOKED once it is linked
+            or booked; amount_minor is then not used)
     BankLinkedPayment:
       type: object
       required: [kind, payment_id, target_id, label, amount_minor, via]

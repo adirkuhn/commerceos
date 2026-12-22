@@ -233,6 +233,53 @@ export interface LinkInput {
   counter_account_id?: string
   amount_minor?: number
   note?: string
+  /** With invoice_id or incoming_document_id: its payment typed in that waits for its bank transaction, linked instead of a new one. */
+  payment_id?: string
+}
+
+/** A payment typed in by hand that waits for its bank transaction; positive. */
+export interface WaitingPayment { id: string; paid_on: string; amount_minor: number }
+
+/** The sales invoice or incoming document a payment is searched for. */
+export interface PaymentTarget {
+  kind: MatchKind
+  id: string
+  label: string
+  currency: string
+  /** What is still open of it, positive. */
+  open_minor: number
+  /** Money coming in pays it; else money going out. */
+  money_in: boolean
+  waiting_payments: WaitingPayment[]
+}
+
+export interface FoundTransaction { transaction: BankTransaction; account_name: string }
+
+export interface TransactionSuggestion extends FoundTransaction {
+  score: number
+  /** The one transaction that clearly stands out. */
+  best: boolean
+  reasons: Reason[]
+}
+
+export interface PaymentSearch {
+  target: PaymentTarget
+  suggestions: TransactionSuggestion[]
+  results: FoundTransaction[]
+}
+
+export interface PaymentSearchPage { data: PaymentSearch; meta: { total: number; page: number; per_page: number } }
+
+export interface PaymentSearchFilter {
+  invoice_id?: string
+  incoming_document_id?: string
+  q?: string
+  from?: string
+  to?: string
+  amount_min?: number
+  amount_max?: number
+  page?: number
+  per_page?: number
 }
 
 export interface ProviderOrder { order_id: string; number: string; paid_at: string; total_minor: number; currency: string }

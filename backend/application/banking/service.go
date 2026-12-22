@@ -89,6 +89,8 @@ type Service struct {
 	// Booking payouts as they are read; off until WithPayoutBooking.
 	payoutBooking banking.PayoutBookingRepository
 	locks         PeriodLocks
+	// Searching a document's payment; off until WithPaymentSearch.
+	paymentFinder banking.PaymentFinder
 }
 
 func NewService(db *gorm.DB, repo banking.Repository, outbox eventrecord.Enqueuer) *Service {
