@@ -287,3 +287,22 @@ func TestUseRouteKm_NeedsACourier(t *testing.T) {
 	_, err := f.uc(t).UseDistances(ctxAs(tenant.RoleCustomerUser), day("2026-12-12"), "")
 	assert.ErrorIs(t, err, deliveriesDomain.ErrRouteNeedsCourier)
 }
+
+func TestPlanRoute_AnOrderAssignedWithoutAnAppointmentIsDrivenWithoutAWindow(t *testing.T) {
+	f := newRoutesFixture(t)
+	f.stops = append(f.stops, deliveriesDomain.Stop{Order: omsDomain.SalesOrder{
+		ID: "so-manual", Number: "1005", Shipping: omsDomain.Address{Address1: "Straat 9", Postcode: "3511 BB", Country: "NL"},
+	}})
+	f.assignments.byOrder["so-manual"] = deliveriesDomain.Assignment{SalesOrderID: "so-manual", CourierID: "c-1", DeliveryDate: day("2026-12-12")}
+
+	route, err := f.uc(t).Plan(ctxAs(tenant.RoleCustomerUser), day("2026-12-12"), "c-1")
+
+	require.NoError(t, err)
+	require.Len(t, f.planner.gotJobs, 3)
+	assert.Equal(t, deliveriesDomain.RouteJob{Point: pointB}, f.planner.gotJobs[2], "no appointment: no time window")
+	ids := []string{}
+	for _, s := range route.Stops {
+		ids = append(ids, s.SalesOrderID)
+	}
+	assert.Contains(t, ids, "so-manual")
+}

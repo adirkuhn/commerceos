@@ -63,7 +63,8 @@ describe('PackingOrderQueue couriers (Frozen tab)', () => {
     await userEvent.selectOptions(within(bar).getByLabelText('Courier'), 'c-1')
     await userEvent.click(within(bar).getByRole('button', { name: 'Assign' }))
 
-    await waitFor(() => expect(api.assignDeliveries).toHaveBeenCalledWith('tok', ['a', 'b'], 'c-1', undefined))
+    expect(within(bar).getByLabelText('Delivery day')).toHaveValue('2026-12-12')
+    await waitFor(() => expect(api.assignDeliveries).toHaveBeenCalledWith('tok', ['a', 'b'], 'c-1', '2026-12-12'))
     expect(await within(bar).findByRole('status')).toHaveTextContent('2 orders assigned.')
     expect(refresh).toHaveBeenCalled()
   })

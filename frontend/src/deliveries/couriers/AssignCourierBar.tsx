@@ -13,9 +13,30 @@ function skippedText(skipped: SkippedOrder[]): string {
   return i18next.t('deliveries:couriers.assign.skipped', { count: skipped.length, reasons })
 }
 
+// The day the date field starts on: the ticked orders' booked day when
+// they share one, today when none is booked (the courier plan's default),
+// else empty -- each order then keeps its own booked day. Without the
+// orders' days (orderDays undefined) it starts empty.
+export function defaultAssignDay(orderDays: (string | null | undefined)[] | undefined, today: string): string {
+  if (!orderDays || orderDays.length === 0) return ''
+  const days = new Set(orderDays.map(d => d || ''))
+  if (days.size !== 1) return ''
+  const [only] = days
+  return only || today
+}
+
+function localToday(): string {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 interface AssignCourierBarProps {
   token: string
   orderIds: string[]
+  // Each ticked order's booked delivery day (null: none), for the date
+  // field's starting day -- see defaultAssignDay.
+  orderDays?: (string | null | undefined)[]
   couriers: Courier[]
   // Called after a change with what to tell the user.
   onDone: (message: string) => void
@@ -26,10 +47,12 @@ interface AssignCourierBarProps {
 
 // Gives the ticked orders to a courier (optionally on one delivery day),
 // or takes them off theirs.
-export function AssignCourierBar({ token, orderIds, couriers, onDone, layout = 'row' }: AssignCourierBarProps) {
+export function AssignCourierBar({ token, orderIds, orderDays, couriers, onDone, layout = 'row' }: AssignCourierBarProps) {
   const { t } = useTranslation('deliveries')
   const [courierId, setCourierId] = useState('')
-  const [day, setDay] = useState('')
+  // null: not changed by hand, so it follows the ticked orders.
+  const [chosenDay, setDay] = useState<string | null>(null)
+  const day = chosenDay ?? defaultAssignDay(orderDays?.length === orderIds.length ? orderDays : undefined, localToday())
   const [busy, setBusy] = useState(false)
   const active = couriers.filter(c => c.active)
 

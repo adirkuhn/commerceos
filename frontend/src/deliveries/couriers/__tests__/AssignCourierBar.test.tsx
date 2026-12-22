@@ -2,7 +2,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { AssignCourierBar } from '../AssignCourierBar'
+import { AssignCourierBar, defaultAssignDay } from '../AssignCourierBar'
 import type { Courier } from '../../courierTypes'
 
 vi.mock('../../courierApi')
@@ -51,8 +51,29 @@ describe('AssignCourierBar', () => {
     await waitFor(() => expect(onDone).toHaveBeenCalled())
   })
 
+  it("starts on the ticked orders' booked day and sends it", async () => {
+    vi.mocked(api.assignDeliveries).mockResolvedValue({ assigned: [{} as never], skipped: [] })
+    render(<AssignCourierBar token="tok" orderIds={['so-1']} orderDays={['2026-12-20']} couriers={[courier('c-1', 'Jan')]} onDone={vi.fn()} />)
+
+    expect(screen.getByLabelText('Delivery day')).toHaveValue('2026-12-20')
+    await userEvent.selectOptions(screen.getByLabelText('Courier'), 'c-1')
+    await userEvent.click(screen.getByRole('button', { name: 'Assign' }))
+
+    await waitFor(() => expect(api.assignDeliveries).toHaveBeenCalledWith('tok', ['so-1'], 'c-1', '2026-12-20'))
+  })
+
   it('shows nothing without an active courier', () => {
     const { container } = render(<AssignCourierBar token="tok" orderIds={['so-1']} couriers={[]} onDone={vi.fn()} />)
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+describe('defaultAssignDay', () => {
+  it("is the orders' one booked day, else today when none is booked, else empty (each keeps its own)", () => {
+    expect(defaultAssignDay(['2026-12-20', '2026-12-20'], '2026-12-21')).toBe('2026-12-20')
+    expect(defaultAssignDay([null, undefined], '2026-12-21')).toBe('2026-12-21')
+    expect(defaultAssignDay(['2026-12-20', null], '2026-12-21')).toBe('')
+    expect(defaultAssignDay(['2026-12-20', '2026-12-22'], '2026-12-21')).toBe('')
+    expect(defaultAssignDay(undefined, '2026-12-21')).toBe('')
   })
 })

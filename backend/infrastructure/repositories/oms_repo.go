@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
@@ -186,6 +187,9 @@ func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.List
 	if filter.DeliveryTo != nil {
 		q = q.Where("delivery_date <= ?::date", filter.DeliveryTo.Format(time.DateOnly))
 	}
+	if filter.DeliveryRun != nil {
+		q = withDeliveryRun(ctx, q, *filter.DeliveryRun)
+	}
 	if filter.DeliveryUnscheduled {
 		q = q.Where("delivery_date IS NULL")
 	}
@@ -198,6 +202,39 @@ func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.List
 		pattern := "%" + escapeLike(s) + "%"
 		q = q.Where("(immutable_unaccent(sales_orders.number) ILIKE immutable_unaccent(?) OR "+
 			"immutable_unaccent(sales_orders.billing_first_name || ' ' || sales_orders.billing_last_name) ILIKE immutable_unaccent(?))", pattern, pattern)
+	}
+	return q
+}
+
+// assignedSQL is "the order is given to a courier": a primary-key lookup.
+const assignedSQL = `EXISTS (SELECT 1 FROM delivery_assignments da
+	WHERE da.tenant_id = sales_orders.tenant_id AND da.sales_order_id = sales_orders.id%s)`
+
+// withDeliveryRun narrows to one day's own-delivery run -- see
+// omsDomain.DeliveryRunFilter. The day's candidates come from two index
+// lookups (idx_sales_orders_delivery_date and
+// idx_delivery_assignments_day), each order once; an order assigned for
+// another day is left out, so the assignment's day wins.
+func withDeliveryRun(ctx context.Context, q *gorm.DB, f omsDomain.DeliveryRunFilter) *gorm.DB {
+	day := f.Date.Format(time.DateOnly)
+	ownBooked, ownAssigned, args := "", "", []any{day, day}
+	if id := tenant.IDFromContext(ctx); id != "" && !tenant.IsSuperAdmin(ctx) {
+		ownBooked, ownAssigned = " AND so.tenant_id = ?", " AND da.tenant_id = ?"
+		args = []any{day, id, day, id}
+	}
+	q = q.Where(`sales_orders.id IN (
+		SELECT so.id FROM sales_orders so WHERE so.delivery_date = ?::date`+ownBooked+`
+		UNION
+		SELECT da.sales_order_id FROM delivery_assignments da WHERE da.delivery_date = ?::date`+ownAssigned+`)`, args...).
+		Where("NOT "+fmt.Sprintf(assignedSQL, " AND da.delivery_date <> ?::date"), day)
+	switch {
+	case len(f.Status) > 0 && len(f.AssignedStatus) > 0:
+		q = q.Where("(sales_orders.status IN ? OR (sales_orders.status IN ? AND "+fmt.Sprintf(assignedSQL, "")+"))",
+			salesOrderStatusStrings(f.Status), salesOrderStatusStrings(f.AssignedStatus))
+	case len(f.Status) > 0:
+		q = q.Where("sales_orders.status IN ?", salesOrderStatusStrings(f.Status))
+	case len(f.AssignedStatus) > 0:
+		q = q.Where("sales_orders.status IN ? AND "+fmt.Sprintf(assignedSQL, ""), salesOrderStatusStrings(f.AssignedStatus))
 	}
 	return q
 }

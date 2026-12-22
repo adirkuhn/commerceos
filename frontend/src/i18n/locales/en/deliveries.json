@@ -185,7 +185,7 @@
       "label": "Courier",
       "choose": "Choose a courier",
       "day": "Delivery day",
-      "dayHint": "Empty keeps each order's booked day.",
+      "dayHint": "The day the courier delivers: starts on the orders' booked day, else today. Empty keeps each order's booked day.",
       "assign": "Assign",
       "unassign": "Take off courier",
       "done_one": "{{count}} order assigned.",

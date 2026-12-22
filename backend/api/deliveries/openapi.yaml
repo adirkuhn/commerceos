@@ -49,10 +49,14 @@ paths:
       operationId: getDeliveryDay
       summary: One day's own deliveries -- the driver's list and the packing list
       description: >-
-        Every order with a booked delivery on that day that is still to be
-        delivered (not cancelled, failed or refunded), in driving order: by
-        time range start, then order number. Items in a cold-chain category
-        (or below one) are marked.
+        Every order on that day's delivery run that is still to be
+        delivered (not cancelled, failed or refunded): booked for that day,
+        or assigned to a courier for that day -- with or without a booked
+        appointment. When an order is booked for one day and assigned for
+        another, the assignment's day wins. An order still awaiting payment
+        is listed only when assigned to a courier. In driving order: by
+        time range start (orders without one last), then order number.
+        Items in a cold-chain category (or below one) are marked.
       parameters:
         - name: date
           in: path
