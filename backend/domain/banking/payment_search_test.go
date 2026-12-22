@@ -89,3 +89,12 @@ func TestMentionPatterns(t *testing.T) {
 	c := banking.Candidate{Number: "2026-0042", Reference: "ab", RF: "RF18 2026 0042"}
 	assert.Equal(t, []string{"20260042", "RF1820260042"}, c.Mentions())
 }
+
+// A text search needs three letters or digits: fewer search nothing.
+func TestSearchKey(t *testing.T) {
+	assert.Equal(t, "20260042", banking.SearchKey("2026-0042"))
+	assert.Equal(t, "ABC", banking.SearchKey("a.b c"))
+	assert.Equal(t, "", banking.SearchKey("ab"))
+	assert.Equal(t, "", banking.SearchKey("a-b"))
+	assert.Equal(t, "", banking.SearchKey("--"))
+}

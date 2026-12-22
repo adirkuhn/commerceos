@@ -81,11 +81,10 @@ func (r *BankingRepo) FindTransactions(ctx context.Context, f banking.PaymentFil
 	if f.To != nil {
 		q = q.Where("bank_transactions.booking_date <= ?", f.To.Format(time.DateOnly))
 	}
+	// A text of fewer than banking.MinSearchKey letters and digits does
+	// not narrow the search.
 	if key := banking.SearchKey(f.Text); key != "" {
 		q = q.Where(textIDsSQL, key)
-	} else if strings.TrimSpace(f.Text) != "" {
-		// Only punctuation: nothing to find.
-		return []banking.FoundTransaction{}, 0, nil
 	}
 	var total int64
 	if err := q.Count(&total).Error; err != nil {

@@ -307,3 +307,36 @@ func seedBankVolume(t *testing.T, db *gorm.DB, tid string, n int) {
 		FROM generate_series(1, ?) g`, tid, tid, n).Error)
 	require.NoError(t, db.Exec(`ANALYZE bank_transactions`).Error)
 }
+
+// The text search reads past the policies, so only the app's role may
+// run it, as with product search's functions.
+func TestPaymentSearch_Integration_onlyTheAppRunsTheTextSearch(t *testing.T) {
+	t.Parallel()
+	db, _ := newIntegrationDBAndDSN(t)
+	for _, fn := range []string{
+		"public.bank_transaction_text_ids(text[])",
+		"public.bank_transaction_text(text, text, text, text)",
+	} {
+		var public, app bool
+		require.NoError(t, db.Raw(`SELECT has_function_privilege('public', ?, 'EXECUTE'),
+			has_function_privilege('commerceos_app', ?, 'EXECUTE')`, fn, fn).Row().Scan(&public, &app))
+		assert.False(t, public, fn)
+		assert.True(t, app, fn)
+	}
+}
+
+// A pattern of fewer than three letters or digits has no trigram: the
+// function skips it rather than read every transaction.
+func TestPaymentSearch_Integration_shortPatternsFindNothing(t *testing.T) {
+	t.Parallel()
+	s := newPayoutShop(t)
+	id := s.row(t, "2026-03-02", 1000, "AB Shop", "Order XY")
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		var ids []string
+		require.NoError(t, tx(ctx).Raw(`SELECT public.bank_transaction_text_ids(ARRAY['AB', 'XY'])`).Scan(&ids).Error)
+		assert.Empty(t, ids)
+		require.NoError(t, tx(ctx).Raw(`SELECT public.bank_transaction_text_ids(ARRAY['ABS'])`).Scan(&ids).Error)
+		assert.Equal(t, []string{id}, ids)
+		return nil
+	}))
+}

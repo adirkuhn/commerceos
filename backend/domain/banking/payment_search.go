@@ -137,6 +137,18 @@ type PaymentFinder interface {
 	PaymentLeads(ctx context.Context, f LeadFilter) ([]FoundTransaction, error)
 }
 
+// MinSearchKey is the fewest letters and digits a text search needs:
+// fewer have no trigram, and would read every transaction.
+const MinSearchKey = 3
+
 // SearchKey is text as a payment search compares it: letters and digits
-// only, upper case ("2026-0042" and "2026 0042" are both "20260042").
-func SearchKey(s string) string { return alnumUpper(s) }
+// only, upper case ("2026-0042" and "2026 0042" are both "20260042"); ""
+// when that leaves fewer than MinSearchKey, and the text then searches
+// nothing (the other filters still apply).
+func SearchKey(s string) string {
+	k := alnumUpper(s)
+	if len([]rune(k)) < MinSearchKey {
+		return ""
+	}
+	return k
+}
