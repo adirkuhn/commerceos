@@ -51,21 +51,6 @@ type Input struct {
 	PDF *File
 }
 
-// Filename is the name the UBL file is saved under.
-func Filename(inv invoices.Invoice) string {
-	return "invoice-" + safeName(inv.Number) + ".xml"
-}
-
-func safeName(s string) string {
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
-			return r
-		}
-		return '-'
-	}, s)
-}
-
 // Write is the invoice (or credit note) as a UBL file.
 func Write(in Input) ([]byte, error) {
 	inv := in.Invoice

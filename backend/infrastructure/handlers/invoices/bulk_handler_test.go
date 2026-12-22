@@ -53,7 +53,7 @@ func TestBulkInvoicePdfs(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, "application/zip", w.Header().Get("Content-Type"))
-	assert.True(t, strings.HasPrefix(w.Header().Get("Content-Disposition"), "attachment; filename=invoices-"))
+	assert.True(t, strings.HasPrefix(w.Header().Get("Content-Disposition"), `attachment; filename="invoices-`))
 	assert.Empty(t, w.Header().Get("X-Invoices-Left-Out"))
 	zr, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
 	require.NoError(t, err)
@@ -61,7 +61,7 @@ func TestBulkInvoicePdfs(t *testing.T) {
 	for _, f := range zr.File {
 		names = append(names, f.Name)
 	}
-	assert.Equal(t, []string{"factuur-inv-1.pdf", "factuur-inv-2.pdf"}, names)
+	assert.Equal(t, []string{"Café Zé - inv-1.pdf", "Café Zé - inv-2.pdf"}, names)
 }
 
 func TestBulkInvoicePdfs_NoneCouldBePrinted(t *testing.T) {

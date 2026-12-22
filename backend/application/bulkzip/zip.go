@@ -24,7 +24,7 @@ type File struct {
 func Zip(ids []string, file func(id string) (*File, error)) (data []byte, outcomes []bulk.Outcome, err error) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	names := map[string]int{}
+	names := map[string]bool{}
 	added := 0
 	outcomes, err = bulk.Each(ids, func(id string) error {
 		f, err := file(id)
@@ -53,14 +53,16 @@ func Zip(ids []string, file func(id string) (*File, error)) (data []byte, outcom
 	return buf.Bytes(), outcomes, nil
 }
 
-// uniqueName is name, or name with a counter before its extension when
-// already used.
-func uniqueName(used map[string]int, name string) string {
-	used[name]++
-	n := used[name]
-	if n == 1 {
-		return name
-	}
+// uniqueName is name, or when already used (case aside, as on Windows
+// and macOS) name with the first free counter before its extension:
+// "Acme BV - concept (2).pdf".
+func uniqueName(used map[string]bool, name string) string {
 	ext := path.Ext(name)
-	return fmt.Sprintf("%s-%d%s", strings.TrimSuffix(name, ext), n, ext)
+	stem := strings.TrimSuffix(name, ext)
+	out := name
+	for n := 2; used[strings.ToLower(out)]; n++ {
+		out = fmt.Sprintf("%s (%d)%s", stem, n, ext)
+	}
+	used[strings.ToLower(out)] = true
+	return out
 }

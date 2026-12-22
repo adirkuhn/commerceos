@@ -89,7 +89,7 @@ func (b *sendBook) FinishSend(_ context.Context, s *invoices.Send) error {
 type einvoicer struct{}
 
 func (einvoicer) Write(inv invoices.Invoice, _ settings.CompanyProfile, _ []vat.Code, pdf *appdocuments.File) (*appdocuments.File, error) {
-	return &appdocuments.File{Name: "invoice-" + inv.Number + ".xml", Data: append([]byte("<Invoice>"), pdf.Data...)}, nil
+	return &appdocuments.File{Name: "ubl-writer-name.xml", Data: append([]byte("<Invoice>"), pdf.Data...)}, nil
 }
 
 func TestInvoiceEmail_theWorkflowsEmailAndTheBillingAddress(t *testing.T) {

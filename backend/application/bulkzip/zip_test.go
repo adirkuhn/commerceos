@@ -34,7 +34,23 @@ func TestZip_EachFileOnceWithRepeatedNamesCounted(t *testing.T) {
 	for _, f := range zr.File {
 		names = append(names, f.Name)
 	}
-	assert.Equal(t, []string{"quote-a.pdf", "quote-b.pdf", "quote-a-2.pdf"}, names)
+	assert.Equal(t, []string{"quote-a.pdf", "quote-b.pdf", "quote-a (2).pdf"}, names)
+}
+
+func TestZip_NeverTheSameEntryName(t *testing.T) {
+	given := map[string]string{"1": "Acme BV - concept.pdf", "2": "Acme BV - concept (2).pdf", "3": "Acme BV - concept.pdf", "4": "ACME BV - CONCEPT.PDF"}
+	data, _, err := bulkzip.Zip([]string{"1", "2", "3", "4"}, func(id string) (*bulkzip.File, error) {
+		return &bulkzip.File{Name: given[id], Data: []byte(id)}, nil
+	})
+	require.NoError(t, err)
+	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	require.NoError(t, err)
+	var names []string
+	for _, f := range zr.File {
+		names = append(names, f.Name)
+	}
+	// Unique also where case does not count (Windows, macOS).
+	assert.Equal(t, []string{"Acme BV - concept.pdf", "Acme BV - concept (2).pdf", "Acme BV - concept (3).pdf", "ACME BV - CONCEPT (4).PDF"}, names)
 }
 
 func TestZip_NoneMadeIsNoFile(t *testing.T) {

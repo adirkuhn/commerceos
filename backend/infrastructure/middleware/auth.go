@@ -1,9 +1,13 @@
 package middleware
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -28,6 +32,9 @@ type Claims struct {
 	// Kind: who minted the token -- none for lm2's sign-in, "scanner" or
 	// "device" for the sessions CommerceOS mints itself.
 	Kind tenant.TokenKind `json:"kind,omitempty"`
+	// Path, when set, makes the token a file link's (FileLinkToken): it
+	// reads that one route and nothing else.
+	Path string `json:"path,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -42,17 +49,18 @@ func JWT(secret []byte) gin.HandlerFunc {
 			return
 		}
 
-		tokenStr := strings.TrimPrefix(raw, "Bearer ")
-		claims := &Claims{}
-
-		_, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (any, error) {
-			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-				return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
-			}
-			return secret, nil
-		}, jwt.WithExpirationRequired())
-
+		token := strings.TrimPrefix(raw, "Bearer ")
+		claims, err := parse(secret, token)
 		if err != nil {
+			// Else a file link's ticket (signed with its own key).
+			claims, err = ParseFileLink(secret, token)
+		}
+		if err != nil {
+			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
+			return
+		}
+		// A file link's token reads its own file only.
+		if claims.Path != "" && (c.Request.URL.Path != claims.Path || (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead)) {
 			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
 			return
 		}
@@ -86,6 +94,70 @@ func JWT(secret []byte) gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+func parse(secret []byte, token string) (*Claims, error) {
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(token, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+		}
+		return secret, nil
+	}, jwt.WithExpirationRequired())
+	if err != nil {
+		return nil, err
+	}
+	return claims, nil
+}
+
+// fileLinkAudience is the audience of every file link's ticket.
+const fileLinkAudience = "file-link"
+
+// fileLinkKey is what file links' tickets are signed with: a key of their
+// own, derived from the JWT secret (which lm2 shares), so no other holder
+// of that secret takes a ticket for a session, and a session token is no
+// ticket.
+func fileLinkKey(secret []byte) []byte {
+	m := hmac.New(sha256.New, secret)
+	m.Write([]byte("commerceos/file-link"))
+	return m.Sum(nil)
+}
+
+// FileLinkToken is the ticket of a file link (api/filelinks): a token as
+// the session from, reading only path (GET or HEAD), until expires or the
+// session's own end, whichever is first. secret is the JWT's; the ticket
+// is signed with the key derived from it (fileLinkKey).
+func FileLinkToken(secret []byte, from *Claims, path string, expires time.Time) (string, error) {
+	if path == "" {
+		return "", errors.New("file link: no path")
+	}
+	if from.ExpiresAt != nil && from.ExpiresAt.Before(expires) {
+		expires = from.ExpiresAt.Time
+	}
+	claims := Claims{UserID: from.UserID, TenantID: from.TenantID, Role: from.Role, Kind: from.Kind, Path: path,
+		RegisteredClaims: jwt.RegisteredClaims{Audience: jwt.ClaimStrings{fileLinkAudience},
+			ExpiresAt: jwt.NewNumericDate(expires), IssuedAt: jwt.NewNumericDate(time.Now())}}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(fileLinkKey(secret))
+}
+
+// ParseFileLink is a file link's ticket, checked: signed with the key
+// derived from secret (never secret itself), for the file-link audience,
+// naming a path, not expired.
+func ParseFileLink(secret []byte, ticket string) (*Claims, error) {
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(ticket, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+		}
+		return fileLinkKey(secret), nil
+	}, jwt.WithExpirationRequired(), jwt.WithAudience(fileLinkAudience))
+	if err != nil {
+		return nil, err
+	}
+	if claims.Path == "" {
+		return nil, errors.New("file link: not a link's ticket")
+	}
+	return claims, nil
 }
 
 // canonicalUUID is raw in the standard 36-character form, lower case.

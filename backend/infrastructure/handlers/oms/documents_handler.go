@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log"
-	"mime"
 	"net/http"
 	"strings"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/orderbulk"
 	"github.com/adirkuhn/commerceos/domain/bulk"
 	"github.com/adirkuhn/commerceos/domain/docsend"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
@@ -208,7 +208,7 @@ func (h *Handler) BulkSalesOrderPdfs(c *gin.Context) {
 	if len(left) > 0 {
 		c.Header("X-Sales-Orders-Left-Out", strings.Join(left, ","))
 	}
-	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": f.Name}))
+	c.Header("Content-Disposition", contentdisposition.Format("attachment", f.Name))
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Data(http.StatusOK, "application/zip", f.Data)
 }

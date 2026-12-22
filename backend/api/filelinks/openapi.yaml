@@ -1,0 +1,115 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS File Links API
+  version: "1.0"
+  description: >
+    A file link opens one file of a sales document (an invoice's or credit
+    note's PDF, UBL file or uploaded original, a quote's PDF, an order
+    confirmation's PDF) in a browser tab, which cannot send the
+    Authorization header. Its last path segment is the file's name, so the
+    browser saves the file under it (the file also answers with that name
+    in Content-Disposition). A link is made by a signed-in user, opens only
+    that file with only that user's access, and expires after two minutes.
+servers:
+  - url: /api/v1
+
+paths:
+  /file-links:
+    post:
+      operationId: createFileLink
+      summary: A link that opens one of a document's files for two minutes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FileLinkInput' }
+      responses:
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileLinkResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /file-links/{ticket}/{name}:
+    get:
+      operationId: openFileLink
+      summary: The file a link opens (public; the ticket is the credential)
+      description: >
+        Answers as the file's own route would for the user who made the
+        link. A wrong or expired ticket is 404 FILE_LINK_NOT_FOUND. The name
+        is only for the browser: the file answers with its own. Anything but
+        a PDF answers with Content-Security-Policy: sandbox (a browser's PDF
+        viewer does not run sandboxed). Tickets are signed with a key of
+        their own (not the session tokens' secret), for the audience
+        "file-link", and are left out of request logs.
+      security: []
+      parameters:
+        - { name: ticket, in: path, required: true, schema: { type: string, maxLength: 2000 } }
+        - { name: name, in: path, required: true, schema: { type: string, maxLength: 300 } }
+      responses:
+        '200':
+          description: the file
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            application/xml:
+              schema: { type: string, format: binary }
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    FileLinkInput:
+      type: object
+      required: [path, name]
+      properties:
+        path:
+          type: string
+          maxLength: 200
+          description: >
+            The file's route under /api/v1: /invoices/{id}/pdf, /invoices/{id}/ubl,
+            /invoices/{id}/original, /quotes/{id}/pdf or /sales-orders/{id}/pdf.
+            Anything else is 422 FILE_LINK_PATH_NOT_ALLOWED.
+          example: /invoices/0b7a3a8e-3b0e-4f7e-9d43-1c1f8f6f0a11/pdf
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The file's name, as the file's route gave it in Content-Disposition.
+          example: Acme BV - 2026-3153.pdf
+
+    FileLink:
+      type: object
+      required: [path, expires_at]
+      properties:
+        path:
+          type: string
+          description: The link under /api/v1, its last segment the file's name (percent-encoded).
+          example: /file-links/eyJhbGciOi.../Acme%20BV%20-%202026-3153.pdf
+        expires_at: { type: string, format: date-time }
+
+    FileLinkResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/FileLink' }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

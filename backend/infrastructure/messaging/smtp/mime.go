@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 )
 
 // buildMessage writes the email as sent on the wire: an HTML body, and
@@ -37,7 +38,7 @@ func buildMessage(from string, msg messaging.Message, boundary string) []byte {
 	for _, a := range msg.Attachments {
 		fmt.Fprintf(&b, "--%s\r\n", boundary)
 		fmt.Fprintf(&b, "Content-Type: %s\r\n", a.ContentType)
-		fmt.Fprintf(&b, "Content-Disposition: %s\r\n", mime.FormatMediaType("attachment", map[string]string{"filename": a.Filename}))
+		fmt.Fprintf(&b, "Content-Disposition: %s\r\n", contentdisposition.Format("attachment", a.Filename))
 		b.WriteString("Content-Transfer-Encoding: base64\r\n\r\n")
 		enc := base64.StdEncoding.EncodeToString(a.Data)
 		for len(enc) > 76 {

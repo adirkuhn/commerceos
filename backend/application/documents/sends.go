@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"path"
 	"strings"
 	"time"
 
@@ -212,7 +213,14 @@ func (s *Service) ubl(ctx context.Context, inv invoices.Invoice, d documents.Doc
 	if err != nil {
 		return nil, err
 	}
-	return s.d.EInvoice.Write(inv, company, codes, pdf)
+	f, err := s.d.EInvoice.Write(inv, company, codes, pdf)
+	if err != nil {
+		return nil, err
+	}
+	// Named as its PDF ("Acme BV - 2026-3153.xml"), so the two files of an
+	// invoice go together.
+	f.Name = strings.TrimSuffix(pdf.Name, path.Ext(pdf.Name)) + ".xml"
+	return f, nil
 }
 
 // issuedInvoice is an invoice that can be sent, as printed, with its

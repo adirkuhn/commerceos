@@ -107,7 +107,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   const onUbl = async () => {
     setError('')
     try {
-      await saveFile(() => invoiceUbl(token, invoice.id), `invoice-${invoice.number.replace(/[^A-Za-z0-9_-]/g, '-')}.xml`)
+      await saveFile(() => invoiceUbl(token, invoice.id))
     } catch (e) {
       setError(apiErrorText(e) ?? t('menu.ublFailed'))
     }

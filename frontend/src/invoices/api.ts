@@ -1,5 +1,5 @@
 import { codedRequest } from '../settings/codedRequest'
-import { fetchPdf } from '../documents/pdf'
+import { fetchPdf, fileNameOf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
 import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, OrderTotalRepair, PaymentInput, Reminder, SendRequest } from './types'
@@ -201,7 +201,7 @@ export async function bulkInvoicePdfs(token: string, ids: string[]): Promise<{ z
     const envelope = await res.json().catch(() => null)
     throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   }
-  const name = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? 'invoices.zip'
+  const name = fileNameOf(res.headers.get('Content-Disposition'), 'invoices.zip')
   const leftOut = (res.headers.get('X-Invoices-Left-Out') ?? '').split(',').filter(Boolean)
   return { zip: await res.blob(), name, leftOut }
 }

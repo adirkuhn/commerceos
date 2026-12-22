@@ -183,7 +183,7 @@ func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File,
 	if d.err != nil {
 		return nil, d.err
 	}
-	return &appdocuments.File{Name: "factuur-" + id + ".pdf", Data: []byte("%PDF-x")}, nil
+	return &appdocuments.File{Name: "Café Zé - " + id + ".pdf", Data: []byte("%PDF-x")}, nil
 }
 
 func (d *stubDocs) SendIssued(_ context.Context, id string, in invoices.SendRequest) (*invoices.Send, error) {
@@ -228,7 +228,7 @@ func (d *stubDocs) InvoiceUBL(_ context.Context, id string) (*appdocuments.File,
 	if d.err != nil {
 		return nil, d.err
 	}
-	return &appdocuments.File{Name: "invoice-" + id + ".xml", Data: []byte("<Invoice/>")}, nil
+	return &appdocuments.File{Name: "Café Zé - " + id + ".xml", Data: []byte("<Invoice/>")}, nil
 }
 
 func (d *stubDocs) SendReminder(_ context.Context, id string) (*invoices.Reminder, error) {
@@ -524,7 +524,8 @@ func TestGetInvoicePdf(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
-	assert.Equal(t, `inline; filename=factuur-inv-1.pdf`, w.Header().Get("Content-Disposition"))
+	// The name in UTF-8 (filename*), and in ASCII for older readers.
+	assert.Equal(t, `inline; filename="Cafe Ze - inv-1.pdf"; filename*=UTF-8''Caf%C3%A9%20Z%C3%A9%20-%20inv-1.pdf`, w.Header().Get("Content-Disposition"))
 	assert.Equal(t, "%PDF-x", w.Body.String())
 }
 
@@ -605,7 +606,7 @@ func TestInvoiceSends_listCancelEmailUBL(t *testing.T) {
 	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/ubl", nil)
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "application/xml", w.Header().Get("Content-Type"))
-	assert.Contains(t, w.Header().Get("Content-Disposition"), `attachment; filename=invoice-inv-1.xml`)
+	assert.Equal(t, `attachment; filename="Cafe Ze - inv-1.xml"; filename*=UTF-8''Caf%C3%A9%20Z%C3%A9%20-%20inv-1.xml`, w.Header().Get("Content-Disposition"))
 
 	*docs = stubDocs{err: invoices.ErrSendNotWaiting}
 	assert.Equal(t, http.StatusConflict, serve(&stubService{}, http.MethodDelete, "/api/v1/invoices/inv-1/sends/s-9", nil).Code)
