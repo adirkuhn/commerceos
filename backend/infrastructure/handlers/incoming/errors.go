@@ -14,7 +14,7 @@ import (
 
 var notFound = []error{incoming.ErrNotFound, incoming.ErrNoThumbnail, incoming.ErrPaymentNotFound, incoming.ErrAttachmentNotFound, suppliersDomain.ErrSupplierNotFound}
 
-var conflict = []error{incoming.ErrNotDraft, incoming.ErrUnbookLocked, incoming.ErrUnbookHasAssets, incoming.ErrUnbookInBatch, incoming.ErrNotBooked, incoming.ErrHasPayments, incoming.ErrAttachmentFromOrder, incoming.ErrNoLineChoice, incoming.ErrSupplierNotSuggested}
+var conflict = []error{incoming.ErrNotDraft, incoming.ErrUnbookLocked, incoming.ErrUnbookHasAssets, incoming.ErrUnbookInBatch, incoming.ErrNotBooked, incoming.ErrHasPayments, incoming.ErrAttachmentFromOrder, incoming.ErrNoLineChoice, incoming.ErrSupplierNotSuggested, incoming.ErrNotMailed}
 
 func is(err error, list []error) bool {
 	for _, e := range list {

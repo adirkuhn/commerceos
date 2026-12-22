@@ -51,14 +51,22 @@ type PollDeps struct {
 	Parse     func(raw []byte) (emailin.Message, error)
 	BodyPDF   func(m emailin.Message) ([]byte, error)
 	Documents DocumentAdder
-	Notifier  Notifier
-	Outbox    eventrecord.Enqueuer
-	Now       func() time.Time
+	// Senders is the ignore list and the suppliers' addresses; Skipped
+	// keeps the mails that became no document. Without them every mail
+	// is added.
+	Senders  emailin.SenderRepository
+	Skipped  emailin.SkippedRepository
+	Notifier Notifier
+	Outbox   eventrecord.Enqueuer
+	Now      func() time.Time
 }
 
 // Poller reads every shop's due mailbox: each unread mail's documents
 // become draft incoming documents (a mail without one is printed to a PDF
-// first), then the mail is marked read and moved to the processed folder.
+// first, when it reads like a bill or comes from a known supplier), then
+// the mail is marked read and moved to the processed folder. Mail from an
+// ignored sender, and mail without documents that is no bill, is skipped:
+// marked read and moved too, and listed for a while (emailin.Skipped).
 // A mail is added once only, by its Message-ID. When a mailbox cannot be
 // read, its next check is put off, longer each time, and the shop is told
 // once.
@@ -88,7 +96,7 @@ func (p *Poller) Run(ctx context.Context) error {
 	return nil
 }
 
-type outcome struct{ mails, documents int }
+type outcome struct{ mails, documents, skipped int }
 
 func (p *Poller) check(ctx context.Context, m emailin.Mailbox) {
 	res, err := p.read(ctx, m)
@@ -106,8 +114,13 @@ func (p *Poller) check(ctx context.Context, m emailin.Mailbox) {
 		if err := p.d.Mailboxes.SaveState(ctx, m); err != nil {
 			return err
 		}
+		if p.d.Skipped != nil {
+			if err := p.d.Skipped.PruneSkipped(ctx, now.Add(-emailin.SkippedKeptFor)); err != nil {
+				return err
+			}
+		}
 		return eventrecord.Record(ctx, p.d.Outbox, events.IncomingMailboxChecked, m.TenantID, eventrecord.Data{
-			"ok": code == "", "mails": res.mails, "documents": res.documents, "error_code": code})
+			"ok": code == "", "mails": res.mails, "documents": res.documents, "skipped": res.skipped, "error_code": code})
 	})
 	if err != nil {
 		log.Printf("email-in %s: keep the check: %v", m.TenantID, err)
@@ -137,6 +150,10 @@ func (p *Poller) read(ctx context.Context, m emailin.Mailbox) (outcome, error) {
 	if err != nil {
 		return res, fmt.Errorf("%w: list: %v", emailin.ErrConnectFailed, err)
 	}
+	ignored, err := p.ignored(ctx)
+	if err != nil {
+		return res, err
+	}
 	for _, env := range list {
 		if env.Size > maxMail {
 			continue
@@ -145,9 +162,12 @@ func (p *Poller) read(ctx context.Context, m emailin.Mailbox) (outcome, error) {
 		if err != nil {
 			return res, fmt.Errorf("%w: fetch: %v", emailin.ErrConnectFailed, err)
 		}
-		added, err := p.add(ctx, raw)
+		added, skipped, err := p.add(ctx, raw, ignored)
 		if err != nil {
 			return res, err
+		}
+		if skipped {
+			res.skipped++
 		}
 		if err := box.Done(ctx, env.UID, m.ProcessedFolder); err != nil {
 			return res, fmt.Errorf("%w: %v", emailin.ErrConnectFailed, err)
@@ -159,12 +179,18 @@ func (p *Poller) read(ctx context.Context, m emailin.Mailbox) (outcome, error) {
 }
 
 // add turns one mail into documents; a mail added before adds none. A
-// mail that cannot be read is skipped (and so marked read), not retried.
-func (p *Poller) add(ctx context.Context, raw []byte) (int, error) {
+// mail that cannot be read is skipped (and so marked read), not retried;
+// so is one that is no bill (skipped reports it).
+func (p *Poller) add(ctx context.Context, raw []byte, ignored []string) (int, bool, error) {
 	msg, err := p.d.Parse(raw)
 	if err != nil {
 		log.Printf("email-in %s: skip an unreadable mail: %v", tenant.IDFromContext(ctx), err)
-		return 0, nil
+		return 0, false, nil
+	}
+	key := emailin.Key(msg.MessageID, raw)
+	sender := emailin.Address(msg.From)
+	if emailin.Ignored(ignored, sender) {
+		return 0, true, p.skip(ctx, key, msg, emailin.SkipIgnoredSender)
 	}
 	var uploads []appincoming.Upload
 	for _, f := range msg.Files {
@@ -173,22 +199,85 @@ func (p *Poller) add(ctx context.Context, raw []byte) (int, error) {
 		}
 	}
 	if len(uploads) == 0 {
+		bill, err := p.bill(ctx, msg, sender)
+		if err != nil {
+			return 0, false, err
+		}
+		if !bill {
+			return 0, true, p.skip(ctx, key, msg, emailin.SkipNotABill)
+		}
 		body, err := p.d.BodyPDF(msg)
 		if err != nil {
-			return 0, fmt.Errorf("print the mail: %w", err)
+			return 0, false, fmt.Errorf("print the mail: %w", err)
 		}
 		uploads = []appincoming.Upload{{Name: bodyName, Data: body}}
 	}
 	docs, err := p.d.Documents.AddFromEmail(ctx, appincoming.EmailInput{
-		Key: emailin.Key(msg.MessageID, raw), From: msg.From, Subject: msg.Subject, ReceivedAt: msg.Date,
+		Key: key, From: msg.From, Subject: msg.Subject, ReceivedAt: msg.Date,
 	}, uploads)
 	if errors.Is(err, incoming.ErrEmailAlreadyAdded) {
-		return 0, nil
+		return 0, false, nil
 	}
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return len(docs), nil
+	return len(docs), false, nil
+}
+
+// ignored is the shop's ignore list.
+func (p *Poller) ignored(ctx context.Context) ([]string, error) {
+	if p.d.Senders == nil {
+		return nil, nil
+	}
+	var out []string
+	err := tenant.WithTenant(ctx, p.d.DB, func(ctx context.Context) error {
+		list, err := p.d.Senders.ListIgnored(ctx)
+		for _, s := range list {
+			out = append(out, s.Sender)
+		}
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the ignored senders: %w", err)
+	}
+	return out, nil
+}
+
+// bill reports whether a mail without documents is to be added: it reads
+// like a bill, or its sender is a known supplier.
+func (p *Poller) bill(ctx context.Context, msg emailin.Message, sender string) (bool, error) {
+	if p.d.Senders == nil || emailin.LooksLikeBill(msg.Subject, msg.Text) {
+		return true, nil
+	}
+	if sender == "" {
+		return false, nil
+	}
+	known := false
+	err := tenant.WithTenant(ctx, p.d.DB, func(ctx context.Context) (err error) {
+		known, err = p.d.Senders.KnownSupplier(ctx, sender)
+		return err
+	})
+	if err != nil {
+		return false, fmt.Errorf("look the sender up: %w", err)
+	}
+	return known, nil
+}
+
+// skip keeps a mail that becomes no document in the list of skipped
+// mails; the mail is then marked read and moved like any other.
+func (p *Poller) skip(ctx context.Context, key string, msg emailin.Message, reason emailin.SkipReason) error {
+	log.Printf("email-in %s: skip a mail (%s)", tenant.IDFromContext(ctx), reason)
+	if p.d.Skipped == nil {
+		return nil
+	}
+	s := emailin.NewSkipped(key, msg, reason, p.d.Now().UTC())
+	err := tenant.WithTenant(ctx, p.d.DB, func(ctx context.Context) error {
+		return p.d.Skipped.RecordSkipped(ctx, s)
+	})
+	if err != nil {
+		return fmt.Errorf("keep the skipped mail: %w", err)
+	}
+	return nil
 }
 
 func codeOf(err error) string {

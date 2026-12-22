@@ -1,10 +1,12 @@
-import { Mail } from 'lucide-react'
+import { Ban, Mail } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useDateFormat } from '../format/DateFormatProvider'
 import type { IncomingEmail } from './types'
 
-/** The mail a document came in with: who sent it, what it was about. */
-export function ReceivedEmail({ email }: { email: IncomingEmail }) {
+/** The mail a document came in with: who sent it, what it was about. With
+ * onIgnore (a draft without payments), its sender can be ignored from now
+ * on, which deletes the draft. */
+export function ReceivedEmail({ email, onIgnore }: { email: IncomingEmail; onIgnore?: () => void }) {
   const { t } = useTranslation('incoming')
   const { formatDateTime } = useDateFormat()
   return (
@@ -14,6 +16,12 @@ export function ReceivedEmail({ email }: { email: IncomingEmail }) {
       <span><span className="text-ink-4">{t('email.from')}:</span> {email.from}</span>
       {email.subject && <span className="min-w-0 truncate"><span className="text-ink-4">{t('email.subject')}:</span> {email.subject}</span>}
       {email.received_at && <span><span className="text-ink-4">{t('email.received')}:</span> {formatDateTime(email.received_at)}</span>}
+      {onIgnore && (
+        <button type="button" onClick={onIgnore} data-testid="incoming-ignore-sender"
+          className="ml-auto flex items-center gap-1 px-2 py-1 rounded-lg text-xs text-ink-3 hover:text-danger hover:bg-hover">
+          <Ban size={12} aria-hidden /> {t('email.ignoreSender')}
+        </button>
+      )}
     </div>
   )
 }

@@ -139,6 +139,7 @@ DELETE /api/v1/incoming-documents/:id/attachments/:attachmentId -> finance.incom
 POST /api/v1/incoming-documents/:id/book -> finance.incoming_documents.book
 PUT /api/v1/incoming-documents/:id/delivery -> finance.incoming_document_delivery.update
 PUT /api/v1/incoming-documents/:id/exchange-rate -> finance.incoming_document_exchange_rate.update
+POST /api/v1/incoming-documents/:id/ignore-sender -> finance.incoming_documents.ignore_sender
 POST /api/v1/incoming-documents/:id/merge -> finance.incoming_documents.merge
 POST /api/v1/incoming-documents/:id/not-duplicate -> finance.incoming_documents.not_duplicate
 POST /api/v1/incoming-documents/:id/payments -> finance.incoming_document_payments.create
@@ -151,6 +152,8 @@ POST /api/v1/incoming-documents/bulk/:action (action=book) -> finance.incoming_d
 POST /api/v1/incoming-documents/bulk/:action (action=delete) -> finance.incoming_documents.delete
 DELETE /api/v1/incoming-mailbox -> finance.incoming_mailbox.delete
 PUT /api/v1/incoming-mailbox -> finance.incoming_mailbox.update
+POST /api/v1/incoming-mailbox/ignored-senders -> finance.incoming_mailbox_ignored_senders.create
+DELETE /api/v1/incoming-mailbox/ignored-senders/:id -> finance.incoming_mailbox_ignored_senders.delete
 POST /api/v1/incoming-mailbox/test -> finance.incoming_mailbox.test
 POST /api/v1/integrations/ai-connections -> integrations.ai_connections.create
 DELETE /api/v1/integrations/ai-connections/:aiConnectionId -> integrations.ai_connections.delete

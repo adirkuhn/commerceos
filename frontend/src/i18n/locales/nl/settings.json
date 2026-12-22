@@ -721,7 +721,7 @@
   },
   "emailIn": {
     "title": "Documenten per e-mail",
-    "intro": "Stuur facturen en bonnen door naar een eigen mailbox. Om de paar minuten wordt de ongelezen mail gelezen: elk PDF-, PNG-, JPEG- of XML-bestand wordt een concept in Inkomend, en een mail zonder bestand wordt bewaard als pdf van de mail. Gelezen mail wordt als gelezen gemarkeerd en verplaatst.",
+    "intro": "Stuur facturen en bonnen door naar een eigen mailbox. Om de paar minuten wordt de ongelezen mail gelezen: elk PDF-, PNG-, JPEG- of XML-bestand wordt een concept in Inkomend. Een mail zonder bestand wordt als PDF van de mail bewaard als hij op een rekening lijkt (een woord als factuur of bon, of een bedrag met valuta) of van een bekende leverancier komt; andere mails worden overgeslagen. Gelezen mail wordt als gelezen gemarkeerd en verplaatst.",
     "notSetUp": "Nog geen mailbox ingesteld.",
     "enabled": "Deze mailbox lezen",
     "host": "Mailserver (IMAP)",
@@ -746,7 +746,27 @@
     "failing": "Lezen is {{count}} keer achter elkaar mislukt: {{reason}} Volgende poging {{time}}.",
     "saveFailed": "De mailbox kon niet worden opgeslagen.",
     "loadFailed": "De instellingen van de mailbox konden niet worden geladen.",
-    "hostPlaceholder": "imap.example.com"
+    "hostPlaceholder": "imap.example.com",
+    "ignoredTitle": "Genegeerde afzenders",
+    "ignoredIntro": "Mails van deze adressen, of van iedereen op deze domeinen, worden geen documenten, ook niet met een bijlage.",
+    "ignoredNone": "Er worden geen afzenders genegeerd.",
+    "ignoredDomain": "Heel domein",
+    "ignoredAddress": "Adres",
+    "ignoredRemove": "{{sender}} niet meer negeren",
+    "ignoredAddLabel": "Adres of domein om te negeren",
+    "ignoredPlaceholder": "naam@voorbeeld.nl of voorbeeld.nl",
+    "ignoredAdd": "Negeren",
+    "skippedTitle": "Overgeslagen mails",
+    "skippedIntro": "Mails van de laatste 90 dagen die geen document werden. Ze zijn als gelezen gemarkeerd en verplaatst zoals de andere. Wil je er toch een toevoegen, upload dan het bestand in Inkomend.",
+    "skippedNone": "Er zijn geen mails overgeslagen.",
+    "skippedNoSubject": "(geen onderwerp)",
+    "skipReason": {
+      "ignored_sender": "Genegeerde afzender",
+      "not_a_bill": "Geen rekening"
+    },
+    "ignoreThisSender": "Deze afzender negeren",
+    "filtersLoadFailed": "De genegeerde afzenders en overgeslagen mails konden niet worden geladen.",
+    "filtersSaveFailed": "De genegeerde afzenders konden niet worden gewijzigd."
   },
   "stockBooks": {
     "title": "Voorraad in de boekhouding",

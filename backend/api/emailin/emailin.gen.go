@@ -8,6 +8,7 @@ import (
 	"compress/flate"
 	"encoding/base64"
 	"fmt"
+	"net/http"
 	"net/url"
 	"path"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
+	"github.com/oapi-codegen/runtime"
 )
 
 // Defines values for Security.
@@ -38,6 +40,24 @@ func (e Security) Valid() bool {
 	}
 }
 
+// Defines values for SkipReason.
+const (
+	SkipReasonIgnoredSender SkipReason = "ignored_sender"
+	SkipReasonNotABill      SkipReason = "not_a_bill"
+)
+
+// Valid indicates whether the value is a known member of the SkipReason enum.
+func (e SkipReason) Valid() bool {
+	switch e {
+	case SkipReasonIgnoredSender:
+		return true
+	case SkipReasonNotABill:
+		return true
+	default:
+		return false
+	}
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -45,6 +65,33 @@ type ErrorResponse struct {
 		Code    *string `json:"code,omitempty"`
 		Message *string `json:"message,omitempty"`
 	} `json:"error,omitempty"`
+}
+
+// IgnoredSender defines model for IgnoredSender.
+type IgnoredSender struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Domain a whole domain (with its subdomains), not one address
+	Domain bool   `json:"domain"`
+	Id     string `json:"id"`
+
+	// Sender a lower-case address, or a domain
+	Sender string `json:"sender"`
+}
+
+// IgnoredSenderInput defines model for IgnoredSenderInput.
+type IgnoredSenderInput struct {
+	Sender string `json:"sender"`
+}
+
+// IgnoredSenderListResponse defines model for IgnoredSenderListResponse.
+type IgnoredSenderListResponse struct {
+	Data []IgnoredSender `json:"data"`
+}
+
+// IgnoredSenderResponse defines model for IgnoredSenderResponse.
+type IgnoredSenderResponse struct {
+	Data IgnoredSender `json:"data"`
 }
 
 // Mailbox defines model for Mailbox.
@@ -113,11 +160,33 @@ type MailboxResponse struct {
 // Security defines model for Security.
 type Security string
 
+// SkipReason ignored_sender: its sender is on the list; not_a_bill: only text, no bill word or amount, and no known supplier
+type SkipReason string
+
+// SkippedMail defines model for SkippedMail.
+type SkippedMail struct {
+	From string `json:"from"`
+
+	// Reason ignored_sender: its sender is on the list; not_a_bill: only text, no bill word or amount, and no known supplier
+	Reason     SkipReason `json:"reason"`
+	ReceivedAt *time.Time `json:"received_at,omitempty"`
+	SkippedAt  time.Time  `json:"skipped_at"`
+	Subject    string     `json:"subject"`
+}
+
+// SkippedMailListResponse defines model for SkippedMailListResponse.
+type SkippedMailListResponse struct {
+	Data []SkippedMail `json:"data"`
+}
+
 // Error defines model for Error.
 type Error = ErrorResponse
 
 // SaveIncomingMailboxJSONRequestBody defines body for SaveIncomingMailbox for application/json ContentType.
 type SaveIncomingMailboxJSONRequestBody = MailboxInputReplace
+
+// AddIgnoredSenderJSONRequestBody defines body for AddIgnoredSender for application/json ContentType.
+type AddIgnoredSenderJSONRequestBody = IgnoredSenderInput
 
 // TestIncomingMailboxJSONRequestBody defines body for TestIncomingMailbox for application/json ContentType.
 type TestIncomingMailboxJSONRequestBody = MailboxInput
@@ -133,6 +202,18 @@ type ServerInterface interface {
 	// SaveIncomingMailbox Set the mailbox up or change it
 	// (PUT /incoming-mailbox)
 	SaveIncomingMailbox(c *gin.Context)
+	// ListIgnoredSenders The addresses and domains whose mails become no documents
+	// (GET /incoming-mailbox/ignored-senders)
+	ListIgnoredSenders(c *gin.Context)
+	// AddIgnoredSender Ignore mails from an address, or from a whole domain and its subdomains
+	// (POST /incoming-mailbox/ignored-senders)
+	AddIgnoredSender(c *gin.Context)
+	// DeleteIgnoredSender Take an address or domain off the list; its mails become documents again
+	// (DELETE /incoming-mailbox/ignored-senders/{id})
+	DeleteIgnoredSender(c *gin.Context, id string)
+	// ListSkippedMails The newest 50 mails that became no document, of the last 90 days
+	// (GET /incoming-mailbox/skipped-mails)
+	ListSkippedMails(c *gin.Context)
 	// TestIncomingMailbox Try the settings given without saving them or touching mail
 	// (POST /incoming-mailbox/test)
 	TestIncomingMailbox(c *gin.Context)
@@ -186,6 +267,70 @@ func (siw *ServerInterfaceWrapper) SaveIncomingMailbox(c *gin.Context) {
 	siw.Handler.SaveIncomingMailbox(c)
 }
 
+// ListIgnoredSenders operation middleware
+func (siw *ServerInterfaceWrapper) ListIgnoredSenders(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListIgnoredSenders(c)
+}
+
+// AddIgnoredSender operation middleware
+func (siw *ServerInterfaceWrapper) AddIgnoredSender(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.AddIgnoredSender(c)
+}
+
+// DeleteIgnoredSender operation middleware
+func (siw *ServerInterfaceWrapper) DeleteIgnoredSender(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.DeleteIgnoredSender(c, id)
+}
+
+// ListSkippedMails operation middleware
+func (siw *ServerInterfaceWrapper) ListSkippedMails(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ListSkippedMails(c)
+}
+
 // TestIncomingMailbox operation middleware
 func (siw *ServerInterfaceWrapper) TestIncomingMailbox(c *gin.Context) {
 
@@ -230,6 +375,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.GET(options.BaseURL+"/incoming-mailbox", wrapper.GetIncomingMailbox)
 	router.PUT(options.BaseURL+"/incoming-mailbox", wrapper.SaveIncomingMailbox)
 	router.POST(options.BaseURL+"/incoming-mailbox/test", wrapper.TestIncomingMailbox)
+	router.GET(options.BaseURL+"/incoming-mailbox/ignored-senders", wrapper.ListIgnoredSenders)
+	router.POST(options.BaseURL+"/incoming-mailbox/ignored-senders", wrapper.AddIgnoredSender)
+	router.DELETE(options.BaseURL+"/incoming-mailbox/ignored-senders/:id", wrapper.DeleteIgnoredSender)
+	router.GET(options.BaseURL+"/incoming-mailbox/skipped-mails", wrapper.ListSkippedMails)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -237,32 +386,44 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"be+2/wsAAP//",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

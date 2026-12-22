@@ -126,6 +126,22 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /incoming-documents/{id}/ignore-sender:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: ignoreIncomingSender
+      summary: Ignore mails from the address this draft was mailed from, and delete the draft
+      description: >-
+        The sender's address goes on the mailbox's ignore list (GET /incoming-mailbox/ignored-senders): its mails,
+        with or without files, become no documents from now on. The draft is deleted with it, all or none. Only a
+        draft that came in by mail and has no payments: 409 INCOMING_NOT_DRAFT for one booked,
+        INCOMING_HAS_PAYMENTS for one with payments, INCOMING_NOT_MAILED for one not mailed; nothing changes then.
+      responses:
+        '204': { description: the sender is ignored and the draft deleted }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /incoming-documents/bulk/{action}:
     parameters:
       - { name: action, in: path, required: true, schema: { type: string, enum: [delete, book] } }
@@ -498,6 +514,9 @@ paths:
     get:
       operationId: getIncomingAttachment
       summary: A file of the document; Content-Disposition names it
+      description: >-
+        Named "<supplier> <reference>.<ext>" once the document has both, else as it came (file_name, which stays
+        as it is).
       responses:
         '200':
           description: the file

@@ -9,6 +9,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/dedupe"
+	"github.com/adirkuhn/commerceos/domain/emailin"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -24,6 +25,64 @@ type EmailInput struct {
 	From       string
 	Subject    string
 	ReceivedAt time.Time
+}
+
+// SenderIgnorer keeps the mailbox's ignore list (domain/emailin).
+type SenderIgnorer interface {
+	AddIgnored(ctx context.Context, s *emailin.IgnoredSender) error
+}
+
+// WithIgnoredSenders lets a mailed draft's sender be ignored from now on
+// (IgnoreSender).
+func (s *Service) WithIgnoredSenders(r SenderIgnorer) *Service {
+	s.ignored = r
+	return s
+}
+
+// IgnoreSender puts the address a draft was mailed from on the mailbox's
+// ignore list and deletes the draft, all or none: its mails become no
+// documents from now on. Only a mailed draft without payments: one
+// booked is incoming.ErrNotDraft, one paid incoming.ErrHasPayments, one
+// not mailed incoming.ErrNotMailed, and nothing changes.
+func (s *Service) IgnoreSender(ctx context.Context, id string) error {
+	if s.ignored == nil {
+		return ErrEmailsOff
+	}
+	var urls []string
+	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		d, err := s.repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		address := ""
+		if d.Email != nil {
+			address = emailin.Address(d.Email.From)
+		}
+		switch {
+		case address == "":
+			return incoming.ErrNotMailed
+		case d.Status != incoming.Draft:
+			return incoming.ErrNotDraft
+		case len(d.Payments) > 0:
+			return incoming.ErrHasPayments
+		}
+		entry := &emailin.IgnoredSender{TenantID: d.TenantID, Sender: address, CreatedAt: s.now().UTC()}
+		if err := s.ignored.AddIgnored(ctx, entry); err != nil {
+			return err
+		}
+		if urls, err = s.deleteDraft(ctx, *d); err != nil {
+			return err
+		}
+		return eventrecord.Record(ctx, s.outbox, events.IncomingSenderIgnored, entry.ID,
+			eventrecord.Data{"domain": false, "source": "document", "document_id": d.ID})
+	})
+	if err != nil {
+		return fmt.Errorf("ignoreSender: %w", err)
+	}
+	for _, u := range urls {
+		s.deleteFile(ctx, u)
+	}
+	return nil
 }
 
 // WithEmails lets documents come in by mail.

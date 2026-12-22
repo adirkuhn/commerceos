@@ -17,7 +17,7 @@ import { incomingTotals, selfAssessed } from './totals'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
 import {
-  addIncomingFile, bookIncoming, chooseReadLines, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
+  addIncomingFile, bookIncoming, chooseReadLines, setIncomingExchangeRate, deleteIncoming, deleteIncomingFile, getIncoming, ignoreIncomingSender, listIncomingDuplicates, readIncomingAgain, reopenIncoming,
   supplierFromReading, supplierHints, supplierSuggestions, updateIncoming,
 } from './api'
 import { IncomingDuplicates } from './IncomingDuplicates'
@@ -102,13 +102,15 @@ const READING_POLL_MS = 2500
 // An incoming document (/incoming/<id>): its file next to its details.
 // A draft saves itself as it is typed in; booking fixes it, and a booked
 // purchase invoice or receipt takes the payments made for it.
-export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets = false }: {
+export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets = false, canIgnoreSender = false }: {
   token: string
   id: string
   onBack: () => void
   onOpen: (id: string) => void
   /** Owners and admins make fixed assets of a booked document's lines. */
   canMakeAssets?: boolean
+  /** The role guard lets this user ignore a mailed draft's sender. */
+  canIgnoreSender?: boolean
 }) {
   const { t, i18n } = useTranslation(['incoming', 'common'])
   const { formatDate } = useDateFormat()
@@ -329,6 +331,17 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     }
   }
 
+  async function ignoreSender() {
+    if (!doc?.email) return
+    if (!(await confirm({ title: t('email.confirmIgnore', { from: doc.email.from }), confirmLabel: t('email.ignoreSender'), destructive: true }))) return
+    try {
+      await ignoreIncomingSender(token, id)
+      onBack()
+    } catch (e) {
+      setError(apiErrorText(e) ?? '')
+    }
+  }
+
   if (!doc || !form) {
     return <div className="p-6 text-xs text-ink-4">{error ? <span role="alert" className="text-danger">{error}</span> : t('common:status.loading')}</div>
   }
@@ -404,7 +417,8 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
       </header>
       {error && <p role="alert" className="px-5 py-2 text-xs text-danger border-b border-line">{error}</p>}
       {rateMissing && <div className="px-5 py-2 border-b border-line"><ExchangeRateMissing currency={doc.currency} /></div>}
-      {doc.email && <ReceivedEmail email={doc.email} />}
+      {doc.email && <ReceivedEmail email={doc.email}
+        onIgnore={canIgnoreSender && draft && doc.payments.length === 0 ? () => { void ignoreSender() } : undefined} />}
       {dups.length > 0 && (
         <div role="status" className="px-5 py-2 border-b border-line bg-warning/10 text-xs text-ink-2 flex flex-wrap items-center gap-2" data-testid="incoming-duplicates">
           <Copy size={13} className="text-warning" aria-hidden />

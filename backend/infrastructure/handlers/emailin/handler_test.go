@@ -20,10 +20,12 @@ import (
 )
 
 type fakeSvc struct {
-	m      *emailin.Mailbox
-	saved  emailin.Input
-	tested emailin.Input
-	err    error
+	ignored []emailin.IgnoredSender
+	skipped []emailin.Skipped
+	m       *emailin.Mailbox
+	saved   emailin.Input
+	tested  emailin.Input
+	err     error
 }
 
 func (f *fakeSvc) Get(context.Context) (*emailin.Mailbox, error) {
@@ -48,6 +50,29 @@ func (f *fakeSvc) Test(_ context.Context, in emailin.Input) error {
 	f.tested = in
 	return f.err
 }
+
+func (f *fakeSvc) IgnoredSenders(context.Context) ([]emailin.IgnoredSender, error) {
+	return f.ignored, f.err
+}
+func (f *fakeSvc) IgnoreSender(_ context.Context, sender string) (*emailin.IgnoredSender, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	norm, err := emailin.NormalizeSender(sender)
+	if err != nil {
+		return nil, err
+	}
+	s := emailin.IgnoredSender{ID: "s1", Sender: norm, CreatedAt: time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)}
+	f.ignored = append(f.ignored, s)
+	return &s, nil
+}
+func (f *fakeSvc) UnignoreSender(_ context.Context, id string) error {
+	if id != "s1" {
+		return emailin.ErrSenderNotFound
+	}
+	return f.err
+}
+func (f *fakeSvc) SkippedMails(context.Context) ([]emailin.Skipped, error) { return f.skipped, f.err }
 
 func router(svc *fakeSvc) *gin.Engine {
 	r := gin.New()
@@ -134,4 +159,43 @@ func TestTest_GivesTheServersReason(t *testing.T) {
 	ok := &fakeSvc{}
 	assert.Equal(t, http.StatusNoContent, do(router(ok), http.MethodPost, "/api/v1/incoming-mailbox/test", input).Code)
 	assert.Equal(t, "imap.example.com", ok.tested.Host)
+}
+
+func TestIgnoredSenders(t *testing.T) {
+	f := &fakeSvc{}
+	w := do(router(f), http.MethodPost, "/api/v1/incoming-mailbox/ignored-senders", map[string]any{"sender": "@Ads.example"})
+	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
+	var one genemailin.IgnoredSenderResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &one))
+	assert.Equal(t, "ads.example", one.Data.Sender)
+	assert.True(t, one.Data.Domain)
+
+	w = do(router(f), http.MethodGet, "/api/v1/incoming-mailbox/ignored-senders", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	var list genemailin.IgnoredSenderListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &list))
+	require.Len(t, list.Data, 1)
+
+	w = do(router(f), http.MethodPost, "/api/v1/incoming-mailbox/ignored-senders", map[string]any{"sender": "nonsense"})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), `"code":"EMAIL_IN_INVALID_SENDER"`)
+
+	assert.Equal(t, http.StatusNoContent, do(router(f), http.MethodDelete, "/api/v1/incoming-mailbox/ignored-senders/s1", nil).Code)
+	assert.Equal(t, http.StatusNotFound, do(router(f), http.MethodDelete, "/api/v1/incoming-mailbox/ignored-senders/s9", nil).Code)
+	assert.Equal(t, http.StatusForbidden, do(router(&fakeSvc{err: emailin.ErrForbidden}), http.MethodGet, "/api/v1/incoming-mailbox/ignored-senders", nil).Code)
+}
+
+func TestSkippedMails(t *testing.T) {
+	at := time.Date(2026, 12, 3, 9, 0, 0, 0, time.UTC)
+	f := &fakeSvc{skipped: []emailin.Skipped{{From: "Accounts <no-reply@accounts.example.org>", Subject: "Security alert", Reason: emailin.SkipNotABill, CreatedAt: at}}}
+
+	w := do(router(f), http.MethodGet, "/api/v1/incoming-mailbox/skipped-mails", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var body genemailin.SkippedMailListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data, 1)
+	assert.Equal(t, genemailin.SkipReasonNotABill, body.Data[0].Reason)
+	assert.Equal(t, at, body.Data[0].SkippedAt)
+	assert.Nil(t, body.Data[0].ReceivedAt)
 }

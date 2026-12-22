@@ -139,6 +139,8 @@ type Service struct {
 	reading *reading
 	// emails is nil when documents do not come in by mail (see WithEmails).
 	emails incoming.EmailRepository
+	// ignored is the mailbox's ignore list (see WithIgnoredSenders).
+	ignored SenderIgnorer
 	// deliveries is nil when purchase order deliveries are not listed (see
 	// WithDeliveries).
 	deliveries incoming.Deliveries
@@ -550,25 +552,8 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		if err != nil {
 			return err
 		}
-		if d.Status != incoming.Draft {
-			return incoming.ErrNotDraft
-		}
-		var own []incoming.Attachment
-		for _, a := range d.Attachments {
-			if !a.FromReceiving {
-				urls = append(urls, a.URL)
-				own = append(own, a)
-			}
-		}
-		if err := s.repo.Delete(ctx, id); err != nil {
-			return err
-		}
-		thumbs, err := s.forgetThumbnails(ctx, own)
-		if err != nil {
-			return err
-		}
-		urls = append(urls, thumbs...)
-		return eventrecord.Record(ctx, s.outbox, events.IncomingDocumentDeleted, id, eventrecord.Data{"kind": string(d.Kind)})
+		urls, err = s.deleteDraft(ctx, *d)
+		return err
 	})
 	if err != nil {
 		return fmt.Errorf("deleteIncoming: %w", err)
@@ -577,6 +562,31 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 		s.deleteFile(ctx, u)
 	}
 	return nil
+}
+
+// deleteDraft removes a draft in the transaction of ctx and returns the
+// files to delete once it commits.
+func (s *Service) deleteDraft(ctx context.Context, d incoming.Document) ([]string, error) {
+	if d.Status != incoming.Draft {
+		return nil, incoming.ErrNotDraft
+	}
+	var urls []string
+	var own []incoming.Attachment
+	for _, a := range d.Attachments {
+		if !a.FromReceiving {
+			urls = append(urls, a.URL)
+			own = append(own, a)
+		}
+	}
+	if err := s.repo.Delete(ctx, d.ID); err != nil {
+		return nil, err
+	}
+	thumbs, err := s.forgetThumbnails(ctx, own)
+	if err != nil {
+		return nil, err
+	}
+	urls = append(urls, thumbs...)
+	return urls, eventrecord.Record(ctx, s.outbox, events.IncomingDocumentDeleted, d.ID, eventrecord.Data{"kind": string(d.Kind)})
 }
 
 // Get reads one document.
@@ -958,15 +968,18 @@ func (s *Service) DeleteAttachment(ctx context.Context, id, attachmentID string)
 	return out, nil
 }
 
-// Attachment reads a file of a document back.
+// Attachment reads a file of a document back, named to download
+// (incoming.DownloadName).
 func (s *Service) Attachment(ctx context.Context, id, attachmentID string) (*File, error) {
 	var a incoming.Attachment
+	name := ""
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
 		d, err := s.repo.Get(ctx, id)
 		if err != nil {
 			return err
 		}
 		a, err = attachment(*d, attachmentID)
+		name = incoming.DownloadName(*d, a)
 		return err
 	})
 	if err != nil {
@@ -985,7 +998,7 @@ func (s *Service) Attachment(ctx context.Context, id, attachmentID string) (*Fil
 	if ct == "" {
 		ct = Sniff(data)
 	}
-	return &File{Name: a.FileName, ContentType: incoming.BaseType(ct), Data: data}, nil
+	return &File{Name: name, ContentType: incoming.BaseType(ct), Data: data}, nil
 }
 
 func attachment(d incoming.Document, id string) (incoming.Attachment, error) {

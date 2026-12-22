@@ -41,6 +41,7 @@ type service interface {
 	SetExchangeRate(ctx context.Context, id string, micros *int64) (*incoming.Document, error)
 	Unbook(ctx context.Context, id string) (*incoming.Document, error)
 	Delete(ctx context.Context, id string) error
+	IgnoreSender(ctx context.Context, id string) error
 	Get(ctx context.Context, id string) (*incoming.Document, error)
 	List(ctx context.Context, f incoming.Filter, state incoming.PaymentState) ([]appincoming.Listed, error)
 	Duplicates(ctx context.Context, id string) ([]incoming.Duplicate, error)
@@ -86,7 +87,8 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, files pm
 		WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db))).
 		WithRates(repositories.NewExchangeRateRepo(db)).
 		WithThumbnails(repo, thumbnail.New(ocrSvc)).
-		WithDedupe(Dedupe(db, repo))
+		WithDedupe(Dedupe(db, repo)).
+		WithIgnoredSenders(repositories.NewIncomingMailFilterRepo(db))
 	genincoming.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -379,6 +381,15 @@ func (h *Handler) DeleteIncomingPayment(c *gin.Context, id, paymentID string) {
 func (h *Handler) DeleteIncomingAttachment(c *gin.Context, id, attachmentID string) {
 	d, err := h.svc.DeleteAttachment(c.Request.Context(), id, attachmentID)
 	h.answer(c, http.StatusOK, d, err)
+}
+
+// IgnoreIncomingSender ignores a mailed draft's sender and deletes it.
+func (h *Handler) IgnoreIncomingSender(c *gin.Context, id string) {
+	if err := h.svc.IgnoreSender(c.Request.Context(), id); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // GetIncomingAttachment sends a file inline for the preview, with the

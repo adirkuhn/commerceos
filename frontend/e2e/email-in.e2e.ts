@@ -2,7 +2,8 @@ import { test, expect, api, mintToken } from './fixtures'
 
 // Settings > Documents by email: the shop's mailbox for incoming
 // documents is set up (switched off, so the scheduler never dials the
-// made-up server), tried against a stand-in answer, and removed. A shop
+// made-up server), tried against a stand-in answer, a domain ignored and
+// taken off the list again, and the mailbox removed. A shop
 // that already has a mailbox is left alone.
 type Mod = { id: string; enabled: boolean }
 
@@ -24,6 +25,10 @@ test.describe('documents by email', () => {
   test.afterEach(async ({ request }) => {
     const token = mintToken()
     if (made) await api(request, token, '/incoming-mailbox', { method: 'DELETE' }).catch(() => undefined)
+    const ignored = await api<{ id: string; sender: string }[]>(request, token, '/incoming-mailbox/ignored-senders', { method: 'GET' }).catch(() => [])
+    for (const s of ignored.filter(s => s.sender === 'e2e-ignored.example')) {
+      await api(request, token, `/incoming-mailbox/ignored-senders/${s.id}`, { method: 'DELETE' }).catch(() => undefined)
+    }
     made = false
     for (const id of switched.reverse()) await api(request, token, `/settings/modules/${id}`, { method: 'PUT', body: { enabled: false } })
     switched.length = 0
@@ -61,6 +66,21 @@ test.describe('documents by email', () => {
     }))
     await page.getByRole('button', { name: 'Test connection' }).click()
     await expect(page.getByRole('alert')).toHaveText('The mail server refused the user name or password. (Invalid credentials)')
+
+    await page.unroute('**/api/v1/incoming-mailbox/test')
+
+    // Senders whose mails become no documents: a whole domain, added and
+    // taken off again.
+    await expect(page.getByText('No mails were skipped.')).toBeVisible()
+    await page.getByLabel('Address or domain to ignore').fill('@E2E-Ignored.example')
+    await page.getByRole('button', { name: 'Ignore', exact: true }).click()
+    const list = page.getByTestId('email-in-ignored-list')
+    await expect(list).toContainText('e2e-ignored.example')
+    await expect(list).toContainText('Whole domain')
+    const ignored = await api<{ id: string; sender: string; domain: boolean }[]>(request, token, '/incoming-mailbox/ignored-senders', { method: 'GET' })
+    expect(ignored.find(s => s.sender === 'e2e-ignored.example')).toMatchObject({ domain: true })
+    await page.getByRole('button', { name: 'Stop ignoring e2e-ignored.example' }).click()
+    await expect(list.getByText('e2e-ignored.example')).toHaveCount(0)
 
     await page.getByRole('button', { name: 'Remove mailbox' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove mailbox' }).click()

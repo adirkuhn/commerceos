@@ -26,7 +26,7 @@ import { toInput } from '../types'
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listIncomingDuplicates).mockResolvedValue([])
-  vi.mocked(api.fetchIncomingFile).mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }))
+  vi.mocked(api.fetchIncomingFile).mockResolvedValue({ blob: new Blob(['%PDF'], { type: 'application/pdf' }), name: null })
   vi.mocked(bookkeeping.listVatCodes).mockResolvedValue([
     { id: 'p21', key: '', name: '21% purchase', kind: 'purchase', rate_basis_points: 2100, boxes: [], active: true, position: 0, is_default: false },
   ])

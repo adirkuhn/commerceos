@@ -28,7 +28,7 @@ const code = (id: string, kind: 'sales' | 'purchase', rate: number) => ({ id, ke
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listIncomingDuplicates).mockResolvedValue([])
-  vi.mocked(api.fetchIncomingFile).mockResolvedValue(new Blob(['%PDF'], { type: 'application/pdf' }))
+  vi.mocked(api.fetchIncomingFile).mockResolvedValue({ blob: new Blob(['%PDF'], { type: 'application/pdf' }), name: null })
   vi.mocked(bookkeeping.listVatCodes).mockResolvedValue([code('p21', 'purchase', 2100), code('s21', 'sales', 2100)])
   vi.mocked(bookkeeping.listLedgerAccounts).mockResolvedValue([
     { id: 'acc-cost', code: '4100', name: 'Office', type: 'expenses', taxonomy: '', role: '', archived: false },

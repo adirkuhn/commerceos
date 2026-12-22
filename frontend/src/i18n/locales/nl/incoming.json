@@ -278,7 +278,9 @@
     "title": "Per e-mail ontvangen",
     "from": "Van",
     "subject": "Onderwerp",
-    "received": "Ontvangen"
+    "received": "Ontvangen",
+    "ignoreSender": "Mails van deze afzender negeren",
+    "confirmIgnore": "Alle mails van {{from}} vanaf nu negeren en dit concept verwijderen? Je kunt dit terugdraaien in Instellingen › Documenten per e-mail."
   },
   "dedupe": {
     "kind": "Soort",

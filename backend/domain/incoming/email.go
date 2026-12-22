@@ -12,6 +12,10 @@ import (
 // ErrEmailAlreadyAdded refuses a mail whose documents were added before.
 var ErrEmailAlreadyAdded = errs.New("INCOMING_EMAIL_ALREADY_ADDED", "this mail's documents were already added")
 
+// ErrNotMailed refuses to ignore the sender of a document that did not
+// come in by mail.
+var ErrNotMailed = errs.New("INCOMING_NOT_MAILED", "this document did not come in by mail")
+
 const (
 	maxEmailSender  = 320
 	maxEmailSubject = 500

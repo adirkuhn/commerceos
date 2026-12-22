@@ -124,6 +124,11 @@
     "rules": ["finance.incoming_documents.create", "finance.incoming_documents.update"],
     "routes": ["POST /api/v1/incoming-documents", "PUT /api/v1/incoming-documents/:id"]
   },
+  "incoming.ignoreSender": {
+    "button": "Incoming document: Ignore mails from this sender (on a mailed draft; deletes the draft)",
+    "rules": ["finance.incoming_documents.ignore_sender"],
+    "routes": ["POST /api/v1/incoming-documents/:id/ignore-sender"]
+  },
   "bank.accounts.create": {
     "button": "Bank: New account",
     "rules": ["finance.bank_accounts.create"],

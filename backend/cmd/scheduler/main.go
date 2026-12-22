@@ -498,9 +498,13 @@ func main() {
 		// links to the document holding it rather than being stored twice.
 		WithDedupe(incomingapp.Dedupe{Store: incomingRepo, Refs: repositories.NewPartyRepo(db), Merger: incomingRepo,
 			Bookings: incomingRepo, Locks: repositories.NewPeriodsRepo(db)})
+	// Mail that is no bill (only text, no bill word, amount or known
+	// supplier) and mail from an ignored sender is skipped and listed.
+	mailFilters := repositories.NewIncomingMailFilterRepo(db)
 	jobRunners[schedulerDomain.JobIncomingEmail] = emailinapp.NewPoller(emailinapp.PollDeps{
 		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
-		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Notifier: notifyUC, Outbox: outboxRepo,
+		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Senders: mailFilters, Skipped: mailFilters,
+		Notifier: notifyUC, Outbox: outboxRepo,
 	})
 
 	// Live bank connections: read once a day, consents warned of a week

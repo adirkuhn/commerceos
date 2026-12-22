@@ -721,7 +721,7 @@
   },
   "emailIn": {
     "title": "Documents by email",
-    "intro": "Forward invoices and receipts to a mailbox of your own. Every few minutes its unread mail is read: each PDF, PNG, JPEG or XML file becomes a draft in Incoming, and a mail without one is kept as a PDF of the mail. Read mail is marked read and moved.",
+    "intro": "Forward invoices and receipts to a mailbox of your own. Every few minutes its unread mail is read: each PDF, PNG, JPEG or XML file becomes a draft in Incoming. A mail without one is kept as a PDF of the mail when it reads like a bill (a word such as invoice or receipt, or an amount with its currency) or comes from a supplier you know; other mails are skipped. Read mail is marked read and moved.",
     "notSetUp": "No mailbox set up yet.",
     "enabled": "Read this mailbox",
     "host": "Mail server (IMAP)",
@@ -746,7 +746,27 @@
     "failing": "Reading failed {{count}} times in a row: {{reason}} Next try {{time}}.",
     "saveFailed": "The mailbox could not be saved.",
     "loadFailed": "The mailbox settings could not be loaded.",
-    "hostPlaceholder": "imap.example.com"
+    "hostPlaceholder": "imap.example.com",
+    "ignoredTitle": "Ignored senders",
+    "ignoredIntro": "Mails from these addresses, or from anyone at these domains, become no documents, even with a file attached.",
+    "ignoredNone": "No senders are ignored.",
+    "ignoredDomain": "Whole domain",
+    "ignoredAddress": "Address",
+    "ignoredRemove": "Stop ignoring {{sender}}",
+    "ignoredAddLabel": "Address or domain to ignore",
+    "ignoredPlaceholder": "name@example.com or example.com",
+    "ignoredAdd": "Ignore",
+    "skippedTitle": "Skipped mails",
+    "skippedIntro": "Mails of the last 90 days that became no document. They were marked read and moved like the others. To add one anyway, upload its file in Incoming.",
+    "skippedNone": "No mails were skipped.",
+    "skippedNoSubject": "(no subject)",
+    "skipReason": {
+      "ignored_sender": "Ignored sender",
+      "not_a_bill": "Not a bill"
+    },
+    "ignoreThisSender": "Ignore this sender",
+    "filtersLoadFailed": "The ignored senders and skipped mails could not be loaded.",
+    "filtersSaveFailed": "The ignored senders could not be changed."
   },
   "stockBooks": {
     "title": "Stock in the books",

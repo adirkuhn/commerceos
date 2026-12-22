@@ -56,14 +56,36 @@ export function deleteIncomingFile(token: string, id: string, attachmentId: stri
   return codedRequest<IncomingDocument>('DELETE', `${one(id)}/attachments/${encodeURIComponent(attachmentId)}`, token)
 }
 
-/** The address a file is read from, with the session's token. */
-export async function fetchIncomingFile(token: string, id: string, attachmentId: string): Promise<Blob> {
+/** A file of a document, read with the session's token, and the name it
+ * downloads as: "<supplier> <reference>.<ext>" once the document has both
+ * (from Content-Disposition), else null to keep its own name. */
+export async function fetchIncomingFile(token: string, id: string, attachmentId: string): Promise<{ blob: Blob; name: string | null }> {
   const res = await fetch(`${one(id)}/attachments/${encodeURIComponent(attachmentId)}`, { headers: { Authorization: `Bearer ${token}` } })
   if (!res.ok) {
     const envelope = await res.json().catch(() => null)
     throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
   }
-  return res.blob()
+  return { blob: await res.blob(), name: dispositionName(res.headers?.get('Content-Disposition') ?? null) }
+}
+
+/** The file name of a Content-Disposition header: its UTF-8 filename* when
+ * given, else its filename. */
+export function dispositionName(header: string | null): string | null {
+  if (!header) return null
+  const star = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/i.exec(header)
+  if (star) {
+    try { return decodeURIComponent(star[2].trim()) } catch { /* fall back to filename */ }
+  }
+  const plain = /filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/i.exec(header)
+  if (!plain) return null
+  const name = plain[1] !== undefined ? plain[1].replace(/\\(.)/g, '$1') : plain[2].trim()
+  return name || null
+}
+
+/** Ignores the address a mailed draft came from (its mails become no
+ * documents from now on) and deletes the draft. */
+export function ignoreIncomingSender(token: string, id: string): Promise<void> {
+  return codedRequest<void>('POST', `${one(id)}/ignore-sender`, token)
 }
 
 /** A small JPEG of the document's file (a PDF's first page or an image),
