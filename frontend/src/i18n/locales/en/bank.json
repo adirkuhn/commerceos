@@ -628,6 +628,7 @@
     "failed": "That did not work.",
     "text": "Name, IBAN, description or reference",
     "textHint": "e.g. 2026-0042",
+    "textTooShort": "Type at least 3 letters or digits to search the text",
     "from": "From",
     "to": "To",
     "amountMin": "Amount from",

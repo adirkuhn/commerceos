@@ -110,6 +110,25 @@ describe('Link payment on a sales invoice', () => {
     })
   })
 
+  it('says a text of fewer than 3 letters or digits is not searched', async () => {
+    fetchStub(found())
+    renderAt(<AsRole role="customer_owner"><InvoicePayments token="t" invoice={issued()} settlement={issued().settlement!} onChange={vi.fn()} /></AsRole>, '/invoices')
+    await userEvent.click(screen.getByRole('button', { name: 'Link payment' }))
+    const dialog = await screen.findByRole('dialog')
+    const text = within(dialog).getByLabelText('Name, IBAN, description or reference')
+    const hint = 'Type at least 3 letters or digits to search the text'
+    expect(within(dialog).queryByText(hint)).not.toBeInTheDocument()
+
+    await userEvent.type(text, 'a-b')
+    expect(within(dialog).getByText(hint)).toBeInTheDocument()
+    expect(text).toHaveAccessibleDescription(hint)
+    await userEvent.clear(text)
+    await userEvent.type(text, '--')
+    expect(within(dialog).getByText(hint)).toBeInTheDocument()
+    await userEvent.type(text, 'abc')
+    expect(within(dialog).queryByText(hint)).not.toBeInTheDocument()
+  })
+
   it('links a payment typed in by hand instead of adding a second one', async () => {
     const waiting = { ...issued(), settlement: { credited_minor: 0, paid_minor: 2725, balance_minor: 0, state: 'paid' as const },
       payments: [{ id: 'p-typed', paid_on: '2026-10-30', amount_minor: 2725, note: '', bank_transaction_id: null, bank_link: '' as const, created_at: '' }] }

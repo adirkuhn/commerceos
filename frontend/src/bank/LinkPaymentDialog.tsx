@@ -12,6 +12,11 @@ import { amountText, backdrop, input, label, overlay, panel, primary, secondary 
 
 const PER_PAGE = 20
 
+// The server searches the text only from this many letters and digits on;
+// a shorter text is left out of the search.
+const MIN_TEXT = 3
+const tooShort = (q: string) => q.trim() !== '' && (q.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < MIN_TEXT
+
 interface Filters { q: string; from: string; to: string; min: string; max: string }
 const noFilters: Filters = { q: '', from: '', to: '', min: '', max: '' }
 
@@ -163,7 +168,9 @@ export function LinkPaymentDialog({ token, kind, documentId, onClose, onLinked }
         <form onSubmit={search} className="grid grid-cols-2 sm:grid-cols-6 gap-2 mb-3 items-end">
           <div className="col-span-2">
             <label htmlFor="lp-q" className={label}>{t('linkPayment.text')}</label>
-            <input id="lp-q" value={filters.q} onChange={set('q')} placeholder={t('linkPayment.textHint')} className={input} />
+            <input id="lp-q" value={filters.q} onChange={set('q')} placeholder={t('linkPayment.textHint')} className={input}
+              aria-describedby={tooShort(filters.q) ? 'lp-q-short' : undefined} />
+            {tooShort(filters.q) && <p id="lp-q-short" className="mt-0.5 text-2xs text-warning">{t('linkPayment.textTooShort')}</p>}
           </div>
           <div>
             <label htmlFor="lp-from" className={label}>{t('linkPayment.from')}</label>

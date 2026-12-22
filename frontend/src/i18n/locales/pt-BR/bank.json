@@ -630,6 +630,7 @@
     "failed": "Não deu certo.",
     "text": "Nome, IBAN, descrição ou referência",
     "textHint": "ex.: 2026-0042",
+    "textTooShort": "Digite pelo menos 3 letras ou números para buscar no texto",
     "from": "De",
     "to": "Até",
     "amountMin": "Valor a partir de",

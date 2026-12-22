@@ -628,6 +628,7 @@
     "failed": "Dat is niet gelukt.",
     "text": "Naam, IBAN, omschrijving of kenmerk",
     "textHint": "bijv. 2026-0042",
+    "textTooShort": "Typ minstens 3 letters of cijfers om in de tekst te zoeken",
     "from": "Van",
     "to": "Tot",
     "amountMin": "Bedrag vanaf",
