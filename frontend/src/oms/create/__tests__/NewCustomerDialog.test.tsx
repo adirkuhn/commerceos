@@ -4,9 +4,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 
 vi.mock('../../../customers/api', () => ({ createCustomer: vi.fn() }))
 import { createCustomer } from '../../../customers/api'
+const availability = { vies: false, kvk: false, kvk_source: '' as '' | 'api' | 'website', token: 'tok' }
+vi.mock('../../../lookups/useLookupAvailability', () => ({ useLookupAvailability: () => availability }))
+vi.mock('../../../lookups/api', async importOriginal => ({ ...await importOriginal<object>(), searchKvk: vi.fn(), getKvkProfile: vi.fn() }))
+import * as lookupsApi from '../../../lookups/api'
 import { NewCustomerDialog } from '../NewCustomerDialog'
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => { vi.clearAllMocks(); availability.kvk = false })
 
 function fillAddress() {
   fireEvent.change(screen.getByLabelText('Street and number'), { target: { value: 'Bosweg 19' } })
@@ -64,5 +68,55 @@ describe('NewCustomerDialog', () => {
     fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Bruno' } })
     fireEvent.click(screen.getByRole('button', { name: 'Create customer' }))
     expect(await screen.findByText('boom')).toBeInTheDocument()
+  })
+
+  it('a business picked in Find in KVK fills in its address, keeping what KVK does not know', async () => {
+    availability.kvk = true
+    vi.mocked(lookupsApi.searchKvk).mockResolvedValue([
+      { kvk_number: '12345678', establishment_number: '', name: 'Example Abroad B.V.', street: '', city: 'Antwerpen', main: true },
+    ])
+    vi.mocked(lookupsApi.getKvkProfile).mockResolvedValue({
+      kvk_number: '12345678', establishment_number: '', name: 'Example Abroad B.V.', trade_names: [], legal_form: 'B.V.',
+      address: { street: 'Voorbeeldlaan', house_number: '7', postal_code: '', city: 'Antwerpen', country: '' },
+    })
+    vi.mocked(createCustomer).mockResolvedValue({ id: 'c-9' } as never)
+    render(<NewCustomerDialog token="tok" onClose={vi.fn()} onCreated={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Company' }))
+    fireEvent.change(screen.getByLabelText('Postcode'), { target: { value: '2000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Find in KVK' }))
+    fireEvent.change(screen.getByLabelText('KVK number or name'), { target: { value: 'Example Abroad' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Example Abroad B.V./ }))
+
+    await waitFor(() => expect(screen.getByLabelText('Street and number')).toHaveValue('Voorbeeldlaan 7'))
+    expect(screen.getByLabelText('Company name')).toHaveValue('Example Abroad B.V.')
+    expect(screen.getByLabelText('KVK number')).toHaveValue('12345678')
+    expect(screen.getByLabelText('Postcode')).toHaveValue('2000')
+    expect(screen.getByLabelText('City')).toHaveValue('Antwerpen')
+    expect(screen.getByLabelText('Country')).toHaveValue('NL')
+  })
+
+  it('a business chosen from the KVK suggestions fills in the address', async () => {
+    availability.kvk = true
+    vi.mocked(lookupsApi.searchKvk).mockResolvedValue([
+      { kvk_number: '12345678', establishment_number: '000012345678', name: 'Example Shop B.V.', street: 'Voorbeeldstraat 1a', city: 'Utrecht', main: true },
+    ])
+    vi.mocked(lookupsApi.getKvkProfile).mockResolvedValue({
+      kvk_number: '12345678', establishment_number: '000012345678', name: 'Example Shop B.V.', trade_names: [], legal_form: 'B.V.',
+      address: { street: 'Voorbeeldstraat', house_number: '1a', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' },
+    })
+    render(<NewCustomerDialog token="tok" onClose={vi.fn()} onCreated={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Company' }))
+    fireEvent.change(screen.getByLabelText('Company name'), { target: { value: 'Example sh' } })
+    const input = screen.getByLabelText('Company name')
+    await screen.findByRole('option', { name: /Example Shop B.V./ })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    await waitFor(() => expect(screen.getByLabelText('Street and number')).toHaveValue('Voorbeeldstraat 1a'))
+    expect(screen.getByLabelText('Postcode')).toHaveValue('1234 AB')
+    expect(screen.getByLabelText('City')).toHaveValue('Utrecht')
+    expect(createCustomer).not.toHaveBeenCalled()
   })
 })

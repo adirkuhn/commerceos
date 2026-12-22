@@ -113,7 +113,8 @@ export function CustomerEditPage({ customer, onCreate, onUpdate, onClose }: Cust
           <form id="customer-form" onSubmit={handleSave} className="space-y-5">
             <div className="rounded-xl border border-line p-4 space-y-3">
               <h3 className="text-xs font-semibold text-ink">{t('edit.general')}</h3>
-              <CustomerIdentityFields idPrefix="customer" value={identity} onChange={setIdentity} showContactPerson={!customer} />
+              <CustomerIdentityFields idPrefix="customer" value={identity} onChange={setIdentity} showContactPerson={!customer}
+                onKvkAddress={fill => setBilling(b => ({ ...b, ...fill }))} />
               {formError && (
                 <p className="text-xs text-danger bg-red-50 dark:bg-red-500/10 rounded-lg px-2 py-1.5">{formError}</p>
               )}

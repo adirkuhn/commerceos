@@ -59,7 +59,8 @@ export function NewCustomerDialog({ token, onClose, onCreated }: { token: string
           <h3 className="text-sm font-semibold text-ink">{t('newCustomer.title')}</h3>
           <button type="button" onClick={onClose} aria-label={t('common:actions.close')}><X size={14} className="text-ink-4" /></button>
         </div>
-        <CustomerIdentityFields idPrefix="new-customer" value={identity} onChange={setIdentity} showContactPerson showPhone />
+        <CustomerIdentityFields idPrefix="new-customer" value={identity} onChange={setIdentity} showContactPerson showPhone
+          onKvkAddress={fill => setAddress(prev => ({ ...prev, ...fill }))} />
         <fieldset className="space-y-2">
           <legend className="text-xs font-semibold text-ink">{t('newCustomer.address')}</legend>
           <div className="grid grid-cols-2 gap-3">

@@ -4,6 +4,7 @@ import type { SupplierDetails } from '../types'
 import { KvkFinder } from '../../lookups/KvkFinder'
 import { VatCheckButton } from '../../lookups/VatCheckButton'
 import type { KvkProfile } from '../../lookups/types'
+import { kvkAddressFill } from '../../lookups/kvkAddress'
 
 const labelClass = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const inputClass = 'w-full px-3 py-2 text-xs rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus transition-shadow'
@@ -27,11 +28,11 @@ export function SupplierDetailsFields({ value, onChange }: { value: SupplierDeta
   // fromKvk fills the address and KVK number of a business picked in the
   // KVK register; nothing is saved until the supplier is.
   const fromKvk = (p: KvkProfile) => {
-    const a = p.address
-    const street = [a.street, a.house_number].filter(Boolean).join(' ')
+    // A supplier keeps no country: KVK's is left out.
+    const { address_1, postcode, city } = kvkAddressFill(p.address)
     onChange({
-      ...value, kvk_number: p.kvk_number, address_1: street || value.address_1,
-      postcode: a.postal_code || value.postcode, city: a.city || value.city,
+      ...value, kvk_number: p.kvk_number, address_1: address_1 ?? value.address_1,
+      postcode: postcode ?? value.postcode, city: city ?? value.city,
     })
   }
   return (

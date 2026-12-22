@@ -62,7 +62,10 @@
     "loading": "Carregando dados",
     "failed": "Não foi possível pesquisar no registro do KVK.",
     "close": "Fechar",
-    "websiteNote": "Experimental: busca pelo site do KVK, que nem sempre responde."
+    "websiteNote": "Experimental: busca pelo site do KVK, que nem sempre responde.",
+    "suggestions": "Sugestões da KVK",
+    "suggestionsPaused": "As sugestões da KVK estão pausadas por um momento.",
+    "suggestionFailed": "Não foi possível carregar esta empresa da KVK."
   },
   "icp": {
     "checked": "VIES: válido",

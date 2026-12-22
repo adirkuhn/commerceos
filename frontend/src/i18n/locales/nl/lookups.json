@@ -62,7 +62,10 @@
     "loading": "Gegevens laden",
     "failed": "Kon niet zoeken in het KVK-register.",
     "close": "Sluiten",
-    "websiteNote": "Experimenteel: zoekt via de KVK-website, die niet altijd antwoordt."
+    "websiteNote": "Experimenteel: zoekt via de KVK-website, die niet altijd antwoordt.",
+    "suggestions": "KVK-suggesties",
+    "suggestionsPaused": "KVK-suggesties zijn even gepauzeerd.",
+    "suggestionFailed": "Kon dit bedrijf niet ophalen bij de KVK."
   },
   "icp": {
     "checked": "VIES: geldig",

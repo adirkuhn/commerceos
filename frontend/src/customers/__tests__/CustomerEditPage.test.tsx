@@ -10,6 +10,10 @@ vi.mock('../api', () => ({
   }]),
   addShippingAddress: vi.fn(), updateShippingAddress: vi.fn(), removeShippingAddress: vi.fn(), setDefaultShippingAddress: vi.fn(),
 }))
+const availability = { vies: false, kvk: false, kvk_source: '' as '' | 'api' | 'website', token: 'tok' }
+vi.mock('../../lookups/useLookupAvailability', () => ({ useLookupAvailability: () => availability }))
+vi.mock('../../lookups/api', async importOriginal => ({ ...await importOriginal<object>(), searchKvk: vi.fn(), getKvkProfile: vi.fn() }))
+import * as lookupsApi from '../../lookups/api'
 import { CustomerEditPage } from '../CustomerEditPage'
 import type { Customer } from '../types'
 
@@ -152,5 +156,32 @@ describe('CustomerEditPage', () => {
 
     await waitFor(() => expect(onCreate).toHaveBeenCalled())
     expect(onCreate.mock.calls[0][0]).toMatchObject({ invoicing: { payment_term_days: 14, language: '' } })
+  })
+
+  it('a business chosen from the KVK suggestions fills in its name, KVK number and billing address', async () => {
+    availability.kvk = true
+    vi.mocked(lookupsApi.searchKvk).mockResolvedValue([
+      { kvk_number: '12345678', establishment_number: '000012345678', name: 'Example Shop B.V.', street: 'Voorbeeldstraat 1a', city: 'Utrecht', main: true },
+    ])
+    vi.mocked(lookupsApi.getKvkProfile).mockResolvedValue({
+      kvk_number: '12345678', establishment_number: '000012345678', name: 'Example Shop B.V.', trade_names: [], legal_form: 'B.V.',
+      address: { street: 'Voorbeeldstraat', house_number: '1a', postal_code: '1234 AB', city: 'Utrecht', country: 'NL' },
+    })
+    const onCreate = vi.fn().mockResolvedValue(company)
+    render(<CustomerEditPage customer={null} onCreate={onCreate} onUpdate={vi.fn()} onClose={vi.fn()} />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Company' }))
+    fireEvent.change(screen.getByLabelText('Billing address line 2'), { target: { value: 'Unit 4' } })
+    fireEvent.change(screen.getByLabelText('Company name'), { target: { value: 'Example sh' } })
+    fireEvent.mouseDown(await screen.findByRole('option', { name: /Example Shop B.V./ }))
+
+    await waitFor(() => expect(screen.getByLabelText('KVK number')).toHaveValue('12345678'))
+    expect(screen.getByLabelText('Company name')).toHaveValue('Example Shop B.V.')
+    expect(screen.getByLabelText('Billing address line 1')).toHaveValue('Voorbeeldstraat 1a')
+    expect(screen.getByLabelText('Billing address line 2')).toHaveValue('Unit 4')
+    expect(screen.getByLabelText('Billing postcode')).toHaveValue('1234 AB')
+    expect(screen.getByLabelText('Billing city')).toHaveValue('Utrecht')
+    expect(screen.getByLabelText('Billing country')).toHaveValue('NL')
+    availability.kvk = false
   })
 })
