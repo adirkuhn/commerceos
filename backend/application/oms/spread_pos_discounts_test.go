@@ -236,3 +236,21 @@ func TestReceivePOSSalesOrder_aSaleWithATillDiscountAddsUp(t *testing.T) {
 	}
 	assert.Equal(t, int64(333+1210+777-101), lines)
 }
+
+// Two runs overlap: the second lists an order, the first spreads its
+// discount, then the second reads its lines. It adds up now, so it is
+// left out, not called still off.
+func TestSpreadPOSDiscounts_anOrderSpreadAfterTheBatchWasListedIsLeftOut(t *testing.T) {
+	f := newSpreadFixture(t, 1, omsDomain.UnspreadPOSDiscount{Order: tillOrder("o1")})
+	ls := f.lines.lines["o1"]
+	ls[0].TotalMinorUnits, ls[0].TotalTaxMinorUnits = 981, 81
+	ls[1].TotalMinorUnits, ls[1].TotalTaxMinorUnits = 1962, 162
+
+	res, err := f.uc.Execute(context.Background(), appoms.SpreadPOSDiscountsInput{Apply: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, res.Processed)
+	assert.Empty(t, res.Orders)
+	assert.Empty(t, res.Skipped)
+	assert.Empty(t, f.lines.updates)
+}
