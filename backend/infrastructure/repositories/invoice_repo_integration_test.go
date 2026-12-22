@@ -262,7 +262,16 @@ func TestInvoiceRepo_PaymentsAndCreditNotes(t *testing.T) {
 		assert.Len(t, listed[0].Payments, 1)
 		assert.Len(t, listed[0].CreditNotes, 1)
 
+		// The order's id on the payment goes with it; an import's stays, so
+		// a run of the import again does not bring back a payment deleted
+		// by hand (#282).
+		require.NoError(t, tx(ctx).Exec(`INSERT INTO external_refs (tenant_id, entity, entity_id, source, connection_id, external_id) VALUES
+			(?, 'invoice_payment', ?, 'order', '', 'order-282'), (?, 'invoice_payment', ?, 'bookkeeping_import', 'adm-1', 'pay-282')`,
+			inv.TenantID, p.ID, inv.TenantID, p.ID).Error)
 		require.NoError(t, repo.DeletePayment(ctx, inv.ID, p.ID))
+		var sources []string
+		require.NoError(t, tx(ctx).Raw(`SELECT source FROM external_refs WHERE entity = 'invoice_payment' AND entity_id = ?`, p.ID).Scan(&sources).Error)
+		assert.Equal(t, []string{"bookkeeping_import"}, sources)
 		assert.ErrorIs(t, repo.DeletePayment(ctx, inv.ID, p.ID), invoices.ErrPaymentNotFound)
 		assert.ErrorIs(t, repo.DeletePayment(ctx, note.ID, p.ID), invoices.ErrPaymentNotFound)
 		return nil

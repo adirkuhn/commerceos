@@ -372,10 +372,11 @@ func (r *InvoiceRepo) DeletePayment(ctx context.Context, invoiceID, paymentID st
 	if res.RowsAffected == 0 {
 		return invoices.ErrPaymentNotFound
 	}
-	// The ids sources gave the payment go with it (external_refs has no
-	// foreign key): a source that records it again, such as the order
-	// rule after its order was paid again, records it anew.
-	if err := tx.Exec("DELETE FROM external_refs WHERE entity = 'invoice_payment' AND entity_id = ?", paymentID).Error; err != nil {
+	// The order's id on the payment goes with it (external_refs has no
+	// foreign key), so the order rule records it anew once its order is
+	// paid again. Other sources' ids stay: a run of the bookkeeping import
+	// again must not bring back a payment the shop deleted by hand.
+	if err := tx.Exec("DELETE FROM external_refs WHERE entity = 'invoice_payment' AND entity_id = ? AND source = 'order'", paymentID).Error; err != nil {
 		return fmt.Errorf("invoiceRepo.DeletePayment: %w", err)
 	}
 	return nil
