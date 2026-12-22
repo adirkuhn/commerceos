@@ -268,6 +268,9 @@ func (s *Service) SettleFromOrder(ctx context.Context, invoiceID string) (*invoi
 		if err != nil {
 			return err
 		}
+		if inv, err = s.lockForOrderPayment(ctx, *inv); err != nil {
+			return err
+		}
 		if inv.Status != invoices.Issued {
 			return invoices.ErrNotIssued
 		}

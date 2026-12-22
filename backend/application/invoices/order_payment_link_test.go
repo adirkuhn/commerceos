@@ -8,6 +8,7 @@ import (
 
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/dedupe"
+	"github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/paydedupe"
 )
 
@@ -15,6 +16,7 @@ import (
 // order's id the payment keeps (external_refs), in both directions.
 func TestPaymentsFromOrder_areThePaymentsRecordedFromTheOrder(t *testing.T) {
 	d := newDeps()
+	d.orders = stubOrders{order: oms.SalesOrder{ID: "order-1"}}
 	inv := issuedInvoice(t, d)
 	stored := d.repo.byID[inv.ID]
 	stored.SalesOrderID = str("order-1")
@@ -48,7 +50,11 @@ func TestPaymentsFromOrder_areThePaymentsRecordedFromTheOrder(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, order)
 
-	none, pays, err := svc().PaymentsFromOrderInTx(shopCtx(), "order-2")
+	_, _, err = svc().PaymentsFromOrderInTx(shopCtx(), "order-2")
+	assert.ErrorIs(t, err, oms.ErrSalesOrderNotFound, "no order to lock")
+
+	d.orders = stubOrders{order: oms.SalesOrder{ID: "order-3"}}
+	none, pays, err := svc().PaymentsFromOrderInTx(shopCtx(), "order-3")
 	require.NoError(t, err)
 	assert.Nil(t, none, "an order without invoice")
 	assert.Empty(t, pays)

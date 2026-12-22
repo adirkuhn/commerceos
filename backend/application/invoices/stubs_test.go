@@ -202,6 +202,9 @@ func (s stubOrders) FindByID(_ context.Context, id string) (*oms.SalesOrder, err
 	o := s.order
 	return &o, nil
 }
+func (s stubOrders) GetForUpdate(ctx context.Context, id string) (*oms.SalesOrder, error) {
+	return s.FindByID(ctx, id)
+}
 func (s stubOrders) ListAllBySalesOrder(context.Context, string) ([]oms.SalesOrderLineItem, error) {
 	return s.lines, nil
 }

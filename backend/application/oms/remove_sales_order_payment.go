@@ -191,14 +191,16 @@ func hasPayment(pays []invoicesDomain.Payment, id string) bool {
 	return false
 }
 
-// load is the order, its invoice and the payments on it recorded from the
-// order's payment.
+// load locks the order's row and then its invoice's
+// (PaymentsFromOrderInTx: the order first, as every change of both does)
+// and is the order, its invoice and the payments on it recorded from the
+// order's payment, read after the locks.
 func (uc *SalesOrderPaymentRemovalUseCase) load(ctx context.Context, salesOrderID string) (*omsDomain.SalesOrder, *invoicesDomain.Invoice, []invoicesDomain.Payment, error) {
-	order, err := uc.d.Orders.FindByID(ctx, salesOrderID)
+	inv, pays, err := uc.d.Invoices.PaymentsFromOrderInTx(ctx, salesOrderID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	inv, pays, err := uc.d.Invoices.PaymentsFromOrderInTx(ctx, salesOrderID)
+	order, err := uc.d.Orders.FindByID(ctx, salesOrderID)
 	if err != nil {
 		return nil, nil, nil, err
 	}
