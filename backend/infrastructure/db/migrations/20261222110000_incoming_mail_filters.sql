@@ -6,7 +6,7 @@
 -- the domain of a supplier's email address, or of a mail that brought a
 -- document a supplier was set on. mail_domain() reads the domain of an
 -- address, bare or as "Name <a@b.com>", lower-cased; the indexes on it
--- (20261221235100, 20261221235200) keep that lookup an index scan.
+-- (20261222110100, 20261222110200) keep that lookup an index scan.
 -- +goose StatementBegin
 CREATE FUNCTION mail_domain(v TEXT) RETURNS TEXT
     LANGUAGE sql IMMUTABLE PARALLEL SAFE

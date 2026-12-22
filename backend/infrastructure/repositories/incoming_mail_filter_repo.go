@@ -113,7 +113,7 @@ func (r *IncomingMailFilterRepo) DeleteIgnored(ctx context.Context, id string) e
 
 // KnownSupplier looks the address's domain up among the suppliers' email
 // addresses and the mails that brought a document a supplier was set on;
-// both by mail_domain() indexes (migrations 20261221235100, 20261221235200).
+// both by mail_domain() indexes (migrations 20261222110100, 20261222110200).
 func (r *IncomingMailFilterRepo) KnownSupplier(ctx context.Context, address string) (bool, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
