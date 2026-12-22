@@ -49,6 +49,8 @@ type memInvoices struct {
 	payErr error
 	// lastFilter is what List was last asked for.
 	lastFilter invoices.Filter
+	// locked are the invoices read for update, in order.
+	locked []string
 }
 
 func newMemInvoices() *memInvoices {
@@ -122,6 +124,10 @@ func (m *memInvoices) Get(_ context.Context, id string) (*invoices.Invoice, erro
 	}
 	inv = m.read(inv)
 	return &inv, nil
+}
+func (m *memInvoices) GetForUpdate(ctx context.Context, id string) (*invoices.Invoice, error) {
+	m.locked = append(m.locked, id)
+	return m.Get(ctx, id)
 }
 func (m *memInvoices) Update(_ context.Context, inv *invoices.Invoice) error {
 	if _, ok := m.byID[inv.ID]; !ok {

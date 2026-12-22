@@ -110,7 +110,8 @@
     "sendIssueConfirm": "Maken en doorgaan",
     "reopenedTitle": "Factuur {{number}} (heropend)",
     "reopenedNotice": "Deze factuur is heropend om te herstellen. Ze houdt haar nummer {{number}} en haar factuurdatum: geef haar opnieuw uit als ze klopt. Tot dan staat ze niet in de boekhouding of de btw-aangifte.",
-    "issueDateKept": "Blijft, met het nummer."
+    "issueDateKept": "Blijft, met het nummer.",
+    "workflowKept": "Blijft, met het nummer uit de reeks ervan. Verplaats de factuur naar een andere workflow als ze opnieuw is uitgegeven."
   },
   "totals": {
     "net": "Subtotaal",

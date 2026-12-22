@@ -83,7 +83,9 @@ func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in Paymen
 
 // recordPayment is RecordPayment in the caller's transaction.
 func (s *Service) recordPayment(ctx context.Context, invoiceID string, in PaymentInput) (*invoices.Invoice, error) {
-	inv, err := s.repo.Get(ctx, invoiceID)
+	// Locked first, so a reopen of it at the same time goes one way: the
+	// payment is refused on the draft, or the reopen on the payment.
+	inv, err := s.repo.GetForUpdate(ctx, invoiceID)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +108,7 @@ func (s *Service) recordPayment(ctx context.Context, invoiceID string, in Paymen
 // bank transaction), in the caller's transaction: the same rules and
 // event as RecordPayment.
 func (s *Service) AddPaymentInTx(ctx context.Context, p *invoices.Payment) error {
-	inv, err := s.repo.Get(ctx, p.InvoiceID)
+	inv, err := s.repo.GetForUpdate(ctx, p.InvoiceID)
 	if err != nil {
 		return err
 	}

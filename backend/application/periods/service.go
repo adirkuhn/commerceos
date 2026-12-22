@@ -52,6 +52,9 @@ type Deps struct {
 	Chart   Chart
 	Outbox  eventrecord.Enqueuer
 	Now     func() time.Time
+	// Reopened finds invoices reopened from issued, which hold a year
+	// open until issued again; nil checks none.
+	Reopened periods.ReopenedInvoices
 }
 
 type Service struct{ d Deps }
@@ -322,6 +325,13 @@ func (s *Service) preview(ctx context.Context, ov Overview, id string) (Preview,
 	}
 	out.Year = *y
 	out.Blocked = periods.CanClose(ov.Years, id, ov.Today)
+	if out.Blocked == nil && s.d.Reopened != nil {
+		numbers, err := s.d.Reopened.KeptNumbersBetween(ctx, y.Start, y.End)
+		if err != nil {
+			return out, err
+		}
+		out.Blocked = periods.CheckNoReopened(numbers)
+	}
 	acc, err := s.resultAccount(ctx)
 	if err != nil {
 		return out, err

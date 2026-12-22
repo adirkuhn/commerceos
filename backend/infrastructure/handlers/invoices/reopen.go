@@ -61,7 +61,8 @@ func (h *Handler) ReopenInvoice(c *gin.Context, id string) {
 // keeps its number may not do: 409.
 func reopenRefused(err error) bool {
 	for _, e := range []error{invoices.ErrReopenExternal, invoices.ErrReopenOrder, invoices.ErrReopenSent, invoices.ErrReopenPaid,
-		invoices.ErrReopenCredited, invoices.ErrReopenPeriodLocked, invoices.ErrNumberKept, invoices.ErrNumberKeptDate} {
+		invoices.ErrReopenCredited, invoices.ErrReopenPeriodLocked, invoices.ErrNumberKept, invoices.ErrNumberKeptDate,
+		invoices.ErrNumberKeptWorkflow} {
 		if errors.Is(err, e) {
 			return true
 		}

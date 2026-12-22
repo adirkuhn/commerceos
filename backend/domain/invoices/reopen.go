@@ -30,6 +30,10 @@ var (
 	// its number stays in order with the invoices around it.
 	ErrNumberKeptDate = errs.New("INVOICE_NUMBER_KEPT_DATE",
 		"a reopened invoice keeps the issue date its number was given on; to date it otherwise, issue it again and make a credit note and a new invoice")
+	// ErrNumberKeptWorkflow: a reopened draft's number is of its
+	// workflow's series, so it stays in that workflow until issued again.
+	ErrNumberKeptWorkflow = errs.New("INVOICE_NUMBER_KEPT_WORKFLOW",
+		"a reopened invoice keeps the workflow its number was given in; issue it again, then move it to another workflow")
 	// ErrNumberKept: a draft that keeps the number it was issued with is
 	// never deleted (nor merged away): that would leave a gap in the series.
 	ErrNumberKept = errs.New("INVOICE_NUMBER_KEPT",
@@ -83,10 +87,17 @@ func (i *Invoice) Reopen(now time.Time) {
 // when it is issued again.
 func (i Invoice) NumberKept() bool { return i.Status == Draft && i.Number != "" }
 
-// KeepNumberDate holds a reopened draft, saved again as next, to the
-// issue date prev had: none typed keeps it, another day is refused.
-func KeepNumberDate(prev Invoice, next *Invoice) error {
-	if !prev.NumberKept() || prev.IssueDate == nil {
+// KeepNumbered holds a reopened draft, saved again as next, to what its
+// number was given with: the issue date prev had (none typed keeps it,
+// another day is refused) and its workflow, whose series it is in.
+func KeepNumbered(prev Invoice, next *Invoice) error {
+	if !prev.NumberKept() {
+		return nil
+	}
+	if !sameID(prev.WorkflowID, next.WorkflowID) {
+		return ErrNumberKeptWorkflow
+	}
+	if prev.IssueDate == nil {
 		return nil
 	}
 	if next.IssueDate == nil {

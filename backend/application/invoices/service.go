@@ -233,7 +233,11 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			return err
 		}
 		keepCopied(before.Lines, in.Lines, inv)
-		if err := invoices.KeepNumberDate(before, inv); err != nil {
+		if before.NumberKept() && in.WorkflowID == nil {
+			// None picked keeps the workflow its number is of.
+			inv.WorkflowID = before.WorkflowID
+		}
+		if err := invoices.KeepNumbered(before, inv); err != nil {
 			return err
 		}
 		if inv.IsCreditNote() {

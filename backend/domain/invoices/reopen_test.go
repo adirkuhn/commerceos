@@ -112,7 +112,7 @@ func TestNumberKept_OnlyAReopenedDraft(t *testing.T) {
 	assert.False(t, issuedForReopen(t).NumberKept(), "an issued invoice is numbered, not reserving")
 }
 
-func TestKeepNumberDate(t *testing.T) {
+func TestKeepNumbered(t *testing.T) {
 	prev := issuedForReopen(t)
 	prev.Reopen(day)
 	other := day.AddDate(0, 0, 1)
@@ -120,15 +120,31 @@ func TestKeepNumberDate(t *testing.T) {
 
 	next := prev
 	next.IssueDate = nil
-	require.NoError(t, invoices.KeepNumberDate(prev, &next))
+	require.NoError(t, invoices.KeepNumbered(prev, &next))
 	assert.Equal(t, day, *next.IssueDate, "none typed keeps it")
 
 	next.IssueDate = &same
-	assert.NoError(t, invoices.KeepNumberDate(prev, &next), "the same day")
+	assert.NoError(t, invoices.KeepNumbered(prev, &next), "the same day")
 
 	next.IssueDate = &other
-	assert.ErrorIs(t, invoices.KeepNumberDate(prev, &next), invoices.ErrNumberKeptDate)
+	assert.ErrorIs(t, invoices.KeepNumbered(prev, &next), invoices.ErrNumberKeptDate)
 
 	fresh := draft()
-	assert.NoError(t, invoices.KeepNumberDate(fresh, &next), "a new draft dates freely")
+	assert.NoError(t, invoices.KeepNumbered(fresh, &next), "a new draft dates freely")
+}
+
+func TestKeepNumbered_KeepsItsWorkflow(t *testing.T) {
+	prev := issuedForReopen(t)
+	prev.WorkflowID = ptr("wf-standard")
+	prev.Reopen(day)
+
+	next := prev
+	next.WorkflowID = ptr("wf-trade")
+	assert.ErrorIs(t, invoices.KeepNumbered(prev, &next), invoices.ErrNumberKeptWorkflow, "its number is of its workflow's series")
+
+	next.WorkflowID = ptr("wf-standard")
+	assert.NoError(t, invoices.KeepNumbered(prev, &next))
+
+	fresh := draft()
+	assert.NoError(t, invoices.KeepNumbered(fresh, &next), "a new draft picks any workflow")
 }

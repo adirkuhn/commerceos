@@ -310,11 +310,16 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
             {!isCreditNote && (
               <RailSection title={t('workflows:picker.label')}>
                 <label htmlFor="invoice-workflow" className="sr-only">{t('workflows:picker.label')}</label>
-                {/* A new workflow brings its own payment term. */}
-                <WorkflowSelect token={token} id="invoice-workflow" value={draft.workflowId} describedBy="invoice-workflow-help"
-                  onChange={id => setDraft(d => ({ ...d, workflowId: id, paymentTerm: '' }))}
-                  className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus" />
-                <p id="invoice-workflow-help" className="mt-1 text-2xs text-ink-4">{t('workflows:picker.help')}</p>
+                {numberKept
+                  // Its number is of its workflow's series: it stays there until issued again.
+                  ? <p className="text-2xs text-ink-4">{t('editor.workflowKept')}</p>
+                  : <>
+                    {/* A new workflow brings its own payment term. */}
+                    <WorkflowSelect token={token} id="invoice-workflow" value={draft.workflowId} describedBy="invoice-workflow-help"
+                      onChange={id => setDraft(d => ({ ...d, workflowId: id, paymentTerm: '' }))}
+                      className="w-full px-3 py-1.5 text-xs rounded-lg bg-raised border border-line text-ink outline-none focus:ring-1 focus:ring-focus" />
+                    <p id="invoice-workflow-help" className="mt-1 text-2xs text-ink-4">{t('workflows:picker.help')}</p>
+                  </>}
               </RailSection>
             )}
             <RailSection title={t('documents:layoutSection')}>

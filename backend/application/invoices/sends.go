@@ -61,8 +61,13 @@ func (s *Service) Send(ctx context.Context, invoiceID, id string) (*invoices.Sen
 func (s *Service) RecordSend(ctx context.Context, snd *invoices.Send) (*invoices.Send, error) {
 	var prev *invoices.Send
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		inv, err := s.repo.Get(ctx, snd.InvoiceID)
+		// Locked first and checked again under the lock: an invoice
+		// reopened meanwhile is a draft, and is not sent.
+		inv, err := s.repo.GetForUpdate(ctx, snd.InvoiceID)
 		if err != nil {
+			return err
+		}
+		if err := inv.CanSend(); err != nil {
 			return err
 		}
 		snd.TenantID = tenant.IDFromContext(ctx)

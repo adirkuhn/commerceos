@@ -76,7 +76,8 @@ func (s *Service) Reopen(ctx context.Context, id string) (*invoices.Invoice, err
 	}
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
-		inv, err := s.repo.Get(ctx, id)
+		// Locked first: a payment or send of it waits, and is then refused.
+		inv, err := s.repo.GetForUpdate(ctx, id)
 		if err != nil {
 			return err
 		}

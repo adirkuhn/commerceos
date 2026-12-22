@@ -110,7 +110,8 @@
     "sendIssueConfirm": "Issue and continue",
     "reopenedTitle": "Invoice {{number}} (reopened)",
     "reopenedNotice": "This invoice was reopened to be fixed. It keeps its number {{number}} and its invoice date: issue it again when it is right. Until then it is not in the books or the VAT return.",
-    "issueDateKept": "Kept with its number."
+    "issueDateKept": "Kept with its number.",
+    "workflowKept": "Kept with its number, whose series it is in. Move it to another workflow once it is issued again."
   },
   "totals": {
     "net": "Subtotal",

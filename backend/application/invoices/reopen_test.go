@@ -121,3 +121,80 @@ func TestReopened_DraftKeepsItsIssueDateAndIsNeverDeleted(t *testing.T) {
 	assert.ErrorIs(t, svc(t).DeleteDraft(shopCtx(), inv.ID), invoices.ErrNumberKept, "no gap in the series")
 	assert.Contains(t, d.repo.byID, inv.ID)
 }
+
+// creates keeps the sends made.
+type creates struct {
+	invoices.SendRepository
+	made int
+}
+
+func (c *creates) Create(context.Context, *invoices.Send) (*invoices.Send, error) {
+	c.made++
+	return nil, nil
+}
+
+// A reopen, a payment and a send of one invoice each lock its row first
+// and decide on what they read under the lock.
+func TestReopen_PaymentAndSend_LockTheInvoiceFirst(t *testing.T) {
+	d := newDeps()
+	svc, inv := reopenable(t, d, fakeReopenFacts{}, periods.Lock{})
+
+	_, err := svc(t).Reopen(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{inv.ID}, d.repo.locked, "reopen locks")
+
+	_, err = svc(t).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: 100})
+	assert.ErrorIs(t, err, invoices.ErrNotIssued, "the payment sees the draft it waited for")
+	assert.Equal(t, []string{inv.ID, inv.ID}, d.repo.locked, "the payment locks")
+
+	sends := &creates{}
+	snd, err := invoices.NewSend(inv.ID, invoices.SendRequest{Method: invoices.SendManual}, "user-1", today)
+	require.NoError(t, err)
+	_, err = svc(t).WithSends(sends).RecordSend(shopCtx(), snd)
+	assert.ErrorIs(t, err, invoices.ErrNotIssued, "a reopened invoice is not sent")
+	assert.Zero(t, sends.made, "no send kept")
+	assert.Equal(t, []string{inv.ID, inv.ID, inv.ID}, d.repo.locked, "the send locks")
+}
+
+func TestReopened_DraftKeepsItsWorkflow(t *testing.T) {
+	d := newDeps()
+	svc, inv := reopenable(t, d, fakeReopenFacts{}, periods.Lock{})
+	_, err := svc(t).Reopen(shopCtx(), inv.ID)
+	require.NoError(t, err)
+
+	_, err = svc(t).UpdateDraft(shopCtx(), inv.ID, appinvoices.DraftInput{CustomerID: str("cust-1"), IssueDate: inv.IssueDate,
+		WorkflowID: str("wf-other"), Lines: []appinvoices.LineInput{coffee()}})
+
+	assert.ErrorIs(t, err, invoices.ErrNumberKeptWorkflow)
+	assert.Nil(t, d.repo.byID[inv.ID].WorkflowID, "left as it was")
+}
+
+// A credit note reopened no longer counts against the invoice it
+// credits: that invoice is open to be paid again until the credit note
+// is issued again.
+func TestReopen_ACreditNoteReopensTheCreditedInvoicesBalance(t *testing.T) {
+	d := newDeps()
+	svc, inv := reopenable(t, d, fakeReopenFacts{}, periods.Lock{})
+	gross := inv.Totals().Gross
+	note, err := svc(t).CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	_, err = svc(t).Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+	credited, err := svc(t).Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	require.Equal(t, int64(0), credited.Settlement(today).Balance, "credited in full")
+
+	_, err = svc(t).Reopen(shopCtx(), note.ID)
+	require.NoError(t, err)
+
+	open, err := svc(t).Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, gross, open.Settlement(today).Balance, "its balance is open again")
+	assert.Empty(t, open.CreditNotes, "a reopened credit note credits nothing yet")
+
+	_, err = svc(t).Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+	again, err := svc(t).Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(0), again.Settlement(today).Balance, "credited again once issued again")
+}

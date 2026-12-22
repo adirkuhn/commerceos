@@ -19,11 +19,12 @@ BEGIN
 END $$;
 -- +goose StatementEnd
 
--- Every row already meets it (it is weaker than the old check), so it is
--- added without a scan under the table lock and validated after.
-ALTER TABLE invoices ADD CONSTRAINT invoices_issued_numbered CHECK (status = 'draft' OR number <> '') NOT VALID;
-ALTER TABLE invoices VALIDATE CONSTRAINT invoices_issued_numbered;
+-- Every row already meets it: it is weaker than the old check.
+ALTER TABLE invoices ADD CONSTRAINT invoices_issued_numbered CHECK (status = 'draft' OR number <> '');
 
 -- +goose Down
+-- Fails once an invoice has been reopened (a draft keeping its number
+-- breaks the old check): issue such drafts again before going back below
+-- this version.
 ALTER TABLE invoices DROP CONSTRAINT invoices_issued_numbered;
 ALTER TABLE invoices ADD CONSTRAINT invoices_check CHECK ((status = 'draft') = (number = ''));

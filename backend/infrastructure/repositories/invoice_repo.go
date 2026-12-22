@@ -184,6 +184,23 @@ func (r *InvoiceRepo) Get(ctx context.Context, id string) (*invoices.Invoice, er
 	return &out[0], nil
 }
 
+// GetForUpdate is Get after locking the invoice's row (SELECT … FOR
+// UPDATE) for the rest of the transaction.
+func (r *InvoiceRepo) GetForUpdate(ctx context.Context, id string) (*invoices.Invoice, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if err := tx.Raw(`SELECT id FROM invoices WHERE id = ? FOR UPDATE`, id).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo.GetForUpdate: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, invoices.ErrNotFound
+	}
+	return r.Get(ctx, id)
+}
+
 func (r *InvoiceRepo) FindBySalesOrder(ctx context.Context, salesOrderID string) (*invoices.Invoice, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {

@@ -473,6 +473,10 @@ type Filter struct {
 type Repository interface {
 	Create(ctx context.Context, inv *Invoice) error
 	Get(ctx context.Context, id string) (*Invoice, error)
+	// GetForUpdate is Get holding the invoice's row until the transaction
+	// ends: a reopen, a payment and a send of one invoice take turns, so
+	// each decides on what the one before it left.
+	GetForUpdate(ctx context.Context, id string) (*Invoice, error)
 	// Update replaces the invoice's fields and lines.
 	Update(ctx context.Context, inv *Invoice) error
 	Delete(ctx context.Context, id string) error

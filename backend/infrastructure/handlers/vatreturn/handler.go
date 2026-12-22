@@ -22,6 +22,7 @@ import (
 	appperiods "github.com/adirkuhn/commerceos/application/periods"
 	appvat "github.com/adirkuhn/commerceos/application/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -67,7 +68,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appvat.Service {
 	codes := repositories.NewVATCodeRepo(db)
 	return appvat.NewService(appvat.Deps{DB: db, Store: store, OSS: store, Layout: layout{periodsSvc}, Codes: codes,
 		Profile: repositories.NewCompanyProfileRepo(db), Checks: repositories.NewLookupRepo(),
-		Revenue: appbookkeeping.NewRevenueLinker(ledgerRepo, codes), Outbox: outbox})
+		Revenue: appbookkeeping.NewRevenueLinker(ledgerRepo, codes), Outbox: outbox, Reopened: repositories.NewInvoiceRepo(db)})
 }
 
 // Register mounts the VAT return API on rg.
@@ -86,7 +87,7 @@ var (
 	forbidden = []error{appvat.ErrOwnerOnly}
 	notFound  = []error{vatreturn.ErrPeriodNotFound, vat.ErrCodeNotFound}
 	conflict  = []error{vatreturn.ErrPeriodNotOver, vatreturn.ErrAlreadyFiled, vatreturn.ErrEarlierOpen, vatreturn.ErrNotFiled,
-		vatreturn.ErrNothingToCorrect, vatreturn.ErrOSSNotOver, vatreturn.ErrOSSFiled}
+		vatreturn.ErrNothingToCorrect, periods.ErrHasReopenedInvoice, vatreturn.ErrOSSNotOver, vatreturn.ErrOSSFiled}
 )
 
 func fail(c *gin.Context, err error) {

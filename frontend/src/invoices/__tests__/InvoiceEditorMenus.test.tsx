@@ -52,6 +52,8 @@ describe('InvoiceEditor header menus', () => {
     expect(screen.getByText(/It keeps its number 2026-0007/)).toBeInTheDocument()
     expect(screen.getByLabelText('Invoice date')).toHaveAttribute('readonly')
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Workflow' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Kept with its number, whose series it is in/)).toBeInTheDocument()
   })
 
   it('sending a draft issues it first, after asking, then hands over to the send form', async () => {
