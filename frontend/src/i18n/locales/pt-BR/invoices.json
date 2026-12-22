@@ -107,7 +107,10 @@
     "sendIssueMessage": "Este rascunho é emitido primeiro: recebe o número e não pode mais ser alterado. Depois o formulário de envio abre.",
     "sendIssueCreditTitle": "Emitir e enviar esta nota de crédito?",
     "sendIssueCreditMessage": "Esta nota de crédito é emitida primeiro: recebe o número e não pode mais ser alterada. Depois o formulário de envio abre.",
-    "sendIssueConfirm": "Emitir e continuar"
+    "sendIssueConfirm": "Emitir e continuar",
+    "reopenedTitle": "Fatura {{number}} (reaberta)",
+    "reopenedNotice": "Esta fatura foi reaberta para correção. Ela mantém o número {{number}} e a data da fatura: emita-a de novo quando estiver certa. Até lá ela não está na contabilidade nem na declaração de IVA.",
+    "issueDateKept": "Mantida com o número."
   },
   "totals": {
     "net": "Subtotal",
@@ -405,5 +408,14 @@
     "differs": "O pedido foi pago <0>{{paid}}</0>, a fatura soma <1>{{amount}}</1>. Registre o pagamento manualmente.",
     "failed": "Não foi possível registrar o pagamento do pedido.",
     "loadFailed": "Não foi possível ler o pagamento do pedido."
+  },
+  "reopen": {
+    "edit": "Editar",
+    "busy": "Reabrindo…",
+    "title": "Editar a fatura {{number}}?",
+    "message": "A fatura volta a rascunho. O número {{number}} é mantido, e emiti-la de novo o reutiliza.",
+    "confirm": "Editar fatura",
+    "failed": "Não foi possível reabrir a fatura",
+    "unavailable": "Não foi possível verificar se esta fatura pode ser editada"
   }
 }

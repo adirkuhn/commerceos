@@ -107,7 +107,10 @@
     "sendIssueMessage": "Dit concept wordt eerst definitief gemaakt: het krijgt zijn nummer en is daarna niet meer te wijzigen. Daarna opent het verzendformulier.",
     "sendIssueCreditTitle": "Deze creditnota maken en versturen?",
     "sendIssueCreditMessage": "Deze creditnota wordt eerst definitief gemaakt: ze krijgt haar nummer en is daarna niet meer te wijzigen. Daarna opent het verzendformulier.",
-    "sendIssueConfirm": "Maken en doorgaan"
+    "sendIssueConfirm": "Maken en doorgaan",
+    "reopenedTitle": "Factuur {{number}} (heropend)",
+    "reopenedNotice": "Deze factuur is heropend om te herstellen. Ze houdt haar nummer {{number}} en haar factuurdatum: geef haar opnieuw uit als ze klopt. Tot dan staat ze niet in de boekhouding of de btw-aangifte.",
+    "issueDateKept": "Blijft, met het nummer."
   },
   "totals": {
     "net": "Subtotaal",
@@ -405,5 +408,14 @@
     "differs": "De order is <0>{{paid}}</0> betaald, de factuur komt op <1>{{amount}}</1>. Leg de betaling met de hand vast.",
     "failed": "De orderbetaling kon niet worden vastgelegd.",
     "loadFailed": "De betaling van de bestelling kon niet worden gelezen."
+  },
+  "reopen": {
+    "edit": "Bewerken",
+    "busy": "Heropenen…",
+    "title": "Factuur {{number}} bewerken?",
+    "message": "De factuur gaat terug naar concept. Haar nummer {{number}} blijft, en opnieuw uitgeven gebruikt het weer.",
+    "confirm": "Factuur bewerken",
+    "failed": "De factuur kon niet worden heropend",
+    "unavailable": "Kon niet nagaan of deze factuur bewerkt kan worden"
   }
 }

@@ -374,6 +374,64 @@ test.describe('sales invoices', () => {
     await page.screenshot({ path: 'e2e-screenshots/invoice-reminders.png', fullPage: true })
   })
 
+  test('Edit takes an issued invoice nobody has seen back to a draft that keeps its number', async ({ page, request }) => {
+    // The shop's API reopens only issued invoices; a draft is refused.
+    const draft = await api<Inv>(request, mintToken(), '/invoices', { method: 'POST', body: { bill_to: { name: 'Jan Voorbeeld (e2e)', attention: '', address_1: '', address_2: '', postcode: '', city: '', country: '', email: '', vat_number: '' } } })
+    made.push(draft.id)
+    const refused = await request.post(`${API_BASE_URL}/invoices/${draft.id}/reopen`, { headers: { Authorization: `Bearer ${mintToken()}` } })
+    expect(refused.status()).toBe(409)
+    expect(await refused.text()).toContain('INVOICE_NOT_ISSUED')
+
+    // The rest is answered by a stand-in: an issued invoice is permanent.
+    const line = { id: 'l1', description: 'Coffee beans', quantity_milli: 2000, unit_price_minor: 1250, vat_code_id: null, vat_rate_basis_points: 2100, product_id: null, sku_id: null, amount_minor: 2500 }
+    const issued = {
+      ...draft, id: 'e2e-reopen', status: 'issued', number: '2099-0003', issue_date: '2099-01-01', due_date: '2099-01-15', overdue: false,
+      lines: [line], totals: { net_minor: 2500, vat_minor: 525, gross_minor: 3025, by_rate: [{ rate_basis_points: 2100, net_minor: 2500, vat_minor: 525 }] },
+      payments: [], credit_notes: [], credits_invoice_id: null, credits_invoice_number: '',
+      settlement: { credited_minor: 0, paid_minor: 0, balance_minor: 3025, state: 'open' },
+    }
+    const sent = { ...issued, id: 'e2e-reopen-sent', number: '2099-0004', sent_at: '2099-01-01T10:00:00Z' }
+    const reopened = { ...issued, status: 'draft', due_date: null, settlement: null }
+    let reopens = 0
+    const reply = (data: unknown, status = 200) => ({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ data }) })
+    await page.route(url => url.origin === API_ORIGIN && /\/invoices\/e2e-reopen/.test(url.pathname), async route => {
+      const req = route.request()
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+      const path = new URL(req.url()).pathname
+      if (path.endsWith('/e2e-reopen') && req.method() === 'GET') return route.fulfill(reply(reopens > 0 ? reopened : issued))
+      if (path.endsWith('/e2e-reopen') && req.method() === 'PUT') return route.fulfill(reply(reopened))
+      if (path.endsWith('/e2e-reopen/reopen') && req.method() === 'GET') return route.fulfill(reply({ allowed: true, code: null, message: null }))
+      if (path.endsWith('/e2e-reopen/reopen') && req.method() === 'POST') { reopens++; return route.fulfill(reply(reopened)) }
+      if (path.endsWith('/e2e-reopen-sent') && req.method() === 'GET') return route.fulfill(reply(sent))
+      if (path.endsWith('/e2e-reopen-sent/reopen') && req.method() === 'GET') {
+        return route.fulfill(reply({ allowed: false, code: 'INVOICE_REOPEN_SENT', message: 'sent' }))
+      }
+      if (/\/e2e-reopen(-sent)?\/(sends|reminders)$/.test(path)) return route.fulfill(reply([]))
+      return route.continue()
+    })
+
+    await page.goto('/invoices/e2e-reopen-sent')
+    const locked = page.getByRole('button', { name: 'Edit', exact: true })
+    await expect(locked).toHaveAttribute('aria-disabled', 'true')
+    await expect(locked).toHaveAttribute('title', /Make a credit note and a new invoice instead/)
+
+    await page.goto('/invoices/e2e-reopen')
+    const edit = page.getByRole('button', { name: 'Edit', exact: true })
+    await expect(edit).toHaveAttribute('aria-disabled', 'false')
+    await edit.click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('The invoice goes back to draft. Its number 2099-0003 is kept')
+    await page.screenshot({ path: 'e2e-screenshots/invoice-reopen-confirm.png', fullPage: true })
+    await dialog.getByRole('button', { name: 'Edit invoice' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Invoice 2099-0003 (reopened)' })).toBeVisible()
+    await expect(page.getByText(/It keeps its number 2099-0003/)).toBeVisible()
+    await expect(page.getByLabel('Invoice date')).toHaveAttribute('readonly', '')
+    await expect(page.getByRole('button', { name: 'Issue invoice' })).toBeVisible()
+    expect(reopens).toBe(1)
+    await page.screenshot({ path: 'e2e-screenshots/invoice-reopened.png', fullPage: true })
+  })
+
   test('the list narrows issued invoices by how far they are paid', async ({ page }) => {
     await page.goto('/invoices')
     const responses = page.waitForResponse(r => r.url().includes('/invoices?') && r.url().includes('state=paid'))

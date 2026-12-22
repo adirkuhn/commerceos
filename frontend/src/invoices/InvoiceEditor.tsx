@@ -64,6 +64,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   // A credit note is addressed as the invoice it credits; only its lines
   // and details change.
   const isCreditNote = !!invoice?.credits_invoice_id
+  // Reopened from issued (#281): it keeps its number and issue date, and
+  // is issued again under them; it is never deleted.
+  const numberKept = invoice?.status === 'draft' && !!invoice.number
   const customerFull = useCustomerBilling(token, draft.customer?.id ?? null)
 
   const vatVersion = useVatCodesVersion()
@@ -159,7 +162,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
     await run('delete', async () => { await deleteInvoice(token, current.id); onDeleted() }, t('editor.deleteFailed'))
   }
 
-  const canDelete = !!invoice || autosave.status === 'saved'
+  const canDelete = !numberKept && (!!invoice || autosave.status === 'saved')
   const sendItems: MenuItem[] = [
     { label: t('menu.email'), hint: t('menu.emailHint'), icon: <Send size={13} />, onSelect: () => { void onIssue('email') }, disabled: busy !== null },
     { label: t('menu.markSent'), hint: t('menu.markSentHint'), icon: <CheckCheck size={13} />, onSelect: () => { void onIssue('manual') }, disabled: busy !== null },
@@ -182,7 +185,8 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
             <ArrowLeft size={11} /> {t('editor.back')}
           </button>
           <h1 className="text-xl font-semibold text-ink leading-tight">
-            {isCreditNote ? t('editor.creditNoteTitle') : invoice ? t('editor.draftTitle') : t('editor.newTitle')}
+            {numberKept ? t('editor.reopenedTitle', { number: invoice.number })
+              : isCreditNote ? t('editor.creditNoteTitle') : invoice ? t('editor.draftTitle') : t('editor.newTitle')}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -202,6 +206,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
           notices={<>
             {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
             {rateMissing && <ExchangeRateMissing currency={currency} />}
+            {numberKept && (
+              <p role="status" className="rounded-lg bg-accent/10 px-3 py-2 text-xs text-ink-2">{t('editor.reopenedNotice', { number: invoice.number })}</p>
+            )}
             {invoice && !isCreditNote && (
               <DocumentExchangeRate shopCurrency={settings?.default_currency ?? null} currency={invoice.currency}
                 rate={invoice.exchange_rate ?? null} grossInShop={invoice.gross_in_shop_currency ?? null} action="issued"
@@ -261,12 +268,14 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 )}
                 meta={<>
                   <MetaRow label={t('editor.number')}>
-                    <span className="inline-block py-1 text-ink-4">{t('editor.setWhenIssued')}</span>
+                    {numberKept
+                      ? <span className="inline-block py-1 font-mono text-ink">{invoice.number}</span>
+                      : <span className="inline-block py-1 text-ink-4">{t('editor.setWhenIssued')}</span>}
                   </MetaRow>
                   <MetaRow label={t('editor.issueDate')} htmlFor="invoice-date">
                     <input id="invoice-date" type="date" value={draft.issueDate} onChange={e => set('issueDate', e.target.value)}
-                      aria-describedby="invoice-date-help" className={paperInput} />
-                    <p id="invoice-date-help" className="text-2xs text-ink-4">{t('editor.issueDateHelp')}</p>
+                      readOnly={numberKept} aria-describedby="invoice-date-help" className={clsx(paperInput, numberKept && 'text-ink-3')} />
+                    <p id="invoice-date-help" className="text-2xs text-ink-4">{t(numberKept ? 'editor.issueDateKept' : 'editor.issueDateHelp')}</p>
                   </MetaRow>
                   {!isCreditNote && (
                     <MetaRow label={t('editor.paymentTerm')} htmlFor="invoice-term">

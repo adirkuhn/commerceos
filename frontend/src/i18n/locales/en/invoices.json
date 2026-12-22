@@ -107,7 +107,10 @@
     "sendIssueMessage": "This draft is issued first: it gets its number and can’t be changed afterwards. Then the send form opens.",
     "sendIssueCreditTitle": "Issue and send this credit note?",
     "sendIssueCreditMessage": "This credit note is issued first: it gets its number and can’t be changed afterwards. Then the send form opens.",
-    "sendIssueConfirm": "Issue and continue"
+    "sendIssueConfirm": "Issue and continue",
+    "reopenedTitle": "Invoice {{number}} (reopened)",
+    "reopenedNotice": "This invoice was reopened to be fixed. It keeps its number {{number}} and its invoice date: issue it again when it is right. Until then it is not in the books or the VAT return.",
+    "issueDateKept": "Kept with its number."
   },
   "totals": {
     "net": "Subtotal",
@@ -405,5 +408,14 @@
     "differs": "The order was paid <0>{{paid}}</0>, the invoice comes to <1>{{amount}}</1>. Record the payment by hand.",
     "failed": "The order's payment could not be recorded.",
     "loadFailed": "The order's payment could not be read."
+  },
+  "reopen": {
+    "edit": "Edit",
+    "busy": "Reopening…",
+    "title": "Edit invoice {{number}}?",
+    "message": "The invoice goes back to draft. Its number {{number}} is kept, and issuing it again reuses it.",
+    "confirm": "Edit invoice",
+    "failed": "Could not reopen the invoice",
+    "unavailable": "Could not check whether this invoice can be edited"
   }
 }

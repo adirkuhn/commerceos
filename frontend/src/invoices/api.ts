@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, OrderTotalRepair, PaymentInput, Reminder, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, OrderTotalRepair, PaymentInput, Reminder, ReopenCheck, SendRequest } from './types'
 import type { DuplicatePair } from '../dedupe/types'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
@@ -68,6 +68,16 @@ export function deletePayment(token: string, id: string, paymentId: string): Pro
 }
 
 // Drafts a credit note for an issued invoice, its lines negated.
+/** Whether an issued invoice can be reopened (Edit), else the code of why not. */
+export function getInvoiceReopen(token: string, id: string): Promise<ReopenCheck> {
+  return codedRequest<ReopenCheck>('GET', `${base()}/${encodeURIComponent(id)}/reopen`, token)
+}
+
+/** Takes an issued invoice nobody has seen yet back to a draft that keeps its number. */
+export function reopenInvoice(token: string, id: string): Promise<Invoice> {
+  return saved('invoice', id)(codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/reopen`, token))
+}
+
 export function creditInvoice(token: string, id: string): Promise<Invoice> {
   return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/credit-note`, token)
 }
