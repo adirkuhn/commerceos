@@ -53,6 +53,10 @@ func router() *gin.Engine {
 	}
 	v1.GET("/invoices/:id/pdf", file("application/pdf", ".pdf"))
 	v1.GET("/invoices/:id/ubl", file("application/xml", ".xml"))
+	v1.GET("/quotes/:id/pdf", func(c *gin.Context) {
+		// What reaches the file's own route: its path, nothing more.
+		c.String(http.StatusOK, "query=%q", c.Request.URL.RawQuery)
+	})
 	h := filelinks.NewHandler(secret, r)
 	filelinks.RegisterPrivate(v1, h)
 	filelinks.RegisterPublic(r.Group("/api/v1"), h)
@@ -197,4 +201,14 @@ func TestFileLink_aTicketIsNoSession(t *testing.T) {
 		assert.NotContains(t, w.Body.String(), "file for", path)
 		assert.Contains(t, []int{http.StatusUnauthorized, http.StatusNotFound, http.StatusMovedPermanently, http.StatusTemporaryRedirect}, w.Code, path)
 	}
+}
+
+func TestFileLink_theFilesRouteGetsOnlyTheSignedPath(t *testing.T) {
+	r := router()
+	link := makeLink(t, r, "/quotes/"+invoiceID+"/pdf", "a.pdf")
+
+	w := call(r, http.MethodGet, "/api/v1"+link+"?x=1&layout=other", "", "")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, `query=""`, w.Body.String())
 }

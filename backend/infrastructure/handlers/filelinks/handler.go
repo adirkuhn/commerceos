@@ -100,7 +100,9 @@ func (h *Handler) OpenFileLink(c *gin.Context, ticket string, _ string) {
 		return
 	}
 	req := c.Request.Clone(c.Request.Context())
+	// Exactly the signed path: no query or fragment of the link's own.
 	req.URL.Path, req.URL.RawPath, req.RequestURI = claims.Path, "", claims.Path
+	req.URL.RawQuery, req.URL.ForceQuery, req.URL.Fragment, req.URL.RawFragment = "", false, "", ""
 	req.Header.Set("Authorization", "Bearer "+ticket)
 	// Opened in a tab: the file's own route is the only thing it shows.
 	c.Header("Cache-Control", "private, no-store")
