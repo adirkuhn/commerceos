@@ -11,6 +11,7 @@ vi.mock('../../auth/AuthContext', () => ({ useAuth: () => ({ token: 't' }) }))
 vi.mock('../../invoices/api', () => ({
   listInvoices: vi.fn().mockResolvedValue([]), INVOICE_PAGE_SIZE: 50, listInvoicePage: vi.fn().mockResolvedValue({ data: [], meta: { total: 0, page: 1, per_page: 50 } }), getInvoice: vi.fn(), createInvoice: vi.fn(), updateInvoice: vi.fn(),
   deleteInvoice: vi.fn(), issueInvoice: vi.fn(), invoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })),
+  getInvoiceReopen: vi.fn(async () => ({ allowed: true, code: null, message: null })), reopenInvoice: vi.fn(),
   listInvoiceReminders: vi.fn(async () => []), listInvoiceSends: vi.fn(async () => []), listInvoiceDuplicates: vi.fn(async () => []), mergeInvoices: vi.fn(),
   previewInvoicePayment: vi.fn(async () => ({ text: '', reference: '', workflow_id: null, workflow_name: 'Standard' })),
 }))

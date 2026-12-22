@@ -440,3 +440,48 @@ func TestReopen_blockedByAFiledVATPeriodInTheYear(t *testing.T) {
 	_, err = svc.Reopen(ctxAs(tenant.RoleCustomerOwner), ov.Years[0].ID)
 	assert.ErrorIs(t, err, periods.ErrVATFiledInYear)
 }
+
+// reopenedAt answers which reopened invoices (drafts keeping their
+// number) are dated in a range, and remembers the range asked for.
+type reopenedAt struct {
+	on     map[string]time.Time
+	from   time.Time
+	to     time.Time
+	called int
+}
+
+func (r *reopenedAt) KeptNumbersBetween(_ context.Context, from, to time.Time) ([]string, error) {
+	r.called++
+	r.from, r.to = from, to
+	var out []string
+	for n, at := range r.on {
+		if !at.Before(from) && !at.After(to) {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+func TestClose_refusedWhileAReopenedInvoiceIsDatedInTheYear(t *testing.T) {
+	st := &store{first: dp("2025-03-01")}
+	now := d("2026-05-10").Add(10 * time.Hour)
+	reopened := &reopenedAt{on: map[string]time.Time{"2025-0042": d("2025-11-03")}}
+	svc := periodsapp.NewService(periodsapp.Deps{DB: mockDB(t), Store: st, Books: st, Poster: st, Entries: st, Chart: accounts,
+		Outbox: &eventrecordtest.Outbox{}, Reopened: reopened, Now: func() time.Time { return now }})
+	ov, err := svc.Overview(ctxAs(tenant.RoleCustomerAdmin))
+	require.NoError(t, err)
+	y25 := ov.Years[0].ID
+
+	p, err := svc.ClosingPreview(ctxAs(tenant.RoleCustomerAdmin), y25)
+	require.NoError(t, err)
+	assert.ErrorIs(t, p.Blocked, periods.ErrHasReopenedInvoice, "the preview says so")
+	_, err = svc.Close(ctxAs(tenant.RoleCustomerAdmin), y25)
+	assert.ErrorIs(t, err, periods.ErrHasReopenedInvoice)
+	assert.Contains(t, err.Error(), "2025-0042")
+	assert.Equal(t, d("2025-12-31"), reopened.to, "asked for the year's days")
+	assert.Empty(t, st.entries, "nothing posted")
+
+	delete(reopened.on, "2025-0042")
+	_, err = svc.Close(ctxAs(tenant.RoleCustomerAdmin), y25)
+	assert.NoError(t, err, "issued again: the year closes")
+}

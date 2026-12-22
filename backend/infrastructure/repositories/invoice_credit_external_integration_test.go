@@ -33,6 +33,7 @@ type creditExternalEnv struct {
 	poster *postingapp.Service
 	repo   *repositories.InvoiceRepo
 	roles  map[ledger.Role]string
+	outbox *eventrecordtest.Outbox
 	vatID  string
 	day    time.Time
 }
@@ -45,7 +46,7 @@ func newCreditExternalEnv(t *testing.T) *creditExternalEnv {
 	journalRepo, ledgerRepo, setups := repositories.NewJournalRepo(gdb), repositories.NewLedgerRepo(gdb), repositories.NewLedgerSetupRepo(gdb)
 	settingsRepo, invRepo, bankRepo := repositories.NewTenantSettingsRepo(gdb), repositories.NewInvoiceRepo(gdb), repositories.NewBankingRepo(gdb)
 	outbox := &eventrecordtest.Outbox{}
-	e := &creditExternalEnv{t: t, db: gdb, ctx: ctx, repo: invRepo, roles: map[ledger.Role]string{}, day: day}
+	e := &creditExternalEnv{t: t, db: gdb, ctx: ctx, repo: invRepo, roles: map[ledger.Role]string{}, outbox: outbox, day: day}
 	e.poster = postingapp.NewService(postingapp.Deps{
 		DB: gdb, Poster: journalapp.NewPoster(journalRepo, ledgerRepo, repositories.NewPeriodsRepo(gdb), outbox), Entries: journalRepo,
 		Index: repositories.NewPostingRepo(gdb), Chart: ledgerRepo, Setups: setups, Settings: settingsRepo, Invoices: invRepo,

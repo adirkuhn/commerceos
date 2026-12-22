@@ -16,6 +16,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/lookups"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
@@ -54,6 +55,9 @@ type Deps struct {
 	Revenue RevenueLinker
 	Outbox  eventrecord.Enqueuer
 	Now     func() time.Time
+	// Reopened finds invoices reopened from issued, which hold a period
+	// open until issued again; nil checks none.
+	Reopened periods.ReopenedInvoices
 }
 
 // RevenueLinker gives sales codes their revenue account.
@@ -257,6 +261,15 @@ func (s *Service) FileElsewhere(ctx context.Context, throughID string) ([]Summar
 		if err != nil {
 			return err
 		}
+		if len(marked) > 0 {
+			blocked, err := s.checkReopened(ctx, marked[0].Start, marked[len(marked)-1].End)
+			if err != nil {
+				return err
+			}
+			if blocked != nil {
+				return blocked
+			}
+		}
 		rows, err := s.d.Store.RowsPerPeriod(ctx, marked)
 		if err != nil {
 			return err
@@ -303,7 +316,26 @@ func (s *Service) detail(ctx context.Context, id string) (Detail, []vatreturn.Pe
 	if err != nil {
 		return Detail{}, nil, err
 	}
-	return Detail{Summary: sum, Now: now, CanFile: vatreturn.CanFile(ps, id, s.today())}, ps, nil
+	canFile := vatreturn.CanFile(ps, id, s.today())
+	if canFile == nil {
+		if canFile, err = s.checkReopened(ctx, p.Start, p.End); err != nil {
+			return Detail{}, nil, err
+		}
+	}
+	return Detail{Summary: sum, Now: now, CanFile: canFile}, ps, nil
+}
+
+// checkReopened refuses filing a return while an invoice reopened from
+// issued is dated from from through to: filing would lock it out.
+func (s *Service) checkReopened(ctx context.Context, from, to time.Time) (blocked, err error) {
+	if s.d.Reopened == nil {
+		return nil, nil
+	}
+	numbers, err := s.d.Reopened.KeptNumbersBetween(ctx, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return periods.CheckNoReopened(numbers), nil
 }
 
 // Return is period id's return.

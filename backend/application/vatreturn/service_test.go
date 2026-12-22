@@ -14,6 +14,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	app "github.com/adirkuhn/commerceos/application/vatreturn"
 	"github.com/adirkuhn/commerceos/domain/lookups"
+	"github.com/adirkuhn/commerceos/domain/periods"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/domain/vatreturn"
@@ -490,4 +491,45 @@ func TestOSS_registration_and_filing(t *testing.T) {
 
 	_, err = svc.SetOSSRate(ctx(), "x", 20000)
 	assert.ErrorIs(t, err, vat.ErrInvalidRate)
+}
+
+// reopened answers the reopened invoices (drafts keeping their number)
+// dated in a range.
+type reopened map[string]time.Time
+
+func (r reopened) KeptNumbersBetween(_ context.Context, from, to time.Time) ([]string, error) {
+	var out []string
+	for n, at := range r {
+		if !at.Before(from) && !at.After(to) {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+func withReopened(t *testing.T, today string, r reopened) (*app.Service, *store) {
+	_, st, cs, out := setUp(t, today)
+	now := d(today).Add(9 * time.Hour)
+	svc := app.NewService(app.Deps{DB: mockDB(t), Store: st, OSS: st, Layout: &layout{}, Codes: cs, Profile: profile{"NL"}, Outbox: out,
+		Reopened: r, Now: func() time.Time { return now }})
+	return svc, st
+}
+
+func TestFile_refused_while_a_reopened_invoice_is_dated_in_the_period(t *testing.T) {
+	r := reopened{"2026-0007": d("2026-02-14")}
+	svc, st := withReopened(t, "2026-05-10", r)
+
+	got, err := svc.Return(ctx(), "q1")
+	require.NoError(t, err)
+	assert.ErrorIs(t, got.CanFile, periods.ErrHasReopenedInvoice, "the return says so")
+	_, err = svc.File(ctx(), "q1")
+	assert.ErrorIs(t, err, periods.ErrHasReopenedInvoice)
+	assert.Contains(t, err.Error(), "2026-0007")
+	assert.Nil(t, st.periods[0].Filed)
+	_, err = svc.FileElsewhere(ctx(), "q1")
+	assert.ErrorIs(t, err, periods.ErrHasReopenedInvoice)
+
+	delete(r, "2026-0007")
+	_, err = svc.File(ctx(), "q1")
+	assert.NoError(t, err, "issued again: the return is filed")
 }

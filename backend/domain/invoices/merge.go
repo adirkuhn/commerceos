@@ -47,6 +47,8 @@ func CheckMerge(keep, drop Invoice, today time.Time) error {
 		return ErrMergeKindsDiffer
 	case drop.Status == Issued && !drop.External:
 		return ErrMergeIssued
+	case drop.NumberKept() && !drop.External:
+		return ErrNumberKept
 	case drop.Status == Issued && keep.Status != Issued:
 		return ErrMergeKeepDraft
 	case keep.CustomerID != nil && drop.CustomerID != nil && *keep.CustomerID != *drop.CustomerID:

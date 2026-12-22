@@ -24,6 +24,8 @@ func draft(id string) Invoice {
 	return Invoice{ID: id, Status: Draft, Currency: "EUR", Lines: []Line{{QuantityMilli: 1000, UnitPriceMinor: 1000}}}
 }
 
+func reopened(inv Invoice) Invoice { inv.Reopen(dd); return inv }
+
 func TestCheckMerge(t *testing.T) {
 	today := dd.AddDate(0, 1, 0)
 	c1, c2, o1, o2 := "c1", "c2", "o1", "o2"
@@ -42,6 +44,7 @@ func TestCheckMerge(t *testing.T) {
 		"same":                              {draft("a"), draft("a"), ErrMergeSame},
 		"issued here is never removed":      {ext(issued("a", 1000)), issued("b", 1000), ErrMergeIssued},
 		"both issued here":                  {issued("a", 1000), issued("b", 1000), ErrMergeIssued},
+		"a reopened draft keeps its number": {issued("a", 1000), reopened(issued("b", 1000)), ErrNumberKept},
 		"issued into a draft":               {draft("a"), ext(issued("b", 1000)), ErrMergeKeepDraft},
 		"invoice and credit note":           {issued("a", 1000), credit(draft("b")), ErrMergeKindsDiffer},
 		"two customers":                     {withCustomer(issued("a", 1000), c1), withCustomer(draft("b"), c2), ErrMergeCustomers},

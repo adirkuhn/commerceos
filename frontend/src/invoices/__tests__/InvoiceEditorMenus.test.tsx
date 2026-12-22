@@ -44,6 +44,18 @@ describe('InvoiceEditor header menus', () => {
     expect(screen.getByRole('button', { name: 'Issue invoice' })).toBeInTheDocument()
   })
 
+  it('a reopened draft shows the number it keeps, keeps its date and is never deleted', async () => {
+    const reopened = invoice({ number: '2026-0007', issue_date: '2026-11-01' })
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={reopened} /></MemoryRouter>)
+
+    expect(screen.getByRole('heading', { name: 'Invoice 2026-0007 (reopened)' })).toBeInTheDocument()
+    expect(screen.getByText(/It keeps its number 2026-0007/)).toBeInTheDocument()
+    expect(screen.getByLabelText('Invoice date')).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Workflow' })).not.toBeInTheDocument()
+    expect(screen.getByText(/Kept with its number, whose series it is in/)).toBeInTheDocument()
+  })
+
   it('sending a draft issues it first, after asking, then hands over to the send form', async () => {
     const p = props()
     vi.mocked(api.issueInvoice).mockResolvedValue(issued())

@@ -28,6 +28,7 @@ import { InvoiceTotals } from './InvoiceTotals'
 import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
 import { SenderBlock } from '../documents/DocumentBlocks'
 import { StatusBadge } from './StatusBadge'
+import { ReopenButton } from './ReopenButton'
 import { PaymentText } from './PaymentText'
 import { OrderPaymentNotice } from './OrderPaymentNotice'
 import { InvoiceReminders } from './InvoiceReminders'
@@ -169,6 +170,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {sentNote && <span role="status" className="text-xs text-ink-3">{sentNote}</span>}
+          {!external && <ReopenButton token={token} invoice={invoice} onReopened={onChange} onError={setError} />}
           {sendItems.length > 0 && <MenuButton primary label={t('menu.send')} icon={<Send size={13} />} items={sendItems} />}
           <MenuButton label={t('menu.download')} icon={<Download size={13} />} items={downloadItems} />
           <MenuButton label={t('menu.more')} icon={<MoreHorizontal size={13} />} items={moreItems} />

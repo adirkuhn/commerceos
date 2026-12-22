@@ -59,7 +59,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	poster := appjournal.NewPoster(repo, ledgerRepo, periodsRepo, outbox)
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Books: repositories.NewBooksStartRepo(db), Poster: poster, Entries: repo, Chart: ledgerRepo,
-		Outbox: outbox})
+		Outbox: outbox, Reopened: repositories.NewInvoiceRepo(db)})
 	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo).WithNames(repositories.NewFinancialReportsRepo(db)), NewPostingService(db, outbox), periodsSvc).
 		WithStock(NewStockBooksService(db, outbox)).
 		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox).WithRebooker(repositories.NewPostingRepo(db))))
@@ -76,7 +76,7 @@ var (
 		ledger.ErrRoleUnknown}
 	conflict = []error{journal.ErrAlreadyReversed, journal.ErrReverseReversal, journal.ErrNotReversible, ledger.ErrNotSetUp,
 		periods.ErrYearClosed, periods.ErrYearOpen, periods.ErrYearNotOver, periods.ErrEarlierYearOpen, periods.ErrLaterYearClosed,
-		periods.ErrVATFiledInYear, periods.ErrNoResultAccount, periods.ErrBooksStartBlocked, stockbooks.ErrNotOn, ledger.ErrRoleInUse}
+		periods.ErrVATFiledInYear, periods.ErrHasReopenedInvoice, periods.ErrNoResultAccount, periods.ErrBooksStartBlocked, stockbooks.ErrNotOn, ledger.ErrRoleInUse}
 	forbidden = []error{appperiods.ErrOwnerOnly, appperiods.ErrBooksStartOwnerOnly}
 )
 

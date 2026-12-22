@@ -83,6 +83,8 @@ type Service struct {
 	// payRefs is nil when a source's payment is recorded without looking
 	// for it (see WithPaymentRefs).
 	payRefs paydedupe.Refs
+	// reopen is nil when issued invoices are not reopened (WithReopen).
+	reopen *Reopen
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -231,6 +233,13 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			return err
 		}
 		keepCopied(before.Lines, in.Lines, inv)
+		if before.NumberKept() && in.WorkflowID == nil {
+			// None picked keeps the workflow its number is of.
+			inv.WorkflowID = before.WorkflowID
+		}
+		if err := invoices.KeepNumbered(before, inv); err != nil {
+			return err
+		}
 		if inv.IsCreditNote() {
 			// A credit note is addressed as the invoice it credits.
 			inv.CustomerID, inv.BillTo, inv.Currency = before.CustomerID, before.BillTo, before.Currency
@@ -357,14 +366,20 @@ func (s *Service) issue(ctx context.Context, inv *invoices.Invoice, series *stri
 	if err != nil {
 		return err
 	}
-	year := probe.IssueDate.Year()
-	n, err := s.repo.NextNumber(ctx, string(w.NumberFormat), w.NumberFormat.SeriesYear(year))
-	if err != nil {
-		return err
+	// A reopened draft is issued again under the number it keeps: none
+	// is taken, and the counter stays where it is.
+	number := inv.Number
+	if !inv.NumberKept() {
+		year := probe.IssueDate.Year()
+		n, err := s.repo.NextNumber(ctx, string(w.NumberFormat), w.NumberFormat.SeriesYear(year))
+		if err != nil {
+			return err
+		}
+		number = w.NumberFormat.Number(year, n)
 	}
 	// The sender is fixed first: the payment text names its bank account.
 	inv.FixSender(w.SenderIdentityID)
-	if err := inv.Issue(w.NumberFormat.Number(year, n), today); err != nil {
+	if err := inv.Issue(number, today); err != nil {
 		return err
 	}
 	if s.texts != nil && !inv.IsCreditNote() {
@@ -519,6 +534,9 @@ func (s *Service) DeleteDraft(ctx context.Context, id string) error {
 		}
 		if inv.Status != invoices.Draft {
 			return invoices.ErrNotDraft
+		}
+		if inv.NumberKept() {
+			return invoices.ErrNumberKept
 		}
 		if err := s.repo.Delete(ctx, id); err != nil {
 			return err

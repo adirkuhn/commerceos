@@ -251,6 +251,7 @@ POST /api/v1/invoices/:id/order-payment -> oms.invoice_order_payment.create
 POST /api/v1/invoices/:id/payments -> oms.invoice_payments.create
 DELETE /api/v1/invoices/:id/payments/:payment_id -> oms.invoice_payments.delete
 POST /api/v1/invoices/:id/reminders -> oms.invoice_reminders.create
+POST /api/v1/invoices/:id/reopen -> oms.invoices.reopen
 POST /api/v1/invoices/:id/send -> oms.invoices.send
 PUT /api/v1/invoices/:id/sender-identity -> oms.invoice_sender_identity.update
 DELETE /api/v1/invoices/:id/sends/:sendId -> oms.invoice_sends.delete

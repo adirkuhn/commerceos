@@ -170,6 +170,9 @@ var JournalPostingRoutes = map[string]postingRoute{
 	// onto the new invoice (and their bank transactions) post again.
 	events.InvoiceCorrected.Subject: syncEntity(posting.SalesInvoice),
 	events.InvoiceReissued.Subject:  syncMergedParty,
+	// A reopened invoice is a draft again: its entry is reversed now, not
+	// at the nightly catch-up, and posted anew when it is issued again.
+	events.InvoiceReopened.Subject: syncEntity(posting.SalesInvoice),
 	// A stock movement carries no day, so the days moved since their entry
 	// post again; cost frozen on a sale later is caught by the daily run.
 	events.InventoryStockChanged{}.EventName(): sweepStockDays,

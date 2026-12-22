@@ -208,7 +208,8 @@ func (inv Invoice) ZeroRatedLines(onPurpose map[string]bool) int {
 type Invoice struct {
 	ID       string
 	TenantID string
-	// Number is empty until issued.
+	// Number is empty until issued; a draft reopened from issued keeps
+	// its number (NumberKept).
 	Number       string
 	Status       Status
 	CustomerID   *string
@@ -321,10 +322,14 @@ func (i *Invoice) FixExchangeRate(shopCurrency string, lookup func() (int64, err
 }
 
 // Issue numbers and dates a complete draft: today unless a date was
-// chosen, due after the payment term.
+// chosen, due after the payment term. A reopened draft (NumberKept) is
+// issued again under the number it keeps; number is not taken then.
 func (i *Invoice) Issue(number string, today time.Time) error {
 	if err := i.complete(); err != nil {
 		return err
+	}
+	if i.NumberKept() {
+		number = i.Number
 	}
 	issued := dateOf(today)
 	if i.IssueDate != nil {
@@ -468,6 +473,10 @@ type Filter struct {
 type Repository interface {
 	Create(ctx context.Context, inv *Invoice) error
 	Get(ctx context.Context, id string) (*Invoice, error)
+	// GetForUpdate is Get holding the invoice's row until the transaction
+	// ends: a reopen, a payment and a send of one invoice take turns, so
+	// each decides on what the one before it left.
+	GetForUpdate(ctx context.Context, id string) (*Invoice, error)
 	// Update replaces the invoice's fields and lines.
 	Update(ctx context.Context, inv *Invoice) error
 	Delete(ctx context.Context, id string) error

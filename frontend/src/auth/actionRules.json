@@ -109,6 +109,11 @@
     "rules": ["oms.invoices.create", "oms.invoices.update"],
     "routes": ["POST /api/v1/invoices", "PUT /api/v1/invoices/:id"]
   },
+  "invoices.reopen": {
+    "button": "Sales invoice: Edit (takes an issued invoice nobody has seen yet back to a draft that keeps its number)",
+    "rules": ["oms.invoices.reopen"],
+    "routes": ["POST /api/v1/invoices/:id/reopen"]
+  },
   "invoices.external": {
     "button": "Invoices: Record external invoice",
     "rules": ["oms.invoices.external"],

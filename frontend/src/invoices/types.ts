@@ -129,9 +129,17 @@ export interface InvoiceEmail {
   workflow_name: string
 }
 
+/** Whether an issued invoice can be reopened; code (errors.json) says why not. */
+export interface ReopenCheck {
+  allowed: boolean
+  code: string | null
+  message: string | null
+}
+
 export interface Invoice {
   id: string
-  // Empty while a draft.
+  // Empty while a draft, except a draft reopened from issued: it keeps its
+  // number, and issuing it again reuses it.
   number: string
   status: InvoiceStatus
   // Made elsewhere and recorded here: not printed or sent from here, but credited here.
