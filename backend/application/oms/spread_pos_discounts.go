@@ -41,6 +41,8 @@ const (
 	// POSDiscountStillOff: spreading its discount would not make its
 	// lines add up (something else is off); left alone.
 	POSDiscountStillOff POSDiscountStatus = "still_off"
+	// posDiscountAddsUp: its lines add up already; it is left out.
+	posDiscountAddsUp POSDiscountStatus = ""
 )
 
 // DiscountSpreadLine is one line's amounts before and after the spread.
@@ -149,7 +151,12 @@ func (uc *SpreadPOSDiscountsUseCase) Execute(ctx context.Context, in SpreadPOSDi
 	for _, b := range batch {
 		result.Processed++
 		o := planPOSDiscount(codes, b, lines[b.Order.ID])
-		if o.Status == POSDiscountRepairable && in.Apply {
+		if o.Status == posDiscountAddsUp {
+			continue // another run spread it after the batch was listed
+		}
+		// A still-off order is read again under its lock too: the batch's
+		// reads may straddle another run's commit.
+		if in.Apply && (o.Status == POSDiscountRepairable || o.Status == POSDiscountStillOff) {
 			applied, err := uc.apply(ctx, b.Order.ID)
 			if err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("order %s: %v", b.Order.Number, err))
@@ -194,6 +201,9 @@ func (uc *SpreadPOSDiscountsUseCase) apply(ctx context.Context, orderID string) 
 			return err
 		}
 		o := planPOSDiscount(codes, *u, lines[orderID])
+		if o.Status == posDiscountAddsUp {
+			return nil
+		}
 		out = &o
 		if o.Status != POSDiscountRepairable {
 			return nil
@@ -253,8 +263,13 @@ func planPOSDiscount(codes *apptax.OrderCodes, u omsDomain.UnspreadPOSDiscount, 
 		out.LinesBefore += c.TotalInclTax()
 		out.LinesAfter += c.TotalInclTax()
 	}
-	gap := order.TotalMinorUnits - out.LinesAfter
+	gap, before := order.TotalMinorUnits-out.LinesAfter, order.TotalMinorUnits-out.LinesBefore
 	switch {
+	case before >= -orderTolerance && before <= orderTolerance:
+		// Its lines add up already: another run spread its discount
+		// after the batch was listed (each read sees what was committed
+		// by then).
+		out.Status = posDiscountAddsUp
 	case u.Posted:
 		out.Status = POSDiscountPosted
 	case u.Invoiced:
