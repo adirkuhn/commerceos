@@ -1,5 +1,5 @@
 import type { QueueView } from './queueView/queueView'
-import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
@@ -205,6 +205,16 @@ export function updateSalesOrder(token: string, id: string, input: UpdateSalesOr
 // and moves to processing (a pending one takes its stock then).
 export function markSalesOrderPaid(token: string, id: string): Promise<SalesOrder> {
   return saved('order', id)(request<SalesOrder>(`${base()}/${id}/mark-paid`, token, { method: 'POST' }))
+}
+
+// Removes the order's payment, the reverse of markSalesOrderPaid; the
+// invoice payments recorded from it go too.
+export function removeSalesOrderPayment(token: string, id: string): Promise<SalesOrder> {
+  return saved('order', id)(request<SalesOrder>(`${base()}/${id}/payment`, token, { method: 'DELETE' }))
+}
+
+export function getSalesOrderPaymentRemoval(token: string, id: string): Promise<PaymentRemoval> {
+  return request<PaymentRemoval>(`${base()}/${id}/payment-removal`, token)
 }
 
 export function deleteSalesOrder(token: string, id: string): Promise<null> {

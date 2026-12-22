@@ -2,6 +2,9 @@ package oms
 
 import (
 	"context"
+
+	invoiceshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 
@@ -148,11 +151,12 @@ type Handler struct {
 	charges salesOrderChargeLister
 	drafts  orderDraftsUC
 	// documents prints and sends order confirmations.
-	documents orderDocumentsUC
-	orderBulk orderBulkUC
-	layout    orderLayoutUC
-	sender    orderSenderUC
-	markPaid  MarkPaidUC
+	documents      orderDocumentsUC
+	orderBulk      orderBulkUC
+	layout         orderLayoutUC
+	sender         orderSenderUC
+	markPaid       MarkPaidUC
+	paymentRemoval PaymentRemovalUC
 	// usedShippingMethods lists the methods the shop's orders came in with.
 	usedShippingMethods UsedShippingMethodsUC
 }
@@ -356,6 +360,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		WithLayout(appoms.NewSetOrderLayoutUseCase(db, salesOrderRepo, outboxRepo)).
 		WithSender(appoms.NewSetOrderSenderUseCase(db, salesOrderRepo, outboxRepo, appsenders.NewChecker(repositories.NewSenderIdentityRepo(db)))).
 		WithMarkPaid(appoms.NewSalesOrderPaymentUseCase(db, salesOrderRepo, updateSalesOrder, repositories.NewSalesOrderActivityRepo(db), outboxRepo)).
+		WithPaymentRemoval(invoiceshandler.PaymentRemoval(db, outboxRepo, invoiceshandler.NewService(db, outboxRepo))).
 		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo))
 	genoms.RegisterHandlers(rg, h)
 }

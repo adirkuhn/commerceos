@@ -97,3 +97,25 @@ func TestSalesOrderPaymentRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 
 	assert.Empty(t, listPayments(t, db, ctxB, orderID))
 }
+
+func TestSalesOrderPaymentRepo_Integration_DeletesAnOrdersPayments(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	_, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	orderID := seedSalesOrderForPickingDB(t, db, ctx, warehouseID)
+	otherID := seedSalesOrderForPickingDB(t, db, ctx, warehouseID)
+	storeSplitPayments(t, db, ctx, orderID)
+	storeSplitPayments(t, db, ctx, otherID)
+
+	repo := repositories.NewSalesOrderPaymentRepo(db)
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		return repo.DeleteBySalesOrder(ctx, orderID)
+	}))
+
+	assert.Empty(t, listPayments(t, db, ctx, orderID))
+	assert.Len(t, listPayments(t, db, ctx, otherID), 3, "another order keeps its payments")
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		return repo.DeleteBySalesOrder(ctx, orderID)
+	}), "an order without payments is no error")
+}

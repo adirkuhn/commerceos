@@ -159,7 +159,8 @@ func (m *memInvoices) Count(ctx context.Context, f invoices.Filter) (int, error)
 func (m *memInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
 	for _, v := range m.byID {
 		if v.SalesOrderID != nil && *v.SalesOrderID == id {
-			return &v, nil
+			r := m.read(v)
+			return &r, nil
 		}
 	}
 	return nil, invoices.ErrNotFound

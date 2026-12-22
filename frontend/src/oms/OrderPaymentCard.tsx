@@ -8,10 +8,16 @@ import type { SalesOrder } from './types'
 import { apiErrorText } from '../api/apiErrorText'
 import { useSessionToken } from '../auth/useSessionToken'
 import { getPaymentMethod } from '../paymentmethods/api'
+import { RemovePaymentButton } from './RemovePaymentButton'
 
 // The order detail's "Payment" card: did the payment succeed, how, its
-// transaction id (to look it up at the payment provider) and when.
-export function OrderPaymentCard({ order }: { order: SalesOrder }) {
+// transaction id (to look it up at the payment provider) and when. With
+// onRemovePayment it offers to remove the payment (RemovePaymentButton).
+export function OrderPaymentCard({ order, onRemovePayment, onError }: {
+  order: SalesOrder
+  onRemovePayment?: () => Promise<unknown>
+  onError?: (message: string) => void
+}) {
   const { t } = useTranslation('orders')
   const { formatDateTime } = useDateFormat()
   const [copied, setCopied] = useState(false)
@@ -61,6 +67,11 @@ export function OrderPaymentCard({ order }: { order: SalesOrder }) {
       )}
       {copyError && <p className="text-danger">{copyError}</p>}
       {order.date_paid && <p className="text-ink-3">{t('detail.paidOn')} <span className="text-ink">{formatDateTime(order.date_paid)}</span></p>}
+      {onRemovePayment && token && (
+        <div className="pt-1.5">
+          <RemovePaymentButton token={token} order={order} onRemove={onRemovePayment} onError={onError ?? (() => {})} />
+        </div>
+      )}
       {order.shipping_method_title && (
         <p className="text-ink-3">{t('detail.shippingMethod')} <span className="text-ink">{order.shipping_method_title}</span></p>
       )}

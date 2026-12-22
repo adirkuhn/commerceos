@@ -89,6 +89,8 @@ type Handler struct {
 	docs   documentsUC
 	bulk   *invoicebulk.Service
 	now    func() time.Time
+	// removal deletes payments (WithPaymentRemoval); nil: svc does.
+	removal paymentRemoval
 }
 
 func NewHandler(svc service, docs documentsUC) *Handler {
@@ -146,7 +148,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 // shop's required custom fields; automations do not.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC, files pms.FileStorage) {
 	svc := NewService(db, outbox).WithFiles(files).WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db)))
-	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs))
+	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs).WithPaymentRemoval(PaymentRemoval(db, outbox, svc)))
 }
 
 func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {
@@ -285,7 +287,20 @@ func (h *Handler) RecordInvoicePayment(c *gin.Context, id string) {
 }
 
 func (h *Handler) DeleteInvoicePayment(c *gin.Context, id string, paymentID string) {
-	inv, err := h.svc.DeletePayment(c.Request.Context(), id, paymentID)
+	if h.removal == nil {
+		inv, err := h.svc.DeletePayment(c.Request.Context(), id, paymentID)
+		h.respond(c, http.StatusOK, inv, err)
+		return
+	}
+	userID := ""
+	if claims := middleware.ClaimsFromGin(c); claims != nil {
+		userID = claims.UserID
+	}
+	if err := h.removal.RemoveFromInvoice(c.Request.Context(), id, paymentID, userID); err != nil {
+		fail(c, err)
+		return
+	}
+	inv, err := h.svc.Get(c.Request.Context(), id)
 	h.respond(c, http.StatusOK, inv, err)
 }
 
@@ -568,7 +583,8 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrExternalCredited), errors.Is(err, invoices.ErrNumberTaken),
 		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue),
 		errors.Is(err, invoices.ErrPaidAtCheckout),
-		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused), errors.Is(err, invoices.ErrOrderNotPaid):
+		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused), errors.Is(err, invoices.ErrOrderNotPaid),
+		oms.IsPaymentRemovalRefusal(err):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNoLines), errors.Is(err, invoices.ErrLineVATMissing),
 		errors.Is(err, invoices.ErrLineDescriptionMissing), errors.Is(err, invoices.ErrLineQuantityZero),

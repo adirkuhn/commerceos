@@ -232,6 +232,9 @@ type SalesOrderPaymentRepository interface {
 	// ListBySalesOrder returns the order's payments in the order they were
 	// taken -- empty (not an error) when it has none.
 	ListBySalesOrder(ctx context.Context, salesOrderID string) (SalesOrderPayments, error)
+	// DeleteBySalesOrder removes the order's payments (its payment was
+	// removed); none is not an error.
+	DeleteBySalesOrder(ctx context.Context, salesOrderID string) error
 }
 
 type SalesOrderLineItemRepository interface {

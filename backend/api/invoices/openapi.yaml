@@ -860,7 +860,15 @@ paths:
       description: >
         An invoice issued with the paid text (InvoicePayment.says_paid) that
         is left with money to pay gets the text asking to be paid again, in
-        the same transaction, so its PDF no longer says it was paid.
+        the same transaction, so its PDF no longer says it was paid. A
+        payment recorded from the invoice's order (the order's payment, as
+        an order rule or "record the order's payment" settles it) takes the
+        order's payment along in the same transaction, as DELETE
+        /sales-orders/{id}/payment does, and is refused as that is: 409
+        SALES_ORDER_PAYMENT_REFUNDED, SALES_ORDER_PAYMENT_CANCELLED,
+        SALES_ORDER_PAYMENT_CHANNEL_OWNED, SALES_ORDER_PAYMENT_BANK_MATCHED or
+        SALES_ORDER_PAYMENT_LOCKED. An order no longer paid only loses this
+        payment.
       responses:
         '200':
           description: the invoice without the payment
@@ -868,6 +876,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/InvoiceResponse' }
         '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
 
   /invoices/{id}/credit-note:
     parameters:

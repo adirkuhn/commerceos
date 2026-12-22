@@ -162,6 +162,7 @@
     "removeTitle": "Remove this payment?",
     "removeMessage": "Only for a payment recorded by mistake; the invoice is open again for that amount.",
     "removeSaysPaid": "This invoice says it was already paid. Deleting the payment switches it back to the normal text asking for payment.",
+    "removeOrderUnpaid": "This payment came from the invoice's order: the order loses its payment too and waits for its payment again.",
     "removeConfirm": "Remove payment",
     "removeFailed": "Could not remove the payment",
     "creditNotes": "Credit notes"

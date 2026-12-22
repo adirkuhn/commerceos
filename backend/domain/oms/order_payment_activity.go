@@ -10,6 +10,10 @@ const (
 	ActivityTypeMarkedPaid      = "marked_paid"
 	ActivityTypePaidByInvoice   = "paid_by_invoice"
 	ActivityTypeUnpaidByInvoice = "unpaid_by_invoice"
+	// ActivityTypePaymentRemoved: staff removed the order's payment, on
+	// the order or by deleting its invoice payment (#282). Metadata names
+	// the invoice whose payment went with it, if any.
+	ActivityTypePaymentRemoved = "payment_removed"
 )
 
 type paymentActivityMetadata struct {
@@ -31,7 +35,7 @@ func PaymentActivityMetadata(invoiceID, invoiceNumber string) []byte {
 func LastPaidByInvoice(activities []SalesOrderActivity, invoiceID string) bool {
 	for _, a := range activities {
 		switch a.ActivityType {
-		case ActivityTypeMarkedPaid, ActivityTypeUnpaidByInvoice:
+		case ActivityTypeMarkedPaid, ActivityTypeUnpaidByInvoice, ActivityTypePaymentRemoved:
 			return false
 		case ActivityTypePaidByInvoice:
 			var m paymentActivityMetadata

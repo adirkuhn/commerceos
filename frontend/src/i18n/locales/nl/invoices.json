@@ -162,6 +162,7 @@
     "removeTitle": "Deze betaling verwijderen?",
     "removeMessage": "Alleen voor een betaling die per vergissing is geboekt; dat bedrag staat dan weer open.",
     "removeSaysPaid": "Op deze factuur staat dat hij al betaald is. Als je de betaling verwijdert, krijgt de factuur weer de gewone tekst die om betaling vraagt.",
+    "removeOrderUnpaid": "Deze betaling komt van de order van de factuur: ook de order verliest zijn betaling en wacht weer op betaling.",
     "removeConfirm": "Betaling verwijderen",
     "removeFailed": "Kon de betaling niet verwijderen",
     "creditNotes": "Creditnota’s"

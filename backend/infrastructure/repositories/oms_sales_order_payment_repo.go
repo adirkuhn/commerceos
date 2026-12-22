@@ -76,3 +76,14 @@ func (r *SalesOrderPaymentRepo) ListBySalesOrder(ctx context.Context, salesOrder
 	}
 	return payments, nil
 }
+
+func (r *SalesOrderPaymentRepo) DeleteBySalesOrder(ctx context.Context, salesOrderID string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Where("sales_order_id = ?", salesOrderID).Delete(&salesOrderPaymentModel{}).Error; err != nil {
+		return fmt.Errorf("salesOrderPaymentRepo.DeleteBySalesOrder: %w", err)
+	}
+	return nil
+}

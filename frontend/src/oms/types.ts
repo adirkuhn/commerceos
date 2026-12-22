@@ -294,6 +294,18 @@ export interface ForceAcceptStockResult {
   resolved: number
 }
 
+// Whether an order's payment can be removed now (backend
+// SalesOrderPaymentRemovalUseCase.Check): code is the refusal's error code
+// when not; the invoice payments recorded from the order go with it.
+export interface PaymentRemoval {
+  allowed: boolean
+  code: string
+  message: string
+  invoice_id: string | null
+  invoice_number: string | null
+  invoice_payment_ids: string[]
+}
+
 // SalesOrderActivity is one entry in an order's structured activity log --
 // separate from the single freeform customer_note field, used for
 // system-recorded events (MyParcel order export, shipment creation, label

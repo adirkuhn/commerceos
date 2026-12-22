@@ -762,6 +762,61 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/payment:
+    delete:
+      operationId: removeSalesOrderPayment
+      summary: >
+        Remove the order's payment, the reverse of mark-paid, in one
+        transaction: the paid date and the parts that paid it go, and the
+        order waits for its payment again -- pending, on-hold and
+        awaiting_payment keep their status, any other goes to
+        awaiting_payment -- so it can be marked paid again. The invoice
+        payments recorded from the order's payment are deleted with it
+        (their journal entries are reversed; an invoice issued with the
+        paid text asks to be paid again). Raises
+        oms.sales_order.payment_removed and logs it to the order's activity
+        feed. 409 SALES_ORDER_PAYMENT_NOT_PAID (no payment),
+        SALES_ORDER_PAYMENT_REFUNDED (refunded or partially refunded: use a
+        credit note or refund), SALES_ORDER_PAYMENT_CANCELLED,
+        SALES_ORDER_PAYMENT_CHANNEL_OWNED (WooCommerce keeps the payment
+        status: change it there), SALES_ORDER_PAYMENT_PAID_BY_INVOICE (the
+        invoice's payment paid it: remove that one),
+        SALES_ORDER_PAYMENT_BANK_MATCHED (unmatch the invoice payment in
+        the bank first) or SALES_ORDER_PAYMENT_LOCKED (dated in a filed VAT
+        period or a locked books period).
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: the order, without its payment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/payment-removal:
+    get:
+      operationId: getSalesOrderPaymentRemoval
+      summary: >
+        Whether the order's payment can be removed now
+        (DELETE /sales-orders/{id}/payment), why not, and the invoice
+        payments that would go with it.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: whether the payment can be removed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentRemovalResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/retry-stock:
     post:
       operationId: retryStockDecrement
@@ -2160,6 +2215,31 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/SalesOrderLineChangeList' }
+        error: { nullable: true }
+
+    PaymentRemoval:
+      type: object
+      required: [allowed, code, message, invoice_id, invoice_number, invoice_payment_ids]
+      properties:
+        allowed: { type: boolean }
+        code:
+          type: string
+          description: Why not, as the DELETE would refuse (SALES_ORDER_PAYMENT_*); empty when allowed.
+        message: { type: string, description: The refusal in English; empty when allowed. }
+        invoice_id:
+          type: string
+          nullable: true
+          description: The order's invoice whose payments go with it; null when none do.
+        invoice_number: { type: string, nullable: true }
+        invoice_payment_ids:
+          type: array
+          items: { type: string }
+          description: The invoice payments recorded from the order's payment.
+
+    PaymentRemovalResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PaymentRemoval' }
         error: { nullable: true }
 
     SalesOrderResponse:

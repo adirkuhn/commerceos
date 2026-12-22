@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-469 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+470 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -443,6 +443,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order.edited` | action | Staff edited a manual sales order: its lines were replaced and its addresses, note and totals set (changes: number, warehouse_id, customer_id, shipping_total_minor_units, fee_total_minor_units, tax_total_minor_units, total_minor_units). Sold stock is put back and taken again; inventory raises its own events. data: line_count. | envelope |
 | `oms.sales_order.layout_changed` | action | The layout a sales order's confirmation prints in was changed (changes: layout_id). | envelope |
 | `oms.sales_order.missing_lines_added` | action | Product lines the first WooCommerce import left out were added to an older sales order (the missing-line backfill); its total and stock stay as they were (changes: tax_total_minor_units when shipping charged at 0% now takes the goods' VAT out of its amount). data: line_count, unlinked_line_count. | envelope |
+| `oms.sales_order.payment_removed` | action | Staff removed a sales order's payment, the reverse of marking it paid, on the order or by deleting the invoice payment recorded from it (changes: date_paid, status, payment_parts -- the number of parts that paid it). The invoice payments recorded from the order are deleted in the same transaction, each raising invoices.payment.deleted. data: source (order or invoice), invoice_id, invoice_payment_ids. | envelope |
 | `oms.sales_order.send_cancelled` | action | A planned email of an order confirmation was cancelled before it went out. data: number. | envelope |
 | `oms.sales_order.send_scheduled` | action | An order confirmation's email was planned for later (to whom is not recorded). data: number. | envelope |
 | `oms.sales_order.sender_identity_changed` | action | The sender identity a sales order's confirmation goes out as was changed; null follows its workflow's (changes: sender_identity_id). | envelope |
