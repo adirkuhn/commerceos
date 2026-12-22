@@ -1,6 +1,8 @@
 package middleware_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -415,4 +417,59 @@ func TestParseFileLink_refusesASessionTokenAndAnExpiredLink(t *testing.T) {
 
 	_, err = middleware.ParseFileLink([]byte("other secret"), expired)
 	assert.Error(t, err)
+}
+
+// linkKey is the key file links are signed with, as the review set it:
+// HMAC-SHA256(JWT secret, "commerceos/file-link").
+func linkKey() []byte {
+	m := hmac.New(sha256.New, []byte(testSecret))
+	m.Write([]byte("commerceos/file-link"))
+	return m.Sum(nil)
+}
+
+func signWith(t *testing.T, key []byte, claims middleware.Claims) string {
+	t.Helper()
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(key)
+	require.NoError(t, err)
+	return s
+}
+
+func TestFileLinkToken_isSignedWithItsOwnKeyNotTheSessionSecret(t *testing.T) {
+	from := validClaims()
+	ticket, err := middleware.FileLinkToken([]byte(testSecret), &from, "/api/v1/quotes/1/pdf", time.Now().Add(time.Minute))
+	require.NoError(t, err)
+
+	_, err = jwt.Parse(ticket, func(*jwt.Token) (any, error) { return []byte(testSecret), nil })
+	assert.Error(t, err, "another holder of the JWT secret cannot take it for a session")
+	claims := &middleware.Claims{}
+	_, err = jwt.ParseWithClaims(ticket, claims, func(*jwt.Token) (any, error) { return linkKey(), nil })
+	require.NoError(t, err)
+	assert.Equal(t, jwt.ClaimStrings{"file-link"}, claims.Audience)
+}
+
+func TestParseFileLink_refusesWhatIsNotALinksTicket(t *testing.T) {
+	withPath := validClaims()
+	withPath.Path = "/api/v1/quotes/1/pdf"
+	withPath.Audience = jwt.ClaimStrings{"file-link"}
+	_, err := middleware.ParseFileLink([]byte(testSecret), makeToken(t, withPath))
+	assert.Error(t, err, "signed with the session secret, though it names a path")
+
+	noAudience := validClaims()
+	noAudience.Path = "/api/v1/quotes/1/pdf"
+	_, err = middleware.ParseFileLink([]byte(testSecret), signWith(t, linkKey(), noAudience))
+	assert.Error(t, err, "no file-link audience")
+
+	noPath := validClaims()
+	noPath.Audience = jwt.ClaimStrings{"file-link"}
+	_, err = middleware.ParseFileLink([]byte(testSecret), signWith(t, linkKey(), noPath))
+	assert.Error(t, err, "no path")
+
+	// Nor does the JWT middleware take them as a session.
+	for name, tok := range map[string]string{"no audience": signWith(t, linkKey(), noAudience), "no path": signWith(t, linkKey(), noPath)} {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/test", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		newRouter(testSecret).ServeHTTP(w, req)
+		assert.Equal(t, http.StatusUnauthorized, w.Code, name)
+	}
 }

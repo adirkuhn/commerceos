@@ -887,13 +887,14 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// original) without the Authorization header, under the file's name
 	// (#270). Made behind the JWT; opened outside it, the link's ticket
 	// being the credential, through the whole router again as the file's
-	// own route (filelinkshandler.OpenFileLink).
+	// own route (filelinkshandler.OpenFileLink). Tickets are signed with a
+	// key derived from the JWT secret, never the secret itself.
 	filelinksSpec, err := genfilelinks.GetSpec()
 	if err != nil {
 		log.Fatalf("filelinks: load openapi spec: %v", err)
 	}
 	filelinksValidator := middleware.OpenAPIValidator(filelinksSpec)
-	filelinksHandler := filelinkshandler.NewHandler([]byte(cfg.JWTSecret), r.HandleContext)
+	filelinksHandler := filelinkshandler.NewHandler([]byte(cfg.JWTSecret), r)
 	filelinksGroup := v1.Group("")
 	filelinksGroup.Use(filelinksValidator)
 	filelinkshandler.RegisterPrivate(filelinksGroup, filelinksHandler)

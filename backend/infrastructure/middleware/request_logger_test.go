@@ -102,3 +102,18 @@ func TestRequestBodyLogger_truncatesOversizedBodies(t *testing.T) {
 	// The handler must still see every byte -- only the log line is capped.
 	require.Equal(t, huge, string(gotBody))
 }
+
+func TestRequestBodyLogger_redactsAFileLinksTicket(t *testing.T) {
+	r := gin.New()
+	r.Use(middleware.RequestBodyLogger())
+	r.GET("/api/v1/file-links/:ticket/:name", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	logOutput := captureLog(t, func() {
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/v1/file-links/eyJhbGci.secret.part/Acme%20BV%20-%201.pdf", nil))
+		require.Equal(t, http.StatusOK, w.Code)
+	})
+
+	require.NotContains(t, logOutput, "eyJhbGci.secret.part")
+	require.Contains(t, logOutput, "/api/v1/file-links/<redacted>/Acme%20BV%20-%201.pdf")
+}

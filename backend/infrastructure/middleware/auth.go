@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
@@ -47,7 +49,12 @@ func JWT(secret []byte) gin.HandlerFunc {
 			return
 		}
 
-		claims, err := parse(secret, strings.TrimPrefix(raw, "Bearer "))
+		token := strings.TrimPrefix(raw, "Bearer ")
+		claims, err := parse(secret, token)
+		if err != nil {
+			// Else a file link's ticket (signed with its own key).
+			claims, err = ParseFileLink(secret, token)
+		}
 		if err != nil {
 			Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
 			return
@@ -103,9 +110,23 @@ func parse(secret []byte, token string) (*Claims, error) {
 	return claims, nil
 }
 
+// fileLinkAudience is the audience of every file link's ticket.
+const fileLinkAudience = "file-link"
+
+// fileLinkKey is what file links' tickets are signed with: a key of their
+// own, derived from the JWT secret (which lm2 shares), so no other holder
+// of that secret takes a ticket for a session, and a session token is no
+// ticket.
+func fileLinkKey(secret []byte) []byte {
+	m := hmac.New(sha256.New, secret)
+	m.Write([]byte("commerceos/file-link"))
+	return m.Sum(nil)
+}
+
 // FileLinkToken is the ticket of a file link (api/filelinks): a token as
 // the session from, reading only path (GET or HEAD), until expires or the
-// session's own end, whichever is first.
+// session's own end, whichever is first. secret is the JWT's; the ticket
+// is signed with the key derived from it (fileLinkKey).
 func FileLinkToken(secret []byte, from *Claims, path string, expires time.Time) (string, error) {
 	if path == "" {
 		return "", errors.New("file link: no path")
@@ -114,14 +135,22 @@ func FileLinkToken(secret []byte, from *Claims, path string, expires time.Time) 
 		expires = from.ExpiresAt.Time
 	}
 	claims := Claims{UserID: from.UserID, TenantID: from.TenantID, Role: from.Role, Kind: from.Kind, Path: path,
-		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(expires), IssuedAt: jwt.NewNumericDate(time.Now())}}
-	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(secret)
+		RegisteredClaims: jwt.RegisteredClaims{Audience: jwt.ClaimStrings{fileLinkAudience},
+			ExpiresAt: jwt.NewNumericDate(expires), IssuedAt: jwt.NewNumericDate(time.Now())}}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(fileLinkKey(secret))
 }
 
-// ParseFileLink is a file link's ticket, checked: signed with secret,
-// not expired, and a link's (a session token is not).
+// ParseFileLink is a file link's ticket, checked: signed with the key
+// derived from secret (never secret itself), for the file-link audience,
+// naming a path, not expired.
 func ParseFileLink(secret []byte, ticket string) (*Claims, error) {
-	claims, err := parse(secret, ticket)
+	claims := &Claims{}
+	_, err := jwt.ParseWithClaims(ticket, claims, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
+		}
+		return fileLinkKey(secret), nil
+	}, jwt.WithExpirationRequired(), jwt.WithAudience(fileLinkAudience))
 	if err != nil {
 		return nil, err
 	}

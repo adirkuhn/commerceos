@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"log"
+	"regexp"
 
 	"github.com/gin-gonic/gin"
 )
@@ -12,6 +13,15 @@ import (
 // itself -- purely a log-line size guard, not a request-size limit; the
 // handler downstream still receives every byte of the original body.
 const requestLogBodyMaxBytes = 8 * 1024
+
+// fileLinkTicket is the ticket in a file link's address
+// (/file-links/<ticket>/<name>): a credential, never logged.
+var fileLinkTicket = regexp.MustCompile(`/file-links/[^/?#]+`)
+
+// RedactURL is url as it may be logged: a file link's ticket left out.
+func RedactURL(url string) string {
+	return fileLinkTicket.ReplaceAllString(url, "/file-links/<redacted>")
+}
 
 // RequestBodyLogger logs every request's method, full URL (path + query
 // string), and body via the standard logger. Reads the body, then
@@ -32,7 +42,7 @@ func RequestBodyLogger() gin.HandlerFunc {
 			suffix = "...(truncated)"
 		}
 
-		log.Printf("request: %s %s body=%s%s", c.Request.Method, c.Request.URL.String(), logged, suffix)
+		log.Printf("request: %s %s body=%s%s", c.Request.Method, RedactURL(c.Request.URL.String()), logged, suffix)
 
 		c.Next()
 	}

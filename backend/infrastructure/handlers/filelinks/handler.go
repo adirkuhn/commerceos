@@ -27,18 +27,18 @@ var files = regexp.MustCompile(`^/(invoices/[0-9a-f-]{36}/(pdf|ubl|original)|quo
 
 type Handler struct {
 	secret []byte
-	// serve answers a request again through the whole router (gin's
-	// Engine.HandleContext), as the file's own route.
-	serve func(*gin.Context)
-	now   func() time.Time
+	// api answers a request again through the whole router (the gin
+	// engine), as the file's own route.
+	api http.Handler
+	now func() time.Time
 }
 
 var _ genfilelinks.ServerInterface = (*Handler)(nil)
 
-// NewHandler signs links with secret (the JWT's) and opens them through
-// serve.
-func NewHandler(secret []byte, serve func(*gin.Context)) *Handler {
-	return &Handler{secret: secret, serve: serve, now: time.Now}
+// NewHandler signs links with a key derived from secret (the JWT's,
+// middleware.FileLinkToken) and opens them through api, the router.
+func NewHandler(secret []byte, api http.Handler) *Handler {
+	return &Handler{secret: secret, api: api, now: time.Now}
 }
 
 func wrapper(h *Handler) *genfilelinks.ServerInterfaceWrapper {
@@ -99,10 +99,25 @@ func (h *Handler) OpenFileLink(c *gin.Context, ticket string, _ string) {
 		middleware.Fail(c, http.StatusNotFound, "FILE_LINK_NOT_FOUND", "this link has expired; open the file again")
 		return
 	}
-	c.Request.URL.Path, c.Request.URL.RawPath = claims.Path, ""
-	c.Request.Header.Set("Authorization", "Bearer "+ticket)
+	req := c.Request.Clone(c.Request.Context())
+	req.URL.Path, req.URL.RawPath, req.RequestURI = claims.Path, "", claims.Path
+	req.Header.Set("Authorization", "Bearer "+ticket)
 	// Opened in a tab: the file's own route is the only thing it shows.
 	c.Header("Cache-Control", "private, no-store")
 	c.Header("Referrer-Policy", "no-referrer")
-	h.serve(c)
+	h.api.ServeHTTP(sandboxed{c.Writer}, req)
+	c.Abort()
+}
+
+// sandboxed answers with Content-Security-Policy: sandbox, as uploaded
+// files are (handlers/incoming), unless the answer is a PDF: a browser's
+// PDF viewer does not run in a sandboxed document, so a PDF is opened as
+// the file's own route serves it (nosniff, its own type).
+type sandboxed struct{ http.ResponseWriter }
+
+func (w sandboxed) WriteHeader(status int) {
+	if !strings.HasPrefix(w.Header().Get("Content-Type"), "application/pdf") {
+		w.Header().Set("Content-Security-Policy", "sandbox")
+	}
+	w.ResponseWriter.WriteHeader(status)
 }

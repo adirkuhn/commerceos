@@ -38,7 +38,11 @@ paths:
       description: >
         Answers as the file's own route would for the user who made the
         link. A wrong or expired ticket is 404 FILE_LINK_NOT_FOUND. The name
-        is only for the browser: the file answers with its own.
+        is only for the browser: the file answers with its own. Anything but
+        a PDF answers with Content-Security-Policy: sandbox (a browser's PDF
+        viewer does not run sandboxed). Tickets are signed with a key of
+        their own (not the session tokens' secret), for the audience
+        "file-link", and are left out of request logs.
       security: []
       parameters:
         - { name: ticket, in: path, required: true, schema: { type: string, maxLength: 2000 } }
