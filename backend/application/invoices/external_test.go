@@ -258,3 +258,83 @@ func TestAttachExternalOriginal_OnlyOnAnExternalInvoice(t *testing.T) {
 	assert.ErrorIs(t, err, invoices.ErrNotExternal)
 	assert.Empty(t, files.files)
 }
+
+// An imported invoice is credited here like the shop's own: the note
+// takes the next number of the shop's series, the invoice keeps its own
+// number, its original and stays external.
+func TestCreditExternal_NumberedInTheShopsSeries(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	inv, err := d.external(t, files).RecordExternal(shopCtx(), externalInput(), &appinvoices.Upload{Name: "a.pdf", Data: pdfBytes})
+	require.NoError(t, err)
+
+	note, err := d.external(t, files).CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "OLD-17", note.CreditsNumber)
+	assert.False(t, note.External)
+	assert.Equal(t, -inv.Totals().Gross, note.Totals().Gross)
+
+	note, err = d.external(t, files).Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "2026-0001", note.Number, "the first number of the shop's own series")
+
+	got, err := d.external(t, files).Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.True(t, got.External)
+	assert.Equal(t, "OLD-17", got.Number)
+	require.NotNil(t, got.File)
+	assert.Equal(t, inv.File.URL, got.File.URL)
+	assert.Contains(t, files.files, inv.File.URL)
+	assert.Equal(t, invoices.StatePaid, got.Settlement(today).State, "fully credited, nothing left to pay")
+
+	_, err = d.external(t, files).CreateCreditNote(shopCtx(), inv.ID)
+	assert.ErrorIs(t, err, invoices.ErrNothingToCredit)
+	_, err = d.external(t, files).UpdateExternal(shopCtx(), inv.ID, externalInput(), nil, false)
+	assert.ErrorIs(t, err, invoices.ErrExternalCredited)
+	assert.ErrorIs(t, d.external(t, files).DeleteExternal(shopCtx(), inv.ID), invoices.ErrExternalCredited)
+}
+
+// A paid imported invoice, credited, owes the customer a refund; the
+// refund (a negative payment) settles it.
+func TestCreditExternal_PaidThenRefunded(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	inv, err := d.external(t, files).RecordExternal(shopCtx(), externalInput(), nil)
+	require.NoError(t, err)
+	gross := inv.Totals().Gross
+	_, err = d.external(t, files).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: gross})
+	require.NoError(t, err)
+
+	note, err := d.external(t, files).CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	note, err = d.external(t, files).Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+
+	got, err := d.external(t, files).Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, invoices.StateRefundDue, got.Settlement(today).State)
+
+	got, err = d.external(t, files).RecordPayment(shopCtx(), inv.ID, appinvoices.PaymentInput{PaidOn: today, AmountMinor: -gross, Note: "refund"})
+	require.NoError(t, err)
+	assert.Equal(t, invoices.StatePaid, got.Settlement(today).State)
+	assert.Zero(t, got.Settlement(today).Balance)
+}
+
+// Part of an imported invoice is credited; no more than is left.
+func TestCreditExternal_InPart(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	inv, err := d.external(t, files).RecordExternal(shopCtx(), externalInput(), nil)
+	require.NoError(t, err)
+	note, err := d.external(t, files).CreateCreditNote(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	part := coffee()
+	part.QuantityMilli = -1000
+	_, err = d.external(t, files).UpdateDraft(shopCtx(), note.ID, appinvoices.DraftInput{Lines: []appinvoices.LineInput{part}})
+	require.NoError(t, err)
+
+	note, err = d.external(t, files).Issue(shopCtx(), note.ID)
+	require.NoError(t, err)
+
+	got, err := d.external(t, files).Get(shopCtx(), inv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, inv.Totals().Gross+note.Totals().Gross, got.Settlement(today).Balance)
+	assert.Positive(t, got.Settlement(today).Balance)
+}

@@ -562,7 +562,7 @@ func fail(c *gin.Context, err error) {
 	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
 		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
-		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrNumberTaken),
+		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrExternalCredited), errors.Is(err, invoices.ErrNumberTaken),
 		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue),
 		errors.Is(err, invoices.ErrPaidAtCheckout),
 		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused), errors.Is(err, invoices.ErrOrderNotPaid):

@@ -417,7 +417,7 @@ describe('InvoiceView documents', () => {
     expect(button).toHaveFocus()
   })
 
-  it('shows an external invoice with its original, without printing, sending, crediting or a layout', async () => {
+  it('shows an external invoice with its original, without printing, sending or a layout', async () => {
     vi.mocked(api.externalOriginal).mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
     const open = vi.spyOn(window, 'open').mockReturnValue(null)
     const assign = vi.fn()
@@ -431,7 +431,7 @@ describe('InvoiceView documents', () => {
     expect(screen.queryByRole('region', { name: 'Sending' })).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Payments' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'More' }))
-    expect(screen.queryByRole('menuitem', { name: 'Credit invoice' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Credit invoice' })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
 
@@ -443,11 +443,43 @@ describe('InvoiceView documents', () => {
     vi.unstubAllGlobals()
   })
 
-  it('locks an external invoice once it has payments', () => {
-    renderAt(<InvoiceView {...props()} invoice={{ ...paidPart(), external: true, number: 'OLD-17' }} />, '/invoices/inv-1')
+  it('locks an external invoice once it has payments, and still credits it', async () => {
+    vi.mocked(api.creditInvoice).mockResolvedValue({ ...creditNote(), id: 'cn-9', status: 'draft', number: '' })
+    const p = props()
+    renderAt(<InvoiceView {...p} invoice={{ ...paidPart(), external: true, number: 'OLD-17' }} />, '/invoices/inv-1')
 
-    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument()
     expect(screen.getByText(/It has payments, so it can no longer be changed/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Credit invoice' }))
+
+    await waitFor(() => expect(api.creditInvoice).toHaveBeenCalledWith('t', 'inv-1'))
+    expect(p.onOpen).toHaveBeenCalledWith('cn-9')
+  })
+
+  it('locks an external invoice once it is credited', async () => {
+    const inv: Invoice = {
+      ...issued(), external: true, number: 'OLD-17',
+      credit_notes: [{ id: 'cn-1', number: '2026-0002', issue_date: '2026-11-20', gross_minor: -1000 }],
+      settlement: { credited_minor: -1000, paid_minor: 0, balance_minor: 1725, state: 'open' },
+    }
+    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/inv-1')
+
+    expect(screen.getByText(/It has a credit note, so it can no longer be changed/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Credit invoice' })).toBeInTheDocument()
+  })
+
+  it('offers no credit note for a fully credited external invoice', () => {
+    const inv: Invoice = {
+      ...issued(), external: true, number: 'OLD-17',
+      credit_notes: [{ id: 'cn-1', number: '2026-0002', issue_date: '2026-11-20', gross_minor: -2725 }],
+      settlement: { credited_minor: -2725, paid_minor: 0, balance_minor: 0, state: 'paid' },
+    }
+    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/inv-1')
+
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
   })
 })

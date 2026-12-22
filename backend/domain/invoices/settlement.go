@@ -144,15 +144,14 @@ func (i Invoice) NewPayment(paidOn time.Time, amount int64, note string, today t
 
 // CreditNote drafts a credit note for the invoice: the same customer,
 // billing details and lines, negated. It can be edited down to credit
-// part of the invoice before it is issued.
+// part of the invoice before it is issued. An external invoice is credited
+// here too: the note is the shop's own, numbered in its series.
 func (i Invoice) CreditNote() (Invoice, error) {
 	switch {
 	case i.Status != Issued:
 		return Invoice{}, ErrNotIssued
 	case i.IsCreditNote():
 		return Invoice{}, ErrCreditOfCreditNote
-	case i.External:
-		return Invoice{}, ErrExternalNotHere
 	case i.creditable() <= 0:
 		return Invoice{}, ErrNothingToCredit
 	}

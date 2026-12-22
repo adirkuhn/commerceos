@@ -137,6 +137,7 @@ func TestRecordExternalInvoice_Errors(t *testing.T) {
 		invoices.ErrExternalNumberTaken:   http.StatusConflict,
 		invoices.ErrNumberTaken:           http.StatusConflict,
 		invoices.ErrExternalPaid:          http.StatusConflict,
+		invoices.ErrExternalCredited:      http.StatusConflict,
 		invoices.ErrExternalFileType:      http.StatusUnprocessableEntity,
 		invoices.ErrExternalFileTooLarge:  http.StatusRequestEntityTooLarge,
 		invoices.ErrExternalNumberMissing: http.StatusUnprocessableEntity,

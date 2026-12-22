@@ -15,7 +15,8 @@ var (
 	ErrExternalDueBeforeDate = errs.New("INVOICE_EXTERNAL_DUE_BEFORE_DATE", "the due date cannot be before the invoice date")
 	ErrExternalPaid          = errs.New("INVOICE_EXTERNAL_HAS_PAYMENTS", "an external invoice with payments cannot be changed or deleted; delete its payments first")
 	ErrNotExternal           = errs.New("INVOICE_NOT_EXTERNAL", "this invoice was made here, not recorded from elsewhere")
-	ErrExternalNotHere       = errs.New("INVOICE_EXTERNAL_NOT_HERE", "an external invoice is not printed, sent or credited here")
+	ErrExternalNotHere       = errs.New("INVOICE_EXTERNAL_NOT_HERE", "an external invoice is not printed or sent from here")
+	ErrExternalCredited      = errs.New("INVOICE_EXTERNAL_CREDITED", "an external invoice with credit notes cannot be changed or deleted")
 	ErrExternalFileType      = errs.New("INVOICE_EXTERNAL_FILE_TYPE", "the original is a PDF, PNG or JPEG file")
 	ErrExternalFileTooLarge  = errs.New("INVOICE_EXTERNAL_FILE_TOO_LARGE", "the original can be at most 10 MB")
 	ErrExternalNoFile        = errs.New("INVOICE_EXTERNAL_NO_FILE", "no original is attached to this invoice")
@@ -65,13 +66,16 @@ func (i *Invoice) RecordExternal(number string, date time.Time, due *time.Time) 
 }
 
 // CanReviseExternal reports whether the invoice may be changed or deleted
-// as an external one: only until money is recorded against it.
+// as an external one: only until money is recorded against it or a credit
+// note is issued for it.
 func (i Invoice) CanReviseExternal() error {
-	if !i.External {
+	switch {
+	case !i.External:
 		return ErrNotExternal
-	}
-	if len(i.Payments) > 0 {
+	case len(i.Payments) > 0:
 		return ErrExternalPaid
+	case len(i.CreditNotes) > 0:
+		return ErrExternalCredited
 	}
 	return nil
 }

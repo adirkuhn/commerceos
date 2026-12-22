@@ -235,7 +235,7 @@
     "record": "Externe factuur vastleggen",
     "newTitle": "Externe factuur vastleggen",
     "editTitle": "Externe factuur {{number}}",
-    "intro": "Een factuur die je elders hebt gemaakt (ander pakket, een marktplaats, op papier). Hij wordt als verstuurd vastgelegd, met zijn eigen nummer, zodat betalingen en vervaldagen hier worden gevolgd. Hij wordt hier niet afgedrukt, verstuurd of gecrediteerd.",
+    "intro": "Een factuur die je elders hebt gemaakt (ander pakket, een marktplaats, op papier). Hij wordt als verstuurd vastgelegd, met zijn eigen nummer, zodat betalingen en vervaldagen hier worden gevolgd. Hij wordt hier niet afgedrukt of verstuurd; een creditnota ervoor maak je hier.",
     "number": "Nummer",
     "numberPlaceholder": "Zoals op de factuur",
     "date": "Factuurdatum",
@@ -263,6 +263,7 @@
     "deleteConfirm": "Verwijderen",
     "deleteFailed": "Kon de factuur niet verwijderen",
     "lockedByPayments": "Er zijn betalingen, dus hij kan niet meer worden gewijzigd. Verwijder eerst de betalingen.",
+    "lockedByCredit": "Er is een creditnota voor gemaakt, dus hij kan niet meer worden gewijzigd.",
     "title": "Externe factuur",
     "tooLarge": "Het origineel mag hoogstens 10 MB zijn.",
     "wrongType": "Het origineel moet een PDF-, PNG- of JPEG-bestand zijn."
