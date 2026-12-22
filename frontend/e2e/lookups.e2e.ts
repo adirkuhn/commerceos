@@ -31,7 +31,7 @@ const off = (): Settings => ({
 // standIn answers the lookup routes from memory and records what was sent.
 async function standIn(page: Page, start: Settings = off()) {
   let s = { ...start }
-  const seen = { saved: null as unknown, key: '', tested: 0, websiteChecked: 0, website: [] as boolean[], vatChecked: '', searched: '', profile: '' }
+  const seen = { saved: null as unknown, key: '', tested: 0, websiteChecked: 0, website: [] as boolean[], vatChecked: '', searched: '', searches: 0, profile: '' }
   await page.route(url => url.origin === API_ORIGIN && /\/(lookups|lookup-settings|vat-checks|kvk)(\/|$|\?)/.test(url.pathname + '/'), async route => {
     const req = route.request()
     const path = new URL(req.url()).pathname.replace(/^.*\/api\/v1/, '')
@@ -73,6 +73,7 @@ async function standIn(page: Page, start: Settings = off()) {
     if (path.startsWith('/vat-checks/')) return json(route, 404, { data: null, error: { code: 'VAT_CHECK_NOT_FOUND', message: 'never checked' } })
     if (path === '/kvk/search') {
       seen.searched = new URL(req.url()).searchParams.get('q') ?? ''
+      seen.searches++
       return json(route, 200, { data: [{ kvk_number: '12345678', establishment_number: '000012345678', name: 'Example Shop B.V.', street: 'Voorbeeldstraat', city: 'Amsterdam', main: true }], error: null })
     }
     if (path.startsWith('/kvk/profiles/')) {
@@ -147,6 +148,30 @@ test.describe('company lookups', () => {
     await expect(dialog).toBeHidden()
     expect(seen.searched).toBe('12345678')
     await expect(page.getByLabel('Legal name')).toHaveValue('Example Shop B.V.')
+  })
+
+  test('a new company customer is suggested from KVK while typing its name and gets its address', async ({ page }) => {
+    const seen = await standIn(page, { ...off(), kvk_website_enabled: true, kvk_source: 'website' })
+    await page.goto('/customers/new')
+    await page.getByRole('radio', { name: 'Company' }).click()
+    const name = page.getByRole('combobox', { name: 'Company name' })
+    await name.pressSequentially('Example sh', { delay: 30 })
+    const option = page.getByRole('option', { name: /Example Shop B.V./ })
+    await expect(option).toBeVisible()
+    // One search for the whole name, typed without pausing.
+    expect(seen.searches).toBe(1)
+    expect(seen.searched).toBe('Example sh')
+    await page.screenshot({ path: 'e2e-screenshots/customer-kvk-suggestions.png' })
+
+    await name.press('Enter')
+    await expect(page.getByRole('listbox')).toBeHidden()
+    await expect(name).toHaveValue('Example Shop B.V.')
+    await expect(page.getByLabel('KVK number')).toHaveValue('12345678')
+    await expect(page.getByLabel('Billing address line 1')).toHaveValue('Voorbeeldstraat 1a')
+    await expect(page.getByLabel('Billing postcode')).toHaveValue('1234 AB')
+    await expect(page.getByLabel('Billing city')).toHaveValue('Amsterdam')
+    await expect(page.getByLabel('Billing country')).toHaveValue('NL')
+    expect(seen.profile).toBe('/kvk/profiles/12345678')
   })
 
   test('the company form checks its VAT number and fills itself from KVK without saving', async ({ page }) => {

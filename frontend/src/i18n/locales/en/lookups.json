@@ -62,7 +62,10 @@
     "loading": "Loading details",
     "failed": "Could not search the KVK register.",
     "close": "Close",
-    "websiteNote": "Experimental: searching the KVK website, which may not always answer."
+    "websiteNote": "Experimental: searching the KVK website, which may not always answer.",
+    "suggestions": "KVK suggestions",
+    "suggestionsPaused": "KVK suggestions are paused for a moment.",
+    "suggestionFailed": "Could not load this business from KVK."
   },
   "icp": {
     "checked": "VIES: valid",
