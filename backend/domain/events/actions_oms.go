@@ -25,6 +25,8 @@ var (
 		"A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was; total_minor_units and total_tax_minor_units when a till discount was spread over it). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair, discount_spread).")
 	SalesOrderLineItemLinked = defineAction("oms.sales_order_line_item.linked",
 		"A sales order line was linked to a catalog SKU (changes: sku_id). data: sales_order_id, source -- manual, or pick_scan (matched by product name when the SKU was scanned).")
+	SalesOrderPaymentRemoved = defineAction("oms.sales_order.payment_removed",
+		"Staff removed a sales order's payment, the reverse of marking it paid, on the order or by deleting the invoice payment recorded from it (changes: date_paid, status, payment_parts -- the number of parts that paid it). The invoice payments recorded from the order are deleted in the same transaction, each raising invoices.payment.deleted. data: source (order or invoice), invoice_id, invoice_payment_ids.")
 	SalesOrderActivityRecorded = defineAction("oms.sales_order_activity.recorded",
 		"An entry was added to a sales order's activity log. data: sales_order_id, activity_type, summary.")
 

@@ -432,6 +432,7 @@ POST /api/v1/sales-orders/:id/line-items/:lineItemId/link-sku -> oms.sales_order
 POST /api/v1/sales-orders/:id/mark-paid -> oms.sales_orders.mark_paid
 POST /api/v1/sales-orders/:id/mark-picked -> staff
 POST /api/v1/sales-orders/:id/packing -> staff
+DELETE /api/v1/sales-orders/:id/payment -> oms.sales_order_payment.delete
 POST /api/v1/sales-orders/:id/picking -> staff
 POST /api/v1/sales-orders/:id/retry-stock -> oms.sales_orders.retry_stock
 POST /api/v1/sales-orders/:id/send -> oms.sales_orders.send

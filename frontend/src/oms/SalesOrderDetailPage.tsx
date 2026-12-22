@@ -57,7 +57,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const { detail, loading, error, update, remove, markPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
+  const { detail, loading, error, update, remove, markPaid, removePayment } = useSalesOrderDetail(token ?? '', salesOrderId)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
@@ -361,7 +361,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
 
               {/* Aside column: what the shop sees but the customer does not */}
               <div className="space-y-5 min-w-0 lg:sticky lg:top-0">
-                <OrderPaymentCard order={detail.sales_order} />
+                <OrderPaymentCard order={detail.sales_order} onRemovePayment={async () => { await removePayment(); refreshActivities() }} onError={setActionError} />
                 {ownDelivery && <LocalDeliveryCard delivery={detail.sales_order.local_delivery ?? null} />}
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />

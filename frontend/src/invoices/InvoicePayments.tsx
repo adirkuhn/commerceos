@@ -16,6 +16,7 @@ import { showApiError } from '../components/common/errorToast'
 import { LinkPaymentDialog } from '../bank/LinkPaymentDialog'
 import { LinkPaymentButton } from '../bank/LinkPaymentButton'
 import { MATCH_KIND } from '../bank/types'
+import { getSalesOrderPaymentRemoval } from '../oms/api'
 
 const label = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const input = 'w-full px-3 py-2 text-sm rounded-lg bg-raised border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus'
@@ -53,8 +54,22 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
     }
   }
 
+  // A payment recorded from the invoice's order takes the order's payment
+  // along (#282): the shop is told the order becomes unpaid too.
+  const unpaysOrder = async (paymentId: string) => {
+    if (!invoice.sales_order_id) return false
+    try {
+      const removal = await getSalesOrderPaymentRemoval(token, invoice.sales_order_id)
+      return removal.allowed && removal.invoice_payment_ids.includes(paymentId)
+    } catch {
+      return false
+    }
+  }
+
   const onRemove = async (paymentId: string) => {
-    const message = await saysPaid() ? `${t('payments.removeMessage')} ${t('payments.removeSaysPaid')}` : t('payments.removeMessage')
+    const [paidText, orderToo] = await Promise.all([saysPaid(), unpaysOrder(paymentId)])
+    const message = [t('payments.removeMessage'), paidText && t('payments.removeSaysPaid'), orderToo && t('payments.removeOrderUnpaid')]
+      .filter(Boolean).join(' ')
     const ok = await confirm({ title: t('payments.removeTitle'), message, confirmLabel: t('payments.removeConfirm'), destructive: true })
     if (!ok) return
     setError('')

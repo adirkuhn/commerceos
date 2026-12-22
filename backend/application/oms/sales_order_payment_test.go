@@ -138,3 +138,25 @@ func TestSalesOrderUnpaidByInvoice_leavesOtherOrdersAlone(t *testing.T) {
 		assert.Empty(t, f.activities.created, name)
 	}
 }
+
+// #282: an order whose payment was removed from it when completed is
+// completed again once paid -- unless it was changed since the removal.
+func TestMarkSalesOrderPaid_givesBackTheStatusAPaymentRemovalTook(t *testing.T) {
+	removedAt := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	log := omsDomain.SalesOrderActivity{ActivityType: omsDomain.ActivityTypePaymentRemoved,
+		Metadata: omsDomain.PaymentRemovedMetadata("", "", omsDomain.SalesOrderStatusCompleted, removedAt)}
+
+	f := newPaymentFixture(t, omsDomain.SalesOrder{ID: "order-1", Status: omsDomain.SalesOrderStatusAwaitingPayment, UpdatedAt: removedAt}, log)
+	_, err := f.uc.MarkPaid(context.Background(), "order-1", "user-1")
+	require.NoError(t, err)
+	assert.Equal(t, omsDomain.SalesOrderStatusCompleted, *f.updater.calls[0].Status)
+
+	f = newPaymentFixture(t, omsDomain.SalesOrder{ID: "order-1", Status: omsDomain.SalesOrderStatusAwaitingPayment, UpdatedAt: removedAt.Add(time.Hour)}, log)
+	_, err = f.uc.MarkPaid(context.Background(), "order-1", "user-1")
+	require.NoError(t, err)
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, *f.updater.calls[0].Status, "changed by staff after the removal: processing")
+
+	f = newPaymentFixture(t, omsDomain.SalesOrder{ID: "order-1", Status: omsDomain.SalesOrderStatusAwaitingPayment, UpdatedAt: removedAt}, log)
+	require.NoError(t, f.uc.PaidByInvoice(context.Background(), "order-1", "inv-1", "2026-0001"))
+	assert.Equal(t, omsDomain.SalesOrderStatusCompleted, *f.updater.calls[0].Status, "paid through its invoice the same way")
+}

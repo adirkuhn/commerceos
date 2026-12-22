@@ -162,6 +162,7 @@
     "removeTitle": "Remover este pagamento?",
     "removeMessage": "Só para um pagamento registrado por engano; esse valor volta a ficar em aberto.",
     "removeSaysPaid": "Esta fatura diz que já foi paga. Ao excluir o pagamento, ela volta ao texto normal que pede o pagamento.",
+    "removeOrderUnpaid": "Este pagamento veio do pedido da fatura: o pedido também perde o pagamento e volta a aguardar o pagamento.",
     "removeConfirm": "Remover pagamento",
     "removeFailed": "Não foi possível remover o pagamento",
     "creditNotes": "Notas de crédito"

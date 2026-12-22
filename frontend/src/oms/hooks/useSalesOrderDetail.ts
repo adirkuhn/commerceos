@@ -15,6 +15,7 @@ interface UseSalesOrderDetailActions {
   update: (input: UpdateSalesOrderInput) => Promise<SalesOrder>
   remove: () => Promise<void>
   markPaid: () => Promise<SalesOrder>
+  removePayment: () => Promise<SalesOrder>
 }
 
 export function useSalesOrderDetail(token: string, salesOrderId: string | null): UseSalesOrderDetailState & UseSalesOrderDetailActions {
@@ -55,10 +56,17 @@ export function useSalesOrderDetail(token: string, salesOrderId: string | null):
     return order
   }, [token, salesOrderId, load])
 
+  const removePayment = useCallback(async (): Promise<SalesOrder> => {
+    if (!salesOrderId) throw new Error('no sales order selected')
+    const order = await api.removeSalesOrderPayment(token, salesOrderId)
+    await load()
+    return order
+  }, [token, salesOrderId, load])
+
   const remove = useCallback(async (): Promise<void> => {
     if (!salesOrderId) throw new Error('no sales order selected')
     await api.deleteSalesOrder(token, salesOrderId)
   }, [token, salesOrderId])
 
-  return { detail, loading, error, refresh: load, update, remove, markPaid }
+  return { detail, loading, error, refresh: load, update, remove, markPaid, removePayment }
 }

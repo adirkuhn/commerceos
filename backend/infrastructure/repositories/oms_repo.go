@@ -78,6 +78,26 @@ func (r *SalesOrderRepo) FindByID(ctx context.Context, id string) (*omsDomain.Sa
 	return toSalesOrderDomain(m), nil
 }
 
+// GetForUpdate is FindByID after locking the order's row (SELECT … FOR
+// UPDATE) for the rest of the transaction. A transaction that changes an
+// order's payment and its invoice locks the order first, then the invoice
+// (application/invoices lockOrderAndInvoice), so two of them never wait on
+// each other.
+func (r *SalesOrderRepo) GetForUpdate(ctx context.Context, id string) (*omsDomain.SalesOrder, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []string
+	if err := tx.Raw(`SELECT id FROM sales_orders WHERE id = ? FOR UPDATE`, id).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderRepo.GetForUpdate: %w", err)
+	}
+	if len(ids) == 0 {
+		return nil, omsDomain.ErrSalesOrderNotFound
+	}
+	return r.FindByID(ctx, id)
+}
+
 func (r *SalesOrderRepo) FindByNumber(ctx context.Context, number string) (*omsDomain.SalesOrder, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {

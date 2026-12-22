@@ -205,6 +205,8 @@ type stubSalesOrderPaymentRepo struct {
 	createErr error
 	byOrder   omsDomain.SalesOrderPayments
 	listErr   error
+	deleteErr error
+	deleted   []string
 }
 
 func (s *stubSalesOrderPaymentRepo) CreateForSalesOrder(_ context.Context, o *omsDomain.SalesOrder) error {
@@ -216,6 +218,14 @@ func (s *stubSalesOrderPaymentRepo) CreateForSalesOrder(_ context.Context, o *om
 }
 func (s *stubSalesOrderPaymentRepo) ListBySalesOrder(_ context.Context, _ string) (omsDomain.SalesOrderPayments, error) {
 	return s.byOrder, s.listErr
+}
+func (s *stubSalesOrderPaymentRepo) DeleteBySalesOrder(_ context.Context, id string) error {
+	if s.deleteErr != nil {
+		return s.deleteErr
+	}
+	s.deleted = append(s.deleted, id)
+	s.byOrder = nil
+	return nil
 }
 
 type stubSalesOrderLineItemRepo struct {

@@ -49,6 +49,9 @@ type paymentTexter interface {
 // orderSource reads a sales order and its lines.
 type orderSource interface {
 	FindByID(ctx context.Context, id string) (*oms.SalesOrder, error)
+	// GetForUpdate is FindByID holding the order's row until the
+	// transaction ends (see lockOrderAndInvoice).
+	GetForUpdate(ctx context.Context, id string) (*oms.SalesOrder, error)
 	// ListAllBySalesOrder: goods lines, then shipping and fees.
 	ListAllBySalesOrder(ctx context.Context, salesOrderID string) ([]oms.SalesOrderLineItem, error)
 }
@@ -291,6 +294,13 @@ func (s *Service) issueDraft(ctx context.Context, id string, settle bool) (*invo
 		inv, err := s.repo.Get(ctx, id)
 		if err != nil {
 			return err
+		}
+		if settle {
+			// Settling records the order's payment: the order's row is
+			// locked before the invoice's, as every change of both does.
+			if inv, err = s.lockForOrderPayment(ctx, *inv); err != nil {
+				return err
+			}
 		}
 		today, err := s.shopNow(ctx)
 		if err != nil {

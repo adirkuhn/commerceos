@@ -67,3 +67,10 @@ func TestSalesOrderOrigin_ClaimConnection_givesAnUnmappedShopOrderItsConnection(
 	pos := integrations.SalesOrderOrigin{SalesOrderID: "so-2", Origin: integrations.OriginPOS, ExternalOrderID: "pos-1"}
 	assert.ErrorIs(t, pos.ClaimConnection("conn-1"), integrations.ErrSalesOrderOriginInvalid, "a POS sale has no connection")
 }
+
+func TestOrigin_OwnsPaymentStatus(t *testing.T) {
+	for _, o := range []integrations.Origin{integrations.OriginPOS, integrations.OriginManual, integrations.OriginBol, integrations.OriginWhatsApp, integrations.OriginInternal} {
+		assert.False(t, o.OwnsPaymentStatus(), o)
+	}
+	assert.True(t, integrations.OriginWooCommerce.OwnsPaymentStatus())
+}
