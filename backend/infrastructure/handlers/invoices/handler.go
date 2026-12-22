@@ -135,6 +135,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithOrderLinks(repo).
 		WithDedupe(Dedupe(db)).
 		WithOrderRepair(OrderRepair(db)).
+		WithReopen(Reopen(db)).
 		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)).
 		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
 			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
@@ -559,6 +560,8 @@ func fail(c *gin.Context, err error) {
 	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
 		errors.Is(err, invoices.ErrPaymentNotFound), errors.Is(err, invoices.ErrExternalNoFile), errors.Is(err, invoices.ErrSendNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
+	case reopenRefused(err):
+		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
 		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),

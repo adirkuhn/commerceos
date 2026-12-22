@@ -9,6 +9,8 @@ var (
 		"A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id).")
 	InvoiceIssued = defineAction("invoices.invoice.issued",
 		"A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency.")
+	InvoiceReopened = defineAction("invoices.invoice.reopened",
+		"An issued invoice nobody had seen yet (never sent, unpaid, not credited, not from an order or recorded from elsewhere, dated in an open period) was taken back to a draft to be fixed. It keeps its number and issue date: issuing it again reuses the number, works its due date out again and picks its payment text again. Its journal entry is reversed until then. data: number (changes: status, due_date, payment_text).")
 	InvoiceDeleted = defineAction("invoices.invoice.deleted",
 		"A draft sales invoice was deleted, or merged into another (invoices.invoice.merged; data: merged_into).")
 	InvoicePaymentRecorded = defineAction("invoices.payment.recorded",

@@ -211,6 +211,10 @@ var routeAccess = middleware.RouteAccess{
 		// A simple product with its default variant and SKU in one go
 		// (#223): the same change as creating a product.
 		"POST /api/v1/pms/products/simple": "pms.products.create",
+		// Reopening an issued invoice (#281): its GET only says whether it
+		// may, so the path reads as a collection; it is a change of the
+		// invoice, like issuing or sending it.
+		"POST /api/v1/invoices/:id/reopen": "oms.invoices.reopen",
 	},
 
 	// Adding a record to a sub-collection the API does not list: the rule

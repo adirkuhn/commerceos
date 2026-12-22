@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-468 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+469 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -365,6 +365,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |
 | `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid; a payment that settles it in full gives it the paid text (changes: says_paid). | envelope |
 | `invoices.invoice.reissued` | action | An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order or put a line under another VAT code than its order line's: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, reason (total or vat_code), credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id). | envelope |
+| `invoices.invoice.reopened` | action | An issued invoice nobody had seen yet (never sent, unpaid, not credited, not from an order or recorded from elsewhere, dated in an open period) was taken back to a draft to be fixed. It keeps its number and issue date: issuing it again reuses the number, works its due date out again and picks its payment text again. Its journal entry is reversed until then. data: number (changes: status, due_date, payment_text). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
 | `invoices.invoice.send_failed` | action | An invoice's email could not go out; why is kept with the send and shown in the Message Center's Sent list (to whom and the mail server's words are not recorded here). data: number, planned (it waited for its time). | envelope |
 | `invoices.invoice.send_scheduled` | action | An invoice's email was planned for later (to whom is not recorded). data: number, attach_ubl. | envelope |

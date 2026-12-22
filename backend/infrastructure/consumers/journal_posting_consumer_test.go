@@ -58,6 +58,7 @@ func TestJournalPostingConsumer_postsWhatEachEventTouched(t *testing.T) {
 		sweeps  []string
 	}{
 		{events.InvoiceIssued.Subject, nil, []string{"sales_invoice:x"}, nil},
+		{events.InvoiceReopened.Subject, nil, []string{"sales_invoice:x"}, nil},
 		{events.IncomingDocumentReopened.Subject, nil, []string{"incoming_document:x"}, nil},
 		{events.InvoicePaymentDeleted.Subject, map[string]any{"bank_transaction_id": "tx-9"}, []string{"invoice_payment:x", "bank_transaction:tx-9"}, nil},
 		{events.IncomingPaymentRecorded.Subject, nil, []string{"incoming_payment:x"}, nil},

@@ -279,6 +279,49 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/{id}/reopen:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getInvoiceReopen
+      summary: Whether an issued invoice can be reopened (Edit), and why not
+      description: >
+        allowed, or the code and message POST would refuse with. Nothing
+        changes.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReopenCheckResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    post:
+      operationId: reopenInvoice
+      summary: Take an issued invoice nobody has seen yet back to a draft that keeps its number
+      description: >
+        For an invoice issued by mistake: it goes back to a draft to be
+        fixed, keeping its number and issue date. Issuing it again reuses
+        that number (no new one is taken), works its due date out again and
+        picks its payment text again; its journal entry is reversed until
+        then. A draft that keeps its number is not deleted (409
+        INVOICE_NUMBER_KEPT) nor dated otherwise (409
+        INVOICE_NUMBER_KEPT_DATE). 409 with the reason when it cannot be
+        reopened -- each says what to do instead, mostly a credit note:
+        INVOICE_NOT_ISSUED, INVOICE_REOPEN_EXTERNAL (recorded from
+        elsewhere), INVOICE_REOPEN_ORDER (made from a sales order),
+        INVOICE_REOPEN_SENT (emailed, marked as sent, an email planned or a
+        reminder sent), INVOICE_REOPEN_CREDITED, INVOICE_REOPEN_PAID (remove
+        its payments first), INVOICE_REOPEN_PERIOD_LOCKED (dated in a filed
+        VAT period or a closed year).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+
   /recurring-invoices:
     get:
       operationId: listRecurringInvoices
@@ -1301,7 +1344,7 @@ components:
       required: [id, number, status, external, file_name, overdue, reminders_sent, sent_at, credits_invoice_id, credits_invoice_number, payments, credit_notes, settlement, customer_id, sales_order_id, bill_to, reference, currency, exchange_rate, gross_in_shop_currency, prices_include_tax, language, issue_date, due_date, payment_term_days, workflow_id, payment_reference, notes, layout_id, sender_identity_id, recurring_invoice_id, lines, totals, created_at, updated_at]
       properties:
         id: { type: string }
-        number: { type: string, description: Empty while a draft. }
+        number: { type: string, description: "Empty while a draft, except a draft reopened from issued: it keeps its number, and issuing it again reuses it." }
         status: { $ref: '#/components/schemas/InvoiceStatus' }
         external: { type: boolean, description: Made elsewhere and recorded here; not printed or sent from here, but it can be credited here. }
         file_name: { type: string, nullable: true, description: The name of an external invoice's original, if one is attached. }
@@ -1364,6 +1407,21 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/Invoice' }
+        error: { nullable: true }
+
+    ReopenCheck:
+      type: object
+      required: [allowed, code, message]
+      properties:
+        allowed: { type: boolean }
+        code: { type: string, nullable: true, description: "Why not (an error code, errors.json); null when allowed." }
+        message: { type: string, nullable: true, description: The refusal in English; null when allowed. }
+
+    ReopenCheckResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ReopenCheck' }
         error: { nullable: true }
 
     InvoiceListResponse:
