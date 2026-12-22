@@ -1,4 +1,4 @@
-import { test as base, expect, api, mintToken, CONFIGURED, NOT_CONFIGURED_REASON } from './fixtures'
+import { test as base, expect, api, mintToken, CONFIGURED, NOT_CONFIGURED_REASON, shopDate } from './fixtures'
 import { createTestShop, purgeTestShop } from './test-shop'
 
 // A payout from a payment provider is booked as gross, fee and net: the
@@ -52,7 +52,7 @@ test.describe('payouts from a payment provider', () => {
 
     const main = await call<BankAccount>('/bank-accounts', 'POST', { name: 'Main', kind: 'bank', iban: null, currency: 'EUR', active: true })
     const stripe = await call<BankAccount>('/bank-accounts', 'POST', { name: 'Stripe', kind: 'payment_provider', provider: 'stripe', currency: 'EUR', active: true })
-    const today = new Date().toISOString().slice(0, 10)
+    const today = shopDate()
     const payout = await call<Tx>(`/bank-accounts/${main.id}/transactions`, 'POST', {
       booking_date: today, amount_minor: 9700, counterparty_name: 'Stripe', counterparty_iban: '', description: 'STRIPE PAYOUT',
     })

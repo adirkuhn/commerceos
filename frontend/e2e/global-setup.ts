@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { request } from '@playwright/test'
 import { createTestShop } from './test-shop'
+import { SHOP_TIME_ZONE } from './shop-zone'
 
 // With E2E_TEST_SHOP=1 and no E2E_TENANT_ID, the whole run uses one
 // throwaway test shop instead of the dev shop: made here, set up like a
@@ -83,7 +84,7 @@ export default async function globalSetup() {
     if (!m.enabled && !MODULES_OFF.has(m.id)) await call(`/settings/modules/${m.id}`, 'PUT', { enabled: true })
   }
   // Without a timezone every page shows a banner asking for one.
-  await call('/settings/tenant', 'PATCH', { timezone: 'Europe/Amsterdam', date_format: 'DD/MM/YYYY' })
+  await call('/settings/tenant', 'PATCH', { timezone: SHOP_TIME_ZONE, date_format: 'DD/MM/YYYY' })
   // Specs that change the company profile put back what they read, and a
   // profile without a legal name can't be saved back.
   const profile = await call('/settings/company-profile', 'GET') as Record<string, unknown> & { address: Record<string, unknown> }

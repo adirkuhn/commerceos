@@ -1,5 +1,6 @@
 import { createHmac, randomUUID } from 'node:crypto'
 import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test'
+import { SHOP_TIME_ZONE } from './shop-zone'
 
 // Shared E2E setup: a signed-in owner session for the real local backend.
 //
@@ -212,4 +213,16 @@ export async function keepModules(request: APIRequestContext): Promise<() => Pro
       await api(request, mintToken(), `/settings/modules/${m.id}`, { method: 'PUT', body: { enabled: m.enabled } })
     }
   }
+}
+
+/**
+ * The shop's calendar date, n days from today, as YYYY-MM-DD. The test shop
+ * runs on SHOP_TIME_ZONE (global-setup), and the app counts days in that
+ * zone: a UTC date is a day behind just after midnight in Amsterdam.
+ */
+export function shopDate(n = 0): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: SHOP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const d = new Date(`${today}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
 }

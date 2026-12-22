@@ -1,4 +1,4 @@
-import { test, expect, api } from './fixtures'
+import { test, expect, api, shopDate } from './fixtures'
 import type { APIRequestContext } from '@playwright/test'
 
 interface Warehouse { id: string; name: string }
@@ -8,12 +8,6 @@ interface SKU { id: string }
 interface Batch { id: string }
 interface CloseToExpiryList { windows: { window_days: number; min_days_left: number }[] }
 interface Promotion { id: string; name: string }
-
-function daysFromToday(n: number): string {
-  const d = new Date()
-  d.setDate(d.getDate() + n)
-  return d.toISOString().slice(0, 10)
-}
 
 async function createExpiringBatch(request: APIRequestContext, token: string, warehouseId: string, name: string, stamp: number, expiry: string) {
   const product = await api<Product>(request, token, '/pms/products', { method: 'POST', body: { name, status: 'active' } })
@@ -42,7 +36,7 @@ test('close-to-expiry: mark as seen, show again, put on sale', async ({ page, re
 
   const stamp = Date.now()
   const name = `E2E Close to expiry ${stamp}`
-  const created = await createExpiringBatch(request, token, warehouse.id, name, stamp, daysFromToday(20))
+  const created = await createExpiringBatch(request, token, warehouse.id, name, stamp, shopDate(20))
   let promotionId = ''
   try {
     await page.goto(`/inventory/expiry?tab=expiring&window=${window!.window_days}`)
