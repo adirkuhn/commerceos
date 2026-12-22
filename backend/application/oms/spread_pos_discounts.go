@@ -154,7 +154,9 @@ func (uc *SpreadPOSDiscountsUseCase) Execute(ctx context.Context, in SpreadPOSDi
 		if o.Status == posDiscountAddsUp {
 			continue // another run spread it after the batch was listed
 		}
-		if o.Status == POSDiscountRepairable && in.Apply {
+		// A still-off order is read again under its lock too: the batch's
+		// reads may straddle another run's commit.
+		if in.Apply && (o.Status == POSDiscountRepairable || o.Status == POSDiscountStillOff) {
 			applied, err := uc.apply(ctx, b.Order.ID)
 			if err != nil {
 				result.Errors = append(result.Errors, fmt.Sprintf("order %s: %v", b.Order.Number, err))

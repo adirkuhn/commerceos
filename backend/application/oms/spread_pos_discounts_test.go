@@ -152,7 +152,7 @@ func TestSpreadPOSDiscounts_applyWritesTheLinesAndRecordsBeforeAndAfter(t *testi
 func TestSpreadPOSDiscounts_invoicedPostedAndStillOffOrdersAreLeftAloneAndListedApart(t *testing.T) {
 	stillOff := tillOrder("o3")
 	stillOff.TotalMinorUnits = 2000 // an item is missing too: the spread would not make it add up
-	f := newSpreadFixture(t, 1,
+	f := newSpreadFixture(t, 2,
 		omsDomain.UnspreadPOSDiscount{Order: tillOrder("o1"), Invoiced: true},
 		omsDomain.UnspreadPOSDiscount{Order: tillOrder("o2"), Invoiced: true, Posted: true},
 		omsDomain.UnspreadPOSDiscount{Order: stillOff},
@@ -253,4 +253,21 @@ func TestSpreadPOSDiscounts_anOrderSpreadAfterTheBatchWasListedIsLeftOut(t *test
 	assert.Empty(t, res.Orders)
 	assert.Empty(t, res.Skipped)
 	assert.Empty(t, f.lines.updates)
+}
+
+// The batch's order row was read before another run spread it, its lines
+// after: under its lock the order reads as spread and is left out, not
+// called still off.
+func TestSpreadPOSDiscounts_aStillOffReadingIsCheckedAgainUnderTheLock(t *testing.T) {
+	f := newSpreadFixture(t, 2, omsDomain.UnspreadPOSDiscount{Order: tillOrder("o1")})
+	ls := f.lines.lines["o1"]
+	ls[0].TotalMinorUnits = 981 // half spread when the batch read it
+	f.orders.find = map[string]*omsDomain.UnspreadPOSDiscount{} // adds up once locked
+
+	res, err := f.uc.Execute(context.Background(), appoms.SpreadPOSDiscountsInput{Apply: true})
+
+	require.NoError(t, err)
+	assert.Equal(t, []string{"o1"}, f.orders.locked)
+	assert.Empty(t, res.Orders)
+	assert.Empty(t, res.Skipped)
 }
