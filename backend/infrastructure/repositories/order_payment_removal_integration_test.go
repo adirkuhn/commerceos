@@ -240,3 +240,36 @@ func TestOrderPaymentRemoval_Integration_EitherSideFailingRollsBackBoth(t *testi
 	require.NoError(t, err)
 	assert.Equal(t, p.paidText, inv.PaymentText)
 }
+
+// A completed sale whose payment is removed is completed again once paid:
+// the removal's time survives the round trip through the order's
+// updated_at, and a change made after the removal keeps processing.
+func TestOrderPaymentRemoval_Integration_PayingAgainGivesBackTheStatus(t *testing.T) {
+	t.Parallel()
+	p := newPaidOrder(t)
+	require.NoError(t, tenant.WithTenant(p.s.ctx, p.s.db, func(ctx context.Context) error {
+		return tx(ctx).Exec(`UPDATE sales_orders SET status = 'completed' WHERE id = ?`, p.orderID).Error
+	}))
+	_, err := p.removal(nil, nil).RemoveFromOrder(p.s.ctx, p.orderID, omsDomain.SystemUserID)
+	require.NoError(t, err)
+
+	whenPaid := func() omsDomain.SalesOrderStatus {
+		var got omsDomain.SalesOrderStatus
+		require.NoError(t, tenant.WithTenant(p.s.ctx, p.s.db, func(ctx context.Context) error {
+			order, err := repositories.NewSalesOrderRepo(p.s.db).FindByID(ctx, p.orderID)
+			require.NoError(t, err)
+			require.NoError(t, order.CanMarkPaid())
+			log, err := repositories.NewSalesOrderActivityRepo(p.s.db).ListBySalesOrder(ctx, p.orderID)
+			require.NoError(t, err)
+			got = order.StatusWhenPaid(log)
+			return nil
+		}))
+		return got
+	}
+	assert.Equal(t, omsDomain.SalesOrderStatusCompleted, whenPaid())
+
+	require.NoError(t, tenant.WithTenant(p.s.ctx, p.s.db, func(ctx context.Context) error {
+		return tx(ctx).Exec(`UPDATE sales_orders SET updated_at = now() + interval '1 second' WHERE id = ?`, p.orderID).Error
+	}))
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, whenPaid(), "changed after the removal: staff's status stands")
+}

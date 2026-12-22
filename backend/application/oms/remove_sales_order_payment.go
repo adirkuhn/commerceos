@@ -272,8 +272,12 @@ func (uc *SalesOrderPaymentRemovalUseCase) remove(ctx context.Context, order oms
 		return omsDomain.SalesOrder{}, err
 	}
 	after := order.WithoutPayment()
+	// The removal's time is the order's updated_at as stored (microseconds)
+	// and in the activity, so marking it paid again can tell nothing
+	// changed since (SalesOrder.StatusWhenPaid).
+	removedAt := uc.now().UTC().Truncate(time.Microsecond)
 	if err := uc.d.Orders.Update(ctx, order.ID, map[string]any{
-		"date_paid": nil, "status": string(after.Status), "updated_at": uc.now(),
+		"date_paid": nil, "status": string(after.Status), "updated_at": removedAt,
 	}); err != nil {
 		return omsDomain.SalesOrder{}, err
 	}
@@ -298,6 +302,10 @@ func (uc *SalesOrderPaymentRemovalUseCase) remove(ctx context.Context, order oms
 	if err := eventrecord.Record(ctx, uc.d.Outbox, events.SalesOrderPaymentRemoved, order.ID, changes, data); err != nil {
 		return omsDomain.SalesOrder{}, err
 	}
+	var previous omsDomain.SalesOrderStatus
+	if after.Status != order.Status {
+		previous = order.Status
+	}
 	summary := "Payment removed: awaiting payment again"
 	if invoiceNumber != "" {
 		summary = "Payment removed, with its payment on invoice " + invoiceNumber + ": awaiting payment again"
@@ -305,7 +313,7 @@ func (uc *SalesOrderPaymentRemovalUseCase) remove(ctx context.Context, order oms
 	activity := omsDomain.SalesOrderActivity{
 		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, UserID: actor(userID),
 		ActivityType: omsDomain.ActivityTypePaymentRemoved, Summary: summary,
-		Metadata: omsDomain.PaymentActivityMetadata(invoiceID, invoiceNumber),
+		Metadata: omsDomain.PaymentRemovedMetadata(invoiceID, invoiceNumber, previous, removedAt),
 	}
 	if err := uc.d.Activities.Create(ctx, &activity); err != nil {
 		return omsDomain.SalesOrder{}, err

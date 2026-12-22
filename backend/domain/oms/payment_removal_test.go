@@ -88,3 +88,31 @@ func TestIsPaymentRemovalRefusal(t *testing.T) {
 	assert.True(t, omsDomain.IsPaymentRemovalRefusal(fmt.Errorf("removeSalesOrderPayment: %w", omsDomain.ErrPaymentRemovalBanked)))
 	assert.False(t, omsDomain.IsPaymentRemovalRefusal(omsDomain.ErrSalesOrderNotFound))
 }
+
+func TestSalesOrder_StatusWhenPaid(t *testing.T) {
+	removedAt := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	removed := func(previous omsDomain.SalesOrderStatus) omsDomain.SalesOrderActivity {
+		return omsDomain.SalesOrderActivity{ActivityType: omsDomain.ActivityTypePaymentRemoved,
+			Metadata: omsDomain.PaymentRemovedMetadata("", "", previous, removedAt)}
+	}
+	waiting := omsDomain.SalesOrder{Status: omsDomain.SalesOrderStatusAwaitingPayment, UpdatedAt: removedAt}
+
+	assert.Equal(t, omsDomain.SalesOrderStatusCompleted, waiting.StatusWhenPaid([]omsDomain.SalesOrderActivity{removed(omsDomain.SalesOrderStatusCompleted)}),
+		"a completed sale whose payment was removed is completed again")
+	assert.Equal(t, omsDomain.SalesOrderStatusShipped, waiting.StatusWhenPaid([]omsDomain.SalesOrderActivity{
+		{ActivityType: omsDomain.ActivityTypeMarkedPicked}, removed(omsDomain.SalesOrderStatusShipped)}))
+
+	changed := waiting
+	changed.UpdatedAt = removedAt.Add(time.Minute)
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, changed.StatusWhenPaid([]omsDomain.SalesOrderActivity{removed(omsDomain.SalesOrderStatusCompleted)}),
+		"staff changed the order after the removal: their change stands")
+	onHold := omsDomain.SalesOrder{Status: omsDomain.SalesOrderStatusOnHold, UpdatedAt: removedAt}
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, onHold.StatusWhenPaid([]omsDomain.SalesOrderActivity{removed(omsDomain.SalesOrderStatusCompleted)}),
+		"staff moved it to another status")
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, waiting.StatusWhenPaid([]omsDomain.SalesOrderActivity{
+		{ActivityType: omsDomain.ActivityTypeMarkedPaid}, removed(omsDomain.SalesOrderStatusCompleted)}), "only the latest payment activity counts")
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, waiting.StatusWhenPaid([]omsDomain.SalesOrderActivity{
+		removed(""), removed(omsDomain.SalesOrderStatusCompleted)}), "the latest removal kept its status")
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, waiting.StatusWhenPaid([]omsDomain.SalesOrderActivity{removed(omsDomain.SalesOrderStatusProcessing)}))
+	assert.Equal(t, omsDomain.SalesOrderStatusProcessing, waiting.StatusWhenPaid(nil))
+}

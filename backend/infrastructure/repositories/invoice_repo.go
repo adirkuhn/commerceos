@@ -360,6 +360,11 @@ func (r *InvoiceRepo) AddPayment(ctx context.Context, p *invoices.Payment) error
 	return nil
 }
 
+// DeletePayment removes the payment and the ids its sources gave it
+// (external_refs): every source -- the order rule, a bank match, the
+// bookkeeping import -- may record it again afterwards. This holds for
+// every path that deletes one: the invoice page, an order's payment
+// removal and banking's unlink (DeletePaymentInTx).
 func (r *InvoiceRepo) DeletePayment(ctx context.Context, invoiceID, paymentID string) error {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -372,11 +377,11 @@ func (r *InvoiceRepo) DeletePayment(ctx context.Context, invoiceID, paymentID st
 	if res.RowsAffected == 0 {
 		return invoices.ErrPaymentNotFound
 	}
-	// The order's id on the payment goes with it (external_refs has no
-	// foreign key), so the order rule records it anew once its order is
-	// paid again. Other sources' ids stay: a run of the bookkeeping import
-	// again must not bring back a payment the shop deleted by hand.
-	if err := tx.Exec("DELETE FROM external_refs WHERE entity = 'invoice_payment' AND entity_id = ? AND source = 'order'", paymentID).Error; err != nil {
+	// Every id a source gave the payment goes with it (external_refs has
+	// no foreign key), so each source can record it again: the order rule
+	// once the order is paid again, a bank match after an unlink, the
+	// bookkeeping import on its next run.
+	if err := tx.Exec("DELETE FROM external_refs WHERE entity = 'invoice_payment' AND entity_id = ?", paymentID).Error; err != nil {
 		return fmt.Errorf("invoiceRepo.DeletePayment: %w", err)
 	}
 	return nil

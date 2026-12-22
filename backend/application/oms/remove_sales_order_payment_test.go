@@ -125,6 +125,11 @@ func TestRemoveSalesOrderPayment_fromTheOrderDeletesItsInvoicePayment(t *testing
 	f.assertOrderUnpaid(t)
 	assert.Equal(t, "user-1", f.activities.created[0].UserID)
 	assert.Contains(t, f.activities.created[0].Summary, "2026-0007")
+	var meta map[string]any
+	require.NoError(t, json.Unmarshal(f.activities.created[0].Metadata, &meta))
+	assert.Equal(t, "processing", meta["previous_status"], "the status it had, to give back when paid again")
+	assert.NotEmpty(t, meta["removed_at"])
+	assert.Equal(t, f.orders.updateCalls[0].Fields["updated_at"].(time.Time).Format(time.RFC3339Nano), meta["removed_at"])
 
 	e := f.event(t, "oms.sales_order.payment_removed")
 	assert.Equal(t, "order-1", e["entity_id"])

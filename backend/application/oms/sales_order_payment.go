@@ -24,7 +24,8 @@ type activityLog interface {
 // SalesOrderPaymentUseCase marks an order that waits for its payment as
 // paid -- by hand, or because its invoice was paid in full -- and takes
 // that back when a payment on the invoice is deleted. Paid means a paid
-// date and status processing; the status change goes through
+// date and status processing (or the shipped or completed status a payment
+// removal took away, see SalesOrder.StatusWhenPaid); the status change goes through
 // UpdateSalesOrderUseCase, so a pending order takes its stock then and the
 // channels and order rules hear of it like any status change. Each step is
 // logged to the order's activity feed, which is also what says the
@@ -45,14 +46,14 @@ func NewSalesOrderPaymentUseCase(db *gorm.DB, orderRepo omsDomain.SalesOrderRepo
 // MarkPaid is staff's "Mark as paid": the order must wait for its payment
 // (omsDomain.SalesOrder.CanMarkPaid).
 func (uc *SalesOrderPaymentUseCase) MarkPaid(ctx context.Context, salesOrderID, userID string) (*omsDomain.SalesOrder, error) {
-	order, err := uc.load(ctx, salesOrderID)
+	order, log, err := uc.load(ctx, salesOrderID)
 	if err != nil {
 		return nil, fmt.Errorf("markSalesOrderPaid: %w", err)
 	}
 	if err := order.CanMarkPaid(); err != nil {
 		return nil, fmt.Errorf("markSalesOrderPaid: %w", err)
 	}
-	paid, err := uc.pay(ctx, salesOrderID, omsDomain.SalesOrderActivity{
+	paid, err := uc.pay(ctx, salesOrderID, order.StatusWhenPaid(log), omsDomain.SalesOrderActivity{
 		UserID: userID, ActivityType: omsDomain.ActivityTypeMarkedPaid, Summary: "Marked as paid",
 		Metadata: omsDomain.PaymentActivityMetadata("", ""),
 	})
@@ -66,7 +67,7 @@ func (uc *SalesOrderPaymentUseCase) MarkPaid(ctx context.Context, salesOrderID, 
 // not waiting for its payment (paid already, shipped, cancelled) is left
 // as it is, so a redelivered event changes nothing.
 func (uc *SalesOrderPaymentUseCase) PaidByInvoice(ctx context.Context, salesOrderID, invoiceID, invoiceNumber string) error {
-	order, err := uc.load(ctx, salesOrderID)
+	order, log, err := uc.load(ctx, salesOrderID)
 	if err != nil {
 		return fmt.Errorf("salesOrderPaidByInvoice: %w", err)
 	}
@@ -76,7 +77,7 @@ func (uc *SalesOrderPaymentUseCase) PaidByInvoice(ctx context.Context, salesOrde
 		}
 		return fmt.Errorf("salesOrderPaidByInvoice: %w", err)
 	}
-	if _, err := uc.pay(ctx, salesOrderID, omsDomain.SalesOrderActivity{
+	if _, err := uc.pay(ctx, salesOrderID, order.StatusWhenPaid(log), omsDomain.SalesOrderActivity{
 		UserID: omsDomain.SystemUserID, ActivityType: omsDomain.ActivityTypePaidByInvoice, Summary: "Paid through invoice " + invoiceNumber,
 		Metadata: omsDomain.PaymentActivityMetadata(invoiceID, invoiceNumber),
 	}); err != nil {
@@ -125,18 +126,25 @@ func (uc *SalesOrderPaymentUseCase) UnpaidByInvoice(ctx context.Context, salesOr
 	return nil
 }
 
-func (uc *SalesOrderPaymentUseCase) load(ctx context.Context, salesOrderID string) (*omsDomain.SalesOrder, error) {
+// load is the order and its activity log (newest first), which says the
+// status being paid gives it (SalesOrder.StatusWhenPaid).
+func (uc *SalesOrderPaymentUseCase) load(ctx context.Context, salesOrderID string) (*omsDomain.SalesOrder, []omsDomain.SalesOrderActivity, error) {
 	var order *omsDomain.SalesOrder
+	var log []omsDomain.SalesOrderActivity
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		var err error
-		order, err = uc.orderRepo.FindByID(ctx, salesOrderID)
+		if order, err = uc.orderRepo.FindByID(ctx, salesOrderID); err != nil {
+			return err
+		}
+		log, err = uc.activities.ListBySalesOrder(ctx, salesOrderID)
 		return err
 	})
-	return order, err
+	return order, log, err
 }
 
-func (uc *SalesOrderPaymentUseCase) pay(ctx context.Context, salesOrderID string, activity omsDomain.SalesOrderActivity) (*omsDomain.SalesOrder, error) {
-	status := omsDomain.SalesOrderStatusProcessing
+// pay gives the order its paid date and status (processing, or the one a
+// payment removal took away) and logs activity.
+func (uc *SalesOrderPaymentUseCase) pay(ctx context.Context, salesOrderID string, status omsDomain.SalesOrderStatus, activity omsDomain.SalesOrderActivity) (*omsDomain.SalesOrder, error) {
 	paidAt := uc.now()
 	paid, err := uc.update.Execute(ctx, salesOrderID, UpdateSalesOrderInput{Status: &status, DatePaid: &paidAt})
 	if err != nil {
