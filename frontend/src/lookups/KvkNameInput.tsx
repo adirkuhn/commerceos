@@ -51,10 +51,12 @@ export function KvkNameInput({ id, value, onChange, onPick, className, autoFocus
   const [results, setResults] = useState<KvkResult[]>([])
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
-  const [note, setNote] = useState<'' | 'paused' | 'failed'>('')
+  const [note, setNote] = useState<'' | 'paused' | 'searchFailed' | 'pickFailed'>('')
   const [picking, setPicking] = useState(false)
   // Bumped by every new search and choice: an older answer is dropped.
   const seq = useRef(0)
+  // Bumped by every choice: only the latest one shows as loading.
+  const pickSeq = useRef(0)
   const term = value.trim()
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export function KvkNameInput({ id, value, onChange, onPick, className, autoFocus
     const key = `${token}\n${term.toLowerCase()}`
     const kept = answers.get(key)
     if (kept) { show(kept); return }
-    if (Date.now() < pausedUntil) return
+    if (Date.now() < pausedUntil) { show([]); return }
     const timer = setTimeout(() => {
       searchKvk(token, term).then(found => {
         const top = found.slice(0, MAX_SHOWN)
@@ -78,7 +80,7 @@ export function KvkNameInput({ id, value, onChange, onPick, className, autoFocus
         if (quiet) pausedUntil = Date.now() + PAUSE_MS
         if (seq.current !== mine) return
         show([])
-        if (quiet) setNote('paused')
+        setNote(quiet ? 'paused' : 'searchFailed')
       })
     }, DELAY_MS)
     return () => clearTimeout(timer)
@@ -88,17 +90,19 @@ export function KvkNameInput({ id, value, onChange, onPick, className, autoFocus
 
   async function choose(r: KvkResult) {
     const mine = ++seq.current
+    const pick = ++pickSeq.current
     setOpen(false)
     setTyped(false)
     setPicking(true)
     setNote('')
     try {
       const profile = await getKvkProfile(token, r.kvk_number, r.establishment_number || undefined)
-      if (seq.current === mine) onPick(profile)
+      // Dropped when the name was changed or another business chosen meanwhile.
+      if (seq.current === mine && pickSeq.current === pick) onPick(profile)
     } catch {
-      if (seq.current === mine) setNote('failed')
+      if (seq.current === mine && pickSeq.current === pick) setNote('pickFailed')
     } finally {
-      if (seq.current === mine) setPicking(false)
+      if (pickSeq.current === pick) setPicking(false)
     }
   }
 
@@ -149,7 +153,7 @@ export function KvkNameInput({ id, value, onChange, onPick, className, autoFocus
           ))}
         </ul>
       )}
-      {note && <p role="status" className="mt-1 text-2xs text-ink-4">{t(note === 'paused' ? 'kvk.suggestionsPaused' : 'kvk.suggestionFailed')}</p>}
+      {note && <p role="status" className="mt-1 text-2xs text-ink-4">{t(note === 'paused' ? 'kvk.suggestionsPaused' : note === 'searchFailed' ? 'kvk.failed' : 'kvk.suggestionFailed')}</p>}
     </div>
   )
 }

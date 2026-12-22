@@ -157,4 +157,46 @@ describe('KvkNameInput', () => {
     type('Example shop two'); await wait(30_000)
     expect(api.searchKvk).toHaveBeenCalledTimes(1)
   })
+
+  it('drops a business still loading when the name is changed, and stops showing it loading', async () => {
+    let answer: (p: KvkProfile) => void = () => {}
+    vi.mocked(api.searchKvk).mockResolvedValue([result(2)])
+    vi.mocked(api.getKvkProfile).mockImplementationOnce(() => new Promise(res => { answer = res }))
+    render(<Harness />)
+
+    type('Example'); await wait(300)
+    fireEvent.mouseDown(screen.getByRole('option', { name: /Example 2 B.V./ }))
+    expect(screen.getByLabelText('Loading details')).toBeInTheDocument()
+    type('Example other'); await wait(0)
+    await act(async () => { answer(profile) })
+
+    expect(picked).toBeNull()
+    expect(screen.getByLabelText('Company name')).toHaveValue('Example other')
+    expect(screen.queryByLabelText('Loading details')).not.toBeInTheDocument()
+  })
+
+  it('says quietly when a search fails for another reason', async () => {
+    vi.mocked(api.searchKvk).mockRejectedValue(new Error('network down'))
+    render(<Harness />)
+
+    type('Example'); await wait(300)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Could not search the KVK register.')
+  })
+
+  it('closes the old suggestions when the name changes during a pause', async () => {
+    vi.mocked(api.searchKvk)
+      .mockResolvedValueOnce([result(1)])
+      .mockRejectedValueOnce(new CodedApiError('KVK_RATE_LIMITED', 'slow down'))
+    render(<Harness />)
+
+    type('Example'); await wait(300)
+    type('Example shop'); await wait(300)
+    type('Example'); await wait(0)
+    expect(screen.getByRole('option', { name: /Example 1 B.V./ })).toBeInTheDocument()
+    type('Example new'); await wait(300)
+    expect(screen.queryByRole('option')).not.toBeInTheDocument()
+    expect(api.searchKvk).toHaveBeenCalledTimes(2)
+  })
 })
+
