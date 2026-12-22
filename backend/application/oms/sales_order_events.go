@@ -20,6 +20,7 @@ const (
 	OrderChangeReasonStockTaken        = "stock_taken"
 	OrderChangeReasonStockRestored     = "stock_restored"
 	OrderChangeReasonStockReviewRepair = "stock_review_repair"
+	OrderChangeReasonDiscountSpread    = "discount_spread"
 )
 
 // How a sales order line got its SKU -- data.source of

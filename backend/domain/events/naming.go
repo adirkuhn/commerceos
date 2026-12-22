@@ -36,7 +36,7 @@ var (
 	irregularPast = []string{
 		"sent", "paid", "lost", "sold", "bought", "built", "held", "set", "reset", "split", "put",
 		"spent", "given", "taken", "written", "chosen", "frozen", "hidden", "broken", "shown",
-		"seen", "known", "won", "made", "done", "read", "run", "begun", "withdrawn",
+		"seen", "known", "won", "made", "done", "read", "run", "begun", "withdrawn", "spread",
 	}
 )
 

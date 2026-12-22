@@ -1165,5 +1165,7 @@
   "DEVICE_REVOKED": "Este celular foi desconectado. Entre de novo.",
   "DEVICE_ROLE_NOT_ALLOWED": "Este login não pode conectar um celular.",
   "DEVICE_SHOP_REQUIRED": "Conecte um celular a partir de uma conta de loja.",
-  "DEVICE_SIGNIN_REQUIRED": "Entre você mesmo para conectar um celular: uma sessão de scanner ou de celular não pode."
+  "DEVICE_SIGNIN_REQUIRED": "Entre você mesmo para conectar um celular: uma sessão de scanner ou de celular não pode.",
+  "ORDER_CURSOR_INVALID": "O cursor de página não é válido. Comece de novo.",
+  "OFF_TOTAL_CHECK_INVALID": "Escolha se quer comparar os totais ou o IVA."
 }

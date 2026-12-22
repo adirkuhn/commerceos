@@ -16,6 +16,7 @@ import type { LedgerAccount } from '../types'
 import { BooksStartPanel } from './BooksStartPanel'
 import { LedgerRolesPanel } from './LedgerRolesPanel'
 import { OrderTotalRepairPanel } from './OrderTotalRepairPanel'
+import { POSDiscountRepairPanel } from './POSDiscountRepairPanel'
 
 // Same roles as the backend's bookkeeping writes.
 const EDITOR_ROLES = ['customer_owner', 'customer_admin', 'super_admin']
@@ -82,6 +83,7 @@ export function BookkeepingSettingsSection() {
           <StockBooksSection token={tok} accounts={accounts} canEdit={canEdit}
             onAccountsChanged={() => { reloadChart().catch(() => { /* the list shown stays */ }) }} />
           {canEdit && <OrderTotalRepairPanel token={tok} />}
+          {canEdit && <POSDiscountRepairPanel token={tok} />}
         </>
       )}
     </div>

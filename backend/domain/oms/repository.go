@@ -408,6 +408,75 @@ type OffTotalOrders interface {
 	Lock(ctx context.Context, id string) error
 }
 
+// UnspreadPOSDiscount is a point-of-sale order whose till discount was
+// stored but never taken off its lines (sales before the till discount
+// was spread over them): its lines come to more than its total.
+type UnspreadPOSDiscount struct {
+	Order SalesOrder
+	// Invoiced: an invoice was made from it. Posted: that invoice is in
+	// the books. Either leaves the order to the shop to decide on.
+	Invoiced, Posted bool
+}
+
+// UnspreadPOSDiscounts finds and locks the point-of-sale orders with a
+// till discount whose lines come to more than tolerance minor units
+// beyond their total. Kept apart from SalesOrderRepository so only the
+// till-discount repair depends on it.
+type UnspreadPOSDiscounts interface {
+	// ListUnspreadPOSDiscounts lists them by id after afterID ("" from
+	// the start), at most limit.
+	ListUnspreadPOSDiscounts(ctx context.Context, afterID string, tolerance int64, limit int) ([]UnspreadPOSDiscount, error)
+	// FindUnspreadPOSDiscount reads one of them again (after Lock); nil
+	// once it no longer is one.
+	FindUnspreadPOSDiscount(ctx context.Context, id string, tolerance int64) (*UnspreadPOSDiscount, error)
+	// Lock holds an order for the caller's transaction, so two runs never
+	// spread the same discount.
+	Lock(ctx context.Context, id string) error
+}
+
+// OffTotalCheck is what an off-total order differs on.
+type OffTotalCheck string
+
+const (
+	// OffTotalCheckTotal: its lines with their VAT against its total.
+	OffTotalCheckTotal OffTotalCheck = "total"
+	// OffTotalCheckVAT: its lines' VAT against its VAT total.
+	OffTotalCheckVAT OffTotalCheck = "vat"
+)
+
+func (c OffTotalCheck) Valid() bool { return c == OffTotalCheckTotal || c == OffTotalCheckVAT }
+
+// OrderOffTotal is an order whose lines do not add up to it.
+type OrderOffTotal struct {
+	ID, Number, Origin, CurrencyCode string
+	OccurredAt                       time.Time
+	TotalMinorUnits                  int64
+	// LinesTotalMinorUnits is its lines with their VAT.
+	LinesTotalMinorUnits int64
+	TaxTotalMinorUnits   int64
+	// LinesTaxMinorUnits is its lines' VAT.
+	LinesTaxMinorUnits      int64
+	DiscountTotalMinorUnits int64
+}
+
+// OffTotalOrderLister lists, for every origin, the orders whose lines
+// differ from them by more than tolerance minor units, leaving out the
+// ones known to stay that way: orders of nothing, WooCommerce returns
+// (their refund lines, of negative quantities, are not kept: no goods and
+// a negative total), and till sales from before the
+// point of sale sent items without a product (PartialPOSLinesBefore)
+// whose lines come to less than their total.
+type OffTotalOrderLister interface {
+	// ListOrdersOffTotal lists them by id after afterID ("" from the
+	// start), at most limit.
+	ListOrdersOffTotal(ctx context.Context, check OffTotalCheck, afterID string, tolerance int64, limit int) ([]OrderOffTotal, error)
+}
+
+// PartialPOSLinesBefore is the day the point of sale began to send items
+// that have no product; its sales from before may lack those lines, while
+// their totals are right.
+var PartialPOSLinesBefore = time.Date(2026, 9, 12, 0, 0, 0, 0, time.UTC)
+
 // UnlinedChargesLister finds orders whose shipping or fees were never
 // lined (see oms.LegacyChargesOf): no charge line yet, and a shipping or
 // fee column that is not zero, or (a WooCommerce order) a total holding

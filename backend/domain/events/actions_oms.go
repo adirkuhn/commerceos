@@ -15,12 +15,14 @@ var (
 		"An older sales order's shipping and fees, kept only as amounts on it, became its lines (the charge-line backfill) (changes: tax_total_minor_units when shipping charged at 0% took the goods' VAT out of its amount, shipping_total_minor_units, fee_label, fee_total_minor_units when a WooCommerce order was read again). data: line_count, refetched.")
 	SalesOrderMissingLinesAdded = defineAction("oms.sales_order.missing_lines_added",
 		"Product lines the first WooCommerce import left out were added to an older sales order (the missing-line backfill); its total and stock stay as they were (changes: tax_total_minor_units when shipping charged at 0% now takes the goods' VAT out of its amount). data: line_count, unlinked_line_count.")
+	SalesOrderDiscountSpread = defineAction("oms.sales_order.discount_spread",
+		"A till discount stored on an older point-of-sale order was taken off its lines (the till-discount repair), as a new sale's is; its total, VAT total and stock stay as they were. Each changed line raises oms.sales_order_line_item.updated with its amounts before and after. data: line_count, discount_total_minor_units, lines_total_before_minor_units, lines_total_after_minor_units.")
 	SalesOrderDeleted = defineAction("oms.sales_order.deleted",
 		"A sales order was deleted with its lines (sold stock is put back; inventory raises its own events). data: source, number, status, stock_restored.")
 	SalesOrderLineItemAdded = defineAction("oms.sales_order_line_item.added",
 		"A line was added to a sales order. data: sales_order_id, sku_id, quantity, price_minor_units, total_minor_units.")
 	SalesOrderLineItemUpdated = defineAction("oms.sales_order_line_item.updated",
-		"A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair).")
+		"A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was; total_minor_units and total_tax_minor_units when a till discount was spread over it). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair, discount_spread).")
 	SalesOrderLineItemLinked = defineAction("oms.sales_order_line_item.linked",
 		"A sales order line was linked to a catalog SKU (changes: sku_id). data: sales_order_id, source -- manual, or pick_scan (matched by product name when the SKU was scanned).")
 	SalesOrderActivityRecorded = defineAction("oms.sales_order_activity.recorded",

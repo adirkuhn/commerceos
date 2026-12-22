@@ -1165,5 +1165,7 @@
   "DEVICE_REVOKED": "Deze telefoon is afgemeld. Meld je opnieuw aan.",
   "DEVICE_ROLE_NOT_ALLOWED": "Met deze aanmelding kun je geen telefoon verbinden.",
   "DEVICE_SHOP_REQUIRED": "Verbind een telefoon vanuit een winkelaccount.",
-  "DEVICE_SIGNIN_REQUIRED": "Meld je zelf aan om een telefoon te verbinden: een scanner- of telefoonsessie kan dat niet."
+  "DEVICE_SIGNIN_REQUIRED": "Meld je zelf aan om een telefoon te verbinden: een scanner- of telefoonsessie kan dat niet.",
+  "ORDER_CURSOR_INVALID": "De paginacursor is niet geldig. Begin opnieuw.",
+  "OFF_TOTAL_CHECK_INVALID": "Kies of je de totalen of de btw wilt vergelijken."
 }

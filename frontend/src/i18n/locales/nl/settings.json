@@ -949,6 +949,72 @@
       },
       "corrected": "Gecorrigeerd naar {{amount}}",
       "reissued": "Gecrediteerd met {{credit}}, opnieuw uitgegeven als {{invoice}}"
+    },
+    "posDiscounts": {
+      "title": "Kassakortingen op oudere orders",
+      "hint": "Kassaverkopen van voordat kortingen van de regels af gingen, hielden de korting alleen op de order, dus hun regels komen hoger uit dan wat betaald is. Controleren toont een reeks van maximaal 50 en wat het herstel zou doen; er verandert niets tot je herstelt. De korting gaat van de regels af zoals bij een nieuwe verkoop: naar verhouding per regel, met de btw opnieuw berekend volgens de btw-code van de regel. Het ordertotaal, het btw-totaal en de voorraad blijven zoals ze zijn. Orders waarvan een factuur is gemaakt, of waarvan de factuur in de boeken staat, worden alleen getoond: daarover beslis jij.",
+      "check": "Orders controleren",
+      "next": "Volgende reeks",
+      "repair_one": "{{count}} order herstellen",
+      "repair_other": "{{count}} orders herstellen",
+      "failed": "De controle kon niet worden uitgevoerd.",
+      "found_one": "{{count}} van {{checked}} orders in deze reeks zou veranderen.",
+      "found_other": "{{count}} van {{checked}} orders in deze reeks zouden veranderen.",
+      "applied_one": "{{count}} order hersteld.",
+      "applied_other": "{{count}} orders hersteld.",
+      "skippedCount_one": "{{count}} ongemoeid gelaten.",
+      "skippedCount_other": "{{count}} ongemoeid gelaten.",
+      "confirmTitle_one": "{{count}} order herstellen?",
+      "confirmTitle_other": "{{count}} orders herstellen?",
+      "confirmMessage_one": "De korting gaat van de regels af en hun btw wordt opnieuw berekend. Het ordertotaal blijft gelijk en er verandert geen voorraad.",
+      "confirmMessage_other": "Elke korting gaat van de regels van de order af en hun btw wordt opnieuw berekend. Ordertotalen blijven gelijk en er verandert geen voorraad.",
+      "order": "Order",
+      "total": "Totaal",
+      "discount": "Korting",
+      "linesBefore": "Regels nu",
+      "linesAfter": "Regels daarna",
+      "what": "Herstel",
+      "line": "{{name}}: {{before}} → {{after}} (btw {{taxBefore}} → {{taxAfter}})",
+      "status": {
+        "repairable": "Korting gaat van de regels af",
+        "repaired": "Hersteld",
+        "invoiced": "Ongemoeid: gefactureerd",
+        "posted": "Ongemoeid: de factuur staat in de boeken",
+        "still_off": "Ongemoeid: zou nog steeds niet kloppen"
+      }
+    },
+    "offTotal": {
+      "link": "Orders die niet kloppen",
+      "back": "Terug naar Boekhouding",
+      "title": "Orders die niet kloppen",
+      "intro": "Orders waarvan de regels meer dan 2 cent van de order afwijken. Weggelaten: orders van nul, webshopretouren en kassaverkopen van voor 12 september 2026 waarvan de regels lager uitkomen dan het totaal (artikelen zonder product werden toen niet meegestuurd).",
+      "checkLabel": "Vergelijken",
+      "check": {
+        "total": "Totaal",
+        "vat": "Btw"
+      },
+      "loading": "Laden…",
+      "failed": "De lijst kon niet worden geladen.",
+      "none": "Alle orders kloppen.",
+      "order": "Order",
+      "origin": "Bron",
+      "date": "Datum",
+      "total": "Totaal",
+      "lines": "Regels",
+      "difference": "Verschil",
+      "vat": "Btw",
+      "linesVat": "Btw regels",
+      "vatDifference": "Btw-verschil",
+      "previous": "Vorige",
+      "nextPage": "Volgende",
+      "origins": {
+        "pos": "Kassa",
+        "woocommerce": "WooCommerce",
+        "bol": "bol.com",
+        "manual": "Handmatig",
+        "whatsapp": "WhatsApp",
+        "internal": "Intern"
+      }
     }
   }
 }
