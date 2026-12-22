@@ -277,6 +277,8 @@ PUT /api/v1/lookup-settings -> settings.lookup_settings.update
 DELETE /api/v1/lookup-settings/kvk-key -> settings.lookup_settings_kvk_key.delete
 PUT /api/v1/lookup-settings/kvk-key -> settings.lookup_settings_kvk_key.update
 POST /api/v1/lookup-settings/kvk-key/test -> settings.lookup_settings_kvk_key.test
+PUT /api/v1/lookup-settings/kvk-website -> settings.lookup_settings_kvk_website.update
+POST /api/v1/lookup-settings/kvk-website/check -> settings.lookup_settings_kvk_website.check
 POST /api/v1/message-templates -> messages.message_templates.create
 DELETE /api/v1/message-templates/:id -> messages.message_templates.delete
 PATCH /api/v1/message-templates/:id -> messages.message_templates.update

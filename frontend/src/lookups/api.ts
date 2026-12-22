@@ -21,6 +21,12 @@ export const removeKvkKey = (token: string) =>
 /** Tries the key with KVK; resolves when KVK accepts it. */
 export const testKvkKey = (token: string) =>
   codedRequest<null>('POST', `${api()}/lookup-settings/kvk-key/test`, token)
+/** Switches the experimental KVK website search on or off. */
+export const setKvkWebsiteSearch = (token: string, enabled: boolean) =>
+  codedRequest<LookupSettings>('PUT', `${api()}/lookup-settings/kvk-website`, token, { enabled })
+/** Tries the KVK website search from the server; resolves when it answers with results. */
+export const checkKvkWebsiteSearch = (token: string) =>
+  codedRequest<null>('POST', `${api()}/lookup-settings/kvk-website/check`, token)
 
 /** Asks VIES about a VAT number; the answer is kept for the number. */
 export const checkVatNumber = (token: string, vatNumber: string) =>

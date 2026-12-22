@@ -39,8 +39,24 @@ type Settings struct {
 	KVKEnvironment  KVKEnvironment
 	KVKKeyEncrypted string
 	KVKKeySetAt     *time.Time
-	UpdatedAt       time.Time
+	// KVKWebsiteEnabled lets KVK searches use the public search of the
+	// KVK website while the official API is not ready. Experimental and
+	// unofficial: it may stop working or be blocked at any time.
+	KVKWebsiteEnabled bool
+	UpdatedAt         time.Time
 }
+
+// KVKSource is where a shop's KVK searches go.
+type KVKSource string
+
+const (
+	// KVKSourceNone: KVK cannot be searched.
+	KVKSourceNone KVKSource = ""
+	// KVKSourceAPI is the official KVK API with the shop's key.
+	KVKSourceAPI KVKSource = "api"
+	// KVKSourceWebsite is the public search of the KVK website.
+	KVKSourceWebsite KVKSource = "website"
+)
 
 // DefaultSettings is a shop that set nothing up: both lookups off.
 func DefaultSettings(tenantID string) *Settings {
@@ -64,6 +80,25 @@ func (s *Settings) SetKVKKey(encrypted string, now time.Time) {
 // RemoveKVKKey forgets the KVK API key.
 func (s *Settings) RemoveKVKKey(now time.Time) {
 	s.KVKKeyEncrypted, s.KVKKeySetAt, s.UpdatedAt = "", nil, now
+}
+
+// SetKVKWebsite switches the KVK website search on or off.
+func (s *Settings) SetKVKWebsite(on bool, now time.Time) {
+	s.KVKWebsiteEnabled, s.UpdatedAt = on, now
+}
+
+// KVKSource is where KVK searches go: the official API when it is ready,
+// else the website search when it is on, else nowhere. A failing API
+// search never moves on to the website.
+func (s Settings) KVKSource() KVKSource {
+	switch {
+	case s.KVKReady():
+		return KVKSourceAPI
+	case s.KVKWebsiteEnabled:
+		return KVKSourceWebsite
+	default:
+		return KVKSourceNone
+	}
 }
 
 // KVKReady says whether KVK can be searched: on, with a key.

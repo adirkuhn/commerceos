@@ -40,6 +40,7 @@ type lookupSettingsModel struct {
 	KVKEnvironment  string     `gorm:"column:kvk_environment"`
 	KVKKeyEncrypted string     `gorm:"column:kvk_key_encrypted"`
 	KVKKeySetAt     *time.Time `gorm:"column:kvk_key_set_at"`
+	KVKWebsite      bool       `gorm:"column:kvk_website_enabled"`
 	UpdatedAt       time.Time
 }
 
@@ -64,7 +65,7 @@ func (r *LookupRepo) GetSettings(ctx context.Context) (*lookups.Settings, error)
 	return &lookups.Settings{
 		TenantID: m.TenantID, VIESEnabled: m.VIESEnabled, KVKEnabled: m.KVKEnabled,
 		KVKEnvironment: lookups.KVKEnvironment(m.KVKEnvironment), KVKKeyEncrypted: m.KVKKeyEncrypted,
-		KVKKeySetAt: utcPtr(m.KVKKeySetAt), UpdatedAt: m.UpdatedAt.UTC(),
+		KVKKeySetAt: utcPtr(m.KVKKeySetAt), KVKWebsiteEnabled: m.KVKWebsite, UpdatedAt: m.UpdatedAt.UTC(),
 	}, nil
 }
 
@@ -83,7 +84,7 @@ func (r *LookupRepo) SaveSettings(ctx context.Context, s *lookups.Settings) erro
 	m := lookupSettingsModel{
 		TenantID: s.TenantID, VIESEnabled: s.VIESEnabled, KVKEnabled: s.KVKEnabled,
 		KVKEnvironment: string(s.KVKEnvironment), KVKKeyEncrypted: s.KVKKeyEncrypted,
-		KVKKeySetAt: utcPtr(s.KVKKeySetAt), UpdatedAt: s.UpdatedAt.UTC(),
+		KVKKeySetAt: utcPtr(s.KVKKeySetAt), KVKWebsite: s.KVKWebsiteEnabled, UpdatedAt: s.UpdatedAt.UTC(),
 	}
 	if err := tx.Save(&m).Error; err != nil {
 		return fmt.Errorf("lookupRepo save settings: %w", err)

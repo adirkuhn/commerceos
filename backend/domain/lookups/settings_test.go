@@ -65,3 +65,26 @@ func TestKVKKeyFingerprint_IsStableAndShort(t *testing.T) {
 	assert.Regexp(t, `^([0-9a-f]{2}:){7}[0-9a-f]{2}$`, a)
 	assert.NotContains(t, a, "abcdef0123")
 }
+
+func TestSettings_KVKSource(t *testing.T) {
+	s := lookups.DefaultSettings("t1")
+	assert.False(t, s.KVKWebsiteEnabled, "the website search is off by default")
+	assert.Equal(t, lookups.KVKSourceNone, s.KVKSource())
+
+	s.SetKVKWebsite(true, now)
+	assert.True(t, s.KVKWebsiteEnabled)
+	assert.Equal(t, now, s.UpdatedAt)
+	assert.Equal(t, lookups.KVKSourceWebsite, s.KVKSource(), "no official API: the website search")
+
+	require.NoError(t, s.Update(false, true, lookups.KVKProduction, now))
+	assert.Equal(t, lookups.KVKSourceWebsite, s.KVKSource(), "the API on without a key is not ready yet")
+
+	s.SetKVKKey("sealed", now)
+	assert.Equal(t, lookups.KVKSourceAPI, s.KVKSource(), "the official API comes first when ready")
+
+	s.SetKVKWebsite(false, now)
+	assert.Equal(t, lookups.KVKSourceAPI, s.KVKSource())
+
+	s.RemoveKVKKey(now)
+	assert.Equal(t, lookups.KVKSourceNone, s.KVKSource())
+}

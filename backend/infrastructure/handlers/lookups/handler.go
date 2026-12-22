@@ -16,6 +16,7 @@ import (
 	applookups "github.com/adirkuhn/commerceos/application/lookups"
 	"github.com/adirkuhn/commerceos/domain/lookups"
 	"github.com/adirkuhn/commerceos/infrastructure/kvk"
+	"github.com/adirkuhn/commerceos/infrastructure/kvkweb"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/infrastructure/vies"
@@ -28,6 +29,8 @@ type service interface {
 	SetKVKKey(ctx context.Context, key string) (*applookups.SettingsView, error)
 	RemoveKVKKey(ctx context.Context) (*applookups.SettingsView, error)
 	TestKVK(ctx context.Context) error
+	SetKVKWebsite(ctx context.Context, on bool) (*applookups.SettingsView, error)
+	CheckKVKWebsite(ctx context.Context) error
 	CheckVAT(ctx context.Context, number string) (*applookups.VATCheckResult, error)
 	VATCheck(ctx context.Context, number string) (*applookups.VATCheckResult, error)
 	SearchKVK(ctx context.Context, q string) ([]lookups.KVKResult, error)
@@ -40,10 +43,11 @@ func NewHandler(svc service) *Handler { return &Handler{svc: svc} }
 
 var _ genlookups.ServerInterface = (*Handler)(nil)
 
-// Register mounts the lookup routes on rg, calling the real VIES and KVK.
+// Register mounts the lookup routes on rg, calling the real VIES, KVK API
+// and KVK website.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, secret string) {
 	repo := repositories.NewLookupRepo()
-	svc := applookups.NewService(db, repo, repo, vies.New(), kvk.New(), secret, outbox)
+	svc := applookups.NewService(db, repo, repo, vies.New(), kvk.New(), kvkweb.Shared(), secret, outbox)
 	genlookups.RegisterHandlers(rg, NewHandler(svc))
 }
 
@@ -61,7 +65,7 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, lookups.ErrVIESRateLimited), errors.Is(err, lookups.ErrKVKRateLimited):
 		middleware.FailErr(c, http.StatusTooManyRequests, "RATE_LIMITED", err)
-	case errors.Is(err, lookups.ErrVIESUnavailable), errors.Is(err, lookups.ErrKVKUnavailable):
+	case errors.Is(err, lookups.ErrVIESUnavailable), errors.Is(err, lookups.ErrKVKUnavailable), errors.Is(err, lookups.ErrKVKBlocked):
 		middleware.FailErr(c, http.StatusServiceUnavailable, "UNAVAILABLE", err)
 	default:
 		log.Printf("lookups: %v", err)
@@ -75,7 +79,8 @@ func (h *Handler) GetLookupAvailability(c *gin.Context) {
 		fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, genlookups.LookupAvailabilityResponse{Data: &genlookups.LookupAvailability{Vies: av.VIES, Kvk: av.KVK}})
+	c.JSON(http.StatusOK, genlookups.LookupAvailabilityResponse{Data: &genlookups.LookupAvailability{Vies: av.VIES, Kvk: av.KVK,
+		KvkSource: genlookups.KvkSource(av.KVKSource)}})
 }
 
 func (h *Handler) settings(c *gin.Context, v *applookups.SettingsView, err error) {
@@ -86,6 +91,7 @@ func (h *Handler) settings(c *gin.Context, v *applookups.SettingsView, err error
 	c.JSON(http.StatusOK, genlookups.LookupSettingsResponse{Data: &genlookups.LookupSettings{
 		ViesEnabled: v.VIESEnabled, KvkEnabled: v.KVKEnabled, KvkEnvironment: genlookups.KvkEnvironment(v.KVKEnvironment),
 		KvkReady: v.KVKReady, KvkKeySetAt: v.KVKKeySetAt, KvkKeyFingerprint: v.KVKKeyFingerprint,
+		KvkWebsiteEnabled: v.KVKWebsiteEnabled, KvkSource: genlookups.KvkSource(v.KVKSource),
 	}})
 }
 
@@ -121,6 +127,24 @@ func (h *Handler) RemoveKvkKey(c *gin.Context) {
 
 func (h *Handler) TestKvkKey(c *gin.Context) {
 	if err := h.svc.TestKVK(c.Request.Context()); err != nil {
+		fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) SetKvkWebsiteSearch(c *gin.Context) {
+	var req genlookups.KvkWebsiteSearchInput
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusBadRequest, "INVALID_REQUEST", err)
+		return
+	}
+	v, err := h.svc.SetKVKWebsite(c.Request.Context(), req.Enabled)
+	h.settings(c, v, err)
+}
+
+func (h *Handler) CheckKvkWebsiteSearch(c *gin.Context) {
+	if err := h.svc.CheckKVKWebsite(c.Request.Context()); err != nil {
 		fail(c, err)
 		return
 	}

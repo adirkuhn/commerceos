@@ -16,6 +16,7 @@ var (
 	ErrKVKKeyRejected   = errs.New("KVK_KEY_REJECTED", "KVK refused the API key; check it in Settings")
 	ErrKVKRateLimited   = errs.New("KVK_RATE_LIMITED", "too many KVK lookups at once; wait a minute and try again")
 	ErrKVKUnavailable   = errs.New("KVK_UNAVAILABLE", "KVK could not be reached right now; try again later")
+	ErrKVKBlocked       = errs.New("KVK_BLOCKED", "the KVK website refused the search or answered something other than results; fill in the details by hand")
 	ErrKVKNotFound      = errs.New("KVK_NOT_FOUND", "KVK has no business with this number")
 	ErrKVKQueryInvalid  = errs.New("KVK_QUERY_INVALID", "search for a KVK number of 8 digits or a name of 2-100 characters")
 	ErrKVKNumberInvalid = errs.New("KVK_NUMBER_INVALID", "a KVK number has 8 digits and an establishment number 12")

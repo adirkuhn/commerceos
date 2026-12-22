@@ -1,8 +1,13 @@
 // Mirrors backend/api/lookups/openapi.yaml.
 
+// Where KVK searches go: the official API, the experimental website
+// search, or '' when KVK can't be searched.
+export type KvkSource = '' | 'api' | 'website'
+
 export interface LookupAvailability {
   vies: boolean
   kvk: boolean
+  kvk_source: KvkSource
 }
 
 export type KvkEnvironment = 'production' | 'test'
@@ -19,6 +24,9 @@ export interface LookupSettings extends LookupSettingsInput {
   kvk_key_set_at: string | null
   // Identifies the key without showing it; '' without one.
   kvk_key_fingerprint: string
+  // The experimental KVK website search is on; used only without the API.
+  kvk_website_enabled: boolean
+  kvk_source: KvkSource
 }
 
 export interface VatCheck {

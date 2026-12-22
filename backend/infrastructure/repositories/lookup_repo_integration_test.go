@@ -107,3 +107,30 @@ func TestLookupRepo_DatabaseRefusesNameOnAnInvalidNumber(t *testing.T) {
 	})
 	assert.Error(t, err)
 }
+
+func TestLookupRepo_KVKWebsitePerShop(t *testing.T) {
+	t.Parallel()
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewLookupRepo()
+	_, ctx := newTestTenant()
+	_, otherCtx := newTestTenant()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		s, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.False(t, s.KVKWebsiteEnabled, "off by default")
+		s.SetKVKWebsite(true, now)
+		require.NoError(t, repo.SaveSettings(ctx, s))
+		got, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.True(t, got.KVKWebsiteEnabled)
+		return nil
+	}))
+	require.NoError(t, tenant.WithTenant(otherCtx, gdb, func(ctx context.Context) error {
+		got, err := repo.GetSettings(ctx)
+		require.NoError(t, err)
+		assert.False(t, got.KVKWebsiteEnabled, "another shop's switch is its own")
+		return nil
+	}))
+}

@@ -3,7 +3,7 @@ import { useAuth } from '../auth/AuthContext'
 import { getLookupAvailability } from './api'
 import type { LookupAvailability } from './types'
 
-const OFF: LookupAvailability = { vies: false, kvk: false }
+const OFF: LookupAvailability = { vies: false, kvk: false, kvk_source: '' }
 
 // One request shared by every form on the page, kept briefly so opening
 // several forms does not ask again; Settings > Lookups clears it on save.

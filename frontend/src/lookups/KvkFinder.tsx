@@ -26,7 +26,7 @@ interface Props {
 // form; nothing is kept until the form is saved.
 export function KvkFinder({ initial, onPick }: Props) {
   const { t } = useTranslation('lookups')
-  const { kvk, token } = useLookupAvailability()
+  const { kvk, kvk_source: source, token } = useLookupAvailability()
   const [open, setOpen] = useState(false)
   if (!kvk) return null
   return (
@@ -36,12 +36,19 @@ export function KvkFinder({ initial, onPick }: Props) {
         <Building size={11} aria-hidden /> {t('kvk.find')}
       </button>
       {/* Portalled out of the host form, so its search form isn't nested in it. */}
-      {open && createPortal(<KvkDialog token={token} initial={initial} onClose={() => setOpen(false)} onPick={p => { onPick(p); setOpen(false) }} />, document.body)}
+      {open && createPortal(<KvkDialog token={token} website={source === 'website'} initial={initial} onClose={() => setOpen(false)} onPick={p => { onPick(p); setOpen(false) }} />, document.body)}
     </>
   )
 }
 
-function KvkDialog({ token, initial, onClose, onPick }: { token: string; initial: string; onClose: () => void; onPick: (p: KvkProfile) => void }) {
+function KvkDialog({ token, website, initial, onClose, onPick }: {
+  token: string
+  // Searches go to the experimental KVK website search.
+  website: boolean
+  initial: string
+  onClose: () => void
+  onPick: (p: KvkProfile) => void
+}) {
   const { t } = useTranslation('lookups')
   const [query, setQuery] = useState(initial.trim())
   const [results, setResults] = useState<KvkResult[] | null>(null)
@@ -83,6 +90,7 @@ function KvkDialog({ token, initial, onClose, onPick }: { token: string; initial
         <div>
           <h3 className="text-sm font-semibold text-ink">{t('kvk.title')}</h3>
           <p className="text-xs text-ink-4 mt-1">{t('kvk.intro')}</p>
+          {website && <p className="text-2xs text-warning mt-1" data-testid="kvk-website-note">{t('kvk.websiteNote')}</p>}
         </div>
         <form onSubmit={e => void search(e)} className="flex gap-2">
           <label htmlFor="kvk-query" className="sr-only">{t('kvk.query')}</label>
