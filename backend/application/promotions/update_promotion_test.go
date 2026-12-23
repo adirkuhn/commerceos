@@ -16,7 +16,7 @@ import (
 func TestUpdatePromotion_replacesLinesWholesale(t *testing.T) {
 	promoRepo := &stubPromotionRepo{findResult: &promotionsDomain.Promotion{ID: "promo-1", Name: "Old"}}
 	lineRepo := &stubPromotionSKURepo{}
-	uc := apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), promoRepo, lineRepo, &stubSKUExistenceChecker{}, &stubSKUBatchLister{}, &stubLineReverter{}, &eventrecordtest.Outbox{})
+	uc := apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), promoRepo, lineRepo, pricedSKU(1000), &stubSKUBatchLister{}, &stubLineReverter{}, &eventrecordtest.Outbox{})
 
 	promo, err := uc.Execute(context.Background(), apppromotions.UpdatePromotionInput{
 		ID: "promo-1", Name: "New", Type: promotionsDomain.PromotionTypeFixedAmount, StartsAt: time.Now(),

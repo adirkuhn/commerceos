@@ -68,7 +68,8 @@ func validateDiscountValue(discountType promotionsDomain.PromotionType, value in
 
 // validateLines is the shared invariant for Create/UpdatePromotion: at
 // least one line, no duplicate SKU, and each line's own type/value/SKU
-// existence checked individually. Also collects a warning (not a rejection)
+// existence checked individually -- a fixed_amount must also stay below the
+// SKU's regular price. Also collects a warning (not a rejection)
 // for any line whose SKU already carries a manual sale price -- a
 // promotion always wins over it once applied (see
 // domain/promotions.PromotionSKU's doc), so this is the one place that
@@ -95,6 +96,9 @@ func validateLines(ctx context.Context, skuChecker skuExistenceChecker, lines []
 		sku, err := skuChecker.FindByID(ctx, line.SKUID)
 		if err != nil {
 			return nil, err
+		}
+		if line.DiscountType == promotionsDomain.PromotionTypeFixedAmount && line.DiscountValue >= sku.PriceMinorUnits {
+			return nil, promotionsDomain.ErrPromotionDiscountExceedsPrice
 		}
 		if sku.SalePriceMinorUnits != nil {
 			warnings = append(warnings, fmt.Sprintf("SKU %s already has a manual sale price -- this promotion will override it while active", sku.SKUCode))

@@ -158,6 +158,26 @@ func TestCreatePromotionHandler_validationError(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
 
+// An amount off of the whole regular price or more is refused with its
+// own code, on create and on update alike (#285).
+func TestPromotionHandlers_discountExceedsPriceIs422WithItsCode(t *testing.T) {
+	body := map[string]any{
+		"name": "Acai", "type": "fixed_amount", "status": "active", "starts_at": time.Now().Format(time.RFC3339),
+		"lines": []map[string]any{{"sku_id": "sku-1", "discount_type": "fixed_amount", "discount_value": 1199}},
+	}
+	create := &stubCreatePromotion{err: promotionsDomain.ErrPromotionDiscountExceedsPrice}
+	update := &stubUpdatePromotion{err: promotionsDomain.ErrPromotionDiscountExceedsPrice}
+	router := newTestRouter(newTestHandler(create, update, &stubDeletePromotion{}, &stubGetPromotion{}, &stubListPromotions{}))
+
+	for _, w := range []*httptest.ResponseRecorder{
+		doRequest(router, http.MethodPost, "/api/v1/promotions", body),
+		doRequest(router, http.MethodPatch, "/api/v1/promotions/promo-1", body),
+	} {
+		require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Contains(t, w.Body.String(), `"code":"PROMOTION_DISCOUNT_EXCEEDS_PRICE"`)
+	}
+}
+
 func TestGetPromotionHandler_success(t *testing.T) {
 	get := &stubGetPromotion{out: &apppromotions.GetPromotionResult{
 		Promotion: promotionsDomain.Promotion{ID: "promo-1", Name: "Summer"},

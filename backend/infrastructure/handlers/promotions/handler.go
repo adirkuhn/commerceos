@@ -214,6 +214,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, promotionsDomain.ErrPromotionRequiresAtLeastOneSKU),
 		errors.Is(err, promotionsDomain.ErrDuplicatePromotionSKU),
 		errors.Is(err, promotionsDomain.ErrInvalidDiscountValue),
+		errors.Is(err, promotionsDomain.ErrPromotionDiscountExceedsPrice),
 		errors.Is(err, promotionsDomain.ErrClearanceBatchNotFound),
 		errors.Is(err, promotionsDomain.ErrClearanceBatchFinished):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
