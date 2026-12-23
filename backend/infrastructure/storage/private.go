@@ -8,12 +8,13 @@ import (
 	"strings"
 
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/domain/storedfiles"
 )
 
 // PrivateRefPrefix starts every reference the private store returns. A
 // reference names a file only the app can read (served by authenticated
 // routes); it is never a URL.
-const PrivateRefPrefix = "private:"
+const PrivateRefPrefix = storedfiles.PrivatePrefix
 
 // IsPrivateRef reports whether ref is the private store's.
 func IsPrivateRef(ref string) bool { return strings.HasPrefix(ref, PrivateRefPrefix) }

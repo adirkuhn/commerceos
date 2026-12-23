@@ -19,4 +19,6 @@ var (
 		"A batch's close-to-expiry acknowledgement was undone; it shows in that window's list and report again. data: window_days, sku_id, warehouse_id, lot_number.")
 	BatchReviewed = defineAction("inventory.batch.reviewed",
 		"An expired batch was dealt with and leaves the expiry review list. data: sku_id, warehouse_id, outcome -- dismissed (kept as is), written_off (remaining stock written off as lost) or discarded (a quantity discarded by hand).")
+	DiscardRecordPhotoMadePrivate = defineAction("inventory.discard_record.photo_made_private",
+		"A discard's photo, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. entity_id is the discard record.")
 )

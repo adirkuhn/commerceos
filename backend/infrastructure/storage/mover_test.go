@@ -37,6 +37,9 @@ func TestS3Mover_CopyToPrivate_copiesTheSameKeyServerSide(t *testing.T) {
 	assert.Equal(t, "commerceos-documents", client.dst.Bucket)
 	assert.Equal(t, tenantA+"/x.pdf", client.dst.Object)
 	assert.False(t, client.removeCalled, "copying never deletes the public copy")
+	planned, err := m.PrivateRef(tenantA, "https://media.example.com/"+tenantA+"/x.pdf")
+	require.NoError(t, err)
+	assert.Equal(t, ref, planned)
 }
 
 func TestS3Mover_CopyToPrivate_refusesWhatIsNotThatTenantsPublicFile(t *testing.T) {

@@ -2,7 +2,6 @@ package storage
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -10,26 +9,18 @@ import (
 	"strings"
 
 	"github.com/minio/minio-go/v7"
+
+	"github.com/adirkuhn/commerceos/domain/storedfiles"
 )
 
 // ErrNotMovable: the value is not a public file of the tenant this store
 // saved (another host's URL, another tenant's key, already private).
-var ErrNotMovable = errors.New("not a public file of this tenant")
+var ErrNotMovable = storedfiles.ErrNotMovable
 
 // PrivateMover moves a file saved publicly into the private store. The
 // copy keeps the object's key, so a private reference tells where its
 // public copy was.
-type PrivateMover interface {
-	// CopyToPrivate copies the public file at url, saved for tenantID,
-	// into the private store, and returns its private reference. The
-	// public copy stays.
-	CopyToPrivate(ctx context.Context, tenantID, url string) (string, error)
-	// DeletePublic deletes the public copy of the private file ref.
-	// Already gone is not an error.
-	DeletePublic(ctx context.Context, ref string) error
-	// PublicURL is the URL the public copy of ref has (or had).
-	PublicURL(ref string) string
-}
+type PrivateMover = storedfiles.Mover
 
 // movableKey is the key url names, when it is one of tenantID's files the
 // public store saved (tenantID/<name>, one level, nothing climbing out).
@@ -90,6 +81,14 @@ func (m *s3Mover) DeletePublic(ctx context.Context, ref string) error {
 	return nil
 }
 
+func (m *s3Mover) PrivateRef(tenantID, url string) (string, error) {
+	key, err := movableKey(m.publicPrefix, tenantID, url)
+	if err != nil {
+		return "", err
+	}
+	return PrivateRefPrefix + key, nil
+}
+
 func (m *s3Mover) PublicURL(ref string) string {
 	return m.publicPrefix + strings.TrimPrefix(ref, PrivateRefPrefix)
 }
@@ -139,6 +138,14 @@ func (m *localMover) DeletePublic(_ context.Context, ref string) error {
 		return fmt.Errorf("localMover.DeletePublic: %w", err)
 	}
 	return nil
+}
+
+func (m *localMover) PrivateRef(tenantID, url string) (string, error) {
+	key, err := movableKey(m.publicPrefix, tenantID, url)
+	if err != nil {
+		return "", err
+	}
+	return PrivateRefPrefix + key, nil
 }
 
 func (m *localMover) PublicURL(ref string) string {
