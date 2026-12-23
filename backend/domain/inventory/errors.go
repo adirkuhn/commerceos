@@ -12,6 +12,9 @@ var (
 	// tenant is just picker/dropdown confusion (warehouses_tenant_id_name_key).
 	ErrDuplicateWarehouseName = errs.New("WAREHOUSE_NAME_TAKEN", "warehouse name already in use")
 	ErrBatchNotFound          = errs.New("BATCH_NOT_FOUND", "batch not found")
+	// ErrDiscardPhotoNotFound: no discard of the shop with that id, or the
+	// discard has no photo.
+	ErrDiscardPhotoNotFound = errs.New("DISCARD_PHOTO_NOT_FOUND", "discard photo not found")
 	// ErrBatchNotInExpiryWindow guards marking a batch as seen for a
 	// close-to-expiry window it is not (or no longer) in -- the list the
 	// person acted on is out of date.
@@ -19,9 +22,9 @@ var (
 	// ErrUnknownExpiryWindow guards the close-to-expiry screen against a
 	// window the tenant does not use (see settings.ExpiryAlert.ReviewBands).
 	ErrUnknownExpiryWindow = errs.New("EXPIRY_WINDOW_UNKNOWN", "unknown close-to-expiry window")
-	ErrInvalidQuantity        = errs.New("MOVEMENT_INVALID_QUANTITY", "invalid quantity for movement type")
-	ErrInvalidMovementType    = errs.New("MOVEMENT_INVALID_TYPE", "invalid movement type for this operation")
-	ErrBatchHasMovements      = errs.New("BATCH_HAS_MOVEMENTS", "batch has stock movements and cannot be deleted")
+	ErrInvalidQuantity     = errs.New("MOVEMENT_INVALID_QUANTITY", "invalid quantity for movement type")
+	ErrInvalidMovementType = errs.New("MOVEMENT_INVALID_TYPE", "invalid movement type for this operation")
+	ErrBatchHasMovements   = errs.New("BATCH_HAS_MOVEMENTS", "batch has stock movements and cannot be deleted")
 	// ErrInsufficientStock guards every movement that removes stock (sale,
 	// transfer_out, damaged, lost, a negative adjustment) against the
 	// specific batch/general ledger scope (sku_id + warehouse_id + batch_id,

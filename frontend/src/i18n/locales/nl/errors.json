@@ -34,6 +34,7 @@
   "BATCH_HAS_MOVEMENTS": "Deze partij heeft voorraadmutaties en kan niet worden verwijderd.",
   "BATCH_INSUFFICIENT_STOCK": "Er is niet genoeg voorraad hiervoor.",
   "BATCH_NOT_FOUND": "Partij niet gevonden.",
+  "DISCARD_PHOTO_NOT_FOUND": "Deze afboeking heeft geen foto, of is niet gevonden.",
   "BATCH_NOT_IN_WAREHOUSE": "Deze partij ligt niet in dit magazijn.",
   "BOL_COMMISSION_REQUEST_FAILED": "De commissie kon niet bij Bol worden opgehaald.",
   "BOL_CONFIRMATION_ALREADY_RESOLVED": "Deze Bol-verzendbevestiging heeft al een eindresultaat.",

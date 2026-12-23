@@ -34,6 +34,7 @@
   "BATCH_HAS_MOVEMENTS": "Este lote tem movimentações, então não pode ser excluído.",
   "BATCH_INSUFFICIENT_STOCK": "Não há estoque suficiente para isso.",
   "BATCH_NOT_FOUND": "Lote não encontrado.",
+  "DISCARD_PHOTO_NOT_FOUND": "Este descarte não tem foto, ou não foi encontrado.",
   "BATCH_NOT_IN_WAREHOUSE": "Este lote não está neste armazém.",
   "BOL_COMMISSION_REQUEST_FAILED": "Não foi possível buscar a comissão no Bol.",
   "BOL_CONFIRMATION_ALREADY_RESOLVED": "Esta confirmação de envio do Bol já tem um resultado final.",

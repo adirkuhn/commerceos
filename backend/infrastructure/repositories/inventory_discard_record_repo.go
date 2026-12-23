@@ -147,3 +147,21 @@ func (r *DiscardRecordRepo) List(ctx context.Context, filter invDomain.DiscardRe
 	}
 	return out, total, nil
 }
+
+// DiscardPhoto is where the discard's photo is stored.
+func (r *DiscardRecordRepo) DiscardPhoto(ctx context.Context, id string) (string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return "", err
+	}
+	var rows []struct {
+		PhotoURL *string `gorm:"column:photo_url"`
+	}
+	if err := tx.Model(&discardRecordModel{}).Select("photo_url").Where("id = ?", id).Limit(1).Scan(&rows).Error; err != nil {
+		return "", fmt.Errorf("discardRecordRepo.DiscardPhoto: %w", err)
+	}
+	if len(rows) == 0 || rows[0].PhotoURL == nil || *rows[0].PhotoURL == "" {
+		return "", invDomain.ErrDiscardPhotoNotFound
+	}
+	return *rows[0].PhotoURL, nil
+}

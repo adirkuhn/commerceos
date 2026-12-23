@@ -576,6 +576,35 @@ paths:
               schema:
                 $ref: '#/components/schemas/DiscardRecordListResponse'
 
+  /inventory/discards/{id}/photo:
+    get:
+      operationId: getDiscardPhoto
+      summary: The photo taken of discarded stock
+      description: >
+        The photo is private: this route (or a file link to it) is the only
+        way to read it. Sent inline, with Content-Security-Policy: sandbox;
+        a stored file that is not a JPEG, PNG, WebP or GIF picture is sent
+        as plain bytes. 404 DISCARD_PHOTO_NOT_FOUND when the discard is not
+        the shop's or has no photo.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: the photo
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+            image/gif:
+              schema: { type: string, format: binary }
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404':
+          $ref: '#/components/responses/Error'
+
 components:
   parameters:
     id:
@@ -1002,7 +1031,7 @@ components:
 
     DiscardRecord:
       type: object
-      required: [id, tenant_id, sku_id, warehouse_id, movement_id, type, quantity, reason, discarded_by, discarded_at, created_at]
+      required: [id, tenant_id, sku_id, warehouse_id, movement_id, type, quantity, reason, has_photo, discarded_by, discarded_at, created_at]
       properties:
         id: { type: string }
         tenant_id: { type: string }
@@ -1019,9 +1048,9 @@ components:
           description: Expiry/scanner discards are always "lost" -- the inventory page's Damaged/Lost button and a booking's write-off replay can be either.
         quantity: { type: integer, format: int64 }
         reason: { type: string }
-        photo_url:
-          type: string
-          nullable: true
+        has_photo:
+          type: boolean
+          description: A photo was taken; read it with getDiscardPhoto.
         discarded_by: { type: string }
         discarded_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
@@ -1036,7 +1065,7 @@ components:
 
     DiscardRecordReport:
       type: object
-      required: [id, tenant_id, sku_id, sku_code, product_name, warehouse_id, warehouse_name, lot_number, movement_id, type, quantity, reason, discarded_by, discarded_at, created_at]
+      required: [id, tenant_id, sku_id, sku_code, product_name, warehouse_id, warehouse_name, lot_number, movement_id, type, quantity, reason, has_photo, discarded_by, discarded_at, created_at]
       properties:
         id: { type: string }
         tenant_id: { type: string }
@@ -1056,9 +1085,9 @@ components:
           enum: [damaged, lost]
         quantity: { type: integer, format: int64 }
         reason: { type: string }
-        photo_url:
-          type: string
-          nullable: true
+        has_photo:
+          type: boolean
+          description: A photo was taken; read it with getDiscardPhoto.
         discarded_by: { type: string }
         discarded_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
