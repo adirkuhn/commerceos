@@ -121,14 +121,9 @@ func propose(e recognize.Extraction, in proposalInput) proposal {
 		p.PricesIncludeTax = incoming.Propose(inclTax, mark(e.PricesInclTax.Confidence))
 		from(incoming.FieldPrices, pricesReasons[e.PricesFrom])
 	}
-	lines, linesMark, incl := readLines(e, in, inclTax, kind == incoming.Receipt)
+	lines, linesMark, incl, made := readLines(e, in, inclTax, kind == incoming.Receipt)
 	if len(lines) > 0 {
 		p.linesFromRead = true
-		// Lines that were not read as such are made of the VAT summary.
-		var made incoming.OriginReason
-		if len(e.Lines) == 0 && len(e.VAT) > 0 {
-			made = incoming.ReasonVATSummary
-		}
 		if incl != inclTax || !p.PricesIncludeTax.Set {
 			p.PricesIncludeTax = incoming.Propose(incl, linesMark)
 			from(incoming.FieldPrices, made)
@@ -217,9 +212,10 @@ func fillCategories(p *incoming.Proposal, in proposalInput) (incoming.Mark, stri
 }
 
 // readLines is the document's lines as read; without them one line per
-// VAT rate of the VAT summary (incl. VAT on a receipt, else excl.); without
-// that one line of the total incl. VAT.
-func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) ([]incoming.Line, incoming.Mark, bool) {
+// VAT rate of the VAT summary (incl. VAT on a receipt, else excl.), when
+// it makes the total read; without that one line of the total incl. VAT.
+// The reason is set for lines made of the VAT summary.
+func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) ([]incoming.Line, incoming.Mark, bool, incoming.OriginReason) {
 	sure := e.TotalInclTax.Found && e.TotalInclTax.Confidence == recognize.Certain
 	reverse := map[string]bool{}
 	for _, v := range e.VAT {
@@ -253,14 +249,14 @@ func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) 
 			out = append(out, line)
 		}
 		if len(out) > 0 {
-			return out, m, inclTax
+			return out, m, inclTax, ""
 		}
 	}
 	if len(e.VAT) > 0 && receipt && !slices.ContainsFunc(e.VAT, func(v recognize.VAT) bool { return v.ReverseCharge }) {
 		out, m := receiptLines(e, in)
-		return out, m, true
+		return out, m, true, incoming.ReasonVATSummary
 	}
-	if len(e.VAT) > 0 {
+	if len(e.VAT) > 0 && summaryMakesTotals(e) {
 		out := make([]incoming.Line, 0, len(e.VAT))
 		for _, v := range e.VAT {
 			line := incoming.Line{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(v.Taxable)}
@@ -271,12 +267,26 @@ func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) 
 		if sure {
 			m = incoming.MarkRead
 		}
-		return out, m, false
+		return out, m, false, incoming.ReasonVATSummary
 	}
 	if e.TotalInclTax.Found {
-		return []incoming.Line{{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(e.TotalInclTax.V)}}, incoming.MarkUnsure, true
+		return []incoming.Line{{Description: defaultDescription(in.language), QuantityMilli: 1000, UnitPriceMinor: int64(e.TotalInclTax.V)}}, incoming.MarkUnsure, true, ""
 	}
-	return nil, "", inclTax
+	return nil, "", inclTax, ""
+}
+
+// summaryMakesTotals tells whether the VAT summary makes the totals read:
+// its amounts plus VAT the total incl. VAT, its amounts the total excl. A
+// summary far from them is no reading of the lines, such as a row of an
+// item table taken for it.
+func summaryMakesTotals(e recognize.Extraction) bool {
+	var taxable, tax recognize.Amount
+	for _, v := range e.VAT {
+		taxable += v.Taxable
+		tax += v.Tax
+	}
+	off := func(a, b recognize.Amount) bool { return a-b > 1 || b-a > 1 }
+	return !(e.TotalInclTax.Found && off(taxable+tax, e.TotalInclTax.V) || e.TotalExclTax.Found && off(taxable, e.TotalExclTax.V))
 }
 
 // receiptLines are a receipt's amounts incl. VAT, one line per VAT rate. What

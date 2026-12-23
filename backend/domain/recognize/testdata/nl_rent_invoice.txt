@@ -1,0 +1,38 @@
+                                                                                       Voorbeeldstraat 1
+                   Example Shop B.V.                                                   1234 AB Voorbeeldstad
+                   Testplein 2                                                         KvK nr. 12345678
+                   1234 AB Voorbeeldstad                                               BTW-nummer NL123456782B01
+                                                                                       Bank NL91ABNA0417164300
+                                                                                       www.example.com
+
+
+            Datum 23 december 2026
+    Factuurnummer TEST100000000001
+      Klantnummer 100001
+        Onderwerp specificatie huurnota Testplein 2
+
+
+
+
+                                                       FACTUUR
+
+                   Contractnummer:        HC10000001         Huur periode: 01-01-2027 t/m 31-01-2027
+
+
+                   Omschrijving                            Bedrag             BTW         BTW%                    Bedrag
+                                                           ex. BTW                                              incl. BTW
+                   Netto huur                          €       1.000,00   €      210,00      21%       €          1.210,00
+                   24uur service CV                    €          20,00   €        4,20      21%       €             24,20
+                   Glasfonds                           €          20,00   €        4,20      21%       €             24,20
+                   Ontstoppen leidingen                €           6,00   €        1,26      21%       €              7,26
+                   Verwijderen graffiti                €           3,00   €        0,63      21%       €              3,63
+                                                                   0,00            0,00                               0,00
+                   Totalen                             €       1.049,00   €      220,29                €          1.269,29
+
+Btw specificatie   BTW laag 9%                                            €
+                   BTW hoog 21%                                           €      220,29
+                   Totaal BTW                                             €      220,29
+
+
+
+                   Bovengenoemd totaalbedrag zal automatisch worden geïncasseerd.

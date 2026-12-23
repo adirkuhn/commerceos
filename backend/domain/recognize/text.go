@@ -31,9 +31,11 @@ func ParseText(text string, today time.Time) Extraction {
 func ParseTextFor(text string, today time.Time, self Self) Extraction {
 	lines := prepare(text)
 	columns, table := readColumnRows(lines)
-	// The rest of the document, without the rows of a column table: what
-	// is printed on them, such as lot dates, is not about the document.
-	rest := withoutTable(lines, table)
+	amounts, amountRows := readAmountTable(lines)
+	// The rest of the document, without the rows of a column or amount
+	// table: what is printed on them, such as lot dates or "Netto huur", is
+	// not about the document.
+	rest := withoutTable(withoutTable(lines, table), amountRows)
 	e := Extraction{Source: SourceText}
 
 	e.Supplier, e.SupplierFound = readSupplierFor(rest, self)
@@ -46,6 +48,7 @@ func ParseTextFor(text string, today time.Time, self Self) Extraction {
 	t := readTotals(rest, kinds)
 	// The ways to read the item lines, the most structured first.
 	rows := []rowSet{
+		{lines: amounts},
 		{lines: readTable(lines, kinds)},
 		{lines: columns, roughly: true},
 		{lines: oneCopy(columns), roughly: true}, // a document printed in copies
@@ -216,7 +219,10 @@ func classify(lines []string) []lineKind {
 	for i, l := range lines {
 		amounts := findAmounts(l)
 		left, right := besideColumn(l)
-		if vatTableHead.MatchString(left) && !itemHeader.MatchString(left) && len(findAmounts(left)) == 0 && (len(amounts) == 0 || right != "") {
+		// A line right under an item heading goes on with its column names
+		// ("ex. BTW … incl. BTW"): it opens no VAT summary.
+		underHeading := i > 0 && itemHeader.MatchString(lines[i-1]) && len(findAmounts(lines[i-1])) == 0
+		if vatTableHead.MatchString(left) && !itemHeader.MatchString(left) && !underHeading && len(findAmounts(left)) == 0 && (len(amounts) == 0 || right != "") {
 			vatTableUntil = i + 4
 		}
 		if len(amounts) == 0 {
@@ -406,6 +412,9 @@ func readTotals(lines []string, kinds []lineKind) totals {
 				score = 3
 			}
 			t.incl = append(t.incl, candidate{last, score})
+			if excl, ok := exclOfRow(amountValues(amounts)); ok {
+				t.excl = append(t.excl, candidate{excl, 2})
+			}
 		case lineExcl:
 			t.excl = append(t.excl, candidate{last, 2})
 		case linePaid:
@@ -613,16 +622,8 @@ func reconcile(e *Extraction, t totals, rows []rowSet, kind Kind, lines []string
 		}
 	}
 	if pricesIncl.Confidence != Certain {
-		for _, l := range lines {
-			if itemHeader.MatchString(l) && len(findAmounts(l)) == 0 {
-				switch {
-				case inclMarker.MatchString(l):
-					e.PricesInclTax, e.PricesFrom = sure(true), PricesFromHeader
-				case exclWords.MatchString(l) || htWord.MatchString(l):
-					e.PricesInclTax, e.PricesFrom = sure(false), PricesFromHeader
-				}
-				break
-			}
+		if inclHead, ok := headerPrices(lines); ok {
+			e.PricesInclTax, e.PricesFrom = sure(inclHead), PricesFromHeader
 		}
 	}
 
