@@ -20,11 +20,17 @@
     "edit": "Edit promotion",
     "endsAt": "Ends at",
     "general": "General",
+    "hint": {
+      "fixed_amount": "How much to take off the regular price, in cents (500 = 5.00)",
+      "fixed_price": "The new sale price, in cents (599 = 5.99)",
+      "percentage": "Percent to take off the regular price, in basis points (1000 = 10%)"
+    },
     "loadFailed": "Failed to load promotion",
     "minorUnits": "minor units",
     "name": "Name",
     "new": "New promotion",
     "noSkus": "No SKUs added yet.",
+    "preview": "Regular price → sale price",
     "remove": "Remove",
     "resolveFailed": "Failed to resolve SKU",
     "resolving": "Resolving…",
@@ -33,7 +39,12 @@
     "skuPlaceholder": "SKU code or barcode",
     "skus": "SKUs",
     "startsAt": "Starts at",
-    "type": "Type"
+    "type": "Type",
+    "warn": {
+      "belowCost": "Below the cost price — sells at a loss",
+      "deepCut": "Less than half the regular price — is the type right?",
+      "nothingLeft": "Takes the whole price off — to set the price itself, choose “Sale price”"
+    }
   },
   "list": {
     "add": "Add promotion",
@@ -68,8 +79,8 @@
     "label": "Status"
   },
   "type": {
-    "fixed_amount": "Fixed amount",
-    "fixed_price": "Fixed price",
-    "percentage": "Percentage"
+    "fixed_amount": "Amount off",
+    "fixed_price": "Sale price",
+    "percentage": "% off"
   }
 }

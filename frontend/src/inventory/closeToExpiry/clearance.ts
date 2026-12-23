@@ -1,5 +1,6 @@
 import { toMinorUnits } from '../../collections/form'
-import type { PromotionInput, PromotionLineInput, PromotionType } from '../../promotions/types'
+import type { PromotionInput, PromotionType } from '../../promotions/types'
+import type { LineDiscount } from '../../promotions/salePrice'
 import { profitAt, profitExclIncl, type Profit } from '../../pms/profit'
 import type { CloseToExpiryBatch, CloseToExpiryWindow, UnitCostSource } from './types'
 
@@ -9,7 +10,8 @@ export type PriceMode = 'price' | 'percent' | 'amount'
 
 export const PRICE_MODES: readonly PriceMode[] = ['price', 'percent', 'amount']
 
-type LineDiscount = Pick<PromotionLineInput, 'discount_type' | 'discount_value'>
+// The sale price preview is shared with the promotion form.
+export { previewSalePrice } from '../../promotions/salePrice'
 
 const TYPE_OF_MODE: Record<PriceMode, PromotionType> = {
   price: 'fixed_price', percent: 'percentage', amount: 'fixed_amount',
@@ -26,17 +28,6 @@ export function clearanceLine(mode: PriceMode, value: string): LineDiscount | nu
   const minor = toMinorUnits(value)
   if (minor === null || minor < 1) return null
   return { discount_type: TYPE_OF_MODE[mode], discount_value: minor }
-}
-
-/** The sale price a line gives a SKU -- same rule as the backend's apply step. */
-export function previewSalePrice(regularMinorUnits: number, line: LineDiscount): number {
-  let price = regularMinorUnits
-  switch (line.discount_type) {
-    case 'fixed_price': price = Math.min(line.discount_value, regularMinorUnits); break
-    case 'percentage': price = regularMinorUnits - Math.floor(regularMinorUnits * line.discount_value / 10000); break
-    case 'fixed_amount': price = regularMinorUnits - line.discount_value; break
-  }
-  return Math.max(price, 1)
 }
 
 /** An active promotion selling off one batch, starting now. */

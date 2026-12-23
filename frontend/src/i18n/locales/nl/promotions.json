@@ -20,11 +20,17 @@
     "edit": "Promotie bewerken",
     "endsAt": "Eindigt op",
     "general": "Algemeen",
+    "hint": {
+      "fixed_amount": "Hoeveel er van de normale prijs af gaat, in centen (500 = 5,00)",
+      "fixed_price": "De nieuwe verkoopprijs, in centen (599 = 5,99)",
+      "percentage": "Hoeveel procent er van de normale prijs af gaat, in basispunten (1000 = 10%)"
+    },
     "loadFailed": "Promotie laden mislukt",
     "minorUnits": "centen",
     "name": "Naam",
     "new": "Nieuwe promotie",
     "noSkus": "Nog geen SKU's toegevoegd.",
+    "preview": "Normale prijs → actieprijs",
     "remove": "Verwijderen",
     "resolveFailed": "SKU niet gevonden",
     "resolving": "Zoeken…",
@@ -33,7 +39,12 @@
     "skuPlaceholder": "SKU-code of barcode",
     "skus": "SKU's",
     "startsAt": "Start op",
-    "type": "Type"
+    "type": "Type",
+    "warn": {
+      "belowCost": "Onder de kostprijs — verkoopt met verlies",
+      "deepCut": "Minder dan de helft van de normale prijs — klopt het type?",
+      "nothingLeft": "Haalt de hele prijs eraf — kies “Actieprijs” om de prijs zelf in te stellen"
+    }
   },
   "list": {
     "add": "Promotie toevoegen",
@@ -68,8 +79,8 @@
     "label": "Status"
   },
   "type": {
-    "fixed_amount": "Vast bedrag",
-    "fixed_price": "Vaste prijs",
-    "percentage": "Percentage"
+    "fixed_amount": "Bedrag korting",
+    "fixed_price": "Actieprijs",
+    "percentage": "% korting"
   }
 }

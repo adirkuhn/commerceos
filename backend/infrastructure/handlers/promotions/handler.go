@@ -64,13 +64,15 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 	skuRepo := repositories.NewSKURepo(db)
 	outboxRepo := repositories.NewOutboxRepository(db)
 	listBatches := appinventory.NewListBatchesUseCase(db, repositories.NewBatchRepo(db), repositories.NewStockMovementRepo(db), repositories.NewWarehouseRepo(db))
-	// Editing or deleting a running promotion must put its SKUs' prices back
-	// first -- same revert the promotion_activation sweep uses.
+	// Editing a running promotion re-prices its live lines in the edit's own
+	// transaction; deleting one puts its SKUs' prices back first -- the same
+	// apply/revert the promotion_activation sweep uses.
 	setPromotionSalePrice := apppms.NewSetPromotionSalePriceUseCase(db, repositories.NewVariantRepo(db), skuRepo, outboxRepo, repositories.NewSKUPriceHistoryRepo(db))
+	linePricer := apppromotions.NewLinePricer(skuRepo, setPromotionSalePrice, lineRepo, outboxRepo)
 	revertLine := apppromotions.NewRevertPromotionSKUUseCase(db, setPromotionSalePrice, lineRepo, outboxRepo)
 	h := NewHandler(
 		apppromotions.NewCreatePromotionUseCase(db, promoRepo, lineRepo, skuRepo, listBatches, outboxRepo),
-		apppromotions.NewUpdatePromotionUseCase(db, promoRepo, lineRepo, skuRepo, listBatches, revertLine, outboxRepo),
+		apppromotions.NewUpdatePromotionUseCase(db, promoRepo, lineRepo, skuRepo, listBatches, linePricer, outboxRepo),
 		apppromotions.NewDeletePromotionUseCase(db, promoRepo, lineRepo, revertLine, outboxRepo),
 		apppromotions.NewGetPromotionUseCase(db, promoRepo, lineRepo, skuRepo),
 		apppromotions.NewListPromotionsUseCase(db, promoRepo),
@@ -168,6 +170,13 @@ func toLineInputs(lines []genpromotions.PromotionLineInput) []apppromotions.Prom
 	return out
 }
 
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func toGenPromotion(p promotionsDomain.Promotion) genpromotions.Promotion {
 	return genpromotions.Promotion{
 		Id: p.ID, Name: p.Name, Type: genpromotions.PromotionType(p.Type),
@@ -190,6 +199,7 @@ func toGenPromotionDetail(p promotionsDomain.Promotion, lines []apppromotions.Pr
 		genLines[i] = genpromotions.PromotionLine{
 			Id: l.ID, SkuId: l.SKUID, SkuCode: l.SKUCode, DiscountType: genpromotions.PromotionType(l.DiscountType), DiscountValue: l.DiscountValue,
 			BatchId: l.BatchID, FinishedAt: l.FinishedAt,
+			RegularPriceMinorUnits: l.RegularPriceMinorUnits, CostPriceMinorUnits: l.CostPriceMinorUnits, CurrencyCode: optionalString(l.CurrencyCode),
 		}
 	}
 	return genpromotions.PromotionDetail{
@@ -214,6 +224,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, promotionsDomain.ErrPromotionRequiresAtLeastOneSKU),
 		errors.Is(err, promotionsDomain.ErrDuplicatePromotionSKU),
 		errors.Is(err, promotionsDomain.ErrInvalidDiscountValue),
+		errors.Is(err, promotionsDomain.ErrPromotionDiscountExceedsPrice),
 		errors.Is(err, promotionsDomain.ErrClearanceBatchNotFound),
 		errors.Is(err, promotionsDomain.ErrClearanceBatchFinished):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)

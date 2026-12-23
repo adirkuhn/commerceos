@@ -158,6 +158,26 @@ func TestCreatePromotionHandler_validationError(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
 
+// An amount off of the whole regular price or more is refused with its
+// own code, on create and on update alike (#285).
+func TestPromotionHandlers_discountExceedsPriceIs422WithItsCode(t *testing.T) {
+	body := map[string]any{
+		"name": "Acai", "type": "fixed_amount", "status": "active", "starts_at": time.Now().Format(time.RFC3339),
+		"lines": []map[string]any{{"sku_id": "sku-1", "discount_type": "fixed_amount", "discount_value": 1199}},
+	}
+	create := &stubCreatePromotion{err: promotionsDomain.ErrPromotionDiscountExceedsPrice}
+	update := &stubUpdatePromotion{err: promotionsDomain.ErrPromotionDiscountExceedsPrice}
+	router := newTestRouter(newTestHandler(create, update, &stubDeletePromotion{}, &stubGetPromotion{}, &stubListPromotions{}))
+
+	for _, w := range []*httptest.ResponseRecorder{
+		doRequest(router, http.MethodPost, "/api/v1/promotions", body),
+		doRequest(router, http.MethodPatch, "/api/v1/promotions/promo-1", body),
+	} {
+		require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+		assert.Contains(t, w.Body.String(), `"code":"PROMOTION_DISCOUNT_EXCEEDS_PRICE"`)
+	}
+}
+
 func TestGetPromotionHandler_success(t *testing.T) {
 	get := &stubGetPromotion{out: &apppromotions.GetPromotionResult{
 		Promotion: promotionsDomain.Promotion{ID: "promo-1", Name: "Summer"},
@@ -172,6 +192,31 @@ func TestGetPromotionHandler_success(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "sku-1")
 	assert.Contains(t, w.Body.String(), "ACAI-1L")
+}
+
+func TestGetPromotionHandler_linesCarrySKUPrices(t *testing.T) {
+	regular, cost := int64(1199), int64(450)
+	get := &stubGetPromotion{out: &apppromotions.GetPromotionResult{
+		Promotion: promotionsDomain.Promotion{ID: "promo-1"},
+		Lines: []apppromotions.PromotionLineView{
+			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-1", SKUID: "sku-1"}, RegularPriceMinorUnits: &regular, CostPriceMinorUnits: &cost, CurrencyCode: "EUR"},
+			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-2", SKUID: "sku-gone"}},
+		},
+	}}
+	h := newTestHandler(&stubCreatePromotion{}, &stubUpdatePromotion{}, &stubDeletePromotion{}, get, &stubListPromotions{})
+	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/promotions/promo-1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data struct {
+			Lines []map[string]any `json:"lines"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, float64(1199), body.Data.Lines[0]["regular_price_minor_units"])
+	assert.Equal(t, float64(450), body.Data.Lines[0]["cost_price_minor_units"])
+	assert.Equal(t, "EUR", body.Data.Lines[0]["currency_code"])
+	assert.Nil(t, body.Data.Lines[1]["regular_price_minor_units"])
 }
 
 func TestGetPromotionHandler_notFound(t *testing.T) {

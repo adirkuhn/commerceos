@@ -8,7 +8,8 @@ import (
 
 // revertAppliedLines restores the pre-promotion sale price of every line
 // currently live on its SKU. It must run before those lines are deleted
-// (UpdatePromotionUseCase replaces them, DeletePromotionUseCase cascades):
+// (DeletePromotionUseCase cascades; UpdatePromotionUseCase re-prices its
+// lines in its own transaction instead, see LinePricer):
 // the snapshot of the SKU's old price lives only on the line, so deleting an
 // applied line first would leave the SKU discounted for good. Stops at the
 // first failure so the caller can abort before touching the lines; a line

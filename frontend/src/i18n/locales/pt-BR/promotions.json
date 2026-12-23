@@ -20,11 +20,17 @@
     "edit": "Editar promoção",
     "endsAt": "Termina em",
     "general": "Geral",
+    "hint": {
+      "fixed_amount": "Quanto tirar do preço normal, em centavos (500 = 5,00)",
+      "fixed_price": "Novo preço de venda, em centavos (599 = 5,99)",
+      "percentage": "Quanto tirar do preço normal, em pontos-base (1000 = 10%)"
+    },
     "loadFailed": "Não foi possível carregar a promoção",
     "minorUnits": "centavos",
     "name": "Nome",
     "new": "Nova promoção",
     "noSkus": "Nenhum SKU adicionado ainda.",
+    "preview": "Preço normal → preço promocional",
     "remove": "Remover",
     "resolveFailed": "Não foi possível encontrar o SKU",
     "resolving": "Buscando…",
@@ -33,7 +39,12 @@
     "skuPlaceholder": "Código SKU ou código de barras",
     "skus": "SKUs",
     "startsAt": "Começa em",
-    "type": "Tipo"
+    "type": "Tipo",
+    "warn": {
+      "belowCost": "Abaixo do preço de custo — vende com prejuízo",
+      "deepCut": "Menos da metade do preço normal — o tipo está certo?",
+      "nothingLeft": "Tira o preço inteiro — para definir o novo preço, escolha “Preço promocional (novo preço)”"
+    }
   },
   "list": {
     "add": "Adicionar promoção",
@@ -69,8 +80,8 @@
     "label": "Status"
   },
   "type": {
-    "fixed_amount": "Valor fixo",
-    "fixed_price": "Preço fixo",
-    "percentage": "Porcentagem"
+    "fixed_amount": "Desconto em € (tira do preço)",
+    "fixed_price": "Preço promocional (novo preço)",
+    "percentage": "% de desconto"
   }
 }

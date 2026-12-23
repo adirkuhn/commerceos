@@ -14,10 +14,15 @@ import (
 // PromotionLineView is a PromotionSKU line plus its SKU's current code --
 // a UI showing a bare sku_id UUID is unusable to staff, so Get enriches
 // each line at read time rather than returning the raw domain rows.
-// SKUCode is "" when the SKU has since been deleted.
+// SKUCode is "" when the SKU has since been deleted. The SKU's regular and
+// cost price let the form preview the line's resulting sale price; both are
+// nil when unknown (SKU deleted, or no cost price set), CurrencyCode "".
 type PromotionLineView struct {
 	promotionsDomain.PromotionSKU
-	SKUCode string
+	SKUCode                string
+	RegularPriceMinorUnits *int64
+	CostPriceMinorUnits    *int64
+	CurrencyCode           string
 }
 
 type GetPromotionResult struct {
@@ -55,7 +60,11 @@ func (uc *GetPromotionUseCase) Execute(ctx context.Context, id string) (*GetProm
 				return err
 			}
 			if sku != nil {
+				regular := sku.PriceMinorUnits
 				view.SKUCode = sku.SKUCode
+				view.RegularPriceMinorUnits = &regular
+				view.CostPriceMinorUnits = sku.CostPriceMinorUnits
+				view.CurrencyCode = sku.CurrencyCode
 			}
 			views[i] = view
 		}

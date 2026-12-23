@@ -41,7 +41,7 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '422':
-          $ref: '#/components/responses/Error'
+          $ref: '#/components/responses/ValidationError'
 
   /promotions/{id}:
     get:
@@ -79,7 +79,7 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
         '422':
-          $ref: '#/components/responses/Error'
+          $ref: '#/components/responses/ValidationError'
     delete:
       operationId: deletePromotion
       summary: Delete a promotion (cascades to its SKU lines)
@@ -105,6 +105,20 @@ components:
         type: string
 
   responses:
+    ValidationError:
+      description: >-
+        The promotion is invalid. error.code says why, e.g.
+        PROMOTION_NAME_REQUIRED, PROMOTION_INVALID_TYPE,
+        PROMOTION_INVALID_STATUS, PROMOTION_END_BEFORE_START,
+        PROMOTION_SKU_REQUIRED, PROMOTION_DUPLICATE_SKU,
+        PROMOTION_INVALID_DISCOUNT_VALUE, PROMOTION_DISCOUNT_EXCEEDS_PRICE (a
+        fixed_amount not less than the SKU's regular price),
+        CLEARANCE_BATCH_NOT_FOUND, CLEARANCE_BATCH_FINISHED, or
+        VALIDATION_ERROR for a malformed body.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     Error:
       description: error
       content:
@@ -143,6 +157,19 @@ components:
         sku_code:
           type: string
           description: The SKU's current code, for display -- empty string if the SKU has since been deleted.
+        regular_price_minor_units:
+          type: integer
+          format: int64
+          nullable: true
+          description: The SKU's current regular price, to preview the resulting sale price -- null if the SKU has since been deleted.
+        cost_price_minor_units:
+          type: integer
+          format: int64
+          nullable: true
+          description: The SKU's current cost price, to warn when the sale price falls below it -- null when unknown.
+        currency_code:
+          type: string
+          description: The currency of the SKU's prices -- absent if the SKU has since been deleted.
         discount_type: { $ref: '#/components/schemas/PromotionType' }
         discount_value:
           type: integer
@@ -173,7 +200,14 @@ components:
             (422 otherwise); a batch the promotion already had is not
             re-checked on update.
         discount_type: { $ref: '#/components/schemas/PromotionType' }
-        discount_value: { type: integer, format: int64 }
+        discount_value:
+          type: integer
+          format: int64
+          description: >-
+            Basis points for percentage (1-10000); minor currency units for
+            fixed_amount (the amount off) and fixed_price (the sale price
+            itself). A fixed_amount must be less than the SKU's regular price
+            -- 422 PROMOTION_DISCOUNT_EXCEEDS_PRICE otherwise.
 
     PromotionDetail:
       allOf:

@@ -93,7 +93,7 @@ describe('Promotions list', () => {
     renderAt(<Promotions />, '/promotions')
 
     expect(await screen.findByText('Summer Acai')).toBeInTheDocument()
-    expect(screen.getByText('Percentage')).toBeInTheDocument()
+    expect(screen.getByText('% off')).toBeInTheDocument()
     expect(screen.getByText('Active')).toBeInTheDocument()
   })
 
