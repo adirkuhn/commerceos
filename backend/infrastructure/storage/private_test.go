@@ -138,5 +138,3 @@ func TestPrivateStorage_DeleteTenant_isTheOwnStoresOnly(t *testing.T) {
 	assert.Equal(t, []string{tenantA}, own.tenants)
 	assert.Empty(t, public.tenants, "Stores.DeleteTenant clears the public store itself")
 }
-
-
