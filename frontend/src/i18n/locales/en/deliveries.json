@@ -240,6 +240,7 @@
       "removeConfirm": "Remove this file from the payment?",
       "remove": "Remove",
       "removeFailed": "Couldn't remove the file.",
+      "openFailed": "Couldn't open the file.",
       "print": "Print",
       "csv": "CSV",
       "voided": "Voided {{date}}. Its shipments can be paid again.",

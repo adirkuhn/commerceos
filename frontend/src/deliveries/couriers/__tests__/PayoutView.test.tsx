@@ -9,6 +9,8 @@ import type { Courier, Payout } from '../../courierTypes'
 import { forgetSummaries } from '../../../entities/summaries'
 
 vi.mock('../../courierApi')
+vi.mock('../../../documents/pdf', () => ({ openFileLink: vi.fn() }))
+import { openFileLink } from '../../../documents/pdf'
 // The pages are only reached with the deliveries module on.
 vi.mock('../../../modules/ModulesProvider', async importOriginal => ({
   ...await importOriginal<typeof import('../../../modules/ModulesProvider')>(), useModules: () => ({ isOn: () => true }),
@@ -69,9 +71,12 @@ describe('PayoutView', () => {
   })
 
   it('attaches, opens and removes proofs of payment', async () => {
-    const file = { id: 'f-1', file_name: 'transfer.pdf', content_type: 'application/pdf', size_bytes: 2048, url: 'https://files.test/transfer.pdf', uploaded_at: '2026-12-20T10:00:00Z' }
+    const file = { id: 'f-1', file_name: 'transfer.pdf', content_type: 'application/pdf', size_bytes: 2048, uploaded_at: '2026-12-20T10:00:00Z' }
     renderView(payout({ files: [file] }))
-    expect(await screen.findByRole('link', { name: /transfer\.pdf/ })).toHaveAttribute('href', 'https://files.test/transfer.pdf')
+    vi.mocked(openFileLink).mockResolvedValue()
+    await userEvent.click(await screen.findByRole('button', { name: 'transfer.pdf' }))
+    expect(openFileLink).toHaveBeenCalledWith('tok', '/deliveries/payouts/p-1/files/f-1', 'transfer.pdf')
+    expect(screen.queryByRole('link', { name: /transfer\.pdf/ })).not.toBeInTheDocument()
 
     vi.mocked(api.uploadPayoutFile).mockResolvedValue(file)
     const proof = new File(['%PDF'], 'more.pdf', { type: 'application/pdf' })
@@ -82,6 +87,14 @@ describe('PayoutView', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove transfer.pdf' }))
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
     await waitFor(() => expect(api.removePayoutFile).toHaveBeenCalledWith('tok', 'p-1', 'f-1'))
+  })
+
+  it('shows why a proof could not be opened', async () => {
+    const file = { id: 'f-1', file_name: 'transfer.pdf', content_type: 'application/pdf', size_bytes: 2048, uploaded_at: '2026-12-20T10:00:00Z' }
+    renderView(payout({ files: [file] }))
+    vi.mocked(openFileLink).mockRejectedValue(new Error('down'))
+    await userEvent.click(await screen.findByRole('button', { name: 'transfer.pdf' }))
+    expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement()
   })
 
   it('shows a voided payment without actions', async () => {
