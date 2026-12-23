@@ -51,7 +51,7 @@ func TestUpdatePromotion_RecordsChangedFieldsAndLines(t *testing.T) {
 	lines := &stubPromotionSKURepo{listResult: []promotionsDomain.PromotionSKU{
 		{ID: "l-1", SKUID: "sku-1", DiscountType: promotionsDomain.PromotionTypePercentage, DiscountValue: 1000},
 	}}
-	uc := apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), promoRepo, lines, &stubSKUExistenceChecker{}, &stubSKUBatchLister{}, &stubLineReverter{}, outbox)
+	uc := apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), promoRepo, lines, &stubSKUExistenceChecker{}, &stubSKUBatchLister{}, &stubLinePricer{}, outbox)
 
 	_, err := uc.Execute(context.Background(), apppromotions.UpdatePromotionInput{
 		ID: "promo-1", Name: "Xmas", Type: promotionsDomain.PromotionTypePercentage, StartsAt: promoStart, Status: promotionsDomain.PromotionStatusActive,
@@ -137,7 +137,7 @@ func TestPromotionUseCases_FailWhenTheEventCantBeRecorded(t *testing.T) {
 	_, err := apppromotions.NewCreatePromotionUseCase(newMockGormDB(t), &stubPromotionRepo{}, &stubPromotionSKURepo{}, &stubSKUExistenceChecker{}, &stubSKUBatchLister{}, failing).
 		Execute(ctx, apppromotions.CreatePromotionInput{Name: "X", Type: promotionsDomain.PromotionTypePercentage, StartsAt: promoStart, Lines: []apppromotions.PromotionLineInput{{SKUID: "sku-1", DiscountType: promotionsDomain.PromotionTypePercentage, DiscountValue: 1000}}})
 	assert.ErrorIs(t, err, boom, "create")
-	_, err = apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), found(), &stubPromotionSKURepo{}, &stubSKUExistenceChecker{}, &stubSKUBatchLister{}, &stubLineReverter{}, failing).
+	_, err = apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), found(), &stubPromotionSKURepo{}, &stubSKUExistenceChecker{}, &stubSKUBatchLister{}, &stubLinePricer{}, failing).
 		Execute(ctx, apppromotions.UpdatePromotionInput{ID: "promo-1", Name: "X", Type: promotionsDomain.PromotionTypePercentage, StartsAt: promoStart, Status: promotionsDomain.PromotionStatusDraft, Lines: []apppromotions.PromotionLineInput{{SKUID: "sku-1", DiscountType: promotionsDomain.PromotionTypePercentage, DiscountValue: 1000}}})
 	assert.ErrorIs(t, err, boom, "update")
 	assert.ErrorIs(t, apppromotions.NewDeletePromotionUseCase(newMockGormDBN(t, 2), found(), &stubPromotionSKURepo{}, &stubLineReverter{}, failing).Execute(ctx, "promo-1"), boom, "delete")

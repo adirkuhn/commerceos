@@ -24,9 +24,12 @@ type stubSetPromotionSalePrice struct {
 	revertGotPrice *int64
 	revertGotEnd   *time.Time
 	revertErr      error
+
+	applyCalls, revertCalls int
 }
 
-func (s *stubSetPromotionSalePrice) Apply(_ context.Context, skuID string, salePriceMinorUnits int64) (*int64, *time.Time, error) {
+func (s *stubSetPromotionSalePrice) ApplyInTx(_ context.Context, skuID string, salePriceMinorUnits int64) (*int64, *time.Time, error) {
+	s.applyCalls++
 	s.gotSKUID, s.gotSalePrice = skuID, salePriceMinorUnits
 	if s.applyErr != nil {
 		return nil, nil, s.applyErr
@@ -34,7 +37,8 @@ func (s *stubSetPromotionSalePrice) Apply(_ context.Context, skuID string, saleP
 	return s.applyPrevPrice, s.applyPrevEnd, nil
 }
 
-func (s *stubSetPromotionSalePrice) Revert(_ context.Context, skuID string, previousSalePriceMinorUnits *int64, previousSaleEndDate *time.Time) error {
+func (s *stubSetPromotionSalePrice) RevertInTx(_ context.Context, skuID string, previousSalePriceMinorUnits *int64, previousSaleEndDate *time.Time) error {
+	s.revertCalls++
 	s.revertGotSKUID, s.revertGotPrice, s.revertGotEnd = skuID, previousSalePriceMinorUnits, previousSaleEndDate
 	return s.revertErr
 }

@@ -53,6 +53,13 @@ type Promotion struct {
 	UpdatedAt time.Time
 }
 
+// IsLiveAt reports whether p is in its active window at t: status active
+// and t within [StartsAt, EndsAt), EndsAt nil meaning open-ended -- the same
+// rule the activation sweep's queries apply.
+func (p Promotion) IsLiveAt(t time.Time) bool {
+	return p.Status == PromotionStatusActive && !p.StartsAt.After(t) && (p.EndsAt == nil || p.EndsAt.After(t))
+}
+
 // PromotionSKU is one SKU's discount within a Promotion -- DiscountType is
 // independent of the parent Promotion's own Type so a promotion can (in
 // principle) mix mechanisms across its lines, e.g. 10% off SKU A and a

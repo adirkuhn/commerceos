@@ -64,13 +64,15 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 	skuRepo := repositories.NewSKURepo(db)
 	outboxRepo := repositories.NewOutboxRepository(db)
 	listBatches := appinventory.NewListBatchesUseCase(db, repositories.NewBatchRepo(db), repositories.NewStockMovementRepo(db), repositories.NewWarehouseRepo(db))
-	// Editing or deleting a running promotion must put its SKUs' prices back
-	// first -- same revert the promotion_activation sweep uses.
+	// Editing a running promotion re-prices its live lines in the edit's own
+	// transaction; deleting one puts its SKUs' prices back first -- the same
+	// apply/revert the promotion_activation sweep uses.
 	setPromotionSalePrice := apppms.NewSetPromotionSalePriceUseCase(db, repositories.NewVariantRepo(db), skuRepo, outboxRepo, repositories.NewSKUPriceHistoryRepo(db))
+	linePricer := apppromotions.NewLinePricer(skuRepo, setPromotionSalePrice, lineRepo, outboxRepo)
 	revertLine := apppromotions.NewRevertPromotionSKUUseCase(db, setPromotionSalePrice, lineRepo, outboxRepo)
 	h := NewHandler(
 		apppromotions.NewCreatePromotionUseCase(db, promoRepo, lineRepo, skuRepo, listBatches, outboxRepo),
-		apppromotions.NewUpdatePromotionUseCase(db, promoRepo, lineRepo, skuRepo, listBatches, revertLine, outboxRepo),
+		apppromotions.NewUpdatePromotionUseCase(db, promoRepo, lineRepo, skuRepo, listBatches, linePricer, outboxRepo),
 		apppromotions.NewDeletePromotionUseCase(db, promoRepo, lineRepo, revertLine, outboxRepo),
 		apppromotions.NewGetPromotionUseCase(db, promoRepo, lineRepo, skuRepo),
 		apppromotions.NewListPromotionsUseCase(db, promoRepo),

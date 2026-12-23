@@ -62,7 +62,7 @@ func (stubPromotionActivationSKULookup) FindByID(_ context.Context, id string) (
 	return &pmsDomain.SKU{ID: id, PriceMinorUnits: 1000}, nil
 }
 
-// stubPromotionActivationSalePrice records which tenant each Apply/Revert
+// stubPromotionActivationSalePrice records which tenant each ApplyInTx/RevertInTx
 // ran under, proving RunPromotionActivationUseCase dispatches per-line work
 // under that line's own tenant, not the cross-tenant super_admin context
 // used to list due lines.
@@ -71,11 +71,11 @@ type stubPromotionActivationSalePrice struct {
 	revertCalls []tenantLineCall
 }
 
-func (s *stubPromotionActivationSalePrice) Apply(ctx context.Context, skuID string, _ int64) (*int64, *time.Time, error) {
+func (s *stubPromotionActivationSalePrice) ApplyInTx(ctx context.Context, skuID string, _ int64) (*int64, *time.Time, error) {
 	s.applyCalls = append(s.applyCalls, tenantLineCall{TenantID: tenant.IDFromContext(ctx), LineID: skuID})
 	return nil, nil, nil
 }
-func (s *stubPromotionActivationSalePrice) Revert(ctx context.Context, skuID string, _ *int64, _ *time.Time) error {
+func (s *stubPromotionActivationSalePrice) RevertInTx(ctx context.Context, skuID string, _ *int64, _ *time.Time) error {
 	s.revertCalls = append(s.revertCalls, tenantLineCall{TenantID: tenant.IDFromContext(ctx), LineID: skuID})
 	return nil
 }

@@ -87,3 +87,22 @@ func TestSetPromotionSalePrice_ApplyPropagatesSKUNotFound(t *testing.T) {
 
 	require.Error(t, err)
 }
+
+// ApplyInTx/RevertInTx run in the caller's transaction (UpdatePromotion
+// re-applies an edited line in the same one as the promotion write, #285):
+// they must never open their own -- a nil db panics if they try.
+func TestSetPromotionSalePrice_InTxVariantsUseTheCallersTransaction(t *testing.T) {
+	skuRepo := &stubSKURepo{findByIDResult: &pmsDomain.SKU{ID: "sku-1", VariantID: "v1", PriceMinorUnits: 1000}}
+	variantRepo := &stubVariantRepo{findResult: &pmsDomain.Variant{ID: "v1", ProductID: "p1"}}
+	outboxRepo := &stubOutboxRepo{}
+	uc := apppms.NewSetPromotionSalePriceUseCase(nil, variantRepo, skuRepo, outboxRepo, &stubSKUPriceHistoryRepo{})
+
+	prevPrice, _, err := uc.ApplyInTx(context.Background(), "sku-1", 700)
+	require.NoError(t, err)
+	require.Nil(t, prevPrice)
+	require.Equal(t, int64(700), *skuRepo.updated.SalePriceMinorUnits)
+
+	require.NoError(t, uc.RevertInTx(context.Background(), "sku-1", nil, nil))
+	require.Nil(t, skuRepo.updated.SalePriceMinorUnits)
+	require.Equal(t, []string{"pms.product.changed", "pms.product.changed"}, outboxRepo.calls, "one product-changed per price write")
+}

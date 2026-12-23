@@ -49,7 +49,7 @@ func TestCreatePromotion_acceptsAmountOffBelowPrice(t *testing.T) {
 func TestUpdatePromotion_refusesAmountOffOfWholePriceOrMore(t *testing.T) {
 	promoRepo := &stubPromotionRepo{findResult: &promotionsDomain.Promotion{ID: "promo-1"}}
 	lineRepo := &stubPromotionSKURepo{}
-	uc := apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), promoRepo, lineRepo, pricedSKU(1199), &stubSKUBatchLister{}, &stubLineReverter{}, &eventrecordtest.Outbox{})
+	uc := apppromotions.NewUpdatePromotionUseCase(newMockGormDBN(t, 2), promoRepo, lineRepo, pricedSKU(1199), &stubSKUBatchLister{}, &stubLinePricer{}, &eventrecordtest.Outbox{})
 
 	in := updateInput(amountOffLine(1199))
 	_, err := uc.Execute(context.Background(), in)

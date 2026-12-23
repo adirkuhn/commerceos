@@ -36,37 +36,33 @@ func NewSetPromotionSalePriceUseCase(db *gorm.DB, variantRepo pmsDomain.VariantR
 // via Promotion.EndsAt, not the SKU's date field. Returns the sale
 // price/end date that were in effect immediately before, for the caller
 // (application/promotions.ApplyPromotionSKUUseCase) to snapshot on the
-// PromotionSKU line so Revert can restore them later.
+// PromotionSKU line so Revert can restore them later. Opens its own
+// transaction -- see ApplyInTx to join the caller's.
 func (uc *SetPromotionSalePriceUseCase) Apply(ctx context.Context, skuID string, salePriceMinorUnits int64) (previousSalePriceMinorUnits *int64, previousSaleEndDate *time.Time, err error) {
 	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		existing, err := uc.skuRepo.FindByID(ctx, skuID)
-		if err != nil {
-			return err
-		}
-		oldPriceMinorUnits := existing.PriceMinorUnits
-		oldSalePriceMinorUnits := existing.SalePriceMinorUnits
-		previousSalePriceMinorUnits = existing.SalePriceMinorUnits
-		previousSaleEndDate = existing.SaleEndDate
-
-		newSalePrice := salePriceMinorUnits
-		existing.SalePriceMinorUnits = &newSalePrice
-		existing.SaleEndDate = nil
-		existing.UpdatedAt = time.Now()
-		if err := uc.skuRepo.Update(ctx, existing); err != nil {
-			return err
-		}
-
-		if err := recordSKUPriceChangeIfNeeded(ctx, uc.priceHistoryRepo, existing, oldPriceMinorUnits, oldSalePriceMinorUnits, pmsDomain.PriceChangeReasonPromotionApplied); err != nil {
-			return err
-		}
-
-		variant, err := uc.variantRepo.FindByID(ctx, existing.VariantID)
-		if err != nil {
-			return err
-		}
-		return enqueueProductChanged(ctx, uc.outboxRepo, variant.ProductID)
+		var err error
+		previousSalePriceMinorUnits, previousSaleEndDate, err = uc.ApplyInTx(ctx, skuID, salePriceMinorUnits)
+		return err
 	})
 	if err != nil {
+		return nil, nil, err
+	}
+	return previousSalePriceMinorUnits, previousSaleEndDate, nil
+}
+
+// ApplyInTx is Apply inside the transaction already in ctx (see
+// tenant.WithTenant) -- for a caller that must change the price atomically
+// with its own writes, e.g. editing a running promotion.
+func (uc *SetPromotionSalePriceUseCase) ApplyInTx(ctx context.Context, skuID string, salePriceMinorUnits int64) (previousSalePriceMinorUnits *int64, previousSaleEndDate *time.Time, err error) {
+	existing, err := uc.skuRepo.FindByID(ctx, skuID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("setPromotionSalePrice.Apply: %w", err)
+	}
+	previousSalePriceMinorUnits = existing.SalePriceMinorUnits
+	previousSaleEndDate = existing.SaleEndDate
+
+	newSalePrice := salePriceMinorUnits
+	if err := uc.writeSalePrice(ctx, existing, &newSalePrice, nil, pmsDomain.PriceChangeReasonPromotionApplied); err != nil {
 		return nil, nil, fmt.Errorf("setPromotionSalePrice.Apply: %w", err)
 	}
 	return previousSalePriceMinorUnits, previousSaleEndDate, nil
@@ -75,35 +71,43 @@ func (uc *SetPromotionSalePriceUseCase) Apply(ctx context.Context, skuID string,
 // Revert restores skuID's sale price/end date to whatever they were before
 // a promotion took over (nil/nil if it had no sale at all) -- the mirror
 // image of Apply, called once the parent promotion leaves its active
-// window.
+// window. Opens its own transaction -- see RevertInTx to join the caller's.
 func (uc *SetPromotionSalePriceUseCase) Revert(ctx context.Context, skuID string, previousSalePriceMinorUnits *int64, previousSaleEndDate *time.Time) error {
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		existing, err := uc.skuRepo.FindByID(ctx, skuID)
-		if err != nil {
-			return err
-		}
-		oldPriceMinorUnits := existing.PriceMinorUnits
-		oldSalePriceMinorUnits := existing.SalePriceMinorUnits
-
-		existing.SalePriceMinorUnits = previousSalePriceMinorUnits
-		existing.SaleEndDate = previousSaleEndDate
-		existing.UpdatedAt = time.Now()
-		if err := uc.skuRepo.Update(ctx, existing); err != nil {
-			return err
-		}
-
-		if err := recordSKUPriceChangeIfNeeded(ctx, uc.priceHistoryRepo, existing, oldPriceMinorUnits, oldSalePriceMinorUnits, pmsDomain.PriceChangeReasonPromotionEnded); err != nil {
-			return err
-		}
-
-		variant, err := uc.variantRepo.FindByID(ctx, existing.VariantID)
-		if err != nil {
-			return err
-		}
-		return enqueueProductChanged(ctx, uc.outboxRepo, variant.ProductID)
+	return tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		return uc.RevertInTx(ctx, skuID, previousSalePriceMinorUnits, previousSaleEndDate)
 	})
+}
+
+// RevertInTx is Revert inside the transaction already in ctx.
+func (uc *SetPromotionSalePriceUseCase) RevertInTx(ctx context.Context, skuID string, previousSalePriceMinorUnits *int64, previousSaleEndDate *time.Time) error {
+	existing, err := uc.skuRepo.FindByID(ctx, skuID)
 	if err != nil {
 		return fmt.Errorf("setPromotionSalePrice.Revert: %w", err)
 	}
+	if err := uc.writeSalePrice(ctx, existing, previousSalePriceMinorUnits, previousSaleEndDate, pmsDomain.PriceChangeReasonPromotionEnded); err != nil {
+		return fmt.Errorf("setPromotionSalePrice.Revert: %w", err)
+	}
 	return nil
+}
+
+// writeSalePrice sets sku's sale price fields, records the price history
+// entry and enqueues the product-changed event that pushes it to channels.
+func (uc *SetPromotionSalePriceUseCase) writeSalePrice(ctx context.Context, sku *pmsDomain.SKU, salePriceMinorUnits *int64, saleEndDate *time.Time, reason pmsDomain.PriceChangeReason) error {
+	oldPriceMinorUnits := sku.PriceMinorUnits
+	oldSalePriceMinorUnits := sku.SalePriceMinorUnits
+
+	sku.SalePriceMinorUnits = salePriceMinorUnits
+	sku.SaleEndDate = saleEndDate
+	sku.UpdatedAt = time.Now()
+	if err := uc.skuRepo.Update(ctx, sku); err != nil {
+		return err
+	}
+	if err := recordSKUPriceChangeIfNeeded(ctx, uc.priceHistoryRepo, sku, oldPriceMinorUnits, oldSalePriceMinorUnits, reason); err != nil {
+		return err
+	}
+	variant, err := uc.variantRepo.FindByID(ctx, sku.VariantID)
+	if err != nil {
+		return err
+	}
+	return enqueueProductChanged(ctx, uc.outboxRepo, variant.ProductID)
 }
