@@ -20,6 +20,7 @@ export interface PromotionLine {
   // absent when unknown (SKU deleted, no cost price set).
   regular_price_minor_units?: number | null
   cost_price_minor_units?: number | null
+  currency_code?: string | null
 }
 
 export interface PromotionLineInput {

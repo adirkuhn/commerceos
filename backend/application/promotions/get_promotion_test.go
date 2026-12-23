@@ -35,7 +35,7 @@ func TestGetPromotion_linesCarrySKUPrices(t *testing.T) {
 	promoRepo := &stubPromotionRepo{findResult: &promotionsDomain.Promotion{ID: "promo-1"}}
 	lineRepo := &stubPromotionSKURepo{listResult: []promotionsDomain.PromotionSKU{{ID: "line-1", SKUID: "sku-1"}}}
 	cost := int64(450)
-	skuLookup := &stubSKUExistenceChecker{findResult: &pmsDomain.SKU{ID: "sku-1", PriceMinorUnits: 1199, CostPriceMinorUnits: &cost}}
+	skuLookup := &stubSKUExistenceChecker{findResult: &pmsDomain.SKU{ID: "sku-1", PriceMinorUnits: 1199, CostPriceMinorUnits: &cost, CurrencyCode: "EUR"}}
 	uc := apppromotions.NewGetPromotionUseCase(newMockGormDB(t), promoRepo, lineRepo, skuLookup)
 
 	result, err := uc.Execute(context.Background(), "promo-1")
@@ -43,6 +43,7 @@ func TestGetPromotion_linesCarrySKUPrices(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1199), *result.Lines[0].RegularPriceMinorUnits)
 	require.Equal(t, int64(450), *result.Lines[0].CostPriceMinorUnits)
+	require.Equal(t, "EUR", result.Lines[0].CurrencyCode)
 }
 
 func TestGetPromotion_blankSKUCodeWhenSKUSinceDeleted(t *testing.T) {

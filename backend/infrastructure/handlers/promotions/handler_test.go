@@ -199,7 +199,7 @@ func TestGetPromotionHandler_linesCarrySKUPrices(t *testing.T) {
 	get := &stubGetPromotion{out: &apppromotions.GetPromotionResult{
 		Promotion: promotionsDomain.Promotion{ID: "promo-1"},
 		Lines: []apppromotions.PromotionLineView{
-			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-1", SKUID: "sku-1"}, RegularPriceMinorUnits: &regular, CostPriceMinorUnits: &cost},
+			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-1", SKUID: "sku-1"}, RegularPriceMinorUnits: &regular, CostPriceMinorUnits: &cost, CurrencyCode: "EUR"},
 			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-2", SKUID: "sku-gone"}},
 		},
 	}}
@@ -215,6 +215,7 @@ func TestGetPromotionHandler_linesCarrySKUPrices(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
 	assert.Equal(t, float64(1199), body.Data.Lines[0]["regular_price_minor_units"])
 	assert.Equal(t, float64(450), body.Data.Lines[0]["cost_price_minor_units"])
+	assert.Equal(t, "EUR", body.Data.Lines[0]["currency_code"])
 	assert.Nil(t, body.Data.Lines[1]["regular_price_minor_units"])
 }
 

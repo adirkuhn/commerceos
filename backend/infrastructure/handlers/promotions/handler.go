@@ -170,6 +170,13 @@ func toLineInputs(lines []genpromotions.PromotionLineInput) []apppromotions.Prom
 	return out
 }
 
+func optionalString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func toGenPromotion(p promotionsDomain.Promotion) genpromotions.Promotion {
 	return genpromotions.Promotion{
 		Id: p.ID, Name: p.Name, Type: genpromotions.PromotionType(p.Type),
@@ -192,7 +199,7 @@ func toGenPromotionDetail(p promotionsDomain.Promotion, lines []apppromotions.Pr
 		genLines[i] = genpromotions.PromotionLine{
 			Id: l.ID, SkuId: l.SKUID, SkuCode: l.SKUCode, DiscountType: genpromotions.PromotionType(l.DiscountType), DiscountValue: l.DiscountValue,
 			BatchId: l.BatchID, FinishedAt: l.FinishedAt,
-			RegularPriceMinorUnits: l.RegularPriceMinorUnits, CostPriceMinorUnits: l.CostPriceMinorUnits,
+			RegularPriceMinorUnits: l.RegularPriceMinorUnits, CostPriceMinorUnits: l.CostPriceMinorUnits, CurrencyCode: optionalString(l.CurrencyCode),
 		}
 	}
 	return genpromotions.PromotionDetail{
