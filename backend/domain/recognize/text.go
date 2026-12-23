@@ -31,9 +31,11 @@ func ParseText(text string, today time.Time) Extraction {
 func ParseTextFor(text string, today time.Time, self Self) Extraction {
 	lines := prepare(text)
 	columns, table := readColumnRows(lines)
-	// The rest of the document, without the rows of a column table: what
-	// is printed on them, such as lot dates, is not about the document.
-	rest := withoutTable(lines, table)
+	amounts, amountRows := readAmountTable(lines)
+	// The rest of the document, without the rows of a column or amount
+	// table: what is printed on them, such as lot dates or "Netto huur", is
+	// not about the document.
+	rest := withoutTable(withoutTable(lines, table), amountRows)
 	e := Extraction{Source: SourceText}
 
 	e.Supplier, e.SupplierFound = readSupplierFor(rest, self)
@@ -46,6 +48,7 @@ func ParseTextFor(text string, today time.Time, self Self) Extraction {
 	t := readTotals(rest, kinds)
 	// The ways to read the item lines, the most structured first.
 	rows := []rowSet{
+		{lines: amounts},
 		{lines: readTable(lines, kinds)},
 		{lines: columns, roughly: true},
 		{lines: oneCopy(columns), roughly: true}, // a document printed in copies

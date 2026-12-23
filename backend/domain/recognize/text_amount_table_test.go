@@ -36,3 +36,36 @@ func TestParseTextAmountTable(t *testing.T) {
 		t.Errorf("prices incl. VAT = %+v, want certain", got.PricesInclTax)
 	}
 }
+
+// A row of an amount table is kept only when its amounts add up: excl. +
+// VAT = incl., and the VAT is the rate of the amount excl.
+func TestReadAmountTableChecksRows(t *testing.T) {
+	lines := []string{
+		"Omschrijving      Bedrag excl. BTW      BTW      BTW%      Bedrag incl. BTW",
+		"Huur              €  100,00             € 21,00  21%       € 121,00",
+		"Service           €  100,00             € 20,00  21%       € 120,00",
+		"Schoonmaak        €   50,00             €  4,50   9%       €  54,50",
+	}
+	got, table := readAmountTable(lines)
+	if len(got) != 2 || got[0].Description != "Huur" || got[1].Description != "Schoonmaak" {
+		t.Fatalf("lines = %+v, want Huur and Schoonmaak", got)
+	}
+	if got[1].TaxRate.V != "9" || got[1].Total.V != 5000 {
+		t.Errorf("Schoonmaak = %+v", got[1])
+	}
+	if !table[1] || !table[3] {
+		t.Errorf("table = %v, want rows 1 and 3 marked", table)
+	}
+}
+
+// A table with a quantity or price column is left to the readers of item
+// tables: its amount excl. VAT is no unit price.
+func TestReadAmountTableLeavesPricedTables(t *testing.T) {
+	lines := []string{
+		"Omschrijving      Aantal    Prijs     Bedrag excl. BTW      BTW      Bedrag incl. BTW",
+		"Huur              2         50,00     100,00                21,00    121,00",
+	}
+	if got, _ := readAmountTable(lines); got != nil {
+		t.Errorf("lines = %+v, want none", got)
+	}
+}

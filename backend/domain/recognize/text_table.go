@@ -21,6 +21,9 @@ const (
 	colPrice
 	colTotal
 	colRate
+	colExcl // an amount excl. VAT
+	colIncl // an amount incl. VAT
+	colTax  // the VAT amount
 )
 
 // columnNames name the columns of item tables, by what they hold. Earlier
