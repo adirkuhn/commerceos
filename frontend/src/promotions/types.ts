@@ -16,6 +16,10 @@ export interface PromotionLine {
   batch_id?: string | null
   // When a clearance line's batch finished; absent while it's still running.
   finished_at?: string | null
+  // The SKU's current regular and cost price, for the form's price preview;
+  // absent when unknown (SKU deleted, no cost price set).
+  regular_price_minor_units?: number | null
+  cost_price_minor_units?: number | null
 }
 
 export interface PromotionLineInput {

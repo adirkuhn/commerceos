@@ -157,6 +157,16 @@ components:
         sku_code:
           type: string
           description: The SKU's current code, for display -- empty string if the SKU has since been deleted.
+        regular_price_minor_units:
+          type: integer
+          format: int64
+          nullable: true
+          description: The SKU's current regular price, to preview the resulting sale price -- null if the SKU has since been deleted.
+        cost_price_minor_units:
+          type: integer
+          format: int64
+          nullable: true
+          description: The SKU's current cost price, to warn when the sale price falls below it -- null when unknown.
         discount_type: { $ref: '#/components/schemas/PromotionType' }
         discount_value:
           type: integer

@@ -194,6 +194,30 @@ func TestGetPromotionHandler_success(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "ACAI-1L")
 }
 
+func TestGetPromotionHandler_linesCarrySKUPrices(t *testing.T) {
+	regular, cost := int64(1199), int64(450)
+	get := &stubGetPromotion{out: &apppromotions.GetPromotionResult{
+		Promotion: promotionsDomain.Promotion{ID: "promo-1"},
+		Lines: []apppromotions.PromotionLineView{
+			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-1", SKUID: "sku-1"}, RegularPriceMinorUnits: &regular, CostPriceMinorUnits: &cost},
+			{PromotionSKU: promotionsDomain.PromotionSKU{ID: "line-2", SKUID: "sku-gone"}},
+		},
+	}}
+	h := newTestHandler(&stubCreatePromotion{}, &stubUpdatePromotion{}, &stubDeletePromotion{}, get, &stubListPromotions{})
+	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/promotions/promo-1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data struct {
+			Lines []map[string]any `json:"lines"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.Equal(t, float64(1199), body.Data.Lines[0]["regular_price_minor_units"])
+	assert.Equal(t, float64(450), body.Data.Lines[0]["cost_price_minor_units"])
+	assert.Nil(t, body.Data.Lines[1]["regular_price_minor_units"])
+}
+
 func TestGetPromotionHandler_notFound(t *testing.T) {
 	get := &stubGetPromotion{err: promotionsDomain.ErrPromotionNotFound}
 	h := newTestHandler(&stubCreatePromotion{}, &stubUpdatePromotion{}, &stubDeletePromotion{}, get, &stubListPromotions{})

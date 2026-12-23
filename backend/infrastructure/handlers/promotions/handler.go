@@ -190,6 +190,7 @@ func toGenPromotionDetail(p promotionsDomain.Promotion, lines []apppromotions.Pr
 		genLines[i] = genpromotions.PromotionLine{
 			Id: l.ID, SkuId: l.SKUID, SkuCode: l.SKUCode, DiscountType: genpromotions.PromotionType(l.DiscountType), DiscountValue: l.DiscountValue,
 			BatchId: l.BatchID, FinishedAt: l.FinishedAt,
+			RegularPriceMinorUnits: l.RegularPriceMinorUnits, CostPriceMinorUnits: l.CostPriceMinorUnits,
 		}
 	}
 	return genpromotions.PromotionDetail{
