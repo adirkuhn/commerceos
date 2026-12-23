@@ -138,8 +138,10 @@ func main() {
 	importJobRepo := repositories.NewImportJobRepo(db)
 	notificationRepo := repositories.NewNotificationRepo(db)
 	mediaRepo := repositories.NewMediaRepo(db)
-	fileStorage := buildFileStorage(cfg)
-	uploadMediaUC := pmsapp.NewUploadMediaUseCase(db, productRepo, variantRepo, mediaRepo, fileStorage, outboxRepo)
+	fileStores := buildFileStores(cfg)
+	// Public: product media anyone may see. Private: business documents.
+	publicFiles, privateFiles := fileStores.Public, fileStores.Private
+	uploadMediaUC := pmsapp.NewUploadMediaUseCase(db, productRepo, variantRepo, mediaRepo, publicFiles, outboxRepo)
 	expireSalePriceUC := pmsapp.NewExpireSKUSalePriceUseCase(db, variantRepo, skuRepo, outboxRepo, priceHistoryRepo)
 	expireBatchUC := invapp.NewExpireBatchUseCase(db, batchRepo, outboxRepo)
 	promotionSKURepo := repositories.NewPromotionSKURepo(db)
@@ -212,14 +214,14 @@ func main() {
 	aiConnRepo := repositories.NewAIConnectionRepo(db)
 	aiParserResolver := ai.NewParserResolver(db, aiConnRepo, cfg.IntegrationsEncryptionSecret)
 	runDocumentParsingJobUC := procurementapp.NewRunDocumentParsingJobUseCase(
-		db, poRepo, lineItemRepo, documentRepo, matchUC, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
+		db, poRepo, lineItemRepo, documentRepo, matchUC, privateFiles, pdfExtractor, aiParserResolver, outboxRepo,
 	).WithOCR(ocrService).WithParties(repositories.NewCompanyProfileRepo(db), repositories.NewSupplierRepo(db))
 
 	receivingRecordRepo := repositories.NewReceivingRecordRepo(db)
 	receivingJobRepo := repositories.NewReceivingParsingJobRepo(db)
 	discrepancyRepo := repositories.NewReceivingDiscrepancyRepo(db)
 	runReceivingParsingJobUC := procurementapp.NewRunReceivingParsingJobUseCase(
-		db, receivingRecordRepo, lineItemRepo, discrepancyRepo, fileStorage, pdfExtractor, aiParserResolver, outboxRepo,
+		db, receivingRecordRepo, lineItemRepo, discrepancyRepo, privateFiles, pdfExtractor, aiParserResolver, outboxRepo,
 	).WithOCR(ocrService)
 
 	processedEventRepo := repositories.NewProcessedEventRepo(db)
@@ -472,7 +474,7 @@ func main() {
 	incomingReader := incomingreadapp.NewReader(incomingreadapp.Deps{
 		DB: db, Documents: incomingRepo, Recognitions: incomingRepo, Memory: incomingRepo,
 		Suppliers: repositories.NewSupplierRepo(db), VATCodes: vatCodes, Company: repositories.NewCompanyProfileRepo(db), Shop: settingsRepo,
-		Files: fileStorage, TextLayer: pdfExtractor, OCR: ocrService, AI: aiParserResolver, Outbox: outboxRepo,
+		Files: privateFiles, TextLayer: pdfExtractor, OCR: ocrService, AI: aiParserResolver, Outbox: outboxRepo,
 	})
 	for _, c := range []struct {
 		subject  string
@@ -490,7 +492,7 @@ func main() {
 	// Mail for incoming documents: every shop's mailbox, every few
 	// minutes; each mail's files become drafts read like uploads.
 	incomingSupplierRepo := repositories.NewSupplierRepo(db)
-	incomingByMail := incomingapp.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), fileStorage, outboxRepo).
+	incomingByMail := incomingapp.NewService(db, incomingRepo, repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), privateFiles, outboxRepo).
 		WithReading(incomingRepo, incomingRepo, incomingSupplierRepo, suppliersapp.NewCreateSupplierUseCase(db, incomingSupplierRepo, outboxRepo)).
 		WithSupplierMatching(partiesapp.Finder{Kind: parties.Supplier, Store: repositories.NewPartyRepo(db)}).
 		WithEmails(incomingRepo).
@@ -521,7 +523,7 @@ func main() {
 	jobRunners[schedulerDomain.JobJournalPosting] = postingSvc.Runner()
 	// Imports from Moneybird run in a lane of their own (runMoneybirdImports):
 	// a run works for minutes, and the jobs above must not wait for it.
-	moneybirdImports := mbimporthandler.NewService(db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
+	moneybirdImports := mbimporthandler.NewService(db, outboxRepo, privateFiles, cfg.IntegrationsEncryptionSecret)
 	// ECB reference rates, for the shops that switched them on.
 	jobRunners[schedulerDomain.JobECBRates] = fxapp.NewService(fxapp.Deps{
 		DB: db, Rates: repositories.NewExchangeRateRepo(db), Settings: repositories.NewFXSettingsRepo(),

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -66,12 +67,15 @@ func testRouter(t *testing.T) *gin.Engine {
 		db, err := gorm.Open(postgres.Open("host=127.0.0.1 port=1 user=none dbname=none sslmode=disable connect_timeout=1"),
 			&gorm.Config{DisableAutomaticPing: true})
 		require.NoError(t, err)
+		files, err := os.MkdirTemp("", "route-access-")
+		require.NoError(t, err)
 		cfg := config.Config{
 			JWTSecret: routeTestSecret,
 			// Mount the POS routes too, so they are classified like the rest.
 			LM2LicensePublicKeyURL: "http://127.0.0.1:1/public-key",
 			StorageDriver:          "local",
-			MediaUploadDir:         os.TempDir(),
+			MediaUploadDir:         filepath.Join(files, "uploads"),
+			MediaPrivateDir:        filepath.Join(files, "uploads-private"),
 		}
 		sharedRouter = newRouter(cfg, db, nil, nil, nil, currentGrants{})
 	})

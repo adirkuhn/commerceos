@@ -245,8 +245,9 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	pmsGroup := v1.Group("")
 	pmsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleCatalog))
 	pmsGroup.Use(middleware.OpenAPIValidator(pmsSpec))
-	fileStorage := buildFileStorage(cfg)
-	pmshandler.Register(pmsGroup, db, fileStorage, outboxRepo)
+	fileStores := buildFileStores(cfg)
+	publicFiles, privateFiles := fileStores.Public, fileStores.Private
+	pmshandler.Register(pmsGroup, db, publicFiles, outboxRepo)
 
 	inventorySpec, err := geninventory.GetSpec()
 	if err != nil {
@@ -256,7 +257,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// the other modules' routes — same reasoning as pmsGroup above.
 	inventoryGroup := v1.Group("")
 	inventoryGroup.Use(middleware.OpenAPIValidator(inventorySpec))
-	inventoryhandler.Register(inventoryGroup, db, outboxRepo, fileStorage)
+	inventoryhandler.Register(inventoryGroup, db, outboxRepo, privateFiles)
 
 	settingsSpec, err := gensettings.GetSpec()
 	if err != nil {
@@ -351,7 +352,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// to the other modules' routes — same reasoning as pmsGroup above.
 	messagecenterGroup := v1.Group("")
 	messagecenterGroup.Use(middleware.OpenAPIValidator(messagecenterSpec))
-	messagecenterhandler.Register(messagecenterGroup, db, fileStorage)
+	messagecenterhandler.Register(messagecenterGroup, db, publicFiles)
 
 	emailintegrationSpec, err := genemailintegration.GetSpec()
 	if err != nil {
@@ -493,7 +494,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	}
 	documentsService := dochttp.NewService(db, outboxRepo, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail), cfg.FrontendBaseURL).
 		WithQuoteOrders(quoteshandler.NewConvertUseCase(db, outboxRepo))
-	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService, fileStorage)
+	invoicehandler.Register(invoicesGroup, db, outboxRepo, documentsService, privateFiles)
 
 	// Incoming documents come with Financial.
 	incomingSpec, err := genincoming.GetSpec()
@@ -503,7 +504,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	incomingGroup := v1.Group("")
 	incomingGroup.Use(middleware.OpenAPIValidator(incomingSpec))
 	incomingGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
-	incominghandler.Register(incomingGroup, db, outboxRepo, fileStorage, ocrclient.New(cfg.OCRURL))
+	incominghandler.Register(incomingGroup, db, outboxRepo, privateFiles, ocrclient.New(cfg.OCRURL))
 
 	// Financial accounts and their transactions come with Financial.
 	bankSpec, err := genbank.GetSpec()
@@ -663,7 +664,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	mbimportGroup := v1.Group("")
 	mbimportGroup.Use(middleware.OpenAPIValidator(mbimportSpec))
 	mbimportGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
-	mbimporthandler.Register(mbimportGroup, db, outboxRepo, fileStorage, cfg.IntegrationsEncryptionSecret)
+	mbimporthandler.Register(mbimportGroup, db, outboxRepo, privateFiles, cfg.IntegrationsEncryptionSecret)
 
 	assistantGroup := v1.Group("")
 	assistantGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleAssistant))
@@ -739,7 +740,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	procurementGroup := v1.Group("")
 	procurementGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleBuying))
 	procurementGroup.Use(middleware.OpenAPIValidator(procurementSpec))
-	procurementhandler.Register(procurementGroup, db, fileStorage)
+	procurementhandler.Register(procurementGroup, db, privateFiles)
 
 	purchaseplanningSpec, err := genpurchaseplanning.GetSpec()
 	if err != nil {
@@ -844,7 +845,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	deliveriesGroup := v1.Group("")
 	deliveriesGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleDeliveries))
 	deliveriesGroup.Use(middleware.OpenAPIValidator(deliveriesSpec))
-	deliverieshandler.Register(deliveriesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret, fileStorage)
+	deliverieshandler.Register(deliveriesGroup, db, outboxRepo, cfg.IntegrationsEncryptionSecret, privateFiles)
 
 	shippingSetupSpec, err := genshippingsetup.GetSpec()
 	if err != nil {
@@ -917,7 +918,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	if err != nil {
 		log.Fatalf("theme: load openapi spec: %v", err)
 	}
-	themeUseCases, err := themehandler.NewUseCases(db, fileStorage)
+	themeUseCases, err := themehandler.NewUseCases(db, publicFiles)
 	if err != nil {
 		log.Fatalf("theme: %v", err)
 	}

@@ -8,7 +8,6 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/publishers"
 	"github.com/adirkuhn/commerceos/infrastructure/storage"
@@ -16,20 +15,22 @@ import (
 	"github.com/adirkuhn/commerceos/internal/db"
 )
 
-// buildFileStorage selects the pms.FileStorage adapter per cfg.StorageDriver.
-// Kept out of infrastructure/handlers/pms so that package stays storage-
-// implementation-agnostic (it only depends on the domain port).
 // quoteAnswerRequests is how many requests one IP may make to the public
 // quote answering page a minute: enough to read, download and answer,
 // too few to guess links.
 const quoteAnswerRequests = 30
 
-func buildFileStorage(cfg config.Config) pmsDomain.FileStorage {
+// buildFileStores selects the file stores per cfg.StorageDriver: Public
+// for what anyone may see by URL (product media, theme assets, email
+// images), Private for business documents, read back only through
+// authenticated routes. Kept out of the handler packages so they depend on
+// the domain ports only.
+func buildFileStores(cfg config.Config) storage.Stores {
 	s, err := storage.FromConfig(cfg)
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
-	return s.Public
+	return s
 }
 
 func main() {
