@@ -76,9 +76,8 @@ export interface PurchaseOrderLineItem {
 export interface PurchaseOrderDocument {
   id: string
   purchase_order_id: string
-  // Already a directly fetchable URL (see backend pms.FileStorage.Save) --
-  // no separate download endpoint needed, just link straight to it.
-  file_url: string
+  // The file is private: GET /procurement/purchase-order-documents/{id}/file
+  // (opened in a tab by a file link).
   file_name: string
   content_type: string
   // Set when another document with the same content already exists on
@@ -185,7 +184,7 @@ export interface ReceivingRecord {
   id: string
   tenant_id: string
   purchase_order_id: string
-  invoice_file_url: string
+  // The file: GET /procurement/receiving-records/{id}/invoice-file.
   invoice_file_name: string
   content_type: string
   status: ReceivingRecordStatus

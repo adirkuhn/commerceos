@@ -55,6 +55,7 @@
     "deleteConfirm": "Delete document",
     "deleteMessage": "Line items already created from it are kept.",
     "deleteTitle": "Delete \"{{name}}\"?",
+    "openFailed": "Could not open the document",
     "possibleDuplicate": "Possible duplicate",
     "reparse": "Reparse",
     "reparseFailed": "Failed to reparse document",

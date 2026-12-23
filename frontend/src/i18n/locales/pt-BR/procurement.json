@@ -55,6 +55,7 @@
     "deleteConfirm": "Excluir documento",
     "deleteMessage": "Os itens já criados a partir dele são mantidos.",
     "deleteTitle": "Excluir \"{{name}}\"?",
+    "openFailed": "Não foi possível abrir o documento",
     "possibleDuplicate": "Possível duplicado",
     "reparse": "Ler de novo",
     "reparseFailed": "Não foi possível ler o documento de novo",

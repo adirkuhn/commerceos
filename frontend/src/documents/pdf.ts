@@ -89,6 +89,23 @@ export async function openPdf(load: () => Promise<Blob>): Promise<void> {
   }
 }
 
+/**
+ * Opens the API's file at path (under the API base) in a new tab by a file
+ * link named name, without fetching the file here; the tab is opened first
+ * so a pop-up blocker lets it through.
+ */
+export async function openFileLink(token: string, path: string, name: string): Promise<void> {
+  const tab = window.open('', '_blank')
+  try {
+    const url = await fileLink(token, path, name)
+    if (tab) tab.location.href = url
+    else window.location.assign(url)
+  } catch (e) {
+    tab?.close()
+    throw e
+  }
+}
+
 /** Saves a file the browser downloads under name, by default the name the API gave it. */
 export async function saveFile(load: () => Promise<Blob>, name?: string): Promise<void> {
   const blob = await load()

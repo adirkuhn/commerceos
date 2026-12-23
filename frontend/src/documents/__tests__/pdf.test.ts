@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { fetchPdf, fileNameOf, openPdf, saveFile } from '../pdf'
+import { fetchPdf, fileNameOf, openFileLink, openPdf, saveFile } from '../pdf'
 
 const API = 'https://api.commerceos.dev.localhost/api/v1'
 const ID = '0b7a3a8e-3b0e-4f7e-9d43-1c1f8f6f0a11'
@@ -86,6 +86,33 @@ describe('openPdf', () => {
     vi.spyOn(window, 'open').mockReturnValue(tab as never)
 
     await expect(openPdf(() => fetchPdf('tok', `${API}/invoices/${ID}/ubl`))).rejects.toMatchObject({ code: 'INVOICE_NOT_ISSUED' })
+    expect(tab.close).toHaveBeenCalled()
+  })
+})
+
+describe('openFileLink', () => {
+  it('opens the file at path in a new tab by a link, without fetching the file', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body))).toEqual({ path: `/procurement/purchase-order-documents/${ID}/file`, name: 'order.pdf' })
+      return json(201, { data: { path: '/file-links/t.i.cket/order.pdf', expires_at: '2026-12-21T10:02:00Z' } })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const tab = fakeTab()
+    vi.spyOn(window, 'open').mockReturnValue(tab as never)
+
+    await openFileLink('tok', `/procurement/purchase-order-documents/${ID}/file`, 'order.pdf')
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe(`${API}/file-links`)
+    expect(tab.location.href).toBe(`${API}/file-links/t.i.cket/order.pdf`)
+  })
+
+  it('closes the tab and throws the API error when no link can be made', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json(422, { data: null, error: { code: 'FILE_LINK_PATH_NOT_ALLOWED', message: 'no' } })))
+    const tab = fakeTab()
+    vi.spyOn(window, 'open').mockReturnValue(tab as never)
+
+    await expect(openFileLink('tok', '/x', 'a.pdf')).rejects.toMatchObject({ code: 'FILE_LINK_PATH_NOT_ALLOWED' })
     expect(tab.close).toHaveBeenCalled()
   })
 })

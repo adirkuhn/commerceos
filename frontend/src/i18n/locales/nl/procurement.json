@@ -55,6 +55,7 @@
     "deleteConfirm": "Document verwijderen",
     "deleteMessage": "Regels die er al uit zijn gemaakt blijven bestaan.",
     "deleteTitle": "\"{{name}}\" verwijderen?",
+    "openFailed": "Het document kon niet worden geopend",
     "possibleDuplicate": "Mogelijk dubbel",
     "reparse": "Opnieuw verwerken",
     "reparseFailed": "Document kon niet opnieuw worden verwerkt",
