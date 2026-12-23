@@ -56,8 +56,30 @@ services:
       S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?S3_SECRET_ACCESS_KEY is required}
       S3_BUCKET: ${S3_BUCKET:-product-media}
       S3_USE_SSL: ${S3_USE_SSL:-false}
-    entrypoint: >
-      /bin/sh -c ' SCHEME=http; [ "$$S3_USE_SSL" = true ] && SCHEME=https; mc alias set target "$$SCHEME://$$S3_ENDPOINT" "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY" && mc mb -p "target/$$S3_BUCKET" && mc anonymous set download "target/$$S3_BUCKET" '
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - |
+        set -e
+        SCHEME=http
+        if [ "$$S3_USE_SSL" = true ]; then SCHEME=https; fi
+        mc alias set target "$$SCHEME://$$S3_ENDPOINT" "$$S3_ACCESS_KEY_ID" "$$S3_SECRET_ACCESS_KEY"
+        mc mb -p "target/$$S3_BUCKET"
+        # Not mc's "download" preset: that also lets anyone list the bucket,
+        # and so find every file in it. Only a file's own URL is public.
+        cat > /tmp/policy.json <<POLICY
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "AWS": ["*"] },
+              "Action": ["s3:GetObject"],
+              "Resource": ["arn:aws:s3:::$$S3_BUCKET/*"]
+            }
+          ]
+        }
+        POLICY
+        mc anonymous set-json /tmp/policy.json "target/$$S3_BUCKET"
 
   migrate:
     build:
