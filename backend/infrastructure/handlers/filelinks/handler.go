@@ -22,8 +22,14 @@ const TTL = 2 * time.Minute
 
 const apiPrefix = "/api/v1"
 
-// files are the routes a link may open: the files of a sales document.
-var files = regexp.MustCompile(`^/(invoices/[0-9a-f-]{36}/(pdf|ubl|original)|quotes/[0-9a-f-]{36}/pdf|sales-orders/[0-9a-f-]{36}/pdf)$`)
+// files are the routes a link may open: the files of a sales document,
+// and the private files kept with purchase orders, discards and courier
+// payments.
+var files = regexp.MustCompile(`^/(` +
+	`invoices/[0-9a-f-]{36}/(pdf|ubl|original)|quotes/[0-9a-f-]{36}/pdf|sales-orders/[0-9a-f-]{36}/pdf|` +
+	`procurement/purchase-order-documents/[0-9a-f-]{36}/file|procurement/receiving-records/[0-9a-f-]{36}/invoice-file|` +
+	`inventory/discards/[0-9a-f-]{36}/photo|deliveries/payouts/[0-9a-f-]{36}/files/[0-9a-f-]{36}` +
+	`)$`)
 
 type Handler struct {
 	secret []byte

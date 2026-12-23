@@ -5,7 +5,9 @@ info:
   description: >
     A file link opens one file of a sales document (an invoice's or credit
     note's PDF, UBL file or uploaded original, a quote's PDF, an order
-    confirmation's PDF) in a browser tab, which cannot send the
+    confirmation's PDF) or one private file (a purchase order document, a
+    receiving invoice, a discard photo, a courier payment's proof) in a
+    browser tab, which cannot send the
     Authorization header. Its last path segment is the file's name, so the
     browser saves the file under it (the file also answers with that name
     in Content-Disposition). A link is made by a signed-in user, opens only
@@ -78,7 +80,11 @@ components:
           maxLength: 200
           description: >
             The file's route under /api/v1: /invoices/{id}/pdf, /invoices/{id}/ubl,
-            /invoices/{id}/original, /quotes/{id}/pdf or /sales-orders/{id}/pdf.
+            /invoices/{id}/original, /quotes/{id}/pdf, /sales-orders/{id}/pdf,
+            /procurement/purchase-order-documents/{id}/file,
+            /procurement/receiving-records/{id}/invoice-file,
+            /inventory/discards/{id}/photo or
+            /deliveries/payouts/{id}/files/{fileId}.
             Anything else is 422 FILE_LINK_PATH_NOT_ALLOWED.
           example: /invoices/0b7a3a8e-3b0e-4f7e-9d43-1c1f8f6f0a11/pdf
         name:

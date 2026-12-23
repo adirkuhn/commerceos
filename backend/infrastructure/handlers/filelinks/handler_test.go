@@ -212,3 +212,30 @@ func TestFileLink_theFilesRouteGetsOnlyTheSignedPath(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.Equal(t, `query=""`, w.Body.String())
 }
+
+// The private files of purchasing, stock and courier payments open in a
+// tab by a link, as a sales document's files do.
+func TestFileLink_privateFilesOfOtherModules(t *testing.T) {
+	r := router()
+	for _, path := range []string{
+		"/procurement/purchase-order-documents/" + invoiceID + "/file",
+		"/procurement/receiving-records/" + invoiceID + "/invoice-file",
+		"/inventory/discards/" + invoiceID + "/photo",
+		"/deliveries/payouts/" + invoiceID + "/files/" + otherInvoiceID,
+	} {
+		w := call(r, http.MethodPost, "/api/v1/file-links", session(t), `{"path":"`+path+`","name":"a.pdf"}`)
+		assert.Equal(t, http.StatusCreated, w.Code, path)
+	}
+	for _, path := range []string{
+		"/procurement/purchase-order-documents/" + invoiceID,
+		"/procurement/purchase-order-documents/" + invoiceID + "/file/x",
+		"/procurement/receiving-records/" + invoiceID + "/invoice-file/../complete",
+		"/inventory/discards/" + invoiceID + "/photo/",
+		"/deliveries/payouts/" + invoiceID + "/files",
+		"/deliveries/payouts/" + invoiceID + "/files/" + otherInvoiceID + "/x",
+		"/inventory/discards/not-a-uuid-not-a-uuid-not-a-uuid-xxxx/photo/../../../iam/users",
+	} {
+		w := call(r, http.MethodPost, "/api/v1/file-links", session(t), `{"path":"`+path+`","name":"a.pdf"}`)
+		assert.Contains(t, w.Body.String(), "FILE_LINK_PATH_NOT_ALLOWED", path)
+	}
+}
