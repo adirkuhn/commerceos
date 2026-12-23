@@ -1,24 +1,19 @@
 import { useModules } from '../modules/ModulesProvider'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Search, Trash2, ArrowLeft } from 'lucide-react'
+import { Search, ArrowLeft } from 'lucide-react'
 import { getPromotion } from './api'
 import { resolveBarcode } from '../pms/api'
-import type { Promotion, PromotionInput, PromotionLine, PromotionStatus, PromotionType, CreatePromotionResult } from './types'
+import type { Promotion, PromotionInput, PromotionStatus, PromotionType, CreatePromotionResult } from './types'
 import { ProductSkuPicker } from '../components/common/ProductSkuPicker'
-import { ClearanceBatchSelect } from './components/ClearanceBatchSelect'
+import { PromotionLineRow, type DraftLine } from './components/PromotionLineRow'
 import type { SKU } from '../pms/types'
 import { PromotionPerformanceCard } from './PromotionPerformanceCard'
-import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
-import { EntityHoverCard } from '../entities/EntityHoverCard'
 
 // ── Promotion Edit Page ──────────────────────────────────────────────────────
 
-interface DraftLine extends PromotionLine {
-  sku_code: string
-  product_name: string
-}
+const VALUE_HINT_ID = 'promotion-value-hint'
 
 interface PromotionEditPageProps {
   token: string
@@ -31,7 +26,6 @@ interface PromotionEditPageProps {
 export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onClose }: PromotionEditPageProps) {
   // The performance card reads the reports API: only with Reports on.
   const reportsOn = useModules().isOn('reports')
-  const { formatDate } = useDateFormat()
   const { t } = useTranslation(['promotions', 'common'])
   const [name, setName] = useState('')
   const [type, setType] = useState<PromotionType>('percentage')
@@ -72,7 +66,7 @@ export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onCl
     setResolving(true)
     try {
       const result = await resolveBarcode(token, code)
-      if (addLine(result.sku.id, result.sku.sku_code, result.product_name)) setSkuCode('')
+      if (addLine(result.sku, result.product_name)) setSkuCode('')
     } catch (err) {
       setFormError(apiErrorText(err) ?? t('edit.resolveFailed'))
     } finally {
@@ -80,23 +74,26 @@ export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onCl
     }
   }
 
-  // addLine appends a draft line for skuId, returning false (with a form
-  // error) when the SKU is already in this promotion.
-  function addLine(skuId: string, skuCode: string, productName: string): boolean {
-    if (lines.some(l => l.sku_id === skuId)) {
+  // addLine appends a draft line for sku -- keeping its prices for the
+  // preview -- returning false (with a form error) when the SKU is already
+  // in this promotion.
+  function addLine(sku: SKU, productName: string): boolean {
+    if (lines.some(l => l.sku_id === sku.id)) {
       setFormError(t('edit.duplicateSku'))
       return false
     }
     setLines(prev => [...prev, {
-      id: `draft-${skuId}`, sku_id: skuId, sku_code: skuCode,
+      id: `draft-${sku.id}`, sku_id: sku.id, sku_code: sku.sku_code,
       product_name: productName, discount_type: type, discount_value: 0,
+      regular_price_minor_units: sku.price_minor_units, cost_price_minor_units: sku.cost_price_minor_units ?? null,
+      currency_code: sku.currency_code,
     }])
     return true
   }
 
   function handlePickSKU(sku: SKU, _label: string, productName: string) {
     setFormError('')
-    if (addLine(sku.id, sku.sku_code, productName)) setPickerOpen(false)
+    if (addLine(sku, productName)) setPickerOpen(false)
   }
 
   function updateLineValue(skuId: string, value: string) {
@@ -240,7 +237,10 @@ export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onCl
             </div>
 
             <div className="rounded-xl border border-line p-4 space-y-3">
-              <h3 className="text-xs font-semibold text-ink">{t('edit.skus')}</h3>
+              <div>
+                <h3 className="text-xs font-semibold text-ink">{t('edit.skus')}</h3>
+                <p id={VALUE_HINT_ID} className="text-2xs text-ink-4 mt-0.5">{t(`edit.hint.${type}`)}</p>
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   type="text" placeholder={t('edit.skuPlaceholder')} value={skuCode} onChange={e => setSkuCode(e.target.value)}
@@ -265,36 +265,12 @@ export function PromotionEditPage({ token, promotionId, onCreate, onUpdate, onCl
               )}
               <div className="divide-y divide-line/60">
                 {lines.map(l => (
-                  <div key={l.sku_id} className="flex flex-wrap sm:flex-nowrap items-center gap-3 py-2">
-                    <div className="flex-1 min-w-0">
-                      {/* Card only: a link would leave the unsaved form. */}
-                      <p className="text-xs text-ink truncate"><EntityHoverCard type="sku" id={l.sku_id}>{l.product_name || l.sku_code}</EntityHoverCard></p>
-                      <p className="text-2xs font-mono text-ink-4">{l.sku_code}</p>
-                      {l.finished_at && (
-                        <p className="text-2xs text-ink-4">{t('edit.batchFinished', { date: formatDate(l.finished_at) })}</p>
-                      )}
-                    </div>
-                    <div className="w-56">
-                      <ClearanceBatchSelect token={token} skuId={l.sku_id} value={l.batch_id ?? null} onChange={id => updateLineBatch(l.sku_id, id)} />
-                    </div>
-                    <div className="w-28">
-                      <label htmlFor={`discount-${l.sku_id}`} className="sr-only">{t('edit.discountValue')}</label>
-                      <input
-                        id={`discount-${l.sku_id}`}
-                        type="number" min="0" value={l.discount_value === 0 ? '' : l.discount_value}
-                        onChange={e => updateLineValue(l.sku_id, e.target.value)}
-                        placeholder={type === 'percentage' ? t('edit.bps') : t('edit.minorUnits')}
-                        className={inputClass}
-                      />
-                    </div>
-                    <button aria-label={t('edit.remove')}
-                      type="button" onClick={() => removeLine(l.sku_id)}
-                      className="w-6 h-6 flex items-center justify-center rounded hover:bg-hover transition-colors shrink-0"
-                      title={t('edit.remove')}
-                    >
-                      <Trash2 size={12} className="text-ink-3 hover:text-danger" />
-                    </button>
-                  </div>
+                  <PromotionLineRow
+                    key={l.sku_id} token={token} line={l} type={type} hintId={VALUE_HINT_ID} inputClass={inputClass}
+                    onValueChange={value => updateLineValue(l.sku_id, value)}
+                    onBatchChange={id => updateLineBatch(l.sku_id, id)}
+                    onRemove={() => removeLine(l.sku_id)}
+                  />
                 ))}
               </div>
             </div>
