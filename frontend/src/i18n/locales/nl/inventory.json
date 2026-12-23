@@ -42,6 +42,7 @@
     "nothingDiscarded": "Nog niets afgeboekt.",
     "nothingExpiring": "Niets verloopt binnenkort.",
     "photoAlt": "Afboekfoto van {{product}}",
+    "photoFailed": "De foto kon niet worden geladen",
     "photoOptional": "Foto (optioneel)",
     "reason": "Reden",
     "subtitle": "Bekijk verlopen en bijna verlopen voorraad, boek die af en zie wat al is weggegooid",

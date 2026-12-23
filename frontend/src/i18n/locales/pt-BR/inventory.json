@@ -42,6 +42,7 @@
     "nothingDiscarded": "Nada descartado ainda.",
     "nothingExpiring": "Nada vencendo em breve.",
     "photoAlt": "Foto do descarte de {{product}}",
+    "photoFailed": "Não foi possível carregar a foto",
     "photoOptional": "Foto (opcional)",
     "reason": "Motivo",
     "subtitle": "Revise o estoque vencido/vencendo, descarte-o e veja o que já foi jogado fora",

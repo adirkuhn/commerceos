@@ -198,3 +198,15 @@ export async function listDiscards(token: string, params: ListDiscardsParams = {
   }
   return { discards: body.data ?? [], total: body.total ?? 0 }
 }
+
+/** A discard's photo. Photos are private: read with the user's token, never by a public URL. */
+export async function fetchDiscardPhoto(token: string, discardId: string): Promise<Blob> {
+  const res = await fetch(`${base()}/discards/${encodeURIComponent(discardId)}/photo`, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) {
+    const envelope = await res.json().catch(() => null)
+    throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  }
+  return res.blob()
+}

@@ -42,6 +42,7 @@
     "nothingDiscarded": "Nothing discarded yet.",
     "nothingExpiring": "Nothing expiring soon.",
     "photoAlt": "{{product}} discard photo",
+    "photoFailed": "Couldn’t load the photo",
     "photoOptional": "Photo (optional)",
     "reason": "Reason",
     "subtitle": "Review expired/expiring stock, discard it, and see what's already been thrown away",

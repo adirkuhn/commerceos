@@ -13,6 +13,7 @@ import { Dialog } from '../components/common/Dialog'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
+import { DiscardPhotoThumb } from './DiscardPhotoThumb'
 
 // A single discard target, whichever tab it was opened from -- carries
 // everything DiscardBatchInput needs plus enough to refresh the right
@@ -328,13 +329,7 @@ export function ExpiryDiscardPage({
                   {discardsReport.discards.map(d => (
                     <tr key={d.id} className="hover:bg-hover/60 transition-colors">
                       <td className="px-4 py-2.5">
-                        {d.photo_url ? (
-                          <img src={d.photo_url} alt={t('expiry.photoAlt', { product: d.product_name })} className="w-8 h-8 rounded object-cover" />
-                        ) : (
-                          <div className="w-8 h-8 rounded bg-fill flex items-center justify-center">
-                            <ImageIcon size={12} className="text-ink-4" />
-                          </div>
-                        )}
+                        <DiscardPhotoThumb token={token} discardId={d.id} hasPhoto={d.has_photo} alt={t('expiry.photoAlt', { product: d.product_name })} />
                       </td>
                       <td className="px-4 py-2.5 font-mono text-ink-2">{d.sku_code}</td>
                       <td className="px-4 py-2.5 text-ink"><EntityLink type="sku" id={d.sku_id} className="hover:underline">{d.product_name}</EntityLink></td>
