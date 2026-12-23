@@ -258,6 +258,29 @@ paths:
         '422': { $ref: '#/components/responses/Error' }
 
   /deliveries/payouts/{id}/files/{fileId}:
+    get:
+      operationId: getPayoutFile
+      summary: A proof of payment kept with a payment
+      description: >
+        The file is private: this route (or a file link to it) is the only
+        way to read it. A PDF is sent inline; a picture inline with
+        Content-Security-Policy: sandbox; Content-Disposition names it.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: fileId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: the file
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '404': { $ref: '#/components/responses/Error' }
     delete:
       operationId: removePayoutFile
       summary: Remove a proof of payment from a payment (owner or admin)
@@ -778,13 +801,13 @@ components:
 
     PayoutFile:
       type: object
-      required: [id, file_name, content_type, size_bytes, url, uploaded_at]
+      required: [id, file_name, content_type, size_bytes, uploaded_at]
+      description: The file itself is read with getPayoutFile.
       properties:
         id: { type: string, format: uuid }
         file_name: { type: string }
         content_type: { type: string }
         size_bytes: { type: integer, format: int64 }
-        url: { type: string }
         uploaded_at: { type: string, format: date-time }
 
     PayoutFileResponse:

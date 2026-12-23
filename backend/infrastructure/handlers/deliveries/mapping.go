@@ -147,7 +147,7 @@ func toGenPayout(p *deliveriesDomain.Payout) gendeliveries.Payout {
 func toGenPayoutFile(f deliveriesDomain.PayoutFile) gendeliveries.PayoutFile {
 	return gendeliveries.PayoutFile{
 		Id: toUUID(f.ID), FileName: f.FileName, ContentType: f.ContentType, SizeBytes: f.SizeBytes,
-		Url: f.URL, UploadedAt: f.UploadedAt,
+		UploadedAt: f.UploadedAt,
 	}
 }
 
