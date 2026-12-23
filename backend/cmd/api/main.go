@@ -29,7 +29,7 @@ func buildFileStorage(cfg config.Config) pmsDomain.FileStorage {
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
-	return s
+	return s.Public
 }
 
 func main() {

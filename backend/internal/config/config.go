@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"strings"
 
 	"github.com/joho/godotenv"
 )
@@ -32,6 +33,11 @@ type Config struct {
 	// PublicAPIBaseURL + "/uploads/...". Only used when StorageDriver is
 	// "local".
 	MediaUploadDir string
+	// MediaPrivateDir is where the local driver keeps private files
+	// (business documents: purchase invoices, receipts, payout proofs).
+	// It is never served by /api/v1/uploads; only authenticated routes
+	// read it back. Defaults to MediaUploadDir + "-private", beside it.
+	MediaPrivateDir string
 	// StorageDriver selects the pms.FileStorage adapter: "local" (default)
 	// or "s3" (MinIO / any S3-compatible store, see infrastructure/storage).
 	StorageDriver string
@@ -46,6 +52,9 @@ type Config struct {
 	// are served from (bucket must allow public reads) — e.g. a domain
 	// pointed at the MinIO/S3 endpoint or a CDN in front of it.
 	S3PublicBaseURL string
+	// S3PrivateBucket holds private files (see MediaPrivateDir). It has no
+	// anonymous policy: objects are read only with the app's credentials.
+	S3PrivateBucket string
 	// LM2LicensePublicKeyURL is lm2's endpoint for fetching its current
 	// RSA signing public key (see infrastructure/lm2license) -- used to
 	// verify a POS desktop's license on every /pos/* request. Optional:
@@ -84,6 +93,7 @@ func Load() Config {
 		FrontendBaseURL:              mustEnv("FRONTEND_BASE_URL"),
 		StorefrontPublicURL:          envOr("STOREFRONT_PUBLIC_URL", originOf(os.Getenv("API_PUBLIC_BASE_URL"))),
 		MediaUploadDir:               envOr("MEDIA_UPLOAD_DIR", "./uploads"),
+		MediaPrivateDir:              envOr("MEDIA_PRIVATE_DIR", strings.TrimSuffix(envOr("MEDIA_UPLOAD_DIR", "./uploads"), "/")+"-private"),
 		StorageDriver:                envOr("STORAGE_DRIVER", "local"),
 		S3Endpoint:                   os.Getenv("S3_ENDPOINT"),
 		S3AccessKeyID:                os.Getenv("S3_ACCESS_KEY_ID"),
@@ -91,6 +101,7 @@ func Load() Config {
 		S3Bucket:                     os.Getenv("S3_BUCKET"),
 		S3UseSSL:                     envOr("S3_USE_SSL", "false") == "true",
 		S3PublicBaseURL:              os.Getenv("S3_PUBLIC_BASE_URL"),
+		S3PrivateBucket:              envOr("S3_PRIVATE_BUCKET", "commerceos-documents"),
 		LM2LicensePublicKeyURL:       os.Getenv("LM2_LICENSE_PUBLIC_KEY_URL"),
 		SMTPHost:                     os.Getenv("SMTP_HOST"),
 		SMTPPort:                     envOr("SMTP_PORT", "587"),

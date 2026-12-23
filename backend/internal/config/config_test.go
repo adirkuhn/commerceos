@@ -69,3 +69,19 @@ func TestLoad_ocrURLIsOptional(t *testing.T) {
 	t.Setenv("OCR_URL", "http://ocrd:8090")
 	assert.Equal(t, "http://ocrd:8090", Load().OCRURL)
 }
+
+func TestLoad_privateFilesHaveTheirOwnBucketAndDirectory(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("MEDIA_UPLOAD_DIR", "/data/uploads")
+
+	cfg := Load()
+
+	assert.Equal(t, "commerceos-documents", cfg.S3PrivateBucket)
+	assert.Equal(t, "/data/uploads-private", cfg.MediaPrivateDir, "beside the public directory, never inside the one /api/v1/uploads serves")
+
+	t.Setenv("S3_PRIVATE_BUCKET", "shop-documents")
+	t.Setenv("MEDIA_PRIVATE_DIR", "/data/documents")
+	cfg = Load()
+	assert.Equal(t, "shop-documents", cfg.S3PrivateBucket)
+	assert.Equal(t, "/data/documents", cfg.MediaPrivateDir)
+}
