@@ -122,14 +122,16 @@ func TestPrivateStorage_savesPrivatelyAndStillReadsFilesSavedBeforeTheMove(t *te
 	assert.Equal(t, []string{"https://media.example.com/" + tenantA + "/old.pdf"}, public.deleted)
 }
 
-func TestStores_DeleteTenant_coversBothStores(t *testing.T) {
-	public, private := &recordingStore{}, &recordingStore{}
-	require.NoError(t, Stores{Public: public, Private: private}.DeleteTenant(context.Background(), tenantA))
+func TestStores_DeleteTenant_coversBothStoresAndTheArchive(t *testing.T) {
+	public, private, archive := &recordingStore{}, &recordingStore{}, &recordingStore{}
+	require.NoError(t, Stores{Public: public, Private: private, Archive: archive}.DeleteTenant(context.Background(), tenantA))
 	assert.Equal(t, []string{tenantA}, public.tenants)
 	assert.Equal(t, []string{tenantA}, private.tenants)
+	assert.Equal(t, []string{tenantA}, archive.tenants, "public copies archived by move-private-files go too")
 
 	failing := &recordingStore{err: errors.New("down")}
-	assert.Error(t, Stores{Public: public, Private: failing}.DeleteTenant(context.Background(), tenantA))
+	assert.Error(t, Stores{Public: public, Private: failing, Archive: archive}.DeleteTenant(context.Background(), tenantA))
+	assert.Error(t, Stores{Public: public, Private: private, Archive: failing}.DeleteTenant(context.Background(), tenantA))
 }
 
 func TestPrivateStorage_DeleteTenant_isTheOwnStoresOnly(t *testing.T) {

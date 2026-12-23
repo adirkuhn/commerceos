@@ -35,7 +35,7 @@ func (m *keyMover) PrivateRef(tenantID, url string) (string, error) {
 func (m *keyMover) CopyToPrivate(_ context.Context, tenantID, url string) (string, error) {
 	return m.PrivateRef(tenantID, url)
 }
-func (m *keyMover) DeletePublic(_ context.Context, ref string) error {
+func (m *keyMover) ArchivePublic(_ context.Context, ref string) error {
 	m.deleted = append(m.deleted, ref)
 	return nil
 }
@@ -106,7 +106,7 @@ func TestStoredFileRefs_Integration_moveUpdatesTheRowsAndRecordsTheirEvents(t *t
 	assert.Equal(t, appstoredfiles.Counts{Found: 2, Movable: 1, NotMovable: 1}, dry.Counts[storedfiles.DiscardPhoto])
 	assert.Equal(t, appstoredfiles.Counts{Found: 1, Movable: 1}, dry.Counts[storedfiles.IncomingThumbnail])
 
-	report, err := uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, DeletePublic: true, BatchSize: 1})
+	report, err := uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, ArchivePublic: true, BatchSize: 1})
 	require.NoError(t, err)
 	assert.Equal(t, 1, report.Counts[storedfiles.DiscardPhoto].Moved)
 	assert.Equal(t, 1, report.Counts[storedfiles.DiscardPhoto].NotMovable)

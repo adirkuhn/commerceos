@@ -29,6 +29,9 @@ type S3Storage struct {
 	// prefix comes before an object's key in what Save returns: the
 	// public base URL and a slash, or PrivateRefPrefix.
 	prefix string
+	// keyRoot comes before the tenant's folder in every key: empty, or
+	// ArchivePrefix for the archive of public copies.
+	keyRoot string
 }
 
 // NewS3Storage stores in a bucket anyone may read: Save returns the
@@ -45,6 +48,12 @@ func NewPrivateS3Storage(client *minio.Client, bucket string) *S3Storage {
 
 func newPrivateS3Storage(client s3PutRemover, bucket string) *S3Storage {
 	return &S3Storage{client: client, bucket: bucket, prefix: PrivateRefPrefix}
+}
+
+// newS3Archive is where the private bucket keeps the public copies
+// move-private-files took away (ArchivePrefix); only DeleteTenant uses it.
+func newS3Archive(client s3PutRemover, bucket string) *S3Storage {
+	return &S3Storage{client: client, bucket: bucket, prefix: PrivateRefPrefix, keyRoot: ArchivePrefix}
 }
 
 // Save uploads data under tenantID/<generated-id><ext>, where ext is taken

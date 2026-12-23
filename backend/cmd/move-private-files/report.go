@@ -25,7 +25,7 @@ func writeReport(w io.Writer, r *appstoredfiles.Report, opts appstoredfiles.Opti
 		total.Moved += c.Moved
 		total.Failed += c.Failed
 		total.Changed += c.Changed
-		total.PublicDeleted += c.PublicDeleted
+		total.PublicArchived += c.PublicArchived
 		total.PublicKept += c.PublicKept
 	}
 	writeCounts(w, "total", total, opts)
@@ -37,8 +37,8 @@ func writeCounts(w io.Writer, name string, c appstoredfiles.Counts, opts appstor
 		return
 	}
 	_, _ = fmt.Fprintf(w, "%-38s public %d, moved %d, not movable %d, failed %d, changed meanwhile %d", name, c.Found, c.Moved, c.NotMovable, c.Failed, c.Changed)
-	if opts.DeletePublic {
-		_, _ = fmt.Fprintf(w, ", public copies deleted %d, kept (still linked) %d", c.PublicDeleted, c.PublicKept)
+	if opts.ArchivePublic {
+		_, _ = fmt.Fprintf(w, ", public copies archived %d, kept (still linked) %d", c.PublicArchived, c.PublicKept)
 	}
 	_, _ = fmt.Fprintln(w)
 }

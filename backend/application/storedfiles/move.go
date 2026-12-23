@@ -20,14 +20,14 @@ import (
 const DefaultBatchSize = 200
 
 // Options choose what a run does. Without Apply nothing is copied,
-// written or deleted: the run only counts.
+// written or moved: the run only counts.
 type Options struct {
 	Apply bool
-	// DeletePublic deletes the public copy of every file whose row points
+	// ArchivePublic moves the public copy of every file whose row points
 	// at its private copy (rows moved by this run or an earlier one), as
 	// long as no row anywhere still points at the public copy. Needs Apply.
-	DeletePublic bool
-	BatchSize    int
+	ArchivePublic bool
+	BatchSize     int
 }
 
 // Counts are one location's outcome.
@@ -40,9 +40,9 @@ type Counts struct {
 	// Moved rows now point at the private copy; Failed could not be
 	// copied or updated; Changed were changed by someone else meanwhile.
 	Moved, Failed, Changed int
-	// PublicDeleted public copies were deleted (or were already gone);
+	// PublicArchived public copies were moved to old-public/ (or were already gone);
 	// PublicKept were kept because a row still points at them.
-	PublicDeleted, PublicKept int
+	PublicArchived, PublicKept int
 }
 
 // Report is a run's outcome per location.
@@ -65,7 +65,7 @@ func NewMoveUseCase(db *gorm.DB, rows storedfiles.Repository, mover storedfiles.
 // Execute goes through every location in batches. Each file is copied
 // first (server side, same key), then its row is pointed at the copy in
 // a transaction of the row's tenant, with the row's event. The public
-// copy is only deleted later, for rows whose update committed. A row
+// copy is only archived later, for rows whose update committed. A row
 // already private is never listed again, so running twice is harmless.
 func (uc *MoveUseCase) Execute(ctx context.Context, opts Options) (*Report, error) {
 	if opts.BatchSize <= 0 {
@@ -80,15 +80,15 @@ func (uc *MoveUseCase) Execute(ctx context.Context, opts Options) (*Report, erro
 			return report, fmt.Errorf("movePrivateFiles: %s: %w", loc, err)
 		}
 	}
-	if !opts.Apply || !opts.DeletePublic {
+	if !opts.Apply || !opts.ArchivePublic {
 		return report, nil
 	}
 	for _, loc := range storedfiles.Locations {
 		c := report.Counts[loc]
-		err := uc.deletePublic(admin, loc, opts.BatchSize, &c)
+		err := uc.archivePublic(admin, loc, opts.BatchSize, &c)
 		report.Counts[loc] = c
 		if err != nil {
-			return report, fmt.Errorf("movePrivateFiles: delete public %s: %w", loc, err)
+			return report, fmt.Errorf("movePrivateFiles: archive public %s: %w", loc, err)
 		}
 	}
 	return report, nil
@@ -182,9 +182,9 @@ func (uc *MoveUseCase) record(ctx context.Context, ref storedfiles.Ref) error {
 	return fmt.Errorf("record: unknown location %q", ref.Location)
 }
 
-// deletePublic deletes the public copies of loc's private files that no
+// archivePublic moves the public copies of loc's private files that no
 // row points at any more.
-func (uc *MoveUseCase) deletePublic(admin context.Context, loc storedfiles.Location, batchSize int, c *Counts) error {
+func (uc *MoveUseCase) archivePublic(admin context.Context, loc storedfiles.Location, batchSize int, c *Counts) error {
 	after := ""
 	for {
 		var batch []storedfiles.Ref
@@ -200,7 +200,7 @@ func (uc *MoveUseCase) deletePublic(admin context.Context, loc storedfiles.Locat
 			return nil
 		}
 		for _, ref := range batch {
-			if err := uc.deleteOne(admin, ref, c); err != nil {
+			if err := uc.archiveOne(admin, ref, c); err != nil {
 				return err
 			}
 		}
@@ -208,7 +208,7 @@ func (uc *MoveUseCase) deletePublic(admin context.Context, loc storedfiles.Locat
 	}
 }
 
-func (uc *MoveUseCase) deleteOne(admin context.Context, ref storedfiles.Ref, c *Counts) error {
+func (uc *MoveUseCase) archiveOne(admin context.Context, ref storedfiles.Ref, c *Counts) error {
 	var still int64
 	err := tenant.WithTenant(admin, uc.db, func(ctx context.Context) error {
 		var err error
@@ -222,11 +222,11 @@ func (uc *MoveUseCase) deleteOne(admin context.Context, ref storedfiles.Ref, c *
 		c.PublicKept++
 		return nil
 	}
-	if err := uc.mover.DeletePublic(admin, ref.Value); err != nil {
+	if err := uc.mover.ArchivePublic(admin, ref.Value); err != nil {
 		c.Failed++
-		log.Printf("move-private-files: %s %s (tenant %s): delete public copy: %v", ref.Location, ref.Key, ref.TenantID, err)
+		log.Printf("move-private-files: %s %s (tenant %s): archive public copy: %v", ref.Location, ref.Key, ref.TenantID, err)
 		return nil
 	}
-	c.PublicDeleted++
+	c.PublicArchived++
 	return nil
 }

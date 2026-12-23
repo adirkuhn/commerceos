@@ -122,8 +122,8 @@ func (m *fakeMover) CopyToPrivate(_ context.Context, tenantID, url string) (stri
 	return ref, nil
 }
 
-func (m *fakeMover) DeletePublic(_ context.Context, ref string) error {
-	*m.log = append(*m.log, "delete "+ref)
+func (m *fakeMover) ArchivePublic(_ context.Context, ref string) error {
+	*m.log = append(*m.log, "archive "+ref)
 	return nil
 }
 
@@ -187,7 +187,7 @@ func TestMove_applyCopiesThenUpdatesEachRowAsItsTenant(t *testing.T) {
 		"copy " + public + tenantA + "/a.pdf", "replace a", "copy " + public + tenantA + "/b.pdf", "replace b",
 		"copy " + public + tenantA + "/c.pdf", "replace c", "copy " + public + tenantA + "/d.pdf", "replace d",
 		"copy " + public + tenantA + "/e.pdf", "replace e",
-	}, *s.log, "copied before the row points at it; never deleted without -delete-public")
+	}, *s.log, "copied before the row points at it; never archived without -archive-public")
 	assert.Equal(t, "private:"+tenantA+"/a.pdf", s.rows.replaced["a"])
 	assert.Equal(t, []string{tenantA, tenantA, tenantA, tenantA, tenantA}, s.rows.tenants)
 	require.Len(t, s.outbox.Events, 5)
@@ -212,58 +212,58 @@ func TestMove_aFailedCopyLeavesTheRowAlone(t *testing.T) {
 	s := newSetup(t, map[storedfiles.Location][]storedfiles.Ref{storedfiles.PurchaseOrderDocument: {doc("a", "a.pdf"), doc("b", "b.pdf")}})
 	s.mover.copyErr[public+tenantA+"/a.pdf"] = errors.New("no such key")
 
-	r, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, DeletePublic: true, BatchSize: 10})
+	r, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, ArchivePublic: true, BatchSize: 10})
 
 	require.NoError(t, err)
 	c := r.Counts[storedfiles.PurchaseOrderDocument]
 	assert.Equal(t, 1, c.Failed)
 	assert.Equal(t, 1, c.Moved)
 	assert.NotContains(t, s.rows.replaced, "a")
-	assert.NotContains(t, *s.log, "delete private:"+tenantA+"/a.pdf")
+	assert.NotContains(t, *s.log, "archive private:"+tenantA+"/a.pdf")
 }
 
-func TestMove_deletesThePublicCopyOnlyAfterTheRowUpdateCommitted(t *testing.T) {
+func TestMove_archivesThePublicCopyOnlyAfterTheRowUpdateCommitted(t *testing.T) {
 	s := newSetup(t, map[storedfiles.Location][]storedfiles.Ref{storedfiles.PurchaseOrderDocument: {doc("a", "a.pdf"), doc("b", "b.pdf"), doc("c", "c.pdf")}})
 	s.rows.failKey = "b"
 	s.rows.stale["c"] = true
 
-	r, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, DeletePublic: true, BatchSize: 10})
+	r, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, ArchivePublic: true, BatchSize: 10})
 
 	require.NoError(t, err)
 	c := r.Counts[storedfiles.PurchaseOrderDocument]
 	assert.Equal(t, 1, c.Moved)
 	assert.Equal(t, 1, c.Failed)
 	assert.Equal(t, 1, c.Changed)
-	assert.Equal(t, 1, c.PublicDeleted)
+	assert.Equal(t, 1, c.PublicArchived)
 	log := *s.log
-	require.Contains(t, log, "delete private:"+tenantA+"/a.pdf")
-	assert.Less(t, indexOf(log, "replace a"), indexOf(log, "delete private:"+tenantA+"/a.pdf"))
-	assert.NotContains(t, log, "delete private:"+tenantA+"/b.pdf", "its row still points at the public copy")
-	assert.NotContains(t, log, "delete private:"+tenantA+"/c.pdf")
+	require.Contains(t, log, "archive private:"+tenantA+"/a.pdf")
+	assert.Less(t, indexOf(log, "replace a"), indexOf(log, "archive private:"+tenantA+"/a.pdf"))
+	assert.NotContains(t, log, "archive private:"+tenantA+"/b.pdf", "its row still points at the public copy")
+	assert.NotContains(t, log, "archive private:"+tenantA+"/c.pdf")
 }
 
-func TestMove_deletePublicOnALaterRunAndNeverWhileAnotherRowStillUsesIt(t *testing.T) {
+func TestMove_archivePublicOnALaterRunAndNeverWhileAnotherRowStillUsesIt(t *testing.T) {
 	s := newSetup(t, map[storedfiles.Location][]storedfiles.Ref{storedfiles.PurchaseOrderDocument: {doc("a", "a.pdf"), doc("b", "b.pdf")}})
 	_, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, BatchSize: 10})
 	require.NoError(t, err)
-	assert.NotContains(t, strings.Join(*s.log, "\n"), "delete")
+	assert.NotContains(t, strings.Join(*s.log, "\n"), "archive")
 	s.rows.refs[public+tenantA+"/b.pdf"] = 1 // another row (another table) still links the public copy
 
-	r, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, DeletePublic: true, BatchSize: 1})
+	r, err := s.uc.Execute(context.Background(), appstoredfiles.Options{Apply: true, ArchivePublic: true, BatchSize: 1})
 
 	require.NoError(t, err)
 	c := r.Counts[storedfiles.PurchaseOrderDocument]
-	assert.Equal(t, 1, c.PublicDeleted)
+	assert.Equal(t, 1, c.PublicArchived)
 	assert.Equal(t, 1, c.PublicKept)
-	assert.Contains(t, *s.log, "delete private:"+tenantA+"/a.pdf")
-	assert.NotContains(t, *s.log, "delete private:"+tenantA+"/b.pdf")
+	assert.Contains(t, *s.log, "archive private:"+tenantA+"/a.pdf")
+	assert.NotContains(t, *s.log, "archive private:"+tenantA+"/b.pdf")
 }
 
-func TestMove_deletePublicNeedsApply(t *testing.T) {
+func TestMove_archivePublicNeedsApply(t *testing.T) {
 	s := newSetup(t, map[storedfiles.Location][]storedfiles.Ref{storedfiles.PurchaseOrderDocument: {doc("a", "a.pdf")}})
 	s.rows.replaced["a"] = "private:" + tenantA + "/a.pdf"
 
-	_, err := s.uc.Execute(context.Background(), appstoredfiles.Options{DeletePublic: true, BatchSize: 10})
+	_, err := s.uc.Execute(context.Background(), appstoredfiles.Options{ArchivePublic: true, BatchSize: 10})
 
 	require.NoError(t, err)
 	assert.Empty(t, *s.log)

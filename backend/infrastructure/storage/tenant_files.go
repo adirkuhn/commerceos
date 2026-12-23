@@ -37,7 +37,8 @@ type s3Lister interface {
 	ListObjects(ctx context.Context, bucketName string, opts minio.ListObjectsOptions) <-chan minio.ObjectInfo
 }
 
-// DeleteTenant removes every object under the tenantID/ prefix.
+// DeleteTenant removes every object under the tenantID/ prefix (below
+// keyRoot).
 func (s *S3Storage) DeleteTenant(ctx context.Context, tenantID string) error {
 	if err := validTenantID(tenantID); err != nil {
 		return err
@@ -46,7 +47,7 @@ func (s *S3Storage) DeleteTenant(ctx context.Context, tenantID string) error {
 	if !ok {
 		return fmt.Errorf("s3Storage.DeleteTenant: client cannot list objects")
 	}
-	for obj := range lister.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: tenantID + "/", Recursive: true}) {
+	for obj := range lister.ListObjects(ctx, s.bucket, minio.ListObjectsOptions{Prefix: s.keyRoot + tenantID + "/", Recursive: true}) {
 		if obj.Err != nil {
 			return fmt.Errorf("s3Storage.DeleteTenant: list: %w", obj.Err)
 		}

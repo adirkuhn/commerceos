@@ -60,18 +60,31 @@ func (s *PrivateStorage) DeleteTenant(ctx context.Context, tenantID string) erro
 // Stores are the configured file stores. Public holds what anyone may
 // see by URL (product media, theme assets, email images); Private holds
 // business documents. Mover moves files saved publicly before Private
-// existed (cmd/move-private-files).
+// existed (cmd/move-private-files); Archive is where it keeps the public
+// copies it takes away.
 type Stores struct {
 	Public  Store
 	Private Store
 	Mover   PrivateMover
+	Archive TenantPurger
 }
 
-// DeleteTenant removes every file of tenantID from both stores.
+// TenantPurger removes every file of a tenant.
+type TenantPurger interface {
+	DeleteTenant(ctx context.Context, tenantID string) error
+}
+
+// DeleteTenant removes every file of tenantID from both stores and the
+// archive.
 func (s Stores) DeleteTenant(ctx context.Context, tenantID string) error {
 	err := s.Public.DeleteTenant(ctx, tenantID)
-	if perr := s.Private.DeleteTenant(ctx, tenantID); perr != nil {
-		err = errors.Join(err, perr)
+	for _, other := range []TenantPurger{s.Private, s.Archive} {
+		if other == nil {
+			continue
+		}
+		if perr := other.DeleteTenant(ctx, tenantID); perr != nil {
+			err = errors.Join(err, perr)
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("stores.DeleteTenant: %w", err)

@@ -14,9 +14,10 @@
 //
 //	move-private-files                          # dry run: count only
 //	move-private-files -apply                   # copy and update the rows
-//	move-private-files -apply -delete-public    # also delete the public copies
+//	move-private-files -apply -archive-public   # also take the public copies away
 //
-// -delete-public deletes a public copy only once its row points at the
+// -archive-public moves a public copy into the private bucket under
+// old-public/ (kept, never served, nothing deleted), only once its row points at the
 // private one (from this run or an earlier one) and no row anywhere still
 // points at the public copy.
 package main
@@ -36,11 +37,11 @@ import (
 
 func main() {
 	apply := flag.Bool("apply", false, "copy the files and update the rows (default: dry run, count only)")
-	deletePublic := flag.Bool("delete-public", false, "with -apply: delete the public copies of files whose rows point at the private copy")
+	archivePublic := flag.Bool("archive-public", false, "with -apply: move the public copies of files whose rows point at the private copy into the private bucket under old-public/")
 	batch := flag.Int("batch", appstoredfiles.DefaultBatchSize, "rows listed at a time")
 	flag.Parse()
-	if *deletePublic && !*apply {
-		log.Fatal("-delete-public needs -apply")
+	if *archivePublic && !*apply {
+		log.Fatal("-archive-public needs -apply")
 	}
 
 	cfg := config.Load()
@@ -54,7 +55,7 @@ func main() {
 	}
 	uc := appstoredfiles.NewMoveUseCase(gormDB, repositories.NewStoredFileRefRepo(gormDB), stores.Mover, repositories.NewOutboxRepository(gormDB))
 
-	opts := appstoredfiles.Options{Apply: *apply, DeletePublic: *deletePublic, BatchSize: *batch}
+	opts := appstoredfiles.Options{Apply: *apply, ArchivePublic: *archivePublic, BatchSize: *batch}
 	report, err := uc.Execute(context.Background(), opts)
 	if report != nil {
 		writeReport(os.Stdout, report, opts)

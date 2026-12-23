@@ -43,6 +43,7 @@ func FromConfig(cfg config.Config) (Stores, error) {
 			Public:  public,
 			Private: NewPrivateStorage(NewPrivateS3Storage(client, cfg.S3PrivateBucket), public),
 			Mover:   &s3Mover{client: client, publicBucket: cfg.S3Bucket, privateBucket: cfg.S3PrivateBucket, publicPrefix: public.prefix},
+			Archive: newS3Archive(client, cfg.S3PrivateBucket),
 		}, nil
 	case "local":
 		if err := privateDirOutside(cfg.MediaUploadDir, cfg.MediaPrivateDir); err != nil {
@@ -53,6 +54,7 @@ func FromConfig(cfg config.Config) (Stores, error) {
 			Public:  public,
 			Private: NewPrivateStorage(NewPrivateLocalStorage(cfg.MediaPrivateDir), public),
 			Mover:   &localMover{publicDir: cfg.MediaUploadDir, privateDir: cfg.MediaPrivateDir, publicPrefix: public.prefix},
+			Archive: NewPrivateLocalStorage(filepath.Join(cfg.MediaPrivateDir, strings.TrimSuffix(ArchivePrefix, "/"))),
 		}, nil
 	default:
 		return Stores{}, fmt.Errorf("storage: unknown STORAGE_DRIVER %q (want \"local\" or \"s3\")", cfg.StorageDriver)

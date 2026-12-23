@@ -79,9 +79,10 @@ type Mover interface {
 	// CopyToPrivate copies url's file (saved for tenantID) into private
 	// storage and returns its reference. The public copy stays.
 	CopyToPrivate(ctx context.Context, tenantID, url string) (string, error)
-	// DeletePublic deletes the public copy of the private file ref;
-	// already gone is not an error.
-	DeletePublic(ctx context.Context, ref string) error
+	// ArchivePublic moves the public copy of the private file ref into
+	// private storage, under old-public/ (kept, never served); a public
+	// copy already gone is not an error.
+	ArchivePublic(ctx context.Context, ref string) error
 	// PublicURL is the URL the public copy of ref has (or had).
 	PublicURL(ref string) string
 }

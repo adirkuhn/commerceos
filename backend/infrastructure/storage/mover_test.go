@@ -63,19 +63,40 @@ func TestS3Mover_CopyToPrivate_wrapsCopyErrors(t *testing.T) {
 	assert.NotErrorIs(t, err, ErrNotMovable)
 }
 
-func TestS3Mover_DeletePublic_removesThePublicKeyOfAPrivateReference(t *testing.T) {
+func TestS3Mover_ArchivePublic_movesThePublicCopyUnderOldPublicInThePrivateBucket(t *testing.T) {
 	client := &stubS3Copier{}
 	m := &s3Mover{client: client, publicBucket: "product-media", privateBucket: "commerceos-documents", publicPrefix: "https://media.example.com/"}
 
-	require.NoError(t, m.DeletePublic(context.Background(), PrivateRefPrefix+tenantA+"/x.pdf"))
+	require.NoError(t, m.ArchivePublic(context.Background(), PrivateRefPrefix+tenantA+"/x.pdf"))
+	assert.Equal(t, "product-media", client.src.Bucket)
+	assert.Equal(t, tenantA+"/x.pdf", client.src.Object)
+	assert.Equal(t, "commerceos-documents", client.dst.Bucket)
+	assert.Equal(t, ArchivePrefix+tenantA+"/x.pdf", client.dst.Object)
+	assert.True(t, client.removeCalled, "the public copy goes once archived")
 	assert.Equal(t, "product-media", client.removeBucket)
 	assert.Equal(t, tenantA+"/x.pdf", client.removeKey)
 	assert.Equal(t, "https://media.example.com/"+tenantA+"/x.pdf", m.PublicURL(PrivateRefPrefix+tenantA+"/x.pdf"))
 
-	assert.ErrorIs(t, m.DeletePublic(context.Background(), "https://media.example.com/"+tenantA+"/x.pdf"), ErrNotMovable)
+	assert.ErrorIs(t, m.ArchivePublic(context.Background(), "https://media.example.com/"+tenantA+"/x.pdf"), ErrNotMovable)
 }
 
-func TestLocalMover_copiesThenDeletesThePublicFile(t *testing.T) {
+func TestS3Mover_ArchivePublic_keepsThePublicCopyWhenTheArchiveCopyFails(t *testing.T) {
+	client := &stubS3Copier{copyErr: errors.New("boom")}
+	m := &s3Mover{client: client, publicBucket: "product-media", privateBucket: "commerceos-documents", publicPrefix: "https://media.example.com/"}
+
+	assert.Error(t, m.ArchivePublic(context.Background(), PrivateRefPrefix+tenantA+"/x.pdf"))
+	assert.False(t, client.removeCalled, "never removed without an archive copy")
+}
+
+func TestS3Mover_ArchivePublic_aPublicCopyAlreadyGoneIsDone(t *testing.T) {
+	client := &stubS3Copier{copyErr: minio.ErrorResponse{Code: "NoSuchKey", StatusCode: 404}}
+	m := &s3Mover{client: client, publicBucket: "product-media", privateBucket: "commerceos-documents", publicPrefix: "https://media.example.com/"}
+
+	assert.NoError(t, m.ArchivePublic(context.Background(), PrivateRefPrefix+tenantA+"/x.pdf"))
+	assert.False(t, client.removeCalled)
+}
+
+func TestLocalMover_copiesThenArchivesThePublicFile(t *testing.T) {
 	root := t.TempDir()
 	public, private := filepath.Join(root, "uploads"), filepath.Join(root, "uploads-private")
 	require.NoError(t, os.MkdirAll(filepath.Join(public, tenantA), 0o755))
@@ -89,12 +110,15 @@ func TestLocalMover_copiesThenDeletesThePublicFile(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "%PDF", string(data))
 	_, err = os.Stat(filepath.Join(public, tenantA, "x.pdf"))
-	require.NoError(t, err, "still there until DeletePublic")
+	require.NoError(t, err, "still there until ArchivePublic")
 
-	require.NoError(t, m.DeletePublic(context.Background(), ref))
+	require.NoError(t, m.ArchivePublic(context.Background(), ref))
 	_, err = os.Stat(filepath.Join(public, tenantA, "x.pdf"))
-	assert.True(t, os.IsNotExist(err))
-	assert.NoError(t, m.DeletePublic(context.Background(), ref), "already gone is fine")
+	assert.True(t, os.IsNotExist(err), "gone from the public folder")
+	data, err = os.ReadFile(filepath.Join(private, ArchivePrefix+tenantA, "x.pdf"))
+	require.NoError(t, err, "kept under old-public/ in the private folder")
+	assert.Equal(t, "%PDF", string(data))
+	assert.NoError(t, m.ArchivePublic(context.Background(), ref), "already archived is fine")
 
 	_, err = m.CopyToPrivate(context.Background(), tenantA, "https://api.example.com/api/v1/uploads/"+tenantB+"/x.pdf")
 	assert.ErrorIs(t, err, ErrNotMovable)

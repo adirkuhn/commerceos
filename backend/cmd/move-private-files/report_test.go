@@ -12,7 +12,7 @@ import (
 
 func TestWriteReport(t *testing.T) {
 	r := &appstoredfiles.Report{Counts: map[storedfiles.Location]appstoredfiles.Counts{
-		storedfiles.PurchaseOrderDocument: {Found: 3, Movable: 2, NotMovable: 1, Moved: 2, PublicDeleted: 2},
+		storedfiles.PurchaseOrderDocument: {Found: 3, Movable: 2, NotMovable: 1, Moved: 2, PublicArchived: 2},
 		storedfiles.DiscardPhoto:          {Found: 1, Movable: 1, Moved: 1, PublicKept: 1},
 	}}
 
@@ -23,6 +23,6 @@ func TestWriteReport(t *testing.T) {
 	assert.Regexp(t, `total\s+public 4, would move 3, not movable 1`, dry.String())
 
 	var applied bytes.Buffer
-	writeReport(&applied, r, appstoredfiles.Options{Apply: true, DeletePublic: true})
-	assert.Regexp(t, `total\s+public 4, moved 3, not movable 1, failed 0, changed meanwhile 0, public copies deleted 2, kept \(still linked\) 1`, applied.String())
+	writeReport(&applied, r, appstoredfiles.Options{Apply: true, ArchivePublic: true})
+	assert.Regexp(t, `total\s+public 4, moved 3, not movable 1, failed 0, changed meanwhile 0, public copies archived 2, kept \(still linked\) 1`, applied.String())
 }
