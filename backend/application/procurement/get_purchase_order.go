@@ -16,9 +16,8 @@ type PurchaseOrderDetail struct {
 	LineItems     []procurementDomain.PurchaseOrderLineItem
 	// Documents is every file ever uploaded against this PO (create-time
 	// upload plus any later "Line Items > Upload Document" attachments),
-	// newest last -- FileURL is already a directly fetchable URL (see
-	// pms.FileStorage.Save), so the frontend can link straight to it with
-	// no extra endpoint.
+	// newest last. FileURL is where the file is stored, not a link: the
+	// file is private and read through getPurchaseOrderDocumentFile.
 	Documents []procurementDomain.PurchaseOrderDocument
 }
 

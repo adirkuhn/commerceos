@@ -104,7 +104,7 @@ func toGenLineItem(li procurementDomain.PurchaseOrderLineItem) genprocurement.Pu
 
 func toGenDocument(d procurementDomain.PurchaseOrderDocument) genprocurement.PurchaseOrderDocument {
 	return genprocurement.PurchaseOrderDocument{
-		Id: d.ID, PurchaseOrderId: d.PurchaseOrderID, FileUrl: d.FileURL, FileName: d.FileName,
+		Id: d.ID, PurchaseOrderId: d.PurchaseOrderID, FileName: d.FileName,
 		ContentType: d.ContentType, IsPotentialDuplicate: d.IsPotentialDuplicate, CreatedAt: d.CreatedAt,
 	}
 }
@@ -120,7 +120,7 @@ func toGenDocumentParsingJob(job procurementDomain.DocumentParsingJob) genprocur
 func toGenReceivingRecord(r procurementDomain.ReceivingRecord) genprocurement.ReceivingRecord {
 	return genprocurement.ReceivingRecord{
 		Id: r.ID, TenantId: r.TenantID, PurchaseOrderId: r.PurchaseOrderID,
-		InvoiceFileUrl: r.InvoiceFileURL, InvoiceFileName: r.InvoiceFileName, ContentType: r.ContentType,
+		InvoiceFileName: r.InvoiceFileName, ContentType: r.ContentType,
 		Status: genprocurement.ReceivingRecordStatus(r.Status), IsPotentialDuplicate: r.IsPotentialDuplicate,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}

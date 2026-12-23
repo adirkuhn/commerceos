@@ -480,6 +480,7 @@ type stubFileStorage struct {
 	getErr     error
 	deletedURL string
 	deleteErr  error
+	gotURL     string
 }
 
 func (s *stubFileStorage) Save(_ context.Context, _, _ string, data io.Reader) (string, error) {
@@ -500,7 +501,8 @@ func (s *stubFileStorage) Delete(_ context.Context, url string) error {
 	s.deletedURL = url
 	return nil
 }
-func (s *stubFileStorage) Get(_ context.Context, _ string) (io.ReadCloser, error) {
+func (s *stubFileStorage) Get(_ context.Context, url string) (io.ReadCloser, error) {
+	s.gotURL = url
 	if s.getErr != nil {
 		return nil, s.getErr
 	}

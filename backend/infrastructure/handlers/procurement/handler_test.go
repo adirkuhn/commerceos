@@ -749,7 +749,8 @@ func TestGetPurchaseOrderHandler_includesDocuments(t *testing.T) {
 	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/procurement/purchase-orders/po-1", nil)
 
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `"file_url":"https://uploads.example.com/tenant-1/abc.pdf"`)
+	assert.NotContains(t, w.Body.String(), "uploads.example.com", "the file is read through its own route, never by its stored location")
+	assert.NotContains(t, w.Body.String(), "file_url")
 	assert.Contains(t, w.Body.String(), `"file_name":"invoice.pdf"`)
 }
 
