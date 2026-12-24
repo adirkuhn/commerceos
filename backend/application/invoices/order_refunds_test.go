@@ -2,6 +2,7 @@ package invoices_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paymentmethods"
 	"github.com/adirkuhn/commerceos/domain/periods"
 )
 
@@ -533,4 +535,80 @@ func TestOrderTotalRepair_aNetInvoiceIsNotListed(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, got.Checked)
 	assert.Empty(t, got.Cases)
+}
+
+// Paid back on a day of a filed VAT period: the payment goes on the
+// invoice's issue date, as the order's payment does.
+func TestRefundChanged_aRefundPaidInALockedPeriodGoesOnTheIssueDate(t *testing.T) {
+	s := exampleOrder()
+	filed := today.AddDate(0, 0, -3)
+	s.lock = periods.Lock{VATTo: &filed}
+	s.refund("r-1", "li-a", 2)
+	_, inv := s.issuedByHandWith(t)
+
+	s.refunds.pay("r-1", today.AddDate(0, 0, -5))
+	require.NoError(t, s.service(t).RefundChanged(shopCtx(), "r-1"))
+
+	inv = s.invoice(t)
+	require.Len(t, inv.Payments, 2)
+	back := inv.Payments[1]
+	assert.Equal(t, *inv.IssueDate, back.PaidOn, "not in the filed period")
+	assert.Equal(t, "Refund 2 × Product A, order CO-1042", back.Note)
+	assert.Equal(t, int64(-2180), back.AmountMinor)
+}
+
+// A payment method that books on no account yet: the payment back waits
+// for its bank transaction, as any payment without one.
+func TestRefundChanged_aMethodWithoutAnAccountRecordsThePaymentWithoutOne(t *testing.T) {
+	s := exampleOrder()
+	s.bookings["woocommerce:revolut_cc"] = &paymentmethods.Booking{Name: "Revolut"}
+	s.refund("r-1", "li-b", 1)
+	s.refunds.pay("r-1", today)
+	_, inv := s.issuedByHandWith(t)
+
+	require.Equal(t, []int64{-545}, paymentsOf(inv), "the order's payment waits for its bank transaction; the refund was marked paid")
+	assert.Nil(t, inv.Payments[0].LedgerAccountID)
+}
+
+// failingRefunds fails where told to.
+type failingRefunds struct {
+	*memRefunds
+	find, unlink error
+}
+
+func (f failingRefunds) FindByID(ctx context.Context, id string) (*oms.SalesOrderRefund, error) {
+	if f.find != nil {
+		return nil, f.find
+	}
+	return f.memRefunds.FindByID(ctx, id)
+}
+
+func (f failingRefunds) UnlinkPayment(ctx context.Context, id string) (string, error) {
+	if f.unlink != nil {
+		return "", f.unlink
+	}
+	return f.memRefunds.UnlinkPayment(ctx, id)
+}
+
+func TestRefundChanged_aFailingReadIsReported(t *testing.T) {
+	s := exampleOrder()
+	boom := errors.New("boom")
+	svc := s.settleSetup.service(t).WithOrderRefunds(failingRefunds{memRefunds: s.refunds, find: boom})
+
+	assert.ErrorIs(t, svc.RefundChanged(shopCtx(), "r-1"), boom)
+	assert.NoError(t, s.settleSetup.service(t).RefundChanged(shopCtx(), "r-1"), "without refunds wired it is nothing")
+}
+
+func TestDeletePayment_aFailingUnlinkKeepsThePayment(t *testing.T) {
+	s := exampleOrder()
+	s.refund("r-1", "li-b", 1)
+	s.refunds.pay("r-1", today)
+	_, inv := s.issuedByHandWith(t)
+	boom := errors.New("boom")
+	svc := s.settleSetup.service(t).WithOrderRefunds(failingRefunds{memRefunds: s.refunds, unlink: boom}).WithPaymentRefs(s.refs)
+
+	_, err := svc.DeletePayment(shopCtx(), inv.ID, inv.Payments[1].ID)
+
+	assert.ErrorIs(t, err, boom)
+	assert.Len(t, s.invoice(t).Payments, 2)
 }
