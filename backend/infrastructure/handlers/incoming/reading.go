@@ -155,7 +155,7 @@ func readingOut(r incoming.Recognition) genincoming.Reading {
 func lineChoiceOut(c incoming.LineChoice) genincoming.LineChoice {
 	out := genincoming.LineChoice{Lines: make([]genincoming.ReadLine, 0, len(c.Lines)), PricesIncludeTax: c.PricesIncludeTax, Totals: totalsOut(c.Totals())}
 	for _, l := range c.Lines {
-		out.Lines = append(out.Lines, genincoming.ReadLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+		out.Lines = append(out.Lines, genincoming.ReadLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, UnitPrice: l.UnitPrice(),
 			VatCodeId: l.VATCodeID, VatRateBasisPoints: l.VATRateBasisPoints, LedgerAccountId: l.LedgerAccountID, AmountMinor: l.Amount()})
 	}
 	return out

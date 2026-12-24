@@ -126,8 +126,14 @@ type Line struct {
 	Description string
 	// QuantityMilli is the quantity in thousandths (1500 is 1.5).
 	QuantityMilli int64
-	// UnitPriceMinor includes VAT when the document's prices do.
+	// UnitPriceMinor includes VAT when the document's prices do. It is
+	// the unit price rounded half away from zero to the cent; the exact
+	// price is UnitPriceE4 (fuel and energy are priced to 3 or 4 decimals).
 	UnitPriceMinor int64
+	// UnitPriceFractionE4 is what the exact price has below the cent, in
+	// ten-thousandths of the currency, between -50 and 50: 1.879 is
+	// UnitPriceMinor 188 and fraction -10. Set both with SetUnitPriceE4.
+	UnitPriceFractionE4 int64
 	VATCodeID      *string
 	// VATRateBasisPoints is the VAT code's rate when the line was saved:
 	// the code may change later, the document must not.
@@ -141,8 +147,9 @@ type Line struct {
 	SelfAssessed bool
 }
 
-// Amount is quantity x unit price, rounded half away from zero.
-func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceMinor, 1000) }
+// Amount is quantity x the exact unit price, rounded once to the cent,
+// half away from zero.
+func (l Line) Amount() int64 { return roundDiv(l.QuantityMilli*l.UnitPriceE4(), 100000) }
 
 // Payment is money paid for a document; negative when paid back, as
 // money a supplier pays on a credit note is.
@@ -338,6 +345,7 @@ func (d *Document) Revise(in Input, now time.Time) error {
 	for i, l := range in.Lines {
 		l.Description = strings.TrimSpace(l.Description)
 		l.Position = i
+		l.SetUnitPriceE4(l.UnitPriceE4())
 		lines[i] = l
 	}
 	d.SupplierID = nonEmpty(in.SupplierID)

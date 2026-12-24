@@ -703,7 +703,11 @@ func (r *run) lines(ctx context.Context, details []mbimport.Detail, takes func(l
 		if err != nil {
 			return nil, err
 		}
-		l := Line{Description: mbimport.Text(d.Description), QuantityMilli: qty, UnitPriceMinor: price}
+		exact, err := mbimport.E4(d.Price)
+		if err != nil {
+			return nil, err
+		}
+		l := Line{Description: mbimport.Text(d.Description), QuantityMilli: qty, UnitPriceMinor: price, UnitPriceE4: exact}
 		if l.Description == "" {
 			l.Description = "-"
 		}

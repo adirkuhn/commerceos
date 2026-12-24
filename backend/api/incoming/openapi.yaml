@@ -605,7 +605,19 @@ components:
       properties:
         description: { type: string, maxLength: 500 }
         quantity_milli: { type: integer, format: int64 }
-        unit_price_minor: { type: integer, format: int64 }
+        unit_price_minor:
+          type: integer
+          format: int64
+          description: The unit price in cents. Ignored when unit_price is given.
+        unit_price:
+          type: string
+          pattern: '^-?\d+(\.\d+)?$'
+          example: '1.879'
+          description: >
+            The exact unit price, a decimal with a dot and up to 4 decimals
+            (fuel and energy are priced per litre or kWh to 3 or 4). Wins over
+            unit_price_minor. More than 4 decimals is 422
+            INCOMING_UNIT_PRICE_TOO_PRECISE.
         vat_code_id: { type: string, nullable: true, description: "one of the shop's active purchase VAT codes" }
         ledger_account_id: { type: string, nullable: true, description: "the line's category: a cost, expense or asset account. 422 LINE_CATEGORY_NOT_COST otherwise." }
 
@@ -661,12 +673,17 @@ components:
 
     Line:
       type: object
-      required: [id, description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      required: [id, description, quantity_milli, unit_price_minor, unit_price, vat_rate_basis_points, amount_minor]
       properties:
         id: { type: string }
         description: { type: string }
         quantity_milli: { type: integer, format: int64 }
-        unit_price_minor: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64, description: the unit price rounded half away from zero to the cent }
+        unit_price:
+          type: string
+          pattern: '^-?\d+\.\d{2,4}$'
+          example: '1.879'
+          description: The exact unit price with 2 to 4 decimals, as many as it has (1.879, 1.88, 10.00); the line's amount is quantity x this price, rounded once to the cent.
         vat_code_id: { type: string, nullable: true }
         vat_rate_basis_points: { type: integer }
         ledger_account_id: { type: string, nullable: true }
@@ -978,11 +995,16 @@ components:
         totals: { $ref: '#/components/schemas/Totals' }
     ReadLine:
       type: object
-      required: [description, quantity_milli, unit_price_minor, vat_rate_basis_points, amount_minor]
+      required: [description, quantity_milli, unit_price_minor, unit_price, vat_rate_basis_points, amount_minor]
       properties:
         description: { type: string }
         quantity_milli: { type: integer, format: int64 }
-        unit_price_minor: { type: integer, format: int64 }
+        unit_price_minor: { type: integer, format: int64, description: the unit price rounded half away from zero to the cent }
+        unit_price:
+          type: string
+          pattern: '^-?\d+\.\d{2,4}$'
+          example: '1.879'
+          description: The exact unit price with 2 to 4 decimals, as many as it has (1.879, 1.88, 10.00); the line's amount is quantity x this price, rounded once to the cent.
         vat_code_id: { type: string, nullable: true }
         vat_rate_basis_points: { type: integer }
         ledger_account_id: { type: string, nullable: true }

@@ -717,6 +717,8 @@
   "INCOMING_NO_LINES": "Adicione pelo menos uma linha.",
   "INCOMING_LINES_ON_GENERAL": "Um documento geral não tem linhas.",
   "INCOMING_TOO_MANY_LINES": "Um documento pode ter no máximo 500 linhas.",
+  "INCOMING_UNIT_PRICE_TOO_PRECISE": "Um preço unitário pode ter no máximo 4 casas decimais.",
+  "INCOMING_UNIT_PRICE_INVALID": "Um preço unitário deve ser um número, como 1,879.",
   "INCOMING_LINE_VAT_MISSING": "Cada linha precisa de uma alíquota de IVA de compra.",
   "INCOMING_LINE_DESCRIPTION_MISSING": "Cada linha precisa de uma descrição.",
   "INCOMING_LINE_QUANTITY_ZERO": "A quantidade de uma linha não pode ser zero.",

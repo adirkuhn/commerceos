@@ -8,7 +8,8 @@ import { Money } from '../format/amountVisibility'
 import { categoryHint, categoryLabel } from './categories'
 import { LineMemoryRemark, LineRemark } from './Remarks'
 import type { LineOrigin } from './types'
-import { formatQuantity, lineAmount, parseMinor, parseQuantity } from '../invoices/numbers'
+import { formatQuantity, parseQuantity } from '../invoices/numbers'
+import { formatUnitPrice, lineAmountE4, parseUnitPrice, unitPriceE4Of } from './unitPrice'
 
 // A line as typed: numbers stay text until they read as one.
 export interface LineDraft {
@@ -26,10 +27,10 @@ export function newLineDraft(vatCodeId: string | null): LineDraft {
   return { key: `new-${next}`, description: '', quantity: '1', price: '', vat_code_id: vatCodeId, ledger_account_id: null }
 }
 
-export function lineDraftFrom(l: { id: string; description: string; quantity_milli: number; unit_price_minor: number; vat_code_id?: string | null; ledger_account_id?: string | null }, language: string): LineDraft {
+export function lineDraftFrom(l: { id: string; description: string; quantity_milli: number; unit_price_minor: number; unit_price?: string; vat_code_id?: string | null; ledger_account_id?: string | null }, language: string): LineDraft {
   return {
     key: l.id, description: l.description, quantity: formatQuantity(l.quantity_milli, language),
-    price: (l.unit_price_minor / 100).toFixed(2), vat_code_id: l.vat_code_id ?? null, ledger_account_id: l.ledger_account_id ?? null,
+    price: formatUnitPrice(unitPriceE4Of(l)), vat_code_id: l.vat_code_id ?? null, ledger_account_id: l.ledger_account_id ?? null,
   }
 }
 
@@ -111,7 +112,7 @@ export function IncomingLines({ lines, origins = [], unsure = false, onChange, c
         <tbody>
           {lines.map((l, i) => {
             const qty = parseQuantity(l.quantity)
-            const price = parseMinor(l.price)
+            const price = parseUnitPrice(l.price)
             const origin = origins[i]
             const hint = accounts.length > 0 ? categories.find(c => c.id === (l.ledger_account_id ?? ''))?.hint : undefined
             return (
@@ -145,7 +146,7 @@ export function IncomingLines({ lines, origins = [], unsure = false, onChange, c
                   {applyLink(i, 'vat_code_id')}
                 </td>
                 <td className="py-1 text-right tabular-nums whitespace-nowrap overflow-hidden text-ellipsis text-ink-2">
-                  {qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : '—'}
+                  {qty !== null && price !== null ? <Money minor={lineAmountE4(qty, price)} currency={currency} /> : '—'}
                 </td>
                 <td className="py-1 pl-1">
                   {!readOnly && (

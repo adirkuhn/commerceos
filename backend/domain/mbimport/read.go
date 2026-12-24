@@ -47,6 +47,10 @@ func scaled(d Decimal, scale int64) (int64, error) {
 // decimals; they are rounded to cents.
 func Minor(d Decimal) (int64, error) { return scaled(d, 100) }
 
+// E4 reads an amount in ten-thousandths of the currency, rounded half
+// away from zero: a unit price such as 1.879 per litre is 18790.
+func E4(d Decimal) (int64, error) { return scaled(d, 10000) }
+
 // RateMicros is the exchange rate Moneybird used for an amount it also
 // keeps in the administration's currency (base): units of the amount's
 // currency per one unit of base, in millionths, as fx keeps rates. False

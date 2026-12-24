@@ -12,7 +12,8 @@ import { SearchSelect } from '../components/common/SearchSelect'
 import { useConfirm } from '../components/common/useConfirm'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { parseMinor, parseQuantity } from '../invoices/numbers'
+import { parseQuantity } from '../invoices/numbers'
+import { lineAmountE4, parseUnitPrice, unitPriceFields } from './unitPrice'
 import { incomingTotals, selfAssessed } from './totals'
 import { listSuppliers } from '../suppliers/api'
 import type { Supplier } from '../suppliers/types'
@@ -66,9 +67,9 @@ function inputOf(f: Form): IncomingInput | null {
   const lines = []
   for (const l of f.lines) {
     const q = parseQuantity(l.quantity)
-    const p = parseMinor(l.price)
+    const p = parseUnitPrice(l.price)
     if (q === null || p === null) return null
-    lines.push({ description: l.description, quantity_milli: q, unit_price_minor: p, vat_code_id: l.vat_code_id, ledger_account_id: l.ledger_account_id })
+    lines.push({ description: l.description, quantity_milli: q, ...unitPriceFields(p), vat_code_id: l.vat_code_id, ledger_account_id: l.ledger_account_id })
   }
   return {
     kind: f.kind, supplier_id: f.supplier_id, reference: f.reference, corrects_reference: f.kind === 'credit_note' ? f.corrects_reference : '',
@@ -87,8 +88,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 // description, its amount before VAT and the document's date.
 export function makeAssetPath(doc: IncomingDocument, line: LineDraft, index: number, codes: VatCode[], pricesIncludeTax: boolean): string {
   const qty = parseQuantity(line.quantity) ?? 0
-  const price = parseMinor(line.price) ?? 0
-  let net = Math.round((qty * price) / 1000)
+  const price = parseUnitPrice(line.price) ?? 0
+  let net = lineAmountE4(qty, price)
   const rate = codes.find(c => c.id === line.vat_code_id)?.rate_basis_points ?? 0
   if (pricesIncludeTax && rate > 0) net = Math.round((net * 10000) / (10000 + rate))
   const q = new URLSearchParams({ document: doc.id, position: String(index), name: line.description, cost: String(net),
@@ -288,10 +289,10 @@ export function IncomingDocumentPage({ token, id, onBack, onOpen, canMakeAssets 
     if (!form) return null
     const lines = form.lines.flatMap(l => {
       const q = parseQuantity(l.quantity)
-      const p = parseMinor(l.price)
+      const p = parseUnitPrice(l.price)
       if (q === null || p === null) return []
       const code = codes.find(c => c.id === l.vat_code_id)
-      return [{ quantity_milli: q, unit_price_minor: p, vat_rate_basis_points: code?.rate_basis_points ?? 0, self_assessed: selfAssessed(code?.boxes) }]
+      return [{ quantity_milli: q, unit_price_e4: p, vat_rate_basis_points: code?.rate_basis_points ?? 0, self_assessed: selfAssessed(code?.boxes) }]
     })
     return incomingTotals(lines, form.prices_include_tax)
   }, [form, codes])

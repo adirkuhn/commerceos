@@ -717,6 +717,8 @@
   "INCOMING_NO_LINES": "Add at least one line.",
   "INCOMING_LINES_ON_GENERAL": "A general document has no lines.",
   "INCOMING_TOO_MANY_LINES": "A document can have at most 500 lines.",
+  "INCOMING_UNIT_PRICE_TOO_PRECISE": "A unit price can have at most 4 decimals.",
+  "INCOMING_UNIT_PRICE_INVALID": "A unit price must be a number, such as 1.879.",
   "INCOMING_LINE_VAT_MISSING": "Every line needs a purchase VAT rate.",
   "INCOMING_LINE_DESCRIPTION_MISSING": "Every line needs a description.",
   "INCOMING_LINE_QUANTITY_ZERO": "A line's quantity cannot be zero.",

@@ -4,8 +4,9 @@ import { test, expect, api, mintToken } from './fixtures'
 // page, booked and paid by hand. Every document the test made (found by
 // its file name) is deleted again, and the modules it switched on are
 // switched off again.
-type Doc = { id: string; status: string; payments: { id: string }[] }
-type VatCode = { id: string; kind: string; active: boolean }
+type Doc = { id: string; status: string; payments: { id: string }[]; lines: { unit_price: string; unit_price_minor: number; amount_minor: number }[]
+  totals: { gross_minor: number; vat_minor: number; net_minor: number } }
+type VatCode = { id: string; kind: string; active: boolean; rate_basis_points: number }
 type Mod = { id: string; enabled: boolean }
 
 const FILE = 'e2e-incoming-receipt.pdf'
@@ -71,5 +72,52 @@ test.describe('incoming documents', () => {
     await page.getByRole('main').getByRole('button', { name: 'Incoming', exact: true }).first().click()
     const row = page.getByRole('row').filter({ hasText: 'R-1001' })
     await expect(row.getByTestId('incoming-state')).toHaveText('Paid')
+  })
+
+  // #293: fuel is priced per litre to 3 decimals. 40.25 l at 1.879 incl.
+  // 21% VAT is 75.63 (VAT 13.13, net 62.50), on the page as it is typed and
+  // after saving and reloading.
+  test('a unit price with 3 decimals adds up as the receipt does', async ({ page, request, token }) => {
+    const vat = (await api<VatCode[]>(request, token, '/vat-codes', { method: 'GET' }))
+      .find(c => c.kind === 'purchase' && c.active && c.rate_basis_points === 2100)
+    test.skip(!vat, 'tenant needs an active 21% purchase VAT code')
+
+    await page.goto('/incoming')
+    await page.getByLabel('Add as').selectOption('receipt')
+    await page.getByTestId('incoming-file-input').setInputFiles({ name: FILE, mimeType: 'application/pdf', buffer: PDF })
+    await page.getByRole('button', { name: FILE }).click()
+    await expect(page.getByRole('button', { name: FILE, pressed: true })).toBeVisible()
+    await expect(page).toHaveURL(/\/incoming\/[0-9a-f-]{36}/)
+    const id = /\/incoming\/([0-9a-f-]{36})/.exec(page.url())![1]
+
+    // A draft receipt with one line at the 21% code, prices incl. VAT.
+    await api(request, token, `/incoming-documents/${id}`, { method: 'PUT', body: {
+      kind: 'receipt', supplier_id: null, reference: 'R-FUEL-1', corrects_reference: null, document_date: '2026-03-01', due_date: null,
+      currency: 'EUR', prices_include_tax: true, notes: null,
+      lines: [{ description: 'Diesel', quantity_milli: 1000, unit_price_minor: 100, vat_code_id: vat!.id, ledger_account_id: null }],
+    } })
+    await page.reload()
+
+    await page.getByRole('button', { name: 'Change lines' }).click()
+    await page.getByLabel('Qty 1').fill('40.25')
+    await page.getByLabel('Price 1').fill('1,879')
+    await expect(page.getByLabel('Price 1')).not.toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByTestId('incoming-gross')).toContainText('75.63')
+    await expect(page.getByTestId('incoming-vat-2100')).toContainText('13.13')
+    await expect(page.getByTestId('incoming-net')).toContainText('62.50')
+    await expect(page.getByText('Saved')).toBeVisible()
+
+    const saved = await api<Doc>(request, token, `/incoming-documents/${id}`, { method: 'GET' })
+    expect(saved.lines[0]).toMatchObject({ unit_price: '1.879', unit_price_minor: 188, amount_minor: 7563 })
+    expect(saved.totals).toMatchObject({ gross_minor: 7563, vat_minor: 1313, net_minor: 6250 })
+
+    await page.reload()
+    await expect(page.getByTestId('incoming-gross')).toContainText('75.63')
+    await page.getByRole('button', { name: 'Change lines' }).click()
+    await expect(page.getByLabel('Price 1')).toHaveValue('1.879')
+
+    // More than 4 decimals is refused on the page.
+    await page.getByLabel('Price 1').fill('1.87999')
+    await expect(page.getByLabel('Price 1')).toHaveAttribute('aria-invalid', 'true')
   })
 })

@@ -189,7 +189,7 @@ describe('reading a document', () => {
 
   it('fills empty categories and the due date from the supplier picked', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ supplier_id: null, due_date: null,
-      lines: [{ id: 'l1', description: 'Diesel 40 L', quantity_milli: 1000, unit_price_minor: 5000, vat_code_id: null, vat_rate_basis_points: 0, ledger_account_id: null, amount_minor: 5000 }] }))
+      lines: [{ id: 'l1', description: 'Diesel 40 L', quantity_milli: 1000, unit_price_minor: 5000, unit_price: '50.00', vat_code_id: null, vat_rate_basis_points: 0, ledger_account_id: null, amount_minor: 5000 }] }))
     vi.mocked(api.updateIncoming).mockImplementation(async () => incomingDoc())
     vi.mocked(api.supplierHints).mockResolvedValue({ payment_term_days: 30, lines: [{ description_key: 'diesel', ledger_account_id: 'acc-fuel', vat_code_id: 'p21' }] })
     page()

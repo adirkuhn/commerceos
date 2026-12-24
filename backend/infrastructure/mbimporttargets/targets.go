@@ -555,6 +555,14 @@ func (t *Targets) LinkPurchase(ctx context.Context, documentID string, in appmb.
 	return out, nil
 }
 
+// purchaseLine is a Moneybird purchase line as entered here, at its exact
+// unit price.
+func purchaseLine(l appmb.Line) appincoming.LineInput {
+	exact := l.UnitPriceE4
+	return appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+		UnitPriceE4: &exact, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
+}
+
 // filledFrom is a draft's content with its empty fields filled from the
 // purchase: its own fields and lines stay.
 func filledFrom(d incoming.Document, in appmb.Purchase) appincoming.UpdateInput {
@@ -575,15 +583,15 @@ func filledFrom(d incoming.Document, in appmb.Purchase) appincoming.UpdateInput 
 		out.DueDate = &due
 	}
 	for _, l := range d.Lines {
+		exact := l.UnitPriceE4()
 		out.Lines = append(out.Lines, appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli,
-			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+			UnitPriceMinor: l.UnitPriceMinor, UnitPriceE4: &exact, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
 	}
 	if len(d.Lines) == 0 {
 		out.Kind = purchaseKind(in)
 		out.Currency, out.PricesIncludeTax = in.Currency, in.PricesIncludeTax
 		for _, l := range in.Lines {
-			out.Lines = append(out.Lines, appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli,
-				UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID})
+			out.Lines = append(out.Lines, purchaseLine(l))
 		}
 	}
 	return out
@@ -601,8 +609,7 @@ func (t *Targets) RecordPurchase(ctx context.Context, in appmb.Purchase) (string
 	}
 	lines := make([]appincoming.LineInput, len(in.Lines))
 	for i, l := range in.Lines {
-		lines[i] = appincoming.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
-			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
+		lines[i] = purchaseLine(l)
 	}
 	date := in.Date
 	due := in.DueDate

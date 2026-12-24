@@ -48,9 +48,12 @@ type File struct {
 
 // LineInput is a line as entered.
 type LineInput struct {
-	Description     string
-	QuantityMilli   int64
-	UnitPriceMinor  int64
+	Description    string
+	QuantityMilli  int64
+	UnitPriceMinor int64
+	// UnitPriceE4 is the exact unit price in ten-thousandths (1.879 is
+	// 18790); when set it wins over UnitPriceMinor.
+	UnitPriceE4     *int64
 	VATCodeID       *string
 	LedgerAccountID *string
 }
@@ -427,6 +430,9 @@ func (s *Service) lines(ctx context.Context, in []LineInput) ([]incoming.Line, e
 	out := make([]incoming.Line, len(in))
 	for i, l := range in {
 		line := incoming.Line{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, LedgerAccountID: nonEmpty(l.LedgerAccountID)}
+		if l.UnitPriceE4 != nil {
+			line.SetUnitPriceE4(*l.UnitPriceE4)
+		}
 		if id := nonEmpty(l.VATCodeID); id != nil {
 			code, ok := codes[*id]
 			if !ok {

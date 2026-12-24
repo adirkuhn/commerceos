@@ -813,7 +813,7 @@ func TestRunDue_imports_the_whole_administration(t *testing.T) {
 	inv := f.shop.invoices[0]
 	assert.Equal(t, "2026-0001", inv.Number)
 	assert.Equal(t, "cust-1", *inv.CustomerID)
-	assert.Equal(t, []appmb.Line{{Description: "Carne Seca", QuantityMilli: 2000, UnitPriceMinor: 1250, VATCodeID: str("sales_high"), LedgerAccountID: str("rev")}}, inv.Lines)
+	assert.Equal(t, []appmb.Line{{Description: "Carne Seca", QuantityMilli: 2000, UnitPriceMinor: 1250, UnitPriceE4: 125000, VATCodeID: str("sales_high"), LedgerAccountID: str("rev")}}, inv.Lines)
 	assert.Nil(t, inv.Original, "the PDF comes in at the end")
 	assert.Equal(t, map[string]string{"inv-1": "%PDF-10"}, f.shop.originals, "the second has no PDF in Moneybird")
 	assert.Equal(t, "vat-added-1", *f.shop.invoices[1].Lines[0].VATCodeID, "6% had no code: one was added")
@@ -828,6 +828,7 @@ func TestRunDue_imports_the_whole_administration(t *testing.T) {
 	assert.Equal(t, "sup-1", *p.SupplierID)
 	assert.Equal(t, "acc-4700", *p.Lines[0].LedgerAccountID)
 	assert.Equal(t, "purchase_high", *p.Lines[0].VATCodeID)
+	assert.Equal(t, int64(1000000), p.Lines[0].UnitPriceE4, "the exact price, to 4 decimals")
 	assert.Equal(t, []appmb.File{{Name: "inv-9.pdf", Data: []byte("%PDF-40")}}, p.Files)
 
 	// The contact no document named becomes a customer; the others are not

@@ -114,7 +114,7 @@ func (r *IncomingDocumentRepo) stored(ctx context.Context, where string, args []
 		return []incoming.Stored{}, nil
 	}
 	var lines []incomingLineModel
-	if err := scan("lines", &lines, `SELECT l.document_id, l.position, l.quantity_milli, l.unit_price_minor, l.vat_rate_basis_points, `+selfAssessedSQL()+`
+	if err := scan("lines", &lines, `SELECT l.document_id, l.position, l.quantity_milli, l.unit_price_minor, l.unit_price_fraction_e4, l.vat_rate_basis_points, `+selfAssessedSQL()+`
 		FROM incoming_document_lines l LEFT JOIN vat_codes vc ON vc.id = l.vat_code_id
 		WHERE `+in("l.document_id")+` ORDER BY l.document_id, l.position`, 1); err != nil {
 		return nil, err
@@ -168,7 +168,7 @@ func (r *IncomingDocumentRepo) stored(ctx context.Context, where string, args []
 	for _, l := range lines {
 		if i, ok := at[l.DocumentID]; ok {
 			out[i].Lines = append(out[i].Lines, incoming.Line{Position: l.Position, QuantityMilli: l.QuantityMilli,
-				UnitPriceMinor: l.UnitPriceMinor, VATRateBasisPoints: l.VATRateBasisPoints, SelfAssessed: l.SelfAssessed})
+				UnitPriceMinor: l.UnitPriceMinor, UnitPriceFractionE4: l.UnitPriceFractionE4, VATRateBasisPoints: l.VATRateBasisPoints, SelfAssessed: l.SelfAssessed})
 		}
 	}
 	for _, f := range files {

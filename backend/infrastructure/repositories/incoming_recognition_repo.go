@@ -54,12 +54,15 @@ type recognitionLineChoice struct {
 }
 
 type choiceLine struct {
-	Description        string  `json:"description"`
-	QuantityMilli      int64   `json:"quantity_milli"`
-	UnitPriceMinor     int64   `json:"unit_price_minor"`
-	VATCodeID          *string `json:"vat_code_id,omitempty"`
-	VATRateBasisPoints int     `json:"vat_rate_basis_points"`
-	LedgerAccountID    *string `json:"ledger_account_id,omitempty"`
+	Description    string `json:"description"`
+	QuantityMilli  int64  `json:"quantity_milli"`
+	UnitPriceMinor int64  `json:"unit_price_minor"`
+	// UnitPriceFractionE4 is the price below the cent (incoming.Line);
+	// absent in a choice saved before #293.
+	UnitPriceFractionE4 int64   `json:"unit_price_fraction_e4,omitempty"`
+	VATCodeID           *string `json:"vat_code_id,omitempty"`
+	VATRateBasisPoints  int     `json:"vat_rate_basis_points"`
+	LedgerAccountID     *string `json:"ledger_account_id,omitempty"`
 }
 
 func (incomingRecognitionModel) TableName() string { return "incoming_recognitions" }
@@ -189,7 +192,7 @@ func lineChoiceOf(tx *gorm.DB, raw []byte) (*incoming.LineChoice, error) {
 	}
 	out := &incoming.LineChoice{LineOrigins: c.LineOrigins, PricesIncludeTax: c.PricesIncludeTax, Marks: c.Marks, Origins: c.Origins}
 	for _, l := range c.Lines {
-		line := incoming.Line{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+		line := incoming.Line{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, UnitPriceFractionE4: l.UnitPriceFractionE4,
 			VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID}
 		if l.VATCodeID != nil {
 			line.SelfAssessed = self[*l.VATCodeID]
@@ -206,7 +209,7 @@ func lineChoiceJSON(c *incoming.LineChoice) ([]byte, error) {
 	}
 	out := recognitionLineChoice{Lines: []choiceLine{}, LineOrigins: c.LineOrigins, PricesIncludeTax: c.PricesIncludeTax, Marks: c.Marks, Origins: c.Origins}
 	for _, l := range c.Lines {
-		out.Lines = append(out.Lines, choiceLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+		out.Lines = append(out.Lines, choiceLine{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, UnitPriceFractionE4: l.UnitPriceFractionE4,
 			VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID})
 	}
 	return json.Marshal(out)

@@ -717,6 +717,8 @@
   "INCOMING_NO_LINES": "Voeg minstens één regel toe.",
   "INCOMING_LINES_ON_GENERAL": "Een algemeen document heeft geen regels.",
   "INCOMING_TOO_MANY_LINES": "Een document heeft hoogstens 500 regels.",
+  "INCOMING_UNIT_PRICE_TOO_PRECISE": "Een stuksprijs heeft hoogstens 4 decimalen.",
+  "INCOMING_UNIT_PRICE_INVALID": "Een stuksprijs moet een getal zijn, zoals 1,879.",
   "INCOMING_LINE_VAT_MISSING": "Elke regel heeft een inkoop-btw-tarief nodig.",
   "INCOMING_LINE_DESCRIPTION_MISSING": "Elke regel heeft een omschrijving nodig.",
   "INCOMING_LINE_QUANTITY_ZERO": "Het aantal op een regel kan niet nul zijn.",
