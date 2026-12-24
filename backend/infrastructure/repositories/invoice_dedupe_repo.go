@@ -219,6 +219,10 @@ func (r *InvoiceRepo) Merge(ctx context.Context, keepID, dropID string) (invoice
 		return out, fmt.Errorf("invoiceRepo.Merge payments: %w", moved.Error)
 	}
 	out.Payments = int(moved.RowsAffected)
+	// The order refunds recorded on drop are recorded on keep now (#295).
+	if err := tx.Exec(`UPDATE sales_order_refunds SET invoice_id = @keep WHERE invoice_id = @drop`, args).Error; err != nil {
+		return out, fmt.Errorf("invoiceRepo.Merge refunds: %w", err)
+	}
 
 	// The order and the recurring invoice it came from move when keep has
 	// none; an order has one invoice, so drop lets go of it first. One

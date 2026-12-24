@@ -38,7 +38,20 @@ type Payment struct {
 	// was booked on (paid from a loan, a difference written off); nil
 	// waits on the suspense account for its bank transaction.
 	LedgerAccountID *string
-	CreatedAt       time.Time
+	// Refund is the order refund a negative payment records paid back
+	// (read only); nil for any other payment.
+	Refund    *PaymentRefund
+	CreatedAt time.Time
+}
+
+// PaymentRefund is the refund of a sales order (domain/oms) a payment
+// records paid back, as the invoice shows it.
+type PaymentRefund struct {
+	ID           string
+	SalesOrderID string
+	OrderNumber  string
+	ItemName     string
+	Quantity     int64
 }
 
 // Waiting says the payment waits on the suspense account for its bank

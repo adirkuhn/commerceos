@@ -108,5 +108,9 @@ func (r *InvoiceRepo) MovePayments(ctx context.Context, fromID, toID string) (in
 	if res.Error != nil {
 		return 0, fmt.Errorf("invoiceRepo.MovePayments: %w", res.Error)
 	}
+	// The order refunds recorded on it go with its payments (#295).
+	if err := tx.Exec(`UPDATE sales_order_refunds SET invoice_id = ? WHERE invoice_id = ?`, toID, fromID).Error; err != nil {
+		return 0, fmt.Errorf("invoiceRepo.MovePayments refunds: %w", err)
+	}
 	return int(res.RowsAffected), nil
 }

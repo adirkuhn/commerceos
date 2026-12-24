@@ -47,6 +47,8 @@ type invoiceModel struct {
 	SenderIdentityID *string `gorm:"column:sender_identity_id;type:uuid"`
 	PaymentText      *string
 	External         bool
+	LinesEdited      bool
+	RefundReview     bool
 	FileURL          *string
 	FileName         *string
 	CreatedAt        time.Time
@@ -498,12 +500,46 @@ func (r *InvoiceRepo) paymentsOf(tx *gorm.DB, ids []string) (map[string][]invoic
 	if err := tx.Where("invoice_id IN ?", ids).Order("paid_on, created_at").Find(&rows).Error; err != nil {
 		return nil, fmt.Errorf("invoiceRepo payments: %w", err)
 	}
+	refunds, err := r.paymentRefundsOf(tx, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string][]invoices.Payment{}
 	for _, p := range rows {
 		out[p.InvoiceID] = append(out[p.InvoiceID], invoices.Payment{
 			ID: p.ID, InvoiceID: p.InvoiceID, PaidOn: *utcDate(&p.PaidOn), AmountMinor: p.AmountMinor, Note: p.Note,
 			BankTransactionID: p.BankTransactionID, BankLink: p.BankLink, LedgerAccountID: p.LedgerAccountID, CreatedAt: p.CreatedAt,
+			Refund: refunds[p.ID],
 		})
+	}
+	return out, nil
+}
+
+// paymentRefundsOf reads the order refunds the negative payments among
+// rows record paid back (#295), by payment id.
+func (r *InvoiceRepo) paymentRefundsOf(tx *gorm.DB, rows []invoicePaymentModel) (map[string]*invoices.PaymentRefund, error) {
+	var negative []string
+	for _, p := range rows {
+		if p.AmountMinor < 0 {
+			negative = append(negative, p.ID)
+		}
+	}
+	out := map[string]*invoices.PaymentRefund{}
+	if len(negative) == 0 {
+		return out, nil
+	}
+	var refunds []struct {
+		ID, InvoicePaymentID, SalesOrderID, OrderNumber, ItemName string
+		Quantity                                                  int64
+	}
+	if err := tx.Raw(`SELECT sr.id, sr.invoice_payment_id, sr.sales_order_id, o.number AS order_number, sr.item_name, sr.quantity
+		FROM sales_order_refunds sr JOIN sales_orders o ON o.id = sr.sales_order_id AND o.tenant_id = sr.tenant_id
+		WHERE sr.invoice_payment_id IN ?`, negative).Scan(&refunds).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo payment refunds: %w", err)
+	}
+	for _, x := range refunds {
+		out[x.InvoicePaymentID] = &invoices.PaymentRefund{ID: x.ID, SalesOrderID: x.SalesOrderID, OrderNumber: x.OrderNumber,
+			ItemName: x.ItemName, Quantity: x.Quantity}
 	}
 	return out, nil
 }
@@ -581,6 +617,7 @@ func invoiceToModel(inv *invoices.Invoice) invoiceModel {
 	}
 	return invoiceModel{
 		External: inv.External, FileURL: fileURL, FileName: fileName, PaymentText: paymentText,
+		LinesEdited: inv.LinesEdited, RefundReview: inv.RefundReview,
 		ID: inv.ID, TenantID: inv.TenantID, Number: inv.Number, Status: string(inv.Status),
 		CustomerID: inv.CustomerID, SalesOrderID: inv.SalesOrderID,
 		BillToName: b.Name, BillToAttention: b.Attention, BillToAddress1: b.Address1, BillToAddress2: b.Address2,
@@ -609,6 +646,7 @@ func invoiceFromModel(m invoiceModel, lines []invoices.Line) invoices.Invoice {
 	}
 	return invoices.Invoice{
 		External: m.External, File: file, PaymentText: paymentText,
+		LinesEdited: m.LinesEdited, RefundReview: m.RefundReview,
 		ID: m.ID, TenantID: m.TenantID, Number: m.Number, Status: invoices.Status(m.Status),
 		CustomerID: m.CustomerID, SalesOrderID: m.SalesOrderID,
 		BillTo: invoices.BillTo{
