@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -190,4 +191,68 @@ func (r *SalesOrderRefundRepo) OpenMinorUnitsBySalesOrder(ctx context.Context, s
 		out[row.SalesOrderID] = row.Open
 	}
 	return out, nil
+}
+
+var _ omsDomain.SalesOrderRefundLinks = (*SalesOrderRefundRepo)(nil)
+
+func (r *SalesOrderRefundRepo) LinkInvoice(ctx context.Context, salesOrderID, invoiceID string) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The invoice's foreign key is (tenant_id, invoice_id): another shop's
+	// invoice is refused by the database.
+	var ids []string
+	if err := tx.Raw(`UPDATE sales_order_refunds SET invoice_id = ?
+		WHERE sales_order_id = ? AND invoice_id IS NULL
+		RETURNING id`, invoiceID, salesOrderID).Scan(&ids).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderRefundRepo.LinkInvoice: %w", err)
+	}
+	return ids, nil
+}
+
+func (r *SalesOrderRefundRepo) LinkPayment(ctx context.Context, refundID, paymentID string) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	// Checked first: a refused update would abort the caller's
+	// transaction. The unique index still holds against a race.
+	var taken int64
+	if err := tx.Model(&salesOrderRefundModel{}).Where("invoice_payment_id = ? AND id <> ?", paymentID, refundID).
+		Count(&taken).Error; err != nil {
+		return false, fmt.Errorf("salesOrderRefundRepo.LinkPayment: %w", err)
+	}
+	if taken > 0 {
+		return false, omsDomain.ErrRefundPaymentLinked
+	}
+	// Only a payment of the refund's own invoice, so of its own shop.
+	res := tx.Exec(`UPDATE sales_order_refunds sr SET invoice_payment_id = ip.id
+		FROM invoice_payments ip
+		WHERE sr.id = ? AND sr.invoice_payment_id IS NULL AND ip.id = ?
+		  AND ip.invoice_id = sr.invoice_id AND ip.tenant_id = sr.tenant_id`, refundID, paymentID)
+	var pgErr *pgconn.PgError
+	if errors.As(res.Error, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "sales_order_refunds_invoice_payment_key" {
+		return false, omsDomain.ErrRefundPaymentLinked
+	}
+	if res.Error != nil {
+		return false, fmt.Errorf("salesOrderRefundRepo.LinkPayment: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
+func (r *SalesOrderRefundRepo) UnlinkPayment(ctx context.Context, paymentID string) (string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return "", err
+	}
+	var ids []string
+	if err := tx.Raw(`UPDATE sales_order_refunds SET invoice_payment_id = NULL WHERE invoice_payment_id = ? RETURNING id`, paymentID).
+		Scan(&ids).Error; err != nil {
+		return "", fmt.Errorf("salesOrderRefundRepo.UnlinkPayment: %w", err)
+	}
+	if len(ids) == 0 {
+		return "", nil
+	}
+	return ids[0], nil
 }

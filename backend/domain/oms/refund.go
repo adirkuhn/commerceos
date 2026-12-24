@@ -142,3 +142,33 @@ type SalesOrderRefundRepository interface {
 	// the orders that owe anything.
 	OpenMinorUnitsBySalesOrder(ctx context.Context, salesOrderIDs []string) (map[string]int64, error)
 }
+
+var (
+	// ErrRefundPaymentLinked: an invoice payment records one refund at
+	// most (the database holds it).
+	ErrRefundPaymentLinked = errs.New("SALES_ORDER_REFUND_PAYMENT_LINKED", "this invoice payment already records another refund")
+)
+
+// SalesOrderRefundLinks links refunds to the invoicing documents that
+// record them (#295): the order's invoice, made net of them, and the
+// negative invoice payment that records one paid back. A link names only a
+// document of the refund's own shop. Every method runs in the caller's
+// tenant.WithTenant transaction.
+type SalesOrderRefundLinks interface {
+	// ListBySalesOrder is the order's refunds, oldest first.
+	ListBySalesOrder(ctx context.Context, salesOrderID string) (SalesOrderRefunds, error)
+	// FindByID is one refund; ErrSalesOrderRefundNotFound when there is
+	// none.
+	FindByID(ctx context.Context, refundID string) (*SalesOrderRefund, error)
+	// LinkInvoice links the order's refunds that name no invoice yet to
+	// invoiceID, and returns the ids of those it linked.
+	LinkInvoice(ctx context.Context, salesOrderID, invoiceID string) ([]string, error)
+	// LinkPayment links the refund to paymentID, a payment of the
+	// refund's invoice. false: the refund has a payment already, names
+	// no invoice, or paymentID is not a payment of its invoice.
+	// ErrRefundPaymentLinked when the payment records another refund.
+	LinkPayment(ctx context.Context, refundID, paymentID string) (bool, error)
+	// UnlinkPayment takes paymentID off the refund that links it, and
+	// returns that refund's id; "" when none does.
+	UnlinkPayment(ctx context.Context, paymentID string) (string, error)
+}

@@ -139,6 +139,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithOrderRepair(OrderRepair(db)).
 		WithReopen(Reopen(db)).
 		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)).
+		WithOrderRefunds(repositories.NewSalesOrderRefundRepo(db)).
 		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
 			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
 }
@@ -372,7 +373,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 	for _, p := range inv.Payments {
 		payments = append(payments, geninvoices.Payment{
 			Id: p.ID, PaidOn: openapi_types.Date{Time: p.PaidOn}, AmountMinor: p.AmountMinor, Note: p.Note, CreatedAt: p.CreatedAt,
-			BankTransactionId: p.BankTransactionID, BankLink: geninvoices.PaymentBankLink(p.BankLink),
+			BankTransactionId: p.BankTransactionID, BankLink: geninvoices.PaymentBankLink(p.BankLink), Refund: paymentRefund(p.Refund),
 		})
 	}
 	notes := make([]geninvoices.CreditNoteRef, 0, len(inv.CreditNotes))
@@ -389,6 +390,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(today), RemindersSent: inv.RemindersSent, SentAt: inv.SentAt,
 		External: inv.External, FileName: fileName(inv.File),
 		CreditsInvoiceId: inv.CreditsInvoiceID, CreditsInvoiceNumber: inv.CreditsNumber,
+		LinesEdited: &inv.LinesEdited, RefundReview: &inv.RefundReview,
 		Payments: payments, CreditNotes: notes, Settlement: settlement,
 		CustomerId: inv.CustomerID, SalesOrderId: inv.SalesOrderID,
 		BillTo: geninvoices.BillTo{
@@ -402,6 +404,15 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		Totals:    geninvoices.Totals{NetMinor: t.Net, VatMinor: t.VAT, GrossMinor: t.Gross, ByRate: byRate},
 		CreatedAt: inv.CreatedAt, UpdatedAt: inv.UpdatedAt,
 	}
+}
+
+// paymentRefund is the order refund a payment records paid back; nil for
+// none.
+func paymentRefund(r *invoices.PaymentRefund) *geninvoices.PaymentRefund {
+	if r == nil {
+		return nil
+	}
+	return &geninvoices.PaymentRefund{Id: r.ID, SalesOrderId: r.SalesOrderID, OrderNumber: r.OrderNumber, ItemName: r.ItemName, Quantity: r.Quantity}
 }
 
 func fileName(f *invoices.ExternalFile) *string {
@@ -577,7 +588,7 @@ func fail(c *gin.Context, err error) {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case reopenRefused(err):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
-	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
+	case errors.Is(err, invoices.ErrNotDraft), errors.Is(err, invoices.ErrOrderAlreadyInvoiced), errors.Is(err, invoices.ErrOrderFullyRefunded),
 		errors.Is(err, invoices.ErrNotIssued), errors.Is(err, invoices.ErrPaymentOnCreditNote),
 		errors.Is(err, invoices.ErrCreditOfCreditNote), errors.Is(err, invoices.ErrNothingToCredit),
 		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrExternalCredited), errors.Is(err, invoices.ErrNumberTaken),

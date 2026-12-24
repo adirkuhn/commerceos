@@ -100,6 +100,13 @@ func (r *PaymentDedupeRepo) Remove(ctx context.Context, kind paydedupe.Kind, kee
 			WHERE k.id = @keep AND d.id = @drop AND k.payment_batch_item_id IS NULL
 				AND k.bank_transaction_id IS NOT NULL AND k.bank_transaction_id = d.bank_transaction_id`)
 	}
+	if kind == paydedupe.OnInvoice {
+		// The order refund drop recorded paid back is recorded by keep
+		// now, unless keep records one of its own (#295).
+		stmts = append(stmts, `UPDATE sales_order_refunds SET invoice_payment_id = @keep
+			WHERE invoice_payment_id = @drop
+			  AND NOT EXISTS (SELECT 1 FROM sales_order_refunds o WHERE o.invoice_payment_id = @keep)`)
+	}
 	stmts = append(stmts, `DELETE FROM `+t[0]+` WHERE id = @drop`)
 	for _, q := range stmts {
 		if err := tx.Exec(q, args).Error; err != nil {

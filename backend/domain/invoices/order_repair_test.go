@@ -135,3 +135,66 @@ func TestUnfoldedDescription(t *testing.T) {
 	assert.Equal(t, "Reworded", invoices.UnfoldedDescription("Reworded", "Product E", 5))
 	assert.Equal(t, "Shipping", invoices.UnfoldedDescription("Shipping", "", 1))
 }
+
+// copiedFrom is an invoice made from items as CommerceOS makes it since
+// #116: each line copied as charged.
+func copiedFrom(items []oms.SalesOrderLineItem) invoices.Invoice {
+	inv := issued()
+	inv.Lines = nil
+	for _, li := range items {
+		l := line(li.Name, li.Quantity*1000, 0, 900)
+		l.SetCopied(li.TotalExclTax(), li.TotalTaxMinorUnits, false)
+		inv.Lines = append(inv.Lines, l)
+	}
+	return inv
+}
+
+// The issue's example (#295): Product B refunded before invoicing.
+func refundedOrder() ([]oms.SalesOrderLineItem, int64) {
+	return []oms.SalesOrderLineItem{
+		{Name: "Product A", Quantity: 2, TotalMinorUnits: 2000, TotalTaxMinorUnits: 180},
+		{Name: "Product B", Quantity: 1, TotalMinorUnits: 500, TotalTaxMinorUnits: 45, RefundedQuantity: 1, RefundedAmountMinorUnits: 545},
+		{Name: "Shipping", Kind: oms.LineKindShipping, Quantity: 1, TotalMinorUnits: 500, TotalTaxMinorUnits: 45},
+	}, 3270
+}
+
+func TestRepairReasonOf_aNetInvoiceOfARefundedOrderIsRight(t *testing.T) {
+	items, total := refundedOrder()
+	net := copiedFrom(oms.InvoicedLines(items))
+	require.Equal(t, int64(2725), net.Totals().Gross)
+	assert.Equal(t, invoices.RepairReason(""), invoices.RepairReasonOf(net, total, items))
+	action, skip := invoices.PlanRepair(net, "EUR", total, items, false, false)
+	assert.Equal(t, invoices.RepairNone, action)
+	assert.Equal(t, invoices.RepairSkip(""), skip)
+}
+
+// Issued before the refund, the invoice charges the whole order: that is
+// the credit note's to put right, not a total to repair.
+func TestRepairReasonOf_anInvoiceOfTheWholeOrderBeforeItsRefundIsNotRepaired(t *testing.T) {
+	items, total := refundedOrder()
+	full := copiedFrom(items)
+	require.Equal(t, total, full.Totals().Gross)
+	assert.Equal(t, invoices.RepairReason(""), invoices.RepairReasonOf(full, total, items))
+}
+
+func TestRepairReasonOf_aNetInvoiceACentOffIsRepairedToTheNetTotal(t *testing.T) {
+	items, total := repairOrder()
+	items = append(items, oms.SalesOrderLineItem{Name: "Product G", Quantity: 1, TotalMinorUnits: 300, TotalTaxMinorUnits: 27,
+		RefundedQuantity: 1, RefundedAmountMinorUnits: 327})
+	total += 327
+	legacy := legacyFromOrder(oms.InvoicedLines(items), false)
+	assert.Equal(t, invoices.ReasonTotal, invoices.RepairReasonOf(legacy, total, items))
+	basis, lines := invoices.OrderBasis(legacy, total, items)
+	assert.Equal(t, total-327, basis)
+	assert.Len(t, lines, 3)
+	action, _ := invoices.PlanRepair(legacy, "EUR", total, items, false, false)
+	assert.Equal(t, invoices.RepairInPlace, action, "its lines are the net order lines, its VAT a cent off")
+}
+
+// Orders without refunds are judged as before.
+func TestOrderBasis_withoutRefundsIsTheOrder(t *testing.T) {
+	items, total := repairOrder()
+	basis, lines := invoices.OrderBasis(legacyFromOrder(items, false), total, items)
+	assert.Equal(t, total, basis)
+	assert.Equal(t, items, lines)
+}

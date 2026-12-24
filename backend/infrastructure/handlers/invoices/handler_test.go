@@ -400,6 +400,36 @@ func TestGetInvoice_ShowsSettlementPaymentsAndCreditNotes(t *testing.T) {
 	assert.Nil(t, got.CreditsInvoiceId)
 }
 
+// A negative payment names the order refund it records paid back (#295).
+func TestGetInvoice_ARefundsPaymentNamesTheRefund(t *testing.T) {
+	inv := issued()
+	inv.Payments = []invoices.Payment{
+		{ID: "pay-1", PaidOn: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), AmountMinor: 3270},
+		{ID: "pay-2", PaidOn: time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC), AmountMinor: -545, Note: "Refund Product B, order CO-1042",
+			Refund: &invoices.PaymentRefund{ID: "r-1", SalesOrderID: "order-1", OrderNumber: "CO-1042", ItemName: "Product B", Quantity: 1}},
+	}
+
+	w := serve(&stubService{inv: inv}, http.MethodGet, "/api/v1/invoices/inv-1", nil)
+	got := decode(t, w)
+
+	require.Len(t, got.Payments, 2)
+	assert.Nil(t, got.Payments[0].Refund)
+	require.NotNil(t, got.Payments[1].Refund)
+	assert.Equal(t, geninvoices.PaymentRefund{Id: "r-1", SalesOrderId: "order-1", OrderNumber: "CO-1042", ItemName: "Product B", Quantity: 1}, *got.Payments[1].Refund)
+}
+
+func TestGetInvoice_ADraftSaysWhetherItsRefundsAreToBeChecked(t *testing.T) {
+	inv := issued()
+	inv.Status, inv.LinesEdited, inv.RefundReview = invoices.Draft, true, true
+
+	got := decode(t, serve(&stubService{inv: inv}, http.MethodGet, "/api/v1/invoices/inv-1", nil))
+
+	require.NotNil(t, got.LinesEdited)
+	assert.True(t, *got.LinesEdited)
+	require.NotNil(t, got.RefundReview)
+	assert.True(t, *got.RefundReview)
+}
+
 func TestGetInvoice_DraftsAndCreditNotesHaveNoSettlement(t *testing.T) {
 	credited := "inv-1"
 	note := issued()
@@ -490,6 +520,7 @@ func TestErrors_MapToStatusAndCode(t *testing.T) {
 		invoices.ErrNotFound:             http.StatusNotFound,
 		invoices.ErrNotDraft:             http.StatusConflict,
 		invoices.ErrOrderAlreadyInvoiced: http.StatusConflict,
+		invoices.ErrOrderFullyRefunded:   http.StatusConflict,
 		invoices.ErrNoLines:              http.StatusUnprocessableEntity,
 		invoices.ErrUnknownVATCode:       http.StatusUnprocessableEntity,
 		invoices.ErrBillToMissing:        http.StatusUnprocessableEntity,

@@ -500,6 +500,9 @@
     "referenceHint": "The payment provider's or bank's reference",
     "cancel": "Cancel",
     "confirm": "Mark as paid",
-    "failed": "Couldn't mark the refund as paid."
+    "failed": "Couldn't mark the refund as paid.",
+    "invoice": "Invoice",
+    "payment": "Payment",
+    "noPayment": "No payment on the invoice"
   }
 }

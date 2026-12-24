@@ -26,15 +26,31 @@ const (
 )
 
 // RepairReasonOf is why inv, made from an order of orderTotal with lines
-// items, is up for repair; "" when it agrees with its order.
+// items, is up for repair; "" when it agrees with its order -- as
+// invoiced net of its refunds, or, issued before them, as a whole
+// (OrderBasis).
 func RepairReasonOf(inv Invoice, orderTotal int64, items []oms.SalesOrderLineItem) RepairReason {
+	total, lines := OrderBasis(inv, orderTotal, items)
 	switch {
-	case inv.Totals().Gross != orderTotal:
+	case inv.Totals().Gross != total:
 		return ReasonTotal
-	case LineCodesDiffer(inv, items):
+	case LineCodesDiffer(inv, lines):
 		return ReasonVATCode
 	}
 	return ""
+}
+
+// OrderBasis is what inv, made from an order of orderTotal with lines
+// items, is to come to and the order lines it was made from: the order
+// net of its refunds (oms.InvoicedLines, #295), unless inv charges the
+// whole order -- issued before the refund, it is the credit note's to put
+// right, not the repair's. An order never refunded is itself.
+func OrderBasis(inv Invoice, orderTotal int64, items []oms.SalesOrderLineItem) (int64, []oms.SalesOrderLineItem) {
+	refunded := oms.RefundedMinorUnits(items)
+	if refunded == 0 || inv.Totals().Gross == orderTotal {
+		return orderTotal, items
+	}
+	return orderTotal - refunded, oms.InvoicedLines(items)
 }
 
 // LineCodesDiffer says whether a line of inv is under another VAT code
@@ -121,7 +137,7 @@ func PlanRepair(inv Invoice, orderCurrency string, orderTotal int64, items []oms
 		return RepairNone, SkipCredited
 	case inv.Currency != orderCurrency:
 		return RepairNone, SkipCurrency
-	case !MadeFromOrderLines(inv, items):
+	case !MadeFromOrderLines(inv, basisLines(inv, orderTotal, items)):
 		return RepairNone, SkipEditedByHand
 	case inv.SentAt == nil && !filed:
 		return RepairInPlace, ""
@@ -129,6 +145,11 @@ func PlanRepair(inv Invoice, orderCurrency string, orderTotal int64, items []oms
 		return RepairNone, SkipPaymentLocked
 	}
 	return RepairReissue, ""
+}
+
+func basisLines(inv Invoice, orderTotal int64, items []oms.SalesOrderLineItem) []oms.SalesOrderLineItem {
+	_, lines := OrderBasis(inv, orderTotal, items)
+	return lines
 }
 
 // UnfoldedDescription is a line's description without the quantity the

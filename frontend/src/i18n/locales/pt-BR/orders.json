@@ -503,6 +503,9 @@
     "referenceHint": "A referência do provedor de pagamento ou do banco",
     "cancel": "Cancelar",
     "confirm": "Marcar como pago",
-    "failed": "Não foi possível marcar o reembolso como pago."
+    "failed": "Não foi possível marcar o reembolso como pago.",
+    "invoice": "Fatura",
+    "payment": "Pagamento",
+    "noPayment": "Nenhum pagamento na fatura"
   }
 }

@@ -92,8 +92,9 @@ type OrderPayment struct {
 	// the method ("" when it gave none).
 	Method, Channel, MethodName string
 	OrderNumber                 string
-	// PaidOn, AmountMinor (the invoice's total) and LedgerAccountID are
-	// what is recorded.
+	// PaidOn, AmountMinor (the invoice's total, with what was refunded
+	// before it: the customer paid the whole order) and LedgerAccountID
+	// are what is recorded.
 	PaidOn          time.Time
 	AmountMinor     int64
 	OrderTotalMinor int64
@@ -151,8 +152,17 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 	if err != nil {
 		return OrderPayment{}, err
 	}
+	items, err := s.orders.ListAllBySalesOrder(ctx, order.ID)
+	if err != nil {
+		return OrderPayment{}, err
+	}
+	// What the invoice is to come to: the order net of what was refunded
+	// before it (#295). The customer paid the whole order: that is what is
+	// recorded, the refund a payment of its own once paid back.
+	owed, _ := invoices.OrderBasis(inv, order.TotalMinorUnits, items)
 	gross := inv.Totals().Gross
-	out := OrderPayment{Method: strings.TrimSpace(order.PaymentMethod), OrderNumber: order.Number, AmountMinor: gross, OrderTotalMinor: order.TotalMinorUnits}
+	out := OrderPayment{Method: strings.TrimSpace(order.PaymentMethod), OrderNumber: order.Number,
+		AmountMinor: gross + order.TotalMinorUnits - owed, OrderTotalMinor: order.TotalMinorUnits}
 	if s.orderPayments.Origins != nil {
 		origin, err := s.orderPayments.Origins.Of(ctx, order.ID)
 		switch {
@@ -171,7 +181,7 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 	out.MethodName = booking.Name
 	out.Note = paymentNote(out)
 	switch {
-	case len(inv.Payments) > 0:
+	case receivedAny(inv.Payments):
 		out.State = OrderPaymentRecorded
 		return out, nil
 	case order.PaymentStatus() != oms.PaymentStatusPaid || order.TotalMinorUnits <= 0:
@@ -194,7 +204,7 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 	}
 	out.LedgerAccountID = booking.LedgerAccountID
 	// Rounding: a cent per line, as the order's VAT was rounded per line.
-	if diff := order.TotalMinorUnits - gross; diff > int64(len(inv.Lines)) || -diff > int64(len(inv.Lines)) {
+	if diff := owed - gross; diff > int64(len(inv.Lines)) || -diff > int64(len(inv.Lines)) {
 		out.State = OrderPaymentDiffers
 		return out, nil
 	}
@@ -284,7 +294,13 @@ func (s *Service) SettleFromOrder(ctx context.Context, invoiceID string) (*invoi
 		case plan.State != OrderPaymentReady:
 			return plan.why()
 		}
-		out, err = s.recordPayment(ctx, invoiceID, plan.input(*inv.SalesOrderID))
+		if _, err := s.recordPayment(ctx, invoiceID, plan.input(*inv.SalesOrderID)); err != nil {
+			return err
+		}
+		if err := s.recordRefundPayments(ctx, invoiceID, ""); err != nil {
+			return err
+		}
+		out, err = s.repo.Get(ctx, invoiceID)
 		return err
 	})
 	if err != nil {

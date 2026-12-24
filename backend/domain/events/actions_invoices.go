@@ -7,6 +7,10 @@ var (
 		"A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count.")
 	InvoiceUpdated = defineAction("invoices.invoice.updated",
 		"A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id).")
+	InvoiceRefundApplied = defineAction("invoices.invoice.refund_applied",
+		"A refund of a sales order was recorded while the order's invoice was a draft not edited by hand: its lines were made from the order again, net of the order's refunds (#295). data: sales_order_id, refund_id (changes: line_count, gross_minor_units).")
+	InvoiceRefundReviewFlagged = defineAction("invoices.invoice.refund_review_flagged",
+		"A refund of a sales order was recorded while the order's invoice was a draft edited by hand (or reopened): its lines stay as typed and it is marked for the shop to check them (changes: refund_review). data: sales_order_id, refund_id.")
 	InvoiceIssued = defineAction("invoices.invoice.issued",
 		"A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency.")
 	InvoiceReopened = defineAction("invoices.invoice.reopened",

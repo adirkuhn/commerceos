@@ -647,3 +647,14 @@ func TestApply_LinesZeroRatedOnPurposeDoNotHoldTheInvoice(t *testing.T) {
 		assert.Equal(t, "Rule POS kept the invoice as draft: 1 line(s) at 0% VAT", w.acts.list[0].Summary)
 	})
 }
+
+// An order whose goods were all refunded has nothing to invoice (#295):
+// the rule makes none, quietly -- no failure for the shop to act on.
+func TestApply_AnOrderRefundedInFullIsLeftWithoutInvoice(t *testing.T) {
+	w := newWorld()
+	w.inv.createErr = fmt.Errorf("invoiceOrder: %w", invoices.ErrOrderFullyRefunded)
+
+	require.NoError(t, w.applier(t).Apply(ctx(), "o-1"))
+	assert.Empty(t, w.notes.got)
+	assert.Empty(t, w.inv.issued)
+}
