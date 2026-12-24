@@ -200,12 +200,13 @@ func NewCompletePickingUseCase(
 	skuRepo skuFinderForShortfallNames,
 	outboxRepo outbox.Repository,
 	refundClientResolver paymentRefundClientResolver,
+	refundRepo omsDomain.SalesOrderRefundRepository,
 ) *CompletePickingUseCase {
 	return &CompletePickingUseCase{
 		db: db, sessionRepo: sessionRepo, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, scanRepo: scanRepo,
 		outbox: outboxRepo,
 		applier: NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, recordMovement,
-			reverseMovement, stockChecker, skuRepo, outboxRepo, refundClientResolver),
+			reverseMovement, stockChecker, skuRepo, outboxRepo, refundClientResolver, refundRepo),
 	}
 }
 

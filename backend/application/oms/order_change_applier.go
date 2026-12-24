@@ -40,6 +40,7 @@ type OrderChangeApplier struct {
 	skuRepo              skuFinderForShortfallNames
 	outboxRepo           outbox.Repository
 	refundClientResolver paymentRefundClientResolver
+	refundRepo           omsDomain.SalesOrderRefundRepository
 }
 
 func NewOrderChangeApplier(
@@ -54,11 +55,13 @@ func NewOrderChangeApplier(
 	skuRepo skuFinderForShortfallNames,
 	outboxRepo outbox.Repository,
 	refundClientResolver paymentRefundClientResolver,
+	refundRepo omsDomain.SalesOrderRefundRepository,
 ) *OrderChangeApplier {
 	return &OrderChangeApplier{
 		db: db, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, linkRepo: linkRepo,
 		addLineItem: addLineItem, recordMovement: recordMovement, reverseMovement: reverseMovement,
 		stockChecker: stockChecker, skuRepo: skuRepo, outboxRepo: outboxRepo, refundClientResolver: refundClientResolver,
+		refundRepo: refundRepo,
 	}
 }
 
@@ -316,15 +319,21 @@ type refundTotal struct {
 // way the line item's refunded totals accumulate and picking completion is
 // never blocked by a payment-provider problem. See PickScanActionRefund's
 // domain doc comment for the full policy.
+//
+// Each change also becomes one SalesOrderRefund (#295), in the same
+// transaction: paid when the provider paid it back, open otherwise. The
+// refund is keyed by the change, so a change already recorded (a retry
+// after its effect committed but before it was marked applied) changes
+// nothing a second time.
 func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, totals map[string]refundTotal, marker changeMarker) error {
 	amount := li.RefundAmount(s.Quantity)
 
-	issued := false
+	issued, reference := false, ""
 	if order.PaymentProvider != "" && order.PaymentExternalID != "" {
 		client, ok, err := a.refundClientResolver.Resolve(ctx, order.PaymentProvider)
 		if err == nil && ok {
-			if _, rerr := client.Refund(ctx, order.PaymentExternalID, amount, s.Reason); rerr == nil {
-				issued = true
+			if ref, rerr := client.Refund(ctx, order.PaymentExternalID, amount, s.Reason); rerr == nil {
+				issued, reference = true, ref
 			}
 		}
 	}
@@ -335,9 +344,14 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 	}
 	total.Quantity += s.Quantity
 	total.AmountMinorUnits += amount
-	totals[li.ID] = total
 
+	applied := false
 	err := tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
+		created, err := a.recordRefund(ctx, order, li, s, amount, issued, reference)
+		if err != nil || !created {
+			return err
+		}
+		applied = true
 		if err := a.lineItemRepo.Update(ctx, li.ID, map[string]any{
 			"refunded_quantity": total.Quantity, "refunded_amount_minor_units": total.AmountMinorUnits,
 		}); err != nil {
@@ -357,7 +371,34 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 	if err != nil {
 		return err
 	}
+	if applied {
+		totals[li.ID] = total
+	}
 	return a.markApplied(ctx, marker, s.ID)
+}
+
+// recordRefund stores the change's SalesOrderRefund and raises
+// oms.sales_order_refund.created -- created is false when the change has
+// one already.
+func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, issued bool, reference string) (bool, error) {
+	lineItemID, changeID := li.ID, s.ID
+	refund := omsDomain.SalesOrderRefund{
+		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, LineItemID: &lineItemID, ItemName: li.Name,
+		Quantity: s.Quantity, AmountMinorUnits: amount, CurrencyCode: order.CurrencyCode,
+		State: omsDomain.RefundStateOpen, Reason: s.Reason, SourceChangeID: &changeID,
+	}
+	if issued {
+		refund.MarkPaid(omsDomain.RefundPayment{PaidOn: time.Now(), Reference: reference})
+	}
+	created, err := a.refundRepo.Create(ctx, &refund)
+	if err != nil || !created {
+		return created, err
+	}
+	return true, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
+		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": amount,
+		"currency_code": order.CurrencyCode, "state": string(refund.State), "reason": s.Reason,
+		"source_change_id": s.ID, "reference": refund.Reference,
+	})
 }
 
 // markApplied persists that a row's effect already committed -- its own

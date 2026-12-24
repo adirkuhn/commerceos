@@ -36,7 +36,7 @@ func (f completePackingFixture) useCase(t *testing.T) *appoms.CompletePackingUse
 	// Loading, each applied change, and completing are separate transactions.
 	db := newMockGormDBN(t, 10)
 	applier := appoms.NewOrderChangeApplier(db, f.orders, f.lineItems, &stubSalesOrderLineItemStockMovementRepo{}, f.addLine,
-		f.movements, &stubReverseMovement{}, f.stock, &stubSKUFinderForShortfall{}, &stubOutboxRepo{}, &stubPaymentRefundClientResolver{})
+		f.movements, &stubReverseMovement{}, f.stock, &stubSKUFinderForShortfall{}, &stubOutboxRepo{}, &stubPaymentRefundClientResolver{}, &stubSalesOrderRefundRepo{})
 	return appoms.NewCompletePackingUseCase(db, f.sessions, f.orders, f.lineItems, f.scans, applier, f.outbox)
 }
 

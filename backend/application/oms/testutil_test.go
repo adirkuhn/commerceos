@@ -885,3 +885,66 @@ func (s *stubOrigins) SetExternalKey(_ context.Context, salesOrderID, key string
 	s.keys[salesOrderID] = key
 	return nil
 }
+
+// stubSalesOrderRefundRepo records every refund stored; existing (by
+// source change id) makes Create report a refund recorded already.
+type stubSalesOrderRefundRepo struct {
+	created   []omsDomain.SalesOrderRefund
+	existing  map[string]bool
+	createErr error
+
+	list       omsDomain.SalesOrderRefunds
+	listErr    error
+	found      *omsDomain.SalesOrderRefund
+	findErr    error
+	saved      []omsDomain.SalesOrderRefund
+	saveErr    error
+	open       map[string]int64
+	openErr    error
+	gotOpenIDs []string
+}
+
+func (s *stubSalesOrderRefundRepo) Create(_ context.Context, r *omsDomain.SalesOrderRefund) (bool, error) {
+	if s.createErr != nil {
+		return false, s.createErr
+	}
+	if r.SourceChangeID != nil && s.existing[*r.SourceChangeID] {
+		return false, nil
+	}
+	r.ID = fmt.Sprintf("refund-%d", len(s.created)+1)
+	s.created = append(s.created, *r)
+	return true, nil
+}
+
+func (s *stubSalesOrderRefundRepo) ListBySalesOrder(_ context.Context, _ string) (omsDomain.SalesOrderRefunds, error) {
+	return s.list, s.listErr
+}
+
+func (s *stubSalesOrderRefundRepo) FindForUpdate(_ context.Context, _, _ string) (*omsDomain.SalesOrderRefund, error) {
+	if s.findErr != nil {
+		return nil, s.findErr
+	}
+	if s.found == nil {
+		return nil, omsDomain.ErrSalesOrderRefundNotFound
+	}
+	r := *s.found
+	return &r, nil
+}
+
+func (s *stubSalesOrderRefundRepo) SavePayment(_ context.Context, r omsDomain.SalesOrderRefund) error {
+	if s.saveErr != nil {
+		return s.saveErr
+	}
+	s.saved = append(s.saved, r)
+	for i := range s.list {
+		if s.list[i].ID == r.ID {
+			s.list[i] = r
+		}
+	}
+	return nil
+}
+
+func (s *stubSalesOrderRefundRepo) OpenMinorUnitsBySalesOrder(_ context.Context, ids []string) (map[string]int64, error) {
+	s.gotOpenIDs = ids
+	return s.open, s.openErr
+}
