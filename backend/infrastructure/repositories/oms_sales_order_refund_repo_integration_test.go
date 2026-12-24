@@ -225,3 +225,28 @@ func TestMigrationSalesOrderRefunds_Integration_backfillsFlaggedOrders(t *testin
 	assert.Nil(t, got[0].SourceChangeID)
 	assert.Empty(t, listRefunds(t, db, ctx, notFlagged), "an order not waiting for a manual refund gets none")
 }
+
+func TestSalesOrderRepo_Integration_ListFiltersByOpenRefund(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	owing, owingLine := seedRefundOrderWith(t, db, ctx, skuID, warehouseID)
+	paidBack, paidLine := seedRefundOrderWith(t, db, ctx, skuID, warehouseID)
+	seedRefundOrderWith(t, db, ctx, skuID, warehouseID)
+	paidOn := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	createRefund(t, db, ctx, omsDomain.SalesOrderRefund{SalesOrderID: owing, LineItemID: &owingLine, Quantity: 1, AmountMinorUnits: 545, CurrencyCode: "EUR"})
+	createRefund(t, db, ctx, omsDomain.SalesOrderRefund{SalesOrderID: paidBack, LineItemID: &paidLine, Quantity: 1, AmountMinorUnits: 545, CurrencyCode: "EUR",
+		State: omsDomain.RefundStatePaid, PaidOn: &paidOn})
+
+	var got []omsDomain.SalesOrder
+	var total int64
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		var err error
+		got, total, err = repositories.NewSalesOrderRepo(db).List(ctx, omsDomain.ListSalesOrdersFilter{Limit: 10, RefundOpen: true})
+		return err
+	})
+	require.NoError(t, err)
+	require.Equal(t, int64(1), total)
+	assert.Equal(t, owing, got[0].ID, "only the order still owing a refund")
+}

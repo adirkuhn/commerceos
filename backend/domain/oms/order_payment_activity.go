@@ -17,6 +17,10 @@ const (
 	// the order or by deleting its invoice payment (#282). Metadata names
 	// the invoice whose payment went with it, if any.
 	ActivityTypePaymentRemoved = "payment_removed"
+	// ActivityTypeRefundPaid: staff marked a refund of the order paid back
+	// (#295). Metadata: refund_id, item_name, amount_minor_units,
+	// currency_code, paid_on, reference.
+	ActivityTypeRefundPaid = "refund_paid"
 )
 
 type paymentActivityMetadata struct {

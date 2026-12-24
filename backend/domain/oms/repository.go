@@ -77,6 +77,10 @@ type ListSalesOrdersFilter struct {
 	// QuoteID nil means "don't filter on this" -- set to list the orders
 	// created from one quote.
 	QuoteID *string
+	// RefundOpen true narrows to orders with a refund still to be paid
+	// back to the customer (a SalesOrderRefund in RefundStateOpen). false
+	// means "don't filter on this".
+	RefundOpen bool
 	// SalesChannelID nil means "don't filter on this" -- set to narrow to
 	// one internal storefront channel, e.g. a logged-in customer's account
 	// order history (application/storefront.ListAccountOrdersUseCase),

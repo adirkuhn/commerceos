@@ -44,6 +44,9 @@ type ListSalesOrdersInput struct {
 	CustomerID *string
 	// QuoteID nil means "don't filter" -- see domain/oms.ListSalesOrdersFilter.QuoteID.
 	QuoteID *string
+	// RefundOpen true narrows to orders with a refund still to pay back --
+	// see domain/oms.ListSalesOrdersFilter.RefundOpen.
+	RefundOpen bool
 	// ShipDue true narrows to orders that must ship today or are late --
 	// ListSalesOrdersFilter.ShipDueOnOrBefore with today's date in the
 	// tenant's reporting timezone. false means "don't filter".
@@ -102,7 +105,7 @@ func (uc *ListSalesOrdersUseCase) Execute(ctx context.Context, in ListSalesOrder
 		filter := omsDomain.ListSalesOrdersFilter{
 			Limit: perPage, Offset: (page - 1) * perPage, SortBy: in.SortBy, SortDir: in.SortDir,
 			NeedsStockReview: in.NeedsStockReview, NeedsSKUReview: in.NeedsSKUReview, Fulfilled: in.Fulfilled, Packed: in.Packed, AwaitingPicking: in.AwaitingPicking,
-			Status: in.Status, Source: in.Source, CustomerID: in.CustomerID, QuoteID: in.QuoteID,
+			Status: in.Status, Source: in.Source, CustomerID: in.CustomerID, QuoteID: in.QuoteID, RefundOpen: in.RefundOpen,
 			DeliveryFrom: in.DeliveryFrom, DeliveryTo: in.DeliveryTo, DeliveryRun: in.DeliveryRun,
 		}
 		if in.ShipDue {
