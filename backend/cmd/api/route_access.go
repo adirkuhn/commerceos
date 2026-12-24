@@ -215,6 +215,9 @@ var routeAccess = middleware.RouteAccess{
 		// may, so the path reads as a collection; it is a change of the
 		// invoice, like issuing or sending it.
 		"POST /api/v1/invoices/:id/reopen": "oms.invoices.reopen",
+		// Marking a refund paid back (#295) is part of refunding a line:
+		// whoever may refund an item may record it paid.
+		"POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid": "oms.line_item.refund",
 	},
 
 	// Adding a record to a sub-collection the API does not list: the rule

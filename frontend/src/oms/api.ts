@@ -1,5 +1,5 @@
 import type { QueueView } from './queueView/queueView'
-import type { SalesOrder, SalesOrderDetail, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
@@ -69,6 +69,8 @@ export interface ListSalesOrdersParams {
   deliveryTo?: string
   // Orders created from this quote.
   quoteId?: string
+  // 'open': orders with a refund still to be paid back.
+  refund?: 'open'
 }
 
 export interface ListSalesOrdersResult {
@@ -94,6 +96,7 @@ export async function listSalesOrders(token: string, params: ListSalesOrdersPara
   if (params.shipDue) qs.set('ship_due', 'true')
   if (params.deliveryFrom) qs.set('delivery_from', params.deliveryFrom)
   if (params.deliveryTo) qs.set('delivery_to', params.deliveryTo)
+  if (params.refund) qs.set('refund', params.refund)
   const query = qs.toString()
 
   const result = await request<{ sales_orders: SalesOrder[]; total: number }>(
@@ -205,6 +208,27 @@ export function updateSalesOrder(token: string, id: string, input: UpdateSalesOr
 // and moves to processing (a pending one takes its stock then).
 export function markSalesOrderPaid(token: string, id: string): Promise<SalesOrder> {
   return saved('order', id)(request<SalesOrder>(`${base()}/${id}/mark-paid`, token, { method: 'POST' }))
+}
+
+// The order's refunds, oldest first.
+export async function listSalesOrderRefunds(token: string, orderId: string): Promise<SalesOrderRefund[]> {
+  const result = await request<{ refunds: SalesOrderRefund[] }>(`${base()}/${encodeURIComponent(orderId)}/refunds`, token)
+  return result.refunds
+}
+
+// One refund by its id (its hover card and short link).
+export function getSalesOrderRefund(token: string, refundId: string): Promise<SalesOrderRefund> {
+  return request<SalesOrderRefund>(`${appEnv().VITE_API_BASE_URL}/sales-order-refunds/${encodeURIComponent(refundId)}`, token)
+}
+
+// Records a refund paid back to the customer; paid already, it comes back
+// unchanged.
+export async function markSalesOrderRefundPaid(token: string, orderId: string, refundId: string, input: MarkRefundPaidInput): Promise<SalesOrderRefund> {
+  const refund = await saved('refund', refundId)(request<SalesOrderRefund>(
+    `${base()}/${encodeURIComponent(orderId)}/refunds/${encodeURIComponent(refundId)}/mark-paid`, token,
+    { method: 'POST', body: JSON.stringify(input) },
+  ))
+  return saved('order', orderId)(Promise.resolve(refund))
 }
 
 // Removes the order's payment, the reverse of markSalesOrderPaid; the

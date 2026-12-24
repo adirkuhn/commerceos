@@ -165,3 +165,13 @@ func TestListSalesOrders_shipDueWrapsSettingsError(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 	assert.Contains(t, err.Error(), "listSalesOrders")
 }
+
+func TestListSalesOrders_passesTheOpenRefundFilter(t *testing.T) {
+	repo := &stubSalesOrderRepo{}
+	uc := appoms.NewListSalesOrdersUseCase(newMockGormDB(t), repo, nil)
+
+	_, err := uc.Execute(context.Background(), appoms.ListSalesOrdersInput{RefundOpen: true})
+
+	require.NoError(t, err)
+	assert.True(t, repo.gotListFilter.RefundOpen)
+}

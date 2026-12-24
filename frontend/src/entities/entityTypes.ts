@@ -8,7 +8,7 @@ import { isTenantOwner } from '../auth/roles'
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
   | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment' | 'bank-account' | 'user'
-  | 'provider-payout'
+  | 'provider-payout' | 'refund'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -18,6 +18,8 @@ export const BANK_TRANSACTION_PATH = `${BANK_PATH}/transactions`
 export const LOT_PATH = '/lots'
 // A shipment's short link (see pages/ShipmentRedirect.tsx).
 export const SHIPMENT_PATH = '/shipments'
+// An order refund's short link (see pages/RefundRedirect.tsx).
+export const REFUND_PATH = '/refunds'
 
 // Where a record's own page is.
 export function entityPath(type: EntityType, id: string): string {
@@ -54,6 +56,8 @@ export function entityPath(type: EntityType, id: string): string {
     // A shipment is shown on its order's page; its short link looks the
     // order up and goes on there.
     case 'shipment': return `${SHIPMENT_PATH}/${e}`
+    // A refund is shown on its order's page, like a shipment.
+    case 'refund': return `${REFUND_PATH}/${e}`
     case 'bank-account': return bankAccountPath(id)
     // A payment provider's payout (see bank/ProviderPayoutPage.tsx).
     case 'provider-payout': return providerPayoutPath(id)
@@ -67,6 +71,7 @@ export function entityPath(type: EntityType, id: string): string {
 export const OPENS_AS: Partial<Record<EntityType, EntityType>> = {
   sku: 'product',
   shipment: 'order',
+  refund: 'order',
 }
 
 // The roles that may open a record's page, for pages kept to some roles;
@@ -98,6 +103,7 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   warehouse: 'warehouse',
   lot: 'warehouse',
   shipment: 'sales',
+  refund: 'sales',
   'bank-account': 'financial',
   'provider-payout': 'financial',
 }

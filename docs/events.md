@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-476 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+478 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -459,6 +459,8 @@ Payload (`events.EntityAction`):
 | `oms.sales_order_line_item.linked` | action | A sales order line was linked to a catalog SKU (changes: sku_id). data: sales_order_id, source -- manual, or pick_scan (matched by product name when the SKU was scanned). | envelope |
 | `oms.sales_order_line_item.substituted` | action | A different product was given for an order line while picking or packing (its stock movements raise inventory events). data: sales_order_id, substitute_sku_id, quantity, original_qty_covered, return_to_stock, source (picking or packing). | envelope |
 | `oms.sales_order_line_item.updated` | action | A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was; total_minor_units and total_tax_minor_units when a till discount was spread over it). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair, discount_spread). | envelope |
+| `oms.sales_order_refund.created` | action | A refund was recorded for part of a sales order line, refunded in picking or packing: what the customer is owed back for it, VAT included. state is paid when the payment provider paid it back at once, else open until staff mark it paid. data: sales_order_id, line_item_id, quantity, amount_minor_units, currency_code, state, reason, source_change_id, reference. | envelope |
+| `oms.sales_order_refund.paid` | action | Staff marked a sales order's refund as paid back to the customer (changes: state, paid_on, reference). data: sales_order_id, line_item_id, amount_minor_units, currency_code. | envelope |
 
 ### payments
 

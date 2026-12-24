@@ -261,6 +261,8 @@ func TestRoleGuard_representativeWrites(t *testing.T) {
 		{http.MethodPost, "/api/v1/pms/products", "pms.products.create"},
 		{http.MethodPost, "/api/v1/procurement/purchase-orders", "buying.purchase_orders.create"},
 		{http.MethodPost, "/api/v1/inventory/batches/:id/write-off", "wms.batches.write_off"},
+		// #295: marking a refund paid back is refunding's own rule.
+		{http.MethodPost, "/api/v1/sales-orders/:id/refunds/:refundId/mark-paid", "oms.line_item.refund"},
 	}
 	user := roleToken(t, middleware.RoleCustomerUser)
 	owner := roleToken(t, middleware.RoleCustomerOwner)
@@ -551,4 +553,16 @@ func TestRetiredCollectionProductsRule(t *testing.T) {
 		assert.NotEqual(t, retired, info.Rule, "the rule is not offered")
 	}
 	assert.NotContains(t, ownerOnly, retired, "nothing checks it: not owner-only either")
+}
+
+// The order refund routes (#295) need a signed-in user.
+func TestOrderRefundRoutesNeedASignIn(t *testing.T) {
+	r := testRouter(t)
+	for _, route := range [][2]string{
+		{http.MethodGet, "/api/v1/sales-orders/:id/refunds"},
+		{http.MethodPost, "/api/v1/sales-orders/:id/refunds/:refundId/mark-paid"},
+	} {
+		w := send(r, route[0], route[1], "")
+		assert.Equal(t, http.StatusUnauthorized, w.Code, route[1])
+	}
 }

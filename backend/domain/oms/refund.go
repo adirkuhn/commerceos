@@ -1,0 +1,144 @@
+package oms
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/errs"
+)
+
+// RefundState is whether the customer was paid back for a refund.
+type RefundState string
+
+const (
+	// RefundStateOpen: the customer is still owed the amount.
+	RefundStateOpen RefundState = "open"
+	// RefundStatePaid: the amount was paid back (PaidOn says when).
+	RefundStatePaid RefundState = "paid"
+)
+
+// MaxRefundReferenceLength caps SalesOrderRefund.Reference (the database
+// checks the same).
+const MaxRefundReferenceLength = 200
+
+var (
+	ErrSalesOrderRefundNotFound = errs.New("SALES_ORDER_REFUND_NOT_FOUND", "refund not found on this sales order")
+	ErrRefundPaidOnRequired     = errs.New("REFUND_PAID_ON_REQUIRED", "the date the refund was paid back is required")
+	ErrRefundPaidOnInFuture     = errs.New("REFUND_PAID_ON_IN_FUTURE", "the date the refund was paid back can't be in the future")
+	ErrRefundReferenceTooLong   = errs.New("REFUND_REFERENCE_TOO_LONG", "the refund reference is at most 200 characters")
+)
+
+// SalesOrderRefund is one refunded part of an order line (#295): what the
+// customer is owed back for it and whether that was paid. A refund in
+// picking or packing makes one (SourceChangeID is that staged change, so
+// replaying it never makes a second); the line keeps its refunded totals
+// as well. Quantity is in the line's units, AmountMinorUnits what the
+// customer gets back with VAT, in CurrencyCode.
+//
+// InvoiceID, CreditNoteID and InvoicePaymentID link it to the invoicing
+// documents that record it; nil until invoicing fills them in.
+type SalesOrderRefund struct {
+	ID               string
+	TenantID         string
+	SalesOrderID     string
+	LineItemID       *string
+	ItemName         string
+	Quantity         int64
+	AmountMinorUnits int64
+	CurrencyCode     string
+	State            RefundState
+	Reason           string
+	PaidOn           *time.Time
+	Reference        string
+	SourceChangeID   *string
+	InvoiceID        *string
+	CreditNoteID     *string
+	InvoicePaymentID *string
+	CreatedAt        time.Time
+}
+
+// IsOpen reports whether the customer is still owed this refund.
+func (r SalesOrderRefund) IsOpen() bool { return r.State == RefundStateOpen }
+
+// RefundPayment is staff's "paid back on this day, with this reference".
+type RefundPayment struct {
+	PaidOn    time.Time
+	Reference string
+}
+
+// Validate checks a payment against today (only the date counts).
+func (p RefundPayment) Validate(today time.Time) error {
+	if p.PaidOn.IsZero() {
+		return ErrRefundPaidOnRequired
+	}
+	if dateOnly(p.PaidOn).After(dateOnly(today)) {
+		return ErrRefundPaidOnInFuture
+	}
+	if len([]rune(strings.TrimSpace(p.Reference))) > MaxRefundReferenceLength {
+		return ErrRefundReferenceTooLong
+	}
+	return nil
+}
+
+func dateOnly(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+// MarkPaid records the refund paid back. A refund paid already is left as
+// it is and reports false, so marking it twice changes nothing.
+func (r *SalesOrderRefund) MarkPaid(p RefundPayment) bool {
+	if !r.IsOpen() {
+		return false
+	}
+	paidOn := dateOnly(p.PaidOn)
+	r.State, r.PaidOn, r.Reference = RefundStatePaid, &paidOn, strings.TrimSpace(p.Reference)
+	return true
+}
+
+// SalesOrderRefunds are an order's refunds, oldest first.
+type SalesOrderRefunds []SalesOrderRefund
+
+// OpenMinorUnits is what the customer is still owed back.
+func (rs SalesOrderRefunds) OpenMinorUnits() int64 {
+	var sum int64
+	for _, r := range rs {
+		if r.IsOpen() {
+			sum += r.AmountMinorUnits
+		}
+	}
+	return sum
+}
+
+// HasOpen reports whether any refund is still to be paid back.
+func (rs SalesOrderRefunds) HasOpen() bool {
+	for _, r := range rs {
+		if r.IsOpen() {
+			return true
+		}
+	}
+	return false
+}
+
+// SalesOrderRefundRepository stores refunds. Every method runs in the
+// caller's tenant.WithTenant transaction.
+type SalesOrderRefundRepository interface {
+	// Create stores a refund. A refund for a SourceChangeID that has one
+	// already is not stored again: created is false and r is left as is.
+	Create(ctx context.Context, r *SalesOrderRefund) (created bool, err error)
+	// ListBySalesOrder is the order's refunds, oldest first.
+	ListBySalesOrder(ctx context.Context, salesOrderID string) (SalesOrderRefunds, error)
+	// FindByID is one refund; ErrSalesOrderRefundNotFound when there is
+	// none.
+	FindByID(ctx context.Context, refundID string) (*SalesOrderRefund, error)
+	// FindForUpdate is one refund of the order, locked for the
+	// transaction; ErrSalesOrderRefundNotFound when the order has no such
+	// refund.
+	FindForUpdate(ctx context.Context, salesOrderID, refundID string) (*SalesOrderRefund, error)
+	// SavePayment stores the refund's state, paid date and reference.
+	SavePayment(ctx context.Context, r SalesOrderRefund) error
+	// OpenMinorUnitsBySalesOrder is what each order still owes back, for
+	// the orders that owe anything.
+	OpenMinorUnitsBySalesOrder(ctx context.Context, salesOrderIDs []string) (map[string]int64, error)
+}

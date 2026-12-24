@@ -16,7 +16,8 @@
     "invoiceRuleFailed": "Rule “{{rule}}” could not finish the invoice: {{error}}",
     "invoiceRuleHeld": "Rule “{{rule}}” kept the invoice as draft: {{lines}} line(s) at 0% VAT",
     "invoiceRuleHeldUnsettled": "Rule “{{rule}}” kept the invoice as draft: it emails without recording the payment, and the order is paid",
-    "untaxedLinesTaxed": "The till charged no VAT on {{lines}} line(s): taxed at the product's VAT code, else the shop's default. Check the till's tax settings."
+    "untaxedLinesTaxed": "The till charged no VAT on {{lines}} line(s): taxed at the product's VAT code, else the shop's default. Check the till's tax settings.",
+    "refundPaid": "Refund for {{item}} paid back"
   },
   "backToOrders": "Back to orders",
   "bolConfirmation": {
@@ -234,7 +235,9 @@
     "unfulfilled": "Unfulfilled",
     "channel": "Channel",
     "status": "Status",
-    "fulfilment": "Fulfilment"
+    "fulfilment": "Fulfilment",
+    "refundToPay": "Refund to pay",
+    "refundToPayAmount": "Refund to pay:"
   },
   "paymentStatus": {
     "awaiting_payment": "Awaiting payment",
@@ -479,5 +482,24 @@
     "dayFilter": "Delivery day",
     "allDays": "All days",
     "loadMore": "Show more ({{shown}} of {{total}})"
+  },
+  "refunds": {
+    "title": "Refunds",
+    "stateOpen": "To pay back",
+    "statePaid": "Paid back",
+    "paidOn": "Paid back on {{date}}",
+    "refundedOn": "Refunded {{date}}",
+    "toPay": "Refund to pay",
+    "netPaid": "Net paid",
+    "markPaid": "Mark as paid",
+    "markPaidFor": "Mark the refund for {{item}} as paid",
+    "dialogTitle": "Refund paid back",
+    "dialogIntro": "Record that the customer was paid back for {{item}}:",
+    "paidOnLabel": "Paid back on",
+    "referenceLabel": "Reference (optional)",
+    "referenceHint": "The payment provider's or bank's reference",
+    "cancel": "Cancel",
+    "confirm": "Mark as paid",
+    "failed": "Couldn't mark the refund as paid."
   }
 }

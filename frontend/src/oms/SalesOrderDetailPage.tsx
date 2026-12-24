@@ -34,6 +34,7 @@ import { salesOrderStatusLabel } from './statusLabel'
 import { canEditOrder } from './create/editDraft'
 import { OrderPaymentCard } from './OrderPaymentCard'
 import { SalesOrderPaymentsCard } from './SalesOrderPaymentsCard'
+import { OrderRefundsCard } from './OrderRefundsCard'
 import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
@@ -57,7 +58,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const { detail, loading, error, update, remove, markPaid, removePayment } = useSalesOrderDetail(token ?? '', salesOrderId)
+  const { detail, loading, error, update, remove, markPaid, removePayment, markRefundPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
@@ -364,6 +365,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <OrderPaymentCard order={detail.sales_order} onRemovePayment={async () => { await removePayment(); refreshActivities() }} onError={setActionError} />
                 {ownDelivery && <LocalDeliveryCard delivery={detail.sales_order.local_delivery ?? null} />}
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
+                <OrderRefundsCard order={detail.sales_order} refunds={detail.refunds ?? []}
+                  onMarkPaid={async (refundId, input) => { await markRefundPaid(refundId, input); refreshActivities() }} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
                 <CustomFieldsPanel token={token ?? ''} entity="sales_order" entityId={detail.sales_order.id}
                   className="rounded-lg border border-line bg-raised shadow-panel p-4" />

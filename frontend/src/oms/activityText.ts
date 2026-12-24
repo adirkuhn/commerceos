@@ -9,6 +9,7 @@ export function activityText(t: TFunction<'orders'>, a: { activity_type: string;
   switch (a.activity_type) {
     case 'marked_picked': return t('activity.markedPicked')
     case 'marked_paid': return t('activity.markedPaid')
+    case 'refund_paid': return t('activity.refundPaid', { item: metaText(a.metadata, 'item_name') })
     case 'paid_by_invoice': return t('activity.paidByInvoice', { number: metaText(a.metadata, 'invoice_number') })
     case 'unpaid_by_invoice': return t('activity.unpaidByInvoice', { number: metaText(a.metadata, 'invoice_number') })
     case 'payment_removed': return metaText(a.metadata, 'invoice_number')

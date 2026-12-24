@@ -27,6 +27,10 @@ var (
 		"A sales order line was linked to a catalog SKU (changes: sku_id). data: sales_order_id, source -- manual, or pick_scan (matched by product name when the SKU was scanned).")
 	SalesOrderPaymentRemoved = defineAction("oms.sales_order.payment_removed",
 		"Staff removed a sales order's payment, the reverse of marking it paid, on the order or by deleting the invoice payment recorded from it (changes: date_paid, status, payment_parts -- the number of parts that paid it). The invoice payments recorded from the order are deleted in the same transaction, each raising invoices.payment.deleted. data: source (order or invoice), invoice_id, invoice_payment_ids.")
+	SalesOrderRefundCreated = defineAction("oms.sales_order_refund.created",
+		"A refund was recorded for part of a sales order line, refunded in picking or packing: what the customer is owed back for it, VAT included. state is paid when the payment provider paid it back at once, else open until staff mark it paid. data: sales_order_id, line_item_id, quantity, amount_minor_units, currency_code, state, reason, source_change_id, reference.")
+	SalesOrderRefundPaid = defineAction("oms.sales_order_refund.paid",
+		"Staff marked a sales order's refund as paid back to the customer (changes: state, paid_on, reference). data: sales_order_id, line_item_id, amount_minor_units, currency_code.")
 	SalesOrderActivityRecorded = defineAction("oms.sales_order_activity.recorded",
 		"An entry was added to a sales order's activity log. data: sales_order_id, activity_type, summary.")
 

@@ -192,6 +192,9 @@ func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.List
 	if filter.QuoteID != nil {
 		q = q.Where("quote_id = ?", *filter.QuoteID)
 	}
+	if filter.RefundOpen {
+		q = q.Where(openRefundSQL, string(omsDomain.RefundStateOpen))
+	}
 	if filter.SalesChannelID != nil {
 		q = q.Where("sales_channel_id = ?", *filter.SalesChannelID)
 	}
@@ -225,6 +228,11 @@ func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.List
 	}
 	return q
 }
+
+// openRefundSQL is "the order has a refund still to pay back", over
+// sales_order_refunds_open_idx.
+const openRefundSQL = `EXISTS (SELECT 1 FROM sales_order_refunds r
+	WHERE r.tenant_id = sales_orders.tenant_id AND r.sales_order_id = sales_orders.id AND r.state = ?)`
 
 // assignedSQL is "the order is given to a courier": a primary-key lookup.
 const assignedSQL = `EXISTS (SELECT 1 FROM delivery_assignments da

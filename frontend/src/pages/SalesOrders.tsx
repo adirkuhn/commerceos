@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { idFromPath, subPathSegments } from '../routes'
-import { Plus, ChevronUp, ChevronDown, Download, Mail, MailCheck, X } from 'lucide-react'
+import { Plus, ChevronUp, ChevronDown, Download, Mail, MailCheck, X, Undo2 } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../auth/AuthContext'
@@ -120,6 +120,8 @@ export default function SalesOrders() {
   // shipDue: also not a filter button -- arrives via the Today page's
   // "orders to ship today" link (?ship_due=true).
   const [shipDue, setShipDue] = useState(() => searchParams.get('ship_due') === 'true')
+  // refundOpen: orders with a refund still to pay back (?refund=open).
+  const [refundOpen, setRefundOpen] = useState(() => searchParams.get('refund') === 'open')
   // deliveryDay: one booked own-delivery day ("YYYY-MM-DD"), "" for any.
   const [deliveryDay, setDeliveryDay] = useState(() => searchParams.get('delivery_day') ?? '')
   const isOwnDelivery = useOwnDeliveryCheck(token ?? '')
@@ -151,8 +153,9 @@ export default function SalesOrders() {
     if (customerId) params.set('customer_id', customerId)
     if (shipDue) params.set('ship_due', 'true')
     if (deliveryDay) params.set('delivery_day', deliveryDay)
+    if (refundOpen) params.set('refund', 'open')
     return params
-  }, [page, sortBy, sortDir, sourceFilter, statusFilter, fulfilledFilter, customerId, shipDue, deliveryDay])
+  }, [page, sortBy, sortDir, sourceFilter, statusFilter, fulfilledFilter, customerId, shipDue, deliveryDay, refundOpen])
 
   useEffect(() => {
     // Don't touch the query string while viewing a record -- it now lives
@@ -170,7 +173,7 @@ export default function SalesOrders() {
     navigate(`/sales-orders${qs ? `?${qs}` : ''}`)
   }
 
-  const hasActiveFilters = sourceFilter.length > 0 || statusFilter.length > 0 || fulfilledFilter !== '' || customerId !== null || shipDue || deliveryDay !== ''
+  const hasActiveFilters = sourceFilter.length > 0 || statusFilter.length > 0 || fulfilledFilter !== '' || customerId !== null || shipDue || deliveryDay !== '' || refundOpen
 
   function clearFilters() {
     setSourceFilter([])
@@ -179,6 +182,7 @@ export default function SalesOrders() {
     setCustomerId(null)
     setShipDue(false)
     setDeliveryDay('')
+    setRefundOpen(false)
     setPage(1)
   }
 
@@ -189,6 +193,7 @@ export default function SalesOrders() {
     shipDue: shipDue || undefined,
     deliveryFrom: deliveryDay || undefined,
     deliveryTo: deliveryDay || undefined,
+    refund: refundOpen ? 'open' : undefined,
   })
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set())
   const { isOn: isModuleOn } = useModules()
@@ -381,6 +386,13 @@ export default function SalesOrders() {
             </select>
           </label>
           <DeliveryDayFilter day={deliveryDay} onChange={day => { setDeliveryDay(day); setPage(1) }} />
+          <button
+            type="button" aria-pressed={refundOpen} onClick={() => { setRefundOpen(v => !v); setPage(1) }}
+            className={clsx('self-end flex items-center gap-1.5 h-7 px-2.5 rounded-md text-xs font-semibold border transition-colors',
+              refundOpen ? 'bg-accent/15 text-accent border-accent/30' : 'bg-surface text-ink-2 border-line hover:bg-hover')}
+          >
+            <Undo2 size={12} aria-hidden /> {t('list.refundToPay')}
+          </button>
           {customerId && (
             <span className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-accent/15 text-accent">
               {t('list.oneCustomer')}
@@ -535,6 +547,11 @@ export default function SalesOrders() {
                     )}>
                       {o.fulfilled ? t('list.fulfilled') : t('list.unfulfilled')}
                     </span>
+                    {(o.open_refund_minor_units ?? 0) > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-warning/10 text-warning">
+                        {t('list.refundToPayAmount')} <Money minor={o.open_refund_minor_units ?? 0} currency={o.currency_code} />
+                      </span>
+                    )}
                     {(o.needs_stock_review || o.needs_sku_review) && (
                       <span className="px-1.5 py-0.5 rounded-sm text-2xs font-semibold bg-warning/10 text-warning">
                         {t('list.needsReview')}

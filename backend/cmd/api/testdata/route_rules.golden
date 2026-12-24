@@ -434,6 +434,7 @@ POST /api/v1/sales-orders/:id/mark-picked -> staff
 POST /api/v1/sales-orders/:id/packing -> staff
 DELETE /api/v1/sales-orders/:id/payment -> oms.sales_order_payment.delete
 POST /api/v1/sales-orders/:id/picking -> staff
+POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/retry-stock -> oms.sales_orders.retry_stock
 POST /api/v1/sales-orders/:id/send -> oms.sales_orders.send
 PUT /api/v1/sales-orders/:id/sender-identity -> oms.sales_order_sender_identity.update
