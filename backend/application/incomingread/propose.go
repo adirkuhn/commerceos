@@ -229,12 +229,14 @@ func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) 
 			if !l.Quantity.Found || qty == 0 {
 				qty = 1000
 			}
+			// The unit price in ten-thousandths: as read, or the total over
+			// the quantity to 4 decimals, so that the amount is the total.
 			var unit int64
 			switch {
 			case l.Price.Found:
-				unit = int64(l.Price.V)
+				unit = l.UnitPriceE4()
 			case l.Total.Found:
-				unit = int64(math.Round(float64(l.Total.V) * 1000 / float64(qty)))
+				unit = roundDiv(int64(l.Total.V)*100_000, qty)
 			default:
 				continue
 			}
@@ -242,7 +244,8 @@ func readLines(e recognize.Extraction, in proposalInput, inclTax, receipt bool) 
 				!l.TaxRate.Found || l.TaxRate.Confidence != recognize.Certain {
 				m = incoming.MarkUnsure
 			}
-			line := incoming.Line{Description: lineDescription(l.Description, in.language), QuantityMilli: qty, UnitPriceMinor: unit}
+			line := incoming.Line{Description: lineDescription(l.Description, in.language), QuantityMilli: qty}
+			line.SetUnitPriceE4(unit)
 			if l.TaxRate.Found {
 				setCode(&line, rateBasisPoints(l.TaxRate.V), reverse[l.TaxRate.V], in.codes)
 			}
@@ -402,4 +405,15 @@ func readSupplier(s recognize.Supplier) incoming.ReadSupplier {
 		Name: s.Name, VATNumber: s.VATNumber, KVK: s.KVK, IBAN: s.IBAN, Email: s.Email, Website: s.Website,
 		Address1: s.Address1, Zipcode: s.Zipcode, City: s.City, Country: s.Country, Phone: s.Phone,
 	}
+}
+
+// roundDiv is n / d rounded half away from zero.
+func roundDiv(n, d int64) int64 {
+	if d < 0 {
+		n, d = -n, -d
+	}
+	if n < 0 {
+		return -((-n + d/2) / d)
+	}
+	return (n + d/2) / d
 }

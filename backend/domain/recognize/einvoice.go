@@ -384,6 +384,9 @@ func eLine(desc, qty, price, baseQty, total, rate string) Line {
 	}
 	if p, ok := decimalAmountPer(price, baseQty); ok {
 		l.Price = sure(p)
+		if e4, ok := decimalPer(price, baseQty, 10000); ok && e4%100 != 0 {
+			l.PriceE4 = e4
+		}
 	}
 	if a, ok := decimalAmount(total); ok {
 		l.Total = sure(a)
@@ -421,6 +424,13 @@ func unsure[T any](v T) Value[T] { return Value[T]{V: v, Found: true, Confidence
 func decimalAmount(s string) (Amount, bool) { return decimalAmountPer(s, "") }
 
 func decimalAmountPer(s, per string) (Amount, bool) {
+	n, ok := decimalPer(s, per, 100)
+	return Amount(n), ok
+}
+
+// decimalPer reads an XML decimal divided by per (when it is a positive
+// number) in 1/scale of the currency, rounding half away from zero.
+func decimalPer(s, per string, scale int64) (int64, bool) {
 	r, ok := new(big.Rat).SetString(strings.TrimSpace(s))
 	if !ok {
 		return 0, false
@@ -428,7 +438,7 @@ func decimalAmountPer(s, per string) (Amount, bool) {
 	if q, ok := new(big.Rat).SetString(strings.TrimSpace(per)); ok && q.Sign() > 0 {
 		r.Quo(r, q)
 	}
-	r.Mul(r, big.NewRat(100, 1))
+	r.Mul(r, big.NewRat(scale, 1))
 	// round half away from zero: (2n + sign*d) / 2d, truncated
 	n := new(big.Int).Mul(r.Num(), big.NewInt(2))
 	d := new(big.Int).Mul(r.Denom(), big.NewInt(2))
@@ -441,7 +451,7 @@ func decimalAmountPer(s, per string) (Amount, bool) {
 	if !q.IsInt64() {
 		return 0, false
 	}
-	return Amount(q.Int64()), true
+	return q.Int64(), true
 }
 
 // normalizeQuantity turns "2.000" into "2" and "2,50" into "2.5".

@@ -710,6 +710,7 @@ func asPrinted(e *Extraction) {
 	}
 	for i := range e.Lines {
 		e.Lines[i].Price.V = -e.Lines[i].Price.V
+		e.Lines[i].PriceE4 = -e.Lines[i].PriceE4
 		e.Lines[i].Total.V = -e.Lines[i].Total.V
 	}
 }

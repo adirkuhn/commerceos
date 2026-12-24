@@ -75,10 +75,31 @@ type Line struct {
 	Description string
 	Quantity    Value[string] // as written, e.g. "1" or "2,5" normalised to "2.5"
 	Price       Value[Amount]
+	// PriceE4 is the price in ten-thousandths when the file writes it finer
+	// than cents (an e-invoice's 1.879 per litre is 18790); 0 when it does
+	// not. Price is it rounded to the cent. Read it with UnitPriceE4.
+	PriceE4 int64
 	// Total is the line total as printed, incl. or excl. VAT as the document
 	// states (Extraction.PricesInclTax).
 	Total   Value[Amount]
 	TaxRate Value[string] // percentage such as "21", "9", "0"
+}
+
+// UnitPriceE4 is the line's price in ten-thousandths: PriceE4 while it is
+// still Price to the cent, else Price.
+func (l Line) UnitPriceE4() int64 {
+	if l.PriceE4 != 0 && roundE4ToCents(l.PriceE4) == int64(l.Price.V) {
+		return l.PriceE4
+	}
+	return int64(l.Price.V) * 100
+}
+
+// roundE4ToCents rounds ten-thousandths to cents, half away from zero.
+func roundE4ToCents(e4 int64) int64 {
+	if e4 < 0 {
+		return -((-e4 + 50) / 100)
+	}
+	return (e4 + 50) / 100
 }
 
 // VAT is the VAT of one rate.
