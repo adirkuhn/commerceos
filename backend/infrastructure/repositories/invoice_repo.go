@@ -414,11 +414,11 @@ func (r *InvoiceRepo) withLines(tx *gorm.DB, rows []invoiceModel) ([]invoices.In
 		return []invoices.Invoice{}, nil
 	}
 	ids := make([]string, len(rows))
-	var credited []string
+	var credited, creditNotes []string
 	for i, m := range rows {
 		ids[i] = m.ID
 		if m.CreditsInvoiceID != nil {
-			credited = append(credited, *m.CreditsInvoiceID)
+			credited, creditNotes = append(credited, *m.CreditsInvoiceID), append(creditNotes, m.ID)
 		}
 	}
 	byInvoice, err := r.linesOf(tx, ids)
@@ -434,6 +434,10 @@ func (r *InvoiceRepo) withLines(tx *gorm.DB, rows []invoiceModel) ([]invoices.In
 		return nil, err
 	}
 	numbers, err := r.numbersOf(tx, credited)
+	if err != nil {
+		return nil, err
+	}
+	refunds, err := r.creditedRefundsOf(tx, creditNotes)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +458,7 @@ func (r *InvoiceRepo) withLines(tx *gorm.DB, rows []invoiceModel) ([]invoices.In
 			inv.SentAt = &at
 		}
 		if m.CreditsInvoiceID != nil {
-			inv.CreditsNumber = numbers[*m.CreditsInvoiceID]
+			inv.CreditsNumber, inv.CreditedRefunds = numbers[*m.CreditsInvoiceID], refunds[m.ID]
 		}
 		out[i] = inv
 	}

@@ -140,6 +140,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithReopen(Reopen(db)).
 		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)).
 		WithOrderRefunds(repositories.NewSalesOrderRefundRepo(db)).
+		WithRefundCredits(repositories.NewSalesOrderRefundRepo(db)).
 		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
 			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
 }

@@ -72,12 +72,22 @@ func (r *InvoiceRepo) OrderInvoices(ctx context.Context, after string, limit int
 	for _, li := range toSalesOrderLineItemsDomain(lineRows) {
 		lines[li.SalesOrderID] = append(lines[li.SalesOrderID], li)
 	}
+	// The refunds recorded after each invoice was issued: a credit
+	// note's, not in its lines (#295).
+	var afterRows []salesOrderRefundModel
+	if err := tx.Where("sales_order_id IN ? AND after_invoice_issued", orderIDs).Order("created_at, id").Find(&afterRows).Error; err != nil {
+		return nil, fmt.Errorf("invoiceRepo.OrderInvoices refunds: %w", err)
+	}
+	refundsAfter := map[string]omsDomain.SalesOrderRefunds{}
+	for _, m := range afterRows {
+		refundsAfter[m.SalesOrderID] = append(refundsAfter[m.SalesOrderID], m.toDomain())
+	}
 	out := make([]invoices.OrderInvoice, 0, len(heads))
 	for _, h := range heads {
 		inv := byID[h.ID]
 		oi := invoices.OrderInvoice{Invoice: inv, OrderNumber: h.OrderNumber, OrderCurrency: h.OrderCurrency, OrderTotalMinor: h.OrderTotal}
 		if inv.SalesOrderID != nil {
-			oi.OrderLines = lines[*inv.SalesOrderID]
+			oi.OrderLines, oi.RefundsAfterIssue = lines[*inv.SalesOrderID], refundsAfter[*inv.SalesOrderID]
 		}
 		out = append(out, oi)
 	}

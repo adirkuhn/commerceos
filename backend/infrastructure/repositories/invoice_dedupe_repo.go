@@ -223,6 +223,12 @@ func (r *InvoiceRepo) Merge(ctx context.Context, keepID, dropID string) (invoice
 	if err := tx.Exec(`UPDATE sales_order_refunds SET invoice_id = @keep WHERE invoice_id = @drop`, args).Error; err != nil {
 		return out, fmt.Errorf("invoiceRepo.Merge refunds: %w", err)
 	}
+	// A draft credit note's refunds go with it into a credit note of the
+	// same invoice (application/invoices lets go of them first otherwise).
+	if err := tx.Exec(`UPDATE sales_order_refunds SET credit_note_id = @keep WHERE credit_note_id = @drop
+		AND EXISTS (SELECT 1 FROM invoices k WHERE k.id = @keep AND k.credits_invoice_id = sales_order_refunds.invoice_id)`, args).Error; err != nil {
+		return out, fmt.Errorf("invoiceRepo.Merge credited refunds: %w", err)
+	}
 
 	// The order and the recurring invoice it came from move when keep has
 	// none; an order has one invoice, so drop lets go of it first. One
