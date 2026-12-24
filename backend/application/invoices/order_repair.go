@@ -64,8 +64,10 @@ type RepairCase struct {
 	SalesOrderID  string
 	OrderNumber   string
 	Currency      string
-	OrderTotal    int64
-	InvoiceTotal  int64
+	// OrderTotal is what the order's invoice is to come to: the order's
+	// total, net of what was refunded before it (invoices.OrderBasis).
+	OrderTotal   int64
+	InvoiceTotal int64
 	// Paid is what was received for it, less what was paid back.
 	Paid int64
 	// Sent: emailed or marked as sent. Filed: booked in a closed year or
@@ -172,8 +174,10 @@ func (s *Service) RepairOrderTotals(ctx context.Context, ids []string) (*RepairR
 // the invoice and its payments are booked) and plans the repair.
 func (s *Service) repairCase(ctx context.Context, oi invoices.OrderInvoice, lock periods.Lock) (RepairCase, error) {
 	inv := oi.Invoice
+	// What it is to come to: the order net of its refunds (#295).
+	owed, _ := invoices.OrderBasis(inv, oi.OrderTotalMinor, oi.OrderLines)
 	c := RepairCase{InvoiceID: inv.ID, InvoiceNumber: inv.Number, SalesOrderID: deref(inv.SalesOrderID), OrderNumber: oi.OrderNumber,
-		Currency: inv.Currency, OrderTotal: oi.OrderTotalMinor, InvoiceTotal: inv.Totals().Gross, Paid: inv.Settlement(s.now()).Paid,
+		Currency: inv.Currency, OrderTotal: owed, InvoiceTotal: inv.Totals().Gross, Paid: inv.Settlement(s.now()).Paid,
 		Sent: inv.SentAt != nil, Reason: invoices.RepairReasonOf(inv, oi.OrderTotalMinor, oi.OrderLines)}
 	booked, err := s.repair.Bookings.BookedOn(ctx, []string{source(posting.SalesInvoice, inv.ID)})
 	if err != nil {
@@ -232,6 +236,8 @@ func (s *Service) repairOne(ctx context.Context, invoiceID string) (RepairCase, 
 		if err != nil {
 			return err
 		}
+		// The lines it was made from: the order's net of its refunds.
+		_, items = invoices.OrderBasis(*inv, order.TotalMinorUnits, items)
 		switch c.Action {
 		case invoices.RepairInPlace:
 			err = s.correctInPlace(ctx, inv, items, c.Reason)

@@ -263,6 +263,13 @@ type Invoice struct {
 	// they are saved on their own.
 	Payments    []Payment
 	CreditNotes []CreditNoteRef
+	// LinesEdited: a draft made from an order whose lines the shop
+	// changed by hand; it is no longer made again from its order when the
+	// order is refunded (RefreshableFromOrder).
+	LinesEdited bool
+	// RefundReview: a refund of its order was recorded while it was such
+	// a draft, and is not in its lines; the shop is to check them.
+	RefundReview bool
 	// RemindersSent is how many payment reminders went out (read only).
 	RemindersSent int
 	// SentAt is when it last went to the customer (read only, from its
