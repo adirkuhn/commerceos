@@ -500,6 +500,9 @@
     "referenceHint": "De referentie van de betaalprovider of bank",
     "cancel": "Annuleren",
     "confirm": "Markeer als betaald",
-    "failed": "De terugbetaling kon niet als betaald worden gemarkeerd."
+    "failed": "De terugbetaling kon niet als betaald worden gemarkeerd.",
+    "invoice": "Factuur",
+    "payment": "Betaling",
+    "noPayment": "Geen betaling op de factuur"
   }
 }

@@ -8,7 +8,7 @@ import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { deletePayment, getInvoice, invoicePayment, recordPayment } from './api'
 import { parseMinor } from './numbers'
-import type { Invoice, Settlement } from './types'
+import type { Invoice, PaymentRefund, Settlement } from './types'
 import { EntityLink } from '../entities/EntityLink'
 import { PaidViaBank, usePaidLinks } from '../bank/PaidViaBank'
 import { PaidTwice } from '../bank/PaymentDuplicates'
@@ -134,9 +134,12 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
         : (
           <ul className="divide-y divide-line/60 text-sm">
             {invoice.payments.map(p => (
-              <li key={p.id} className="flex items-center gap-3 py-2">
+              <li key={p.id} id={`payment-${p.id}`} className="flex items-center gap-3 py-2">
                 <span className="text-ink-3 w-24 shrink-0">{formatDate(p.paid_on)}</span>
-                <span className="flex-1 min-w-0 truncate text-ink-2">{p.note} <PaidViaBank link={viaBank[p.id]} /></span>
+                <span className="flex-1 min-w-0 text-ink-2">
+                  <span className="block truncate">{p.note} <PaidViaBank link={viaBank[p.id]} /></span>
+                  {p.refund && <PaidBackRefund refund={p.refund} />}
+                </span>
                 <span className="tabular-nums text-ink">{money(p.amount_minor)}</span>
                 <button type="button" onClick={() => onRemove(p.id)} aria-label={t('payments.remove', { date: formatDate(p.paid_on) })}
                   className="p-1 rounded text-ink-4 hover:text-danger hover:bg-danger/10">
@@ -162,6 +165,20 @@ export function InvoicePayments({ token, invoice, settlement, onChange }: {
         </div>
       )}
     </section>
+  )
+}
+
+// The order refund a negative payment pays back (#295): the item, linked
+// to the refund, and its order.
+function PaidBackRefund({ refund }: { refund: PaymentRefund }) {
+  const { t } = useTranslation('invoices')
+  const item = refund.quantity > 1 ? `${refund.quantity} × ${refund.item_name}` : refund.item_name
+  return (
+    <span className="block text-2xs text-ink-4">
+      <EntityLink type="refund" id={refund.id} className="text-accent hover:underline">{t('payments.refundOf', { item })}</EntityLink>
+      {' · '}
+      <EntityLink type="order" id={refund.sales_order_id} className="text-accent hover:underline">{t('payments.refundOrder', { number: refund.order_number })}</EntityLink>
+    </span>
   )
 }
 

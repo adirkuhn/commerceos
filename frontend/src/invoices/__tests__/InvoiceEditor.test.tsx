@@ -203,3 +203,18 @@ describe('an empty price', () => {
     expect(within(screen.getByTestId('invoice-line-1')).queryByText('Not a number')).not.toBeInTheDocument()
   })
 })
+
+describe('InvoiceEditor, a refund of the order (#295)', () => {
+  it('asks to check the lines of an edited draft a refund was not applied to', () => {
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={{ ...invoice(), sales_order_id: 'so-1', lines_edited: true, refund_review: true }} /></MemoryRouter>)
+
+    const notice = screen.getByText(/An item of this order was refunded after its lines were edited by hand/).closest('p')!
+    expect(notice).toHaveAttribute('role', 'status')
+    expect(within(notice).getByRole('link', { name: 'See the refunds on the order' })).toHaveAttribute('href', '/sales-orders/so-1')
+  })
+
+  it('says nothing when there is no refund to check', () => {
+    render(<MemoryRouter><InvoiceEditor {...props()} invoice={{ ...invoice(), sales_order_id: 'so-1' }} /></MemoryRouter>)
+    expect(screen.queryByText(/was refunded after its lines were edited/)).toBeNull()
+  })
+})

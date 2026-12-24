@@ -110,6 +110,8 @@
     "sendIssueConfirm": "Emitir e continuar",
     "reopenedTitle": "Fatura {{number}} (reaberta)",
     "reopenedNotice": "Esta fatura foi reaberta para correção. Ela mantém o número {{number}} e a data da fatura: emita-a de novo quando estiver certa. Até lá ela não está na contabilidade nem na declaração de IVA.",
+    "refundReview": "Um item deste pedido foi reembolsado depois que as linhas foram editadas à mão, por isso o reembolso não foi descontado delas. Confira as linhas antes de emitir.",
+    "refundReviewLink": "Ver os reembolsos no pedido",
     "issueDateKept": "Mantida com o número.",
     "workflowKept": "Mantido com o número, cuja série é dele. Mude a fatura de fluxo depois de emiti-la de novo."
   },
@@ -165,7 +167,9 @@
     "removeOrderUnpaid": "Este pagamento veio do pedido da fatura: o pedido também perde o pagamento e volta a aguardar o pagamento.",
     "removeConfirm": "Remover pagamento",
     "removeFailed": "Não foi possível remover o pagamento",
-    "creditNotes": "Notas de crédito"
+    "creditNotes": "Notas de crédito",
+    "refundOf": "Reembolso de {{item}}",
+    "refundOrder": "Pedido {{number}}"
   },
   "recurring": {
     "tabs": "Faturas",

@@ -61,8 +61,14 @@ export interface Payment {
   // The bank transaction it was matched from; null when typed in.
   bank_transaction_id: string | null
   bank_link: '' | 'manual' | 'auto' | 'rule'
+  // The order refund a negative payment records paid back (#295); absent
+  // or null for any other payment.
+  refund?: PaymentRefund | null
   created_at: string
 }
+
+// A sales order's refund as the payment that records it paid back names it.
+export interface PaymentRefund { id: string; sales_order_id: string; order_number: string; item_name: string; quantity: number }
 
 export interface CreditNoteRef { id: string; number: string; issue_date: string; gross_minor: number }
 
@@ -155,6 +161,12 @@ export interface Invoice {
   // Set on a credit note: the invoice it credits.
   credits_invoice_id: string | null
   credits_invoice_number: string
+  // A draft made from an order whose lines the shop edited by hand: a
+  // later refund of the order no longer remakes them (#295).
+  lines_edited?: boolean
+  // A refund of its order came in while it was such a draft and is not in
+  // its lines: the shop is to check them.
+  refund_review?: boolean
   payments: Payment[]
   // Issued credit notes for this invoice.
   credit_notes: CreditNoteRef[]

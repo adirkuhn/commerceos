@@ -110,6 +110,8 @@
     "sendIssueConfirm": "Issue and continue",
     "reopenedTitle": "Invoice {{number}} (reopened)",
     "reopenedNotice": "This invoice was reopened to be fixed. It keeps its number {{number}} and its invoice date: issue it again when it is right. Until then it is not in the books or the VAT return.",
+    "refundReview": "An item of this order was refunded after its lines were edited by hand, so the refund is not taken off them. Check the lines before issuing.",
+    "refundReviewLink": "See the refunds on the order",
     "issueDateKept": "Kept with its number.",
     "workflowKept": "Kept with its number, whose series it is in. Move it to another workflow once it is issued again."
   },
@@ -165,7 +167,9 @@
     "removeOrderUnpaid": "This payment came from the invoice's order: the order loses its payment too and waits for its payment again.",
     "removeConfirm": "Remove payment",
     "removeFailed": "Could not remove the payment",
-    "creditNotes": "Credit notes"
+    "creditNotes": "Credit notes",
+    "refundOf": "Refund of {{item}}",
+    "refundOrder": "Order {{number}}"
   },
   "recurring": {
     "tabs": "Invoices",

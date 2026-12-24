@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { OrderRefundsCard, netPaidMinor, openRefundMinor } from '../OrderRefundsCard'
 import type { SalesOrder, SalesOrderRefund } from '../types'
 import { CodedApiError } from '../../api/codedApiError'
@@ -8,6 +9,7 @@ import { clearRulesCache } from '../../auth/useCanWrite'
 import { today } from '../../journal/lines'
 
 const auth = vi.hoisted(() => ({ role: undefined as string | undefined, rules: [] as string[] }))
+vi.mock('../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../../iam/api', () => ({ getMyPermissions: vi.fn(async () => ({ permissions: auth.rules })) }))
 vi.mock('../../auth/AuthContext', () => ({
   useAuth: () => ({
@@ -101,5 +103,27 @@ describe('OrderRefundsCard', () => {
     render(<OrderRefundsCard order={order} refunds={[open]} onMarkPaid={vi.fn()} />)
 
     expect(await screen.findByRole('button', { name: 'Mark the refund for Product B as paid' })).toBeInTheDocument()
+  })
+})
+
+describe('OrderRefundsCard, linked to its invoice (#295)', () => {
+  it('links the invoice a refund is recorded on and the payment that paid it back', () => {
+    const recorded: SalesOrderRefund = { ...paid, invoice_id: 'inv-1', invoice_payment_id: 'pay-2' }
+    render(<MemoryRouter><OrderRefundsCard order={order} refunds={[open, recorded]} onMarkPaid={vi.fn()} /></MemoryRouter>)
+
+    const row = screen.getByText('2 × Product C').closest('li')!
+    expect(within(row).getByRole('link', { name: 'Invoice' })).toHaveAttribute('href', '/invoices/inv-1')
+    expect(within(row).getByRole('link', { name: 'Payment' })).toHaveAttribute('href', '/invoices/inv-1#payment-pay-2')
+    const openRow = screen.getByText('Product B').closest('li')!
+    expect(within(openRow).queryByRole('link')).toBeNull()
+  })
+
+  it('says a refund paid back is not on its invoice yet when its payment was removed', () => {
+    const unlinked: SalesOrderRefund = { ...paid, invoice_id: 'inv-1', invoice_payment_id: null }
+    render(<MemoryRouter><OrderRefundsCard order={order} refunds={[unlinked]} onMarkPaid={vi.fn()} /></MemoryRouter>)
+
+    const row = screen.getByText('2 × Product C').closest('li')!
+    expect(within(row).getByRole('link', { name: 'Invoice' })).toBeInTheDocument()
+    expect(within(row).getByText('No payment on the invoice')).toBeInTheDocument()
   })
 })

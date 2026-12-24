@@ -10,6 +10,8 @@ import { apiErrorText } from '../api/apiErrorText'
 import { useCanWrite } from '../auth/useCanWrite'
 import { actionRules } from '../auth/actionRules'
 import { today } from '../journal/lines'
+import { EntityLink } from '../entities/EntityLink'
+import { entityPath } from '../entities/entityTypes'
 import type { MarkRefundPaidInput, SalesOrder, SalesOrderRefund } from './types'
 
 // The payment states in which the customer paid the order (so what was
@@ -61,6 +63,7 @@ export function OrderRefundsCard({ order, refunds, onMarkPaid }: {
                     : t('refunds.refundedOn', { date: formatDateTime(r.created_at) })}
                   {r.reference && <> · <span className="font-mono">{r.reference}</span></>}
                 </p>
+                <RefundLinks refund={r} />
               </div>
               <div className="text-right shrink-0">
                 <Money minor={-r.amount_minor_units} currency={r.currency_code} className="font-medium text-ink" />
@@ -99,6 +102,24 @@ export function OrderRefundsCard({ order, refunds, onMarkPaid }: {
           onSubmit={async input => { await onMarkPaid(marking.id, input); setMarking(null) }} />
       )}
     </section>
+  )
+}
+
+// Where a refund is recorded (#295): the invoice made net of it and, once
+// paid back, the negative payment on it -- or that it has none, when that
+// payment was removed.
+function RefundLinks({ refund }: { refund: SalesOrderRefund }) {
+  const { t } = useTranslation('orders')
+  if (!refund.invoice_id) return null
+  const link = 'text-accent hover:underline'
+  return (
+    <p className="text-2xs text-ink-4">
+      <EntityLink type="invoice" id={refund.invoice_id} className={link}>{t('refunds.invoice')}</EntityLink>
+      {refund.invoice_payment_id
+        ? <> · <EntityLink type="invoice" id={refund.invoice_id} to={`${entityPath('invoice', refund.invoice_id)}#payment-${refund.invoice_payment_id}`}
+            className={link}>{t('refunds.payment')}</EntityLink></>
+        : refund.state === 'paid' && <> · <span>{t('refunds.noPayment')}</span></>}
+    </p>
   )
 }
 

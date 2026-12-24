@@ -6,6 +6,7 @@ import { ArrowLeft, CheckCheck, Download, FileCode, FileText, MoreHorizontal, Se
 import { useNavigate } from 'react-router-dom'
 import { MenuButton, type MenuItem } from '../components/common/MenuButton'
 import { useTranslation } from 'react-i18next'
+import { EntityLink } from '../entities/EntityLink'
 import { apiErrorText } from '../api/apiErrorText'
 import { useConfirm } from '../components/common/useConfirm'
 import { CustomerPicker } from '../customers/CustomerPicker'
@@ -94,6 +95,9 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
   const saved = useRef<Invoice | null>(invoice)
   // The sender identity it goes out as; picked once it is saved.
   const [senderId, setSenderId] = useState<string | null>(invoice?.sender_identity_id ?? null)
+  // A refund of its order came in that its lines, edited by hand, do not
+  // have (#295); saving its lines again clears it.
+  const [refundReview, setRefundReview] = useState(invoice?.refund_review === true)
   // The term it was saved with; an empty field shows the one it follows.
   const [savedTerm, setSavedTerm] = useState(invoice ? String(invoice.payment_term_days) : '')
   const autosave = useAutosave({
@@ -103,6 +107,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
       const current = saved.current
       const inv = current ? await updateInvoice(token, current.id, inp) : await createInvoice(token, inp)
       saved.current = inv
+      setRefundReview(inv.refund_review === true)
       setSavedTerm(String(inv.payment_term_days))
       onSaved(inv)
     },
@@ -208,6 +213,12 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
             {rateMissing && <ExchangeRateMissing currency={currency} />}
             {numberKept && (
               <p role="status" className="rounded-lg bg-accent/10 px-3 py-2 text-xs text-ink-2">{t('editor.reopenedNotice', { number: invoice.number })}</p>
+            )}
+            {refundReview && invoice?.sales_order_id && (
+              <p role="status" className="rounded-lg bg-warning/10 px-3 py-2 text-xs text-ink-2">
+                {t('editor.refundReview')}{' '}
+                <EntityLink type="order" id={invoice.sales_order_id} className="font-semibold text-accent hover:underline">{t('editor.refundReviewLink')}</EntityLink>
+              </p>
             )}
             {invoice && !isCreditNote && (
               <DocumentExchangeRate shopCurrency={settings?.default_currency ?? null} currency={invoice.currency}
