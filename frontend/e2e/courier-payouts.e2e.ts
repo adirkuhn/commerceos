@@ -99,7 +99,7 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
     await expect(page.getByTestId('payout-status')).toHaveText('Paid')
     await expect(page.getByText(`INV-${run}`)).toBeVisible()
     // The proof is private: it opens in a new tab by a short-lived file link.
-    const proof = page.getByRole('button', { name: 'proof.pdf' })
+    const proof = page.getByRole('button', { name: 'proof.pdf', exact: true })
     await expect(proof).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/courier-payout.png', fullPage: true })
     const [tab] = await Promise.all([page.waitForEvent('popup'), proof.click()])
