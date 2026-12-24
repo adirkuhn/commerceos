@@ -2,6 +2,8 @@
 // and book, credit notes the supplier pays back, and general documents to
 // keep. Amounts are minor units, quantities thousandths (1500 is 1.5).
 
+import { unitPriceE4Of, unitPriceFields } from './unitPrice'
+
 export type IncomingKind = 'purchase_invoice' | 'receipt' | 'credit_note' | 'general'
 export type IncomingStatus = 'draft' | 'booked'
 export type IncomingPaymentState = 'open' | 'overdue' | 'partly_paid' | 'paid' | 'overpaid'
@@ -20,7 +22,10 @@ export interface IncomingLine {
   id: string
   description: string
   quantity_milli: number
+  /** The unit price rounded to the cent. */
   unit_price_minor: number
+  /** The exact unit price, 2 to 4 decimals ("1.879"). */
+  unit_price: string
   vat_code_id?: string | null
   vat_rate_basis_points: number
   ledger_account_id?: string | null
@@ -126,7 +131,10 @@ export interface SupplierSuggestion {
 export interface ReadLine {
   description: string
   quantity_milli: number
+  /** The unit price rounded to the cent. */
   unit_price_minor: number
+  /** The exact unit price, 2 to 4 decimals ("1.879"). */
+  unit_price: string
   vat_code_id?: string | null
   vat_rate_basis_points: number
   ledger_account_id?: string | null
@@ -199,6 +207,8 @@ export interface IncomingLineInput {
   description: string
   quantity_milli: number
   unit_price_minor: number
+  /** The exact unit price with a dot and up to 4 decimals; wins over unit_price_minor. */
+  unit_price?: string
   vat_code_id: string | null
   ledger_account_id: string | null
 }
@@ -279,7 +289,7 @@ export function toInput(d: IncomingDocument): IncomingInput {
     document_date: d.document_date ?? null,
     due_date: d.due_date ?? null, currency: d.currency, prices_include_tax: d.prices_include_tax, notes: d.notes,
     lines: d.lines.map(l => ({
-      description: l.description, quantity_milli: l.quantity_milli, unit_price_minor: l.unit_price_minor,
+      description: l.description, quantity_milli: l.quantity_milli, ...unitPriceFields(unitPriceE4Of(l)),
       vat_code_id: l.vat_code_id ?? null, ledger_account_id: l.ledger_account_id ?? null,
     })),
   }

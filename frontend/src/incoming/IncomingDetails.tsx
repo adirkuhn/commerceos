@@ -3,7 +3,8 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LedgerAccount, VatCode } from '../bookkeeping/types'
 import { Money } from '../format/amountVisibility'
-import { lineAmount, parseMinor, parseQuantity } from '../invoices/numbers'
+import { parseQuantity } from '../invoices/numbers'
+import { lineAmountE4, parseUnitPrice } from './unitPrice'
 import { categoryHint, categoryLabel } from './categories'
 import type { LineDraft } from './IncomingLines'
 import { LineMemoryRemark, LineRemark } from './Remarks'
@@ -88,7 +89,7 @@ export function IncomingDetails({ lines, origins = [], unsure = false, codes, ac
           )}
           {lines.map((l, i) => {
             const qty = parseQuantity(l.quantity)
-            const price = parseMinor(l.price)
+            const price = parseUnitPrice(l.price)
             const a = account(l.ledger_account_id)
             const hint = categoryHint(a)
             const origin = origins[i]
@@ -117,7 +118,7 @@ export function IncomingDetails({ lines, origins = [], unsure = false, codes, ac
                   </span>
                 </td>
                 <td className="py-1.5 text-right tabular-nums whitespace-nowrap text-ink-2">
-                  {qty !== null && price !== null ? <Money minor={lineAmount(qty, price)} currency={currency} /> : '—'}
+                  {qty !== null && price !== null ? <Money minor={lineAmountE4(qty, price)} currency={currency} /> : '—'}
                 </td>
                 {onMakeAsset && (
                   <td className="py-1 pl-1">

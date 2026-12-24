@@ -1,4 +1,4 @@
-import { lineAmount } from '../invoices/numbers'
+import { lineAmountE4 } from './unitPrice'
 
 // Boxes whose VAT the shop charges itself on a purchase (reverse charge,
 // EU purchases, imports): reported, never paid to the supplier.
@@ -10,7 +10,8 @@ export function selfAssessed(boxes: string[] | undefined): boolean {
 
 export interface IncomingTotalsLine {
   quantity_milli: number
-  unit_price_minor: number
+  /** The exact unit price in ten-thousandths (see unitPrice). */
+  unit_price_e4: number
   vat_rate_basis_points: number
   self_assessed: boolean
 }
@@ -43,7 +44,7 @@ export function incomingTotals(lines: IncomingTotalsLine[], pricesIncludeTax: bo
   for (const l of lines) {
     const key = `${l.vat_rate_basis_points}:${l.self_assessed}`
     const g = sums.get(key) ?? { rate: l.vat_rate_basis_points, self: l.self_assessed, sum: 0 }
-    g.sum += lineAmount(l.quantity_milli, l.unit_price_minor)
+    g.sum += lineAmountE4(l.quantity_milli, l.unit_price_e4)
     sums.set(key, g)
   }
   const out: IncomingTotals = { net_minor: 0, vat_minor: 0, self_assessed_vat_minor: 0, gross_minor: 0, by_rate: [] }

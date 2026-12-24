@@ -27,8 +27,8 @@ const long = 'Printer paper A4 80 grams, white, 5 reams per box, delivered to th
 
 const choice: LineChoice = {
   lines: [
-    { description: long, quantity_milli: 2000, unit_price_minor: 1210, vat_code_id: 'p21', vat_rate_basis_points: 2100, ledger_account_id: null, amount_minor: 2420 },
-    { description: 'Ink', quantity_milli: 1000, unit_price_minor: 500, vat_code_id: 'p21', vat_rate_basis_points: 2100, ledger_account_id: null, amount_minor: 500 },
+    { description: long, quantity_milli: 2000, unit_price_minor: 1210, unit_price: '12.10', vat_code_id: 'p21', vat_rate_basis_points: 2100, ledger_account_id: null, amount_minor: 2420 },
+    { description: 'Ink', quantity_milli: 1000, unit_price_minor: 500, unit_price: '5.00', vat_code_id: 'p21', vat_rate_basis_points: 2100, ledger_account_id: null, amount_minor: 500 },
   ],
   prices_include_tax: true,
   totals: { net_minor: 2413, vat_minor: 507, gross_minor: 2920, by_rate: [{ rate_basis_points: 2100, net_minor: 2413, vat_minor: 507 }] },
@@ -75,7 +75,7 @@ describe('choosing between the lines and a new reading', () => {
   it('takes the new reading', async () => {
     vi.mocked(api.getIncoming).mockResolvedValue(incomingDoc({ reading: reading({ line_choice: choice }) }))
     vi.mocked(api.chooseReadLines).mockResolvedValue(incomingDoc({
-      lines: [{ id: 'l2', description: 'Ink', quantity_milli: 1000, unit_price_minor: 500, vat_code_id: 'p21', vat_rate_basis_points: 2100, ledger_account_id: null, amount_minor: 500 }],
+      lines: [{ id: 'l2', description: 'Ink', quantity_milli: 1000, unit_price_minor: 500, unit_price: '5.00', vat_code_id: 'p21', vat_rate_basis_points: 2100, ledger_account_id: null, amount_minor: 500 }],
       reading: reading({ touched: [] }),
     }))
     page()

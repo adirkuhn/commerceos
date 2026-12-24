@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { incomingTotals, selfAssessed } from '../totals'
 
 describe('incomingTotals', () => {
-  const local = { quantity_milli: 1000, unit_price_minor: 1000, vat_rate_basis_points: 2100, self_assessed: false }
+  const local = { quantity_milli: 1000, unit_price_e4: 100000, vat_rate_basis_points: 2100, self_assessed: false }
   const eu = { ...local, self_assessed: true }
 
   it('keeps self-assessed VAT out of the amount to pay', () => {
@@ -21,5 +21,12 @@ describe('incomingTotals', () => {
     expect(selfAssessed(['4b', '5b'])).toBe(true)
     expect(selfAssessed(['5b'])).toBe(false)
     expect(selfAssessed(undefined)).toBe(false)
+  })
+})
+
+describe('incomingTotals with an exact unit price', () => {
+  it('adds 40.25 x 1.879 incl. 21% VAT up as the receipt does', () => {
+    const t = incomingTotals([{ quantity_milli: 40250, unit_price_e4: 18790, vat_rate_basis_points: 2100, self_assessed: false }], true)
+    expect(t).toMatchObject({ gross_minor: 7563, vat_minor: 1313, net_minor: 6250 })
   })
 })
