@@ -176,5 +176,10 @@
     "button": "Incoming document: Link payment (a bank transaction, as matching it from Banking)",
     "rules": ["finance.bank_transaction_matches.create"],
     "routes": ["POST /api/v1/bank-transactions/:id/matches"]
+  },
+  "salesOrders.markRefundPaid": {
+    "button": "Sales order: Refunds, Mark as paid (a refund paid back to the customer)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid"]
   }
 }

@@ -44,9 +44,11 @@ export function useSalesOrders(
     // deliveryFrom/deliveryTo: booked own-delivery days, see api.ListSalesOrdersParams.
     deliveryFrom?: string
     deliveryTo?: string
+    // refund: 'open' narrows to orders with a refund still to pay back.
+    refund?: 'open'
   } = {},
 ): UseSalesOrdersState & UseSalesOrdersActions {
-  const { page, perPage, sortBy, sortDir, needsStockReview, needsSkuReview, fulfilled, status, source, customerId, shipDue, deliveryFrom, deliveryTo } = params
+  const { page, perPage, sortBy, sortDir, needsStockReview, needsSkuReview, fulfilled, status, source, customerId, shipDue, deliveryFrom, deliveryTo, refund } = params
   const [salesOrders, setSalesOrders] = useState<SalesOrder[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
@@ -57,7 +59,7 @@ export function useSalesOrders(
     setLoading(true)
     setError(null)
     try {
-      const result = await api.listSalesOrders(token, { page, perPage, sortBy, sortDir, needsStockReview, needsSkuReview, fulfilled, status, source, customerId, shipDue, deliveryFrom, deliveryTo })
+      const result = await api.listSalesOrders(token, { page, perPage, sortBy, sortDir, needsStockReview, needsSkuReview, fulfilled, status, source, customerId, shipDue, deliveryFrom, deliveryTo, refund })
       setSalesOrders(result.salesOrders)
       setTotal(result.total)
     } catch (e) {
@@ -65,7 +67,7 @@ export function useSalesOrders(
     } finally {
       setLoading(false)
     }
-  }, [token, page, perPage, sortBy, sortDir, needsStockReview, needsSkuReview, fulfilled, status, source, customerId, shipDue, deliveryFrom, deliveryTo])
+  }, [token, page, perPage, sortBy, sortDir, needsStockReview, needsSkuReview, fulfilled, status, source, customerId, shipDue, deliveryFrom, deliveryTo, refund])
 
   useEffect(() => { load() }, [load])
 

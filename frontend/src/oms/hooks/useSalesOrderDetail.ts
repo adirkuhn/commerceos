@@ -1,6 +1,6 @@
 import i18next from 'i18next'
 import { useState, useEffect, useCallback } from 'react'
-import type { SalesOrderDetail, SalesOrder, UpdateSalesOrderInput } from '../types'
+import type { SalesOrderDetail, SalesOrder, UpdateSalesOrderInput, MarkRefundPaidInput, SalesOrderRefund } from '../types'
 import * as api from '../api'
 import { apiErrorText } from '../../api/apiErrorText'
 
@@ -16,6 +16,7 @@ interface UseSalesOrderDetailActions {
   remove: () => Promise<void>
   markPaid: () => Promise<SalesOrder>
   removePayment: () => Promise<SalesOrder>
+  markRefundPaid: (refundId: string, input: MarkRefundPaidInput) => Promise<SalesOrderRefund>
 }
 
 export function useSalesOrderDetail(token: string, salesOrderId: string | null): UseSalesOrderDetailState & UseSalesOrderDetailActions {
@@ -63,10 +64,17 @@ export function useSalesOrderDetail(token: string, salesOrderId: string | null):
     return order
   }, [token, salesOrderId, load])
 
+  const markRefundPaid = useCallback(async (refundId: string, input: MarkRefundPaidInput): Promise<SalesOrderRefund> => {
+    if (!salesOrderId) throw new Error('no sales order selected')
+    const refund = await api.markSalesOrderRefundPaid(token, salesOrderId, refundId, input)
+    await load()
+    return refund
+  }, [token, salesOrderId, load])
+
   const remove = useCallback(async (): Promise<void> => {
     if (!salesOrderId) throw new Error('no sales order selected')
     await api.deleteSalesOrder(token, salesOrderId)
   }, [token, salesOrderId])
 
-  return { detail, loading, error, refresh: load, update, remove, markPaid, removePayment }
+  return { detail, loading, error, refresh: load, update, remove, markPaid, removePayment, markRefundPaid }
 }

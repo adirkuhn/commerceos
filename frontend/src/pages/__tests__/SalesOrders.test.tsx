@@ -496,6 +496,31 @@ describe('Sales orders list', () => {
     expect(screen.queryByText('Due to ship today')).not.toBeInTheDocument()
   })
 
+  // #295: "Refund to pay" narrows to orders still owing a refund; it is
+  // kept in the URL (?refund=open) and each such row says how much.
+  it('filters to orders with a refund to pay and shows what each still owes back', async () => {
+    vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [salesOrder({ open_refund_minor_units: 545 })], total: 1 })
+
+    render(
+      <MemoryRouter initialEntries={['/sales-orders?refund=open']}>
+        <SalesOrders />
+      </MemoryRouter>,
+    )
+    await screen.findByText('#1001')
+
+    expect(omsApi.listSalesOrders).toHaveBeenCalledWith('test-token', {
+      page: 1, perPage: 20, sortBy: 'occurred_at', sortDir: 'desc', status: [], source: [], refund: 'open',
+    })
+    const toggle = screen.getByRole('button', { name: 'Refund to pay' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText(/Refund to pay:/).textContent).toContain('$5.45')
+
+    await userEvent.click(toggle)
+
+    await waitFor(() => expect(vi.mocked(omsApi.listSalesOrders).mock.lastCall?.[1]?.refund).toBeUndefined())
+    expect(screen.getByRole('button', { name: 'Refund to pay' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
   // An own-delivery order shows its booked day + time range in the row.
   it('marks an order the shop delivers itself with its booked day and time range', async () => {
     vi.mocked(omsApi.listSalesOrders).mockResolvedValue({ salesOrders: [

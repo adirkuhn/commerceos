@@ -16,7 +16,8 @@
     "invoiceRuleFailed": "A regra “{{rule}}” não conseguiu concluir a fatura: {{error}}",
     "invoiceRuleHeld": "A regra “{{rule}}” manteve a fatura como rascunho: {{lines}} linha(s) com 0% de IVA",
     "invoiceRuleHeldUnsettled": "A regra “{{rule}}” manteve a fatura como rascunho: ela envia por e-mail sem registrar o pagamento, e o pedido está pago",
-    "untaxedLinesTaxed": "O caixa não cobrou IVA em {{lines}} linha(s): tributadas pelo código de IVA do produto, senão pelo padrão da loja. Confira a configuração de impostos do caixa."
+    "untaxedLinesTaxed": "O caixa não cobrou IVA em {{lines}} linha(s): tributadas pelo código de IVA do produto, senão pelo padrão da loja. Confira a configuração de impostos do caixa.",
+    "refundPaid": "Reembolso de {{item}} devolvido"
   },
   "backToOrders": "Voltar aos pedidos",
   "bolConfirmation": {
@@ -237,7 +238,9 @@
     "unfulfilled": "Não atendido",
     "channel": "Canal",
     "status": "Status",
-    "fulfilment": "Atendimento"
+    "fulfilment": "Atendimento",
+    "refundToPay": "Reembolso a pagar",
+    "refundToPayAmount": "Reembolso a pagar:"
   },
   "paymentStatus": {
     "awaiting_payment": "Aguardando pagamento",
@@ -482,5 +485,24 @@
     "dayFilter": "Dia de entrega",
     "allDays": "Todos os dias",
     "loadMore": "Mostrar mais ({{shown}} de {{total}})"
+  },
+  "refunds": {
+    "title": "Reembolsos",
+    "stateOpen": "A devolver",
+    "statePaid": "Devolvido",
+    "paidOn": "Devolvido em {{date}}",
+    "refundedOn": "Reembolsado {{date}}",
+    "toPay": "Reembolso a pagar",
+    "netPaid": "Pago líquido",
+    "markPaid": "Marcar como pago",
+    "markPaidFor": "Marcar o reembolso de {{item}} como pago",
+    "dialogTitle": "Reembolso devolvido",
+    "dialogIntro": "Registre que o cliente recebeu de volta o valor de {{item}}:",
+    "paidOnLabel": "Devolvido em",
+    "referenceLabel": "Referência (opcional)",
+    "referenceHint": "A referência do provedor de pagamento ou do banco",
+    "cancel": "Cancelar",
+    "confirm": "Marcar como pago",
+    "failed": "Não foi possível marcar o reembolso como pago."
   }
 }

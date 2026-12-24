@@ -16,7 +16,8 @@
     "invoiceRuleFailed": "Regel “{{rule}}” kon de factuur niet afronden: {{error}}",
     "invoiceRuleHeld": "Regel “{{rule}}” heeft de factuur als concept bewaard: {{lines}} regel(s) met 0% btw",
     "invoiceRuleHeldUnsettled": "Regel “{{rule}}” heeft de factuur als concept bewaard: hij mailt zonder de betaling vast te leggen, en de order is betaald",
-    "untaxedLinesTaxed": "De kassa rekende geen btw op {{lines}} regel(s): belast tegen de btw-code van het product, anders de standaardcode van de winkel. Controleer de btw-instellingen van de kassa."
+    "untaxedLinesTaxed": "De kassa rekende geen btw op {{lines}} regel(s): belast tegen de btw-code van het product, anders de standaardcode van de winkel. Controleer de btw-instellingen van de kassa.",
+    "refundPaid": "Terugbetaling voor {{item}} gedaan"
   },
   "backToOrders": "Terug naar orders",
   "bolConfirmation": {
@@ -234,7 +235,9 @@
     "unfulfilled": "Niet afgehandeld",
     "channel": "Kanaal",
     "status": "Status",
-    "fulfilment": "Afhandeling"
+    "fulfilment": "Afhandeling",
+    "refundToPay": "Terug te betalen",
+    "refundToPayAmount": "Terug te betalen:"
   },
   "paymentStatus": {
     "awaiting_payment": "Wacht op betaling",
@@ -479,5 +482,24 @@
     "dayFilter": "Bezorgdag",
     "allDays": "Alle dagen",
     "loadMore": "Meer tonen ({{shown}} van {{total}})"
+  },
+  "refunds": {
+    "title": "Terugbetalingen",
+    "stateOpen": "Terug te betalen",
+    "statePaid": "Terugbetaald",
+    "paidOn": "Terugbetaald op {{date}}",
+    "refundedOn": "Terugbetaling {{date}}",
+    "toPay": "Terug te betalen",
+    "netPaid": "Netto betaald",
+    "markPaid": "Markeer als betaald",
+    "markPaidFor": "Markeer de terugbetaling voor {{item}} als betaald",
+    "dialogTitle": "Terugbetaling gedaan",
+    "dialogIntro": "Leg vast dat de klant is terugbetaald voor {{item}}:",
+    "paidOnLabel": "Terugbetaald op",
+    "referenceLabel": "Referentie (optioneel)",
+    "referenceHint": "De referentie van de betaalprovider of bank",
+    "cancel": "Annuleren",
+    "confirm": "Markeer als betaald",
+    "failed": "De terugbetaling kon niet als betaald worden gemarkeerd."
   }
 }

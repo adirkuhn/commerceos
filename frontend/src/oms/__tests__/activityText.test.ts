@@ -8,7 +8,7 @@ describe('activityText', () => {
   it('names every known activity in the reader’s language', () => {
     const nl = t('nl')
     for (const type of ['marked_picked', 'myparcel_shipment_created', 'myparcel_shipment_failed', 'myparcel_shipment_cancelled',
-      'myparcel_order_exported', 'myparcel_order_export_failed', 'myparcel_error', 'marked_paid', 'paid_by_invoice', 'unpaid_by_invoice', 'payment_removed']) {
+      'myparcel_order_exported', 'myparcel_order_export_failed', 'myparcel_error', 'marked_paid', 'paid_by_invoice', 'unpaid_by_invoice', 'payment_removed', 'refund_paid']) {
       const text = activityText(nl, { activity_type: type, summary: 'English summary' })
       expect(text, type).not.toBe('English summary')
       expect(text, type).not.toMatch(/^activity\./)
@@ -70,5 +70,10 @@ describe('activityText', () => {
     expect(activityText(en, { activity_type: 'payment_removed', summary: 'x' })).toBe('Payment removed: awaiting payment again')
     expect(activityText(en, { activity_type: 'payment_removed', summary: 'x', metadata: { invoice_id: 'inv-1', invoice_number: '2026-0007' } }))
       .toBe('Payment removed, with its payment on invoice 2026-0007: awaiting payment again')
+  })
+
+  it('names the item a refund was paid back for', () => {
+    expect(activityText(t('en'), { activity_type: 'refund_paid', summary: 'x', metadata: { item_name: 'Product B' } }))
+      .toBe('Refund for Product B paid back')
   })
 })
