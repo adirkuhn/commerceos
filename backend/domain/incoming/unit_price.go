@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 )
 
 // UnitPriceDecimals is how many decimals a line's unit price may have.
@@ -31,22 +32,8 @@ func (l *Line) SetUnitPriceE4(e4 int64) {
 }
 
 // UnitPrice is the exact unit price as a decimal with 2 to 4 decimals, as
-// many as it has: "1.879", "1.88", "10.00".
-func (l Line) UnitPrice() string { return DecimalE4(l.UnitPriceE4()) }
-
-// DecimalE4 writes an amount in ten-thousandths of the currency with 2 to
-// 4 decimals, as many as it has: 18790 is "1.879".
-func DecimalE4(e4 int64) string {
-	sign := ""
-	if e4 < 0 {
-		sign, e4 = "-", -e4
-	}
-	frac := strings.TrimRight(strconv.FormatInt(10000+e4%10000, 10)[1:], "0")
-	for len(frac) < 2 {
-		frac += "0"
-	}
-	return sign + strconv.FormatInt(e4/10000, 10) + "." + frac
-}
+// many as it has, as invoice lines show theirs: "1.879", "1.88", "10.00".
+func (l Line) UnitPrice() string { return invoices.DecimalE4(l.UnitPriceE4()) }
 
 // ParseUnitPrice reads a unit price written with a dot and up to 4
 // decimals ("1.879", "-0.05", "10") into ten-thousandths of the currency.
