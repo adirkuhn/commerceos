@@ -198,3 +198,22 @@ func TestOrderBasis_withoutRefundsIsTheOrder(t *testing.T) {
 	assert.Equal(t, total, basis)
 	assert.Equal(t, items, lines)
 }
+
+// Two refunds (#295): Product B before the invoice, one Product A after
+// it, credited by a credit note. The invoice is net of the first only and
+// agrees with its order once the second is taken as the credit note's.
+func TestOrderInvoice_aRefundAfterIssueIsTheCreditNotes(t *testing.T) {
+	items, total := refundedOrder()
+	net := copiedFrom(oms.InvoicedLines(items))
+	a := "a"
+	items[0].ID = a
+	items[0].RefundedQuantity, items[0].RefundedAmountMinorUnits = 1, 1090
+	oi := invoices.OrderInvoice{Invoice: net, OrderTotalMinor: total, OrderLines: items,
+		RefundsAfterIssue: oms.SalesOrderRefunds{{LineItemID: &a, Quantity: 1, AmountMinorUnits: 1090, AfterInvoiceIssued: true}}}
+
+	assert.Equal(t, invoices.ReasonTotal, invoices.RepairReasonOf(net, total, items), "judged by every refund, it looks wrong")
+	assert.Equal(t, invoices.RepairReason(""), invoices.RepairReasonOf(net, total, oi.Lines()))
+	assert.Equal(t, int64(2), oi.Lines()[0].Quantity)
+	assert.Zero(t, oi.Lines()[0].RefundedQuantity)
+	assert.Equal(t, int64(1), items[0].RefundedQuantity, "the order's lines stay as they are")
+}

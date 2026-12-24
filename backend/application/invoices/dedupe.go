@@ -160,6 +160,13 @@ func (s *Service) Merge(ctx context.Context, keepID, dropID string) (*invoices.I
 		if err := invoices.CheckLocked(*drop, booked, lock); err != nil {
 			return err
 		}
+		// A draft credit note's refunds go with it into a credit note of
+		// the same invoice; into another's they are let go (#295).
+		if drop.IsCreditNote() && (keep.CreditsInvoiceID == nil || *keep.CreditsInvoiceID != *drop.CreditsInvoiceID) {
+			if err := s.unlinkCreditNote(ctx, *drop); err != nil {
+				return err
+			}
+		}
 		if m, changed := keep.MergedWith(*drop, now); changed {
 			if err := s.repo.Update(ctx, &m); err != nil {
 				return err

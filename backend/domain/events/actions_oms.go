@@ -32,9 +32,9 @@ var (
 	SalesOrderRefundPaid = defineAction("oms.sales_order_refund.paid",
 		"Staff marked a sales order's refund as paid back to the customer (changes: state, paid_on, reference). data: sales_order_id, line_item_id, amount_minor_units, currency_code.")
 	SalesOrderRefundLinked = defineAction("oms.sales_order_refund.linked",
-		"A sales order's refund was linked to the invoicing document that records it: the order's invoice, made net of it, or the negative invoice payment that records it paid back -- one added, or one a bank or payout import recorded already (changes: invoice_id, invoice_payment_id). data: sales_order_id.")
+		"A sales order's refund was linked to the invoicing document that records it: the order's invoice, made net of it (or, recorded after it was issued, the invoice its payment goes on: after_invoice_issued), the draft credit note made for it, or the negative invoice payment that records it paid back -- one added, or one a bank or payout import recorded already (changes: invoice_id, credit_note_id, after_invoice_issued, invoice_payment_id). data: sales_order_id.")
 	SalesOrderRefundUnlinked = defineAction("oms.sales_order_refund.unlinked",
-		"The negative invoice payment that recorded a sales order's refund paid back was removed; the refund stays, paid, without a payment (changes: invoice_payment_id). data: sales_order_id, invoice_id.")
+		"The negative invoice payment that recorded a sales order's refund paid back was removed (the refund stays, paid, without a payment; changes: invoice_payment_id), or the draft credit note made for it was deleted or merged away (the refund stays, due for a credit note, made by hand only; changes: credit_note_id). data: sales_order_id, invoice_id.")
 	SalesOrderActivityRecorded = defineAction("oms.sales_order_activity.recorded",
 		"An entry was added to a sales order's activity log. data: sales_order_id, activity_type, summary.")
 

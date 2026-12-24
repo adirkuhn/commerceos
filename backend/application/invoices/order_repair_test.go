@@ -44,6 +44,8 @@ type repairStore struct {
 	d        deps
 	booked   map[string]time.Time
 	unlinked []string
+	// refunds are the order's, when it has any (#295).
+	refunds *memRefunds
 }
 
 func (r *repairStore) OrderInvoices(_ context.Context, after string, limit int) ([]invoices.OrderInvoice, error) {
@@ -53,8 +55,13 @@ func (r *repairStore) OrderInvoices(_ context.Context, after string, limit int) 
 			continue
 		}
 		o := r.d.orders.order
-		out = append(out, invoices.OrderInvoice{Invoice: r.d.repo.read(inv), OrderNumber: o.Number, OrderCurrency: o.CurrencyCode, OrderTotalMinor: o.TotalMinorUnits,
-			OrderLines: r.d.orders.lines})
+		oi := invoices.OrderInvoice{Invoice: r.d.repo.read(inv), OrderNumber: o.Number, OrderCurrency: o.CurrencyCode, OrderTotalMinor: o.TotalMinorUnits,
+			OrderLines: r.d.orders.lines}
+		if r.refunds != nil {
+			all, _ := r.refunds.ListBySalesOrder(context.Background(), o.ID)
+			oi.RefundsAfterIssue = all.AfterInvoiceIssued()
+		}
+		out = append(out, oi)
 	}
 	sort.Slice(out, func(a, b int) bool { return out[a].Invoice.ID < out[b].Invoice.ID })
 	if len(out) > limit {

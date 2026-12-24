@@ -90,8 +90,8 @@ type SalesOrderRefundCredits interface {
 	// order's (or creditNoteID not a credit note of invoiceID).
 	LinkCreditNote(ctx context.Context, refundID, invoiceID string, creditNoteID *string) (bool, error)
 	// UnlinkCreditNote takes creditNoteID off the refunds it credits,
-	// which stay due for one, and returns their ids.
-	UnlinkCreditNote(ctx context.Context, creditNoteID string) ([]string, error)
+	// which stay due for one, and returns them as they are now.
+	UnlinkCreditNote(ctx context.Context, creditNoteID string) (SalesOrderRefunds, error)
 	// DraftCreditNoteOf is the newest draft credit note that credits a
 	// refund recorded on invoiceID; "" when there is none.
 	DraftCreditNoteOf(ctx context.Context, invoiceID string) (string, error)

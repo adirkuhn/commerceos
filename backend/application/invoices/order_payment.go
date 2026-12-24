@@ -156,6 +156,12 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 	if err != nil {
 		return OrderPayment{}, err
 	}
+	// Refunds recorded after it was issued are a credit note's.
+	after, err := s.refundsAfterIssue(ctx, order.ID)
+	if err != nil {
+		return OrderPayment{}, err
+	}
+	items = oms.WithoutRefunds(items, after)
 	// What the invoice is to come to: the order net of what was refunded
 	// before it (#295). The customer paid the whole order: that is what is
 	// recorded, the refund a payment of its own once paid back.

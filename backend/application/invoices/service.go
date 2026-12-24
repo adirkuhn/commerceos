@@ -91,6 +91,9 @@ type Service struct {
 	// refunds is nil when an order's refunds are linked to nothing
 	// (WithOrderRefunds).
 	refunds oms.SalesOrderRefundLinks
+	// credits is nil when a refund recorded after its invoice was issued
+	// gets no credit note (WithRefundCredits).
+	credits oms.SalesOrderRefundCredits
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -564,6 +567,10 @@ func (s *Service) DeleteDraft(ctx context.Context, id string) error {
 		}
 		if inv.NumberKept() {
 			return invoices.ErrNumberKept
+		}
+		// A draft credit note made for refunds lets go of them (#295).
+		if err := s.unlinkCreditNote(ctx, *inv); err != nil {
+			return err
 		}
 		if err := s.repo.Delete(ctx, id); err != nil {
 			return err
