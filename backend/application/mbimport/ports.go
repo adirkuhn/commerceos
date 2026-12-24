@@ -48,9 +48,12 @@ type Sealer interface {
 
 // Line is a document line as the shop takes it in.
 type Line struct {
-	Description     string
-	QuantityMilli   int64
-	UnitPriceMinor  int64
+	Description    string
+	QuantityMilli  int64
+	UnitPriceMinor int64
+	// UnitPriceE4 is the unit price to 4 decimals, in ten-thousandths;
+	// UnitPriceMinor is it to the cent. Purchases keep the exact price.
+	UnitPriceE4     int64
 	VATCodeID       *string
 	LedgerAccountID *string
 }

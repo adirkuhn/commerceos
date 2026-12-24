@@ -35,6 +35,16 @@ func TestMinor_rounds_half_away_from_zero(t *testing.T) {
 	assert.ErrorIs(t, err, mbimport.ErrNotAnAmount)
 }
 
+func TestE4_keeps_four_decimals(t *testing.T) {
+	for in, want := range map[mbimport.Decimal]int64{"1.879": 18790, "12.5": 125000, "-0.1234": -1234, "0.00005": 1, "1,879": 18790, "": 0} {
+		got, err := mbimport.E4(in)
+		require.NoError(t, err, in)
+		assert.Equal(t, want, got, in)
+	}
+	_, err := mbimport.E4("ten")
+	assert.ErrorIs(t, err, mbimport.ErrNotAnAmount)
+}
+
 func TestRateMicros(t *testing.T) {
 	r, ok := mbimport.RateMicros("121.0", "111.32")
 	assert.True(t, ok)
