@@ -18,9 +18,9 @@ func (r *InvoiceRepo) creditedRefundsOf(tx *gorm.DB, creditNoteIDs []string) (ma
 	}
 	var rows []struct {
 		ID, CreditNoteID, SalesOrderID, OrderNumber, ItemName, CurrencyCode string
-		Quantity, AmountMinorUnits                                         int64
-		PaidOn                                                             *time.Time
-		InvoicePaymentID                                                   *string
+		Quantity, AmountMinorUnits                                          int64
+		PaidOn                                                              *time.Time
+		InvoicePaymentID                                                    *string
 	}
 	if err := tx.Raw(`SELECT sr.id, sr.credit_note_id, sr.sales_order_id, o.number AS order_number, sr.item_name, sr.currency_code,
 			sr.quantity, sr.amount_minor_units, sr.paid_on, sr.invoice_payment_id
