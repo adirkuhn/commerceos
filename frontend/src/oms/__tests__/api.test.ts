@@ -168,3 +168,33 @@ describe('queue views', () => {
     expect(fetchMock.mock.calls[1][0]).toMatch(/\/picking-queue\?per_page=100&view=regular$/)
   })
 })
+
+describe('order refunds', () => {
+  it('lists an order’s refunds, reads one by id, and marks one paid', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ data: { refunds: [{ id: 'r-1' }] } }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ data: { id: 'r-1', sales_order_id: 'so-1' } }) })
+      .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ data: { id: 'r-1', state: 'paid' } }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await api.listSalesOrderRefunds(TOKEN, 'so-1')).toEqual([{ id: 'r-1' }])
+    expect(await api.getSalesOrderRefund(TOKEN, 'r-1')).toEqual({ id: 'r-1', sales_order_id: 'so-1' })
+    expect(await api.markSalesOrderRefundPaid(TOKEN, 'so-1', 'r-1', { paid_on: '2026-12-22', reference: 're_1' })).toEqual({ id: 'r-1', state: 'paid' })
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/sales-orders\/so-1\/refunds$/)
+    expect(fetchMock.mock.calls[1][0]).toMatch(/\/sales-order-refunds\/r-1$/)
+    const [url, options] = fetchMock.mock.calls[2]
+    expect(url).toMatch(/\/sales-orders\/so-1\/refunds\/r-1\/mark-paid$/)
+    expect((options as RequestInit).method).toBe('POST')
+    expect(JSON.parse((options as RequestInit).body as string)).toEqual({ paid_on: '2026-12-22', reference: 're_1' })
+  })
+
+  it('asks the order list for orders with a refund to pay', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ data: { sales_orders: [], total: 0 } }) })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await api.listSalesOrders(TOKEN, { refund: 'open' })
+
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/sales-orders\?refund=open$/)
+  })
+})

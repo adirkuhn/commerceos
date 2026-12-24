@@ -23,7 +23,8 @@
     "shipment": "Zending",
     "bank-account": "Bankrekening",
     "provider-payout": "Uitbetaling provider",
-    "user": "Teamlid"
+    "user": "Teamlid",
+    "refund": "Terugbetaling"
   },
   "facts": {
     "clientNumber": "Klantnr.",

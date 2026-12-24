@@ -1,7 +1,7 @@
 import { getCustomer } from '../customers/api'
 import { getSupplier } from '../suppliers/api'
 import { getProduct, getSKUSummary } from '../pms/api'
-import { getSalesOrder } from '../oms/api'
+import { getSalesOrder, getSalesOrderRefund } from '../oms/api'
 import { customerName } from '../oms/salesOrderDisplay'
 import { getQuote } from '../quotes/quotesApi'
 import { getInvoice } from '../invoices/api'
@@ -277,6 +277,16 @@ const loaders: Record<EntityType, Loader> = {
       title: s.barcode, status: s.cancelled_at ? 'cancelled' : undefined,
       facts: [...text('carrier', shipmentCarrierLabel(s.carrier)), ...text('tracking', tracking), ...text('order', order),
         ...date('date', s.created_at)],
+    }
+  },
+  async refund(token, id) {
+    // The refunded item, open or paid back, what the customer is owed,
+    // and its order; the order's number is a nicety.
+    const r = await getSalesOrderRefund(token, id)
+    const order = await getSalesOrder(token, r.sales_order_id).then(o => `#${o.sales_order.number}`, () => '')
+    return {
+      title: r.quantity > 1 ? `${r.quantity} × ${r.item_name}` : r.item_name, status: r.state,
+      facts: [...money('amount', r.amount_minor_units, r.currency_code), ...text('order', order), ...date('paidOn', r.paid_on)],
     }
   },
   async 'bank-account'(token, id) {

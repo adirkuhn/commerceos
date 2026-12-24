@@ -84,6 +84,12 @@ export interface SalesOrder {
   // "Unmatched SKUs" page's link action. An order can carry both flags.
   needs_stock_review?: boolean
   needs_sku_review?: boolean
+  // A refund in picking or packing could not be paid back through the
+  // order's payment provider: staff pay it back by hand (see refunds).
+  needs_manual_refund_review?: boolean
+  // What the order still owes the customer back (its open refunds, VAT
+  // included); 0 or missing when nothing.
+  open_refund_minor_units?: number
   // Binary secondary status, independent of status -- true once every item
   // has physically shipped/been picked. false powers the picking scanner
   // app's "orders to pick" search.
@@ -148,7 +154,41 @@ export interface SalesOrderPayment {
   transaction_id: string
 }
 
+// Whether the customer was paid back for a refund.
+export type SalesOrderRefundState = 'open' | 'paid'
+
+// One refunded part of an order line (#295): what the customer is owed
+// back for it, VAT included, and whether it was paid back.
+export interface SalesOrderRefund {
+  id: string
+  sales_order_id: string
+  // Null once the line was removed from the order; item_name stays.
+  line_item_id?: string | null
+  item_name: string
+  quantity: number
+  amount_minor_units: number
+  currency_code: string
+  state: SalesOrderRefundState
+  reason: string
+  // YYYY-MM-DD; missing while open.
+  paid_on?: string | null
+  // The provider's or bank's reference of the payback; '' when not known.
+  reference: string
+  invoice_id?: string | null
+  credit_note_id?: string | null
+  invoice_payment_id?: string | null
+  created_at: string
+}
+
+// Staff's "this refund was paid back".
+export interface MarkRefundPaidInput {
+  paid_on: string
+  reference?: string
+}
+
 export interface SalesOrderDetail {
+  // The order's refunds, oldest first. Optional: older fixtures omit it.
+  refunds?: SalesOrderRefund[]
   sales_order: SalesOrder
   line_items: SalesOrderLineItem[]
   // Empty when the source sent no breakdown. Optional: older fixtures (and

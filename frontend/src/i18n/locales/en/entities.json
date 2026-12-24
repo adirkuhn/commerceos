@@ -23,7 +23,8 @@
     "shipment": "Shipment",
     "bank-account": "Bank account",
     "provider-payout": "Provider payout",
-    "user": "Team member"
+    "user": "Team member",
+    "refund": "Refund"
   },
   "facts": {
     "clientNumber": "Client no.",

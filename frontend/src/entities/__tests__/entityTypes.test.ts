@@ -75,3 +75,11 @@ describe('shipment', () => {
     expect(ENTITY_MODULE.shipment).toBe('sales')
   })
 })
+
+describe('refund', () => {
+  it('opens through its short link, which goes on to its order, while sales are on', () => {
+    expect(entityPath('refund', 'r 1')).toBe('/refunds/r%201')
+    expect(OPENS_AS.refund).toBe('order')
+    expect(ENTITY_MODULE.refund).toBe('sales')
+  })
+})

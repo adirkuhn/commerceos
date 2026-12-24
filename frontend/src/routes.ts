@@ -1,6 +1,6 @@
 import { createElement, type ComponentType } from 'react'
 import type { NavItem } from './types'
-import { BANK_TRANSACTION_PATH, LOT_PATH, SHIPMENT_PATH, SKU_PATH } from './entities/entityTypes'
+import { BANK_TRANSACTION_PATH, LOT_PATH, REFUND_PATH, SHIPMENT_PATH, SKU_PATH } from './entities/entityTypes'
 
 import Home from './pages/Home'
 import Assistant from './pages/Assistant'
@@ -47,6 +47,7 @@ import SkuRedirect from './pages/SkuRedirect'
 import BankTransactionRedirect from './pages/BankTransactionRedirect'
 import LotRedirect from './pages/LotRedirect'
 import ShipmentRedirect from './pages/ShipmentRedirect'
+import RefundRedirect from './pages/RefundRedirect'
 import OverviewPage from './pages/reports/OverviewPage'
 import ProductPerformancePage from './pages/reports/ProductPerformancePage'
 import ProductPerformanceMatrixPage from './pages/reports/ProductPerformanceMatrixPage'
@@ -153,6 +154,7 @@ export const REDIRECT_ROUTES: PageRoute[] = [
   { nav: 'bank', path: `${BANK_TRANSACTION_PATH}/*`, Component: BankTransactionRedirect },
   { nav: 'inventory', path: `${LOT_PATH}/*`, Component: LotRedirect },
   { nav: 'sales-orders', path: `${SHIPMENT_PATH}/*`, Component: ShipmentRedirect },
+  { nav: 'sales-orders', path: `${REFUND_PATH}/*`, Component: RefundRedirect },
   { nav: 'sales-orders', path: `${OLD_ORDERS_PATH}/*`, Component: OldOrdersRedirect },
 ]
 

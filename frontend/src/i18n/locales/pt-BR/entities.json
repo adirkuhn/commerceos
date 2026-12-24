@@ -23,7 +23,8 @@
     "shipment": "Envio",
     "bank-account": "Conta bancária",
     "provider-payout": "Repasse do provedor",
-    "user": "Membro da equipe"
+    "user": "Membro da equipe",
+    "refund": "Reembolso"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
