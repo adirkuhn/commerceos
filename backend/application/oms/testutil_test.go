@@ -920,6 +920,17 @@ func (s *stubSalesOrderRefundRepo) ListBySalesOrder(_ context.Context, _ string)
 	return s.list, s.listErr
 }
 
+func (s *stubSalesOrderRefundRepo) FindByID(_ context.Context, id string) (*omsDomain.SalesOrderRefund, error) {
+	if s.findErr != nil {
+		return nil, s.findErr
+	}
+	if s.found == nil || s.found.ID != id {
+		return nil, omsDomain.ErrSalesOrderRefundNotFound
+	}
+	r := *s.found
+	return &r, nil
+}
+
 func (s *stubSalesOrderRefundRepo) FindForUpdate(_ context.Context, _, _ string) (*omsDomain.SalesOrderRefund, error) {
 	if s.findErr != nil {
 		return nil, s.findErr

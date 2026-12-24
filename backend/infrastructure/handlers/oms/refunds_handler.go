@@ -18,6 +18,7 @@ import (
 // orders still owe back, and marking a refund paid.
 type RefundsUC interface {
 	List(ctx context.Context, salesOrderID string) (omsDomain.SalesOrderRefunds, error)
+	Get(ctx context.Context, refundID string) (*omsDomain.SalesOrderRefund, error)
 	OpenMinorUnits(ctx context.Context, salesOrderIDs []string) (map[string]int64, error)
 	MarkPaid(ctx context.Context, in appoms.MarkRefundPaidInput) (*omsDomain.SalesOrderRefund, error)
 }
@@ -43,6 +44,20 @@ func (h *Handler) ListSalesOrderRefunds(c *gin.Context, id genoms.Id) {
 	}
 	resp := genoms.SalesOrderRefundList{Refunds: toGenSalesOrderRefunds(refunds)}
 	c.JSON(http.StatusOK, genoms.SalesOrderRefundListResponse{Data: &resp})
+}
+
+// GetSalesOrderRefund -- see appoms.SalesOrderRefundsUseCase.Get.
+func (h *Handler) GetSalesOrderRefund(c *gin.Context, refundID string) {
+	if h.refunds == nil {
+		_ = mapError(c, errRefundsNotWired)
+		return
+	}
+	refund, err := h.refunds.Get(c.Request.Context(), refundID)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	resp := toGenSalesOrderRefund(*refund)
+	c.JSON(http.StatusOK, genoms.SalesOrderRefundResponse{Data: &resp})
 }
 
 // MarkSalesOrderRefundPaid -- see appoms.SalesOrderRefundsUseCase.MarkPaid.

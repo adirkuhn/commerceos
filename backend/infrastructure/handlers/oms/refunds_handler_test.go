@@ -32,6 +32,15 @@ func (s *stubRefunds) List(_ context.Context, _ string) (omsDomain.SalesOrderRef
 	return s.list, s.listErr
 }
 
+func (s *stubRefunds) Get(_ context.Context, id string) (*omsDomain.SalesOrderRefund, error) {
+	for _, r := range s.list {
+		if r.ID == id {
+			return &r, nil
+		}
+	}
+	return nil, omsDomain.ErrSalesOrderRefundNotFound
+}
+
 func (s *stubRefunds) OpenMinorUnits(_ context.Context, _ []string) (map[string]int64, error) {
 	return s.open, s.openErr
 }
@@ -163,4 +172,16 @@ func TestGetSalesOrder_includesItsRefunds(t *testing.T) {
 	require.Len(t, *resp.Data.Refunds, 1)
 	assert.Equal(t, "r-1", (*resp.Data.Refunds)[0].Id)
 	assert.Equal(t, int64(545), *resp.Data.SalesOrder.OpenRefundMinorUnits)
+}
+
+func TestGetSalesOrderRefund(t *testing.T) {
+	uc := &stubRefunds{list: omsDomain.SalesOrderRefunds{{ID: "r-1", SalesOrderID: "so-1", ItemName: "Product B", Quantity: 1,
+		AmountMinorUnits: 545, CurrencyCode: "EUR", State: omsDomain.RefundStateOpen}}}
+
+	w := doRequest(refundsRouter(uc), "GET", "/api/v1/sales-order-refunds/r-1", nil)
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"sales_order_id":"so-1"`)
+
+	w = doRequest(refundsRouter(uc), "GET", "/api/v1/sales-order-refunds/missing", nil)
+	assert.Equal(t, http.StatusNotFound, w.Code)
 }

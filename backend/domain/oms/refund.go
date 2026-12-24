@@ -129,6 +129,9 @@ type SalesOrderRefundRepository interface {
 	Create(ctx context.Context, r *SalesOrderRefund) (created bool, err error)
 	// ListBySalesOrder is the order's refunds, oldest first.
 	ListBySalesOrder(ctx context.Context, salesOrderID string) (SalesOrderRefunds, error)
+	// FindByID is one refund; ErrSalesOrderRefundNotFound when there is
+	// none.
+	FindByID(ctx context.Context, refundID string) (*SalesOrderRefund, error)
 	// FindForUpdate is one refund of the order, locked for the
 	// transaction; ErrSalesOrderRefundNotFound when the order has no such
 	// refund.

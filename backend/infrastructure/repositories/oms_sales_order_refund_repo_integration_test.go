@@ -96,6 +96,14 @@ func TestSalesOrderRefundRepo_Integration_CreateListAndMarkPaid(t *testing.T) {
 	assert.Equal(t, int64(1090), got.OpenMinorUnits())
 
 	repo := repositories.NewSalesOrderRefundRepo(db)
+	var byID *omsDomain.SalesOrderRefund
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		var err error
+		byID, err = repo.FindByID(ctx, first.ID)
+		return err
+	}))
+	assert.Equal(t, orderID, byID.SalesOrderID)
+	assert.Equal(t, "out of stock", byID.Reason)
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		r, err := repo.FindForUpdate(ctx, orderID, second.ID)
 		if err != nil {
@@ -182,6 +190,11 @@ func TestSalesOrderRefundRepo_Integration_RLSIsolatesTenants(t *testing.T) {
 	repo := repositories.NewSalesOrderRefundRepo(db)
 	err := tenant.WithTenant(ctxB, db, func(ctx context.Context) error {
 		_, err := repo.FindForUpdate(ctx, orderID, r.ID)
+		return err
+	})
+	assert.ErrorIs(t, err, omsDomain.ErrSalesOrderRefundNotFound)
+	err = tenant.WithTenant(ctxB, db, func(ctx context.Context) error {
+		_, err := repo.FindByID(ctx, r.ID)
 		return err
 	})
 	assert.ErrorIs(t, err, omsDomain.ErrSalesOrderRefundNotFound)

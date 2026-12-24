@@ -115,6 +115,23 @@ func (r *SalesOrderRefundRepo) ListBySalesOrder(ctx context.Context, salesOrderI
 	return out, nil
 }
 
+func (r *SalesOrderRefundRepo) FindByID(ctx context.Context, refundID string) (*omsDomain.SalesOrderRefund, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var m salesOrderRefundModel
+	err = ownTenant(ctx, tx).Where("id = ?", refundID).Take(&m).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, omsDomain.ErrSalesOrderRefundNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("salesOrderRefundRepo.FindByID: %w", err)
+	}
+	out := m.toDomain()
+	return &out, nil
+}
+
 func (r *SalesOrderRefundRepo) FindForUpdate(ctx context.Context, salesOrderID, refundID string) (*omsDomain.SalesOrderRefund, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {

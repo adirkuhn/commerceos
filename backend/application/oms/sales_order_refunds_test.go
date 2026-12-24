@@ -183,3 +183,14 @@ func TestSalesOrderRefunds_OpenMinorUnits(t *testing.T) {
 	_, err = f.useCase(t).OpenMinorUnits(context.Background(), []string{"order-1"})
 	assert.ErrorIs(t, err, assert.AnError)
 }
+
+func TestSalesOrderRefunds_Get(t *testing.T) {
+	f := newRefundsFixture(openRefund("r-1", 545))
+
+	got, err := f.useCase(t).Get(context.Background(), "r-1")
+	require.NoError(t, err)
+	assert.Equal(t, "order-1", got.SalesOrderID)
+
+	_, err = f.useCase(t).Get(context.Background(), "missing")
+	assert.ErrorIs(t, err, omsDomain.ErrSalesOrderRefundNotFound)
+}

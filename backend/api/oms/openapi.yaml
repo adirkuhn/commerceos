@@ -927,6 +927,28 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /sales-order-refunds/{refundId}:
+    get:
+      operationId: getSalesOrderRefund
+      summary: >
+        One refund, by its id -- for its hover card and its short link,
+        which opens the order it belongs to (a refund is shown on its
+        order's page). 404 SALES_ORDER_REFUND_NOT_FOUND.
+      parameters:
+        - name: refundId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/refunds/{refundId}/mark-paid:
     post:
       operationId: markSalesOrderRefundPaid

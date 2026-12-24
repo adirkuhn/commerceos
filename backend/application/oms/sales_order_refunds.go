@@ -66,6 +66,20 @@ func (uc *SalesOrderRefundsUseCase) List(ctx context.Context, salesOrderID strin
 	return out, nil
 }
 
+// Get is one refund, by its id.
+func (uc *SalesOrderRefundsUseCase) Get(ctx context.Context, refundID string) (*omsDomain.SalesOrderRefund, error) {
+	var out *omsDomain.SalesOrderRefund
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		var err error
+		out, err = uc.refunds.FindByID(ctx, refundID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("getSalesOrderRefund: %w", err)
+	}
+	return out, nil
+}
+
 // OpenMinorUnits is what each of the orders still owes back, for the
 // orders that owe anything.
 func (uc *SalesOrderRefundsUseCase) OpenMinorUnits(ctx context.Context, salesOrderIDs []string) (map[string]int64, error) {
