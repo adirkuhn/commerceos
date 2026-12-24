@@ -54,7 +54,10 @@ func ParseUnitPrice(s string) (int64, error) {
 	if err != nil {
 		return 0, ErrUnitPriceInvalid
 	}
-	f, _ := strconv.ParseInt((frac + "0000")[:UnitPriceDecimals], 10, 64)
+	f, err := strconv.ParseInt((frac + "0000")[:UnitPriceDecimals], 10, 64)
+	if err != nil {
+		return 0, ErrUnitPriceInvalid
+	}
 	e4 := w*10000 + f
 	if neg {
 		e4 = -e4
