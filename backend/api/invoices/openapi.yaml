@@ -1161,7 +1161,22 @@ components:
         note: { type: string }
         bank_transaction_id: { type: string, nullable: true, description: the bank transaction it was matched from; null when typed in }
         bank_link: { type: string, enum: ['', manual, auto, rule], description: how it was matched from the bank }
+        refund:
+          allOf: [{ $ref: '#/components/schemas/PaymentRefund' }]
+          nullable: true
+          description: The sales order refund a negative payment records paid back; null (or absent) for any other payment.
         created_at: { type: string, format: date-time }
+
+    PaymentRefund:
+      type: object
+      description: A sales order's refund (oms) as the invoice payment that records it paid back names it.
+      required: [id, sales_order_id, order_number, item_name, quantity]
+      properties:
+        id: { type: string, description: "The refund (GET /sales-order-refunds/{refundId})." }
+        sales_order_id: { type: string }
+        order_number: { type: string }
+        item_name: { type: string, description: The refunded line's name when it was refunded. }
+        quantity: { type: integer, format: int64, description: How many of the line's units were refunded. }
 
     CreditNoteRef:
       type: object
@@ -1361,6 +1376,16 @@ components:
         reminders_sent: { type: integer, description: How many payment reminders were sent for it. }
         sent_at: { type: string, format: date-time, nullable: true, description: When it last went to the customer (emailed or marked as sent). }
         credits_invoice_id: { type: string, nullable: true, description: Set on a credit note. }
+        lines_edited:
+          type: boolean
+          description: >-
+            A draft made from a sales order whose lines the shop changed by hand: a refund of the order recorded
+            later no longer remakes them.
+        refund_review:
+          type: boolean
+          description: >-
+            A refund of its order was recorded while it was a draft edited by hand (or reopened), and is not in
+            its lines: the shop is to check them. Cleared when its lines are saved again.
         credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
         payments:
           type: array
