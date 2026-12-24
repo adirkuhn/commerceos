@@ -83,7 +83,7 @@ func edited(origins []LineOrigin, before, after []Line) []LineOrigin {
 }
 
 func sameContent(a, b Line) bool {
-	return a.Description == b.Description && a.QuantityMilli == b.QuantityMilli && a.UnitPriceMinor == b.UnitPriceMinor
+	return a.Description == b.Description && a.QuantityMilli == b.QuantityMilli && a.UnitPriceE4() == b.UnitPriceE4()
 }
 
 func eqPtr(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
