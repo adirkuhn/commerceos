@@ -163,6 +163,7 @@ services:
       # .env.example.
       LM2_LICENSE_PUBLIC_KEY_URL: ${LM2_LICENSE_PUBLIC_KEY_URL:-}
       MEDIA_UPLOAD_DIR: /data/uploads
+      MEDIA_PRIVATE_DIR: /data/uploads-private
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
       S3_ENDPOINT: ${S3_ENDPOINT:?S3_ENDPOINT is required}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
@@ -173,6 +174,7 @@ services:
       S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:?S3_PUBLIC_BASE_URL is required}
     volumes:
       - media_uploads:/data/uploads
+      - media_private:/data/uploads-private
     command: [ "/api" ]
     labels:
       - "traefik.enable=true"
@@ -287,6 +289,7 @@ services:
       API_PUBLIC_BASE_URL: ${API_PUBLIC_BASE_URL:?API_PUBLIC_BASE_URL is required}
       FRONTEND_BASE_URL: ${FRONTEND_BASE_URL:?FRONTEND_BASE_URL is required}
       MEDIA_UPLOAD_DIR: /data/uploads
+      MEDIA_PRIVATE_DIR: /data/uploads-private
       STORAGE_DRIVER: ${STORAGE_DRIVER:-s3}
       S3_ENDPOINT: ${S3_ENDPOINT:?S3_ENDPOINT is required}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?S3_ACCESS_KEY_ID is required}
@@ -297,6 +300,7 @@ services:
       S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:?S3_PUBLIC_BASE_URL is required}
     volumes:
       - media_uploads:/data/uploads
+      - media_private:/data/uploads-private
     command: [ "/scheduler" ]
 
   # Reads scans and photos of incoming documents (Tesseract, Poppler) and
@@ -403,6 +407,7 @@ volumes:
   postgres_data:
   nats_data:
   media_uploads:
+  media_private:
 
 networks:
   traefik-public:
