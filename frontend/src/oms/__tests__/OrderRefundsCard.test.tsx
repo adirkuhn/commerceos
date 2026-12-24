@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { OrderRefundsCard, netPaidMinor, openRefundMinor } from '../OrderRefundsCard'
+import { OrderRefundsCard, creditNoteOffered, netPaidMinor, openRefundMinor } from '../OrderRefundsCard'
 import type { SalesOrder, SalesOrderRefund } from '../types'
 import { CodedApiError } from '../../api/codedApiError'
 import { clearRulesCache } from '../../auth/useCanWrite'
@@ -125,5 +125,70 @@ describe('OrderRefundsCard, linked to its invoice (#295)', () => {
     const row = screen.getByText('2 × Product C').closest('li')!
     expect(within(row).getByRole('link', { name: 'Invoice' })).toBeInTheDocument()
     expect(within(row).getByText('No payment on the invoice')).toBeInTheDocument()
+  })
+})
+
+// A refund recorded after the invoice was issued (#295, PR 3).
+describe('OrderRefundsCard, credited after the invoice was issued (#295)', () => {
+  const credited: SalesOrderRefund = { ...open, invoice_id: 'inv-1', credit_note_id: 'cn-1', after_invoice_issued: true, credit_note_due: false }
+  const due: SalesOrderRefund = { ...open, id: 'r-3', item_name: 'Product D', invoice_id: 'inv-1', credit_note_id: null, after_invoice_issued: true, credit_note_due: true }
+
+  it('links the credit note that credits a refund', () => {
+    render(<MemoryRouter><OrderRefundsCard order={order} refunds={[credited]} onMarkPaid={vi.fn()} invoiceIssued onMakeCreditNote={vi.fn()} /></MemoryRouter>)
+
+    const row = screen.getByText('Product B').closest('li')!
+    expect(within(row).getByRole('link', { name: 'Credit note' })).toHaveAttribute('href', '/invoices/cn-1')
+    expect(within(row).queryByRole('button', { name: /Make a credit note/ })).toBeNull()
+  })
+
+  it('offers Make credit note for a refund no credit note credits, and makes it', async () => {
+    const onMake = vi.fn().mockResolvedValue(undefined)
+    render(<MemoryRouter><OrderRefundsCard order={order} refunds={[credited, due]} onMarkPaid={vi.fn()} invoiceIssued onMakeCreditNote={onMake} /></MemoryRouter>)
+
+    const row = screen.getByText('Product D').closest('li')!
+    expect(within(row).getByText('No credit note')).toBeInTheDocument()
+    fireEvent.click(await within(row).findByRole('button', { name: 'Make a credit note for the refund of Product D' }))
+    await waitFor(() => expect(onMake).toHaveBeenCalledWith('r-3'))
+    expect(screen.getAllByRole('button', { name: /Make a credit note/ })).toHaveLength(1)
+  })
+
+  it('offers it for a refund read in from before when the invoice is issued, not while it is a draft', async () => {
+    const { rerender } = render(<MemoryRouter><OrderRefundsCard order={order} refunds={[open]} onMarkPaid={vi.fn()} onMakeCreditNote={vi.fn()} /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByRole('button', { name: /Mark the refund/ })).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /Make a credit note/ })).toBeNull()
+
+    rerender(<MemoryRouter><OrderRefundsCard order={order} refunds={[open]} onMarkPaid={vi.fn()} invoiceIssued onMakeCreditNote={vi.fn()} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: 'Make a credit note for the refund of Product B' })).toBeInTheDocument()
+  })
+
+  it('shows the server’s refusal', async () => {
+    const onMake = vi.fn().mockRejectedValue(new CodedApiError('SALES_ORDER_REFUND_CREDITED', 'English'))
+    render(<MemoryRouter><OrderRefundsCard order={order} refunds={[due]} onMarkPaid={vi.fn()} invoiceIssued onMakeCreditNote={onMake} /></MemoryRouter>)
+
+    fireEvent.click(await screen.findByRole('button', { name: /Make a credit note/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('A credit note credits this refund already.')
+  })
+
+  it('hides Make credit note from a read-only user without the refund rule, and offers it with it', async () => {
+    auth.role = 'customer_user'
+    const { unmount } = render(<MemoryRouter><OrderRefundsCard order={order} refunds={[due]} onMarkPaid={vi.fn()} invoiceIssued onMakeCreditNote={vi.fn()} /></MemoryRouter>)
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Refunds' })).toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: /Make a credit note/ })).toBeNull()
+    unmount()
+
+    auth.rules = ['oms.line_item.refund']
+    clearRulesCache()
+    render(<MemoryRouter><OrderRefundsCard order={order} refunds={[due]} onMarkPaid={vi.fn()} invoiceIssued onMakeCreditNote={vi.fn()} /></MemoryRouter>)
+    expect(await screen.findByRole('button', { name: /Make a credit note/ })).toBeInTheDocument()
+  })
+})
+
+describe('creditNoteOffered', () => {
+  it('is for a refund no credit note credits that is not in the invoice', () => {
+    expect(creditNoteOffered({ ...open, credit_note_due: true, invoice_id: 'inv-1' }, false)).toBe(true)
+    expect(creditNoteOffered({ ...open, credit_note_id: 'cn-1', credit_note_due: true }, true)).toBe(false)
+    expect(creditNoteOffered({ ...open, invoice_id: 'inv-1' }, true)).toBe(false)
+    expect(creditNoteOffered(open, true)).toBe(true)
+    expect(creditNoteOffered(open, false)).toBe(false)
   })
 })

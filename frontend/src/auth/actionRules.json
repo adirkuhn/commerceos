@@ -181,5 +181,10 @@
     "button": "Sales order: Refunds, Mark as paid (a refund paid back to the customer)",
     "rules": ["oms.line_item.refund"],
     "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid"]
+  },
+  "salesOrders.makeRefundCreditNote": {
+    "button": "Sales order: Refunds, Make credit note (a refund recorded after the invoice was issued that no credit note credits)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-order-refunds/:refundId/credit-note"]
   }
 }

@@ -503,6 +503,12 @@
     "failed": "Couldn't mark the refund as paid.",
     "invoice": "Invoice",
     "payment": "Payment",
-    "noPayment": "No payment on the invoice"
+    "noPayment": "No payment on the invoice",
+    "creditNote": "Credit note",
+    "noCreditNote": "No credit note",
+    "makeCreditNote": "Make credit note",
+    "makeCreditNoteFor": "Make a credit note for the refund of {{item}}",
+    "makingCreditNote": "Making credit note…",
+    "creditFailed": "Couldn't make the credit note."
   }
 }

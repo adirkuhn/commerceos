@@ -22,7 +22,7 @@ vi.mock('../hooks/useSalesOrderActivities', () => {
 vi.mock('../hooks/useSalesOrderLineChanges', () => ({ useSalesOrderLineChanges: () => ({ changes: [], error: null }) }))
 vi.mock('../OrderSheet', () => ({ OrderSheet: () => null }))
 vi.mock('../OrderDocumentMenus', () => ({ OrderDocumentMenus: () => null, OrderSends: () => null }))
-vi.mock('../../invoices/OrderInvoiceButton', () => ({ OrderInvoiceButton: () => null }))
+vi.mock('../../invoices/OrderInvoiceButton', () => ({ OrderInvoiceButton: () => null, useOrderInvoice: () => ({ invoice: null }) }))
 vi.mock('../MarkPaidButton', () => ({ MarkPaidButton: () => null }))
 vi.mock('../OrderPaymentCard', () => ({ OrderPaymentCard: () => null }))
 vi.mock('../SalesOrderPaymentsCard', () => ({ SalesOrderPaymentsCard: () => null }))

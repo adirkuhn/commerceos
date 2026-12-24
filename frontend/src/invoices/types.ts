@@ -70,6 +70,17 @@ export interface Payment {
 // A sales order's refund as the payment that records it paid back names it.
 export interface PaymentRefund { id: string; sales_order_id: string; order_number: string; item_name: string; quantity: number }
 
+// A sales order's refund a credit note credits (#295), and whether the
+// customer was paid it back: the payment is on the credited invoice.
+export interface CreditedRefund extends PaymentRefund {
+  amount_minor: number
+  currency: string
+  // YYYY-MM-DD; null while the customer is still owed it.
+  paid_on: string | null
+  // The negative payment on the credited invoice that records it, if any.
+  invoice_payment_id: string | null
+}
+
 export interface CreditNoteRef { id: string; number: string; issue_date: string; gross_minor: number }
 
 export interface Settlement {
@@ -167,6 +178,8 @@ export interface Invoice {
   // A refund of its order came in while it was such a draft and is not in
   // its lines: the shop is to check them.
   refund_review?: boolean
+  // On a credit note: the order refunds it credits (#295).
+  credited_refunds?: CreditedRefund[]
   payments: Payment[]
   // Issued credit notes for this invoice.
   credit_notes: CreditNoteRef[]
