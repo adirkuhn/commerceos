@@ -102,9 +102,16 @@ test('a courier is paid for its deliveries in a period', async ({ page, request,
     const proof = page.getByRole('button', { name: 'proof.pdf', exact: true })
     await expect(proof).toBeVisible()
     await page.screenshot({ path: 'e2e-screenshots/courier-payout.png', fullPage: true })
-    const [tab] = await Promise.all([page.waitForEvent('popup'), proof.click()])
-    await tab.waitForURL(/\/file-links\/[^/]+\/proof\.pdf$/)
-    await tab.close()
+    // A browser shows a PDF tab or downloads it, so wait for the link's
+    // request, not for the tab to load, then open that link as the tab did.
+    const [link] = await Promise.all([
+      page.context().waitForEvent('request', r => /\/file-links\/[^/]+\/proof\.pdf$/.test(r.url())),
+      proof.click(),
+    ])
+    const file = await request.get(link.url())
+    expect(file.status()).toBe(200)
+    expect(file.headers()['content-type']).toContain('application/pdf')
+    await Promise.all(page.context().pages().filter(p => p !== page).map(p => p.close()))
 
     // Void it: the delivery can be paid again, the order stays Completed.
     await page.getByRole('button', { name: 'Void' }).click()

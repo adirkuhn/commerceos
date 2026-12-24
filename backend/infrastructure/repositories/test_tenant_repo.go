@@ -28,10 +28,12 @@ type TestTenantRepo struct{ db *gorm.DB }
 func NewTestTenantRepo(db *gorm.DB) *TestTenantRepo { return &TestTenantRepo{db: db} }
 
 // Create makes the shop's settings row, marked as a test shop.
-func (r *TestTenantRepo) Create(ctx context.Context, tenantID string) error {
+// timezone is the shop's IANA zone, or "" for a shop that has not chosen
+// one yet (as a new shop starts).
+func (r *TestTenantRepo) Create(ctx context.Context, tenantID, timezone string) error {
 	return r.db.WithContext(ctx).Exec(
-		`INSERT INTO tenant_settings (tenant_id, default_currency, default_tax_country, language, is_test)
-		 VALUES (?, 'EUR', 'NL', 'en', TRUE)`, tenantID).Error
+		`INSERT INTO tenant_settings (tenant_id, default_currency, default_tax_country, language, timezone, is_test)
+		 VALUES (?, 'EUR', 'NL', 'en', ?, TRUE)`, tenantID, timezone).Error
 }
 
 // Purge deletes every row of a test shop from every table that has a

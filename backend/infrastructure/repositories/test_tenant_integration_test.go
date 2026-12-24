@@ -51,11 +51,24 @@ func TestTestTenantRepo_createMarksTheShopAsATest(t *testing.T) {
 	repo := repositories.NewTestTenantRepo(db)
 	id := uuid.NewString()
 
-	require.NoError(t, repo.Create(context.Background(), id))
+	require.NoError(t, repo.Create(context.Background(), id, ""))
 
 	var isTest bool
 	require.NoError(t, db.Raw(`SELECT is_test FROM tenant_settings WHERE tenant_id = ?`, id).Scan(&isTest).Error)
 	assert.True(t, isTest)
+}
+
+func TestTestTenantRepo_createSetsTheShopsTimezone(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	repo := repositories.NewTestTenantRepo(db)
+	id := uuid.NewString()
+
+	require.NoError(t, repo.Create(context.Background(), id, "Europe/Amsterdam"))
+
+	var zone string
+	require.NoError(t, db.Raw(`SELECT timezone FROM tenant_settings WHERE tenant_id = ?`, id).Scan(&zone).Error)
+	assert.Equal(t, "Europe/Amsterdam", zone, "the shop counts its days where the e2e tests do")
 }
 
 func TestTestTenantRepo_purgeRemovesEveryRowOfATestShopOnly(t *testing.T) {
@@ -63,7 +76,7 @@ func TestTestTenantRepo_purgeRemovesEveryRowOfATestShopOnly(t *testing.T) {
 	db := newIntegrationDB(t)
 	repo := repositories.NewTestTenantRepo(db)
 	test, other := uuid.NewString(), uuid.NewString()
-	require.NoError(t, repo.Create(context.Background(), test))
+	require.NoError(t, repo.Create(context.Background(), test, ""))
 	require.NoError(t, db.Exec(`INSERT INTO tenant_settings (tenant_id) VALUES (?)`, other).Error)
 	seedBooks(t, db, test)
 	seedBooks(t, db, other)
@@ -87,7 +100,7 @@ func TestTestTenantRepo_dryRunChangesNothing(t *testing.T) {
 	db := newIntegrationDB(t)
 	repo := repositories.NewTestTenantRepo(db)
 	id := uuid.NewString()
-	require.NoError(t, repo.Create(context.Background(), id))
+	require.NoError(t, repo.Create(context.Background(), id, ""))
 	seedBooks(t, db, id)
 	before := countTenantRows(t, db, id)
 
