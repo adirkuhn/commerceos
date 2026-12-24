@@ -218,6 +218,12 @@ var routeAccess = middleware.RouteAccess{
 		// Marking a refund paid back (#295) is part of refunding a line:
 		// whoever may refund an item may record it paid.
 		"POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid": "oms.line_item.refund",
+		// Making the credit note of a refund recorded after its invoice
+		// was issued (#295) is part of recording that refund, as marking
+		// it paid is: the same draft is made by itself for a refund from
+		// packing. (oms.invoices.credit_note would allow a route it did
+		// not before #208.)
+		"POST /api/v1/sales-order-refunds/:refundId/credit-note": "oms.line_item.refund",
 	},
 
 	// Adding a record to a sub-collection the API does not list: the rule

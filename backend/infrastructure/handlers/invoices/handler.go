@@ -91,12 +91,17 @@ type Handler struct {
 	now    func() time.Time
 	// removal deletes payments (WithPaymentRemoval); nil: svc does.
 	removal paymentRemoval
+	// refundCredits makes a refund's credit note; nil when svc does not.
+	refundCredits refundCreditMaker
 }
 
 func NewHandler(svc service, docs documentsUC) *Handler {
 	h := &Handler{svc: svc, docs: docs, bulk: invoicebulk.New(svc, docs), now: time.Now}
 	if d, ok := svc.(dedupeService); ok {
 		h.dedupe = d
+	}
+	if r, ok := svc.(refundCreditMaker); ok {
+		h.refundCredits = r
 	}
 	return h
 }
@@ -140,6 +145,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithReopen(Reopen(db)).
 		WithPaymentRefs(repositories.NewPaymentDedupeRepo(db)).
 		WithOrderRefunds(repositories.NewSalesOrderRefundRepo(db)).
+		WithRefundCredits(repositories.NewSalesOrderRefundRepo(db)).
 		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
 			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
 }
@@ -390,7 +396,7 @@ func (h *Handler) toGen(inv invoices.Invoice) geninvoices.Invoice {
 		Id: inv.ID, Number: inv.Number, Status: geninvoices.InvoiceStatus(inv.Status), Overdue: inv.Overdue(today), RemindersSent: inv.RemindersSent, SentAt: inv.SentAt,
 		External: inv.External, FileName: fileName(inv.File),
 		CreditsInvoiceId: inv.CreditsInvoiceID, CreditsInvoiceNumber: inv.CreditsNumber,
-		LinesEdited: &inv.LinesEdited, RefundReview: &inv.RefundReview,
+		LinesEdited: &inv.LinesEdited, RefundReview: &inv.RefundReview, CreditedRefunds: creditedRefunds(inv.CreditedRefunds),
 		Payments: payments, CreditNotes: notes, Settlement: settlement,
 		CustomerId: inv.CustomerID, SalesOrderId: inv.SalesOrderID,
 		BillTo: geninvoices.BillTo{
@@ -584,7 +590,8 @@ func fail(c *gin.Context, err error) {
 	case errors.Is(err, invoices.ErrExternalFileTooLarge):
 		middleware.FailErr(c, http.StatusRequestEntityTooLarge, "VALIDATION_ERROR", err)
 	case errors.Is(err, invoices.ErrNotFound), errors.Is(err, oms.ErrSalesOrderNotFound), errors.Is(err, customersDomain.ErrCustomerNotFound),
-		errors.Is(err, invoices.ErrPaymentNotFound), errors.Is(err, invoices.ErrExternalNoFile), errors.Is(err, invoices.ErrSendNotFound):
+		errors.Is(err, invoices.ErrPaymentNotFound), errors.Is(err, invoices.ErrExternalNoFile), errors.Is(err, invoices.ErrSendNotFound),
+		errors.Is(err, oms.ErrSalesOrderRefundNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case reopenRefused(err):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
@@ -594,6 +601,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrExternalNumberTaken), errors.Is(err, invoices.ErrExternalPaid), errors.Is(err, invoices.ErrExternalCredited), errors.Is(err, invoices.ErrNumberTaken),
 		errors.Is(err, invoices.ErrNotExternal), errors.Is(err, invoices.ErrExternalNotHere), errors.Is(err, invoices.ErrNotOverdue),
 		errors.Is(err, invoices.ErrPaidAtCheckout),
+		errors.Is(err, oms.ErrRefundCredited), errors.Is(err, oms.ErrRefundInInvoice), errors.Is(err, oms.ErrRefundNoIssuedInvoice),
 		errors.Is(err, invoices.ErrSendNotWaiting), errors.Is(err, invoices.ErrSendKeyReused), errors.Is(err, invoices.ErrOrderNotPaid),
 		oms.IsPaymentRemovalRefusal(err):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
@@ -604,6 +612,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrUnknownVATCode), errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, invoices.ErrInvalidLanguage),
 		errors.Is(err, invoices.ErrPaymentZero), errors.Is(err, invoices.ErrPaymentInFuture), errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind),
 		errors.Is(err, invoices.ErrCreditNotNegative), errors.Is(err, invoices.ErrCreditExceedsInvoice),
+		errors.Is(err, oms.ErrRefundNothingToCredit), errors.Is(err, oms.ErrRefundLineGone),
 		errors.Is(err, invoices.ErrExternalNumberMissing), errors.Is(err, invoices.ErrExternalNumberTooLong),
 		errors.Is(err, invoices.ErrExternalDueBeforeDate), errors.Is(err, invoices.ErrExternalFileType), errors.Is(err, invoices.ErrNoReminderEmail),
 		errors.Is(err, workflows.ErrNotFound), errors.Is(err, paymentmethods.ErrNoAccount), errors.Is(err, paymentmethods.ErrAccountNotBooked),

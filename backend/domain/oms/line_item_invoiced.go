@@ -92,3 +92,49 @@ func EveryGoodsLineRefunded(items []SalesOrderLineItem) bool {
 	}
 	return goods > 0
 }
+
+// CreditedPart is the part of the line a refund of quantity units for
+// amount (VAT included) took back, as a line of its own: what a credit
+// note credits for that refund once the invoice charged the whole line.
+// Its total and VAT are that refund's share of the line alone
+// (RefundedShare), stored the way the line stores its own, so the part
+// comes to amount to the cent; never more units or money than the line
+// had.
+func (li SalesOrderLineItem) CreditedPart(quantity, amount int64) SalesOrderLineItem {
+	part := li
+	part.RefundedQuantity, part.RefundedAmountMinorUnits = quantity, amount
+	gross, vat := part.RefundedShare()
+	part.Quantity = max(min(quantity, li.Quantity), 0)
+	part.TotalTaxMinorUnits = vat
+	if li.TotalIncludesTax {
+		part.TotalMinorUnits = gross
+	} else {
+		part.TotalMinorUnits = gross - vat
+	}
+	part.RefundedQuantity, part.RefundedAmountMinorUnits = 0, 0
+	return part
+}
+
+// WithoutRefunds is the order's lines as if refunds rs had not been
+// recorded: each line's refunded totals less theirs, never below zero.
+// The lines given are left as they are. The invoice of an order refunded
+// after it was issued was made from the lines without those refunds.
+func WithoutRefunds(items []SalesOrderLineItem, rs SalesOrderRefunds) []SalesOrderLineItem {
+	if len(rs) == 0 {
+		return items
+	}
+	out := append([]SalesOrderLineItem(nil), items...)
+	for _, r := range rs {
+		if r.LineItemID == nil {
+			continue
+		}
+		for i := range out {
+			if out[i].ID != *r.LineItemID {
+				continue
+			}
+			out[i].RefundedQuantity = max(out[i].RefundedQuantity-r.Quantity, 0)
+			out[i].RefundedAmountMinorUnits = max(out[i].RefundedAmountMinorUnits-r.AmountMinorUnits, 0)
+		}
+	}
+	return out
+}

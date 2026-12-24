@@ -503,6 +503,12 @@
     "failed": "De terugbetaling kon niet als betaald worden gemarkeerd.",
     "invoice": "Factuur",
     "payment": "Betaling",
-    "noPayment": "Geen betaling op de factuur"
+    "noPayment": "Geen betaling op de factuur",
+    "creditNote": "Creditnota",
+    "noCreditNote": "Geen creditnota",
+    "makeCreditNote": "Creditnota maken",
+    "makeCreditNoteFor": "Maak een creditnota voor de terugbetaling van {{item}}",
+    "makingCreditNote": "Creditnota maken…",
+    "creditFailed": "De creditnota kon niet worden gemaakt."
   }
 }

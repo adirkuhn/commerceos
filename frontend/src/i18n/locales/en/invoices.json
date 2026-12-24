@@ -423,5 +423,11 @@
     "confirm": "Edit invoice",
     "failed": "Could not reopen the invoice",
     "unavailable": "Could not check whether this invoice can be edited"
+  },
+  "creditNoteRefunds": {
+    "title": "For refunds",
+    "paidOn": "Paid back on {{date}}",
+    "payment": "Payment on the invoice",
+    "open": "Not paid back yet"
   }
 }

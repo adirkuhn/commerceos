@@ -506,6 +506,12 @@
     "failed": "Não foi possível marcar o reembolso como pago.",
     "invoice": "Fatura",
     "payment": "Pagamento",
-    "noPayment": "Nenhum pagamento na fatura"
+    "noPayment": "Nenhum pagamento na fatura",
+    "creditNote": "Nota de crédito",
+    "noCreditNote": "Sem nota de crédito",
+    "makeCreditNote": "Criar nota de crédito",
+    "makeCreditNoteFor": "Criar uma nota de crédito para o reembolso de {{item}}",
+    "makingCreditNote": "Criando nota de crédito…",
+    "creditFailed": "Não foi possível criar a nota de crédito."
   }
 }

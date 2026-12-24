@@ -30,6 +30,7 @@ import { useAutosave } from '../documents/useAutosave'
 import { SaveStatus } from '../documents/SaveStatus'
 import { WorkflowSelect } from '../workflows/WorkflowSelect'
 import { PaymentText } from './PaymentText'
+import { CreditNoteRefunds } from './CreditNoteRefunds'
 import type { BillTo, Invoice, InvoiceLanguage, SendMethod } from './types'
 import { showApiError } from '../components/common/errorToast'
 
@@ -235,6 +236,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
                 <p className="text-xs text-ink-3">{t('editor.creditsHelp')}</p>
               </div>
             )}
+            {invoice && <CreditNoteRefunds invoice={invoice} />}
           </>}
           sheet={
             <Sheet label={isCreditNote ? t('status.creditNote') : t('editor.sheet')}>

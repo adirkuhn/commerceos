@@ -172,4 +172,14 @@ type OrderInvoice struct {
 	// OrderLines are the order's lines: its goods, then its charges, each
 	// in the order they were made (as the invoice was made from them).
 	OrderLines []oms.SalesOrderLineItem
+	// RefundsAfterIssue are the order's refunds recorded after the
+	// invoice was issued (#295): a credit note's, not in its lines.
+	RefundsAfterIssue oms.SalesOrderRefunds
+}
+
+// Lines are the order's lines as the invoice was made from them: without
+// the refunds recorded after it was issued, so an invoice made net of an
+// earlier refund and credited for a later one agrees with its order.
+func (oi OrderInvoice) Lines() []oms.SalesOrderLineItem {
+	return oms.WithoutRefunds(oi.OrderLines, oi.RefundsAfterIssue)
 }

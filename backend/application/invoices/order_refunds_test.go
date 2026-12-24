@@ -136,7 +136,7 @@ func (s *refundSetup) refund(id, lineID string, quantity int64) oms.SalesOrderRe
 }
 
 func (s *refundSetup) service(t *testing.T) *appinvoices.Service {
-	return s.settleSetup.service(t).WithOrderRefunds(s.refunds).WithPaymentRefs(s.refs)
+	return s.settleSetup.service(t).WithOrderRefunds(s.refunds).WithRefundCredits(s.refunds).WithPaymentRefs(s.refs)
 }
 
 func (s *refundSetup) invoice(t *testing.T) *invoices.Invoice {

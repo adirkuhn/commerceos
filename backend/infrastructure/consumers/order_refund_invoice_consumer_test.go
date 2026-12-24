@@ -65,3 +65,38 @@ func TestOrderRefundInvoiceConsumer_dropsABadPayload(t *testing.T) {
 	c.Handle(&nats.Msg{Data: []byte("{")})
 	assert.Empty(t, invoicer.ids)
 }
+
+// creditingInvoicer makes a refund's credit note the first time only, as
+// RefundChanged does (it finds the refund linked when run again).
+type creditingInvoicer struct {
+	credited map[string]int
+	runs     int
+}
+
+func (c *creditingInvoicer) RefundChanged(_ context.Context, id string) error {
+	c.runs++
+	if c.credited[id] == 0 {
+		c.credited[id]++
+	}
+	return nil
+}
+
+// A refund recorded after the invoice was issued (#295, PR 3): when the
+// event could not be marked handled it comes again and is run again; the
+// use case finds the refund credited and makes no second credit note.
+// Marked once, a redelivery is not run at all.
+func TestOrderRefundInvoiceConsumer_aReplayMakesNoSecondCreditNote(t *testing.T) {
+	processed := &stubProcessedEvents{processed: map[string]bool{}, markErr: errors.New("db blip")}
+	invoicer := &creditingInvoicer{credited: map[string]int{}}
+	c := consumers.NewOrderRefundCreatedInvoiceConsumer(processed, invoicer, &stubDLQPublisher{})
+
+	c.Handle(entityActionMsg(t, events.SalesOrderRefundCreated.Subject, "evt-1", "r-1"))
+	processed.markErr = nil
+	c.Handle(entityActionMsg(t, events.SalesOrderRefundCreated.Subject, "evt-1", "r-1"))
+	processed.processed[key("evt-1", c.Name())] = true
+	c.Handle(entityActionMsg(t, events.SalesOrderRefundCreated.Subject, "evt-1", "r-1"))
+
+	assert.Equal(t, 2, invoicer.runs, "run again once it was not marked, never after")
+	assert.Equal(t, 1, invoicer.credited["r-1"])
+	assert.Equal(t, []string{"evt-1|" + c.Name()}, processed.marked)
+}

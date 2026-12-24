@@ -20,7 +20,7 @@ import (
 // refund recorded later (followRefund). A refund paid back is a negative
 // payment on the invoice it is recorded on, one per refund, linked to it
 // (recordRefundPayments). A refund recorded once the invoice was issued
-// is the credit note's (not here).
+// is the credit note's (refund_credit_notes.go).
 
 // SourceOrderRefund is the payment source of a refund paid back: the
 // ref's id is the refund's, so it is recorded once, and a bank or payout
@@ -66,6 +66,11 @@ func (s *Service) RefundChanged(ctx context.Context, refundID string) error {
 		}
 		if inv.Status == invoices.Draft {
 			return s.followRefund(ctx, inv, *refund)
+		}
+		// Recorded after the invoice was issued: a credit note's
+		// (refund_credit_notes.go). Its payment goes on the invoice.
+		if err := s.creditAfterIssue(ctx, inv, *refund); err != nil {
+			return err
 		}
 		return s.recordRefundPayments(ctx, inv.ID, refund.ID)
 	})

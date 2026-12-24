@@ -118,7 +118,7 @@ func (s *Service) OrderTotalRepair(ctx context.Context) (*RepairReport, error) {
 			}
 			for _, oi := range page {
 				out.Checked++
-				if invoices.RepairReasonOf(oi.Invoice, oi.OrderTotalMinor, oi.OrderLines) == "" {
+				if invoices.RepairReasonOf(oi.Invoice, oi.OrderTotalMinor, oi.Lines()) == "" {
 					continue
 				}
 				c, err := s.repairCase(ctx, oi, lock)
@@ -175,10 +175,12 @@ func (s *Service) RepairOrderTotals(ctx context.Context, ids []string) (*RepairR
 func (s *Service) repairCase(ctx context.Context, oi invoices.OrderInvoice, lock periods.Lock) (RepairCase, error) {
 	inv := oi.Invoice
 	// What it is to come to: the order net of its refunds (#295).
-	owed, _ := invoices.OrderBasis(inv, oi.OrderTotalMinor, oi.OrderLines)
+	// Those recorded after it was issued are a credit note's (oi.Lines).
+	lines := oi.Lines()
+	owed, _ := invoices.OrderBasis(inv, oi.OrderTotalMinor, lines)
 	c := RepairCase{InvoiceID: inv.ID, InvoiceNumber: inv.Number, SalesOrderID: deref(inv.SalesOrderID), OrderNumber: oi.OrderNumber,
 		Currency: inv.Currency, OrderTotal: owed, InvoiceTotal: inv.Totals().Gross, Paid: inv.Settlement(s.now()).Paid,
-		Sent: inv.SentAt != nil, Reason: invoices.RepairReasonOf(inv, oi.OrderTotalMinor, oi.OrderLines)}
+		Sent: inv.SentAt != nil, Reason: invoices.RepairReasonOf(inv, oi.OrderTotalMinor, lines)}
 	booked, err := s.repair.Bookings.BookedOn(ctx, []string{source(posting.SalesInvoice, inv.ID)})
 	if err != nil {
 		return c, err
@@ -203,7 +205,7 @@ func (s *Service) repairCase(ctx context.Context, oi invoices.OrderInvoice, lock
 			paymentLocked = paymentLocked || lock.Locked(d)
 		}
 	}
-	c.Action, c.Skip = invoices.PlanRepair(inv, oi.OrderCurrency, oi.OrderTotalMinor, oi.OrderLines, c.Filed, paymentLocked)
+	c.Action, c.Skip = invoices.PlanRepair(inv, oi.OrderCurrency, oi.OrderTotalMinor, lines, c.Filed, paymentLocked)
 	return c, nil
 }
 
@@ -230,14 +232,19 @@ func (s *Service) repairOne(ctx context.Context, invoiceID string) (RepairCase, 
 		if err != nil {
 			return err
 		}
+		after, err := s.refundsAfterIssue(ctx, *inv.SalesOrderID)
+		if err != nil {
+			return err
+		}
 		oi := invoices.OrderInvoice{Invoice: *inv, OrderNumber: order.Number, OrderCurrency: order.CurrencyCode, OrderTotalMinor: order.TotalMinorUnits,
-			OrderLines: items}
+			OrderLines: items, RefundsAfterIssue: after}
 		c, err := s.repairCase(ctx, oi, lock)
 		if err != nil {
 			return err
 		}
-		// The lines it was made from: the order's net of its refunds.
-		_, items = invoices.OrderBasis(*inv, order.TotalMinorUnits, items)
+		// The lines it was made from: the order's net of its refunds
+		// recorded before it was issued.
+		_, items = invoices.OrderBasis(*inv, order.TotalMinorUnits, oi.Lines())
 		switch c.Action {
 		case invoices.RepairInPlace:
 			err = s.correctInPlace(ctx, inv, items, c.Reason)

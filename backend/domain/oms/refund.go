@@ -38,24 +38,27 @@ var (
 //
 // InvoiceID, CreditNoteID and InvoicePaymentID link it to the invoicing
 // documents that record it; nil until invoicing fills them in.
+// AfterInvoiceIssued: recorded once the invoice was issued, so not in its
+// lines but a credit note's to credit (see refund_credit.go).
 type SalesOrderRefund struct {
-	ID               string
-	TenantID         string
-	SalesOrderID     string
-	LineItemID       *string
-	ItemName         string
-	Quantity         int64
-	AmountMinorUnits int64
-	CurrencyCode     string
-	State            RefundState
-	Reason           string
-	PaidOn           *time.Time
-	Reference        string
-	SourceChangeID   *string
-	InvoiceID        *string
-	CreditNoteID     *string
-	InvoicePaymentID *string
-	CreatedAt        time.Time
+	ID                 string
+	TenantID           string
+	SalesOrderID       string
+	LineItemID         *string
+	ItemName           string
+	Quantity           int64
+	AmountMinorUnits   int64
+	CurrencyCode       string
+	State              RefundState
+	Reason             string
+	PaidOn             *time.Time
+	Reference          string
+	SourceChangeID     *string
+	InvoiceID          *string
+	CreditNoteID       *string
+	InvoicePaymentID   *string
+	AfterInvoiceIssued bool
+	CreatedAt          time.Time
 }
 
 // IsOpen reports whether the customer is still owed this refund.

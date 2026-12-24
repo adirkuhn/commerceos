@@ -423,5 +423,11 @@
     "confirm": "Factuur bewerken",
     "failed": "De factuur kon niet worden heropend",
     "unavailable": "Kon niet nagaan of deze factuur bewerkt kan worden"
+  },
+  "creditNoteRefunds": {
+    "title": "Voor terugbetalingen",
+    "paidOn": "Terugbetaald op {{date}}",
+    "payment": "Betaling op de factuur",
+    "open": "Nog niet terugbetaald"
   }
 }

@@ -264,6 +264,9 @@ type Invoice struct {
 	// they are saved on their own.
 	Payments    []Payment
 	CreditNotes []CreditNoteRef
+	// CreditedRefunds are, on a credit note, the order refunds it credits
+	// (read only, #295).
+	CreditedRefunds []CreditedRefund
 	// LinesEdited: a draft made from an order whose lines the shop
 	// changed by hand; it is no longer made again from its order when the
 	// order is refunded (RefreshableFromOrder).

@@ -23,6 +23,7 @@ import { InvoiceSends } from './InvoiceSends'
 import { useCompanyName } from '../documents/useCompanyName'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
+import { CreditNoteRefunds } from './CreditNoteRefunds'
 import { BookedAs } from '../journal/BookedAs'
 import { InvoiceTotals } from './InvoiceTotals'
 import { DocumentLayout, MetaRow, RailSection, Sheet, SheetCaption, SheetHead } from '../documents/DocumentSheet'
@@ -181,6 +182,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
           notices={<>
             {error && <p role="alert" className="text-sm text-danger bg-danger/10 rounded-lg px-3 py-2">{error}</p>}
             {external && !editable && <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-ink-3">{t(invoice.payments.length > 0 ? 'external.lockedByPayments' : 'external.lockedByCredit')}</p>}
+            <CreditNoteRefunds invoice={invoice} />
             <DocumentExchangeRate shopCurrency={shopCurrency} currency={invoice.currency} rate={invoice.exchange_rate ?? null}
               grossInShop={invoice.gross_in_shop_currency ?? null} action="issued" />
           </>}

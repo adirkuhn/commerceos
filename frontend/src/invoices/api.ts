@@ -82,6 +82,11 @@ export function creditInvoice(token: string, id: string): Promise<Invoice> {
   return codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/credit-note`, token)
 }
 
+/** "Make credit note" on an order refund the issued invoice still charges (#295): the draft credit note. */
+export function makeRefundCreditNote(token: string, refundId: string): Promise<Invoice> {
+  return codedRequest<Invoice>('POST', `${appEnv().VITE_API_BASE_URL}/sales-order-refunds/${encodeURIComponent(refundId)}/credit-note`, token)
+}
+
 /** The invoice or credit note as a PDF, in its layout and language. */
 export function invoicePdf(token: string, id: string): Promise<Blob> {
   return fetchPdf(token, `${base()}/${encodeURIComponent(id)}/pdf`)

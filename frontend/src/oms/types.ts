@@ -177,6 +177,12 @@ export interface SalesOrderRefund {
   invoice_id?: string | null
   credit_note_id?: string | null
   invoice_payment_id?: string | null
+  // Recorded after the order's invoice was issued: a credit note credits
+  // it, not the invoice (#295).
+  after_invoice_issued?: boolean
+  // Recorded after the invoice was issued and no credit note credits it
+  // (any more): "Make credit note" makes one.
+  credit_note_due?: boolean
   created_at: string
 }
 

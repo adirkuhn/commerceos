@@ -423,5 +423,11 @@
     "confirm": "Editar fatura",
     "failed": "Não foi possível reabrir a fatura",
     "unavailable": "Não foi possível verificar se esta fatura pode ser editada"
+  },
+  "creditNoteRefunds": {
+    "title": "Para reembolsos",
+    "paidOn": "Devolvido em {{date}}",
+    "payment": "Pagamento na fatura",
+    "open": "Ainda não devolvido"
   }
 }

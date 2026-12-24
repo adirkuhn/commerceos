@@ -25,6 +25,13 @@ var refundDay = time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
 // seedOrderInvoice is an issued invoice of the order.
 func seedOrderInvoice(t *testing.T, db *gorm.DB, ctx context.Context, orderID string) invoices.Invoice {
 	t.Helper()
+	return seedOrderInvoiceNumbered(t, db, ctx, orderID, "2026-0001")
+}
+
+// seedOrderInvoiceNumbered is seedOrderInvoice issued as number (a shop's
+// second invoice).
+func seedOrderInvoiceNumbered(t *testing.T, db *gorm.DB, ctx context.Context, orderID, number string) invoices.Invoice {
+	t.Helper()
 	var out invoices.Invoice
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		tenantID := tenant.IDFromContext(ctx)
@@ -39,7 +46,7 @@ func seedOrderInvoice(t *testing.T, db *gorm.DB, ctx context.Context, orderID st
 		if err := repo.Create(ctx, inv); err != nil {
 			return err
 		}
-		if err := inv.Issue("2026-0001", refundDay); err != nil {
+		if err := inv.Issue(number, refundDay); err != nil {
 			return err
 		}
 		out = *inv

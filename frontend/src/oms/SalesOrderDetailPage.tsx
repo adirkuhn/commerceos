@@ -38,6 +38,7 @@ import { OrderRefundsCard } from './OrderRefundsCard'
 import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
+import { useRefundCreditNote } from '../invoices/useRefundCreditNote'
 import { OrderDocumentMenus, OrderSends } from './OrderDocumentMenus'
 import { OrderLayoutCard } from './OrderLayoutCard'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
@@ -62,6 +63,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
+  const refundCredit = useRefundCreditNote(salesOrderId)
   const { changes: lineChanges, error: lineChangesError } = useSalesOrderLineChanges(token ?? '', salesOrderId)
   const changesByLine = groupLineChanges(lineChanges)
   const isBolOrder = detail?.sales_order.source === 'bol'
@@ -366,7 +368,8 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 {ownDelivery && <LocalDeliveryCard delivery={detail.sales_order.local_delivery ?? null} />}
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderRefundsCard order={detail.sales_order} refunds={detail.refunds ?? []}
-                  onMarkPaid={async (refundId, input) => { await markRefundPaid(refundId, input); refreshActivities() }} />
+                  onMarkPaid={async (refundId, input) => { await markRefundPaid(refundId, input); refreshActivities() }}
+                  invoiceIssued={refundCredit.invoiceIssued} onMakeCreditNote={refundCredit.make} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
                 <CustomFieldsPanel token={token ?? ''} entity="sales_order" entityId={detail.sales_order.id}
                   className="rounded-lg border border-line bg-raised shadow-panel p-4" />

@@ -15,23 +15,24 @@ import (
 )
 
 type salesOrderRefundModel struct {
-	ID               string     `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID         string     `gorm:"column:tenant_id;not null;type:uuid"`
-	SalesOrderID     string     `gorm:"column:sales_order_id;not null;type:uuid"`
-	LineItemID       *string    `gorm:"column:line_item_id;type:uuid"`
-	ItemName         string     `gorm:"column:item_name;not null"`
-	Quantity         int64      `gorm:"column:quantity;not null"`
-	AmountMinorUnits int64      `gorm:"column:amount_minor_units;not null"`
-	CurrencyCode     string     `gorm:"column:currency_code;not null"`
-	State            string     `gorm:"column:state;not null"`
-	Reason           string     `gorm:"column:reason;not null"`
-	PaidOn           *time.Time `gorm:"column:paid_on;type:date"`
-	Reference        string     `gorm:"column:reference;not null"`
-	SourceChangeID   *string    `gorm:"column:source_change_id;type:uuid"`
-	InvoiceID        *string    `gorm:"column:invoice_id;type:uuid"`
-	CreditNoteID     *string    `gorm:"column:credit_note_id;type:uuid"`
-	InvoicePaymentID *string    `gorm:"column:invoice_payment_id;type:uuid"`
-	CreatedAt        time.Time  `gorm:"column:created_at;not null;default:now()"`
+	ID                 string     `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID           string     `gorm:"column:tenant_id;not null;type:uuid"`
+	SalesOrderID       string     `gorm:"column:sales_order_id;not null;type:uuid"`
+	LineItemID         *string    `gorm:"column:line_item_id;type:uuid"`
+	ItemName           string     `gorm:"column:item_name;not null"`
+	Quantity           int64      `gorm:"column:quantity;not null"`
+	AmountMinorUnits   int64      `gorm:"column:amount_minor_units;not null"`
+	CurrencyCode       string     `gorm:"column:currency_code;not null"`
+	State              string     `gorm:"column:state;not null"`
+	Reason             string     `gorm:"column:reason;not null"`
+	PaidOn             *time.Time `gorm:"column:paid_on;type:date"`
+	Reference          string     `gorm:"column:reference;not null"`
+	SourceChangeID     *string    `gorm:"column:source_change_id;type:uuid"`
+	InvoiceID          *string    `gorm:"column:invoice_id;type:uuid"`
+	CreditNoteID       *string    `gorm:"column:credit_note_id;type:uuid"`
+	InvoicePaymentID   *string    `gorm:"column:invoice_payment_id;type:uuid"`
+	AfterInvoiceIssued bool       `gorm:"column:after_invoice_issued;not null;default:false"`
+	CreatedAt          time.Time  `gorm:"column:created_at;not null;default:now()"`
 }
 
 func (salesOrderRefundModel) TableName() string { return "sales_order_refunds" }
@@ -41,7 +42,8 @@ func toSalesOrderRefundModel(r omsDomain.SalesOrderRefund) salesOrderRefundModel
 		ID: r.ID, TenantID: r.TenantID, SalesOrderID: r.SalesOrderID, LineItemID: r.LineItemID, ItemName: r.ItemName,
 		Quantity: r.Quantity, AmountMinorUnits: r.AmountMinorUnits, CurrencyCode: r.CurrencyCode, State: string(r.State),
 		Reason: r.Reason, PaidOn: r.PaidOn, Reference: r.Reference, SourceChangeID: r.SourceChangeID,
-		InvoiceID: r.InvoiceID, CreditNoteID: r.CreditNoteID, InvoicePaymentID: r.InvoicePaymentID, CreatedAt: r.CreatedAt,
+		InvoiceID: r.InvoiceID, CreditNoteID: r.CreditNoteID, InvoicePaymentID: r.InvoicePaymentID,
+		AfterInvoiceIssued: r.AfterInvoiceIssued, CreatedAt: r.CreatedAt,
 	}
 }
 
@@ -50,7 +52,8 @@ func (m salesOrderRefundModel) toDomain() omsDomain.SalesOrderRefund {
 		ID: m.ID, TenantID: m.TenantID, SalesOrderID: m.SalesOrderID, LineItemID: m.LineItemID, ItemName: m.ItemName,
 		Quantity: m.Quantity, AmountMinorUnits: m.AmountMinorUnits, CurrencyCode: m.CurrencyCode, State: omsDomain.RefundState(m.State),
 		Reason: m.Reason, PaidOn: m.PaidOn, Reference: m.Reference, SourceChangeID: m.SourceChangeID,
-		InvoiceID: m.InvoiceID, CreditNoteID: m.CreditNoteID, InvoicePaymentID: m.InvoicePaymentID, CreatedAt: m.CreatedAt,
+		InvoiceID: m.InvoiceID, CreditNoteID: m.CreditNoteID, InvoicePaymentID: m.InvoicePaymentID,
+		AfterInvoiceIssued: m.AfterInvoiceIssued, CreatedAt: m.CreatedAt,
 	}
 }
 

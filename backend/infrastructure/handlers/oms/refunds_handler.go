@@ -133,6 +133,7 @@ func toGenSalesOrderRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRefund
 		Quantity: r.Quantity, AmountMinorUnits: r.AmountMinorUnits, CurrencyCode: r.CurrencyCode,
 		State: genoms.SalesOrderRefundState(r.State), Reason: r.Reason, Reference: r.Reference,
 		InvoiceId: r.InvoiceID, CreditNoteId: r.CreditNoteID, InvoicePaymentId: r.InvoicePaymentID, CreatedAt: r.CreatedAt,
+		AfterInvoiceIssued: r.AfterInvoiceIssued, CreditNoteDue: r.CreditNoteDue(),
 	}
 	if r.PaidOn != nil {
 		out.PaidOn = &openapi_types.Date{Time: *r.PaidOn}
