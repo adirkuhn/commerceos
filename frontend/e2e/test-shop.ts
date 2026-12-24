@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SHOP_TIME_ZONE } from './shop-zone'
 
 // A throwaway shop for end-to-end tests that need a clean, fully set up shop
 // (the books cannot be undone, so they never run on the dev shop).
@@ -56,8 +57,13 @@ function inBackend(args: string[]): string {
   return res.stdout.trim()
 }
 
-export function createTestShop(): string {
-  const id = inBackend(['/e2etenant', 'create']).split('\n').pop() ?? ''
+// timezone: the zone the shop counts its days in. By default SHOP_TIME_ZONE,
+// the one shopDate() counts in, so a date the test calls today is the
+// shop's today, also just after midnight; '' leaves it unchosen, as a new
+// shop starts.
+export function createTestShop(timezone: string = SHOP_TIME_ZONE): string {
+  const args = ['/e2etenant', 'create', ...(timezone ? ['-timezone', timezone] : [])]
+  const id = inBackend(args).split('\n').pop() ?? ''
   if (!/^[0-9a-f-]{36}$/.test(id)) throw new Error(`e2etenant printed no tenant id: ${id}`)
   mkdirSync(dirname(LEDGER), { recursive: true })
   appendFileSync(LEDGER, `${id}\n`)

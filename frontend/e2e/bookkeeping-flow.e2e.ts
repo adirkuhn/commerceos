@@ -17,7 +17,8 @@ const test = base.extend<object, { shopId: string }>({
       await use('')
       return
     }
-    const id = createTestShop()
+    // No timezone yet: step 2 chooses it, as a new shop does.
+    const id = createTestShop('')
     try {
       await use(id)
     } finally {

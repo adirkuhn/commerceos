@@ -10,6 +10,7 @@
 //
 //	OWNER_DB_DSN=... e2etenant create            # new random id
 //	OWNER_DB_DSN=... e2etenant create -id <uuid>
+//	OWNER_DB_DSN=... e2etenant create -timezone Europe/Amsterdam
 package main
 
 import (
@@ -18,6 +19,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -27,11 +29,17 @@ import (
 
 func main() {
 	if len(os.Args) < 2 || os.Args[1] != "create" {
-		log.Fatal("usage: e2etenant create [-id <uuid>]")
+		log.Fatal("usage: e2etenant create [-id <uuid>] [-timezone <zone>]")
 	}
 	fs := flag.NewFlagSet("create", flag.ExitOnError)
 	id := fs.String("id", "", "tenant id to use (default: a new random one)")
+	zone := fs.String("timezone", "", "the shop's IANA timezone (default: none chosen, as a new shop)")
 	_ = fs.Parse(os.Args[2:])
+	if *zone != "" {
+		if _, err := time.LoadLocation(*zone); err != nil {
+			log.Fatalf("-timezone: %v", err)
+		}
+	}
 
 	dsn := os.Getenv("OWNER_DB_DSN")
 	if dsn == "" {
@@ -48,7 +56,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("db connect: %v", err)
 	}
-	if err := repositories.NewTestTenantRepo(conn).Create(context.Background(), tenantID); err != nil {
+	if err := repositories.NewTestTenantRepo(conn).Create(context.Background(), tenantID, *zone); err != nil {
 		log.Fatalf("create test shop: %v", err)
 	}
 	fmt.Println(tenantID)
