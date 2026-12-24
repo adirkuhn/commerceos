@@ -467,6 +467,22 @@ func main() {
 		}
 	}
 
+	// An order's refund recorded or paid back (#295): its draft invoice
+	// takes it off its lines, its issued invoice gets the negative payment.
+	refundInvoices := invoicehandler.NewService(db, outboxRepo)
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.OrderRefundInvoiceConsumer
+	}{
+		{events.SalesOrderRefundCreated.Subject, consumers.NewOrderRefundCreatedInvoiceConsumer(processedEventRepo, refundInvoices, js)},
+		{events.SalesOrderRefundPaid.Subject, consumers.NewOrderRefundPaidInvoiceConsumer(processedEventRepo, refundInvoices, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
 	// Incoming documents: a new draft's file, or one asked to be read again,
 	// is read and the draft filled in (OCR when OCR_URL is set; the shop's
 	// AI connection only when it has one).

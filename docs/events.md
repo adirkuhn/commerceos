@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-478 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+482 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -368,6 +368,8 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |
 | `invoices.invoice.original_made_private` | action | An external invoice's original file, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. | envelope |
 | `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid; a payment that settles it in full gives it the paid text (changes: says_paid). | envelope |
+| `invoices.invoice.refund_applied` | action | A refund of a sales order was recorded while the order's invoice was a draft not edited by hand: its lines were made from the order again, net of the order's refunds (#295). data: sales_order_id, refund_id (changes: line_count, gross_minor_units). | envelope |
+| `invoices.invoice.refund_review_flagged` | action | A refund of a sales order was recorded while the order's invoice was a draft edited by hand (or reopened): its lines stay as typed and it is marked for the shop to check them (changes: refund_review). data: sales_order_id, refund_id. | envelope |
 | `invoices.invoice.reissued` | action | An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order or put a line under another VAT code than its order line's: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, reason (total or vat_code), credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id). | envelope |
 | `invoices.invoice.reopened` | action | An issued invoice nobody had seen yet (never sent, unpaid, not credited, not from an order or recorded from elsewhere, dated in an open period) was taken back to a draft to be fixed. It keeps its number and issue date: issuing it again reuses the number, works its due date out again and picks its payment text again. Its journal entry is reversed until then. data: number (changes: status, due_date, payment_text). | envelope |
 | `invoices.invoice.send_cancelled` | action | A planned email of an invoice was cancelled before it went out. data: number. | envelope |
@@ -460,7 +462,9 @@ Payload (`events.EntityAction`):
 | `oms.sales_order_line_item.substituted` | action | A different product was given for an order line while picking or packing (its stock movements raise inventory events). data: sales_order_id, substitute_sku_id, quantity, original_qty_covered, return_to_stock, source (picking or packing). | envelope |
 | `oms.sales_order_line_item.updated` | action | A sales order line changed (changes: stock_status -- pending when stock couldn't be taken yet, decremented once it was; total_minor_units and total_tax_minor_units when a till discount was spread over it). data: sales_order_id, reason (stock_shortfall, stock_taken, stock_review_repair, discount_spread). | envelope |
 | `oms.sales_order_refund.created` | action | A refund was recorded for part of a sales order line, refunded in picking or packing: what the customer is owed back for it, VAT included. state is paid when the payment provider paid it back at once, else open until staff mark it paid. data: sales_order_id, line_item_id, quantity, amount_minor_units, currency_code, state, reason, source_change_id, reference. | envelope |
+| `oms.sales_order_refund.linked` | action | A sales order's refund was linked to the invoicing document that records it: the order's invoice, made net of it, or the negative invoice payment that records it paid back -- one added, or one a bank or payout import recorded already (changes: invoice_id, invoice_payment_id). data: sales_order_id. | envelope |
 | `oms.sales_order_refund.paid` | action | Staff marked a sales order's refund as paid back to the customer (changes: state, paid_on, reference). data: sales_order_id, line_item_id, amount_minor_units, currency_code. | envelope |
+| `oms.sales_order_refund.unlinked` | action | The negative invoice payment that recorded a sales order's refund paid back was removed; the refund stays, paid, without a payment (changes: invoice_payment_id). data: sales_order_id, invoice_id. | envelope |
 
 ### payments
 

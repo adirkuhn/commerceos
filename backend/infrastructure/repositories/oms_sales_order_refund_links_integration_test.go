@@ -15,6 +15,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	"github.com/adirkuhn/commerceos/domain/paydedupe"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -295,4 +296,84 @@ func TestSalesOrderRefundsRolloutMigration_Integration(t *testing.T) {
 	assert.Equal(t, "USD", got[1].CurrencyCode, "the order's currency")
 	assert.Len(t, listRefunds(t, db, ctx, coveredOrder), 1, "covered already")
 	assert.Empty(t, listRefunds(t, db, ctx, unflagged), "not flagged for a manual refund")
+}
+
+// A negative payment recorded twice, merged: the refund it records is
+// recorded by the payment kept.
+func TestSalesOrderRefundLinks_Integration_MergedPaymentKeepsTheRefund(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	orderID, lineID := seedRefundOrder(t, db, ctx)
+	refund, _ := createRefund(t, db, ctx, paidRefund(orderID, lineID, 545))
+	inv := seedOrderInvoice(t, db, ctx, orderID)
+	_, err := linkInvoice(t, db, ctx, orderID, inv.ID)
+	require.NoError(t, err)
+	recorded := addInvoicePayment(t, db, ctx, inv, -545)
+	imported := addInvoicePayment(t, db, ctx, inv, -545)
+	linked, err := linkPayment(t, db, ctx, refund.ID, recorded)
+	require.NoError(t, err)
+	require.True(t, linked)
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		return repositories.NewPaymentDedupeRepo(db).Remove(ctx, paydedupe.OnInvoice, imported, recorded)
+	}))
+
+	assert.Equal(t, imported, *listRefunds(t, db, ctx, orderID)[0].InvoicePaymentID)
+}
+
+// The order rule's path end to end (#295): an item refunded before the
+// rule issues and settles the invoice is left out of it; the sale's whole
+// payment is recorded, the refund is due, and once paid back it is a
+// negative payment linked to the refund: balance 0, also when replayed.
+func TestOrderRule_Integration_ARefundedSaleIsInvoicedNetAndPaidBack(t *testing.T) {
+	t.Parallel()
+	sale := tillSaleUnderRule(t, "sales_low", true)
+	refunds := repositories.NewSalesOrderRefundRepo(sale.db)
+	var refund omsDomain.SalesOrderRefund
+	require.NoError(t, tenant.WithTenant(sale.ctx, sale.db, func(ctx context.Context) error {
+		var lineID string
+		if err := tx(ctx).Raw(`UPDATE sales_order_line_items SET refunded_quantity = 1, refunded_amount_minor_units = 249
+			WHERE sales_order_id = ? AND name = 'Coffee' RETURNING id`, sale.orderID).Scan(&lineID).Error; err != nil {
+			return err
+		}
+		refund = omsDomain.SalesOrderRefund{TenantID: tenant.IDFromContext(ctx), SalesOrderID: sale.orderID, LineItemID: &lineID,
+			ItemName: "Coffee", Quantity: 1, AmountMinorUnits: 249, CurrencyCode: "EUR"}
+		_, err := refunds.Create(ctx, &refund)
+		return err
+	}))
+
+	require.NoError(t, sale.applier.Apply(sale.ctx, sale.orderID))
+
+	inv, err := sale.svc.FindBySalesOrder(sale.ctx, sale.orderID)
+	require.NoError(t, err)
+	require.Equal(t, invoices.Issued, inv.Status)
+	assert.Equal(t, int64(798-249), inv.Totals().Gross)
+	require.Len(t, inv.Payments, 1)
+	assert.Equal(t, int64(798), inv.Payments[0].AmountMinor, "what the customer paid")
+	assert.Equal(t, invoices.StateRefundDue, inv.Settlement(sale.now).State)
+
+	require.NoError(t, tenant.WithTenant(sale.ctx, sale.db, func(ctx context.Context) error {
+		r, err := refunds.FindForUpdate(ctx, sale.orderID, refund.ID)
+		if err != nil {
+			return err
+		}
+		r.MarkPaid(omsDomain.RefundPayment{PaidOn: sale.now})
+		return refunds.SavePayment(ctx, *r)
+	}))
+	require.NoError(t, sale.svc.RefundChanged(sale.ctx, refund.ID))
+	require.NoError(t, sale.svc.RefundChanged(sale.ctx, refund.ID), "a replay")
+
+	inv, err = sale.svc.Get(sale.ctx, inv.ID)
+	require.NoError(t, err)
+	require.Len(t, inv.Payments, 2, "one payment back")
+	back := inv.Payments[1]
+	assert.Equal(t, int64(-249), back.AmountMinor)
+	require.NotNil(t, back.Refund)
+	assert.Equal(t, refund.ID, back.Refund.ID)
+	assert.Equal(t, "POS-1", back.Refund.OrderNumber)
+	assert.Equal(t, int64(0), inv.Settlement(sale.now).Balance)
+	got := listRefunds(t, sale.db, sale.ctx, sale.orderID)
+	assert.Equal(t, inv.ID, *got[0].InvoiceID)
+	assert.Equal(t, back.ID, *got[0].InvoicePaymentID)
 }
