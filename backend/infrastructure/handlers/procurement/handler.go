@@ -188,6 +188,7 @@ type Handler struct {
 	acknowledgeReceivingDiscrepancy acknowledgeReceivingDiscrepancyUC
 	linkReceivingDiscrepancies      linkReceivingDiscrepanciesUC
 	flagDamagedLineItem             flagDamagedLineItemUC
+	storedFiles                     storedFilesUC
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -259,9 +260,9 @@ var _ genprocurement.ServerInterface = (*Handler)(nil)
 
 // Register is the production wiring: creates repos + use cases, then
 // mounts the generated routes (matching the OpenAPI spec exactly).
-// fileStorage is the same pms.FileStorage adapter product media uploads use
-// (see cmd/api/main.go's buildFileStorage) -- document uploads reuse it
-// as-is, no new storage adapter needed.
+// fileStorage is the private store (see cmd/api/main.go's
+// buildFileStores): documents and invoices are read back only through
+// this handler's file routes.
 func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage) {
 	poRepo := repositories.NewPurchaseOrderRepo(db)
 	lineItemRepo := repositories.NewPurchaseOrderLineItemRepo(db)
@@ -346,5 +347,6 @@ func Register(rg gin.IRouter, db *gorm.DB, fileStorage pmsDomain.FileStorage) {
 		appprocurement.NewLinkReceivingDiscrepanciesUseCase(db, discrepancyRepo, outboxRepo),
 		appprocurement.NewFlagDamagedLineItemUseCase(db, receivingRecordRepo, lineItemRepo, discrepancyRepo, outboxRepo),
 	)
+	h.WithStoredFiles(appprocurement.NewReadStoredFilesUseCase(db, documentRepo, receivingRecordRepo, fileStorage))
 	genprocurement.RegisterHandlers(rg, h)
 }

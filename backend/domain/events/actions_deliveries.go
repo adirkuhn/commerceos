@@ -27,4 +27,6 @@ var (
 		"A proof of payment was attached to a courier payment. entity_id is the payout id. changes: file_id, file_name.")
 	DeliveryPayoutFileRemoved = defineAction("deliveries.payout.file_removed",
 		"A proof of payment was removed from a courier payment. entity_id is the payout id. changes: file_id, file_name.")
+	DeliveryPayoutFileMadePrivate = defineAction("deliveries.payout.file_made_private",
+		"A proof of payment of a courier payment, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. entity_id is the payout id. data: file_id.")
 )

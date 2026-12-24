@@ -240,6 +240,7 @@
       "removeConfirm": "Dit bestand van de betaling verwijderen?",
       "remove": "Verwijderen",
       "removeFailed": "Het bestand kon niet worden verwijderd.",
+      "openFailed": "Het bestand kon niet worden geopend.",
       "print": "Afdrukken",
       "csv": "CSV",
       "voided": "Ongedaan gemaakt op {{date}}. De zendingen kunnen opnieuw worden betaald.",

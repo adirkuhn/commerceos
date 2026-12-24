@@ -108,7 +108,8 @@ export interface PayoutFile {
   file_name: string
   content_type: string
   size_bytes: number
-  url: string
+  // The file is private: GET /deliveries/payouts/{id}/files/{fileId}
+  // (opened in a tab by a file link).
   uploaded_at: string
 }
 

@@ -153,6 +153,10 @@ jobs:
       - uses: actions/checkout@v5
       - name: deploy.sh tests
         run: deploy/prod/deploy_test.sh
+      - name: Bucket access (media readable not listable, documents private)
+        run: deploy/prod/bucket_policy_test.sh
+      - name: Stored files on volumes the backend and scheduler share
+        run: deploy/prod/storage_volumes_test.sh
       - name: Admin frontend startup config tests
         run: frontend/docker/write-config_test.sh
       - name: Production compose is valid

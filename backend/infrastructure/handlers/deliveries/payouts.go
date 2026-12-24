@@ -11,6 +11,7 @@ import (
 	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
 	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	deliveriesDomain "github.com/adirkuhn/commerceos/domain/deliveries"
+	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
 
@@ -135,6 +136,27 @@ func (h *Handler) AddPayoutFile(c *gin.Context, id openapi_types.UUID) {
 		return
 	}
 	c.JSON(http.StatusCreated, gendeliveries.PayoutFileResponse{Data: toGenPayoutFile(*file)})
+}
+
+// GetPayoutFile sends a proof of payment: a PDF or picture inline (the
+// only types it may be kept as), everything but a PDF sandboxed.
+func (h *Handler) GetPayoutFile(c *gin.Context, id openapi_types.UUID, fileID openapi_types.UUID) {
+	f, err := h.uc.PayoutFiles.OpenFile(c.Request.Context(), id.String(), fileID.String())
+	if mapError(c, err) != nil {
+		return
+	}
+	kind, disposition := "application/octet-stream", "attachment"
+	switch f.ContentType {
+	case "application/pdf", "image/jpeg", "image/png", "image/webp":
+		kind, disposition = f.ContentType, "inline"
+	}
+	c.Header("X-Content-Type-Options", "nosniff")
+	if kind != "application/pdf" {
+		c.Header("Content-Security-Policy", "sandbox")
+	}
+	c.Header("Cache-Control", "private, no-store")
+	c.Header("Content-Disposition", contentdisposition.Format(disposition, f.Name))
+	c.Data(http.StatusOK, kind, f.Data)
 }
 
 func (h *Handler) RemovePayoutFile(c *gin.Context, id openapi_types.UUID, fileID openapi_types.UUID) {

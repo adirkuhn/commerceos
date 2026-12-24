@@ -131,6 +131,7 @@ type Handler struct {
 	listDiscards              listDiscardsUC
 	getWarehouse              getWarehouseUC
 	getBatch                  getBatchUC
+	discardPhoto              discardPhotoUC
 }
 
 // NewHandler constructs a Handler with injected use cases (useful for testing).
@@ -235,10 +236,9 @@ func (a costLedgerRecorderAdapter) Execute(ctx context.Context, in appinventory.
 
 // Register is the production wiring: creates repos + use cases, then
 // mounts the generated routes (matching the OpenAPI spec exactly).
-// fileStorage backs the Discard app's optional photo upload -- the same
-// adapter cmd/api already builds for pms media (S3Storage/LocalStorage
-// satisfy invDomain.FileStorage structurally, no wrapper needed).
-func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, fileStorage invDomain.FileStorage) {
+// fileStorage is the private store (cmd/api's buildFileStores): it keeps
+// the Discard app's optional photos, read back by getDiscardPhoto only.
+func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, fileStorage photoStore) {
 	warehouseRepo := repositories.NewWarehouseRepo(db)
 	batchRepo := repositories.NewBatchRepo(db)
 	movementRepo := repositories.NewStockMovementRepo(db)
@@ -280,5 +280,6 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, fileSto
 		appinventory.NewGetWarehouseUseCase(db, warehouseRepo),
 		appinventory.NewGetBatchUseCase(db, batchRepo, movementRepo),
 	)
+	h.WithDiscardPhotos(appinventory.NewGetDiscardPhotoUseCase(db, discardRepo, fileStorage))
 	geninventory.RegisterHandlers(rg, h)
 }

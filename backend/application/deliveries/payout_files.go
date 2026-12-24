@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"path/filepath"
@@ -87,6 +88,41 @@ func (uc *PayoutFilesUseCase) AddFile(ctx context.Context, payoutID string, up F
 		return nil, fmt.Errorf("addPayoutFile: %w", err)
 	}
 	return f, nil
+}
+
+// StoredFile is a kept file read back: its name and type as kept, and its
+// bytes.
+type StoredFile struct {
+	Name        string
+	ContentType string
+	Data        []byte
+}
+
+// OpenFile reads a proof of payment back, for anyone who may see the
+// payment (PayoutsUseCase.Get).
+func (uc *PayoutFilesUseCase) OpenFile(ctx context.Context, payoutID, fileID string) (*StoredFile, error) {
+	var f *deliveriesDomain.PayoutFile
+	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+		var err error
+		f, err = uc.files.GetFile(ctx, payoutID, fileID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("openPayoutFile: %w", err)
+	}
+	rc, err := uc.storage.Get(ctx, f.URL)
+	if err != nil {
+		return nil, fmt.Errorf("openPayoutFile: %w", err)
+	}
+	defer func() { _ = rc.Close() }()
+	data, err := io.ReadAll(io.LimitReader(rc, deliveriesDomain.MaxPayoutFileBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("openPayoutFile: %w", err)
+	}
+	if len(data) > deliveriesDomain.MaxPayoutFileBytes {
+		return nil, fmt.Errorf("openPayoutFile: stored file is larger than %d bytes", deliveriesDomain.MaxPayoutFileBytes)
+	}
+	return &StoredFile{Name: f.FileName, ContentType: f.ContentType, Data: data}, nil
 }
 
 // RemoveFile takes the file off the payment, then deletes its bytes.

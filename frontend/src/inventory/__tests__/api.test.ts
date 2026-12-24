@@ -419,3 +419,19 @@ describe('listDiscards', () => {
     expect(url).toContain('offset=20')
   })
 })
+
+describe('fetchDiscardPhoto', () => {
+  it('reads the photo with the token', async () => {
+    const blob = new Blob(['png'], { type: 'image/png' })
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200, blob: () => Promise.resolve(blob) })
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await api.fetchDiscardPhoto(TOKEN, 'd-1')).toBe(blob)
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/inventory\/discards\/d-1\/photo$/)
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({ Authorization: `Bearer ${TOKEN}` })
+  })
+
+  it('throws the coded error', async () => {
+    mockFetchError('DISCARD_PHOTO_NOT_FOUND', 'not found', 404)
+    await expect(api.fetchDiscardPhoto(TOKEN, 'd-1')).rejects.toMatchObject({ code: 'DISCARD_PHOTO_NOT_FOUND' })
+  })
+})

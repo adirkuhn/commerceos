@@ -158,7 +158,7 @@ function product(overrides: Partial<Product> = {}): Product {
 function receivingRecord(overrides: Partial<import('../../procurement/types').ReceivingRecord> = {}): import('../../procurement/types').ReceivingRecord {
   return {
     id: 'receiving-record-1', tenant_id: 'tenant-1', purchase_order_id: 'po-1',
-    invoice_file_url: 'https://example.com/invoice.csv', invoice_file_name: 'invoice.csv', content_type: 'text/csv',
+    invoice_file_name: 'invoice.csv', content_type: 'text/csv',
     status: 'pending_review', is_potential_duplicate: false, created_at: '', updated_at: '',
     ...overrides,
   }
@@ -825,20 +825,19 @@ describe('Purchase order edit with line items', () => {
 })
 
 describe('Documents', () => {
-  it('shows a link to each uploaded document', async () => {
+  it('lists each uploaded document, opened by its own file route', async () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
       }],
     }))
 
     renderAt(<Procurement />, '/procurement')
     await userEvent.click(await screen.findByText('Acme Foods'))
 
-    const link = await screen.findByText('invoice.pdf')
-    expect(link.closest('a')).toHaveAttribute('href', 'https://uploads.example.com/tenant-1/abc.pdf')
+    const open = await screen.findByRole('button', { name: 'invoice.pdf' })
+    expect(open.closest('a')).toBeNull()
   })
 
   it('does not render a Documents section when there are none', async () => {
@@ -856,8 +855,7 @@ describe('Documents', () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: true, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: true, created_at: '',
       }],
     }))
 
@@ -871,8 +869,7 @@ describe('Documents', () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
       }],
     }))
     vi.mocked(procurementApi.deletePurchaseOrderDocument).mockResolvedValue(null)
@@ -890,8 +887,7 @@ describe('Documents', () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
       }],
     }))
 
@@ -908,8 +904,7 @@ describe('Documents', () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
       }],
     }))
     vi.mocked(procurementApi.retryDocumentParsingJob).mockResolvedValue({
@@ -934,8 +929,7 @@ describe('Documents', () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
       }],
     }))
     vi.mocked(procurementApi.retryDocumentParsingJob).mockRejectedValue(new Error('purchase order document not found'))
@@ -952,8 +946,7 @@ describe('Documents', () => {
     vi.mocked(procurementApi.listPurchaseOrders).mockResolvedValue([po()])
     vi.mocked(procurementApi.getPurchaseOrder).mockResolvedValue(detail({
       documents: [{
-        id: 'document-1', purchase_order_id: 'po-1', file_url: 'https://uploads.example.com/tenant-1/abc.pdf',
-        file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
+        id: 'document-1', purchase_order_id: 'po-1', file_name: 'invoice.pdf', content_type: 'application/pdf', is_potential_duplicate: false, created_at: '',
       }],
     }))
     vi.mocked(procurementApi.retryDocumentParsingJob).mockResolvedValue({

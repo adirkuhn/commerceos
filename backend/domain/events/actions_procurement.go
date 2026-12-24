@@ -30,6 +30,8 @@ var (
 var (
 	PurchaseOrderDocumentDeleted = defineAction("procurement.purchase_order_document.deleted",
 		"A supplier document was removed from a purchase order (its file deleted from storage). data: purchase_order_id.")
+	PurchaseOrderDocumentMadePrivate = defineAction("procurement.purchase_order_document.made_private",
+		"A supplier document's file, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged.")
 	PurchaseOrderDocumentParsingRetried = defineAction("procurement.purchase_order_document.parsing_retried",
 		"Parsing of a supplier document was requested again. data: purchase_order_id, parsing_job_id.")
 	PurchaseOrderDocumentParsed = defineAction("procurement.purchase_order_document.parsed",
@@ -49,6 +51,8 @@ var (
 		"An unexpected invoice line and a missing purchase order line were matched as the same item (both become acknowledged; one event each). data: receiving_record_id, type, linked_discrepancy_id.")
 	ReceivingRecordCompleted = defineAction("procurement.receiving_record.completed",
 		"Review of an uploaded invoice was finished. data: purchase_order_id.")
+	ReceivingRecordInvoiceMadePrivate = defineAction("procurement.receiving_record.invoice_made_private",
+		"A receiving record's invoice file, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged.")
 	BookingStarted = defineAction("procurement.booking.started",
 		"Stock booking (scanning a delivery in) started for a purchase order. data: purchase_order_id.")
 	BookingResumed = defineAction("procurement.booking.resumed",

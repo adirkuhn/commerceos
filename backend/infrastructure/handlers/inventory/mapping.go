@@ -66,7 +66,7 @@ func toGenStockMovement(m invDomain.StockMovement) geninventory.StockMovement {
 func toGenDiscardRecord(d invDomain.DiscardRecord) geninventory.DiscardRecord {
 	return geninventory.DiscardRecord{
 		Id: d.ID, TenantId: d.TenantID, SkuId: d.SKUID, WarehouseId: d.WarehouseID, BatchId: d.BatchID,
-		MovementId: d.MovementID, Type: geninventory.DiscardRecordType(d.Type), Quantity: d.Quantity, Reason: d.Reason, PhotoUrl: d.PhotoURL,
+		MovementId: d.MovementID, Type: geninventory.DiscardRecordType(d.Type), Quantity: d.Quantity, Reason: d.Reason, HasPhoto: d.PhotoURL != nil && *d.PhotoURL != "",
 		DiscardedBy: d.DiscardedBy, DiscardedAt: d.DiscardedAt, CreatedAt: d.CreatedAt,
 	}
 }
@@ -75,7 +75,7 @@ func toGenDiscardRecordReport(d invDomain.DiscardRecordReport) geninventory.Disc
 	return geninventory.DiscardRecordReport{
 		Id: d.ID, TenantId: d.TenantID, SkuId: d.SKUID, SkuCode: d.SKUCode, ProductName: d.ProductName,
 		WarehouseId: d.WarehouseID, WarehouseName: d.WarehouseName, BatchId: d.BatchID, LotNumber: d.LotNumber,
-		MovementId: d.MovementID, Type: geninventory.DiscardRecordReportType(d.Type), Quantity: d.Quantity, Reason: d.Reason, PhotoUrl: d.PhotoURL,
+		MovementId: d.MovementID, Type: geninventory.DiscardRecordReportType(d.Type), Quantity: d.Quantity, Reason: d.Reason, HasPhoto: d.PhotoURL != nil && *d.PhotoURL != "",
 		DiscardedBy: d.DiscardedBy, DiscardedAt: d.DiscardedAt, CreatedAt: d.CreatedAt,
 	}
 }

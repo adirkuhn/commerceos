@@ -13,6 +13,8 @@ var (
 		"An issued invoice nobody had seen yet (never sent, unpaid, not credited, not from an order or recorded from elsewhere, dated in an open period) was taken back to a draft to be fixed. It keeps its number and issue date: issuing it again reuses the number, works its due date out again and picks its payment text again. Its journal entry is reversed until then. data: number (changes: status, due_date, payment_text).")
 	InvoiceDeleted = defineAction("invoices.invoice.deleted",
 		"A draft sales invoice was deleted, or merged into another (invoices.invoice.merged; data: merged_into).")
+	InvoiceOriginalMadePrivate = defineAction("invoices.invoice.original_made_private",
+		"An external invoice's original file, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged.")
 	InvoicePaymentRecorded = defineAction("invoices.payment.recorded",
 		"A payment (negative for a refund) was recorded on an issued invoice; entity_id is the payment. data: invoice_id, amount_minor_units, currency, paid_on, balance_minor_units (left to pay after it).")
 	InvoicePaymentDeleted = defineAction("invoices.payment.deleted",

@@ -55,6 +55,8 @@ var (
 		"An address or domain was taken off the shop's list of ignored senders; its mails become documents again. entity_id is the entry (data: domain).")
 	IncomingAttachmentDeleted = defineAction("incoming.attachment.deleted",
 		"A file was removed from a draft incoming document; entity_id is the attachment (data: document_id).")
+	IncomingAttachmentMadePrivate = defineAction("incoming.attachment.made_private",
+		"An incoming document's file, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. entity_id is the attachment (data: document_id).")
 )
 
 // Payments recorded twice (application/paydedupe): by two sources, or by

@@ -214,7 +214,8 @@ export interface DiscardRecord {
   type: DiscardRecordType
   quantity: number
   reason: string
-  photo_url?: string | null
+  // A photo was taken: GET /inventory/discards/{id}/photo (private).
+  has_photo: boolean
   discarded_by: string
   discarded_at: string
   created_at: string

@@ -33,6 +33,14 @@ func (f *fakeStorage) Save(_ context.Context, tenantID, name string, r io.Reader
 	return url, nil
 }
 
+func (f *fakeStorage) Get(_ context.Context, url string) (io.ReadCloser, error) {
+	b, ok := f.saved[url]
+	if !ok {
+		return nil, errors.New("no such file")
+	}
+	return io.NopCloser(bytes.NewReader(b)), nil
+}
+
 func (f *fakeStorage) Delete(_ context.Context, url string) error {
 	f.deleted = append(f.deleted, url)
 	return nil
@@ -158,4 +166,36 @@ func TestRemoveFile_Refuses(t *testing.T) {
 	err = s.uc.RemoveFile(ctxAs(tenant.RoleCustomerUser), "p-1", "f-x")
 	assert.True(t, errors.Is(err, deliveriesDomain.ErrCourierForbidden))
 	assert.Empty(t, s.storage.deleted)
+}
+
+func TestOpenFile_ReadsTheProofBack(t *testing.T) {
+	s := newFiles(t, 1, deliveriesDomain.PayoutPaid)
+	s.files.byID["f-1"] = &deliveriesDomain.PayoutFile{ID: "f-1", PayoutID: "p-1", FileName: "transfer.pdf", ContentType: "application/pdf", URL: "private:tenant-1/a.pdf"}
+	s.storage.saved["private:tenant-1/a.pdf"] = pdfBytes
+
+	f, err := s.uc.OpenFile(ctxAs(tenant.RoleCustomerUser), "p-1", "f-1")
+
+	require.NoError(t, err)
+	assert.Equal(t, "transfer.pdf", f.Name)
+	assert.Equal(t, "application/pdf", f.ContentType)
+	assert.Equal(t, pdfBytes, f.Data)
+}
+
+func TestOpenFile_UnknownFile(t *testing.T) {
+	s := newFiles(t, 1, deliveriesDomain.PayoutPaid)
+	s.files.byID["f-1"] = &deliveriesDomain.PayoutFile{ID: "f-1", PayoutID: "p-other", URL: "private:x"}
+
+	_, err := s.uc.OpenFile(ctxAs(tenant.RoleCustomerAdmin), "p-1", "f-1")
+
+	assert.ErrorIs(t, err, deliveriesDomain.ErrPayoutFileNotFound)
+}
+
+func TestOpenFile_StoredFileGone(t *testing.T) {
+	s := newFiles(t, 1, deliveriesDomain.PayoutPaid)
+	s.files.byID["f-1"] = &deliveriesDomain.PayoutFile{ID: "f-1", PayoutID: "p-1", URL: "private:gone"}
+
+	_, err := s.uc.OpenFile(ctxAs(tenant.RoleCustomerAdmin), "p-1", "f-1")
+
+	require.Error(t, err)
+	assert.NotErrorIs(t, err, deliveriesDomain.ErrPayoutFileNotFound)
 }

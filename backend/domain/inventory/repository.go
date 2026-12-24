@@ -155,6 +155,12 @@ type DiscardRecordRepository interface {
 	List(ctx context.Context, filter DiscardRecordFilter) ([]DiscardRecordReport, int64, error)
 }
 
+// DiscardPhotoRepository tells where a discard's photo is stored, or
+// ErrDiscardPhotoNotFound when the discard is not the shop's or has none.
+type DiscardPhotoRepository interface {
+	DiscardPhoto(ctx context.Context, id string) (string, error)
+}
+
 // FileStorage is this domain's own copy of pms.FileStorage's shape (same
 // three methods) -- domain packages don't import each other (see CLAUDE.md),
 // so it's redeclared here rather than shared; infrastructure/storage.S3Storage

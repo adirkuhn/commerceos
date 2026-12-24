@@ -4,9 +4,6 @@ import (
 	"context"
 	"log"
 
-	"github.com/minio/minio-go/v7"
-	"github.com/minio/minio-go/v7/pkg/credentials"
-
 	invapp "github.com/adirkuhn/commerceos/application/inventory"
 	pmsapp "github.com/adirkuhn/commerceos/application/pms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -32,27 +29,13 @@ func (a costLedgerRecorderAdapter) Execute(ctx context.Context, in invapp.CostLe
 	})
 }
 
-// buildFileStorage mirrors cmd/api/main.go's helper of the same name —
+// buildFileStores mirrors cmd/api/main.go's helper of the same name —
 // each binary wires its own dependencies (no shared main-package library
 // between commands), matching this codebase's existing convention.
-func buildFileStorage(cfg config.Config) pmsDomain.FileStorage {
-	switch cfg.StorageDriver {
-	case "s3":
-		if cfg.S3Endpoint == "" || cfg.S3AccessKeyID == "" || cfg.S3SecretAccessKey == "" || cfg.S3Bucket == "" || cfg.S3PublicBaseURL == "" {
-			log.Fatalf("storage: STORAGE_DRIVER=s3 requires S3_ENDPOINT, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, S3_PUBLIC_BASE_URL")
-		}
-		client, err := minio.New(cfg.S3Endpoint, &minio.Options{
-			Creds:  credentials.NewStaticV4(cfg.S3AccessKeyID, cfg.S3SecretAccessKey, ""),
-			Secure: cfg.S3UseSSL,
-		})
-		if err != nil {
-			log.Fatalf("storage: minio client: %v", err)
-		}
-		return storage.NewS3Storage(client, cfg.S3Bucket, cfg.S3PublicBaseURL)
-	case "local":
-		return storage.NewLocalStorage(cfg.MediaUploadDir, cfg.PublicAPIBaseURL+"/api/v1/uploads")
-	default:
-		log.Fatalf("storage: unknown STORAGE_DRIVER %q (want \"local\" or \"s3\")", cfg.StorageDriver)
-		return nil
+func buildFileStores(cfg config.Config) storage.Stores {
+	s, err := storage.FromConfig(cfg)
+	if err != nil {
+		log.Fatalf("%v", err)
 	}
+	return s
 }

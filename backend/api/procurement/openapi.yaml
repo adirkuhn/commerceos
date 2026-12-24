@@ -153,6 +153,32 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /procurement/purchase-order-documents/{id}/file:
+    get:
+      operationId: getPurchaseOrderDocumentFile
+      summary: An uploaded purchase order document's file
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: >
+            The file as uploaded; Content-Disposition names it. A PDF, PNG or
+            JPEG is sent inline, anything else as a download; anything but a
+            PDF also answers with Content-Security-Policy: sandbox. The file
+            is private: this route (or a file link to it) is the only way to
+            read it.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '404':
+          $ref: '#/components/responses/Error'
+
   /procurement/purchase-order-documents/{id}/retry:
     post:
       operationId: retryDocumentParsingJob
@@ -419,6 +445,32 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ReceivingRecordDetailResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /procurement/receiving-records/{id}/invoice-file:
+    get:
+      operationId: getReceivingRecordInvoiceFile
+      summary: The invoice file a receiving record was made from
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: >
+            The file as uploaded; Content-Disposition names it. A PDF, PNG or
+            JPEG is sent inline, anything else as a download; anything but a
+            PDF also answers with Content-Security-Policy: sandbox. The file
+            is private: this route (or a file link to it) is the only way to
+            read it.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/jpeg:
+              schema: { type: string, format: binary }
+            application/octet-stream:
+              schema: { type: string, format: binary }
         '404':
           $ref: '#/components/responses/Error'
 
@@ -837,11 +889,11 @@ components:
 
     PurchaseOrderDocument:
       type: object
-      required: [id, purchase_order_id, file_url, file_name, content_type, is_potential_duplicate, created_at]
+      required: [id, purchase_order_id, file_name, content_type, is_potential_duplicate, created_at]
+      description: The file itself is read with getPurchaseOrderDocumentFile.
       properties:
         id: { type: string }
         purchase_order_id: { type: string }
-        file_url: { type: string }
         file_name: { type: string }
         content_type: { type: string }
         # Set when another document with the same content hash already
@@ -1015,12 +1067,12 @@ components:
 
     ReceivingRecord:
       type: object
-      required: [id, tenant_id, purchase_order_id, invoice_file_url, invoice_file_name, content_type, status, is_potential_duplicate, created_at, updated_at]
+      required: [id, tenant_id, purchase_order_id, invoice_file_name, content_type, status, is_potential_duplicate, created_at, updated_at]
+      description: The invoice file itself is read with getReceivingRecordInvoiceFile.
       properties:
         id: { type: string }
         tenant_id: { type: string }
         purchase_order_id: { type: string }
-        invoice_file_url: { type: string }
         invoice_file_name: { type: string }
         content_type: { type: string }
         status: { $ref: '#/components/schemas/ReceivingRecordStatus' }

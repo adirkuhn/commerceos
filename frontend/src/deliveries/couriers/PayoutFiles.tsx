@@ -4,6 +4,7 @@ import { FileText, Paperclip, Trash2 } from 'lucide-react'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import { useConfirm } from '../../components/common/useConfirm'
 import { apiErrorText } from '../../api/apiErrorText'
+import { openFileLink } from '../../documents/pdf'
 import * as api from '../courierApi'
 import type { PayoutFile } from '../courierTypes'
 
@@ -43,6 +44,16 @@ export function PayoutFiles({ token, payoutId, files, canEdit, onChange }: Payou
     }
   }
 
+  // The file is private: it opens in a tab by a short-lived file link.
+  async function open(f: PayoutFile) {
+    setError('')
+    try {
+      await openFileLink(token, `/deliveries/payouts/${payoutId}/files/${f.id}`, f.file_name)
+    } catch (err) {
+      setError(apiErrorText(err) ?? t('couriers.payout.openFailed'))
+    }
+  }
+
   async function remove(f: PayoutFile) {
     if (!await confirm({ title: t('couriers.payout.removeConfirm'), confirmLabel: t('couriers.payout.remove'), destructive: true })) return
     setError('')
@@ -75,7 +86,7 @@ export function PayoutFiles({ token, payoutId, files, canEdit, onChange }: Payou
             {files.map(f => (
               <li key={f.id} className="flex items-center gap-3 px-4 py-2">
                 <FileText size={14} className="text-ink-4 shrink-0" />
-                <a href={f.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline truncate">{f.file_name}</a>
+                <button type="button" onClick={() => open(f)} className="text-accent hover:underline truncate text-left">{f.file_name}</button>
                 <span className="text-ink-4 tabular-nums">{kb(f.size_bytes)}</span>
                 <span className="ml-auto text-ink-4 tabular-nums">{formatDateTime(f.uploaded_at)}</span>
                 {canEdit && (

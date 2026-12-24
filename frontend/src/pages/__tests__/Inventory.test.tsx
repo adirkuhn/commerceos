@@ -23,6 +23,7 @@ vi.mock('../../pms/api', () => ({
 }))
 
 vi.mock('../../inventory/api', () => ({
+  fetchDiscardPhoto: vi.fn(),
   listWarehouses: vi.fn(),
   listBatches: vi.fn(),
   createBatch: vi.fn(),
@@ -1241,7 +1242,7 @@ describe('Expired batch review queue', () => {
       .mockResolvedValue([])
     vi.mocked(inventoryApi.discardBatch).mockResolvedValue({
       id: 'discard-1', tenant_id: 't1', sku_id: 'sku-1', warehouse_id: 'wh-1', batch_id: 'batch-2',
-      movement_id: 'move-1', type: 'lost', quantity: 4, reason: 'expired', discarded_by: '',
+      movement_id: 'move-1', type: 'lost', quantity: 4, reason: 'expired', has_photo: false, discarded_by: '',
       discarded_at: '2026-08-17T00:00:00Z', created_at: '2026-08-17T00:00:00Z',
     })
 
@@ -1345,7 +1346,7 @@ describe('Expired batch review queue', () => {
     })
     vi.mocked(inventoryApi.discardBatch).mockResolvedValue({
       id: 'discard-2', tenant_id: 't1', sku_id: 'sku-2', warehouse_id: 'wh-1', batch_id: 'batch-3',
-      movement_id: 'move-2', type: 'lost', quantity: 7, reason: '', discarded_by: '',
+      movement_id: 'move-2', type: 'lost', quantity: 7, reason: '', has_photo: false, discarded_by: '',
       discarded_at: '2026-08-17T00:00:00Z', created_at: '2026-08-17T00:00:00Z',
     })
 
@@ -1364,12 +1365,15 @@ describe('Expired batch review queue', () => {
   })
 
   it('Discarded tab shows the report, including a photo thumbnail when present', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:discard-photo')
+    URL.revokeObjectURL = vi.fn()
+    vi.mocked(inventoryApi.fetchDiscardPhoto).mockResolvedValue(new Blob(['png'], { type: 'image/png' }))
     vi.mocked(inventoryApi.listPendingExpiredBatches).mockResolvedValue([expiredBatch])
     vi.mocked(inventoryApi.listDiscards).mockResolvedValue({
       discards: [{
         id: 'discard-1', tenant_id: 't1', sku_id: 'sku-2', sku_code: 'GADGET-1', product_name: 'Gadget',
         warehouse_id: 'wh-1', warehouse_name: 'Main DC', batch_id: 'batch-3', lot_number: 'LOT-3',
-        movement_id: 'move-1', type: 'lost', quantity: 3, reason: 'expired', photo_url: 'https://example.com/photo.jpg',
+        movement_id: 'move-1', type: 'lost', quantity: 3, reason: 'expired', has_photo: true,
         discarded_by: 'user-1', discarded_at: '2026-08-15T00:00:00Z', created_at: '2026-08-15T00:00:00Z',
       }],
       total: 1,
@@ -1382,7 +1386,8 @@ describe('Expired batch review queue', () => {
     expect(await screen.findByText('GADGET-1')).toBeInTheDocument()
     expect(screen.getByText('Gadget')).toBeInTheDocument()
     expect(screen.getByText('expired')).toBeInTheDocument()
-    expect(screen.getByRole('img')).toHaveAttribute('src', 'https://example.com/photo.jpg')
+    expect(await screen.findByRole('img', { name: 'Gadget discard photo' })).toHaveAttribute('src', 'blob:discard-photo')
+    expect(inventoryApi.fetchDiscardPhoto).toHaveBeenCalledWith('test-token', 'discard-1')
   })
 })
 

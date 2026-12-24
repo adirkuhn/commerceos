@@ -24,13 +24,36 @@ type s3PutRemover interface {
 // S3Storage adapts the domain's pms.FileStorage port to an S3-compatible
 // object store (MinIO self-hosted, or real AWS S3 — same protocol).
 type S3Storage struct {
-	client        s3PutRemover
-	bucket        string
-	publicBaseURL string
+	client s3PutRemover
+	bucket string
+	// prefix comes before an object's key in what Save returns: the
+	// public base URL and a slash, or PrivateRefPrefix.
+	prefix string
+	// keyRoot comes before the tenant's folder in every key: empty, or
+	// ArchivePrefix for the archive of public copies.
+	keyRoot string
 }
 
+// NewS3Storage stores in a bucket anyone may read: Save returns the
+// object's public URL.
 func NewS3Storage(client *minio.Client, bucket, publicBaseURL string) *S3Storage {
-	return &S3Storage{client: client, bucket: bucket, publicBaseURL: strings.TrimSuffix(publicBaseURL, "/")}
+	return &S3Storage{client: client, bucket: bucket, prefix: strings.TrimSuffix(publicBaseURL, "/") + "/"}
+}
+
+// NewPrivateS3Storage stores in a bucket only the app's credentials read:
+// Save returns a private reference (PrivateRefPrefix + key), never a URL.
+func NewPrivateS3Storage(client *minio.Client, bucket string) *S3Storage {
+	return newPrivateS3Storage(client, bucket)
+}
+
+func newPrivateS3Storage(client s3PutRemover, bucket string) *S3Storage {
+	return &S3Storage{client: client, bucket: bucket, prefix: PrivateRefPrefix}
+}
+
+// newS3Archive is where the private bucket keeps the public copies
+// move-private-files took away (ArchivePrefix); only DeleteTenant uses it.
+func newS3Archive(client s3PutRemover, bucket string) *S3Storage {
+	return &S3Storage{client: client, bucket: bucket, prefix: PrivateRefPrefix, keyRoot: ArchivePrefix}
 }
 
 // Save uploads data under tenantID/<generated-id><ext>, where ext is taken
@@ -57,7 +80,7 @@ func (s *S3Storage) Save(ctx context.Context, tenantID, filename string, data io
 		return "", fmt.Errorf("s3Storage.Save: %w", err)
 	}
 
-	return fmt.Sprintf("%s/%s", s.publicBaseURL, key), nil
+	return s.prefix + key, nil
 }
 
 // knownSize returns data's exact byte length when it's seekable -- every
@@ -91,7 +114,7 @@ func knownSize(data io.Reader) (int64, error) {
 // removing an already-gone key is not an error, so no extra handling is
 // needed here (unlike LocalStorage's os.Remove, which returns ENOENT).
 func (s *S3Storage) Delete(ctx context.Context, url string) error {
-	key := strings.TrimPrefix(url, s.publicBaseURL+"/")
+	key := strings.TrimPrefix(url, s.prefix)
 	if err := s.client.RemoveObject(ctx, s.bucket, key, minio.RemoveObjectOptions{}); err != nil {
 		return fmt.Errorf("s3Storage.Delete: %w", err)
 	}
@@ -101,7 +124,7 @@ func (s *S3Storage) Delete(ctx context.Context, url string) error {
 // Get re-fetches a previously-saved object. The caller owns the returned
 // ReadCloser and must Close it.
 func (s *S3Storage) Get(ctx context.Context, url string) (io.ReadCloser, error) {
-	key := strings.TrimPrefix(url, s.publicBaseURL+"/")
+	key := strings.TrimPrefix(url, s.prefix)
 	obj, err := s.client.GetObject(ctx, s.bucket, key, minio.GetObjectOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("s3Storage.Get: %w", err)

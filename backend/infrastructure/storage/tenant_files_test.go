@@ -84,6 +84,17 @@ func TestS3Storage_DeleteTenant_removesEveryObjectUnderTheTenantPrefix(t *testin
 	assert.Equal(t, []string{tenantA + "/x.pdf", tenantA + "/y.png"}, client.removed)
 }
 
+func TestS3Archive_DeleteTenant_removesTheTenantsArchivedCopies(t *testing.T) {
+	client := &stubS3Lister{objects: []string{"old-public/" + tenantA + "/x.pdf"}}
+	a := newS3Archive(client, "documents")
+
+	require.NoError(t, a.DeleteTenant(context.Background(), tenantA))
+
+	assert.Equal(t, "old-public/"+tenantA+"/", client.listed)
+	assert.Equal(t, []string{"old-public/" + tenantA + "/x.pdf"}, client.removed)
+	assert.Error(t, a.DeleteTenant(context.Background(), "../x"))
+}
+
 func TestS3Storage_DeleteTenant_refusesAnythingButATenantID(t *testing.T) {
 	s := newS3Storage(&stubS3Lister{}, "media", "https://media.example.com")
 	assert.Error(t, s.DeleteTenant(context.Background(), ""))

@@ -62,6 +62,7 @@ type payoutsUC interface {
 
 type payoutFilesUC interface {
 	AddFile(ctx context.Context, payoutID string, up appdeliveries.FileUpload) (*deliveriesDomain.PayoutFile, error)
+	OpenFile(ctx context.Context, payoutID, fileID string) (*appdeliveries.StoredFile, error)
 	RemoveFile(ctx context.Context, payoutID, fileID string) error
 }
 

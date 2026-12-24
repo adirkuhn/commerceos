@@ -72,7 +72,7 @@ func (s *stubS3Client) GetObject(_ context.Context, bucketName, objectName strin
 }
 
 func newS3Storage(client s3PutRemover, bucket, publicBaseURL string) *S3Storage {
-	return &S3Storage{client: client, bucket: bucket, publicBaseURL: strings.TrimSuffix(publicBaseURL, "/")}
+	return &S3Storage{client: client, bucket: bucket, prefix: strings.TrimSuffix(publicBaseURL, "/") + "/"}
 }
 
 func TestS3Storage_Save_uploadsAndReturnsPublicURL(t *testing.T) {

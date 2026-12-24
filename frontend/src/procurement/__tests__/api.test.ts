@@ -369,7 +369,6 @@ const sampleReceivingRecord: import('../types').ReceivingRecord = {
   id: 'receiving-record-1',
   tenant_id: 'tenant-1',
   purchase_order_id: 'po-1',
-  invoice_file_url: 'https://example.com/invoice.csv',
   invoice_file_name: 'invoice.csv',
   content_type: 'text/csv',
   status: 'pending_review',

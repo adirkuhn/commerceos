@@ -95,6 +95,8 @@ type stubPayoutFiles struct {
 	err     error
 	added   appdeliveries.FileUpload
 	removed string
+	opened  string
+	open    *appdeliveries.StoredFile
 }
 
 func (s *stubPayoutFiles) AddFile(_ context.Context, _ string, up appdeliveries.FileUpload) (*deliveriesDomain.PayoutFile, error) {
@@ -103,6 +105,13 @@ func (s *stubPayoutFiles) AddFile(_ context.Context, _ string, up appdeliveries.
 		return nil, s.err
 	}
 	return &deliveriesDomain.PayoutFile{ID: fileID, FileName: up.Name, ContentType: "application/pdf", SizeBytes: int64(len(up.Data)), URL: "https://files/x.pdf"}, nil
+}
+func (s *stubPayoutFiles) OpenFile(_ context.Context, _, fileID string) (*appdeliveries.StoredFile, error) {
+	s.opened = fileID
+	if s.err != nil {
+		return nil, s.err
+	}
+	return s.open, nil
 }
 func (s *stubPayoutFiles) RemoveFile(_ context.Context, _, fileID string) error {
 	s.removed = fileID
@@ -267,6 +276,37 @@ func TestPayoutFileRoutes_Errors(t *testing.T) {
 
 	t.Run("unknown file", func(t *testing.T) {
 		w := do(t, filesRouter(t, &stubPayoutFiles{err: deliveriesDomain.ErrPayoutFileNotFound}), http.MethodDelete, "/api/v1/deliveries/payouts/"+payoutID+"/files/"+fileID, "", true)
+		require.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
+	})
+}
+
+func TestPayoutFileRoutes_Open(t *testing.T) {
+	path := "/api/v1/deliveries/payouts/" + payoutID + "/files/" + fileID
+
+	t.Run("a PDF opens inline", func(t *testing.T) {
+		f := &stubPayoutFiles{open: &appdeliveries.StoredFile{Name: "transfer.pdf", ContentType: "application/pdf", Data: []byte("%PDF-1.4")}}
+		w := do(t, filesRouter(t, f), http.MethodGet, path, "", true)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Equal(t, fileID, f.opened)
+		assert.Equal(t, "application/pdf", w.Header().Get("Content-Type"))
+		assert.Contains(t, w.Header().Get("Content-Disposition"), "transfer.pdf")
+		assert.Empty(t, w.Header().Get("Content-Security-Policy"))
+		assert.Equal(t, "%PDF-1.4", w.Body.String())
+	})
+	t.Run("a picture opens inline, sandboxed", func(t *testing.T) {
+		f := &stubPayoutFiles{open: &appdeliveries.StoredFile{Name: "proof.webp", ContentType: "image/webp", Data: []byte("RIFF")}}
+		w := do(t, filesRouter(t, f), http.MethodGet, path, "", true)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Equal(t, "image/webp", w.Header().Get("Content-Type"))
+		assert.Equal(t, "sandbox", w.Header().Get("Content-Security-Policy"))
+		assert.Equal(t, "nosniff", w.Header().Get("X-Content-Type-Options"))
+	})
+	t.Run("signed out", func(t *testing.T) {
+		w := do(t, filesRouter(t, &stubPayoutFiles{}), http.MethodGet, path, "", false)
+		require.Equal(t, http.StatusUnauthorized, w.Code, w.Body.String())
+	})
+	t.Run("unknown file", func(t *testing.T) {
+		w := do(t, filesRouter(t, &stubPayoutFiles{err: deliveriesDomain.ErrPayoutFileNotFound}), http.MethodGet, path, "", true)
 		require.Equal(t, http.StatusNotFound, w.Code, w.Body.String())
 	})
 }
