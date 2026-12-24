@@ -107,6 +107,13 @@ paths:
             Narrows to orders with a booked own delivery on or before this
             day. Omitted means no upper bound.
           schema: { type: string, format: date }
+        - name: refund
+          in: query
+          description: >
+            open narrows to orders with a refund still to be paid back to
+            the customer (see GET /sales-orders/{id}/refunds). Omitted means
+            no filter.
+          schema: { type: string, enum: [open] }
         - name: ship_due
           in: query
           description: >
@@ -894,6 +901,65 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SalesOrderResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds:
+    get:
+      operationId: listSalesOrderRefunds
+      summary: >
+        The order's refunds, oldest first: one per part of a line refunded
+        in picking or packing, with what the customer is owed back (VAT
+        included) and whether it was paid back. A refund through the
+        order's payment provider is paid at once; any other stays open
+        until marked paid.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundListResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds/{refundId}/mark-paid:
+    post:
+      operationId: markSalesOrderRefundPaid
+      summary: >
+        Record that a refund was paid back to the customer, on paid_on
+        (not in the future), with the provider's or bank's reference when
+        known. Raises oms.sales_order_refund.paid and logs refund_paid to
+        the order's activity feed. Once no refund of the order is open,
+        needs_manual_refund_review is cleared. The order's status stays as
+        it is. A refund paid already is returned unchanged (200, no second
+        event). Needs the oms.line_item.refund rule for a customer_user.
+        404 SALES_ORDER_NOT_FOUND / SALES_ORDER_REFUND_NOT_FOUND; 422
+        REFUND_PAID_ON_REQUIRED, REFUND_PAID_ON_IN_FUTURE,
+        REFUND_REFERENCE_TOO_LONG.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: refundId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkSalesOrderRefundPaidRequest'
+      responses:
+        '200':
+          description: the refund, paid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
         '404':
           $ref: '#/components/responses/Error'
         '422':
@@ -1734,6 +1800,13 @@ components:
             known payment_provider/payment_external_id, or its refund API
             call failed -- the line item is still marked refunded, but
             staff must action the actual money movement by hand.
+        open_refund_minor_units:
+          type: integer
+          format: int64
+          readOnly: true
+          description: >-
+            What the order still owes the customer back: its open refunds
+            (see GET /sales-orders/{id}/refunds), VAT included. 0 when none.
         fulfilled:
           type: boolean
           description: >-
@@ -1882,6 +1955,56 @@ components:
         amount_minor_units: { type: integer, format: int64 }
         transaction_id: { type: string, description: "The payment processor's reference; empty when there is none (e.g. cash)." }
 
+    SalesOrderRefund:
+      type: object
+      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, created_at]
+      properties:
+        id: { type: string }
+        sales_order_id: { type: string }
+        line_item_id: { type: string, nullable: true, description: "The refunded line; null once that line was removed from the order." }
+        item_name: { type: string, description: "The refunded line's name when it was refunded." }
+        quantity: { type: integer, format: int64, description: "How many of the line's units were refunded." }
+        amount_minor_units: { type: integer, format: int64, description: "What the customer is owed back for them, VAT included." }
+        currency_code: { type: string }
+        state:
+          type: string
+          enum: [open, paid]
+          description: open until the money was paid back, then paid.
+        reason: { type: string }
+        paid_on: { type: string, format: date, nullable: true, description: "When it was paid back; null while open." }
+        reference: { type: string, description: "The payment provider's or bank's reference of the payback; empty when not known." }
+        invoice_id: { type: string, nullable: true, description: "The order's invoice it is recorded on, once there is one." }
+        credit_note_id: { type: string, nullable: true, description: "The credit note made for it, if any." }
+        invoice_payment_id: { type: string, nullable: true, description: "The negative invoice payment that records it paid back, if any." }
+        created_at: { type: string, format: date-time }
+
+    MarkSalesOrderRefundPaidRequest:
+      type: object
+      required: [paid_on]
+      properties:
+        paid_on: { type: string, format: date, description: "The day the money was paid back; not in the future." }
+        reference: { type: string, maxLength: 200, description: "The payment provider's or bank's reference, if known." }
+
+    SalesOrderRefundResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SalesOrderRefund' }
+        error: { nullable: true }
+
+    SalesOrderRefundList:
+      type: object
+      required: [refunds]
+      properties:
+        refunds:
+          type: array
+          items: { $ref: '#/components/schemas/SalesOrderRefund' }
+
+    SalesOrderRefundListResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SalesOrderRefundList' }
+        error: { nullable: true }
+
     SalesOrderDetail:
       type: object
       required: [sales_order, line_items, payments]
@@ -1906,6 +2029,11 @@ components:
             more than one for a split payment. Empty when the source sent no
             breakdown (sales_order.payment_method is then the only record).
           items: { $ref: '#/components/schemas/SalesOrderPayment' }
+        refunds:
+          type: array
+          readOnly: true
+          description: "The order's refunds, oldest first (see GET /sales-orders/{id}/refunds)."
+          items: { $ref: '#/components/schemas/SalesOrderRefund' }
 
     SalesOrderList:
       type: object

@@ -18,6 +18,10 @@ import (
 )
 
 func (h *Handler) ListSalesOrders(c *gin.Context, params genoms.ListSalesOrdersParams) {
+	if params.Refund != nil && !params.Refund.Valid() {
+		middleware.Fail(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", "refund must be open")
+		return
+	}
 	page, perPage := 1, 20
 	if params.Page != nil {
 		page = *params.Page
@@ -52,6 +56,7 @@ func (h *Handler) ListSalesOrders(c *gin.Context, params genoms.ListSalesOrdersP
 		NeedsStockReview: params.NeedsStockReview, NeedsSKUReview: params.NeedsSkuReview,
 		Fulfilled: params.Fulfilled, Packed: params.Packed, AwaitingPicking: params.AwaitingPicking != nil && *params.AwaitingPicking, Status: statuses, Source: sources, CustomerID: params.CustomerId, QuoteID: quoteIDParam(params.QuoteId),
 		ShipDue:      params.ShipDue != nil && *params.ShipDue,
+		RefundOpen:   params.Refund != nil && *params.Refund == genoms.ListSalesOrdersParamsRefundOpen,
 		DeliveryFrom: fromGenDate(params.DeliveryFrom), DeliveryTo: fromGenDate(params.DeliveryTo),
 	})
 	if err := mapError(c, err); err != nil {
@@ -82,7 +87,11 @@ func (h *Handler) GetSalesOrder(c *gin.Context, id genoms.Id) {
 	if !ok {
 		return
 	}
-	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItems, ChargeLines: toGenChargeLines(result.ChargeLines), Payments: toGenSalesOrderPayments(result.SalesOrder.Payments)}
+	refunds, ok := h.detailRefunds(c, result.SalesOrder.ID)
+	if !ok {
+		return
+	}
+	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItems, ChargeLines: toGenChargeLines(result.ChargeLines), Payments: toGenSalesOrderPayments(result.SalesOrder.Payments), Refunds: &refunds}
 	c.JSON(http.StatusOK, genoms.SalesOrderDetailResponse{Data: &resp})
 }
 
@@ -351,7 +360,7 @@ func toGenSalesOrder(o omsDomain.SalesOrder, origin integrationsDomain.SalesOrde
 		PaymentProvider: &o.PaymentProvider, PaymentExternalId: &o.PaymentExternalID,
 		PaymentStatus: genoms.PaymentStatus(o.PaymentStatus()), PaymentReference: &paymentReference,
 		DatePaid: o.DatePaid, DateCompleted: o.DateCompleted, ShipByDate: toGenDate(o.ShipByDate), LocalDelivery: toGenLocalDelivery(o.LocalDelivery), OccurredAt: o.OccurredAt, CreatedAt: o.CreatedAt,
-		NeedsStockReview: &o.NeedsStockReview, NeedsSkuReview: &o.NeedsSKUReview, Fulfilled: &o.Fulfilled,
+		NeedsStockReview: &o.NeedsStockReview, NeedsSkuReview: &o.NeedsSKUReview, NeedsManualRefundReview: &o.NeedsManualRefundReview, Fulfilled: &o.Fulfilled,
 		Packed: &o.Packed,
 	}
 }

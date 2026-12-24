@@ -27,7 +27,7 @@ func mapError(c *gin.Context, err error) error {
 	case errors.Is(err, omsDomain.ErrSalesOrderNotFound), errors.Is(err, omsDomain.ErrDraftNotFound), errors.Is(err, omsDomain.ErrSalesOrderLineItemNotFound),
 		errors.Is(err, pmsDomain.ErrSKUNotFound), errors.Is(err, omsDomain.ErrPickingSessionNotFound),
 		errors.Is(err, omsDomain.ErrPickScanNotFound), errors.Is(err, omsDomain.ErrPackingSessionNotFound),
-		errors.Is(err, omsDomain.ErrPackScanNotFound):
+		errors.Is(err, omsDomain.ErrPackScanNotFound), errors.Is(err, omsDomain.ErrSalesOrderRefundNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, layouts.ErrNotFound), errors.Is(err, layouts.ErrWrongKind), errors.Is(err, omsDomain.ErrEmptyLineItems), errors.Is(err, omsDomain.ErrDraftContent), errors.Is(err, omsDomain.ErrDraftTooLarge), errors.Is(err, omsDomain.ErrFreeLineNeedsName), errors.Is(err, omsDomain.ErrLineNeedsSKU), errors.Is(err, omsDomain.ErrChargeKind),
 		errors.Is(err, ledger.ErrNotRevenue), errors.Is(err, invDomain.ErrInsufficientStock),
@@ -49,6 +49,7 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, omsDomain.ErrPackScanCodeOrSKURequired), errors.Is(err, omsDomain.ErrPackScanSKUMismatch),
 		errors.Is(err, omsDomain.ErrPackQuantityExceedsOrdered),
 		errors.Is(err, omsDomain.ErrSalesOrderAlreadyPaid), errors.Is(err, omsDomain.ErrSalesOrderNotPayable),
+		errors.Is(err, omsDomain.ErrRefundPaidOnRequired), errors.Is(err, omsDomain.ErrRefundPaidOnInFuture), errors.Is(err, omsDomain.ErrRefundReferenceTooLong),
 		errors.Is(err, omsDomain.ErrQueueViewUnknown), errors.Is(err, omsDomain.ErrQueueDayInvalid), errors.Is(err, omsDomain.ErrPackedDayInvalid):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, omsDomain.ErrPickingSessionLocked), errors.Is(err, omsDomain.ErrPackingSessionLocked),

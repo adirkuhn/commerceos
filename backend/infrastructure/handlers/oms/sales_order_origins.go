@@ -51,9 +51,15 @@ func (h *Handler) genSalesOrders(c *gin.Context, orders ...omsDomain.SalesOrder)
 	if err := mapError(c, err); err != nil {
 		return nil, false
 	}
+	open, ok := h.openRefunds(c, ids)
+	if !ok {
+		return nil, false
+	}
 	out := make([]genoms.SalesOrder, len(orders))
 	for i, o := range orders {
 		out[i] = toGenSalesOrder(o, origins[o.ID], charges[o.ID])
+		owed := open[o.ID]
+		out[i].OpenRefundMinorUnits = &owed
 	}
 	return out, true
 }
