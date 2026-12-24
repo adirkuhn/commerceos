@@ -185,3 +185,31 @@ func TestGetSalesOrderRefund(t *testing.T) {
 	w = doRequest(refundsRouter(uc), "GET", "/api/v1/sales-order-refunds/missing", nil)
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
+
+// A refund recorded after the invoice was issued says whether a credit
+// note credits it, or one is due (#295).
+func TestListSalesOrderRefunds_saysWhenACreditNoteIsDue(t *testing.T) {
+	inv, note := "inv-1", "cn-1"
+	uc := &stubRefunds{list: omsDomain.SalesOrderRefunds{
+		{ID: "r-1", SalesOrderID: "so-1", ItemName: "Product B", Quantity: 1, AmountMinorUnits: 545, CurrencyCode: "EUR",
+			State: omsDomain.RefundStateOpen, InvoiceID: &inv, CreditNoteID: &note, AfterInvoiceIssued: true},
+		{ID: "r-2", SalesOrderID: "so-1", ItemName: "Product A", Quantity: 1, AmountMinorUnits: 1090, CurrencyCode: "EUR",
+			State: omsDomain.RefundStateOpen, InvoiceID: &inv, AfterInvoiceIssued: true},
+		{ID: "r-3", SalesOrderID: "so-1", ItemName: "Product C", Quantity: 1, AmountMinorUnits: 100, CurrencyCode: "EUR",
+			State: omsDomain.RefundStateOpen, InvoiceID: &inv},
+	}}
+
+	w := doRequest(refundsRouter(uc), "GET", "/api/v1/sales-orders/so-1/refunds", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var resp genoms.SalesOrderRefundListResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	got := resp.Data.Refunds
+	require.Len(t, got, 3)
+	assert.Equal(t, "cn-1", *got[0].CreditNoteId)
+	assert.True(t, got[0].AfterInvoiceIssued)
+	assert.False(t, got[0].CreditNoteDue)
+	assert.True(t, got[1].CreditNoteDue)
+	assert.False(t, got[2].AfterInvoiceIssued, "in the invoice, made net of it")
+	assert.False(t, got[2].CreditNoteDue)
+}

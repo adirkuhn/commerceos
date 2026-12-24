@@ -1979,7 +1979,7 @@ components:
 
     SalesOrderRefund:
       type: object
-      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, created_at]
+      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at]
       properties:
         id: { type: string }
         sales_order_id: { type: string }
@@ -1997,6 +1997,15 @@ components:
         reference: { type: string, description: "The payment provider's or bank's reference of the payback; empty when not known." }
         invoice_id: { type: string, nullable: true, description: "The order's invoice it is recorded on, once there is one." }
         credit_note_id: { type: string, nullable: true, description: "The credit note made for it, if any." }
+        after_invoice_issued:
+          type: boolean
+          description: >-
+            Recorded after the order's invoice (invoice_id) was issued, so not in it: a credit note credits it.
+        credit_note_due:
+          type: boolean
+          description: >-
+            Recorded after the invoice was issued and no credit note credits it (any more: its credit note was
+            deleted, or it could not be made by itself): POST /sales-order-refunds/{refundId}/credit-note makes one.
         invoice_payment_id: { type: string, nullable: true, description: "The negative invoice payment that records it paid back, if any." }
         created_at: { type: string, format: date-time }
 

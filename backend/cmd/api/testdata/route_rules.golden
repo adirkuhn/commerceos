@@ -421,6 +421,7 @@ POST /api/v1/sales-order-backfills/pos-discounts -> oms.sales_order_backfills.po
 POST /api/v1/sales-order-drafts -> oms.sales_order_drafts.create (also oms.sales_orders.create)
 DELETE /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.delete (also oms.sales_orders.create, own records only)
 PUT /api/v1/sales-order-drafts/:id -> oms.sales_order_drafts.update (also oms.sales_orders.create, own records only)
+POST /api/v1/sales-order-refunds/:refundId/credit-note -> oms.line_item.refund
 POST /api/v1/sales-orders -> oms.sales_orders.create
 DELETE /api/v1/sales-orders/:id -> oms.sales_orders.delete
 PATCH /api/v1/sales-orders/:id -> oms.sales_orders.update

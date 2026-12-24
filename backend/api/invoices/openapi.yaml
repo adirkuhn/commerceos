@@ -903,6 +903,40 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '409': { $ref: '#/components/responses/Error' }
 
+  /sales-order-refunds/{refundId}/credit-note:
+    parameters:
+      - { name: refundId, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: makeRefundCreditNote
+      summary: Make the credit note for a refund the issued invoice still charges
+      description: >
+        "Make credit note" on a sales order's refund (#295) recorded after the
+        order's invoice was issued: a draft credit note of that invoice for
+        only the refunded units, as charged, linked to the refund (or the
+        lines added to the invoice's draft credit note made for an earlier
+        refund). A refund from picking or packing gets one by itself; this
+        is for one whose credit note was deleted, one read in from before
+        refunds were recorded, or one of an invoice edited by hand. A refund
+        paid back gets its negative payment on the invoice too, never on
+        the credit note. Raises invoices.invoice.refund_credited (by_hand
+        true) and oms.sales_order_refund.linked. Needs the
+        oms.line_item.refund rule for a customer_user (as marking the
+        refund paid does). 404
+        SALES_ORDER_REFUND_NOT_FOUND; 409 SALES_ORDER_REFUND_CREDITED,
+        SALES_ORDER_REFUND_IN_INVOICE (the invoice was made without it),
+        SALES_ORDER_REFUND_NO_ISSUED_INVOICE, INVOICE_NOTHING_TO_CREDIT;
+        422 SALES_ORDER_REFUND_NOTHING_TO_CREDIT,
+        SALES_ORDER_REFUND_LINE_GONE, INVOICE_CREDIT_EXCEEDS_INVOICE.
+      responses:
+        '201':
+          description: the draft credit note, with the refunds it credits
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoiceResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/duplicates:
     get:
       operationId: listInvoiceDuplicates
@@ -1178,6 +1212,21 @@ components:
         item_name: { type: string, description: The refunded line's name when it was refunded. }
         quantity: { type: integer, format: int64, description: How many of the line's units were refunded. }
 
+    CreditedRefund:
+      type: object
+      description: A sales order's refund (oms) a credit note credits, and whether the customer was paid it back.
+      required: [id, sales_order_id, order_number, item_name, quantity, amount_minor, currency, paid_on, invoice_payment_id]
+      properties:
+        id: { type: string, description: "The refund (GET /sales-order-refunds/{refundId})." }
+        sales_order_id: { type: string }
+        order_number: { type: string }
+        item_name: { type: string, description: The refunded line's name when it was refunded. }
+        quantity: { type: integer, format: int64, description: How many of the line's units were refunded. }
+        amount_minor: { type: integer, format: int64, description: What the customer is owed back for them, VAT included. }
+        currency: { type: string }
+        paid_on: { type: string, format: date, nullable: true, description: When the customer was paid back; null while still owed. }
+        invoice_payment_id: { type: string, nullable: true, description: The negative payment on the credited invoice that records it paid back, if any. }
+
     CreditNoteRef:
       type: object
       required: [id, number, issue_date, gross_minor]
@@ -1387,6 +1436,12 @@ components:
             A refund of its order was recorded while it was a draft edited by hand (or reopened), and is not in
             its lines: the shop is to check them. Cleared when its lines are saved again.
         credits_invoice_number: { type: string, description: The credited invoice's number; empty unless a credit note. }
+        credited_refunds:
+          type: array
+          description: >-
+            On a credit note, the sales order refunds it credits (#295), oldest first; empty otherwise. Their money
+            paid back is a payment on the credited invoice.
+          items: { $ref: '#/components/schemas/CreditedRefund' }
         payments:
           type: array
           items: { $ref: '#/components/schemas/Payment' }
