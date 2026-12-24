@@ -271,10 +271,19 @@ func (h *Handler) UpdateIncomingDocument(c *gin.Context, id string) {
 		in.Kind = incoming.Kind(*req.Kind)
 	}
 	for _, l := range req.Lines {
-		in.Lines = append(in.Lines, appincoming.LineInput{
+		line := appincoming.LineInput{
 			Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
 			VATCodeID: l.VatCodeId, LedgerAccountID: l.LedgerAccountId,
-		})
+		}
+		if l.UnitPrice != nil {
+			exact, err := incoming.ParseUnitPrice(*l.UnitPrice)
+			if err != nil {
+				fail(c, err)
+				return
+			}
+			line.UnitPriceE4 = &exact
+		}
+		in.Lines = append(in.Lines, line)
 	}
 	d, err := h.svc.Update(c.Request.Context(), id, in)
 	h.answer(c, http.StatusOK, d, err)
@@ -468,7 +477,7 @@ func (h *Handler) toGen(d incoming.Document) genincoming.IncomingDocument {
 	}
 	for _, l := range d.Lines {
 		out.Lines = append(out.Lines, genincoming.Line{
-			Id: l.ID, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
+			Id: l.ID, Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, UnitPrice: l.UnitPrice(),
 			VatCodeId: l.VATCodeID, VatRateBasisPoints: l.VATRateBasisPoints, LedgerAccountId: l.LedgerAccountID, AmountMinor: l.Amount(),
 		})
 	}
