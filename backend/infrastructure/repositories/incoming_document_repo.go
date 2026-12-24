@@ -51,16 +51,18 @@ type incomingEmailModel struct {
 func (incomingEmailModel) TableName() string { return "incoming_emails" }
 
 type incomingLineModel struct {
-	ID                 string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID           string `gorm:"type:uuid"`
-	DocumentID         string `gorm:"type:uuid"`
-	Position           int
-	Description        string
-	QuantityMilli      int64
-	UnitPriceMinor     int64
-	VATCodeID          *string `gorm:"column:vat_code_id;type:uuid"`
-	VATRateBasisPoints int     `gorm:"column:vat_rate_basis_points"`
-	LedgerAccountID    *string `gorm:"type:uuid"`
+	ID             string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID       string `gorm:"type:uuid"`
+	DocumentID     string `gorm:"type:uuid"`
+	Position       int
+	Description    string
+	QuantityMilli  int64
+	UnitPriceMinor int64
+	// UnitPriceFractionE4 is the price below the cent (incoming.Line).
+	UnitPriceFractionE4 int64   `gorm:"column:unit_price_fraction_e4"`
+	VATCodeID           *string `gorm:"column:vat_code_id;type:uuid"`
+	VATRateBasisPoints  int     `gorm:"column:vat_rate_basis_points"`
+	LedgerAccountID     *string `gorm:"type:uuid"`
 	// SelfAssessed is read from the line's VAT code, never written.
 	SelfAssessed bool `gorm:"->;column:self_assessed"`
 }
@@ -164,7 +166,7 @@ func (r *IncomingDocumentRepo) saveLines(tx *gorm.DB, d *incoming.Document) erro
 	for i, l := range d.Lines {
 		rows[i] = incomingLineModel{
 			TenantID: d.TenantID, DocumentID: d.ID, Position: i, Description: l.Description,
-			QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID,
+			QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor, UnitPriceFractionE4: l.UnitPriceFractionE4, VATCodeID: l.VATCodeID,
 			VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID,
 		}
 	}
@@ -552,8 +554,8 @@ func (r *IncomingDocumentRepo) load(tx *gorm.DB, rows []incomingDocumentModel) (
 		d := &out[at[l.DocumentID]]
 		d.Lines = append(d.Lines, incoming.Line{
 			ID: l.ID, Position: l.Position, Description: l.Description, QuantityMilli: l.QuantityMilli,
-			UnitPriceMinor: l.UnitPriceMinor, VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints, LedgerAccountID: l.LedgerAccountID,
-			SelfAssessed: l.SelfAssessed,
+			UnitPriceMinor: l.UnitPriceMinor, UnitPriceFractionE4: l.UnitPriceFractionE4, VATCodeID: l.VATCodeID, VATRateBasisPoints: l.VATRateBasisPoints,
+			LedgerAccountID: l.LedgerAccountID, SelfAssessed: l.SelfAssessed,
 		})
 	}
 	for _, p := range pays {
