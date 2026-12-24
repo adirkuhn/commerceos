@@ -131,7 +131,9 @@ func (a *Applier) Apply(ctx context.Context, salesOrderID string) error {
 	inv, err := a.d.Invoices.FromOrderUnder(ctx, salesOrderID, appinvoices.OrderTerms{
 		WorkflowID: &rule.WorkflowID, WalkIn: true, WalkInName: settings.WalkInName})
 	switch {
-	case errors.Is(err, invoices.ErrOrderAlreadyInvoiced):
+	case errors.Is(err, invoices.ErrOrderAlreadyInvoiced),
+		// Every item refunded (#295): nothing was sold, nothing to invoice.
+		errors.Is(err, invoices.ErrOrderFullyRefunded):
 		return nil
 	case err != nil && !coded(err):
 		return fmt.Errorf("applyOrderRule: %w", err)

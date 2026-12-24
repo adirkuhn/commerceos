@@ -88,6 +88,9 @@ type Service struct {
 	payRefs paydedupe.Refs
 	// reopen is nil when issued invoices are not reopened (WithReopen).
 	reopen *Reopen
+	// refunds is nil when an order's refunds are linked to nothing
+	// (WithOrderRefunds).
+	refunds oms.SalesOrderRefundLinks
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -236,6 +239,11 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			return err
 		}
 		keepCopied(before.Lines, in.Lines, inv)
+		if inv.SalesOrderID != nil && invoices.LinesChanged(before.Lines, inv.Lines) {
+			// Typed by hand now: the order's refunds no longer remake
+			// them, and the shop has seen any refund it was told of.
+			inv.LinesEdited, inv.RefundReview = true, false
+		}
 		if before.NumberKept() && in.WorkflowID == nil {
 			// None picked keeps the workflow its number is of.
 			inv.WorkflowID = before.WorkflowID
@@ -345,14 +353,23 @@ func (s *Service) issueDraft(ctx context.Context, id string, settle bool) (*invo
 			eventrecord.Data{"number": inv.Number, "gross_minor_units": inv.Totals().Gross, "currency": inv.Currency}); err != nil {
 			return err
 		}
-		if !paid {
+		if paid {
+			if _, err := s.recordPayment(ctx, inv.ID, plan.input(*inv.SalesOrderID)); err != nil {
+				return err
+			}
+		}
+		// The order's refunds paid back before it was issued (#295).
+		if err := s.recordRefundPayments(ctx, inv.ID, ""); err != nil {
+			return err
+		}
+		if !paid && s.refunds == nil {
 			return nil
 		}
-		withPayment, err := s.recordPayment(ctx, inv.ID, plan.input(*inv.SalesOrderID))
+		withPayments, err := s.repo.Get(ctx, inv.ID)
 		if err != nil {
 			return err
 		}
-		out = *withPayment
+		out = *withPayments
 		return nil
 	})
 	if err != nil {
@@ -856,6 +873,9 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 		if err != nil {
 			return err
 		}
+		if oms.EveryGoodsLineRefunded(items) {
+			return invoices.ErrOrderFullyRefunded
+		}
 		in := DraftInput{CustomerID: order.CustomerID, Reference: order.Number, Currency: order.CurrencyCode, WorkflowID: terms.WorkflowID}
 		walkIn := false
 		if order.CustomerID == nil {
@@ -870,21 +890,14 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 		}
 		in.PricesIncludeTax = pricesIncludeTax(items)
 		var labelled []labelledLine
-		for _, li := range items {
-			if label, ok := chargeLabels[li.Kind]; ok && strings.TrimSpace(li.Name) == "" {
-				labelled = append(labelled, labelledLine{index: len(in.Lines), label: label})
-			}
-			in.Lines = append(in.Lines, orderLine(li))
-		}
+		in.Lines, labelled = orderLines(items)
 		// It goes out as the order did when the order picked its own sender.
 		inv := invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, SalesOrderID: &order.ID,
 			SenderIdentityID: order.SenderIdentityID, CreatedAt: s.now().UTC()}
 		if err := s.fill(ctx, &inv, in); err != nil {
 			return err
 		}
-		for _, l := range labelled {
-			inv.Lines[l.index].Description = l.label.in(inv.Language)
-		}
+		labelLines(&inv, labelled)
 		if walkIn {
 			inv.BillTo.Name = firstOf(strings.TrimSpace(terms.WalkInName), walkInLabel.in(inv.Language))
 		}
@@ -892,7 +905,11 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 			return err
 		}
 		out = inv
-		return s.recordCreated(ctx, inv)
+		if err := s.recordCreated(ctx, inv); err != nil {
+			return err
+		}
+		// Made net of the order's refunds: they are recorded on it.
+		return s.linkOrderRefunds(ctx, order.ID, inv.ID)
 	})
 	if err != nil {
 		return nil, fmt.Errorf("invoiceOrder: %w", err)
@@ -927,6 +944,29 @@ var chargeLabels = map[oms.LineKind]extraLabel{
 type labelledLine struct {
 	index int
 	label extraLabel
+}
+
+// orderLines are the order's lines as invoiced -- net of what was
+// refunded before (oms.InvoicedLines, #295) -- copied as charged
+// (orderLine), and the shipping and fee lines among them that have no
+// name of their own, to be worded in the invoice's language (labelLines).
+func orderLines(items []oms.SalesOrderLineItem) ([]LineInput, []labelledLine) {
+	var lines []LineInput
+	var labelled []labelledLine
+	for _, li := range oms.InvoicedLines(items) {
+		if label, ok := chargeLabels[li.Kind]; ok && strings.TrimSpace(li.Name) == "" {
+			labelled = append(labelled, labelledLine{index: len(lines), label: label})
+		}
+		lines = append(lines, orderLine(li))
+	}
+	return lines, labelled
+}
+
+// labelLines words inv's unnamed shipping and fee lines in its language.
+func labelLines(inv *invoices.Invoice, labelled []labelledLine) {
+	for _, l := range labelled {
+		inv.Lines[l.index].Description = l.label.in(inv.Language)
+	}
 }
 
 // pricesIncludeTax says how an order's invoice shows its prices: with

@@ -42,9 +42,9 @@ func (s *Service) WithPaymentRefs(r paydedupe.Refs) *Service {
 // recorded is the invoice's payment the source's one is, if stored
 // already (see apppaydedupe.Recorded); a new link is recorded as an
 // event.
-func (s *Service) recorded(ctx context.Context, inv *invoices.Invoice, in PaymentInput) (bool, error) {
+func (s *Service) recorded(ctx context.Context, inv *invoices.Invoice, in PaymentInput) (string, bool, error) {
 	if in.Source == nil || s.payRefs == nil {
-		return false, nil
+		return "", false, nil
 	}
 	stored := make([]paydedupe.Payment, len(inv.Payments))
 	for i, p := range inv.Payments {
@@ -53,9 +53,9 @@ func (s *Service) recorded(ctx context.Context, inv *invoices.Invoice, in Paymen
 	id, found, linked, err := apppaydedupe.Recorded(ctx, s.payRefs, paydedupe.OnInvoice, stored, *in.Source,
 		paydedupe.Candidate{PaidOn: in.PaidOn, AmountMinor: in.AmountMinor})
 	if err != nil || !linked {
-		return found, err
+		return id, found, err
 	}
-	return true, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentSourceLinked, id, eventrecord.Data{
+	return id, true, eventrecord.Record(ctx, s.outbox, events.InvoicePaymentSourceLinked, id, eventrecord.Data{
 		"invoice_id": inv.ID, "source": in.Source.Source,
 	})
 }
@@ -83,25 +83,33 @@ func (s *Service) RecordPayment(ctx context.Context, invoiceID string, in Paymen
 
 // recordPayment is RecordPayment in the caller's transaction.
 func (s *Service) recordPayment(ctx context.Context, invoiceID string, in PaymentInput) (*invoices.Invoice, error) {
+	inv, _, err := s.recordPaymentID(ctx, invoiceID, in)
+	return inv, err
+}
+
+// recordPaymentID is recordPayment that also says which payment records
+// in: the one added, or the one of the invoice it was found to be.
+func (s *Service) recordPaymentID(ctx context.Context, invoiceID string, in PaymentInput) (*invoices.Invoice, string, error) {
 	// Locked first, so a reopen of it at the same time goes one way: the
 	// payment is refused on the draft, or the reopen on the payment.
 	inv, err := s.repo.GetForUpdate(ctx, invoiceID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	if found, err := s.recorded(ctx, inv, in); err != nil || found {
-		return inv, err
+	if id, found, err := s.recorded(ctx, inv, in); err != nil || found {
+		return inv, id, err
 	}
 	today, err := shopday.Today(ctx, s.shop, s.now())
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	p, err := inv.NewPayment(in.PaidOn, in.AmountMinor, in.Note, today)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	p.CreatedAt, p.LedgerAccountID = today, in.LedgerAccountID
-	return s.addPayment(ctx, inv, &p, in.Source, today)
+	out, err := s.addPayment(ctx, inv, &p, in.Source, today)
+	return out, p.ID, err
 }
 
 // AddPaymentInTx records p, a payment made elsewhere (banking, from a
@@ -226,6 +234,9 @@ func (s *Service) deletePayment(ctx context.Context, invoiceID, paymentID string
 	}
 	if !found {
 		return nil, invoices.ErrPaymentNotFound
+	}
+	if err := s.unlinkRefund(ctx, *inv, paymentID); err != nil {
+		return nil, err
 	}
 	if err := s.repo.DeletePayment(ctx, invoiceID, paymentID); err != nil {
 		return nil, err

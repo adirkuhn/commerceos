@@ -27,6 +27,7 @@ var (
 	ErrInvalidCurrency        = errs.New("INVOICE_INVALID_CURRENCY", "currency is a 3-letter code")
 	ErrTooManyLines           = errs.New("INVOICE_TOO_MANY_LINES", "an invoice has at most 500 lines")
 	ErrOrderAlreadyInvoiced   = errs.New("INVOICE_ORDER_ALREADY_INVOICED", "this order already has an invoice")
+	ErrOrderFullyRefunded     = errs.New("INVOICE_ORDER_FULLY_REFUNDED", "every item of this order was refunded: there is nothing to invoice")
 	ErrUnknownVATCode         = errs.New("INVOICE_UNKNOWN_VAT_CODE", "pick one of the shop's sales VAT codes")
 	ErrInvalidLanguage        = errs.New("INVOICE_INVALID_LANGUAGE", "an invoice is written in en, nl or pt-BR")
 	ErrNumberTaken            = errs.New("INVOICE_NUMBER_TAKEN", "another invoice already has the number this one would get; give its workflow a number format of its own")
