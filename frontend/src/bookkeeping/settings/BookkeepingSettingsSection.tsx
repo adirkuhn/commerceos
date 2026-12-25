@@ -15,6 +15,7 @@ import { StockBooksSection } from '../StockBooksSection'
 import type { LedgerAccount } from '../types'
 import { BooksStartPanel } from './BooksStartPanel'
 import { LedgerRolesPanel } from './LedgerRolesPanel'
+import { ImportedInvoiceTotalsPanel } from './ImportedInvoiceTotalsPanel'
 import { OrderTotalRepairPanel } from './OrderTotalRepairPanel'
 import { POSDiscountRepairPanel } from './POSDiscountRepairPanel'
 
@@ -83,6 +84,7 @@ export function BookkeepingSettingsSection() {
           <StockBooksSection token={tok} accounts={accounts} canEdit={canEdit}
             onAccountsChanged={() => { reloadChart().catch(() => { /* the list shown stays */ }) }} />
           {canEdit && <OrderTotalRepairPanel token={tok} />}
+          {canEdit && <ImportedInvoiceTotalsPanel token={tok} />}
           {canEdit && <POSDiscountRepairPanel token={tok} />}
         </>
       )}
