@@ -37,6 +37,15 @@ type fake struct {
 	known   map[string]mbimport.Known
 	summary mbimport.Summary
 	setup   appmb.Setup
+	// The check of imported invoice totals: what it answers and was
+	// asked.
+	totals    *appmb.TotalCheck
+	typed     *appmb.TotalCase
+	gotCursor string
+	gotLimit  int
+	gotIDs    []string
+	gotGross  int64
+	gotRates  map[int]int64
 }
 
 func (f *fake) Setup(context.Context) (*appmb.Setup, error) { return &f.setup, f.err }

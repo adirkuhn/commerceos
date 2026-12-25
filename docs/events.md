@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-483 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+484 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -363,6 +363,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.created` | action | A draft sales invoice or credit note was made. data: sales_order_id (empty when not from an order), customer_id, credits_invoice_id (empty unless a credit note), line_count. | envelope |
 | `invoices.invoice.deleted` | action | A draft sales invoice was deleted, or merged into another (invoices.invoice.merged; data: merged_into). | envelope |
 | `invoices.invoice.exchange_rate_set` | action | An exchange rate was typed in on a draft invoice in another currency than the shop's, or cleared to take the rate of its issue date. data: currency, typed_in. | envelope |
+| `invoices.invoice.import_corrected` | action | An issued invoice the bookkeeping import recorded from elsewhere had its lines worked out from a unit price rounded to the cent: its lines took, in place, the net and VAT its bookkeeping charged (read there again, or typed from its PDF), and its entry is posted again. Its number, dates, file and payments stay; no credit note is made and nothing is sent. Never in a closed year or filed VAT period. data: number, currency, source (bookkeeping or typed), gross_before_minor_units, gross_minor_units, net_before_minor_units, net_minor_units, vat_before_minor_units, vat_minor_units. | envelope |
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |

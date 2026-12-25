@@ -146,6 +146,87 @@ func (e MoneybirdImportStepKind) Valid() bool {
 	}
 }
 
+// Defines values for MoneybirdInvoiceTotalCaseState.
+const (
+	MoneybirdInvoiceTotalCaseStateEmpty     MoneybirdInvoiceTotalCaseState = ""
+	MoneybirdInvoiceTotalCaseStateOpen      MoneybirdInvoiceTotalCaseState = "open"
+	MoneybirdInvoiceTotalCaseStateOverdue   MoneybirdInvoiceTotalCaseState = "overdue"
+	MoneybirdInvoiceTotalCaseStatePaid      MoneybirdInvoiceTotalCaseState = "paid"
+	MoneybirdInvoiceTotalCaseStateRefundDue MoneybirdInvoiceTotalCaseState = "refund_due"
+)
+
+// Valid indicates whether the value is a known member of the MoneybirdInvoiceTotalCaseState enum.
+func (e MoneybirdInvoiceTotalCaseState) Valid() bool {
+	switch e {
+	case MoneybirdInvoiceTotalCaseStateEmpty:
+		return true
+	case MoneybirdInvoiceTotalCaseStateOpen:
+		return true
+	case MoneybirdInvoiceTotalCaseStateOverdue:
+		return true
+	case MoneybirdInvoiceTotalCaseStatePaid:
+		return true
+	case MoneybirdInvoiceTotalCaseStateRefundDue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoneybirdInvoiceTotalCaseStateAfter.
+const (
+	MoneybirdInvoiceTotalCaseStateAfterEmpty     MoneybirdInvoiceTotalCaseStateAfter = ""
+	MoneybirdInvoiceTotalCaseStateAfterOpen      MoneybirdInvoiceTotalCaseStateAfter = "open"
+	MoneybirdInvoiceTotalCaseStateAfterOverdue   MoneybirdInvoiceTotalCaseStateAfter = "overdue"
+	MoneybirdInvoiceTotalCaseStateAfterPaid      MoneybirdInvoiceTotalCaseStateAfter = "paid"
+	MoneybirdInvoiceTotalCaseStateAfterRefundDue MoneybirdInvoiceTotalCaseStateAfter = "refund_due"
+)
+
+// Valid indicates whether the value is a known member of the MoneybirdInvoiceTotalCaseStateAfter enum.
+func (e MoneybirdInvoiceTotalCaseStateAfter) Valid() bool {
+	switch e {
+	case MoneybirdInvoiceTotalCaseStateAfterEmpty:
+		return true
+	case MoneybirdInvoiceTotalCaseStateAfterOpen:
+		return true
+	case MoneybirdInvoiceTotalCaseStateAfterOverdue:
+		return true
+	case MoneybirdInvoiceTotalCaseStateAfterPaid:
+		return true
+	case MoneybirdInvoiceTotalCaseStateAfterRefundDue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MoneybirdInvoiceTotalCaseStatus.
+const (
+	CheckByHand  MoneybirdInvoiceTotalCaseStatus = "check_by_hand"
+	Correct      MoneybirdInvoiceTotalCaseStatus = "correct"
+	Filed        MoneybirdInvoiceTotalCaseStatus = "filed"
+	NotConnected MoneybirdInvoiceTotalCaseStatus = "not_connected"
+	NotFound     MoneybirdInvoiceTotalCaseStatus = "not_found"
+)
+
+// Valid indicates whether the value is a known member of the MoneybirdInvoiceTotalCaseStatus enum.
+func (e MoneybirdInvoiceTotalCaseStatus) Valid() bool {
+	switch e {
+	case CheckByHand:
+		return true
+	case Correct:
+		return true
+	case Filed:
+		return true
+	case NotConnected:
+		return true
+	case NotFound:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecideMoneybirdContactParamsKind.
 const (
 	DecideMoneybirdContactParamsKindCustomer DecideMoneybirdContactParamsKind = "customer"
@@ -326,10 +407,113 @@ type MoneybirdImportSummary struct {
 	ToReview int `json:"to_review"`
 }
 
+// MoneybirdInvoiceTotalCase defines model for MoneybirdInvoiceTotalCase.
+type MoneybirdInvoiceTotalCase struct {
+	// Applied Corrected by this call.
+	Applied bool `json:"applied"`
+
+	// BalanceAfterMinor What is left to pay with the right total.
+	BalanceAfterMinor int64 `json:"balance_after_minor"`
+
+	// BeforeGrossMinor The invoice's total as stored.
+	BeforeGrossMinor int64  `json:"before_gross_minor"`
+	BeforeNetMinor   int64  `json:"before_net_minor"`
+	BeforeVatMinor   int64  `json:"before_vat_minor"`
+	Currency         string `json:"currency"`
+
+	// DifferenceMinor The right total less the stored one; 0 when not known.
+	DifferenceMinor int64 `json:"difference_minor"`
+
+	// Error Why it was not corrected; empty otherwise.
+	Error     string `json:"error"`
+	InvoiceId string `json:"invoice_id"`
+
+	// NetDifferenceMinor The difference in turnover (net); 0 when not known.
+	NetDifferenceMinor int64  `json:"net_difference_minor"`
+	Number             string `json:"number"`
+
+	// PaidMinor Received for it
+	PaidMinor int64 `json:"paid_minor"`
+
+	// RightGrossMinor Moneybird's total (or the typed one's); null when not known.
+	RightGrossMinor *int64 `json:"right_gross_minor"`
+	RightNetMinor   *int64 `json:"right_net_minor"`
+	RightVatMinor   *int64 `json:"right_vat_minor"`
+
+	// State How it is paid now.
+	State MoneybirdInvoiceTotalCaseState `json:"state"`
+
+	// StateAfter How it is paid with the right total; empty when not known.
+	StateAfter MoneybirdInvoiceTotalCaseStateAfter `json:"state_after"`
+	Status     MoneybirdInvoiceTotalCaseStatus     `json:"status"`
+
+	// VatDifferenceMinor The difference in VAT; 0 when not known.
+	VatDifferenceMinor int64 `json:"vat_difference_minor"`
+
+	// VatRates The invoice's VAT rates in basis points, for a total typed per rate.
+	VatRates []int `json:"vat_rates"`
+}
+
+// MoneybirdInvoiceTotalCaseState How it is paid now.
+type MoneybirdInvoiceTotalCaseState string
+
+// MoneybirdInvoiceTotalCaseStateAfter How it is paid with the right total; empty when not known.
+type MoneybirdInvoiceTotalCaseStateAfter string
+
+// MoneybirdInvoiceTotalCaseStatus defines model for MoneybirdInvoiceTotalCase.Status.
+type MoneybirdInvoiceTotalCaseStatus string
+
+// MoneybirdInvoiceTotalCaseResponse defines model for MoneybirdInvoiceTotalCaseResponse.
+type MoneybirdInvoiceTotalCaseResponse struct {
+	Data MoneybirdInvoiceTotalCase `json:"data"`
+}
+
+// MoneybirdInvoiceTotals defines model for MoneybirdInvoiceTotals.
+type MoneybirdInvoiceTotals struct {
+	Cases []MoneybirdInvoiceTotalCase `json:"cases"`
+
+	// Checked How many invoices this call read.
+	Checked int `json:"checked"`
+
+	// Connected Moneybird could be read: a token is saved and accepted.
+	Connected bool `json:"connected"`
+
+	// NextCursor To read the next page; empty after the last.
+	NextCursor string `json:"next_cursor"`
+
+	// Total How many sales the import recorded in all.
+	Total int `json:"total"`
+}
+
+// MoneybirdInvoiceTotalsInput defines model for MoneybirdInvoiceTotalsInput.
+type MoneybirdInvoiceTotalsInput struct {
+	InvoiceIds []string `json:"invoice_ids"`
+}
+
+// MoneybirdInvoiceTotalsResponse defines model for MoneybirdInvoiceTotalsResponse.
+type MoneybirdInvoiceTotalsResponse struct {
+	Data MoneybirdInvoiceTotals `json:"data"`
+}
+
 // MoneybirdToken defines model for MoneybirdToken.
 type MoneybirdToken struct {
 	// Token A Moneybird API token; empty uses the saved one. One Moneybird accepts is saved, encrypted, and never returned.
 	Token string `json:"token"`
+}
+
+// MoneybirdTypedRate defines model for MoneybirdTypedRate.
+type MoneybirdTypedRate struct {
+	GrossMinor         int64 `json:"gross_minor"`
+	VatRateBasisPoints int   `json:"vat_rate_basis_points"`
+}
+
+// MoneybirdTypedTotal defines model for MoneybirdTypedTotal.
+type MoneybirdTypedTotal struct {
+	// GrossMinor The invoice's total incl. VAT as its PDF shows it
+	GrossMinor int64 `json:"gross_minor"`
+
+	// Rates With more than one VAT rate, the total incl. VAT of each rate.
+	Rates *[]MoneybirdTypedRate `json:"rates,omitempty"`
 }
 
 // StartMoneybirdImport defines model for StartMoneybirdImport.
@@ -343,6 +527,15 @@ type StartMoneybirdImport struct {
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// CheckMoneybirdInvoiceTotalsParams defines parameters for CheckMoneybirdInvoiceTotals.
+type CheckMoneybirdInvoiceTotalsParams struct {
+	// Cursor next_cursor of the page before; empty for the first.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Invoices per page; 100 when not given.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // DecideMoneybirdContactParamsKind defines parameters for DecideMoneybirdContact.
 type DecideMoneybirdContactParamsKind string
 
@@ -351,6 +544,12 @@ type StartMoneybirdImportJSONRequestBody = StartMoneybirdImport
 
 // ListMoneybirdAdministrationsJSONRequestBody defines body for ListMoneybirdAdministrations for application/json ContentType.
 type ListMoneybirdAdministrationsJSONRequestBody = MoneybirdToken
+
+// ApplyMoneybirdInvoiceTotalsJSONRequestBody defines body for ApplyMoneybirdInvoiceTotals for application/json ContentType.
+type ApplyMoneybirdInvoiceTotalsJSONRequestBody = MoneybirdInvoiceTotalsInput
+
+// TypeMoneybirdInvoiceTotalJSONRequestBody defines body for TypeMoneybirdInvoiceTotal for application/json ContentType.
+type TypeMoneybirdInvoiceTotalJSONRequestBody = MoneybirdTypedTotal
 
 // ResumeMoneybirdImportJSONRequestBody defines body for ResumeMoneybirdImport for application/json ContentType.
 type ResumeMoneybirdImportJSONRequestBody = MoneybirdToken
@@ -375,6 +574,15 @@ type ServerInterface interface {
 	// CancelMoneybirdImport Stop the import under way and forget its token (owner only)
 	// (POST /moneybird-import/cancel)
 	CancelMoneybirdImport(c *gin.Context)
+	// CheckMoneybirdInvoiceTotals Imported sales invoices whose total is not Moneybird's (a page of the check; changes nothing)
+	// (GET /moneybird-import/invoice-totals)
+	CheckMoneybirdInvoiceTotals(c *gin.Context, params CheckMoneybirdInvoiceTotalsParams)
+	// ApplyMoneybirdInvoiceTotals Correct the imported invoices named to Moneybird's amounts
+	// (POST /moneybird-import/invoice-totals/apply)
+	ApplyMoneybirdInvoiceTotals(c *gin.Context)
+	// TypeMoneybirdInvoiceTotal Correct an imported invoice to the total typed from its PDF
+	// (POST /moneybird-import/invoice-totals/{invoice_id}/typed-total)
+	TypeMoneybirdInvoiceTotal(c *gin.Context, invoiceId string)
 	// ResumeMoneybirdImport Go on with a stopped or failed import, with the token again or the saved one (owner only)
 	// (POST /moneybird-import/resume)
 	ResumeMoneybirdImport(c *gin.Context)
@@ -451,6 +659,79 @@ func (siw *ServerInterfaceWrapper) CancelMoneybirdImport(c *gin.Context) {
 	}
 
 	siw.Handler.CancelMoneybirdImport(c)
+}
+
+// CheckMoneybirdInvoiceTotals operation middleware
+func (siw *ServerInterfaceWrapper) CheckMoneybirdInvoiceTotals(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CheckMoneybirdInvoiceTotalsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", c.Request.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter cursor: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", c.Request.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter limit: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.CheckMoneybirdInvoiceTotals(c, params)
+}
+
+// ApplyMoneybirdInvoiceTotals operation middleware
+func (siw *ServerInterfaceWrapper) ApplyMoneybirdInvoiceTotals(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ApplyMoneybirdInvoiceTotals(c)
+}
+
+// TypeMoneybirdInvoiceTotal operation middleware
+func (siw *ServerInterfaceWrapper) TypeMoneybirdInvoiceTotal(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invoice_id" -------------
+	var invoiceId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invoice_id", c.Param("invoice_id"), &invoiceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter invoice_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.TypeMoneybirdInvoiceTotal(c, invoiceId)
 }
 
 // ResumeMoneybirdImport operation middleware
@@ -575,6 +856,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/moneybird-import/cancel", wrapper.CancelMoneybirdImport)
 	router.POST(options.BaseURL+"/moneybird-import/resume", wrapper.ResumeMoneybirdImport)
 	router.POST(options.BaseURL+"/moneybird-import/reviews/:kind/:source_id/decision", wrapper.DecideMoneybirdContact)
+	router.GET(options.BaseURL+"/moneybird-import/invoice-totals", wrapper.CheckMoneybirdInvoiceTotals)
+	router.POST(options.BaseURL+"/moneybird-import/invoice-totals/apply", wrapper.ApplyMoneybirdInvoiceTotals)
+	router.POST(options.BaseURL+"/moneybird-import/invoice-totals/:invoice_id/typed-total", wrapper.TypeMoneybirdInvoiceTotal)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -582,48 +866,79 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"3Frdj9u4Ef9XBmqBTQDF3ty9eZ+2SXpN0WuCbNB7uAYGVxpbPEukjhzZMQL/78WQ+ha9q83t5oo8xRHJ",
-	"4Xz+5oP7JUp0UWqFimy0+hIZtKVWFt1/3hijDf9ItCJUxD9FWeYyESS1Wv5mteJvNsmwEPzrrwY30Sr6",
-	"y7KjuvSrdumofajpR6fTKY5StImRJROLVhG66/h7faTloT21+hKVRpdoSHoWU0HuYlXlubjNMVqRqfAU",
-	"18Qm+xOdOip0LDFaRZaMVNvoFEcFWiu2obVT3HzRt79hQqEvcfSzVni8lSa9TguppCUjvFhTDipF5hhk",
-	"IqmMQZWEF2Ua/KxEcYZrg79X0mAarX7lw/XWuOWgd9+n+RLZ+40hCQt7nzucU1inXGGMOE4kcZfcye8r",
-	"rUgk9BoTaYMmSHsrqKqCyRZotk45BgVh74IzCm1pzGHlvTB0DLiCpDN+cIePYCFkHlzZ7XdrVRW3aB7i",
-	"KHFUZlqdWdGWRL4+GzSWDCIFl/aCzjMz0mXtl16yhp8BiYFw7b1DBmOvz057cyzzAfcSDwHTCJXKlD2B",
-	"MS/P322i1a8zHXpg9NOnMcx9zBAMJtqkkKHBGKxMEW6P/t+DpAwoQ0g8lStgaINDhgokwUFYSDFHwhSs",
-	"VAkuOK7H4Ndyv/agMWUgqSzpAg1oA7ZiTEfj2OkYsKJAYNPwFRttCkHRKqoqByUBl3Xszo76oZKauEvX",
-	"wpFor2MhXpB0/jG5c14cD7UTILOTKu2TaHTDjlarJoAHcWR1ZZI7VOwlvLAgU5AKWtEX0X3g4jjqXzAy",
-	"ae+/Uaf6nkIG+pwfB/dD+0NsW8fWwwH8bVFqQ1MmxCBTrM8kxNGus7D3NR63ETKvTJNF+hb/UCnLVhZg",
-	"9AEoEwS8GdMrF0zSiQQHIclCrtUWDYgNoQEUSdbzCKkIt2jcZSxGdjeH9zq3V9K94ZsLS+u2ZprmDvxM",
-	"a1OpBymrNPo2x2Lt8HiqsTd7NEeoN8WgNKGFHDcEuqKrZsFCLi1Zp8SNNJbgh8vLZrf7EFZec/zh9Yj3",
-	"vvf+/LQcYWdmv+7Eml7udwS8pI4M6xxBqi1stHGi6YNCc8HY7iP4aigwy/gwKUYxOJXCUp3dGtj7vcIK",
-	"2TlMpRSbMI5Sn4i9I3vUSTDn30E8JCynIr9VKX4GvfE5hbCESqVo4CCOHC/8xYZN6Ja+1n43zExI7Koo",
-	"hC+tHkKtPhUsq6ewFAahRue1phoBe6gyiMNh1A3wqufe4zDrJOzccOSyM7C38f4pBD8g/s+3VHHE8Tv1",
-	"lRtdIGUcFz3MtEhQlfBMwH+uPwKXelwIiTTF9LkDAhBQa3AB/9YETkp0OXegm56X3Wqdo1Azsriv1GYl",
-	"8S4C7s7ujfV72b1RVRw56zrtzDDTI+XrOt9+baK+QarKQAmdCUPrjdHFumgOhHVsM11CJiwoDe4Uw4VI",
-	"nNEsHJGuRv5g2QOqEph4Z5ILTh+py6z12QW8owzNQVpkCkcQBiGXaocpkPaIlOnywoZdg/QO1dqKPfYr",
-	"jekGpD+QokdK7985uiAOq3SuhR7VWbzNv9pj6jgZsVG3oaPCygWgBRI7boG4ttV1qyJygyI9LqIV6zhY",
-	"QvnMdZ5o430GN5XlYs0itqVHOC2N2wXvc+vG5/iM+Lw2ghygW5GjXUu11zJxH/AzoVEiX09WysokmbDY",
-	"/2YwQVk6qnWZ7xKGVEIlUuT9W7uPRUV+VMN4YjlenNLkViqR22DuJk0iP6+nja7UWfxrdRPuYjzpcTEx",
-	"x0u6VD3k6heurtl0wyx7YZuey8ItJnXnOgIln0SnNK85n4CwIEDhIdgfh93BNZwhYKv91dMM9tu1/zpn",
-	"DhMnvTbthGJI/x+Yp1ApknlXQLryMUU7wzg1221ZEfUvu9M4HxmTptFLzeeRXjuXgev3b8FtuwIsSjpC",
-	"ZbGOQcY70AoX8E5h74hIEiwZ763fEwOqxBxL4p9CpaBwjwYMUmUUzmitPZshAW9IGHqkHvSMMt6EpHZ7",
-	"5zIeqjanwvBZqTY65OaFVC+0yo/w7J+/fHy+gGtW+wu92TT5lXNv3wKD+0CqXuJcjRNu7Go0h30xOICD",
-	"BszawZI0UIpjwdnFWfD967/bGBrw6/bzWgN//cMbmTP1JtRjuBVq15ULfIyMUFYkDgO9m2zkZxfeDIZX",
-	"tfL73F04NiDRBXMAXIYv4GMbV5Z9w1UdjhERcuoYDplMstZVO09liu5KJG76bB22Bgu955wjCUw9PuBt",
-	"tyLZbY1DXAEbPEAhVcXtruBSl6sKJ9JWowWt4OByYT0b9DOFXkF87fObYztYXm25nNIKZxRTndCSMY2M",
-	"SLEQZsf0JFNhXV3BK10UaBJ8d8P7XIG+2chcMsx4Rros8l92aZLE5VHUO9hd5QOR1RzF0R6NH/hFLxeX",
-	"HGi6RCVKGa2iHxeXix8Z7wVlLlKXbYn0QrbBvPXjao5o589v02gV/YSTuI+HL2E/XF4+2jvYuRo+8CKm",
-	"d37MuRFVfna02jLqX9j8A1qTOtv6mu3JYUl1mMfeEmy20uitQetDp20s6/H/VFtBnPRYhZb+ptPjo6kq",
-	"eNVpiIz1yHtkrpd/hrnqCcofNZmTujYT98JCjUH4mUclhvHn7vDE15fDE04rYXP+S1o699T3RGYdlRKz",
-	"DPoE8XfuXfPpAnFkFMZQ1gA8q6eAbRkU+wcfvyqtL5eeQyIUcMk4xwH8rO683V+59e8W925Il/2pQTd0",
-	"dOWANlskh36NBe5VqEFb+aeEsEI/uPVvA4z/JxH0TSz5k3ZVjq+7LOmy5Bgx9fPKMJ2xwb1BxVZIBeO4",
-	"mmdnNzVdfuH+9bT80s7pTsv+g2PjBON2p65L4ZBpi1xQlkId3TsqiJxZKAQlGRejdzzCSgsZ5mlPqlQn",
-	"la+Z3duSoyfrGrVhi48lwhjJwlbE9aJWCfp6t3lx6Ag1xa6Hmi5UXC3q9OfLs6Gbv3Yt5vidwRVeRhRI",
-	"aKx7KpesDi7Gmj88WTUDgaGjxj2ne9gL7Cl+8LNrgKn+GPY8Z+OrPz1xXI//huXPivDw8/DTBPrPaLYI",
-	"wnl+G0Ztv1n/yUTd57g9zkctxRw/InVrCg9zYtw2I+uZ/YAfd347SB0ObJ9G3W6KJlQ7VvctrusCXzDS",
-	"dsMJ30IfMqQMPaD6NpIBxI76xjMK7w1EcvRPP+Psyc3wKK99Xwr3Io4nPwN3veoZpKtYdoilbTpsSHR5",
-	"rCcIkgBV6nu1KtSqiaBKv/N65FvYkjXrLBkcBPVmlJyAQ/NMGsMUk0ezb9JnZfJoFS1FKZf7l9Hp0+l/",
-	"AQAA//8=",
+	"3Fxbb9xGsv4rBe4BPAJoSU6850F60lryHh1sLEEWEiz2GIMWWTPTEdnNdDc1Hhj67wdV3bxOczRSbCfI",
+	"S6LhpS91+eqr6qK/JJkuK61QOZucfEkM2kori/zjwhht6I9MK4fK0Z+iqgqZCSe1OvrVakXXbLbCUtBf",
+	"/2VwkZwkfzvqRj3yd+0Rj3YTxk8eHx/TJEebGVnRYMlJgjwdXQ+vtGto3zr5klRGV2ic9EvMheOJVV0U",
+	"4q7A5MSZGh/TMNjW85nOeRS3qTA5SawzUi2TxzQp0VqxjN17TJsr+u5XzFzsSpr8pBVu7qTJz/JSKmmd",
+	"EX5b2yuolTOb6CKy2hhUWfymzKOXlSgnVm3wt1oazJOT/9DL4dG0XUFvvk/778g+rQzpsLRPmcOUwDrh",
+	"CmPEZmsnPMnO9b7TyonMnWMmbVQFee8OqrqkYUs0SxaOQeGwN8GEQNsx9lnKtTBuEzEF6SbsYIeNYClk",
+	"Eb1z/3A/V3V5h+Y5hpIm1UqriTvaOlHMJ53GOoPoorcehJtezEiWwS79zpr1DIYYbK6dd7jA1Muzk94+",
+	"mrnBB4nriGqEymVOlkCYVxRXi+TkP3sa9EDpj5/GMHe7QjCYaZPDCg2mYGWOcLfx/19LtwK3Qsj8KKdA",
+	"0AbrFSqQDtbCQo4FOszBSpXhIfn1GPza1c89aGwvIKut0yUa0AZsTZiOhpfTLcCKEoFUQ1MstCmFS06S",
+	"umYoiZgsL3dvrx8KqfG7fC54iHY62sRrJ9k+tubcz4+H0okMcy9V3h+ikQ0ZWhBNBA/SxOraZDtE7Hf4",
+	"yoLMQSpot36YPAUuvKL+BCOV9n4mneh7AhnIc38/eBran6Pb4FvPB/DLstLGbS9CDCLFfCIgjp6ahL2X",
+	"WNxCyKI2TRTpa/ymVpa0LMDoNbiVcEAPY37KziR5S7AW0lkotFqiAbFwaABFtupZhFQOl2h4MtrGavcK",
+	"nzRuL6Qn3bcQ1s1bzrQdO/Czm5taPUtYldF3BZZzxuNtiV08oNlAeCgFpR1aKHDhQNfutLlhoZDWWRbi",
+	"Qhrr4Ifj4+ZpvhAXXvP68/mIt75r//42HSFjJrvutrU9uX8iYiXBMywbglRLWGjDW9NrheYVYbv34NPh",
+	"hmmPz9vFyAe3d2FdiG4N7P1WY41kHKZWilSYJrkPxN6QPepkWNDfUTx0WG1v+VLl+Bn0wscUhxXUKkcD",
+	"a7Ehf6ErNq5CvvVS/X2kxcS2XZel8NTqOaOFt6K0ehuW4iDUyDxIqtlgD1UGfjj0ugFe9cx77GbdDjsz",
+	"HJnsHtjbWP82BD/D/6dTqjQh/922lY+6RLciv+hhpkUHdQUzAT+f3QJRPSJCIs8xP2AgAAFBgofwQTvg",
+	"XSLH3IFselZ2p3WBQu0RxT1T2yuIdx6wO7o32u9F90ZUacLaZensoaavFK9DvH1poP6Irq4iFHoljJsv",
+	"jC7nZfNCXMZ2pStYCQtKA79FcCEyVpqFDbrTkT1YsoC6Ahq8U8krCh85R9bw7iFcuRWatbRII2xAGIRC",
+	"qnvMwWmPSCtdvbJx03D6HtXcigfsM43tB9D9jhA9Enp/ztEEaVyk+2roqxqL1/mLLSb4yWgZIQ0dESt2",
+	"QAtO3FMKRNxWh1RFFAZFvjlMTkjGUQrlI9f0oI31GVzUlsiaRWypRzwsjdMFb3PzxuboHfF5boRjQLei",
+	"QDuX6kHLjC/gZ4dGiWK+daeqTbYSFvvXDGYoKx410HwOGFIJlUlR9GftLpa186UawhNL/sJCk0upRGGj",
+	"sdtpJ4ppOS10rSbxr5VNPIvxQ4/JxD5W0oXq4ap+IXZNqhtG2Ve2ybks3GEWMtcRKPkguj3mGcUTEBYE",
+	"KFxH8+O4OXDCGQO2YK9+zGi+HeyXjTk+uNNz01YohuP/DxY51MrJoiOQTB9ztHsoJyy7pRVJf7LdyvHW",
+	"eUtqfSdieMI14phM3mljMKPYfLcBt5IWMlEUcfC9EwWxzTlnSfNSKp+aRCxBhrTBaajEpitgGLlc0VUn",
+	"ikEJQyr332+j4r7DhTY4Xxpt7dSUFLCCg76yfnRSsXXaYP68eRS6bpb9X3sQz3ttZ1U5l4sF0m3cteGe",
+	"KKFAG4CTtwxa4Skc+woVsbF7pddqT0G0GedYrZum2KWY0AWzOQUsK7cB3UT1KAsL2pmqD5DU99t19xT5",
+	"sauN0g9oYKbQHbx4yzsqtJWQ+dR6bigQPGDOGaN0sblYMTQG3InsfkdUZG3utvI+qfJqn4VMlYZjpb+y",
+	"B/3i5G45TJCgrUXtdol9R9ntIU+P0ubGI8jVazJLGaSs9Jr22vAAirEVMj95QJPXFOzoOY7ii1rlc7oW",
+	"T5yFC0D35KQxdGvcYlsPX2dttR2UR703MuPwZQGl3TzTSrGPht/MGJiyYnY/v9vMV0LFywakrJf4489n",
+	"ty92QprTM7Qn8J1STn6QZrwTltSgpXI2ZUcUwTm8U1Ro+OFBtSYS1Hcdb/XAq8WKHoS3CokGq0hkiUSN",
+	"GABs+9+2L0WCxQSaTih1gHD9akhn/vG431dY2tKLJnw8i618rSxoTIJekAr1hrCxE6hwCv/M6tfWwrZr",
+	"YOyTMX5GWFMKtWkcwHYkDYiqxklq5/rTYQQyXRc53CGPc8KOw/zYAue6IFROaTtWDvM4IeRqWFYbG4UH",
+	"zQMzMtKDUIklNrjoC+10qxCDevGT+U8rEE7W+lUIXxfyVaYhh51i3H2EbDTQZUf93aVB+fubz6Wq6siB",
+	"SQcmQ0vaLtWJz5f+5t+Pj9OklCr8fLM3XD1nud/ACe0LPPCWTHB7Da65PMoQu+QXzq4vvQE3JlbbYB7e",
+	"mrXCQ7hS2HvFG7dtLT4FVJnZkL2nbP0KiVwaJJ6JexwS+mXu3iCFpZvAZYabHLG/Z8TMOYfBuQ+DsQg3",
+	"Wmf8vXSwgqd3cds46M5tPJ2qSZUVhxzWhQXpLFyfvwe70ms7waqlgozMbxefjjOJX4iqldoguJVQZBMt",
+	"nUg9lR6tSC/4NHCbQ+zlDZ2yn+IYT0n+oxPGfaXT2Alnuoh5DT+7r+HHzl22N/PI+eBCxwo+pVSvtSo2",
+	"MPvfX24PDuGMVPRaLxYNxusFiL4HD+YDqXol5JNx6TntqGMaokcbVBsOLw1UYlOSOhkBrs/f2xSaMmD3",
+	"PN1rCoH9l4l/27QteqVwJ9R9Vzin15wRyoqMq4EeZhbyMxe6LDp7GoTfX90rXgZkumSWzRETbtsKkyXb",
+	"4Po7L0TEQDGF9Upmqy64t0jHeTRNic5JtbShgGWw1A+U3ksHJhyk02OUxy4N1x4FLHANpVQ1kXHhiEHI",
+	"EnlLS40WtKJUwGBTOPBBv3c0dOYrvbzs6EHDEp1lL336WKHbtLS0EiNyLIW5p/EIVFhWp/BOlyWaDK8+",
+	"0nN8VLVYyEIKEgUvpKun/h+ZtJOO8tKk92I3lXdEEjMRYjS+9SV5c3hMjkb5nahkcpL8eHh8+COTbbdi",
+	"Tz1qDwtey9aZl75xizya7fkyT06Sf+KW36fDntAfjo+/Wkfo1GlWpDdU3/uGn4Woi8kmo3ahvtfUt5I2",
+	"ReT2pIn0SW7pgpunXhOktsropUHrXac9Yg2NcNvSiuKkxyq07h8633w1UUWnehwiY2j+GqnrzR+hrtBL",
+	"8HtVxrsOapJqCUKNQXjmUYlg/IBf3rL1o+EbPtOKqvNf0rqpptdvpNYRFd1Lod/A/6Y6fL+dI46U0uaD",
+	"TZWxpdGpL/C02SLT7QPIhPIJ3x4G4LtWpvX+ju//ZXHvo9NVP3Pt2m+YDmizRMfo12jgSYEGqvDataWL",
+	"EEyGa/8HF57gbz8evxn0wGlzTwxkyDsIlaWiOF47H4AF1Eo6qIzMEJgEdKf2xMhTsBos0RRhEARfA208",
+	"49aLBbEWadlKyL4qscS2DWnIx2Jp/czScEMmkEJmMJfOd5+NaF0OWFhkCnLqS7Xa0IMHg2NTEEshFUu+",
+	"6WvTFmHN/2V5pqCQ90H8MbCG9Uq43hhEXZaUNnLg4ptkjJumcYarC7DmikuuYeZLhgcnzUEKzNoTFW6S",
+	"KUSGBynTyRxmd1rfh7oGZIW2mMMGBZ9c+idoYRUaqfOTkLRmK6F4QbQn7BWpJ05QaPs0StP9xsTM6XB8",
+	"6bt6uooyzJTu7T5QTG161/zxPdHS8LI/sJ51T4T2EltTfsVKPqAhBuVpmLl+x4+3RzIu0oHrJ5M8fa7D",
+	"6VRJqmt4n9figefMxJ7BrQwiIRY9fYf0QiUM5icUz8KQfIjphReEUrILto3fpdjQu5SdzAQvLZgs5uAr",
+	"vKFj8LMvTCs+I4PfaqGcdJs2BeWVCwhV1tBvWaGiy2y1Tmso62x1cNqphianxIr32D8LZP+gx67P3/sd",
+	"h4SGLZdtw/dtCCZXenEI70RRBC/wVLwrfIVswJ92MNAfwhWjEVcHKWR4oczeHv/YHQIeeO48AnVS7ESl",
+	"iKixESU6NJbb+oe41V9RAAwGDy/mpuLT2G7bgyoD8eHWO991nLQFvS4wbOW22w2TAZYqNKGM+ea4d86x",
+	"lA8+S45NWMiSyxjdfKX4LMu67Cp7/tebSL3y03eJedFC4LcJfZeNh4wT8A5uG4jtp3uzYbRgjDgNIMdP",
+	"r6Ra7hccjxiY+9xjVAcRlCcHDKDksaunwkw4KLV18Pfj4wMIoWwimqQNUFjwaE/PB5RP+bJHM/LGUCR3",
+	"LQxHIksTFk74XX8OlULuyxlNKxF5fTosYRRS3fMSNikn2V28pAWVIvcZe5AhVwhQuVOeBZUzGz7o1AyE",
+	"fnOMyb/q2tCEhiClKRrpghniwSG8p7iUNmjM4BqKJtzVRU/Z0PtnXfukD1qnvuaWCUu8YGN9POXvbLiK",
+	"e+O7obnnlBc0sgPmGy/HqTOyj0mc+qY5R+QE4Y9KQPYGhYFyfjc+hH6kHgFk4hNQgiCVGWcfG0Tp++32",
+	"cv4vnTs/HvEZ8ev2oCmOB+85dreI0PNMTx8I/H3rm18HYUbgd0PS1KdBY55zcAiMO02FMpxzS9twc+Lg",
+	"2qMJ14p9KTHwbgu2YiRiKtdBi7ADQREVahYpKGyyR4g+JdQLz+vJi2aBwFPQo/FSqIqay3EMfcwiDuFM",
+	"9cEyXlsHhRhaO/3i+2V1mHFJ9iAFkfO8NRPPXkUcZm9/+AF+uvpw8e9/XN6czy9/ur66uZ3f/vv64nx+",
+	"fXEzvzm7veg7Nbw9fhs4V7s4UlVjUKdAA9IDenAgRIx0NjHPh6vb+YeLi/OLc2apzMU9+fbEG2aXH36+",
+	"unx30bx2fXFzeXU+f3/5r4vzg5ej0e2mwqhTbnMmZh+VcKuOfAx6F4YososBffrWtZXu/OjPgG+DLoQI",
+	"xPUSDfKpNlX7amhHdjoCuyav7nezMLcPJ2QTcGfQ1v7runhl5Ybvf58K6Z+klPZdSjr/1Hzc4Q9grNMV",
+	"t+SZ8MXhsK7t1co5GNOXcYFtn4JP+JDo6Mu9VPnj0Zf205XHo/43uPGQdtYcUAXazQxNbTi8gihoCaVw",
+	"2YprQtPfJUsLKyzy3q5yndWeefLnljyeDIdVzbKYBgtjZIhqggJbhj63bT7C6wZqTr18zbFXFqqV9fKL",
+	"oeY5ly3Gn97tBZmhR34aLJ/3UfJ2Nvnkl8iRRfW/TPrzwPj4n3X4ozw8/sX0t3H0n9AsEQRbfutG7cFz",
+	"+FcEwoEnP8M2ap2v8uR8T+F6Hx+3zVdcex4M+i+Avh+kDr9h+jbi5s8J2vDYnHVzIHzNBeu2S8Gfpa9X",
+	"yFU2XyUQxhcD7ahsPCHwXmdEgb5FZxw9S/2Ao7j21xK43+K4BWRgrqc9hXRHF/eIlW1LrpmuNl3xEFXu",
+	"D23r2JmtiIr0L85HvocuSbKsyWhHSK/ZjQJwrDHOjWGKhkfz0ITP2hTJSXIkKnn08CZ5/PT4/wEAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
