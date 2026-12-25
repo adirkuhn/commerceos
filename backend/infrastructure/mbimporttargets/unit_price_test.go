@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 )
@@ -24,4 +25,18 @@ func TestFilledFrom_keepsTheExactUnitPrice(t *testing.T) {
 	require.Len(t, got.Lines, 1)
 	require.NotNil(t, got.Lines[0].UnitPriceE4)
 	assert.Equal(t, int64(12345), *got.Lines[0].UnitPriceE4)
+}
+
+// A sales line keeps what Moneybird charged on it; one without (none of
+// the import's) is worked out from its unit price, as before.
+func TestInvoiceLines_keepWhatMoneybirdCharged(t *testing.T) {
+	net, vat := int64(500), int64(45)
+	got := invoiceLines([]appmb.Line{
+		{Description: "Coffee", QuantityMilli: 4000, UnitPriceMinor: 136, UnitPriceE4: 13625, NetMinor: &net, VATMinor: &vat},
+		{Description: "Tea", QuantityMilli: 1000, UnitPriceMinor: 200},
+	})
+	assert.Equal(t, []appinvoices.LineInput{
+		appinvoices.LineInput{Description: "Coffee", QuantityMilli: 4000, UnitPriceMinor: 136}.WithCharged(500, 45),
+		{Description: "Tea", QuantityMilli: 1000, UnitPriceMinor: 200},
+	}, got)
 }

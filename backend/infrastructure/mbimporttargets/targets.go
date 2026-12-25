@@ -360,11 +360,18 @@ func (t *Targets) MergeSupplier(ctx context.Context, id string, p mbimport.Party
 	return err
 }
 
+// invoiceLines are a sales invoice's lines as typed, each keeping the
+// amounts Moneybird charged on it.
 func invoiceLines(lines []appmb.Line) []appinvoices.LineInput {
 	out := make([]appinvoices.LineInput, len(lines))
 	for i, l := range lines {
 		out[i] = appinvoices.LineInput{Description: l.Description, QuantityMilli: l.QuantityMilli, UnitPriceMinor: l.UnitPriceMinor,
 			VATCodeID: l.VATCodeID, LedgerAccountID: l.LedgerAccountID}
+		if l.NetMinor != nil && l.VATMinor != nil {
+			// What Moneybird charged: its unit price, to 6 decimals, then
+			// shows with its decimals (invoices.Line.UnitPriceE4).
+			out[i] = out[i].WithCharged(*l.NetMinor, *l.VATMinor)
+		}
 	}
 	return out
 }

@@ -338,3 +338,23 @@ func TestCreditExternal_InPart(t *testing.T) {
 	assert.Equal(t, inv.Totals().Gross+note.Totals().Gross, got.Settlement(today).Balance)
 	assert.Positive(t, got.Settlement(today).Balance)
 }
+
+// A line charged elsewhere (an imported invoice) keeps the amounts it was
+// charged, not quantity x a unit price rounded to the cent; its unit price
+// shows them with their decimals (#301).
+func TestRecordExternal_KeepsTheAmountsALineWasCharged(t *testing.T) {
+	d, files := newDeps(), newMemFiles()
+	in := externalInput()
+	in.Draft.PricesIncludeTax = true
+	in.Draft.Lines = []appinvoices.LineInput{appinvoices.LineInput{Description: "Coffee beans", QuantityMilli: 4000, UnitPriceMinor: 136,
+		VATCodeID: str("sales_low")}.WithCharged(500, 45)}
+
+	inv, err := d.external(t, files).RecordExternal(shopCtx(), in, nil)
+
+	require.NoError(t, err)
+	require.Len(t, inv.Lines, 1)
+	assert.True(t, inv.Lines[0].Copied())
+	assert.Equal(t, int64(545), inv.Totals().Gross, "not 4 x 1.36 = 5.44")
+	assert.Equal(t, int64(500), inv.Totals().Net)
+	assert.Equal(t, int64(13625), inv.Lines[0].UnitPriceE4(inv.PricesIncludeTax))
+}

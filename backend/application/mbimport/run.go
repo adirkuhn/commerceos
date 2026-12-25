@@ -724,6 +724,51 @@ func (r *run) lines(ctx context.Context, details []mbimport.Detail, takes func(l
 	return out, nil
 }
 
+// saleLines are a sales document's lines with the amounts Moneybird
+// charged on each (mbimport.Charged.Charges), and those amounts' check
+// against its total.
+func (r *run) saleLines(ctx context.Context, c mbimport.Charged) ([]Line, mbimport.Charges, error) {
+	lines, err := r.lines(ctx, c.Details, salesLine)
+	if err != nil {
+		return nil, mbimport.Charges{}, err
+	}
+	c.Rates = make([]int, len(lines))
+	for i, l := range lines {
+		c.Rates[i] = r.rateOf(l.VATCodeID)
+	}
+	got, err := c.Charges()
+	if err != nil {
+		return nil, mbimport.Charges{}, err
+	}
+	for i := range lines {
+		net, vat := got.Lines[i].Net, got.Lines[i].VAT
+		lines[i].NetMinor, lines[i].VATMinor = &net, &vat
+	}
+	return lines, got, nil
+}
+
+// rateOf is a VAT code's rate in basis points; 0 for none.
+func (r *run) rateOf(code *string) int {
+	if code == nil {
+		return 0
+	}
+	for _, c := range r.codes {
+		if c.ID == *code {
+			return c.RateBasisPoints
+		}
+	}
+	return 0
+}
+
+// checkCharged lists a sales document whose lines do not come to its
+// total in Moneybird: it came in, to be checked.
+func (r *run) checkCharged(ctx context.Context, step string, source mbimport.ID, got mbimport.Charges) error {
+	if !got.Differs() {
+		return nil
+	}
+	return r.problem(ctx, step, source, got.Difference()+"; check the invoice")
+}
+
 // party is the customer or supplier a contact is here, made when needed.
 func (r *run) party(ctx context.Context, contact mbimport.ID, kind string) (*string, error) {
 	if contact == "" {
@@ -896,13 +941,15 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 	if err != nil {
 		return "", err
 	}
-	lines, err := r.lines(ctx, inv.Details, salesLine)
+	pricesInclTax := inv.PricesAreInclTax != nil && *inv.PricesAreInclTax
+	lines, charges, err := r.saleLines(ctx, mbimport.Charged{Details: inv.Details, TaxTotals: inv.TaxTotals,
+		PricesIncludeTax: pricesInclTax, Discount: inv.Discount, TotalInclTax: inv.Total})
 	if err != nil {
 		return "", err
 	}
 	in := SalesInvoice{CustomerID: customer, Number: mbimport.Text(inv.InvoiceID), Date: date, DueDate: due,
 		Reference: mbimport.Text(inv.Reference), Currency: currency(inv.Currency), Lines: lines,
-		PricesIncludeTax: inv.PricesAreInclTax != nil && *inv.PricesAreInclTax}
+		PricesIncludeTax: pricesInclTax}
 	order, existing, err := r.orderOf(ctx, mbimport.StepSalesInvoices, inv.ID, in.Reference)
 	if err != nil {
 		return "", err
@@ -930,6 +977,9 @@ func (r *run) salesInvoice(ctx context.Context, raw json.RawMessage) (string, er
 		return "", err
 	}
 	r.invoiced(in.Reference, id, order)
+	if err := r.checkCharged(ctx, mbimport.StepSalesInvoices, inv.ID, charges); err != nil {
+		return "", err
+	}
 	return id, r.salePayments(ctx, mbimport.StepSalesInvoices, inv.ID, in.Currency, id, inv.Payments)
 }
 
@@ -998,7 +1048,9 @@ func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, er
 	if err != nil {
 		return "", err
 	}
-	lines, err := r.lines(ctx, e.Details, salesLine)
+	pricesInclTax := e.PricesAreInclTax != nil && *e.PricesAreInclTax
+	lines, charges, err := r.saleLines(ctx, mbimport.Charged{Details: e.Details, TaxTotals: e.TaxTotals,
+		PricesIncludeTax: pricesInclTax, TotalInclTax: e.Total})
 	if err != nil {
 		return "", err
 	}
@@ -1007,7 +1059,7 @@ func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, er
 		number = string(e.ID)
 	}
 	in := SalesInvoice{CustomerID: customer, Number: number, Date: date, DueDate: due, Reference: ref, Currency: currency(e.Currency),
-		Lines: lines, PricesIncludeTax: e.PricesAreInclTax != nil && *e.PricesAreInclTax, SalesOrderID: order}
+		Lines: lines, PricesIncludeTax: pricesInclTax, SalesOrderID: order}
 	if in.FXRateMicros, err = r.bookedRate(ctx, in.Currency, e.Total, e.TotalBase); err != nil {
 		return "", err
 	}
@@ -1027,6 +1079,9 @@ func (r *run) externalSale(ctx context.Context, raw json.RawMessage) (string, er
 		return "", err
 	}
 	r.invoiced(ref, id, order)
+	if err := r.checkCharged(ctx, step, e.ID, charges); err != nil {
+		return "", err
+	}
 	return id, r.salePayments(ctx, step, e.ID, in.Currency, id, e.Payments)
 }
 

@@ -125,6 +125,23 @@ type Detail struct {
 	AmountDecimal   Decimal `json:"amount_decimal"`
 	Description     *string `json:"description"`
 	Price           Decimal `json:"price"`
+	// TotalExclTaxWithDiscount is the line's net after discount as
+	// Moneybird worked it out, unrounded, in the document's currency;
+	// _Base in the administration's. A sales invoice's and a sale
+	// invoiced elsewhere's lines have it; "" where a record lacks it.
+	TotalExclTaxWithDiscount     Decimal `json:"total_price_excl_tax_with_discount"`
+	TotalExclTaxWithDiscountBase Decimal `json:"total_price_excl_tax_with_discount_base"`
+}
+
+// TaxTotal is what a sales document charged at one tax rate: the amount
+// it is charged on (Taxable) and its VAT (Tax), in the document's currency
+// and (Base) in the administration's.
+type TaxTotal struct {
+	TaxRateID   ID      `json:"tax_rate_id"`
+	Taxable     Decimal `json:"taxable_amount"`
+	TaxableBase Decimal `json:"taxable_amount_base"`
+	Tax         Decimal `json:"tax_amount"`
+	TaxBase     Decimal `json:"tax_amount_base"`
 }
 
 // Payment is money received or paid on a document.
@@ -177,6 +194,13 @@ type SalesInvoice struct {
 	// the administration's: together they are the rate it was booked at.
 	Total     Decimal `json:"total_price_incl_tax"`
 	TotalBase Decimal `json:"total_price_incl_tax_base"`
+	// TotalExclTax is the total without VAT (Base: see Total).
+	TotalExclTax     Decimal `json:"total_price_excl_tax"`
+	TotalExclTaxBase Decimal `json:"total_price_excl_tax_base"`
+	// TaxTotals are what it charged per tax rate.
+	TaxTotals []TaxTotal `json:"tax_totals"`
+	// Discount is a discount on the whole invoice, in percent.
+	Discount Decimal `json:"discount"`
 	// Contact is the contact Moneybird writes into the invoice.
 	Contact  *Contact  `json:"contact"`
 	Details  []Detail  `json:"details"`
@@ -200,6 +224,10 @@ type ExternalSalesInvoice struct {
 	// Total and TotalBase: see SalesInvoice.
 	Total     Decimal `json:"total_price_incl_tax"`
 	TotalBase Decimal `json:"total_price_incl_tax_base"`
+	// TotalExclTax and TaxTotals: see SalesInvoice.
+	TotalExclTax     Decimal    `json:"total_price_excl_tax"`
+	TotalExclTaxBase Decimal    `json:"total_price_excl_tax_base"`
+	TaxTotals        []TaxTotal `json:"tax_totals"`
 	// Contact is the contact Moneybird writes into the invoice.
 	Contact     *Contact     `json:"contact"`
 	Details     []Detail     `json:"details"`

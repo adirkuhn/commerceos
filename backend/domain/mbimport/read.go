@@ -18,15 +18,28 @@ var (
 // scaled reads a decimal ("12.50", "-3", "1,5") as a whole number of
 // 1/scale units, rounded half away from zero.
 func scaled(d Decimal, scale int64) (int64, error) {
+	r, ok, err := ratOf(d)
+	if err != nil || !ok {
+		return 0, err
+	}
+	return rounded(r.Mul(r, new(big.Rat).SetInt64(scale)))
+}
+
+// ratOf reads a decimal exactly; false for an empty one.
+func ratOf(d Decimal) (*big.Rat, bool, error) {
 	s := strings.ReplaceAll(strings.TrimSpace(string(d)), ",", ".")
 	if s == "" {
-		return 0, nil
+		return nil, false, nil
 	}
 	r, ok := new(big.Rat).SetString(s)
 	if !ok {
-		return 0, ErrNotAnAmount
+		return nil, false, ErrNotAnAmount
 	}
-	r.Mul(r, new(big.Rat).SetInt64(scale))
+	return r, true, nil
+}
+
+// rounded is r to a whole number, half away from zero.
+func rounded(r *big.Rat) (int64, error) {
 	num, den := r.Num(), r.Denom()
 	q, m := new(big.Int).QuoRem(num, den, new(big.Int))
 	// Half away from zero: compare twice the remainder with the divisor.
