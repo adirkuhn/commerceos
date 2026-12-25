@@ -1,3 +1,5 @@
+//events:delegated application/invoices CorrectImportedSale records invoices.invoice.import_corrected; this file only reads (Store.Links)
+
 package mbimport
 
 import (
