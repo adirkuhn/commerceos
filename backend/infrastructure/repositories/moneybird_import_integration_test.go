@@ -18,6 +18,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -283,4 +284,58 @@ func TestMoneybirdImport_MergesContactsAndHoldsSameNames(t *testing.T) {
 	st, err = svc.Status(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, mbimport.Summary{Merged: 2, Created: 1, ToReview: 0}, st.Summary)
+}
+
+// #301: a sales invoice comes in with the amounts Moneybird charged, not
+// quantity x its price rounded to the cent (4 x 1.36 = 5.44): 4 x 1.3625
+// incl. 21% is 5.45, VAT 0.95 on the rate's total, and the payment of
+// 5.45 pays it without a cent open or paid too much. One whose lines still
+// don't come to its total comes in, listed as a problem.
+func TestMoneybirdImport_KeepsTheAmountsMoneybirdCharged(t *testing.T) {
+	t.Parallel()
+	srv := standInBooks(t, standInBooksOptions{Synced: map[string][]string{
+		"sales_invoices": {
+			`{"id": 10, "contact_id": 30, "invoice_id": "MB-0001", "state": "paid", "invoice_date": "2026-02-01", "currency": "EUR", "prices_are_incl_tax": true,
+			  "total_price_excl_tax": "4.5", "total_price_incl_tax": "5.45",
+			  "details": [{"ledger_account_id": 1, "tax_rate_id": 21, "amount_decimal": "4.0", "description": "Coffee", "price": "1.3625",
+			               "total_price_excl_tax_with_discount": "4.504132231404958677685950413"}],
+			  "tax_totals": [{"tax_rate_id": 21, "taxable_amount": "4.5", "tax_amount": "0.95"}],
+			  "payments": [{"id": 1, "payment_date": "2026-02-10", "price": "5.45"}]}`,
+			`{"id": 11, "contact_id": 30, "invoice_id": "MB-0002", "state": "open", "invoice_date": "2026-02-02", "currency": "EUR",
+			  "total_price_incl_tax": "20.0",
+			  "details": [{"ledger_account_id": 1, "tax_rate_id": 21, "amount_decimal": "1", "description": "Service", "price": "10"}],
+			  "tax_totals": [{"tax_rate_id": 21, "taxable_amount": "10", "tax_amount": "2.1"}]}`,
+		},
+		"financial_mutations": {},
+	}})
+	defer srv.Close()
+	now := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
+	s := newImportShop(t, srv, now)
+
+	_, err := s.svc.Start(s.ctx, "good-token", "100")
+	require.NoError(t, err)
+	require.NoError(t, s.svc.RunDue(context.Background()))
+	st, err := s.svc.Status(s.ctx)
+	require.NoError(t, err)
+	require.Equal(t, mbimport.Done, st.Job.State, "%s %+v", st.Job.LastError, st.Problems)
+	require.Len(t, st.Problems, 1)
+	assert.Equal(t, mbimport.ID("11"), st.Problems[0].SourceID)
+	assert.Equal(t, "the lines come to 12.10, Moneybird's total is 20.00; check the invoice", st.Problems[0].Message)
+	assert.False(t, st.Problems[0].Note)
+
+	id := s.value(`SELECT id FROM invoices WHERE number = 'MB-0001'`)
+	var inv *invoices.Invoice
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		inv, err = repositories.NewInvoiceRepo(s.db).Get(ctx, id)
+		return err
+	}))
+	totals := inv.Totals()
+	assert.Equal(t, int64(545), totals.Gross)
+	assert.Equal(t, int64(450), totals.Net)
+	assert.Equal(t, int64(95), totals.VAT)
+	assert.Equal(t, "1.3625", invoices.DecimalE4(inv.Lines[0].UnitPriceE4(inv.PricesIncludeTax)), "the unit price with its decimals")
+	settled := inv.Settlement(now)
+	assert.Equal(t, invoices.StatePaid, settled.State)
+	assert.Zero(t, settled.Balance)
+	assert.Equal(t, 1, s.count(`SELECT count(*) FROM invoices WHERE number = 'MB-0002'`), "imported all the same")
 }
