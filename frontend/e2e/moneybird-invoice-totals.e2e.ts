@@ -104,7 +104,9 @@ test.describe('Moneybird import: invoice totals', () => {
       expect(staff.status()).toBe(403)
       const empty = await request.fetch(`${API_BASE_URL}/moneybird-import/invoice-totals/apply`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { invoice_ids: [] } })
-      expect(empty.status()).toBe(422)
+      // The contract (minItems: 1) refuses it before the handler.
+      expect(empty.status()).toBe(400)
+      expect(await empty.text()).toContain('VALIDATION_ERROR')
       const notImported = await request.fetch(`${API_BASE_URL}/moneybird-import/invoice-totals/${INVOICE}/typed-total`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, data: { gross_minor: 545 } })
       expect(notImported.status()).toBe(404)
