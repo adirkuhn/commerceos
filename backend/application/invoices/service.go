@@ -83,6 +83,9 @@ type Service struct {
 	dedupe        *Dedupe
 	// repair is nil when the order total repair is not set up.
 	repair *OrderRepair
+	// importFix is nil when imported invoices are not corrected
+	// (WithImportCorrection).
+	importFix *ImportCorrection
 	// payRefs is nil when a source's payment is recorded without looking
 	// for it (see WithPaymentRefs).
 	payRefs paydedupe.Refs

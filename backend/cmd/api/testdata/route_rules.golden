@@ -289,6 +289,8 @@ POST /api/v1/message-templates/preview -> messages.message_templates.preview
 POST /api/v1/moneybird-import -> finance.moneybird_import.create
 POST /api/v1/moneybird-import/administrations -> finance.moneybird_import.administrations
 POST /api/v1/moneybird-import/cancel -> finance.moneybird_import.cancel
+POST /api/v1/moneybird-import/invoice-totals/:invoice_id/typed-total -> finance.moneybird_import_invoice_totals.typed_total
+POST /api/v1/moneybird-import/invoice-totals/apply -> finance.moneybird_import_invoice_totals.apply
 POST /api/v1/moneybird-import/resume -> finance.moneybird_import.resume
 POST /api/v1/moneybird-import/reviews/:kind/:source_id/decision -> finance.moneybird_import_reviews.decision
 DELETE /api/v1/moneybird-import/token -> finance.moneybird_import_token.delete

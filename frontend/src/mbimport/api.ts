@@ -1,6 +1,6 @@
 import { codedRequest, CodedApiError } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Administration, ContactReview, Decision, ImportSetup, MoneybirdImport, PartyKind } from './types'
+import type { Administration, ContactReview, Decision, ImportSetup, InvoiceTotalCase, InvoiceTotals, MoneybirdImport, PartyKind, TypedTotal } from './types'
 
 const url = (path = '') => `${appEnv().VITE_API_BASE_URL}/moneybird-import${path}`
 
@@ -49,4 +49,26 @@ export function resumeImport(token: string, apiToken: string): Promise<Moneybird
 /** Merges a held contact into the record it was held against, or adds it new. */
 export function decideContact(token: string, kind: PartyKind, sourceId: string, decision: Decision): Promise<ContactReview> {
   return codedRequest<ContactReview>('POST', url(`/reviews/${kind}/${encodeURIComponent(sourceId)}/decision`), token, { decision })
+}
+
+/** A page of the check of imported invoice totals (#301), after cursor ('' for the first). Changes nothing. */
+export function checkInvoiceTotals(token: string, cursor = '', limit?: number): Promise<InvoiceTotals> {
+  const q = new URLSearchParams()
+  if (cursor) q.set('cursor', cursor)
+  if (limit) q.set('limit', String(limit))
+  const qs = q.toString()
+  return codedRequest<InvoiceTotals>('GET', url(`/invoice-totals${qs ? `?${qs}` : ''}`), token)
+}
+
+/** The most invoices one apply names. */
+export const MAX_TOTALS_APPLY = 500
+
+/** Corrects the invoices named (at most MAX_TOTALS_APPLY) to Moneybird's amounts; each case says what was done. */
+export function applyInvoiceTotals(token: string, invoiceIds: string[]): Promise<InvoiceTotals> {
+  return codedRequest<InvoiceTotals>('POST', url('/invoice-totals/apply'), token, { invoice_ids: invoiceIds })
+}
+
+/** Corrects an invoice Moneybird cannot give the amounts of to the total typed from its PDF. */
+export function typeInvoiceTotal(token: string, invoiceId: string, total: TypedTotal): Promise<InvoiceTotalCase> {
+  return codedRequest<InvoiceTotalCase>('POST', url(`/invoice-totals/${encodeURIComponent(invoiceId)}/typed-total`), token, total)
 }

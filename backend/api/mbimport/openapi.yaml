@@ -146,6 +146,80 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MoneybirdContactReviewResponse' }
 
+  /moneybird-import/invoice-totals:
+    get:
+      operationId: checkMoneybirdInvoiceTotals
+      summary: Imported sales invoices whose total is not Moneybird's (a page of the check; changes nothing)
+      description: >
+        Before #301 the import worked a sales invoice's lines out from a unit price rounded to the cent, so some are
+        a cent or more off. This reads a page of the sales invoices the import recorded (sent from Moneybird, credit
+        notes, sales invoiced elsewhere; paid or not) in Moneybird again and lists those whose total, net or VAT is not
+        what Moneybird charged, with what applying the check would do (status): correct (corrected in place),
+        filed (booked in a closed year or filed VAT period: never changed, listed with the difference in turnover and
+        VAT for the shop to decide), not_connected (no Moneybird token, or Moneybird refuses it), not_found (Moneybird
+        has no such record) or check_by_hand (the record's lines are not the invoice's, or do not come to its own
+        total). The last three cannot be compared: an invoice is listed for them only when it may be off (a line
+        imported before the fix for another quantity than one, or a balance left open or paid too much); the shop may
+        type its right total from the PDF. The payment is never taken as proof. Call again with next_cursor until it
+        is empty. Owner and admin only (403 otherwise).
+      parameters:
+        - { name: cursor, in: query, required: false, schema: { type: string }, description: next_cursor of the page before; empty for the first. }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 }, description: Invoices per page; 100 when not given. }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdInvoiceTotalsResponse' }
+  /moneybird-import/invoice-totals/apply:
+    post:
+      operationId: applyMoneybirdInvoiceTotals
+      summary: Correct the imported invoices named to Moneybird's amounts
+      description: >
+        Each invoice of invoice_ids (at most 500) is read in Moneybird again and, when its status is correct, its lines
+        take the net and VAT Moneybird charged, in place: its number, dates, original PDF, payments and links stay, no
+        credit note is made and nothing is sent; its entry is posted again (the journal reverses the old one). Filed,
+        not compared and refused ones are listed, not changed; each case says what was done. Running it again changes
+        nothing more. Owner and admin only (403 otherwise).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdInvoiceTotalsInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: what was done
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdInvoiceTotalsResponse' }
+  /moneybird-import/invoice-totals/{invoice_id}/typed-total:
+    post:
+      operationId: typeMoneybirdInvoiceTotal
+      summary: Correct an imported invoice to the total typed from its PDF
+      description: >
+        For an invoice Moneybird cannot give the amounts of (status not_connected, not_found or check_by_hand). Each VAT
+        rate's VAT is worked out on its gross and the cents spread over its lines as Moneybird's own amounts are; only
+        a difference of rounding (a cent per line, plus one) is taken. An invoice of more than one VAT rate needs the
+        gross of each rate (rates), adding up to gross_minor (422 MONEYBIRD_IMPORT_TYPED_PER_RATE otherwise). 404 for
+        an invoice not imported; 422 for one Moneybird has (MONEYBIRD_IMPORT_TYPED_NOT_NEEDED) or in a filed period
+        (INVOICE_IMPORT_PERIOD_FILED). Owner and admin only (403 otherwise).
+      parameters:
+        - { name: invoice_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneybirdTypedTotal' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: the invoice as corrected
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MoneybirdInvoiceTotalCaseResponse' }
+
 components:
   responses:
     Error:
@@ -155,6 +229,72 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    MoneybirdInvoiceTotalCase:
+      type: object
+      required: [invoice_id, number, currency, status, before_gross_minor, before_net_minor, before_vat_minor, right_gross_minor, right_net_minor, right_vat_minor,
+        difference_minor, net_difference_minor, vat_difference_minor, paid_minor, state, state_after, balance_after_minor, vat_rates, applied, error]
+      properties:
+        invoice_id: { type: string }
+        number: { type: string }
+        currency: { type: string }
+        status: { type: string, enum: [correct, filed, not_connected, not_found, check_by_hand] }
+        before_gross_minor: { type: integer, format: int64, description: The invoice's total as stored. }
+        before_net_minor: { type: integer, format: int64 }
+        before_vat_minor: { type: integer, format: int64 }
+        right_gross_minor: { type: integer, format: int64, nullable: true, description: "Moneybird's total (or the typed one's); null when not known." }
+        right_net_minor: { type: integer, format: int64, nullable: true }
+        right_vat_minor: { type: integer, format: int64, nullable: true }
+        difference_minor: { type: integer, format: int64, description: The right total less the stored one; 0 when not known. }
+        net_difference_minor: { type: integer, format: int64, description: The difference in turnover (net); 0 when not known. }
+        vat_difference_minor: { type: integer, format: int64, description: The difference in VAT; 0 when not known. }
+        paid_minor: { type: integer, format: int64, description: Received for it, less paid back. }
+        state: { type: string, enum: ['', open, overdue, paid, refund_due], description: How it is paid now. }
+        state_after: { type: string, enum: ['', open, overdue, paid, refund_due], description: "How it is paid with the right total; empty when not known." }
+        balance_after_minor: { type: integer, format: int64, description: What is left to pay with the right total. }
+        vat_rates: { type: array, items: { type: integer }, description: "The invoice's VAT rates in basis points, for a total typed per rate." }
+        applied: { type: boolean, description: Corrected by this call. }
+        error: { type: string, description: Why it was not corrected; empty otherwise. }
+    MoneybirdInvoiceTotals:
+      type: object
+      required: [connected, checked, total, next_cursor, cases]
+      properties:
+        connected: { type: boolean, description: "Moneybird could be read: a token is saved and accepted." }
+        checked: { type: integer, description: How many invoices this call read. }
+        total: { type: integer, description: How many sales the import recorded in all. }
+        next_cursor: { type: string, description: To read the next page; empty after the last. }
+        cases:
+          type: array
+          items: { $ref: '#/components/schemas/MoneybirdInvoiceTotalCase' }
+    MoneybirdInvoiceTotalsResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdInvoiceTotals' }
+    MoneybirdInvoiceTotalCaseResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/MoneybirdInvoiceTotalCase' }
+    MoneybirdInvoiceTotalsInput:
+      type: object
+      required: [invoice_ids]
+      properties:
+        invoice_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string } }
+    MoneybirdTypedTotal:
+      type: object
+      required: [gross_minor]
+      properties:
+        gross_minor: { type: integer, format: int64, description: The invoice's total incl. VAT as its PDF shows it, in cents. }
+        rates:
+          type: array
+          description: With more than one VAT rate, the total incl. VAT of each rate.
+          items: { $ref: '#/components/schemas/MoneybirdTypedRate' }
+    MoneybirdTypedRate:
+      type: object
+      required: [vat_rate_basis_points, gross_minor]
+      properties:
+        vat_rate_basis_points: { type: integer }
+        gross_minor: { type: integer, format: int64 }
     MoneybirdToken:
       type: object
       required: [token]

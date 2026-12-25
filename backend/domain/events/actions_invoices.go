@@ -109,6 +109,11 @@ var (
 var (
 	InvoiceCorrected = defineAction("invoices.invoice.corrected",
 		"An issued invoice made from a sales order, never sent and in an open period, came to another total than its order (VAT worked out again instead of copied), or put a line under another VAT code than its order line's: its lines took the order lines' amounts and codes as charged and its entry is posted again. data: sales_order_id, reason (total or vat_code), gross_before_minor_units, gross_minor_units, vat_before_minor_units, vat_minor_units, vat_codes_before, vat_codes (each line's VAT code id).")
+	// #301: an invoice the bookkeeping import brought in, corrected to
+	// the amounts its bookkeeping charged (application/invoices
+	// CorrectImportedSale).
+	InvoiceImportCorrected = defineAction("invoices.invoice.import_corrected",
+		"An issued invoice the bookkeeping import recorded from elsewhere had its lines worked out from a unit price rounded to the cent: its lines took, in place, the net and VAT its bookkeeping charged (read there again, or typed from its PDF), and its entry is posted again. Its number, dates, file and payments stay; no credit note is made and nothing is sent. Never in a closed year or filed VAT period. data: number, currency, source (bookkeeping or typed), gross_before_minor_units, gross_minor_units, net_before_minor_units, net_minor_units, vat_before_minor_units, vat_minor_units.")
 	InvoiceReissued = defineAction("invoices.invoice.reissued",
 		"An issued invoice made from a sales order, sent or booked in a filed period, came to another total than its order or put a line under another VAT code than its order line's: a credit note cancels it in full, a new invoice copied from the order replaces it (the order's invoice now), and its payments moved onto the new one; those are posted again. data: sales_order_id, reason (total or vat_code), credit_note_id, invoice_id (the new one), payments, repost (the documents posted again as type:id).")
 )

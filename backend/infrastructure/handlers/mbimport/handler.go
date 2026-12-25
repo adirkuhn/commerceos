@@ -36,6 +36,7 @@ type Service interface {
 	Setup(ctx context.Context) (*appmb.Setup, error)
 	SaveToken(ctx context.Context, token string) (*appmb.Setup, error)
 	RemoveToken(ctx context.Context) (*appmb.Setup, error)
+	TotalsService
 }
 
 type Handler struct{ svc Service }
@@ -55,7 +56,7 @@ func (s Sealer) Open(sealed []byte) (string, error) { return crypto.Decrypt(s.Se
 // NewService wires the importer; the API and the scheduler share it.
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage, secret string) *appmb.Service {
 	return appmb.NewService(appmb.Deps{DB: db, Store: repositories.NewMoneybirdImportRepo(db), Source: moneybirdapi.Source{},
-		Sealer: Sealer{Secret: secret}, Targets: mbimporttargets.New(db, outbox, files), Outbox: outbox})
+		Sealer: Sealer{Secret: secret}, Targets: mbimporttargets.New(db, outbox, files), Sales: mbimporttargets.NewSales(db, outbox), Outbox: outbox})
 }
 
 // Register mounts the API on rg: owners and admins see the import, only
@@ -82,7 +83,7 @@ func fail(c *gin.Context, err error) {
 		return false
 	}
 	switch {
-	case errors.Is(err, mbimport.ErrNotFound):
+	case errors.Is(err, mbimport.ErrNotFound), errors.Is(err, appmb.ErrInvoiceNotImported):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, mbimport.ErrOwnerOnly):
 		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)

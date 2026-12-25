@@ -92,3 +92,50 @@ export const notStarted = (j: MoneybirdImport) =>
 
 /** An import that may still run: the page keeps checking on it. */
 export const isActive = (s: ImportState) => s === 'queued' || s === 'running'
+
+/** What the check of imported invoice totals found an invoice to be (#301). */
+export type InvoiceTotalStatus = 'correct' | 'filed' | 'not_connected' | 'not_found' | 'check_by_hand'
+
+export type InvoicePaymentState = '' | 'open' | 'overdue' | 'paid' | 'refund_due'
+
+/** An imported sales invoice whose total is not, or may not be, Moneybird's (GET /moneybird-import/invoice-totals). */
+export interface InvoiceTotalCase {
+  invoice_id: string
+  number: string
+  currency: string
+  status: InvoiceTotalStatus
+  before_gross_minor: number
+  before_net_minor: number
+  before_vat_minor: number
+  /** Moneybird's (or the typed) total; null when not known. */
+  right_gross_minor: number | null
+  right_net_minor: number | null
+  right_vat_minor: number | null
+  difference_minor: number
+  net_difference_minor: number
+  vat_difference_minor: number
+  paid_minor: number
+  state: InvoicePaymentState
+  state_after: InvoicePaymentState
+  balance_after_minor: number
+  /** The invoice's VAT rates in basis points. */
+  vat_rates: number[]
+  applied: boolean
+  error: string
+}
+
+/** A page of the check (or what applying it did). */
+export interface InvoiceTotals {
+  connected: boolean
+  checked: number
+  total: number
+  /** '' after the last page. */
+  next_cursor: string
+  cases: InvoiceTotalCase[]
+}
+
+/** The right total typed from the invoice's PDF; rates with more than one VAT rate. */
+export interface TypedTotal {
+  gross_minor: number
+  rates?: { vat_rate_basis_points: number; gross_minor: number }[]
+}
