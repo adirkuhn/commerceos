@@ -13,7 +13,9 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -353,4 +355,51 @@ func TestInvoiceRepo_ListByIDsKeepsTheOrderOfTheIDs(t *testing.T) {
 		assert.Empty(t, none)
 		return nil
 	}))
+}
+
+// Around midnight the shop's time zone decides what is overdue: the
+// service passes the shop's day to the query, not the database's.
+func TestInvoiceService_OverdueByTheShopsDayAroundMidnight(t *testing.T) {
+	t.Parallel()
+	gdb, dsn := newIntegrationDBAndDSN(t)
+	app := newAppRoleDB(t, dsn)
+	tenantID, ctx := newTestTenant()
+	settings := repositories.NewTenantSettingsRepo(gdb)
+	zone := func(tz string) {
+		require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+			return settings.Upsert(ctx, &settingsDomain.TenantSettings{TenantID: tenantID, DefaultCurrency: "EUR", Language: "nl",
+				DefaultTaxCountry: "NL", Timezone: tz})
+		}))
+	}
+	var id string
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		require.NoError(t, tx(ctx).Raw(`INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date)
+			VALUES (?, 'EUR', 'issued', 'M-1', DATE '2026-11-12', DATE '2026-11-26') RETURNING id`, tenantID).Scan(&id).Error)
+		return tx(ctx).Exec(`INSERT INTO invoice_lines (tenant_id, invoice_id, position, quantity_milli, unit_price_minor)
+			VALUES (?, ?, 0, 1000, 1250)`, tenantID, id).Error
+	}))
+	overdueAt := func(now time.Time) []string {
+		t.Helper()
+		svc := appinvoices.NewService(app, repositories.NewInvoiceRepo(app), repositories.NewCustomerRepo(app), nil,
+			repositories.NewVATCodeRepo(app), repositories.NewTenantSettingsRepo(app), repositories.NewOutboxRepository(app)).
+			WithClock(func() time.Time { return now })
+		list, total, err := svc.List(ctx, invoices.Filter{PerPage: 50}, invoices.StateOverdue)
+		require.NoError(t, err)
+		require.Len(t, list, total)
+		return numbers(list)
+	}
+	beforeMidnight := time.Date(2026, 11, 26, 22, 30, 0, 0, time.UTC) // 23:30 in Amsterdam
+	afterMidnight := time.Date(2026, 11, 26, 23, 30, 0, 0, time.UTC)  // 00:30 on the 27th in Amsterdam
+	nextUTCDay := time.Date(2026, 11, 27, 3, 0, 0, 0, time.UTC)       // 22:00 on the 26th in New York
+
+	zone("Europe/Amsterdam")
+	assert.Empty(t, overdueAt(beforeMidnight), "still the due date in Amsterdam")
+	assert.Equal(t, []string{"M-1"}, overdueAt(afterMidnight), "the day after in Amsterdam, while still the due date in UTC")
+
+	zone("")
+	assert.Empty(t, overdueAt(afterMidnight), "a shop without a time zone keeps UTC's day")
+	assert.Equal(t, []string{"M-1"}, overdueAt(nextUTCDay))
+
+	zone("America/New_York")
+	assert.Empty(t, overdueAt(nextUTCDay), "still the due date in New York")
 }
