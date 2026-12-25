@@ -26,8 +26,11 @@ type Deps struct {
 	Source  Source
 	Sealer  Sealer
 	Targets Targets
-	Outbox  eventrecord.Enqueuer
-	Now     func() time.Time
+	// Sales are the invoices the check of imported totals reads and
+	// corrects (#301); nil leaves the check off.
+	Sales  Sales
+	Outbox eventrecord.Enqueuer
+	Now    func() time.Time
 }
 
 // Service runs the import use cases.

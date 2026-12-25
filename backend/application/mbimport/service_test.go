@@ -260,6 +260,8 @@ type reader struct {
 	// "download".
 	calls       map[string]int
 	downloadErr error
+	// fetchErr fails FetchByIDs.
+	fetchErr error
 }
 
 func (r *reader) count(key string) {
@@ -336,6 +338,9 @@ func (r *reader) SyncIDsIn(_ context.Context, _, kind, period string) ([]mbimpor
 }
 func (r *reader) FetchByIDs(_ context.Context, _, kind string, ids []mbimport.ID) ([]json.RawMessage, error) {
 	r.count("fetch:" + kind)
+	if r.fetchErr != nil {
+		return nil, r.fetchErr
+	}
 	if len(ids) > 100 {
 		return nil, fmt.Errorf("moneybird reads at most 100 records at a time, asked %d", len(ids))
 	}
