@@ -320,6 +320,10 @@ func TestTypeInvoiceTotal(t *testing.T) {
 	assert.ErrorIs(t, err, appmb.ErrInvoiceNotImported)
 	_, err = f.svc.TypeInvoiceTotal(ownerCtx(), "f", 900, nil)
 	assert.ErrorIs(t, err, mbimport.ErrTypedNotRounding)
+	f.sales.fixErr = invoices.ErrImportPeriodFiled
+	_, err = f.svc.TypeInvoiceTotal(ownerCtx(), "f", 545, nil)
+	assert.ErrorIs(t, err, invoices.ErrImportPeriodFiled, "a refusal keeps its code")
+	f.sales.fixErr = nil
 
 	two := f.sales.byID["f"]
 	two.Invoice.Lines = append(two.Invoice.Lines, invoices.Line{ID: "f-l2", Description: "Mug", QuantityMilli: 1000, UnitPriceMinor: 1210,

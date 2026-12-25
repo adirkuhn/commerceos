@@ -232,7 +232,13 @@ func (s *Service) CorrectInvoiceTotals(ctx context.Context, ids []string) (*Tota
 			continue
 		}
 		if j.c.Status == mbimport.TotalCorrect {
-			if err := s.apply(ctx, &j.c, j.charges, false); err != nil {
+			var coded *errs.Coded
+			err := s.correct(ctx, &j.c, j.charges, false)
+			switch {
+			case errors.As(err, &coded):
+				// Refused (changed meanwhile): said, and the others go on.
+				j.c.Error = err.Error()
+			case err != nil:
 				return nil, fmt.Errorf("correctInvoiceTotals: %w", err)
 			}
 		}
@@ -285,24 +291,16 @@ func (s *Service) TypeInvoiceTotal(ctx context.Context, invoiceID string, gross 
 		return nil, err
 	}
 	c := j.c
-	if err := s.apply(ctx, &c, lineCharges(got), true); err != nil {
+	if err := s.correct(ctx, &c, lineCharges(got), true); err != nil {
 		return nil, fmt.Errorf("typeInvoiceTotal: %w", err)
-	}
-	if c.Error != "" {
-		return nil, fmt.Errorf("typeInvoiceTotal: %s", c.Error)
 	}
 	return &c, nil
 }
 
-// apply corrects c's invoice to charges; a refusal is kept as c.Error.
-func (s *Service) apply(ctx context.Context, c *TotalCase, charges []invoices.LineCharge, typed bool) error {
+// correct corrects c's invoice to charges and fills in what it came to.
+func (s *Service) correct(ctx context.Context, c *TotalCase, charges []invoices.LineCharge, typed bool) error {
 	done, err := s.d.Sales.CorrectImportedSale(ctx, c.InvoiceID, charges, typed)
-	var coded *errs.Coded
-	switch {
-	case errors.As(err, &coded):
-		c.Error = err.Error()
-		return nil
-	case err != nil:
+	if err != nil {
 		return err
 	}
 	after := done.After
