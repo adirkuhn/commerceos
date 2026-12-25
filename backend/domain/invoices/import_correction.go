@@ -22,6 +22,10 @@ var (
 	// bookkeeping's record (changed here), so they cannot be matched.
 	ErrImportLinesChanged = errs.New("INVOICE_IMPORT_LINES_CHANGED",
 		"the invoice's lines are not those of its bookkeeping record: check it by hand")
+	// ErrImportPeriodFiled: booked in a closed year or filed VAT period,
+	// the invoice is not changed; the shop decides what to do.
+	ErrImportPeriodFiled = errs.New("INVOICE_IMPORT_PERIOD_FILED",
+		"the invoice is booked in a closed year or filed VAT period and is not changed")
 )
 
 // LineCharge is a line's net and VAT, in minor units, as charged where

@@ -169,7 +169,9 @@ var JournalPostingRoutes = map[string]postingRoute{
 	// A corrected invoice posts again; a reissued one's payments moved
 	// onto the new invoice (and their bank transactions) post again.
 	events.InvoiceCorrected.Subject: syncEntity(posting.SalesInvoice),
-	events.InvoiceReissued.Subject:  syncMergedParty,
+	// So does an imported one corrected to its bookkeeping's amounts.
+	events.InvoiceImportCorrected.Subject: syncEntity(posting.SalesInvoice),
+	events.InvoiceReissued.Subject:        syncMergedParty,
 	// A reopened invoice is a draft again: its entry is reversed now, not
 	// at the nightly catch-up, and posted anew when it is issued again.
 	events.InvoiceReopened.Subject: syncEntity(posting.SalesInvoice),
