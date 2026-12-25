@@ -5,11 +5,15 @@ package repositories_test
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+
+	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -113,6 +117,106 @@ func TestInvoiceRepo_PageFastAtVolume(t *testing.T) {
 			return err
 		}
 		_, err := repo.Count(ctx, invoices.Filter{})
+		return err
+	})
+	assertIndexCond(t, plans, "invoices")
+}
+
+// countingInvoices counts the invoices a service reads in full.
+type countingInvoices struct {
+	*repositories.InvoiceRepo
+	full int
+}
+
+func (c *countingInvoices) List(ctx context.Context, f invoices.Filter) ([]invoices.Invoice, error) {
+	out, err := c.InvoiceRepo.List(ctx, f)
+	c.full += len(out)
+	return out, err
+}
+
+func (c *countingInvoices) ListByIDs(ctx context.Context, ids []string) ([]invoices.Invoice, error) {
+	out, err := c.InvoiceRepo.ListByIDs(ctx, ids)
+	c.full += len(out)
+	return out, err
+}
+
+// seedInvoiceVolume saves n issued invoices of the tenant in ctx with 5.7
+// lines each (some copied, three rates, prices with and without VAT), a
+// partial payment on every third, a credit note on every hundredth, and
+// one in 240 past its due date.
+func seedInvoiceVolume(t *testing.T, ctx context.Context, gdb *gorm.DB, tenantID, prefix string, n int) {
+	t.Helper()
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error) }
+		exec(`INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date, prices_include_tax, bill_to_name)
+			SELECT ?, 'EUR', 'issued', ? || lpad(g::text, 5, '0'), DATE '2025-01-01' + g / 30,
+				CASE WHEN g % 240 = 0 THEN DATE '2026-11-01' ELSE DATE '2026-12-31' END, g % 2 = 0, 'Customer ' || (g % 50)
+			FROM generate_series(1, ?) g`, tenantID, prefix, n)
+		exec(`WITH numbered AS (SELECT id, row_number() OVER (ORDER BY number) AS rn FROM invoices WHERE tenant_id = ?)
+			INSERT INTO invoice_lines (tenant_id, invoice_id, position, quantity_milli, unit_price_minor, vat_rate_basis_points, net_minor, vat_minor)
+			SELECT ?, i.id, k, 1000 + (k % 7) * 250, 100 + (k * 37) % 900, (ARRAY[0, 900, 2100])[1 + k % 3],
+				CASE WHEN k % 4 = 0 THEN 1000 END, CASE WHEN k % 4 = 0 THEN 210 END
+			FROM generate_series(0, ? - 1) k JOIN numbered i ON i.rn = k % ? + 1`, tenantID, tenantID, n*57/10, n)
+		exec(`INSERT INTO invoice_payments (tenant_id, invoice_id, paid_on, amount_minor)
+			SELECT tenant_id, id, DATE '2026-11-20', 500 FROM invoices WHERE tenant_id = ? AND substr(number, 3)::int % 3 = 0`, tenantID)
+		exec(`WITH credited AS (SELECT id, number FROM invoices WHERE tenant_id = ? AND substr(number, 3)::int % 100 = 1),
+			notes AS (INSERT INTO invoices (tenant_id, currency, status, number, issue_date, due_date, credits_invoice_id)
+				SELECT ?, 'EUR', 'issued', 'C' || number, DATE '2026-11-02', DATE '2026-11-02', id FROM credited RETURNING id)
+			INSERT INTO invoice_lines (tenant_id, invoice_id, position, quantity_milli, unit_price_minor)
+			SELECT ?, id, 0, -1000, 250 FROM notes`, tenantID, tenantID, tenantID)
+		return nil
+	}))
+}
+
+// TestInvoiceService_StatePageFastAtVolume: a list by payment state works
+// the state out in the database and reads only the page in full (#300),
+// as the app role, so RLS is in the plan.
+func TestInvoiceService_StatePageFastAtVolume(t *testing.T) {
+	t.Parallel()
+	gdb, dsn := newIntegrationDBAndDSN(t)
+	app := newAppRoleDB(t, dsn)
+	tenantID, ctx := newTestTenant()
+	otherID, otherCtx := newTestTenant()
+	n := volume(10000, 600)
+	seedInvoiceVolume(t, ctx, gdb, tenantID, "V-", n)
+	seedInvoiceVolume(t, otherCtx, gdb, otherID, "W-", n)
+	require.NoError(t, gdb.Exec(`ANALYZE invoices; ANALYZE invoice_lines; ANALYZE invoice_payments`).Error)
+
+	repo := &countingInvoices{InvoiceRepo: repositories.NewInvoiceRepo(app)}
+	day := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
+	svc := appinvoices.NewService(app, repo, repositories.NewCustomerRepo(app), nil, repositories.NewVATCodeRepo(app),
+		repositories.NewTenantSettingsRepo(app), repositories.NewOutboxRepository(app)).WithClock(func() time.Time { return day })
+
+	overdue := n / 240
+	var took []time.Duration
+	for range 3 {
+		repo.full = 0
+		start := time.Now()
+		list, total, err := svc.List(ctx, invoices.Filter{Page: 1, PerPage: 50}, invoices.StateOverdue)
+		took = append(took, time.Since(start))
+		require.NoError(t, err)
+		assert.Equal(t, overdue, total)
+		assert.Len(t, list, min(overdue, 50))
+		assert.LessOrEqual(t, repo.full, 50, "at most a page read in full")
+		for _, inv := range list {
+			assert.Equal(t, tenantID, inv.TenantID)
+		}
+	}
+	slices.Sort(took)
+	t.Logf("state=overdue over %d invoices, %d lines: %v", n, n*57/10, took)
+	if atVolume {
+		assert.Less(t, took[1], 200*time.Millisecond, "the issue's bound, median of 3")
+	}
+
+	repo.full = 0
+	list, total, err := svc.List(ctx, invoices.Filter{Page: 2, PerPage: 50}, invoices.StateOpen)
+	require.NoError(t, err)
+	assert.Len(t, list, 50)
+	assert.Greater(t, total, n/2)
+	assert.Equal(t, 50, repo.full, "the page, no more")
+
+	plans := queryPlans(t, ctx, app, func(ctx context.Context) error {
+		_, _, err := repositories.NewInvoiceRepo(app).StatePage(ctx, invoices.Filter{PerPage: 50}, invoices.StateOverdue, day)
 		return err
 	})
 	assertIndexCond(t, plans, "invoices")

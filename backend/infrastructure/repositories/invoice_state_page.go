@@ -23,14 +23,13 @@ func roundDivSQL(n, d string) string {
 	return fmt.Sprintf("(CASE WHEN ((%[1]s) < 0) <> ((%[2]s) < 0) THEN -((-(%[1]s) + (%[2]s) / 2) / (%[2]s)) ELSE ((%[1]s) + (%[2]s) / 2) / (%[2]s) END)", n, d)
 }
 
-// settledSQL ends in the CTE settled: per invoice of base (a ? for the
-// filtered invoices) its sort keys, due date and balance -- gross, plus
-// its issued credit notes, less its payments.
-var settledSQL = `WITH base AS (?),
+// settledSQL ends in the CTE settled: per invoice of base (the first ?,
+// settledBase) its sort keys, due date and balance -- gross, plus its
+// issued credit notes (the second ?, issuedNotes), less its payments.
+var settledSQL = `WITH base AS (?), issued_notes AS (?),
 notes AS (
 	SELECT c.id, c.tenant_id, c.credits_invoice_id AS invoice_id, c.prices_include_tax
-	FROM invoices c JOIN base b ON b.id = c.credits_invoice_id AND c.tenant_id = b.tenant_id
-	WHERE c.status = 'issued'),
+	FROM issued_notes c JOIN base b ON b.id = c.credits_invoice_id AND c.tenant_id = b.tenant_id),
 docs AS (
 	SELECT id, tenant_id, prices_include_tax FROM base
 	UNION ALL SELECT id, tenant_id, prices_include_tax FROM notes),
@@ -81,6 +80,14 @@ func settledBase(ctx context.Context, tx *gorm.DB, f invoices.Filter) *gorm.DB {
 		Select("id, tenant_id, issue_date, number, created_at, due_date, prices_include_tax")
 }
 
+// issuedNotes is the shop's issued credit notes, read through the
+// tenant's index.
+func issuedNotes(ctx context.Context, tx *gorm.DB) *gorm.DB {
+	return ownTenant(ctx, tx.Model(&invoiceModel{})).
+		Where("status = ? AND credits_invoice_id IS NOT NULL", string(invoices.Issued)).
+		Select("id, tenant_id, credits_invoice_id, prices_include_tax")
+}
+
 func (r *InvoiceRepo) StatePage(ctx context.Context, f invoices.Filter, state invoices.PaymentState, today time.Time) ([]string, int, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -99,7 +106,7 @@ func (r *InvoiceRepo) StatePage(ctx context.Context, f invoices.Filter, state in
 SELECT t.total, p.id FROM (SELECT count(*) AS total FROM matched) t
 LEFT JOIN LATERAL (SELECT * FROM matched ORDER BY ` + invoiceOrder + ` LIMIT ? OFFSET ?) p ON true
 ORDER BY p.issue_date DESC NULLS FIRST, p.number DESC NULLS FIRST, p.created_at DESC, p.id DESC`
-	if err := tx.Raw(q, settledBase(ctx, tx, f), today.Format(time.DateOnly), string(state), per, max(f.Page-1, 0)*per).
+	if err := tx.Raw(q, settledBase(ctx, tx, f), issuedNotes(ctx, tx), today.Format(time.DateOnly), string(state), per, max(f.Page-1, 0)*per).
 		Scan(&rows).Error; err != nil {
 		return nil, 0, fmt.Errorf("invoiceRepo.StatePage: %w", err)
 	}
@@ -132,7 +139,7 @@ func (r *InvoiceRepo) settledStates(ctx context.Context, f invoices.Filter, toda
 	}
 	var rows []settledState
 	if err := tx.Raw(settledSQL+`SELECT id, balance, `+stateSQL+` AS state FROM settled ORDER BY `+invoiceOrder,
-		settledBase(ctx, tx, f), today.Format(time.DateOnly)).Scan(&rows).Error; err != nil {
+		settledBase(ctx, tx, f), issuedNotes(ctx, tx), today.Format(time.DateOnly)).Scan(&rows).Error; err != nil {
 		return nil, fmt.Errorf("invoiceRepo settled states: %w", err)
 	}
 	return rows, nil
