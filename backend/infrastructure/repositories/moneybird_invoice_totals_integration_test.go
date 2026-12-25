@@ -10,8 +10,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	journalapp "github.com/adirkuhn/commerceos/application/journal"
+	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	postingapp "github.com/adirkuhn/commerceos/application/posting"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/ledger"

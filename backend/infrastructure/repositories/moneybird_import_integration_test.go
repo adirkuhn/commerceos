@@ -174,7 +174,7 @@ func newImportShop(t *testing.T, srv *httptest.Server, now time.Time) importTest
 	svc := appmb.NewService(appmb.Deps{DB: gdb, Store: repositories.NewMoneybirdImportRepo(gdb),
 		Source: moneybirdapi.Source{BaseURL: srv.URL + "/api/v2"}, Sealer: mbhandler.Sealer{Secret: "integration-secret"},
 		Targets: mbimporttargets.New(gdb, outbox, storage.NewLocalStorage(t.TempDir(), "http://files.example.com")),
-		Sales: mbimporttargets.NewSales(gdb, outbox), Outbox: outbox,
+		Sales:   mbimporttargets.NewSales(gdb, outbox), Outbox: outbox,
 		Now: func() time.Time { return now }})
 	count := func(q string, args ...any) int {
 		var n int
