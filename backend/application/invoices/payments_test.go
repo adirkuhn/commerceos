@@ -2,6 +2,7 @@ package invoices_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -181,7 +182,8 @@ func TestList_ByPaymentState(t *testing.T) {
 	require.Len(t, list, 1)
 	assert.Equal(t, 1, total)
 	assert.Equal(t, paidOne.ID, list[0].ID)
-	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true, Unlimited: true}, d.repo.lastFilter)
+	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true}, d.repo.stateFilter)
+	assert.Equal(t, [][]string{{paidOne.ID}}, d.repo.byIDs, "only the page is read in full")
 
 	later := d.service(t).WithClock(func() time.Time { return today.AddDate(0, 2, 0) })
 	list, _, err = later.List(shopCtx(), invoices.Filter{}, invoices.StateOverdue)
@@ -218,13 +220,40 @@ func TestList_PagesAStateInTheService(t *testing.T) {
 	assert.Equal(t, 3, total, "the count of every match, not of the page")
 	require.Len(t, page, 1)
 	assert.Equal(t, all[2].ID, page[0].ID)
-	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true, Unlimited: true}, d.repo.lastFilter,
-		"the state is worked out over every issued invoice, then paged")
+	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true, Page: 2, PerPage: 2}, d.repo.stateFilter,
+		"the store works the state out and pages")
+	assert.Equal(t, []string{all[2].ID}, d.repo.byIDs[len(d.repo.byIDs)-1], "only the page is read in full")
 
 	past, total, err := d.service(t).List(shopCtx(), invoices.Filter{Page: 3, PerPage: 2}, invoices.StatePaid)
 	require.NoError(t, err)
 	assert.Empty(t, past)
 	assert.Equal(t, 3, total)
+}
+
+func TestList_AStateKeepsTheOtherFiltersAndAsksForIssuedInvoices(t *testing.T) {
+	d := newDeps()
+	ext := true
+
+	_, _, err := d.service(t).List(shopCtx(), invoices.Filter{Status: invoices.Draft, CustomerID: "cust-1", Query: "2026",
+		External: &ext, Unlimited: true, PerPage: 50}, invoices.StateOpen)
+
+	require.NoError(t, err)
+	assert.Equal(t, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true, CustomerID: "cust-1", Query: "2026",
+		External: &ext, PerPage: 50}, d.repo.stateFilter, "a state is of issued invoices, always one page")
+	assert.Equal(t, today.Format(time.DateOnly), d.repo.stateToday.Format(time.DateOnly), "the shop's day")
+}
+
+func TestList_AStateFailsWithTheStore(t *testing.T) {
+	d := newDeps()
+	issuedInvoice(t, d)
+	d.repo.stateErr = errors.New("db down")
+
+	_, _, err := d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StateOpen)
+	assert.ErrorContains(t, err, "listInvoices: db down")
+
+	d.repo.stateErr, d.repo.byIDsErr = nil, errors.New("lines gone")
+	_, _, err = d.service(t).List(shopCtx(), invoices.Filter{}, invoices.StateOpen)
+	assert.ErrorContains(t, err, "listInvoices: lines gone")
 }
 
 func lastEvent(t *testing.T, d deps) eventrecordtest.Event {
