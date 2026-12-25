@@ -56,6 +56,12 @@ type Line struct {
 	UnitPriceE4     int64
 	VATCodeID       *string
 	LedgerAccountID *string
+	// NetMinor and VATMinor are what a sales line was charged in
+	// Moneybird (mbimport.Charged), both set or both nil: kept as the
+	// invoice line's amounts, not quantity x the unit price to the cent.
+	// nil on a purchase line, which keeps its exact unit price.
+	NetMinor *int64
+	VATMinor *int64
 }
 
 // File is an attachment or an original.
