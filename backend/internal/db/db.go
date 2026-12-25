@@ -25,7 +25,7 @@ import (
 // default across such different process shapes (cmd/api serves
 // concurrent HTTP requests; a backfill script runs once, alone).
 func Open(dsn string, maxOpenConns int) (*gorm.DB, error) {
-	gormDB, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	gormDB, err := openGorm(postgres.Open(dsn), defaultLogger())
 	if err != nil {
 		return nil, err
 	}
