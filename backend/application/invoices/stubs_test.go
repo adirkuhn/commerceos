@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/stretchr/testify/require"
@@ -51,6 +52,14 @@ type memInvoices struct {
 	lastFilter invoices.Filter
 	// locked are the invoices read for update, in order.
 	locked []string
+	// stateFilter and stateToday are what StatePage was last asked for;
+	// stateErr fails it.
+	stateFilter invoices.Filter
+	stateToday  time.Time
+	stateErr    error
+	// byIDs are the ids each ListByIDs read in full; byIDsErr fails it.
+	byIDs    [][]string
+	byIDsErr error
 }
 
 func newMemInvoices() *memInvoices {
@@ -156,6 +165,45 @@ func (m *memInvoices) Count(ctx context.Context, f invoices.Filter) (int, error)
 	list, err := m.List(ctx, f)
 	return len(list), err
 }
+
+// StatePage works the state out with Settlement, over List's order.
+func (m *memInvoices) StatePage(ctx context.Context, f invoices.Filter, state invoices.PaymentState, today time.Time) ([]string, int, error) {
+	m.stateFilter, m.stateToday = f, today
+	if m.stateErr != nil {
+		return nil, 0, m.stateErr
+	}
+	list, err := m.List(ctx, invoices.Filter{Status: invoices.Issued, WithoutCreditNotes: true})
+	if err != nil {
+		return nil, 0, err
+	}
+	var ids []string
+	for _, inv := range list {
+		if inv.Settlement(today).State == state {
+			ids = append(ids, inv.ID)
+		}
+	}
+	per := f.PerPage
+	if per <= 0 {
+		per = 500
+	}
+	from := min(max(f.Page-1, 0)*per, len(ids))
+	return ids[from:min(from+per, len(ids))], len(ids), nil
+}
+
+func (m *memInvoices) ListByIDs(_ context.Context, ids []string) ([]invoices.Invoice, error) {
+	m.byIDs = append(m.byIDs, append([]string(nil), ids...))
+	if m.byIDsErr != nil {
+		return nil, m.byIDsErr
+	}
+	out := []invoices.Invoice{}
+	for _, id := range ids {
+		if inv, ok := m.byID[id]; ok {
+			out = append(out, m.read(inv))
+		}
+	}
+	return out, nil
+}
+
 func (m *memInvoices) FindBySalesOrder(_ context.Context, id string) (*invoices.Invoice, error) {
 	for _, v := range m.byID {
 		if v.SalesOrderID != nil && *v.SalesOrderID == id {
