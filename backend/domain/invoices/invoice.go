@@ -496,6 +496,15 @@ type Repository interface {
 	List(ctx context.Context, f Filter) ([]Invoice, error)
 	// Count counts the matches of f, ignoring its page.
 	Count(ctx context.Context, f Filter) (int, error)
+	// StatePage is the ids of one page (f.Page from 1, f.PerPage; 0 means
+	// 500, Unlimited is ignored) of the issued invoices, not credit notes,
+	// matching f that are in state on today, in List's order, and the
+	// number of them all. The store works the state out as Settlement
+	// does, without reading the invoices in full (#300).
+	StatePage(ctx context.Context, f Filter, state PaymentState, today time.Time) (ids []string, total int, err error)
+	// ListByIDs reads the invoices in full, in the order of ids; an id
+	// not found is left out.
+	ListByIDs(ctx context.Context, ids []string) ([]Invoice, error)
 	FindBySalesOrder(ctx context.Context, salesOrderID string) (*Invoice, error)
 	// NextNumber takes the next number of a series: the one numbered by
 	// format (workflows.NumberFormat), in year (0 for a series that runs
