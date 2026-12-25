@@ -176,6 +176,15 @@ type LineInput struct {
 // charged is what an order line charged: its net and its VAT.
 type charged struct{ net, vat int64 }
 
+// WithCharged is the line as charged elsewhere, such as on an invoice
+// imported from bookkeeping: its net and VAT are kept as the line's
+// amounts (invoices.Line.SetCopied), as for a line copied from an order,
+// and its unit price only shows them per unit.
+func (l LineInput) WithCharged(net, vat int64) LineInput {
+	l.charged = &charged{net: net, vat: vat}
+	return l
+}
+
 // DraftInput is a draft as typed. Empty fields take the customer's
 // defaults, then the shop's.
 type DraftInput struct {
