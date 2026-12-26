@@ -188,7 +188,7 @@ export default function Packing() {
 
             <PackLineItemList
               token={token ?? ''} sessionId={session.session.id} lineItems={session.line_items} packedByLineItem={progress.packedByLineItem}
-              readOnly={readOnly} onOpenLine={actions.openLine}
+              scans={session.scans} skus={session.skus} readOnly={readOnly} onOpenLine={actions.openLine}
             />
 
             <PackScanLog scans={session.scans} onDelete={actions.deleteScan} />

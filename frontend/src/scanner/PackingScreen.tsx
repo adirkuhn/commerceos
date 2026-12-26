@@ -163,7 +163,8 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
         {session.loading && <p className="text-center text-sm text-gray-400 py-8">{t('common:status.loading')}</p>}
         {detail && (
           <PackingLineList
-            token={token} sessionId={sessionId} lineItems={detail.line_items} packedByLineItem={packedByLineItem} readOnly={readOnly}
+            token={token} sessionId={sessionId} lineItems={detail.line_items} packedByLineItem={packedByLineItem}
+            scans={detail.scans} skus={detail.skus} readOnly={readOnly}
             onOpenLine={(lineItem, packedSoFar) => setPackLine({ lineItem, packedSoFar })}
           />
         )}
