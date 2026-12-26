@@ -3,18 +3,25 @@ import { CheckCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { SalesOrder } from '../oms/types'
 import type { MissingPackItem } from '../scanner/types'
+import type { PackingChanges } from '../scanner/packLineBreakdown'
+import { PackingChangesList } from '../scanner/PackingChangesList'
+import { ADMIN_CHANGES } from '../scanner/PackLineChanges'
+import { ADMIN_CHANGE_CARD } from './PackingReviewView'
 
 interface PackingDoneViewProps {
+  token: string
   order: SalesOrder
   missingItems: MissingPackItem[] | undefined
+  // Refunded, replaced and added items, as the session applied them.
+  changes: PackingChanges
   // The create/print label button, if any.
   labelAction: ReactNode
   onBack: () => void
 }
 
-// Shown once packing is complete: what (if anything) went short, the label,
-// and the way back to the queue.
-export function PackingDoneView({ order, missingItems, labelAction, onBack }: PackingDoneViewProps) {
+// Shown once packing is complete: what (if anything) went short, every
+// change to the order, the label, and the way back to the queue.
+export function PackingDoneView({ token, order, missingItems, changes, labelAction, onBack }: PackingDoneViewProps) {
   const { t } = useTranslation('packing')
   return (
     <div className="flex-1 flex flex-col items-center justify-center p-8">
@@ -30,6 +37,11 @@ export function PackingDoneView({ order, missingItems, labelAction, onBack }: Pa
               {m.name}: {m.packed_qty}/{m.expected_qty}
             </p>
           ))}
+        </div>
+      )}
+      {changes.count > 0 && (
+        <div className="mt-4 w-full max-w-sm">
+          <PackingChangesList token={token} changes={changes} appearance={ADMIN_CHANGES} cardClassName={ADMIN_CHANGE_CARD} titleClassName="text-2xs font-medium text-ink-2" />
         </div>
       )}
 

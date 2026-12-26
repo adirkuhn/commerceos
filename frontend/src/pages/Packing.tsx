@@ -34,6 +34,7 @@ import { PackingLockBanner } from '../packing/PackingLockBanner'
 import { PackScanInput } from '../packing/PackScanInput'
 import { PackProgressBar } from '../packing/PackProgressBar'
 import { PackLineItemList } from '../packing/PackLineItemList'
+import { packingChanges } from '../scanner/packLineBreakdown'
 import { PackScanLog } from '../packing/PackScanLog'
 import { ScanErrorDialog, ResetSessionDialog } from '../packing/PackingDialogs'
 
@@ -79,7 +80,10 @@ export default function Packing() {
   const actions = usePackActions({ token, session, loadSession: pack.loadSession, setError: pack.setError })
   const finish = usePackingFinish({
     token, session, loadSession: pack.loadSession, setError: pack.setError,
-    closePanels: actions.closePanels, onCompleted: queue.refresh,
+    // Reload the session too: the done view lists the changes as applied
+    // -- a replacement shipped without is not one.
+    closePanels: actions.closePanels,
+    onCompleted: async () => { await Promise.all([queue.refresh(), session ? pack.loadSession(session.session.id) : undefined]) },
   })
   // Before packing is finished, making the label is working the order --
   // take the lock first. Once packing is complete there's no session left
@@ -148,7 +152,8 @@ export default function Packing() {
 
         {activeOrder && completeResult && (
           <PackingDoneView
-            order={activeOrder} missingItems={completeResult.missing_items} onBack={pack.backToOrders}
+            token={token ?? ''} order={activeOrder} missingItems={completeResult.missing_items} onBack={pack.backToOrders}
+            changes={packingChanges(session?.line_items ?? [], session?.scans ?? [], session?.skus)}
             labelAction={labelButton('mt-5 px-4 py-2 rounded-lg bg-fill text-ink-2 text-xs font-medium hover:bg-hover transition-colors')}
           />
         )}
@@ -158,7 +163,7 @@ export default function Packing() {
 
         {activeOrder && session && confirmingFinish && !completeResult && (
           <PackingReviewView
-            order={activeOrder} session={session} error={error} completing={finish.completing}
+            token={token ?? ''} order={activeOrder} session={session} error={error} completing={finish.completing}
             labelAction={labelButton('w-full py-2.5 rounded-xl bg-fill text-ink-2 text-sm font-medium hover:bg-hover transition-colors')}
             onConfirm={() => finish.complete()} onBack={finish.cancelFinish}
           />

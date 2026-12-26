@@ -159,6 +159,66 @@ describe('PackingScreen session actions', () => {
     expect(await screen.findByText('Every line was fully packed.')).toBeInTheDocument()
   })
 
+  it('refunds, replacements and added items are listed on the review and done screens, never "fully packed"', async () => {
+    const changed = detail({
+      line_items: [
+        { id: 'li-1', sku_id: 'sku-1', name: 'Widget', sku_code: 'WIDGET-1', barcode: '111', quantity: 2, price_minor_units: 1000, total_minor_units: 2000 },
+        { id: 'li-2', sku_id: 'sku-2', name: 'Gadget', sku_code: 'GADGET-1', barcode: '222', quantity: 1, price_minor_units: 500, total_minor_units: 500 },
+      ],
+      scans: [
+        { id: 's1', session_id: 'pack-1', line_item_id: 'li-1', sku_id: 'sku-1', action_type: 'refund', quantity: 2, reason: 'Damaged', scanned_at: '', scanned_by: '' },
+        { id: 's2', session_id: 'pack-1', line_item_id: 'li-2', sku_id: 'sku-3', action_type: 'substitute', quantity: 3, original_quantity_covered: 1, scanned_at: '', scanned_by: '' },
+        { id: 's3', session_id: 'pack-1', line_item_id: null, sku_id: 'sku-4', action_type: 'freebie', quantity: 1, reason: 'Sample sachet', scanned_at: '', scanned_by: '' },
+      ],
+      skus: [
+        { sku_id: 'sku-3', sku_code: 'THING-3', product_id: 'p-3', product_name: 'Thingamajig', featured_media_id: null },
+        { sku_id: 'sku-4', sku_code: 'SACHET-4', product_id: 'p-4', product_name: 'Sachet', featured_media_id: null },
+      ],
+    })
+    vi.mocked(api.getPackingSession).mockResolvedValue(changed)
+    vi.mocked(api.completePacking).mockResolvedValue({ completed: true, session: detail().session, missing_items: [] })
+    const user = userEvent.setup()
+    render(<PackingScreen token={TOKEN} sessionId="pack-1" order={order} onExit={vi.fn()} onAuthError={vi.fn()} />)
+    expect(await screen.findByText('Refunded × 2 – do not pack')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    const review = await screen.findByRole('region', { name: 'Changes to this order' })
+    expect(screen.queryByText('Every line is fully packed.')).not.toBeInTheDocument()
+    expect(review).toHaveTextContent('Refunded × 2 – do not pack')
+    expect(review).toHaveTextContent('Reason: Damaged')
+    expect(review).toHaveTextContent('Replaced by3 × ThingamajigTHING-3')
+    expect(review).toHaveTextContent('Added free: 1 × Sample sachet')
+
+    await user.click(screen.getByRole('button', { name: 'Confirm & complete' }))
+    expect(await screen.findByText('Order packed')).toBeInTheDocument()
+    expect(screen.queryByText('Every line was fully packed.')).not.toBeInTheDocument()
+    const done = screen.getByRole('region', { name: 'Changes to this order' })
+    expect(done).toHaveTextContent('Widget')
+    expect(done).toHaveTextContent('3 × Thingamajig')
+    expect(done).toHaveTextContent('Added free: 1 × Sample sachet')
+  })
+
+  it('a replacement shipped without is missing on the done screen, not replaced', async () => {
+    const sub = { id: 's2', session_id: 'pack-1', line_item_id: 'li-1', sku_id: 'sku-3', action_type: 'substitute' as const, quantity: 2, original_quantity_covered: 2, scanned_at: '', scanned_by: '' }
+    const skus = [{ sku_id: 'sku-3', sku_code: 'THING-3', product_id: 'p-3', product_name: 'Thingamajig', featured_media_id: null }]
+    vi.mocked(api.getPackingSession)
+      .mockResolvedValueOnce(detail({ scans: [sub], skus }))
+      .mockResolvedValue(detail({ session: { ...detail().session, status: 'completed' }, scans: [{ ...sub, shipped_without: true }], skus }))
+    vi.mocked(api.completePacking).mockResolvedValue({
+      completed: true, session: detail().session, missing_items: [{ line_item_id: 'li-1', name: 'Widget', expected_qty: 2, packed_qty: 0 }],
+    })
+    const user = userEvent.setup()
+    render(<PackingScreen token={TOKEN} sessionId="pack-1" order={order} onExit={vi.fn()} onAuthError={vi.fn()} />)
+    await screen.findByText('Widget')
+
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirm & complete' }))
+
+    expect(await screen.findByText("1 line wasn't fully packed:")).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Changes to this order' })).not.toBeInTheDocument())
+    expect(screen.queryByText('Every line was fully packed.')).not.toBeInTheDocument()
+  })
+
   it('an admin can take over another user\'s session', async () => {
     const admin = tokenFor('customer_admin')
     vi.mocked(api.getPackingSession).mockResolvedValue(detail({ session: { ...detail().session, locked_by: 'u-9', locked_at: new Date().toISOString() } }))

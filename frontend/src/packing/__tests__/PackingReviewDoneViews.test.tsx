@@ -1,0 +1,73 @@
+// @vitest-environment jsdom
+import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, it, expect, vi } from 'vitest'
+import { PackingReviewView } from '../PackingReviewView'
+import { PackingDoneView } from '../PackingDoneView'
+import { packingChanges } from '../../scanner/packLineBreakdown'
+import type { SalesOrder } from '../../oms/types'
+import type { PackingSessionDetail } from '../../scanner/types'
+
+vi.mock('../../pms/api', () => ({ listProductMedia: vi.fn().mockResolvedValue([]) }))
+
+const order = {
+  id: 'so-1', number: '1001', external_order_id: 'ext-1', currency_code: 'EUR', total_minor_units: 5000,
+  billing: { first_name: 'Jane', last_name: 'Doe' }, shipping: { first_name: 'Jane', last_name: 'Doe', city: 'Amsterdam', country: 'NL' },
+} as SalesOrder
+
+function session(overrides: Partial<PackingSessionDetail> = {}): PackingSessionDetail {
+  return {
+    session: { id: 'pack-1', sales_order_id: 'so-1', status: 'in_progress', started_at: '', completed_by: '' },
+    line_items: [{ id: 'li-1', sku_id: 'sku-1', name: 'Widget', sku_code: 'WIDGET-1', barcode: '', quantity: 2, price_minor_units: 1000, total_minor_units: 2000 }],
+    scans: [],
+    ...overrides,
+  }
+}
+
+const refunded = session({
+  scans: [
+    { id: 's1', session_id: 'pack-1', line_item_id: 'li-1', sku_id: 'sku-1', action_type: 'refund', quantity: 2, reason: 'No stock', scanned_at: '', scanned_by: '' },
+    { id: 's2', session_id: 'pack-1', line_item_id: null, sku_id: 'sku-4', action_type: 'new_item', quantity: 1, reason: 'Gift box', price_minor_units: 250, scanned_at: '', scanned_by: '' },
+  ],
+})
+
+function renderReview(s: PackingSessionDetail) {
+  render(
+    <MemoryRouter>
+      <PackingReviewView token="tok" order={order} session={s} error="" completing={false} labelAction={null} onConfirm={vi.fn()} onBack={vi.fn()} />
+    </MemoryRouter>,
+  )
+}
+
+describe('PackingReviewView', () => {
+  it('says everything is packed when nothing changed', () => {
+    renderReview(session({ scans: [{ id: 's1', session_id: 'pack-1', line_item_id: 'li-1', sku_id: 'sku-1', action_type: 'pack', quantity: 2, scanned_at: '', scanned_by: '' }] }))
+    expect(screen.getByText('Every line is fully packed.')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Changes to this order' })).not.toBeInTheDocument()
+  })
+
+  it('lists refunds and added items instead of "fully packed"', () => {
+    renderReview(refunded)
+    expect(screen.queryByText('Every line is fully packed.')).not.toBeInTheDocument()
+    const changes = screen.getByRole('region', { name: 'Changes to this order' })
+    expect(changes).toHaveTextContent('Refunded × 2 – do not pack')
+    expect(changes).toHaveTextContent('Reason: No stock')
+    expect(changes).toHaveTextContent('Added: 1 × Gift box')
+  })
+})
+
+describe('PackingDoneView', () => {
+  it('lists the changes the session applied', () => {
+    render(
+      <PackingDoneView token="tok" order={order} missingItems={[]} changes={packingChanges(refunded.line_items, refunded.scans)} labelAction={null} onBack={vi.fn()} />,
+    )
+    const changes = screen.getByRole('region', { name: 'Changes to this order' })
+    expect(changes).toHaveTextContent('Widget')
+    expect(changes).toHaveTextContent('Refunded × 2 – do not pack')
+  })
+
+  it('lists no changes when there were none', () => {
+    render(<PackingDoneView token="tok" order={order} missingItems={[]} changes={packingChanges([], [])} labelAction={null} onBack={vi.fn()} />)
+    expect(screen.queryByRole('region', { name: 'Changes to this order' })).not.toBeInTheDocument()
+  })
+})

@@ -103,6 +103,7 @@ export interface RefundedLineChange {
 export interface ReplacedLineChange {
   lineItemId: string
   name: string
+  ordered: number
   covers: number
   replacements: LineReplacement[]
 }
@@ -136,7 +137,7 @@ export function packingChanges(lineItems: PickingSessionLineItem[], scans: PackS
       const reasons = [...new Set(b.refunds.map(r => r.reason).filter(Boolean))]
       refunded.push({ lineItemId: li.id, name: li.name, quantity: b.refunded, reasons })
     }
-    if (b.replaced > 0) replaced.push({ lineItemId: li.id, name: li.name, covers: b.replaced, replacements: b.replacements })
+    if (b.replaced > 0) replaced.push({ lineItemId: li.id, name: li.name, ordered: li.quantity, covers: b.replaced, replacements: b.replacements })
   }
   const added: AddedItemChange[] = []
   for (const s of scans) {
