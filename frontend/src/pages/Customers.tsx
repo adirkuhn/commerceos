@@ -9,9 +9,9 @@ import { actionRules } from '../auth/actionRules'
 import Pagination from '../components/common/Pagination'
 import { LIST_TOOLBAR, LIST_TOOLBAR_ACTION, LIST_TOOLBAR_INLINE, LIST_TOOLBAR_LEAD, LIST_TOOLBAR_ROW } from '../components/common/listToolbar'
 import { useCustomers } from '../customers/hooks/useCustomers'
-import type { Customer, CustomerInput } from '../customers/types'
+import type { Customer, CustomerInput, DocumentLanguage } from '../customers/types'
 import { idFromPath } from '../routes'
-import { useQueryPage, useQueryString } from '../routing/useQueryState'
+import { useQueryEnum, useQueryPage, useQueryString } from '../routing/useQueryState'
 import { useStackNavigation } from '../routing/useStackNavigation'
 import { RecordLoading, RecordNotFound } from '../components/common/RecordStatus'
 import { useConfirm } from '../components/common/useConfirm'
@@ -22,8 +22,10 @@ import { apiErrorText } from '../api/apiErrorText'
 import { rowOpenProps } from '../components/common/rowOpen'
 import { entityPath } from '../entities/entityTypes'
 import { PartyDuplicates } from '../dedupe/PartyDuplicates'
-import { fillCompanyNamesFromBilling, listCompanyNamesFromBilling, listCustomerDuplicates, mergeCustomers } from '../customers/api'
+import { fillCompanyNamesFromBilling, listCompanyNamesFromBilling, listCustomerDuplicates, mergeCustomers, setCustomerLanguages } from '../customers/api'
 import { CompanyNamesFromBilling } from '../customers/companyNames/CompanyNamesFromBilling'
+import { CustomerLanguages } from '../customers/language/CustomerLanguages'
+import { hasNoLanguage } from '../customers/language/customerLanguage'
 
 const PAGE_SIZE = 20
 
@@ -48,16 +50,20 @@ export default function Customers() {
   const canAdd = useCanWrite(actionRules('customers.create'))
   const canMerge = useCanWrite(actionRules('customers.merge'))
   const canFillNames = useCanWrite(actionRules('customers.companyNamesFromBilling'))
+  const canSetLanguage = useCanWrite(actionRules('customers.setLanguage'))
   const { customers, loading, error, create, update, remove, refresh } = useCustomers(token ?? '')
   const loadDuplicates = useCallback(() => listCustomerDuplicates(token ?? ''), [token])
   const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeCustomers(token ?? '', keepId, dropId), [token])
   const loadCompanyNames = useCallback(() => listCompanyNamesFromBilling(token ?? ''), [token])
   const fillCompanyNames = useCallback((ids: string[]) => fillCompanyNamesFromBilling(token ?? '', ids), [token])
+  const setLanguages = useCallback((ids: string[], language: DocumentLanguage) => setCustomerLanguages(token ?? '', ids, language), [token])
 
   // Search and page live in the URL (?q=, ?page=) -- refresh and Back keep them.
   const [searchParam, setSearch] = useQueryString('q', { resets: ['page'] })
   const search = searchParam ?? ''
   const [page, setPage] = useQueryPage()
+  // ?language=none: only the customers without a language.
+  const [languageFilter, setLanguageFilter] = useQueryEnum('language', ['all', 'none'] as const, 'all', { resets: ['page'] })
   // The URL is the source of truth for "which customer is open"
   // (/customers/<uuid>, or /customers/new) -- survives a refresh, and is how
   // global search (Cmd+K) deep-links straight to a specific customer. Same
@@ -82,9 +88,10 @@ export default function Customers() {
     setSearch(value)
   }
 
-  const filtered = customers.filter(c =>
+  const searched = customers.filter(c =>
     [customerName(c), c.company_name ?? '', c.email, c.client_number ?? '', c.kvk_number ?? ''].some(v => v.toLowerCase().includes(search.toLowerCase())),
   )
+  const filtered = languageFilter === 'none' ? searched.filter(hasNoLanguage) : searched
   const paged = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
   async function handleDelete(c: Customer) {
@@ -142,6 +149,13 @@ export default function Customers() {
               className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg bg-raised border-line border text-ink placeholder-ink-4 outline-none focus:ring-1 focus:ring-focus"
             />
           </div>
+          <button type="button" aria-pressed={languageFilter === 'none'}
+            onClick={() => setLanguageFilter(languageFilter === 'none' ? 'all' : 'none')}
+            className={clsx('px-2.5 py-1 rounded-lg border text-xs font-medium transition-colors',
+              languageFilter === 'none' ? 'border-accent bg-accent/10 text-accent' : 'border-line bg-raised text-ink-3 hover:bg-hover')}
+          >
+            {t('list.noLanguage')}
+          </button>
           <div className={clsx('flex items-center gap-2 ml-auto', LIST_TOOLBAR_ACTION)}>
             {canAdd && (
               <button
@@ -169,6 +183,9 @@ export default function Customers() {
       {canFillNames && (
         <CompanyNamesFromBilling load={loadCompanyNames} fill={fillCompanyNames} linkTo={id => entityPath('customer', id)}
           reload={customers.length} onFilled={refresh} />
+      )}
+      {canSetLanguage && (
+        <CustomerLanguages customers={searched} set={setLanguages} linkTo={id => entityPath('customer', id)} onSet={refresh} />
       )}
 
       {/* Table */}

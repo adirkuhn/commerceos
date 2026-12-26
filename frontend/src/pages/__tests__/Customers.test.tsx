@@ -44,6 +44,7 @@ vi.mock('../../customers/api', () => ({
   mergeCustomers: vi.fn(),
   listCompanyNamesFromBilling: vi.fn(),
   fillCompanyNamesFromBilling: vi.fn(),
+  setCustomerLanguages: vi.fn(),
 }))
 
 vi.mock('../../oms/api', () => ({
@@ -118,6 +119,36 @@ describe('Customers list', () => {
     expect(screen.queryByText('Company name from billing company (1)')).not.toBeInTheDocument()
     expect(customersApi.listCompanyNamesFromBilling).not.toHaveBeenCalled()
     expect(customersApi.listCustomerDuplicates).not.toHaveBeenCalled()
+  })
+
+  it('filters to the customers without a language and sets one for them', async () => {
+    const invoicing = (language: '' | 'nl') => ({ attention: '', reminder_email: '', iban: '', payment_term_days: null, language })
+    vi.mocked(customersApi.listCustomers).mockResolvedValue([
+      customer({ id: 'customer-1', first_name: 'Jane', invoicing: invoicing('') }),
+      customer({ id: 'customer-2', first_name: 'Joost', email: 'joost@example.com', invoicing: invoicing('nl') }),
+    ])
+    vi.mocked(customersApi.setCustomerLanguages).mockResolvedValue({ customer_ids: ['customer-1'] })
+
+    renderAt(<Customers />, '/customers', '/customers?language=none')
+
+    expect(await screen.findByText('Jane Doe')).toBeInTheDocument()
+    expect(screen.queryByText('Joost Doe')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'No language set' })).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Review' }))
+    await userEvent.selectOptions(screen.getByLabelText('Language'), 'pt-BR')
+    await userEvent.click(screen.getByRole('button', { name: 'Set language for 1 customer' }))
+    expect(customersApi.setCustomerLanguages).toHaveBeenCalledWith('test-token', ['customer-1'], 'pt-BR')
+  })
+
+  it('offers setting languages only with its rule', async () => {
+    auth.role = 'customer_user'
+    vi.mocked(customersApi.listCustomers).mockResolvedValue([customer()])
+
+    render(<MemoryRouter><Customers /></MemoryRouter>)
+
+    expect(await screen.findByText('Jane Doe')).toBeInTheDocument()
+    expect(screen.queryByText('No language set (1)')).not.toBeInTheDocument()
   })
 
   it('shows an empty state when there are no customers', async () => {
