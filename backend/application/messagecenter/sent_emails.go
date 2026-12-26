@@ -155,7 +155,12 @@ func NewRecordingEmailClient(inner messaging.Client, keeper sentMessageKeeper, s
 
 var _ messaging.Client = (*RecordingEmailClient)(nil)
 
+// Send gives msg its Message-ID (kept with it), saves it and sends it.
+// None of the kinds sent through it ask for a read receipt (see
+// SentEmailSource.AsksReadReceipt).
 func (c *RecordingEmailClient) Send(ctx context.Context, msg messaging.Message) error {
+	var stamper *ReadReceiptStamper // no settings: Message-ID only
+	msg = stamper.Stamp(ctx, c.inner, c.source, false, msg)
 	send := func(ctx context.Context) error { return c.inner.Send(ctx, msg) }
 	if c.keeper == nil {
 		return send(ctx)
@@ -172,7 +177,7 @@ func KeptEmail(source mcDomain.SentEmailSource, msg messaging.Message) mcDomain.
 		body = historyBody(msg)
 	}
 	return mcDomain.SentEmail{Source: source, Channel: messaging.ChannelEmail, Recipient: msg.To, Subject: msg.Subject, HTMLBody: body,
-		SalesOrderID: msg.Kept.SalesOrderID, CustomerID: msg.Kept.CustomerID}
+		SalesOrderID: msg.Kept.SalesOrderID, CustomerID: msg.Kept.CustomerID, MessageID: msg.MessageID}
 }
 
 // historyBody is what the history shows: the HTML, or a plain-text body

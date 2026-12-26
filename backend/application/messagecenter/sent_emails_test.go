@@ -306,10 +306,14 @@ func TestRecordingEmailClient_savesEveryEmailBeforeSendingIt(t *testing.T) {
 
 	require.NoError(t, client.Send(tenantCtx(), msg))
 
+	require.Len(t, inner.got, 1)
+	assert.NotEmpty(t, inner.got[0].MessageID, "every email has its own Message-ID")
+	assert.Empty(t, inner.got[0].ReceiptTo, "a newsletter asks no read receipt")
+	msg.MessageID = inner.got[0].MessageID
 	assert.Equal(t, []messaging.Message{msg}, inner.got)
 	require.Len(t, rec.got, 1)
 	assert.Equal(t, mcDomain.SentEmail{Source: mcDomain.SentEmailSourceNewsletter, Channel: messaging.ChannelEmail, Recipient: "a@b.c", Subject: "Confirm",
-		HTMLBody: "<a>link</a>", Status: mcDomain.SentEmailSent, CustomerID: "customer-1", SalesOrderID: "order-1"}, rec.got[0])
+		HTMLBody: "<a>link</a>", Status: mcDomain.SentEmailSent, CustomerID: "customer-1", SalesOrderID: "order-1", MessageID: msg.MessageID}, rec.got[0])
 }
 
 func TestRecordingEmailClient_keepsOtherWordsWhenTheMessageSaysSo(t *testing.T) {
