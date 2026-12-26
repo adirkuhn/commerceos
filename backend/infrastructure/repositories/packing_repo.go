@@ -179,8 +179,10 @@ func (r *PackingSessionRepo) SaveCustomerMessage(ctx context.Context, sessionID 
 	if err != nil {
 		return err
 	}
-	if err := tx.Model(&packingSessionModel{}).Where("id = ?", sessionID).
-		UpdateColumns(map[string]any{"notify_customer": notify, "customer_note": note}).Error; err != nil {
+	// Raw: the model's columns are read-only (->) so Update never
+	// overwrites the choice, and GORM skips them in any model update too.
+	if err := tx.Exec(`UPDATE packing_sessions SET notify_customer = ?, customer_note = ? WHERE id = ?`,
+		notify, note, sessionID).Error; err != nil {
 		return fmt.Errorf("packingSessionRepo.SaveCustomerMessage: %w", err)
 	}
 	return nil
