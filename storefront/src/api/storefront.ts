@@ -359,8 +359,11 @@ export class StorefrontAPI {
     return this.send('POST', `/storefront/v1/carts/${encodeURIComponent(cartToken)}/shipping-options`, address)
   }
 
-  checkout(cartToken: string, body: { email: string; billing: Address; shipping: Address; shipping_method_title?: string }): Promise<CheckoutResult> {
-    return this.send('POST', `/storefront/v1/carts/${encodeURIComponent(cartToken)}/checkout`, body)
+  /** Places the order; `locale` is the language the shopper checked out in
+   *  (kept on the order, so messages about it can be written in it). */
+  checkout(cartToken: string, body: { email: string; billing: Address; shipping: Address; shipping_method_title?: string }, locale?: string): Promise<CheckoutResult> {
+    const path = `/storefront/v1/carts/${encodeURIComponent(cartToken)}/checkout`
+    return this.send('POST', locale ? `${path}?locale=${encodeURIComponent(locale)}` : path, body)
   }
 
   lookupOrder(orderNumber: string, email: string): Promise<OrderStatus> {

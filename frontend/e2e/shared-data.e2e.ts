@@ -51,7 +51,7 @@ test.describe('customer invoicing', () => {
     await page.getByLabel('Attention of').fill('Accounts')
     await page.getByLabel('Customer IBAN').fill('nl91 abna 0417 1643 00')
     await page.getByLabel('Payment term (days)').fill('14')
-    await page.getByLabel('Document language').selectOption('nl')
+    await page.getByLabel('Language', { exact: true }).selectOption('nl')
     await page.getByRole('button', { name: 'Save' }).click()
     await expect(page.getByLabel('Attention of')).toHaveCount(0)
 

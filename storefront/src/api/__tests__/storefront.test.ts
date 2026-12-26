@@ -28,6 +28,16 @@ describe('StorefrontAPI', () => {
     expect(JSON.parse(String(f.mock.calls[0][1]?.body))).toEqual({ email: 'ann@x.test' })
   })
 
+  it('places the order in the language the shopper checked out in', async () => {
+    const f = fakeFetch({ data: { order_number: 'CO-1', total_minor_units: 1, currency_code: 'EUR', payment_url: null }, error: null })
+    const api = new StorefrontAPI({ baseURL: 'https://api.test/api/v1', storeKey: 'k', fetch: f })
+    const address = { first_name: 'A', last_name: 'B', address1: 'Street 1', city: 'Utrecht', postcode: '3500AA', country: 'NL' }
+    await api.checkout('cart 1', { email: 'ann@x.test', billing: address, shipping: address }, 'pt-BR')
+    await api.checkout('cart 1', { email: 'ann@x.test', billing: address, shipping: address })
+    expect(f.mock.calls[0][0]).toBe('https://api.test/api/v1/storefront/v1/carts/cart%201/checkout?locale=pt-BR')
+    expect(f.mock.calls[1][0]).toBe('https://api.test/api/v1/storefront/v1/carts/cart%201/checkout')
+  })
+
   it('reads published documents by version', async () => {
     const f = fakeFetch({ data: { kind: 'template', key: 'home' }, error: null })
     await new StorefrontAPI({ baseURL: 'https://api.test/api/v1', storeKey: 'k', fetch: f }).getDocument(theme, 'template', 'home')

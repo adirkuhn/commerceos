@@ -1,4 +1,4 @@
-import type { CompanyNameCandidate, ContactPerson, ContactPersonInput, Customer, CustomerInput, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse } from './types'
+import type { CompanyNameCandidate, ContactPerson, ContactPersonInput, Customer, CustomerInput, DocumentLanguage, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
@@ -111,4 +111,11 @@ export function removeShippingAddress(token: string, customerId: string, id: str
 // Returns the customer's addresses with the new default.
 export function setDefaultShippingAddress(token: string, customerId: string, id: string): Promise<ShippingAddress[]> {
   return request<ShippingAddress[]>(`${base()}/${customerId}/shipping-addresses/${id}/default`, { method: 'PUT' }, token)
+}
+
+// Gives each of ids language ('' = none set); returns the customers whose
+// language changed.
+export function setCustomerLanguages(token: string, ids: string[], language: DocumentLanguage): Promise<{ customer_ids: string[] }> {
+  return request<{ customer_ids: string[] }>(`${base()}/bulk/language`,
+    { method: 'POST', body: JSON.stringify({ customer_ids: ids, language }) }, token)
 }

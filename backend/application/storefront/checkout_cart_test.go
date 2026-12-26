@@ -186,6 +186,21 @@ func TestCheckoutCart_placesAPendingOrderForAnExistingCustomer(t *testing.T) {
 	require.Nil(t, result.PaymentURL)
 }
 
+// The language the shopper checked out in is kept on the order.
+func TestCheckoutCart_keepsTheShoppersLanguageOnTheOrder(t *testing.T) {
+	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
+	customerRepo := &fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "existing-customer-1"}}}
+	createOrder := &fakeSalesOrderCreator{}
+	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, customerRepo, &fakeCustomerCreator{}, createOrder, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)
+	in := validCheckoutInput()
+	in.Language = locale.Dutch
+
+	_, err := uc.Execute(context.Background(), "token-1", in)
+
+	require.NoError(t, err)
+	require.Equal(t, locale.Dutch, createOrder.got.Language)
+}
+
 func TestCheckoutCart_EstimateTotal(t *testing.T) {
 	cartRepo := &fakeCartRepo{byToken: map[string]storefrontDomain.Cart{"token-1": openCartWithOneItem()}}
 	uc := newCheckoutUseCase(t, checkoutTxnCount, cartRepo, &fakeCustomerRepo{}, &fakeCustomerCreator{}, &fakeSalesOrderCreator{}, &fakeVATCodes{}, &fakeOutboxRepo{}, nil)

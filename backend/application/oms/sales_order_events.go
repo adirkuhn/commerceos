@@ -34,7 +34,7 @@ func recordSalesOrderCreated(ctx context.Context, outbox eventrecord.Enqueuer, o
 	return eventrecord.Record(ctx, outbox, events.SalesOrderCreated, o.ID, eventrecord.Data{
 		"source": string(source), "status": string(o.Status), "number": o.Number, "currency_code": o.CurrencyCode,
 		"total_minor_units": o.TotalMinorUnits, "customer_id": o.CustomerID, "sales_channel_id": o.SalesChannelID,
-		"warehouse_id": o.WarehouseID, "line_count": lineCount,
+		"warehouse_id": o.WarehouseID, "line_count": lineCount, "language": string(o.Language),
 	})
 }
 

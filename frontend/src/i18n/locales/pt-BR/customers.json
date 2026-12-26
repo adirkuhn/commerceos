@@ -22,7 +22,9 @@
     "saveNote": "Salvar observação",
     "shippingAddress": "Endereço de entrega",
     "timeline": "Histórico",
-    "title": "Cliente"
+    "title": "Cliente",
+    "language": "Idioma:",
+    "noLanguage": "Não definido (idioma da loja)"
   },
   "edit": {
     "back": "Cliente",
@@ -64,13 +66,14 @@
       "iban": "IBAN do cliente",
       "paymentTerm": "Prazo de pagamento (dias)",
       "shopDefault": "Padrão da loja",
-      "language": "Idioma dos documentos",
+      "language": "Idioma",
       "languages": {
         "shopLanguage": "Idioma da loja",
         "english": "Inglês",
         "dutch": "Holandês",
         "portuguese": "Português"
-      }
+      },
+      "languageHint": "Faturas, orçamentos e mensagens são escritos neste idioma. Sem idioma: as mensagens usam o idioma do pedido, senão o da loja; os documentos, o da loja."
     }
   },
   "errors": {
@@ -89,7 +92,8 @@
     "noOrders": "Nenhum pedido ainda",
     "paying": "Pagante",
     "recordLabel": "Cliente",
-    "search": "Buscar por nome ou e-mail..."
+    "search": "Buscar por nome ou e-mail...",
+    "noLanguage": "Sem idioma"
   },
   "relative": {
     "days_one": "há {{count}} dia",
@@ -202,5 +206,19 @@
     "titleCount_one": "Nome da empresa a partir da empresa de cobrança ({{count}})",
     "titleCount_other": "Nome da empresa a partir da empresa de cobrança ({{count}})",
     "typeStays": "Desmarque um cliente que não seja empresa (um comprador pode informar o nome do empregador). Cada cliente mantém seu tipo; altere-o no cliente se for uma empresa."
+  },
+  "language": {
+    "title": "Sem idioma",
+    "titleCount_one": "Sem idioma ({{count}})",
+    "titleCount_other": "Sem idioma ({{count}})",
+    "intro": "As mensagens seguem o idioma do pedido, senão o da loja.",
+    "review": "Revisar",
+    "hide": "Ocultar",
+    "notFromCountry": "Desmarque quem deve ficar como está. O idioma nunca é deduzido do país: um cliente na Holanda pode muito bem preferir português.",
+    "choose": "Idioma",
+    "pick": "Escolha…",
+    "set_one": "Definir idioma de {{count}} cliente",
+    "set_other": "Definir idioma de {{count}} clientes",
+    "failed": "Não foi possível definir o idioma"
   }
 }

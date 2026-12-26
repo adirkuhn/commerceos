@@ -22,7 +22,9 @@
     "saveNote": "Save note",
     "shippingAddress": "Shipping address",
     "timeline": "Timeline",
-    "title": "Customer"
+    "title": "Customer",
+    "language": "Language:",
+    "noLanguage": "Not set (shop language)"
   },
   "edit": {
     "back": "Customer",
@@ -64,13 +66,14 @@
       "iban": "Customer IBAN",
       "paymentTerm": "Payment term (days)",
       "shopDefault": "Shop default",
-      "language": "Document language",
+      "language": "Language",
       "languages": {
         "shopLanguage": "Shop language",
         "english": "English",
         "dutch": "Dutch",
         "portuguese": "Portuguese"
-      }
+      },
+      "languageHint": "Invoices, quotes and messages are written in it. Not set: messages use the language of the order, else the shop's; documents the shop's."
     }
   },
   "errors": {
@@ -88,7 +91,8 @@
     "noOrders": "No orders yet",
     "paying": "Paying",
     "recordLabel": "Customer",
-    "search": "Search by name or email..."
+    "search": "Search by name or email...",
+    "noLanguage": "No language set"
   },
   "relative": {
     "days_one": "{{count}} day ago",
@@ -194,5 +198,19 @@
     "titleCount_one": "Company name from billing company ({{count}})",
     "titleCount_other": "Company name from billing company ({{count}})",
     "typeStays": "Untick a customer that is not a company (a buyer may give an employer's name). Every customer keeps its type; change it on the customer if it is a company."
+  },
+  "language": {
+    "title": "No language set",
+    "titleCount_one": "No language set ({{count}})",
+    "titleCount_other": "No language set ({{count}})",
+    "intro": "Their messages follow the language of their order, else the shop's.",
+    "review": "Review",
+    "hide": "Hide",
+    "notFromCountry": "Untick anyone to leave as they are. The language is never taken from the country: a customer in the Netherlands may well want Portuguese.",
+    "choose": "Language",
+    "pick": "Choose…",
+    "set_one": "Set language for {{count}} customer",
+    "set_other": "Set language for {{count}} customers",
+    "failed": "The language could not be set"
   }
 }

@@ -110,7 +110,32 @@ func TestImportWooOrders_RecordsOrderAndItsNewCustomer(t *testing.T) {
 		"provider": "woocommerce", "connection_id": "conn-1", "external_order_id": "501", "number": "501",
 		"status": "processing", "currency_code": "USD", "total_minor_units": float64(2000),
 		"line_count": float64(1), "unlinked_line_count": float64(0), "needs_sku_review": false,
+		"customer_id": customer[0].Payload["entity_id"], "language": "",
 	}, order[0].Data())
+}
+
+// The language the shop's translation plugin sends (order meta cb_lang)
+// is kept on the order and named in channels.order.imported, from which
+// an empty customer language is filled in.
+func TestImportWooOrders_KeepsTheOrdersLanguage(t *testing.T) {
+	for _, tc := range []struct{ meta, want string }{{"pt", "pt-BR"}, {"nl", "nl"}, {"en", "en"}, {"fr", ""}} {
+		t.Run(tc.meta, func(t *testing.T) {
+			wo := simpleWooOrder()
+			wo.MetaData = []integrationsDomain.WooMetaData{{Key: "cb_lang", Value: tc.meta}}
+			h := newOrdersHarness(map[int][]integrationsDomain.WooOrder{1: {wo}})
+			h.skuRepo.byCode["WID-A"] = pmsDomain.SKU{ID: "sku-1", SKUCode: "WID-A"}
+			outbox := &eventrecordtest.Outbox{}
+			uc := appchannels.NewImportWooOrdersUseCase(newMockGormDB(t, 4), h.connRepo, h.wooFactory, testEncryptionSecret,
+				h.salesOrderRepo, &stubImportedOrigins{orders: h.salesOrderRepo}, h.lineItemRepo, h.linkRepo, h.skuRepo, h.customerRepo, h.stock, h.updateOrder, outbox, noVATCodes())
+
+			_, err := uc.Execute(context.Background(), appchannels.ImportWooOrdersInput{ConnectionID: "conn-1", DefaultWarehouseID: "warehouse-1"})
+
+			require.NoError(t, err)
+			order := eventsBySubject(outbox, "channels.order.imported")
+			require.Len(t, order, 1)
+			assert.Equal(t, tc.want, order[0].Data()["language"])
+		})
+	}
 }
 
 func TestImportBolOrders_RecordsOrderImported(t *testing.T) {

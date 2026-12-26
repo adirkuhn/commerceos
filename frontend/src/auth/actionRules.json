@@ -159,6 +159,11 @@
     "rules": ["contacts.customers.company_names_from_billing"],
     "routes": ["POST /api/v1/customers/company-names-from-billing"]
   },
+  "customers.setLanguage": {
+    "button": "Customers: Set language (selected customers)",
+    "rules": ["contacts.customers.language"],
+    "routes": ["POST /api/v1/customers/bulk/language"]
+  },
   "salesOrders.create": {
     "button": "Sales orders: New order (its draft saves itself until it is created or discarded)",
     "rules": ["oms.sales_orders.create"],

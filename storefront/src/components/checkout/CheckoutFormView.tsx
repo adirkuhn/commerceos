@@ -97,7 +97,7 @@ export function CheckoutFormView({ node, props, className }: RendererProps<Check
     setPlacing(true)
     setError('')
     try {
-      const result = await api.checkout(current.token, { email, billing: address, shipping: address, shipping_method_title: shipping || undefined })
+      const result = await api.checkout(current.token, { email, billing: address, shipping: address, shipping_method_title: shipping || undefined }, i18n.language)
       rememberOrder(result.order_number, email)
       cart.clear()
       env.navigate(safePaymentURL(result.payment_url) ?? env.storePath(`orders/${encodeURIComponent(result.order_number)}`))

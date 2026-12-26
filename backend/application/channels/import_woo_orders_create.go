@@ -53,7 +53,7 @@ func (uc *ImportWooOrdersUseCase) createOne(ctx context.Context, in ImportWooOrd
 			TenantID: tenant.IDFromContext(ctx), Number: wo.Number,
 			Status: status, WarehouseID: in.DefaultWarehouseID, CustomerID: customerID,
 			Billing: wooBillingToOMS(wo, in.vatNumberMetaKeys), Shipping: wooAddressToOMS(wo.Shipping),
-			CustomerNote: wo.CustomerNote, CurrencyCode: wo.Currency,
+			CustomerNote: wo.CustomerNote, Language: integrationsDomain.WooOrderLanguage(wo.MetaData), CurrencyCode: wo.Currency,
 			DiscountTotalMinorUnits: discountMinorUnits, ShippingTotalMinorUnits: shippingMinorUnits,
 			FeeLabel: chargeTotals.FeeLabel, FeeTotalMinorUnits: chargeTotals.FeeMinorUnits,
 			TaxTotalMinorUnits: taxMinorUnits, TotalMinorUnits: totalMinorUnits,

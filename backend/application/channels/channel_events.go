@@ -82,5 +82,6 @@ func recordOrderImported(ctx context.Context, outbox eventrecord.Enqueuer, o oms
 		"number": o.Number, "status": string(o.Status), "currency_code": o.CurrencyCode,
 		"total_minor_units": o.TotalMinorUnits, "line_count": lineCount,
 		"unlinked_line_count": unlinkedLines, "needs_sku_review": o.NeedsSKUReview,
+		"customer_id": o.CustomerID, "language": string(o.Language),
 	})
 }

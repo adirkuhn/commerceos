@@ -1,0 +1,82 @@
+package consumers
+
+import (
+	"context"
+	"encoding/json"
+	"log"
+
+	"github.com/nats-io/nats.go"
+
+	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/internal/tenant"
+)
+
+// orderLanguageFiller is application/customers.CustomerLanguageUseCase
+// narrowed to point of use: it fills in an order's customer's language
+// when the customer has none.
+type orderLanguageFiller interface {
+	FromOrder(ctx context.Context, customerID, orderID, language string) error
+}
+
+const (
+	CustomerLanguageSalesOrderCreatedConsumerName = "customer-language-sales-order-created"
+	CustomerLanguageOrderImportedConsumerName     = "customer-language-order-imported"
+)
+
+// CustomerOrderLanguageConsumer gives an order's customer the language the
+// order was placed in when the customer has none (#297): an order made
+// here (oms.sales_order.created, e.g. the storefront's checkout) or
+// imported from a channel (channels.order.imported). Both name the
+// customer and language in their data. One instance per subject.
+// Idempotent via ProcessedEventRepository, and filling is a no-op once
+// the customer has a language.
+type CustomerOrderLanguageConsumer struct {
+	name      string
+	processed events.ProcessedEventRepository
+	dlq       dlqPublisher
+	fill      orderLanguageFiller
+}
+
+func NewCustomerLanguageSalesOrderCreatedConsumer(processed events.ProcessedEventRepository, fill orderLanguageFiller, dlq dlqPublisher) *CustomerOrderLanguageConsumer {
+	return &CustomerOrderLanguageConsumer{name: CustomerLanguageSalesOrderCreatedConsumerName, processed: processed, dlq: dlq, fill: fill}
+}
+
+func NewCustomerLanguageOrderImportedConsumer(processed events.ProcessedEventRepository, fill orderLanguageFiller, dlq dlqPublisher) *CustomerOrderLanguageConsumer {
+	return &CustomerOrderLanguageConsumer{name: CustomerLanguageOrderImportedConsumerName, processed: processed, dlq: dlq, fill: fill}
+}
+
+// Name is the durable consumer name (and dedup key).
+func (c *CustomerOrderLanguageConsumer) Name() string { return c.name }
+
+// Handle never panics: a malformed payload is acked and dropped, a failure
+// worth retrying is nacked for JetStream to redeliver (then dead-lettered).
+func (c *CustomerOrderLanguageConsumer) Handle(msg *nats.Msg) {
+	var e events.EntityAction
+	if err := json.Unmarshal(msg.Data, &e); err != nil || e.EntityID == "" {
+		log.Printf("%s: invalid payload, dropping (not retryable): %v", c.name, err)
+		ackOrLog(msg, c.name)
+		return
+	}
+	ctx := tenant.WithTenantID(context.Background(), e.TenantID)
+	done, err := c.processed.IsProcessed(ctx, e.EventID, c.name)
+	if err != nil {
+		nakOrDeadLetter(c.dlq, msg, c.name+": check processed "+e.EventID, err)
+		return
+	}
+	if done {
+		ackOrLog(msg, c.name)
+		return
+	}
+	customerID, _ := e.Data["customer_id"].(string)
+	language, _ := e.Data["language"].(string)
+	if err := c.fill.FromOrder(ctx, customerID, e.EntityID, language); err != nil {
+		nakOrDeadLetter(c.dlq, msg, c.name+": fill language from "+e.EntityID, err)
+		return
+	}
+	if err := c.processed.MarkProcessed(ctx, e.EventID, c.name); err != nil {
+		// safe to retry: a filled language is not filled again
+		nakOrDeadLetter(c.dlq, msg, c.name+": mark processed "+e.EventID, err)
+		return
+	}
+	ackOrLog(msg, c.name)
+}

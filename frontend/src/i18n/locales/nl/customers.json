@@ -22,7 +22,9 @@
     "saveNote": "Notitie opslaan",
     "shippingAddress": "Afleveradres",
     "timeline": "Tijdlijn",
-    "title": "Klant"
+    "title": "Klant",
+    "language": "Taal:",
+    "noLanguage": "Niet ingesteld (taal van de winkel)"
   },
   "edit": {
     "back": "Klant",
@@ -64,13 +66,14 @@
       "iban": "IBAN van de klant",
       "paymentTerm": "Betaaltermijn (dagen)",
       "shopDefault": "Standaard van de winkel",
-      "language": "Taal van documenten",
+      "language": "Taal",
       "languages": {
         "shopLanguage": "Taal van de winkel",
         "english": "Engels",
         "dutch": "Nederlands",
         "portuguese": "Portugees"
-      }
+      },
+      "languageHint": "Facturen, offertes en berichten worden in deze taal geschreven. Niet ingesteld: berichten in de taal van de bestelling, anders die van de winkel; documenten in die van de winkel."
     }
   },
   "errors": {
@@ -88,7 +91,8 @@
     "noOrders": "Nog geen orders",
     "paying": "Betalend",
     "recordLabel": "Klant",
-    "search": "Zoek op naam of e-mail..."
+    "search": "Zoek op naam of e-mail...",
+    "noLanguage": "Geen taal ingesteld"
   },
   "relative": {
     "days_one": "{{count}} dag geleden",
@@ -194,5 +198,19 @@
     "titleCount_one": "Bedrijfsnaam uit factuurbedrijf ({{count}})",
     "titleCount_other": "Bedrijfsnaam uit factuurbedrijf ({{count}})",
     "typeStays": "Vink een klant uit die geen bedrijf is (een koper kan de naam van zijn werkgever opgeven). Elke klant houdt zijn soort; pas die aan bij de klant als het een bedrijf is."
+  },
+  "language": {
+    "title": "Geen taal ingesteld",
+    "titleCount_one": "Geen taal ingesteld ({{count}})",
+    "titleCount_other": "Geen taal ingesteld ({{count}})",
+    "intro": "Hun berichten volgen de taal van hun bestelling, anders die van de winkel.",
+    "review": "Bekijken",
+    "hide": "Verbergen",
+    "notFromCountry": "Vink uit wie je wilt laten zoals die is. De taal wordt nooit uit het land afgeleid: een klant in Nederland kan best Portugees willen.",
+    "choose": "Taal",
+    "pick": "Kies…",
+    "set_one": "Taal instellen voor {{count}} klant",
+    "set_other": "Taal instellen voor {{count}} klanten",
+    "failed": "De taal kon niet worden ingesteld"
   }
 }

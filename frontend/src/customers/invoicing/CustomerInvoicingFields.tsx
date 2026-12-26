@@ -3,13 +3,9 @@ import { useAuth } from '../../auth/AuthContext'
 import { useModules } from '../../modules/ModulesProvider'
 import { WorkflowSelect } from '../../workflows/WorkflowSelect'
 import type { CustomerInvoicing, DocumentLanguage } from '../types'
+import { LANGUAGE_OPTIONS } from '../language/customerLanguage'
 
-const LANGUAGES: { value: DocumentLanguage; key: 'shopLanguage' | 'english' | 'dutch' | 'portuguese' }[] = [
-  { value: '', key: 'shopLanguage' },
-  { value: 'en', key: 'english' },
-  { value: 'nl', key: 'dutch' },
-  { value: 'pt-BR', key: 'portuguese' },
-]
+const LANGUAGES = LANGUAGE_OPTIONS
 
 const labelClass = 'block text-2xs font-medium text-ink-4 caps-label mb-1.5'
 const inputClass = 'w-full px-3 py-2 text-xs rounded-lg bg-raised border border-line text-ink-2 placeholder-ink-4 outline-none focus:ring-1 focus:ring-focus transition-shadow'
@@ -72,6 +68,7 @@ export function CustomerInvoicingFields({ value, onChange }: { value: CustomerIn
           >
             {LANGUAGES.map(l => <option key={l.key} value={l.value}>{t(`edit.invoicing.languages.${l.key}`)}</option>)}
           </select>
+          <p className="mt-1 text-2xs text-ink-4">{t('edit.invoicing.languageHint')}</p>
         </div>
         {isOn('invoices') && <WorkflowField value={value.workflow_id ?? null} onChange={v => set('workflow_id', v)} />}
       </div>

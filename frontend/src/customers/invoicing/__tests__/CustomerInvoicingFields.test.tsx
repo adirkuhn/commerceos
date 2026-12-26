@@ -18,7 +18,7 @@ describe('CustomerInvoicingFields', () => {
     expect(screen.getByLabelText('Reminder email')).toHaveValue('pay@example.com')
     expect(screen.getByLabelText('Customer IBAN')).toHaveValue('NL91ABNA0417164300')
     expect(screen.getByLabelText('Payment term (days)')).toHaveValue(14)
-    expect(screen.getByLabelText('Document language')).toHaveValue('nl')
+    expect(screen.getByLabelText('Language')).toHaveValue('nl')
   })
 
   it('says what an empty field falls back to', () => {
@@ -42,7 +42,7 @@ describe('CustomerInvoicingFields', () => {
     fireEvent.change(screen.getByLabelText('Payment term (days)'), { target: { value: '30' } })
     expect(onChange).toHaveBeenLastCalledWith({ ...filled, payment_term_days: 30 })
 
-    fireEvent.change(screen.getByLabelText('Document language'), { target: { value: 'en' } })
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'en' } })
     expect(onChange).toHaveBeenLastCalledWith({ ...filled, language: 'en' })
   })
 })

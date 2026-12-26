@@ -61,7 +61,7 @@ var (
 	ChannelCustomerLinked = defineAction("channels.customer.linked",
 		"An external shop's customer was recognised as a customer already stored from another source (same VAT, KVK or IBAN number or email): it was linked to that customer, not created again; entity_id is the customer. data: provider, external_customer_id, source (customer_import, order_import).")
 	ChannelOrderImported = defineAction("channels.order.imported",
-		"A sales order was created from an external channel's order. data: provider, connection_id, external_order_id, number, status, currency_code, total_minor_units, line_count, unlinked_line_count, needs_sku_review.")
+		"A sales order was created from an external channel's order. data: provider, connection_id, external_order_id, number, status, currency_code, total_minor_units, line_count, unlinked_line_count, needs_sku_review, customer_id, language (the language it was placed in; empty when unknown).")
 	ChannelOrderStockShortageDetected = defineAction("channels.order.stock_shortage_detected",
 		"An imported order's stock could not be taken for some lines (marked pending, order flagged for stock review). data: pending_line_item_ids.")
 	ChannelOrderStatusPushed = defineAction("channels.order.status_pushed",

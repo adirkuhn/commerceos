@@ -92,7 +92,7 @@ describe('checkout form', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Pay now' }))
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('https://pay.test/s/1'))
-    expect(api.checkout).toHaveBeenCalledWith('cart-1', expect.objectContaining({ email: 'ann@x.test', shipping_method_title: 'PostNL' }))
+    expect(api.checkout).toHaveBeenCalledWith('cart-1', expect.objectContaining({ email: 'ann@x.test', shipping_method_title: 'PostNL' }), 'en')
     expect(window.sessionStorage.getItem('cos-last-order')).toContain('CO-7')
     expect(window.localStorage.getItem('cos-cart:k')).toBeNull()
   })

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	appassistant "github.com/adirkuhn/commerceos/application/assistant"
+	customersapp "github.com/adirkuhn/commerceos/application/customers"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	emailinapp "github.com/adirkuhn/commerceos/application/emailin"
 	fxapp "github.com/adirkuhn/commerceos/application/fx"
@@ -444,6 +445,22 @@ func main() {
 	}{
 		{events.SalesOrderCreated.Subject, consumers.NewOrderRuleSalesOrderCreatedConsumer(processedEventRepo, orderRuleApplier, js)},
 		{events.SalesOrderStatusChanged{}.EventName(), consumers.NewOrderRuleSalesOrderStatusChangedConsumer(processedEventRepo, orderRuleApplier, js)},
+	} {
+		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
+			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
+			defer sub.Unsubscribe()
+		}
+	}
+
+	// An order placed in a language (storefront checkout, a webshop's
+	// order) fills in its customer's language when the customer has none.
+	customerLanguageUC := customersapp.NewCustomerLanguageUseCase(db, customerRepo, outboxRepo)
+	for _, c := range []struct {
+		subject  string
+		consumer *consumers.CustomerOrderLanguageConsumer
+	}{
+		{events.SalesOrderCreated.Subject, consumers.NewCustomerLanguageSalesOrderCreatedConsumer(processedEventRepo, customerLanguageUC, js)},
+		{events.ChannelOrderImported.Subject, consumers.NewCustomerLanguageOrderImportedConsumer(processedEventRepo, customerLanguageUC, js)},
 	} {
 		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
 			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {

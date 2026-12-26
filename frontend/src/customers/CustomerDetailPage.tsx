@@ -18,6 +18,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
 import { MaybeCompanyHint, type CompanyFields } from './companyNames/MaybeCompanyHint'
 import { CustomerMessagesCard } from '../messagecenter/sent/CustomerMessagesCard'
+import { customerLanguage, hasNoLanguage, languageKey } from './language/customerLanguage'
 
 // "3 days ago" style formatting for the "Last order placed" stat -- no
 // shared relative-time utility exists elsewhere in the app to reuse.
@@ -290,6 +291,12 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
                 <div className="rounded-xl border border-line p-4 space-y-3 text-xs">
                   <h3 className="text-xs font-semibold text-ink">{t('detail.contactInfo')}</h3>
                   <p className="text-ink">{customer.email}</p>
+                  <p className="text-ink-3">
+                    {t('detail.language')}{' '}
+                    <span className={hasNoLanguage(customer) ? 'text-ink-4' : 'text-ink'}>
+                      {hasNoLanguage(customer) ? t('detail.noLanguage') : t(`edit.invoicing.languages.${languageKey(customerLanguage(customer))}`)}
+                    </span>
+                  </p>
                   <div>
                     <h4 className="text-2xs font-semibold caps-label text-ink-4 mb-1">{t('detail.shippingAddress')}</h4>
                     <AddressLines address={customer.shipping} />
