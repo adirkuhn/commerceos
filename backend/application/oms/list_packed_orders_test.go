@@ -27,7 +27,9 @@ func (s *stubPackedLister) ListPacked(_ context.Context, f omsDomain.PackedOrder
 	return s.out, int64(len(s.out)), s.err
 }
 
-func day(d string) appoms.ListPackedOrdersInput { return appoms.ListPackedOrdersInput{From: d, Page: 1, PerPage: 20} }
+func day(d string) appoms.ListPackedOrdersInput {
+	return appoms.ListPackedOrdersInput{From: d, Page: 1, PerPage: 20}
+}
 
 type stubPackedLabels struct {
 	out    map[string]appoms.PackedLabel

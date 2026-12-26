@@ -155,6 +155,12 @@ export function listPackedOrders(token: string, params: PackedOrdersFilter & { p
   return request<PackedOrders>(`${appEnv().VITE_API_BASE_URL}/packed-orders${query ? `?${query}` : ''}`, token)
 }
 
+// Sends the customer the message about what the order's last packing
+// refunded or replaced again (#297); it goes out shortly after.
+export function resendPackingMessage(token: string, id: string): Promise<{ queued: boolean }> {
+  return request<{ queued: boolean }>(`${base()}/${id}/resend-packing-message`, token, { method: 'POST' })
+}
+
 // Picking list mode: marks the whole order picked in one action.
 export function markOrderPicked(token: string, id: string): Promise<null> {
   return request<null>(`${base()}/${id}/mark-picked`, token, { method: 'POST' })

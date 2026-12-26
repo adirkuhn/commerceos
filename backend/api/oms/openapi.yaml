@@ -341,6 +341,31 @@ paths:
         '502':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/resend-packing-message:
+    post:
+      operationId: resendPackingMessage
+      summary: Send the packing changes message again
+      description: >
+        Asks the Message Center to send the customer, once more, the message
+        about what the order's last finished packing refunded or replaced --
+        from what it applied and with staff's note, as a new message (e.g.
+        after the mail server was down). It goes out like any automation
+        message, afterwards; the order's messages show how it went. 422
+        PACKING_CUSTOMER_MESSAGE_NONE when that packing refunded or replaced
+        nothing.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '202':
+          description: queued
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PackingMessageQueuedResponse' }
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/sends:
     get:
       operationId: listSalesOrderSends
@@ -1888,6 +1913,35 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /packing-sessions/{id}/customer-message:
+    get:
+      operationId: previewPackingCustomerMessage
+      summary: >-
+        Review screen -- the message packing would send the customer about
+        what it refunds and replaces (#297): which one fits (change_kind,
+        none without refunds or replacements -- extra items alone need no
+        message), whether it is on by default for the order (off for Bol
+        orders), and the real text in the shop's template with staff's
+        note, or why it would not go (no rule or template, switched off, no
+        address). Nothing is saved or sent.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: note
+          in: query
+          description: Staff's personal note for the message.
+          schema: { type: string, maxLength: 500 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PackingCustomerMessagePreviewResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /packing-sessions/{id}/complete:
     post:
       operationId: completePacking
@@ -2748,7 +2802,7 @@ components:
 
     SalesOrderLineChange:
       type: object
-      required: [id, step, action, sku_id, sku_code, product_name, variant_name, quantity, return_to_stock, reason, by, at]
+      required: [id, step, action, sku_id, sku_code, product_name, variant_name, quantity, return_to_stock, reason, shipped_without, by, at]
       properties:
         id: { type: string }
         step:
@@ -2796,6 +2850,11 @@ components:
         reason:
           type: string
           description: Staff's note; for an extra item, the name it was added as.
+        shipped_without:
+          type: boolean
+          description: >-
+            Staff shipped without the substitute or extra item (no stock): a
+            substitute shipped without replaced nothing, the line is missing.
         by:
           type: string
           description: lm2 user ID of who recorded the change.
@@ -3758,6 +3817,75 @@ components:
             stock_shortfalls) to "with_item" (ship it anyway, reconciling
             the shortfall) or "without_item" (ship without it).
           additionalProperties: { type: string, enum: [with_item, without_item] }
+        customer_message:
+          $ref: '#/components/schemas/PackingCustomerMessageChoice'
+
+    PackingCustomerMessageChoice:
+      type: object
+      description: >-
+        Tell the customer what packing refunded or replaced. Sent after
+        packing finished, from what it really applied, never holding the
+        finish up.
+      properties:
+        send:
+          type: boolean
+          description: Left out, the order's default -- on, off for Bol orders.
+        note:
+          type: string
+          maxLength: 500
+          description: Staff's personal note in the message.
+
+    PackingCustomerMessagePreview:
+      type: object
+      required: [change_kind, default_on]
+      properties:
+        change_kind:
+          type: string
+          enum: [none, refund, replacement, both]
+        default_on:
+          type: boolean
+          description: The message is on unless the order came from Bol.
+        message:
+          $ref: '#/components/schemas/PackingCustomerMessage'
+
+    PackingCustomerMessage:
+      type: object
+      nullable: true
+      required: [state, template_name, channel, recipient, subject, body]
+      properties:
+        state:
+          type: string
+          enum: [ready, no_rule, rule_disabled, template_disabled, no_recipient]
+          description: ready, or why it would not go.
+        template_name: { type: string }
+        channel:
+          type: string
+          description: email or whatsapp; empty without a template.
+        recipient: { type: string }
+        subject:
+          type: string
+          description: The email's subject; empty for WhatsApp.
+        body:
+          type: string
+          description: The email's HTML, or the WhatsApp text.
+
+    PackingCustomerMessagePreviewResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PackingCustomerMessagePreview' }
+        error: { nullable: true }
+
+    PackingMessageQueued:
+      type: object
+      required: [queued]
+      properties:
+        queued: { type: boolean }
+
+    PackingMessageQueuedResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PackingMessageQueued' }
+        error: { nullable: true }
 
     CompletePackingResult:
       type: object
@@ -3776,6 +3904,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StockShortfall'
+        customer_message:
+          type: boolean
+          description: The customer is told what packing refunded or replaced (sent afterwards).
 
     CompletePackingResultResponse:
       type: object

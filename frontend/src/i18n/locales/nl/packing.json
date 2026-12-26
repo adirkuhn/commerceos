@@ -218,5 +218,21 @@
       "new_item": "Toegevoegd artikel",
       "refund": "Terugbetaald"
     }
+  },
+  "customerMessage": {
+    "title": "Klant een bericht sturen",
+    "noRule": "Er is geen bericht ingesteld voor wijzigingen bij het inpakken, dus de klant hoort het nu niet. Een terugbetaling stuurt nog steeds “Terugbetaling in behandeling”.",
+    "ruleDisabled": "Het bericht voor wijzigingen bij het inpakken staat uit in het Berichtencentrum.",
+    "templateDisabled": "Het sjabloon “{{name}}” staat uit in het Berichtencentrum.",
+    "noRecipient": "Deze klant heeft geen e-mailadres of WhatsApp-nummer en kan dus niet worden ingelicht.",
+    "offForMarketplace": "Uit voor Bol-bestellingen: de marktplaats licht de klant in.",
+    "toEmail": "E-mail aan {{recipient}}",
+    "toWhatsApp": "WhatsApp aan {{recipient}}",
+    "note": "Persoonlijke notitie (optioneel)",
+    "notePlaceholder": "bijv. Sorry, deze was op.",
+    "subject": "Onderwerp: {{subject}}",
+    "previewTitle": "Bericht aan de klant",
+    "previewFailed": "Het bericht aan de klant kon niet worden getoond.",
+    "sent": "De klant krijgt een bericht over deze wijzigingen."
   }
 }

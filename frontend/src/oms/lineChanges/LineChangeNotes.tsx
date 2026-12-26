@@ -33,7 +33,7 @@ function LineChangeNote({ change: c, currency }: { change: SalesOrderLineChange;
     !isExtraItem(c) && c.reason ? `“${c.reason}”` : '',
     formatDateTime(c.at),
     c.step === 'picking' ? t('lineChanges.atPicking') : '',
-    c.action === 'substitute' && c.return_to_stock ? t('lineChanges.backToStock') : '',
+    c.action === 'substitute' && c.return_to_stock && !c.shipped_without ? t('lineChanges.backToStock') : '',
   ].filter(Boolean).join(' · ')
 
   if (isExtraItem(c)) {
@@ -51,7 +51,9 @@ function LineChangeNote({ change: c, currency }: { change: SalesOrderLineChange;
     <div className="flex gap-1 text-2xs">
       <CornerDownRight className="w-3 h-3 mt-px shrink-0 text-ink-4" aria-hidden />
       <div>
-        {c.action === 'substitute' ? (
+        {c.action === 'substitute' && c.shipped_without ? (
+          <p className="text-ink-4">{t('lineChanges.notReplaced', { product: changeProductLabel(c), quantity: c.quantity })}</p>
+        ) : c.action === 'substitute' ? (
           <p className="text-ink-2">
             {t('lineChanges.replacedBy', { product: changeProductLabel(c), quantity: c.quantity })}
             {c.sku_code && <span className="text-ink-4"> (<EntityLink type="sku" id={c.sku_id} className="hover:underline">{c.sku_code}</EntityLink>)</span>}

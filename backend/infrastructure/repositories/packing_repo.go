@@ -23,6 +23,9 @@ type packingSessionModel struct {
 	LockedBy     *string    `gorm:"column:locked_by"`
 	LockedAt     *time.Time `gorm:"column:locked_at"`
 	LockedSince  *time.Time `gorm:"column:locked_since"`
+	// Written by SaveCustomerMessage only.
+	NotifyCustomer *bool  `gorm:"column:notify_customer;->"`
+	CustomerNote   string `gorm:"column:customer_note;->"`
 }
 
 func (packingSessionModel) TableName() string { return "packing_sessions" }
@@ -165,7 +168,56 @@ func toPackingSessionDomain(m packingSessionModel) *omsDomain.PackingSession {
 		ID: m.ID, TenantID: m.TenantID, SalesOrderID: m.SalesOrderID, Status: omsDomain.PackingSessionStatus(m.Status),
 		StartedAt: m.StartedAt, CompletedAt: m.CompletedAt, CompletedBy: m.CompletedBy,
 		LockedBy: m.LockedBy, LockedAt: m.LockedAt, LockedSince: m.LockedSince,
+		NotifyCustomer: m.NotifyCustomer, CustomerNote: m.CustomerNote,
 	}
+}
+
+var _ omsDomain.PackingCustomerMessageRepository = (*PackingSessionRepo)(nil)
+
+func (r *PackingSessionRepo) SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	// Raw: the model's columns are read-only (->) so Update never
+	// overwrites the choice, and GORM skips them in any model update too.
+	if err := tx.Exec(`UPDATE packing_sessions SET notify_customer = ?, customer_note = ? WHERE id = ?`,
+		notify, note, sessionID).Error; err != nil {
+		return fmt.Errorf("packingSessionRepo.SaveCustomerMessage: %w", err)
+	}
+	return nil
+}
+
+func (r *PackingSessionRepo) LatestCompletedBySalesOrder(ctx context.Context, salesOrderID string) (*omsDomain.PackingSession, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var m packingSessionModel
+	err = tx.Where("sales_order_id = ? AND status = ?", salesOrderID, string(omsDomain.PackingSessionStatusCompleted)).
+		Order("completed_at desc NULLS LAST").First(&m).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("packingSessionRepo.LatestCompletedBySalesOrder: %w", err)
+	}
+	return toPackingSessionDomain(m), nil
+}
+
+func (r *PackingSessionRepo) RefundToldToCustomer(ctx context.Context, salesOrderID, lineItemID string) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	var told bool
+	if err := tx.Raw(`SELECT EXISTS (
+		SELECT 1 FROM pack_scans ps JOIN packing_sessions s ON s.id = ps.session_id
+		WHERE s.sales_order_id = ? AND s.notify_customer AND ps.action_type = ? AND ps.line_item_id = ?)`,
+		salesOrderID, string(omsDomain.PackScanActionRefund), lineItemID).Scan(&told).Error; err != nil {
+		return false, fmt.Errorf("packingSessionRepo.RefundToldToCustomer: %w", err)
+	}
+	return told, nil
 }
 
 // ── PackScanRepo ─────────────────────────────────────────────────────────────

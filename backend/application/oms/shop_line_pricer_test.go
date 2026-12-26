@@ -23,9 +23,9 @@ func (s *stubShopSettings) Get(context.Context) (*settingsDomain.TenantSettings,
 }
 
 type stubShopTaxRates struct {
-	rate       int64
-	err        error
-	gotClass   *string
+	rate     int64
+	err      error
+	gotClass *string
 }
 
 func (s *stubShopTaxRates) RateBasisPoints(_ context.Context, vatCodeID *string) (int64, error) {

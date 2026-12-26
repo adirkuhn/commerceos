@@ -88,3 +88,15 @@ func TestListSalesOrderLineChanges_orderNotFound(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, w.Code)
 }
+
+func TestListSalesOrderLineChanges_saysWhenASubstituteWasShippedWithout(t *testing.T) {
+	list := &stubListSalesOrderLineChanges{out: []appoms.SalesOrderLineChange{{
+		ID: "c-1", Step: appoms.OrderChangeStepPacking, Action: omsDomain.ChangeSubstitute, LineItemID: strPtr("line-1"),
+		SKUID: "sku-2", Quantity: 1, ShippedWithout: true, At: time.Date(2026, 10, 24, 10, 49, 0, 0, time.UTC),
+	}}}
+
+	w := doRequest(newTestRouterWithLineChanges(list), "GET", "/api/v1/sales-orders/so-1/line-changes", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"shipped_without":true`)
+}

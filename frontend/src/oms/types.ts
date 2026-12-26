@@ -565,6 +565,8 @@ export interface SalesOrderLineChange {
   amount_minor_units?: number | null
   // Staff's note; for an extra item, the name it was added as.
   reason: string
+  // A substitute staff shipped without (no stock): the line was not replaced.
+  shipped_without?: boolean
   by: string
   at: string
 }

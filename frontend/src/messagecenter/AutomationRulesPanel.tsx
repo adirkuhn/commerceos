@@ -27,7 +27,7 @@ const ALL_TRIGGERS: TriggerSubject[] = [
   'pms.product.deleted', 'storefront.order.placed', 'pms.category.changed', 'pms.product.changed',
   'payments.refund.manual_review_required', 'payments.refund.issued', 'integrations.connection.connected',
   'oms.sales_order.status_changed', 'inventory.stock.changed', 'shipping.shipment.fulfillment_signal',
-  'inventory.stock.close_to_expiry_reported', 'oms.sales_order.created',
+  'inventory.stock.close_to_expiry_reported', 'oms.sales_order.created', 'oms.sales_order.items_changed',
 ]
 const ALL_OPERATORS: Operator[] = ['eq', 'neq', 'in', 'gt', 'lt']
 const operatorLabels = (t: T): Record<Operator, string> => ({ eq: t('operator.eq'), neq: t('operator.neq'), in: t('operator.in'), gt: '>', lt: '<' })

@@ -50,6 +50,7 @@ export type TriggerSubject =
   | 'shipping.shipment.fulfillment_signal'
   | 'inventory.stock.close_to_expiry_reported'
   | 'oms.sales_order.created'
+  | 'oms.sales_order.items_changed'
 
 export type Operator = 'eq' | 'neq' | 'in' | 'gt' | 'lt'
 

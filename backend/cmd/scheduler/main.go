@@ -677,7 +677,11 @@ func main() {
 		connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret,
 		smtp.NewClientFactory(), automationEmailClient,
 		notificationsapp.NewCategoryEmailRecipientsUseCase(db, repositories.NewNotificationPreferencesRepo(db)),
-	).WithEmailHistory(recordSentEmailUC)
+	).WithEmailHistory(recordSentEmailUC).
+		// A refund packing told the customer about (#297) is not "under
+		// review" for them too.
+		WithSuppressor(events.PaymentRefundManualReviewRequired{}.EventName(),
+			appoms.RefundsToldInPacking{Packing: repositories.NewPackingSessionRepo(db)})
 	for _, subject := range mcDomain.KnownTriggerSubjects() {
 		automationEngineConsumer := consumers.NewAutomationEngineConsumer(subject, processedEventRepo, evaluateAutomationRulesUC, js)
 		// JetStream durable names may not contain "." (see nats.go's

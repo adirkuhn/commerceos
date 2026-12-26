@@ -441,6 +441,8 @@
   "SENT_EMAIL_NOT_FOUND": "Esse e-mail não está mais no histórico.",
   "SENT_EMAIL_INVALID_FILTER": "Filtro de status ou origem desconhecido.",
   "SENT_EMAIL_IDS_REQUIRED": "Escolha pelo menos um e-mail para excluir.",
+  "PACKING_CUSTOMER_NOTE_TOO_LONG": "A nota para o cliente pode ter no máximo 500 caracteres.",
+  "PACKING_CUSTOMER_MESSAGE_NONE": "A última embalagem deste pedido não reembolsou nem substituiu nada, então não há mensagem para enviar de novo.",
   "SENT_EMAIL_KEEP_DAYS": "Guarde as mensagens para sempre, ou de 1 a 36500 dias.",
   "SENT_EMAIL_CUSTOMER_REQUIRED": "Escolha o cliente cujas mensagens deseja exportar ou apagar.",
   "APPEARANCE_INVALID_LOOK": "Escolha Ticket Wallet ou Graphite como estilo padrão.",

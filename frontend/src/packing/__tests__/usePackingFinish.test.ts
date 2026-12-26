@@ -65,4 +65,14 @@ describe('usePackingFinish', () => {
     expect(result.current.resetting).toBe(false)
     expect(opts.setError).toHaveBeenLastCalledWith('too late')
   })
+
+  it('finishes with staff\'s "Message the customer" choice', async () => {
+    vi.mocked(packingApi.completePacking).mockResolvedValue({ completed: true, missing_items: [] } as unknown as CompletePackingResult)
+    const opts = { token: 't', session, loadSession: vi.fn().mockResolvedValue(undefined), setError: vi.fn(), closePanels: vi.fn(),
+      onCompleted: vi.fn().mockResolvedValue(undefined), customerMessage: () => ({ send: false, note: '' }) }
+    const { result } = renderHook(() => usePackingFinish(opts))
+
+    await act(() => result.current.complete())
+    expect(packingApi.completePacking).toHaveBeenLastCalledWith('t', 'pack-1', undefined, { send: false, note: '' })
+  })
 })

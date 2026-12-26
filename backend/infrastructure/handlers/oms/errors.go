@@ -2,6 +2,7 @@ package oms
 
 import (
 	"errors"
+	appoms "github.com/adirkuhn/commerceos/application/oms"
 	"log"
 	"net/http"
 
@@ -54,7 +55,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, omsDomain.ErrRefundMatchNotPaid), errors.Is(err, omsDomain.ErrRefundMatchAmountDiffers),
 		errors.Is(err, omsDomain.ErrRefundNoteRequired), errors.Is(err, omsDomain.ErrRefundNoteTooLong),
 		errors.Is(err, omsDomain.ErrRefundRouteUnknown), errors.Is(err, omsDomain.ErrRefundSettingsEmpty), errors.Is(err, omsDomain.ErrRefundsToPayStateInvalid),
-		errors.Is(err, omsDomain.ErrQueueViewUnknown), errors.Is(err, omsDomain.ErrQueueDayInvalid), errors.Is(err, omsDomain.ErrPackedDayInvalid):
+		errors.Is(err, omsDomain.ErrQueueViewUnknown), errors.Is(err, omsDomain.ErrQueueDayInvalid), errors.Is(err, omsDomain.ErrPackedDayInvalid),
+		errors.Is(err, appoms.ErrCustomerNoteTooLong), errors.Is(err, appoms.ErrNoPackingCustomerMessage):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	case errors.Is(err, omsDomain.ErrPickingSessionLocked), errors.Is(err, omsDomain.ErrPackingSessionLocked),
 		errors.Is(err, omsDomain.ErrOrderPickingInProgress), errors.Is(err, omsDomain.ErrOrderPackingInProgress),

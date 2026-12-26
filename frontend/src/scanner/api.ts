@@ -5,6 +5,7 @@ import type {
   SubstituteLineItemInput, SubstituteLineItemResult, RefundLineItemRequest, RefundLineItemResult,
   ResolvePickScanCodeResult, CompletePickingResult, StockShortfallResolution,
   PackingSession, PackingSessionDetail, ScanPackItemInput, ScanPackItemResult, CompletePackingResult,
+  PackingCustomerMessageChoice, PackingCustomerMessagePreview,
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
@@ -205,12 +206,20 @@ export function resetPackingSession(token: string, id: string): Promise<PackingS
 // how staff want it handled. Omit on the first attempt.
 export function completePacking(
   token: string, id: string, resolutions?: Record<string, StockShortfallResolution>,
+  customerMessage?: PackingCustomerMessageChoice,
 ): Promise<CompletePackingResult> {
   return request<CompletePackingResult>(
     `${base()}/packing-sessions/${id}/complete`,
-    { method: 'POST', body: JSON.stringify({ resolutions }) },
+    { method: 'POST', body: JSON.stringify({ resolutions, customer_message: customerMessage }) },
     token,
   )
+}
+
+// The message finishing would send the customer about what packing
+// refunds and replaces, with staff's note -- nothing is sent.
+export function previewPackingCustomerMessage(token: string, id: string, note: string): Promise<PackingCustomerMessagePreview> {
+  const query = note ? `?note=${encodeURIComponent(note)}` : ''
+  return request<PackingCustomerMessagePreview>(`${base()}/packing-sessions/${id}/customer-message${query}`, { method: 'GET' }, token)
 }
 
 // Order changes happen in packing: substitute (part of) a line, refund

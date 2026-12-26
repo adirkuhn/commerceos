@@ -3,6 +3,7 @@ import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Gift, Tag } from 'lucide-react'
 import { canTakeOverLocks } from '../packing/lockDisplay'
+import { usePackingCustomerMessage } from '../packing/customerMessage/usePackingCustomerMessage'
 import * as api from './api'
 import { CameraScanner } from './CameraScanner'
 import { computeMissingPackItems, packedQuantityByLineItem } from './packingProgress'
@@ -53,7 +54,14 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
   const session = useScanSession(token, sessionId, onAuthError, PACKING_SESSION_API)
   const { detail, error, setError, readOnly, codeInputRef, run } = session
   const completion = useSessionCompletion(
-    resolutions => api.completePacking(token, sessionId, resolutions), onAuthError, setError,
+    resolutions => {
+      const choice = customerMessage.choice()
+      return choice ? api.completePacking(token, sessionId, resolutions, choice) : api.completePacking(token, sessionId, resolutions)
+    }, onAuthError, setError,
+  )
+  const reviewChanges = packingChanges(detail?.line_items ?? [], detail?.scans ?? [], detail?.skus)
+  const customerMessage = usePackingCustomerMessage(
+    token, sessionId, completion.confirmingFinish && reviewChanges.refunded.length + reviewChanges.replaced.length > 0,
   )
   // Reload once finished: the done screen lists the changes as applied --
   // a replacement shipped without is not one.
@@ -99,7 +107,7 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
     return (
       <PackingReviewScreen
         token={token} order={order} missing={computeMissingPackItems(detail.line_items, detail.scans)}
-        changes={packingChanges(detail.line_items, detail.scans, detail.skus)}
+        changes={reviewChanges} customerMessage={customerMessage}
         error={error} finishing={finishing} labelButton={labelButton}
         onBack={() => completion.setConfirmingFinish(false)} onConfirm={() => completion.confirmComplete()}
       >

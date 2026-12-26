@@ -51,6 +51,10 @@ type SalesOrderLineChange struct {
 	AmountMinorUnits *int64
 	// Reason is staff's note; for an extra item, the name it was added as.
 	Reason string
+	// ShippedWithout: staff shipped without the substitute or extra item
+	// (no stock) -- a substitute shipped without replaced nothing, the
+	// line is missing.
+	ShippedWithout bool
 	// By is the lm2 UserID who recorded the change.
 	By string
 	At time.Time
@@ -184,6 +188,6 @@ func toLineChange(c stepChange, p skuProduct, addedLines map[string]string, line
 		ID:               c.ID, Step: c.step, Action: c.Action, LineItemID: lineItemID,
 		SKUID: c.SKUID, SKUCode: p.code, ProductName: p.product, VariantName: p.variant,
 		Quantity: c.Quantity, OriginalQtyCovered: c.OriginalQtyCovered, ReturnToStock: c.ReturnToStock,
-		PriceMinorUnits: c.PriceMinorUnits, Reason: c.Reason, By: c.ScannedBy, At: c.ScannedAt,
+		PriceMinorUnits: c.PriceMinorUnits, Reason: c.Reason, ShippedWithout: c.ShippedWithout, By: c.ScannedBy, At: c.ScannedAt,
 	}
 }
