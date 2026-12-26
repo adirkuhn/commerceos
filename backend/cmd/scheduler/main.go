@@ -63,9 +63,8 @@ import (
 	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
 	"github.com/adirkuhn/commerceos/infrastructure/pdf"
 	"github.com/adirkuhn/commerceos/infrastructure/publishers"
+	"github.com/adirkuhn/commerceos/infrastructure/refundroutes"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
-	"github.com/adirkuhn/commerceos/infrastructure/revolut"
-	"github.com/adirkuhn/commerceos/infrastructure/stripe"
 	"github.com/adirkuhn/commerceos/infrastructure/woocommerce"
 	"github.com/adirkuhn/commerceos/internal/config"
 	"github.com/adirkuhn/commerceos/internal/db"
@@ -577,8 +576,7 @@ func main() {
 	jobRunners[schedulerDomain.JobRefundDispatch] = appoms.NewRefundDispatcher(appoms.RefundDispatchDeps{
 		DB: db, Refunds: repositories.NewSalesOrderRefundRepo(db), Orders: repositories.NewSalesOrderRepo(db),
 		LineItems: repositories.NewSalesOrderLineItemRepo(db), Outbox: outboxRepo,
-		Routes: appoms.PaymentProviderRefundRoutes(appoms.NewPaymentRefundClientResolver(db, connRepo,
-			stripe.NewClientFactory(), revolut.NewClientFactory(), cfg.IntegrationsEncryptionSecret)),
+		Routes: refundroutes.New(db, cfg.IntegrationsEncryptionSecret, wooFactory),
 	})
 
 	notifyOrderStatusUC := whatsappapp.NewNotifyOrderStatusUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret)

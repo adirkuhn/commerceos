@@ -42,6 +42,8 @@ type wooRefundLines interface {
 // A refund reference is the shop's refund id qualified by its connection
 // ("<connection id>:<refund id>"): references are unique within a route,
 // and two shops number their refunds alike.
+//
+//events:delegated RefundDispatcher -- the route only asks the shop; the dispatcher records oms.sales_order_refund.sent before every send and the refund's outcome after
 type WooRefundRoute struct {
 	db      *gorm.DB
 	origins wooRefundOrigins
