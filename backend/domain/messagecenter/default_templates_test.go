@@ -104,7 +104,31 @@ func TestDefaultTemplates_unsetLanguageIsEnglish(t *testing.T) {
 func TestDefaultStockExpiry_isTheCatalogDefault(t *testing.T) {
 	d, ok := mc.DefaultTemplateFor(mc.DefaultStockCloseToExpiry, locale.Portuguese)
 	require.True(t, ok)
-	assert.Equal(t, d.Template, mc.DefaultStockExpiry(locale.Portuguese).Template)
+	stock := mc.DefaultStockExpiry(locale.Portuguese).Template
+	assert.Equal(t, stock.Text(), d.Template.Text())
+	assert.Equal(t, stock.Name, d.Template.Name)
+	assert.Equal(t, stock.Channels, d.Template.Channels)
+}
+
+// Every built-in comes with its words in all three languages: its own in
+// the shop's, the others as translations -- each the built-in text of that
+// language (#297 part 4).
+func TestDefaultTemplates_comeInEveryLanguage(t *testing.T) {
+	for _, shop := range allLocales {
+		for _, d := range mc.DefaultTemplates(shop) {
+			assert.Equal(t, shop, d.Template.TextLanguage, d.Key)
+			assert.Empty(t, d.Template.Missing(shop), "%s in a %s shop", d.Key, shop)
+			builtIn := mc.DefaultTexts(d.Key)
+			for _, l := range allLocales {
+				text, ok := d.Template.TextIn(l, shop)
+				require.True(t, ok, "%s %s", d.Key, l)
+				assert.Equal(t, builtIn[l], text, "%s %s", d.Key, l)
+			}
+		}
+	}
+	nl := mc.DefaultTexts(mc.DefaultItemRefunded)[locale.Dutch]
+	pt := mc.DefaultTexts(mc.DefaultItemRefunded)[locale.Portuguese]
+	assert.NotEqual(t, nl.Subject, pt.Subject)
 }
 
 func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T) {

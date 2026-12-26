@@ -106,8 +106,45 @@ func changeKind(kind string) []Condition {
 }
 
 // DefaultTemplates is every built-in default in lang (English when unset
-// or unknown), in the order a gallery shows them.
+// or unknown), in the order a gallery shows them. Each template's words
+// are in lang (its TextLanguage), with the other languages' built-in
+// words as its translations (#297 part 4).
 func DefaultTemplates(lang locale.Locale) []DefaultTemplate {
+	if !lang.Valid() {
+		lang = locale.English
+	}
+	out := defaultTemplatesIn(lang)
+	others := map[locale.Locale][]DefaultTemplate{}
+	for _, l := range Languages {
+		if l != lang {
+			others[l] = defaultTemplatesIn(l)
+		}
+	}
+	for i := range out {
+		tpl := &out[i].Template
+		tpl.TextLanguage, tpl.Translations = lang, map[locale.Locale]TemplateText{}
+		for l, defaults := range others {
+			tpl.Translations[l] = defaults[i].Template.Text()
+		}
+	}
+	return out
+}
+
+// DefaultTexts is the built-in words of default key in every language.
+func DefaultTexts(key string) map[locale.Locale]TemplateText {
+	out := map[locale.Locale]TemplateText{}
+	for _, l := range Languages {
+		for _, d := range defaultTemplatesIn(l) {
+			if d.Key == key {
+				out[l] = d.Template.Text()
+			}
+		}
+	}
+	return out
+}
+
+// defaultTemplatesIn is every built-in default in lang, words in lang only.
+func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 	texts, ok := defaultTextsByLocale[lang]
 	if !ok {
 		texts = defaultTextsByLocale[locale.English]
