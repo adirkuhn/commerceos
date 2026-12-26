@@ -1,7 +1,7 @@
 import type {
   MessageTemplate, CreateMessageTemplateInput, UpdateMessageTemplateInput,
   MessageTrigger, PreviewTemplateInput, TemplatePreview, MessageTemplateDefault,
-  SentEmail, SentEmailFilter, SentEmailList, SentEmailSettings,
+  SentEmail, SentEmailFilter, SentEmailList, SentEmailSettings, ReadReceiptSettings, ReadReceiptSettingsInput,
   AutomationRule, CreateAutomationRuleInput, UpdateAutomationRuleInput,
   APIResponse,
 } from './types'
@@ -138,4 +138,12 @@ export function getSentEmailSettings(token: string): Promise<SentEmailSettings> 
 
 export function updateSentEmailSettings(token: string, settings: SentEmailSettings): Promise<SentEmailSettings> {
   return request<SentEmailSettings>(`${apiBase()}/sent-email-settings`, { method: 'PUT', body: JSON.stringify(settings) }, token)
+}
+
+export function getReadReceiptSettings(token: string): Promise<ReadReceiptSettings> {
+  return request<ReadReceiptSettings>(`${apiBase()}/read-receipt-settings`, { method: 'GET' }, token)
+}
+
+export function updateReadReceiptSettings(token: string, settings: ReadReceiptSettingsInput): Promise<ReadReceiptSettings> {
+  return request<ReadReceiptSettings>(`${apiBase()}/read-receipt-settings`, { method: 'PUT', body: JSON.stringify(settings) }, token)
 }

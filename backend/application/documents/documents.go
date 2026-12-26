@@ -6,12 +6,13 @@ package documents
 import (
 	"context"
 	"fmt"
-	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
+	"log"
 	"net/mail"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -163,7 +164,12 @@ type Deps struct {
 	// (payment reminders, signed quotes) in the shop's sent-message
 	// history before they go; nil saves nothing.
 	History sentMessageKeeper
-	Outbox  eventrecord.Enqueuer
+	// Receipts gives every email its Message-ID and asks for a read
+	// receipt where the kind and the shop's settings say so
+	// (application/messagecenter.ReadReceiptStamper); nil gives the
+	// Message-ID only.
+	Receipts receiptStamper
+	Outbox   eventrecord.Enqueuer
 	// Now is the time; nil is the clock's.
 	Now func() time.Time
 }
@@ -622,16 +628,53 @@ type keptAs struct {
 	dedupeKey                string
 }
 
+// receiptStamper readies an email of source before it goes (see Deps
+// .Receipts).
+type receiptStamper interface {
+	Stamp(ctx context.Context, client messaging.Client, source mcDomain.SentEmailSource, toCustomer bool, msg messaging.Message) messaging.Message
+}
+
+// stamp gives msg, an email of source to the document's customer, its
+// Message-ID and asks for a read receipt where that is asked.
+func (s *Service) stamp(ctx context.Context, source mcDomain.SentEmailSource, msg messaging.Message) messaging.Message {
+	if s.d.Receipts != nil {
+		return s.d.Receipts.Stamp(ctx, s.d.Mailer, source, true, msg)
+	}
+	from, err := messaging.SenderAddressOf(ctx, s.d.Mailer)
+	if err != nil {
+		log.Printf("documents: %s email: the sender's address is not known: %v", source, err)
+	}
+	return messaging.WithMessageID(from, msg)
+}
+
+// mailEach sends msg, a document's own email of source, to each address
+// as an email of its own and returns their Message-IDs, in order, up to
+// the one that failed.
+func (s *Service) mailEach(ctx context.Context, source mcDomain.SentEmailSource, msg messaging.Message, to []string) ([]string, error) {
+	ids := make([]string, 0, len(to))
+	for _, addr := range to {
+		m := msg
+		m.To = addr
+		m = s.stamp(ctx, source, m)
+		ids = append(ids, m.MessageID)
+		if err := s.d.Mailer.Send(ctx, m); err != nil {
+			return ids, err
+		}
+	}
+	return ids, nil
+}
+
 // mailKept sends msg, saved in the history first as kept says. The PDF
 // it carries is the document's own and not copied.
 func (s *Service) mailKept(ctx context.Context, msg messaging.Message, kept keptAs) error {
+	msg = s.stamp(ctx, kept.source, msg)
 	send := func(ctx context.Context) error { return s.d.Mailer.Send(ctx, msg) }
 	if s.d.History == nil || kept.source == "" {
 		return send(ctx)
 	}
 	return s.d.History.Keep(ctx, mcDomain.SentEmail{
 		Source: kept.source, Channel: messaging.ChannelEmail, Recipient: msg.To, Subject: msg.Subject, HTMLBody: msg.HTMLBody,
-		SalesOrderID: kept.salesOrderID, CustomerID: kept.customerID, DedupeKey: kept.dedupeKey,
+		SalesOrderID: kept.salesOrderID, CustomerID: kept.customerID, DedupeKey: kept.dedupeKey, MessageID: msg.MessageID,
 	}, send)
 }
 

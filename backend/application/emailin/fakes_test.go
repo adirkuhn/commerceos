@@ -17,6 +17,7 @@ import (
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	"github.com/adirkuhn/commerceos/domain/emailin"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -254,4 +255,44 @@ func (f *fakeSkipped) PruneSkipped(_ context.Context, before time.Time) error {
 
 func fakeBodyPDF(m emailin.Message) ([]byte, error) {
 	return []byte("%PDF-1.4\n% body of " + m.Subject + "\n"), nil
+}
+
+// fakeReceipt reads a test read receipt: "MDN <original id> <disposition>
+// <final recipient>"; "MDN broken" is one that cannot be read. Any other
+// mail is no receipt.
+func fakeReceipt(raw []byte) (mcDomain.ReadReceipt, bool, error) {
+	f := strings.Fields(string(raw))
+	if len(f) == 0 || f[0] != "MDN" {
+		return mcDomain.ReadReceipt{}, false, nil
+	}
+	if len(f) != 4 {
+		return mcDomain.ReadReceipt{}, true, fmt.Errorf("%w: read receipt", emailin.ErrMailUnreadable)
+	}
+	return mcDomain.ReadReceipt{OriginalMessageID: f[1], Disposition: f[2], FinalRecipient: f[3]}, true, nil
+}
+
+// fakeReceipts knows one email the shop sent, <sent@shop.example.com> to
+// anna@example.com, and marks it read once.
+type fakeReceipts struct {
+	got  []mcDomain.ReadReceipt
+	read int
+	err  error
+}
+
+func (f *fakeReceipts) Execute(_ context.Context, r mcDomain.ReadReceipt) (mcDomain.ReceiptOutcome, error) {
+	f.got = append(f.got, r)
+	switch {
+	case f.err != nil:
+		return "", f.err
+	case r.OriginalMessageID != "<sent@shop.example.com>":
+		return mcDomain.ReceiptUnknownMessage, nil
+	case !r.IsFrom("anna@example.com"):
+		return mcDomain.ReceiptOtherRecipient, nil
+	case !r.Displayed():
+		return mcDomain.ReceiptNotDisplayed, nil
+	case f.read > 0:
+		return mcDomain.ReceiptAlreadyRead, nil
+	}
+	f.read++
+	return mcDomain.ReceiptMarkedRead, nil
 }

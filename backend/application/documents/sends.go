@@ -15,6 +15,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -272,14 +273,8 @@ func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d docu
 		}
 		msg.Attachments = append(msg.Attachments, messaging.Attachment{Filename: f.Name, ContentType: "application/xml", Data: f.Data})
 	}
-	msg = fromSender(msg, d.Sender)
-	for _, addr := range to {
-		msg.To = addr
-		if err := s.d.Mailer.Send(ctx, msg); err != nil {
-			return err
-		}
-	}
-	return nil
+	snd.MessageIDs, err = s.mailEach(ctx, mcDomain.SentEmailSourceInvoice, fromSender(msg, d.Sender), to)
+	return err
 }
 
 func firstOr(to []string) string {

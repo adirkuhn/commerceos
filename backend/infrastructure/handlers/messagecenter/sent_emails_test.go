@@ -79,7 +79,7 @@ func TestListSentEmailsHandler_passesFiltersAndReturnsThePage(t *testing.T) {
 	require.Len(t, body.Data.Items, 1)
 	assert.Equal(t, genmc.SentEmailSummary{
 		Id: "e1", Source: genmc.Automation, Channel: genmc.SentMessageChannelEmail, Recipient: "ana@example.com", Subject: "Order", Status: genmc.Skipped,
-		Reason: "no_recipient", RuleId: "r1", TemplateId: "t1", TriggerSubject: "storefront.order.placed", CreatedAt: sentAt,
+		Reason: "no_recipient", RuleId: "r1", TemplateId: "t1", TriggerSubject: "storefront.order.placed", CreatedAt: sentAt, Reads: []genmc.SentEmailRead{},
 	}, body.Data.Items[0])
 }
 
