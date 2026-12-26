@@ -104,6 +104,7 @@ var (
 	ErrRefundUndoPaymentLinked  = errs.New("SALES_ORDER_REFUND_UNDO_PAYMENT_RECORDED", "the refund's payment is on the invoice: remove that payment first")
 	ErrRefundNotDismissable     = errs.New("SALES_ORDER_REFUND_NOT_DISMISSABLE", "a paid or dismissed refund can't be dismissed")
 	ErrRefundNoteRequired       = errs.New("SALES_ORDER_REFUND_NOTE_REQUIRED", "a reason is required")
+	ErrRefundChannelUnreachable = errs.New("SALES_ORDER_REFUND_CHANNEL_UNREACHABLE", "the refund's channel can't be read right now; try again later")
 	ErrRefundNoteTooLong        = errs.New("SALES_ORDER_REFUND_NOTE_TOO_LONG", "the reason is at most 500 characters")
 )
 
@@ -304,4 +305,16 @@ type SalesOrderRefundDispatchRepository interface {
 	// ReferenceLinked says whether another refund of the shop links the
 	// route's refund reference already.
 	ReferenceLinked(ctx context.Context, route, reference, exceptRefundID string) (bool, error)
+}
+
+// IsRefundDispatchRefusal: a refund action refused for the refund's state
+// (a conflict, not a validation error).
+func IsRefundDispatchRefusal(err error) bool {
+	for _, e := range []error{ErrRefundNotRetryable, ErrRefundBeingSent, ErrRefundNotCheckable, ErrRefundNotMatchable,
+		ErrRefundReferenceLinked, ErrRefundNotUndoable, ErrRefundUndoPaymentLinked, ErrRefundNotDismissable} {
+		if errors.Is(err, e) {
+			return true
+		}
+	}
+	return false
 }

@@ -277,3 +277,19 @@ func FormatMinorUnits(minor int64, currency string) string {
 	}
 	return fmt.Sprintf("%s%d.%02d %s", sign, minor/100, minor%100, strings.ToUpper(currency))
 }
+
+// DecideConfirmed is what a route's answer to a send means: paid (our
+// amount), held as pending, failed, recorded without paying, or another
+// amount. An answer without the route's own reference can't be followed:
+// checked by hand.
+func DecideConfirmed(r SalesOrderRefund, c ChannelRefund, now time.Time) DispatchDecision {
+	if c.Reference == "" {
+		return DispatchDecision{Kind: DecideCheckByHand, Outcome: CheckUnclear, Reason: "the channel answered without a refund reference"}
+	}
+	if c.OurRefundID == "" {
+		c.OurRefundID = r.ID
+	}
+	r.ChannelRefundReference = c.Reference
+	d, _ := decideOwn(DispatchInput{Mode: ModeSend, Refund: r, Channel: ChannelRefunds{Refunds: []ChannelRefund{c}}, Now: now})
+	return d
+}

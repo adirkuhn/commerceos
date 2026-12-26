@@ -260,3 +260,24 @@ func TestFormatMinorUnits(t *testing.T) {
 }
 
 func ptrTime(t time.Time) *time.Time { return &t }
+
+func TestDecideConfirmed(t *testing.T) {
+	r := pendingRefund("r1", 545, dispatchNow)
+	paid := omsDomain.DecideConfirmed(r, paidChannelRefund("re_1", "", 545), dispatchNow)
+	require.Equal(t, omsDomain.DecideMatched, paid.Kind)
+	assert.Equal(t, "re_1", paid.Channel.Reference)
+
+	pending := paidChannelRefund("re_1", "r1", 545)
+	pending.Status = omsDomain.ChannelRefundPending
+	assert.Equal(t, omsDomain.DecideWait, omsDomain.DecideConfirmed(r, pending, dispatchNow).Kind)
+
+	failed := paidChannelRefund("re_1", "r1", 545)
+	failed.Status = omsDomain.ChannelRefundFailed
+	assert.Equal(t, omsDomain.DecideFail, omsDomain.DecideConfirmed(r, failed, dispatchNow).Kind)
+
+	other := omsDomain.DecideConfirmed(r, paidChannelRefund("re_1", "r1", 500), dispatchNow)
+	assert.Equal(t, omsDomain.CheckAmountDiffers, other.Outcome, "another amount than was asked: both shown")
+
+	noRef := omsDomain.DecideConfirmed(r, paidChannelRefund("", "r1", 545), dispatchNow)
+	assert.Equal(t, omsDomain.DecideCheckByHand, noRef.Kind)
+}

@@ -17,6 +17,13 @@ import (
 // that clears needs_manual_refund_review once no refund is left to pay.
 const OrderChangeReasonRefundPaid = "refund_paid"
 
+// How a refund was paid back: data.how of oms.sales_order_refund.paid.
+const (
+	RefundPaidByHand  = "by_hand"
+	RefundPaidChannel = "channel"
+	RefundPaidMatched = "matched"
+)
+
 // refundActivityLog is the one activity-log call marking a refund paid
 // needs.
 type refundActivityLog interface {
@@ -116,6 +123,11 @@ func (uc *SalesOrderRefundsUseCase) MarkPaid(ctx context.Context, in MarkRefundP
 			return err
 		}
 		before := *refund
+		if refund.IsOpen() && refund.InFlight(uc.Now()) {
+			// Its route may be paying it right now: refused, so it is
+			// never paid twice.
+			return omsDomain.ErrRefundBeingSent
+		}
 		if !refund.MarkPaid(in.Payment) {
 			return nil
 		}
@@ -124,9 +136,10 @@ func (uc *SalesOrderRefundsUseCase) MarkPaid(ctx context.Context, in MarkRefundP
 		}
 		if err := eventrecord.Record(ctx, uc.outbox, events.SalesOrderRefundPaid, refund.ID, eventrecord.Data{
 			"sales_order_id": order.ID, "line_item_id": refund.LineItemID, "amount_minor_units": refund.AmountMinorUnits,
-			"currency_code": refund.CurrencyCode,
+			"currency_code": refund.CurrencyCode, "how": RefundPaidByHand, "route": refund.Route,
 		}, eventrecord.NewChanges().
 			Set("state", string(before.State), string(refund.State)).
+			Set("dispatch_state", string(before.Dispatch()), string(refund.DispatchState)).
 			Set("paid_on", dateText(before.PaidOn), dateText(refund.PaidOn)).
 			Set("reference", before.Reference, refund.Reference)); err != nil {
 			return err
@@ -163,22 +176,7 @@ func (uc *SalesOrderRefundsUseCase) logPaid(ctx context.Context, salesOrderID, u
 // clearReviewFlag takes needs_manual_refund_review off the order once no
 // refund of it is open any more.
 func (uc *SalesOrderRefundsUseCase) clearReviewFlag(ctx context.Context, order *omsDomain.SalesOrder) error {
-	if !order.NeedsManualRefundReview {
-		return nil
-	}
-	all, err := uc.refunds.ListBySalesOrder(ctx, order.ID)
-	if err != nil {
-		return err
-	}
-	if all.HasOpen() {
-		return nil
-	}
-	if err := uc.orders.Update(ctx, order.ID, map[string]any{"needs_manual_refund_review": false}); err != nil {
-		return err
-	}
-	return eventrecord.Record(ctx, uc.outbox, events.SalesOrderUpdated, order.ID,
-		eventrecord.Data{"reason": OrderChangeReasonRefundPaid},
-		eventrecord.NewChanges().Set("needs_manual_refund_review", true, false))
+	return clearRefundReviewFlag(ctx, uc.orders, uc.refunds, uc.outbox, order)
 }
 
 // dateText is a calendar date as YYYY-MM-DD, nil for none.
