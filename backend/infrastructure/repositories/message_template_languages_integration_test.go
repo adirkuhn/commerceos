@@ -4,8 +4,6 @@ package repositories_test
 
 import (
 	"context"
-	"os"
-	"strings"
 	"testing"
 	"time"
 
@@ -33,6 +31,8 @@ func findTemplate(t *testing.T, db *gorm.DB, ctx context.Context, id string) *mc
 
 // A template's words per language round-trip: its own language and the
 // other languages' subject, body, WhatsApp text and design.
+const messageTemplateLanguagesVersion = 20261230200000
+
 func TestMessageTemplateRepo_Integration_Languages(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
@@ -73,6 +73,7 @@ func TestMessageTemplateRepo_Integration_Languages(t *testing.T) {
 // stay).
 // Not parallel: the migration test's backfill fills every NULL.
 func TestMessageTemplateRepo_Integration_ThePreviousReleaseStillWorks(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
 	tenantID, ctx := newTestTenant()
 
@@ -100,10 +101,14 @@ func TestMessageTemplateRepo_Integration_ThePreviousReleaseStillWorks(t *testing
 
 // The migration makes each template's present words its words in the
 // shop's language: not a word changes, nothing is translated yet; a shop
-// that never saved settings is English. Running it again changes nothing.
-// Not parallel: its backfill fills every template without a language.
+// that never saved settings is English. Rolled back and run again, it
+// gives the same.
 func TestMigrationMessageTemplateLanguages_Integration_presentWordsAreTheShopsLanguage(t *testing.T) {
+	t.Parallel()
 	db := newIntegrationDB(t)
+	m := newMigratorOn(t, db)
+	// The database as the previous release left it.
+	m.DownTo(messageTemplateLanguagesVersion - 1)
 	dutchShop, dutchCtx := newTestTenant()
 	newShop, newCtx := newTestTenant()
 	require.NoError(t, db.Exec(`INSERT INTO tenant_settings (tenant_id, default_currency, language) VALUES (?, 'EUR', 'nl')`, dutchShop).Error)
@@ -117,14 +122,9 @@ func TestMigrationMessageTemplateLanguages_Integration_presentWordsAreTheShopsLa
 	}
 	dutch, fresh := insertOld(dutchShop), insertOld(newShop)
 
-	raw, err := os.ReadFile("../db/migrations/20261230200000_message_template_languages.sql")
-	require.NoError(t, err)
-	up := strings.SplitN(string(raw), "-- +goose Down", 2)[0]
-	start := strings.Index(up, "UPDATE message_templates m")
-	require.GreaterOrEqual(t, start, 0)
-	backfill := up[start:]
-	require.NoError(t, db.Exec(backfill).Error)
-	require.NoError(t, db.Exec(backfill).Error)
+	m.UpTo(messageTemplateLanguagesVersion)
+	m.DownTo(messageTemplateLanguagesVersion - 1)
+	m.Up()
 
 	got := findTemplate(t, db, dutchCtx, dutch)
 	assert.Equal(t, locale.Dutch, got.TextLanguage)
