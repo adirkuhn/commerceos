@@ -50,7 +50,8 @@ func (h *Handler) matchesDTO(ctx context.Context, m *appbanking.Matches) (genban
 		return genbank.BankMatches{}, err
 	}
 	out := genbank.BankMatches{Transaction: toTransaction(m.Transaction, cur[m.Transaction.AccountID]),
-		Payments: make([]genbank.BankLinkedPayment, len(m.Payments)), Allocations: make([]genbank.BankAllocation, len(m.Allocations))}
+		Payments: make([]genbank.BankLinkedPayment, len(m.Payments)), Allocations: make([]genbank.BankAllocation, len(m.Allocations)),
+		BookedOn: date(m.BookedOn)}
 	for i, p := range m.Payments {
 		out.Payments[i] = genbank.BankLinkedPayment{Kind: genbank.BankLinkedPaymentKind(p.Kind), PaymentId: p.PaymentID,
 			TargetId: p.TargetID, Label: p.Label, AmountMinor: p.AmountMinor, Via: genbank.LinkVia(p.Via)}

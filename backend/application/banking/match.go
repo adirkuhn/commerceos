@@ -56,6 +56,11 @@ type Matches struct {
 	Transaction banking.Transaction
 	Payments    []banking.LinkedPayment
 	Allocations []banking.Allocation
+	// BookedOn is the first open day when the transaction's date is in a
+	// closed year or a filed VAT period: a match (or undoing one) is
+	// booked on that day, its payment keeping the transaction's date.
+	// Nil on an open day.
+	BookedOn *time.Time
 }
 
 // Suggestions are what a transaction might be matched with.
@@ -515,7 +520,11 @@ func (s *Service) matches(ctx context.Context, transactionID string) (*Matches, 
 	if err != nil {
 		return nil, err
 	}
-	return &Matches{Transaction: *t, Payments: pays, Allocations: allocs}, nil
+	booked, err := s.bookedOn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &Matches{Transaction: *t, Payments: pays, Allocations: allocs, BookedOn: booked(t.BookingDate)}, nil
 }
 
 // Suggest lists what a transaction might be matched with.
@@ -602,11 +611,6 @@ func (s *Service) Link(ctx context.Context, transactionID string, in LinkInput) 
 			return err
 		}
 		open := t.OpenMinor()
-		if in.InvoiceID != "" || in.IncomingID != "" {
-			if err := s.checkOpen(ctx, t.BookingDate); err != nil {
-				return err
-			}
-		}
 		switch {
 		case in.PaymentID != "" && in.InvoiceID != "":
 			err = s.linkWaitingInvoicePayment(ctx, *t, in.InvoiceID, in.PaymentID)
