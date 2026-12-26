@@ -9,6 +9,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -74,6 +75,9 @@ type CreateSalesOrderInput struct {
 	Shipping          omsDomain.Address
 	CustomerNote      string
 	CustomerReference string
+	// Language is the language the order was placed in; "" unknown. One
+	// CommerceOS does not speak is kept as unknown.
+	Language locale.Locale
 
 	CurrencyCode string
 	// DiscountTotalMinorUnits is an order-level discount: the part of it
@@ -224,7 +228,7 @@ func (uc *CreateSalesOrderUseCase) Execute(ctx context.Context, in CreateSalesOr
 		newOrder := omsDomain.SalesOrder{
 			TenantID: tenant.IDFromContext(ctx), Number: number, Status: status,
 			WarehouseID: in.WarehouseID, CustomerID: in.CustomerID, QuoteID: in.QuoteID, SalesChannelID: in.SalesChannelID, Billing: in.Billing, Shipping: in.Shipping,
-			CustomerNote: in.CustomerNote, CustomerReference: strings.TrimSpace(in.CustomerReference), LayoutID: in.LayoutID, SenderIdentityID: in.SenderIdentityID, CurrencyCode: in.CurrencyCode,
+			CustomerNote: in.CustomerNote, CustomerReference: strings.TrimSpace(in.CustomerReference), Language: locale.Known(in.Language), LayoutID: in.LayoutID, SenderIdentityID: in.SenderIdentityID, CurrencyCode: in.CurrencyCode,
 			DiscountTotalMinorUnits: in.DiscountTotalMinorUnits, ShippingTotalMinorUnits: in.ShippingTotalMinorUnits,
 			FeeLabel: in.FeeLabel, FeeTotalMinorUnits: in.FeeTotalMinorUnits,
 			TaxTotalMinorUnits: in.TaxTotalMinorUnits, TotalMinorUnits: in.TotalMinorUnits,

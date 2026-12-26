@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/events"
 	fxDomain "github.com/adirkuhn/commerceos/domain/fx"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
@@ -61,6 +62,9 @@ type CheckoutInput struct {
 	// follows. Empty for the existing hosted-checkout-link flow, where
 	// payment confirmation arrives later via webhook instead.
 	PaymentIntentID string
+	// Language is the language the shopper checked out in, kept on the
+	// order; "" is unknown.
+	Language locale.Locale
 }
 
 type CheckoutResult struct {
@@ -247,6 +251,7 @@ func (uc *CheckoutCartUseCase) Execute(ctx context.Context, token string, in Che
 		PaymentExternalID:       paymentExternalID,
 		DatePaid:                datePaid,
 		OccurredAt:              time.Now(),
+		Language:                in.Language,
 		LineItems:               totals.LineItems,
 		ChargeLines:             totals.ChargeLines,
 	})

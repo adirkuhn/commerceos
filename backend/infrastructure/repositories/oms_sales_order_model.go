@@ -3,6 +3,8 @@ package repositories
 import (
 	"time"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
+
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
@@ -46,6 +48,7 @@ type salesOrderModel struct {
 	ShippingPhone     string
 	CustomerNote      string
 	CustomerReference string
+	Language          string  `gorm:"column:language;not null;default:''"`
 	LayoutID          *string `gorm:"column:layout_id"`
 	SenderIdentityID  *string `gorm:"column:sender_identity_id"`
 
@@ -103,7 +106,7 @@ func salesOrderModelFromDomain(o *omsDomain.SalesOrder) salesOrderModel {
 		ShippingFirstName: sFirst, ShippingLastName: sLast, ShippingCompany: sCompany,
 		ShippingAddress1: sAddr1, ShippingAddress2: sAddr2, ShippingCity: sCity, ShippingState: sState,
 		ShippingPostcode: sPostcode, ShippingCountry: sCountry, ShippingPhone: sPhone,
-		CustomerNote: o.CustomerNote, CustomerReference: o.CustomerReference, LayoutID: o.LayoutID, SenderIdentityID: o.SenderIdentityID, CurrencyCode: o.CurrencyCode,
+		CustomerNote: o.CustomerNote, CustomerReference: o.CustomerReference, Language: string(o.Language), LayoutID: o.LayoutID, SenderIdentityID: o.SenderIdentityID, CurrencyCode: o.CurrencyCode,
 		DiscountTotalMinorUnits: o.DiscountTotalMinorUnits, ShippingTotalMinorUnits: o.ShippingTotalMinorUnits,
 		FeeLabel: o.FeeLabel, FeeTotalMinorUnits: o.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: o.TaxTotalMinorUnits, TotalMinorUnits: o.TotalMinorUnits,
@@ -137,7 +140,7 @@ func toSalesOrderDomain(m salesOrderModel) *omsDomain.SalesOrder {
 			Address1: m.ShippingAddress1, Address2: m.ShippingAddress2, City: m.ShippingCity, State: m.ShippingState,
 			Postcode: m.ShippingPostcode, Country: m.ShippingCountry, Phone: m.ShippingPhone,
 		},
-		CustomerNote: m.CustomerNote, CustomerReference: m.CustomerReference, LayoutID: m.LayoutID, SenderIdentityID: m.SenderIdentityID, CurrencyCode: m.CurrencyCode,
+		CustomerNote: m.CustomerNote, CustomerReference: m.CustomerReference, Language: locale.Locale(m.Language), LayoutID: m.LayoutID, SenderIdentityID: m.SenderIdentityID, CurrencyCode: m.CurrencyCode,
 		DiscountTotalMinorUnits: m.DiscountTotalMinorUnits, ShippingTotalMinorUnits: m.ShippingTotalMinorUnits,
 		FeeLabel: m.FeeLabel, FeeTotalMinorUnits: m.FeeTotalMinorUnits,
 		TaxTotalMinorUnits: m.TaxTotalMinorUnits, TotalMinorUnits: m.TotalMinorUnits,

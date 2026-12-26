@@ -8,6 +8,7 @@ import (
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
 	appreports "github.com/adirkuhn/commerceos/application/reports"
 	appstorefront "github.com/adirkuhn/commerceos/application/storefront"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -153,7 +154,7 @@ func (h *Handler) CreatePaymentIntent(c *gin.Context, token genstorefront.CartTo
 	})
 }
 
-func (h *Handler) CheckoutCart(c *gin.Context, token genstorefront.CartToken) {
+func (h *Handler) CheckoutCart(c *gin.Context, token genstorefront.CartToken, params genstorefront.CheckoutCartParams) {
 	resolved, ok := h.authenticateChannel(c)
 	if !ok {
 		return
@@ -167,6 +168,7 @@ func (h *Handler) CheckoutCart(c *gin.Context, token genstorefront.CartToken) {
 	result, err := h.checkoutCart.Execute(ctx, token, appstorefront.CheckoutInput{
 		Email: string(req.Email), Billing: toAddressInput(req.Billing), Shipping: toAddressInput(req.Shipping),
 		ShippingMethodTitle: strPtrOr(req.ShippingMethodTitle), PaymentIntentID: strPtrOr(req.PaymentIntentId),
+		Language: locale.Known(shopLocale(params.Locale)), // never fails a checkout
 	})
 	if err := mapError(c, err); err != nil {
 		return

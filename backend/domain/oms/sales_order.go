@@ -1,6 +1,10 @@
 package oms
 
-import "time"
+import (
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/locale"
+)
 
 // SalesOrderSource identifies where a completed sale was pushed in from.
 // Deliberately not called "Order"/"orders" anywhere in this package --
@@ -163,6 +167,10 @@ type SalesOrder struct {
 	// CustomerReference is the customer's own reference for the order,
 	// such as their PO number.
 	CustomerReference string
+	// Language is the language the order was placed in: the storefront's
+	// checkout language, or what a WooCommerce shop sends (#297). "" is
+	// unknown -- never guessed, not from the country either.
+	Language locale.Locale
 	// LayoutID is the layout its confirmation prints in; nil is the
 	// shop's default.
 	LayoutID *string

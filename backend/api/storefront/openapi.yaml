@@ -241,8 +241,13 @@ paths:
         marks the cart checked out (a second call against the same cart
         fails with 409, never places a second order), and returns a
         payment link when the channel has a payment method configured.
+        locale is the language the shopper checked out in: it is kept on
+        the order (messages about it are written in it when the customer
+        has no language of their own, and it fills in an empty one).
+        Omitted means unknown, never guessed.
       parameters:
         - $ref: '#/components/parameters/CartToken'
+        - $ref: '#/components/parameters/Locale'
       requestBody:
         required: true
         content:

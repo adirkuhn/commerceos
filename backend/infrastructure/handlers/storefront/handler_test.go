@@ -662,6 +662,29 @@ func TestCheckoutCartHandler_passesThroughTheChosenShippingMethodTitle(t *testin
 	assert.Equal(t, "Evening", checkout.gotInput.ShippingMethodTitle)
 }
 
+// The language the shopper checked out in (?locale=) reaches the order;
+// none given, or one the store does not speak, is unknown (never a
+// failed checkout).
+func TestCheckoutCartHandler_passesTheShoppersLanguage(t *testing.T) {
+	body := `{"email":"shopper@example.com","billing":{"first_name":"A","last_name":"B","address1":"Street 1","city":"Amsterdam","postcode":"1000AA","country":"NL"},"shipping":{"first_name":"A","last_name":"B","address1":"Street 1","city":"Amsterdam","postcode":"1000AA","country":"NL"}}`
+	for _, tc := range []struct {
+		query string
+		code  int
+		want  locale.Locale
+	}{{"?locale=nl", http.StatusOK, locale.Dutch}, {"?locale=pt-BR", http.StatusOK, locale.Portuguese}, {"", http.StatusOK, ""}, {"?locale=de", http.StatusOK, ""}} {
+		t.Run(tc.query, func(t *testing.T) {
+			resolve := &stubResolveStorefrontKey{resolved: channelScopedKey("tenant-1", "channel-1")}
+			checkout := &stubCheckoutCart{out: &appstorefront.CheckoutResult{OrderNumber: "WEB-ABCD1234", TotalMinorUnits: 1000, CurrencyCode: "EUR"}}
+			h := newTestHandler(resolve, &stubGetCartRecommendations{}, &stubCreateCart{}, &stubGetCart{}, &stubUpdateCartItems{}, checkout, &stubListProducts{}, &stubGetProduct{}, &stubListCategories{}, &stubLookupOrder{})
+
+			w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/storefront/v1/carts/cart-token-1/checkout"+tc.query, body, "test-key")
+
+			require.Equal(t, tc.code, w.Code, w.Body.String())
+			assert.Equal(t, tc.want, checkout.gotInput.Language)
+		})
+	}
+}
+
 func TestGetShippingOptionsHandler_success(t *testing.T) {
 	resolve := &stubResolveStorefrontKey{resolved: channelScopedKey("tenant-1", "channel-1")}
 	shippingOptions := &stubGetShippingOptions{out: []appstorefront.ShippingOption{

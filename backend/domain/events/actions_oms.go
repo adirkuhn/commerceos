@@ -4,7 +4,7 @@ package events
 // oms.sales_order.status_changed and payments.refund.* stay as they are.
 var (
 	SalesOrderCreated = defineAction("oms.sales_order.created",
-		"A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count.")
+		"A sales order was created. data: source (manual, pos, ...), status, number, currency_code, total_minor_units, customer_id, sales_channel_id, warehouse_id, line_count, language (the language it was placed in; empty when unknown).")
 	SalesOrderUpdated = defineAction("oms.sales_order.updated",
 		"A sales order's flags, totals or header changed (changes: fulfilled, packed, needs_sku_review, needs_stock_review, total_minor_units; for header_updated also number, order_key, customer_id, billing_* and shipping_* address fields, customer_note, payment_method, payment_method_title, shipping_method, shipping_method_title, transaction_id, payment_provider, payment_external_id, date_paid, date_completed). data.reason says why: picking_completed, packing_completed, marked_picked, line_item_added, line_items_linked, stock_shortfall, stock_restored, stock_review_repair, header_updated (a staff edit, a webshop re-import or a payment). A status change is never listed here: oms.sales_order.status_changed carries it.")
 	SalesOrderDeliveryRebooked = defineAction("oms.sales_order.delivery_rebooked",

@@ -43,3 +43,12 @@ func (l Locale) OrDefault() Locale {
 	}
 	return l
 }
+
+// Known is l when CommerceOS speaks it, else "" (unknown): a language
+// read from outside (a shop's order, a request) is kept only when valid.
+func Known(l Locale) Locale {
+	if l.Valid() {
+		return l
+	}
+	return ""
+}
