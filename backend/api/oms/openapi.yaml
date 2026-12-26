@@ -1210,6 +1210,53 @@ paths:
         '409':
           $ref: '#/components/responses/Error'
 
+  /sales-orders/{id}/refunds/{refundId}/send:
+    post:
+      operationId: sendSalesOrderRefund
+      summary: >
+        Staff send a refund waiting by hand to its channel themselves
+        (only a WooCommerce order's refund: send_modes lists what is
+        offered): mode gateway -- WooCommerce asks the payment gateway to
+        pay the customer back (api_refund true); mode record --
+        WooCommerce only records the refund, staff pay the customer and
+        mark it paid. Staff's choice for this refund, over the payment
+        method's setting and its order age limit; stored as send_mode.
+        Nothing is sent here: the refund is pending again (raises
+        oms.sales_order_refund.send_requested) and the refund_dispatch
+        job (every minute) reads the shop's refunds before it sends, so
+        one the shop has already -- ours, or one made there that could be
+        it -- is matched or checked by hand, never paid twice. Only for an
+        open refund by_hand, failed, or check_by_hand with check_outcome
+        never_sent or none_found, with no channel_refund_reference, not
+        being sent. Needs the oms.line_item.refund rule for a
+        customer_user. 404 SALES_ORDER_NOT_FOUND /
+        SALES_ORDER_REFUND_NOT_FOUND; 409 SALES_ORDER_REFUND_NOT_SENDABLE,
+        SALES_ORDER_REFUND_BEING_SENT; 422
+        SALES_ORDER_REFUND_SEND_MODE_UNKNOWN,
+        SALES_ORDER_REFUND_SEND_UNSUPPORTED.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/refundId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendSalesOrderRefundRequest'
+      responses:
+        '200':
+          description: the refund, pending, with send_mode set
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-orders/{id}/refunds/{refundId}/match:
     post:
       operationId: matchSalesOrderRefund
@@ -2361,7 +2408,7 @@ components:
 
     SalesOrderRefund:
       type: object
-      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at, dispatch_state, route, attempts, last_error, check_outcome, channel_refund_reference, dispatch_note, can_try_again, being_sent]
+      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at, dispatch_state, route, attempts, last_error, check_outcome, channel_refund_reference, dispatch_note, can_try_again, being_sent, send_modes]
       properties:
         id: { type: string }
         sales_order_id: { type: string }
@@ -2419,6 +2466,14 @@ components:
         dispatch_note: { type: string, description: "Staff's reason to dismiss it or undo marking it paid." }
         can_try_again: { type: boolean, description: "Try again is offered (POST .../try-again)." }
         being_sent: { type: boolean, description: "A worker is sending it right now: it can't be paid by hand, matched or dismissed meanwhile." }
+        send_mode:
+          allOf: [{ $ref: '#/components/schemas/SalesOrderRefundSendMode' }]
+          nullable: true
+          description: How staff chose to send it (POST .../send); null when they did not and the route's setting decides.
+        send_modes:
+          type: array
+          items: { $ref: '#/components/schemas/SalesOrderRefundSendMode' }
+          description: The modes staff may send it with now (POST .../send); empty when it can't be sent.
 
     RefundToPayState:
       type: string
@@ -2586,6 +2641,17 @@ components:
       properties:
         data: { $ref: '#/components/schemas/SalesOrderRefundCheck' }
         error: { nullable: true }
+
+    SalesOrderRefundSendMode:
+      type: string
+      enum: [gateway, record]
+      description: "gateway: WooCommerce asks the payment gateway to pay the customer back. record: WooCommerce only records the refund; staff pay the customer."
+
+    SendSalesOrderRefundRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { $ref: '#/components/schemas/SalesOrderRefundSendMode' }
 
     TryAgainSalesOrderRefundRequest:
       type: object

@@ -15,13 +15,15 @@ import (
 
 // RefundDispatchUC is appoms.RefundDispatcher's staff actions (#295,
 // part 2): check a refund's route again, try again, match, undo "mark as
-// paid", dismiss.
+// paid", dismiss, send to the channel.
 type RefundDispatchUC interface {
 	CheckAgain(ctx context.Context, salesOrderID, refundID string) (*appoms.RefundCheck, error)
 	TryAgain(ctx context.Context, in appoms.TryAgainInput) (*omsDomain.SalesOrderRefund, error)
 	Match(ctx context.Context, in appoms.MatchInput) (*omsDomain.SalesOrderRefund, error)
 	UndoPaid(ctx context.Context, in appoms.RefundNoteInput) (*omsDomain.SalesOrderRefund, error)
 	Dismiss(ctx context.Context, in appoms.RefundNoteInput) (*omsDomain.SalesOrderRefund, error)
+	Send(ctx context.Context, in appoms.SendRefundInput) (*omsDomain.SalesOrderRefund, error)
+	StaffSendModes(r omsDomain.SalesOrderRefund) []omsDomain.RefundSendMode
 }
 
 var errRefundDispatchNotWired = errors.New("omsHandler: refund dispatch not wired (call WithRefundDispatch)")
@@ -36,7 +38,7 @@ func (h *Handler) respondRefund(c *gin.Context, refund *omsDomain.SalesOrderRefu
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	resp := toGenSalesOrderRefund(*refund)
+	resp := h.toGenRefund(*refund)
 	c.JSON(http.StatusOK, genoms.SalesOrderRefundResponse{Data: &resp})
 }
 
@@ -55,7 +57,7 @@ func (h *Handler) CheckSalesOrderRefund(c *gin.Context, id genoms.Id, refundID g
 		candidates[i] = genoms.SalesOrderRefundCandidate{Reference: cr.Reference, AmountMinorUnits: cr.AmountMinorUnits,
 			CurrencyCode: cr.CurrencyCode, Status: genoms.SalesOrderRefundCandidateStatus(cr.Status)}
 	}
-	resp := genoms.SalesOrderRefundCheck{Refund: toGenSalesOrderRefund(check.Refund), Candidates: candidates}
+	resp := genoms.SalesOrderRefundCheck{Refund: h.toGenRefund(check.Refund), Candidates: candidates}
 	c.JSON(http.StatusOK, genoms.SalesOrderRefundCheckResponse{Data: &resp})
 }
 
@@ -96,6 +98,23 @@ func (h *Handler) MatchSalesOrderRefund(c *gin.Context, id genoms.Id, refundID g
 		in.AcceptAmountDifference = *req.AcceptAmountDifference
 	}
 	refund, err := h.refundDispatch.Match(c.Request.Context(), in)
+	h.respondRefund(c, refund, err)
+}
+
+// SendSalesOrderRefund -- see appoms.RefundDispatcher.Send.
+func (h *Handler) SendSalesOrderRefund(c *gin.Context, id genoms.Id, refundID genoms.RefundId) {
+	if h.refundDispatch == nil {
+		_ = mapError(c, errRefundDispatchNotWired)
+		return
+	}
+	var req genoms.SendSalesOrderRefundRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		_ = mapError(c, omsDomain.ErrRefundSendModeUnknown)
+		return
+	}
+	refund, err := h.refundDispatch.Send(c.Request.Context(), appoms.SendRefundInput{
+		SalesOrderID: id, RefundID: refundID, Mode: omsDomain.RefundSendMode(req.Mode),
+	})
 	h.respondRefund(c, refund, err)
 }
 

@@ -444,6 +444,7 @@ POST /api/v1/sales-orders/:id/refunds/:refundId/check -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/refunds/:refundId/dismiss -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/refunds/:refundId/match -> oms.line_item.refund
+POST /api/v1/sales-orders/:id/refunds/:refundId/send -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/refunds/:refundId/try-again -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/refunds/:refundId/undo-paid -> oms.line_item.refund
 POST /api/v1/sales-orders/:id/resend-packing-message -> oms.sales_orders.resend_packing_message

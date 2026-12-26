@@ -22,7 +22,23 @@ type stubRefundDispatch struct {
 	gotTry   appoms.TryAgainInput
 	gotMatch appoms.MatchInput
 	gotNote  appoms.RefundNoteInput
+	gotSend  appoms.SendRefundInput
 	called   string
+	modes    []omsDomain.RefundSendMode
+}
+
+func (s *stubRefundDispatch) Send(_ context.Context, in appoms.SendRefundInput) (*omsDomain.SalesOrderRefund, error) {
+	s.called, s.gotSend = "send", in
+	r, err := s.refund(in.RefundID, omsDomain.DispatchPending)
+	if err != nil {
+		return nil, err
+	}
+	r.SendMode = in.Mode
+	return r, nil
+}
+
+func (s *stubRefundDispatch) StaffSendModes(omsDomain.SalesOrderRefund) []omsDomain.RefundSendMode {
+	return s.modes
 }
 
 func (s *stubRefundDispatch) refund(id string, state omsDomain.DispatchState) (*omsDomain.SalesOrderRefund, error) {
@@ -151,11 +167,15 @@ func TestRefundDispatchRoutes_mapErrors(t *testing.T) {
 		omsDomain.ErrRefundMatchNotPaid:                            http.StatusUnprocessableEntity,
 		omsDomain.ErrRefundNoteRequired:                            http.StatusUnprocessableEntity,
 		omsDomain.ErrRefundNoteTooLong:                             http.StatusUnprocessableEntity,
+		omsDomain.ErrRefundNotSendable:                             http.StatusConflict,
+		omsDomain.ErrRefundSendModeUnknown:                         http.StatusUnprocessableEntity,
+		omsDomain.ErrRefundSendUnsupported:                         http.StatusUnprocessableEntity,
+		omsDomain.ErrSalesOrderNotFound:                            http.StatusNotFound,
 		fmt.Errorf("x: %w", omsDomain.ErrRefundChannelUnreachable): http.StatusBadGateway,
 	}
 	for err, code := range cases {
 		for action, body := range map[string]any{"check": nil, "try-again": nil, "match": map[string]any{"reference": "re_1"},
-			"undo-paid": map[string]any{"note": "x"}, "dismiss": map[string]any{"note": "x"}} {
+			"undo-paid": map[string]any{"note": "x"}, "dismiss": map[string]any{"note": "x"}, "send": map[string]any{"mode": "gateway"}} {
 			w := doRequest(dispatchRouter(&stubRefundDispatch{err: err}), "POST", refundPath+action, body)
 			assert.Equal(t, code, w.Code, "%s %v", action, err)
 		}
@@ -165,4 +185,41 @@ func TestRefundDispatchRoutes_mapErrors(t *testing.T) {
 func TestRefundDispatchRoutes_notWiredIsAServerError(t *testing.T) {
 	w := doRequest(dispatchRouter(nil), "POST", refundPath+"check", nil)
 	assert.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestSendSalesOrderRefund_passesTheModeAndReturnsTheRefundPending(t *testing.T) {
+	for _, mode := range []string{"gateway", "record"} {
+		uc := &stubRefundDispatch{}
+		w := doRequest(dispatchRouter(uc), "POST", refundPath+"send", map[string]any{"mode": mode})
+
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		assert.Equal(t, appoms.SendRefundInput{SalesOrderID: "so-1", RefundID: "r-1", Mode: omsDomain.RefundSendMode(mode)}, uc.gotSend)
+		var resp genoms.SalesOrderRefundResponse
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+		require.NotNil(t, resp.Data)
+		assert.Equal(t, genoms.SalesOrderRefundDispatchStatePending, resp.Data.DispatchState)
+		require.NotNil(t, resp.Data.SendMode)
+		assert.Equal(t, genoms.SalesOrderRefundSendMode(mode), *resp.Data.SendMode)
+	}
+}
+
+func TestSendSalesOrderRefund_aBodyWithoutAModeIsRefused(t *testing.T) {
+	for name, body := range map[string]any{"none": nil, "not json": "nope"} {
+		uc := &stubRefundDispatch{}
+		w := doRequest(dispatchRouter(uc), "POST", refundPath+"send", body)
+		assert.Equal(t, http.StatusUnprocessableEntity, w.Code, name)
+		assert.Contains(t, w.Body.String(), "SALES_ORDER_REFUND_SEND_MODE_UNKNOWN", name)
+		assert.Empty(t, uc.called, name)
+	}
+}
+
+// Every refund shown says which modes staff may send it with now.
+func TestRefunds_sayWhichSendModesAreOffered(t *testing.T) {
+	uc := &stubRefundDispatch{modes: []omsDomain.RefundSendMode{omsDomain.RefundSendThroughGateway, omsDomain.RefundSendRecordOnly}}
+	w := doRequest(dispatchRouter(uc), "POST", refundPath+"try-again", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"send_modes":["gateway","record"]`)
+
+	w = doRequest(dispatchRouter(&stubRefundDispatch{}), "POST", refundPath+"try-again", nil)
+	assert.Contains(t, w.Body.String(), `"send_modes":[]`, "none offered: an empty list")
 }

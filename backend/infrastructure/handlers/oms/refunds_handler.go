@@ -43,7 +43,7 @@ func (h *Handler) ListSalesOrderRefunds(c *gin.Context, id genoms.Id) {
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	resp := genoms.SalesOrderRefundList{Refunds: toGenSalesOrderRefunds(refunds)}
+	resp := genoms.SalesOrderRefundList{Refunds: h.toGenRefunds(refunds)}
 	c.JSON(http.StatusOK, genoms.SalesOrderRefundListResponse{Data: &resp})
 }
 
@@ -57,7 +57,7 @@ func (h *Handler) GetSalesOrderRefund(c *gin.Context, refundID string) {
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	resp := toGenSalesOrderRefund(*refund)
+	resp := h.toGenRefund(*refund)
 	c.JSON(http.StatusOK, genoms.SalesOrderRefundResponse{Data: &resp})
 }
 
@@ -90,7 +90,7 @@ func (h *Handler) MarkSalesOrderRefundPaid(c *gin.Context, id genoms.Id, refundI
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	resp := toGenSalesOrderRefund(*refund)
+	resp := h.toGenRefund(*refund)
 	c.JSON(http.StatusOK, genoms.SalesOrderRefundResponse{Data: &resp})
 }
 
@@ -117,13 +117,26 @@ func (h *Handler) detailRefunds(c *gin.Context, id string) ([]genoms.SalesOrderR
 	if err := mapError(c, err); err != nil {
 		return nil, false
 	}
-	return toGenSalesOrderRefunds(refunds), true
+	return h.toGenRefunds(refunds), true
 }
 
-func toGenSalesOrderRefunds(refunds omsDomain.SalesOrderRefunds) []genoms.SalesOrderRefund {
+func (h *Handler) toGenRefunds(refunds omsDomain.SalesOrderRefunds) []genoms.SalesOrderRefund {
 	out := make([]genoms.SalesOrderRefund, len(refunds))
 	for i, r := range refunds {
-		out[i] = toGenSalesOrderRefund(r)
+		out[i] = h.toGenRefund(r)
+	}
+	return out
+}
+
+// toGenRefund is the refund with the modes staff may send it with now
+// (none when the refund dispatch is not wired).
+func (h *Handler) toGenRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRefund {
+	out := toGenSalesOrderRefund(r)
+	if h.refundDispatch == nil {
+		return out
+	}
+	for _, m := range h.refundDispatch.StaffSendModes(r) {
+		out.SendModes = append(out.SendModes, genoms.SalesOrderRefundSendMode(m))
 	}
 	return out
 }
@@ -139,6 +152,11 @@ func toGenSalesOrderRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRefund
 		LastAttemptAt: r.LastAttemptAt, LastError: r.LastError, CheckOutcome: genoms.SalesOrderRefundCheckOutcome(r.CheckOutcome),
 		ChannelRefundReference: r.ChannelRefundReference, ChannelAmountMinorUnits: r.ChannelAmountMinorUnits,
 		DispatchNote: r.DispatchNote, CanTryAgain: r.CanTryAgain(), BeingSent: r.InFlight(time.Now()),
+		SendModes: []genoms.SalesOrderRefundSendMode{},
+	}
+	if r.SendMode != "" {
+		mode := genoms.SalesOrderRefundSendMode(r.SendMode)
+		out.SendMode = &mode
 	}
 	if r.PaidOn != nil {
 		out.PaidOn = &openapi_types.Date{Time: *r.PaidOn}
