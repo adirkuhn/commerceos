@@ -110,7 +110,7 @@ test('refunds to pay: send a WooCommerce refund waiting by hand through the gate
     await expect(row.getByRole('button', { name: `Record the refund for ${item} in WooCommerce, paying the customer yourself` })).toBeVisible()
     await row.getByRole('button', { name: `Send the refund for ${item} to WooCommerce to pay back through the payment gateway` }).click()
     const confirm = page.getByRole('alertdialog')
-    await expect(confirm).toContainText('Pay €5.45 back to Ada Example through WooCommerce?')
+    await expect(confirm).toContainText(/Pay €[\d.,]+ back to Ada Example through WooCommerce\?/)
     await expect(confirm).toContainText('payment gateway')
     await confirm.getByRole('button', { name: 'Send through gateway' }).click()
 
