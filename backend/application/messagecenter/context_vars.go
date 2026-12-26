@@ -102,6 +102,77 @@ func eventVars(payload map[string]any, lo *loadedOrder, lang locale.Locale) map[
 	return out
 }
 
+// changeVars are the packing changes message's values (see
+// mcDomain.TriggerItemsChanged): each refunded item's amount and the
+// refund total in the order's currency, and how many of each change there
+// are, so a template can leave out an empty block. data is the event's
+// payload with an EntityAction's data fields lifted; nothing without
+// change lists.
+func changeVars(data map[string]any, lo *loadedOrder, lang locale.Locale) map[string]any {
+	out := map[string]any{}
+	if _, ok := data["change_kind"]; !ok {
+		return out
+	}
+	currency, _ := data["currency_code"].(string)
+	if lo != nil {
+		currency = lo.order.CurrencyCode
+	}
+	money := func(v any) string { return lang.FormatMoney(intOf(v), currency) }
+	refunded := listOf(data["refunded_items"])
+	for i, r := range refunded {
+		row := copyRow(r)
+		row["amount"] = money(row["amount_minor_units"])
+		refunded[i] = row
+	}
+	out["refunded_items"], out["refunded_item_count"] = refunded, len(refunded)
+	replaced, extras := listOf(data["replaced_items"]), listOf(data["extra_items"])
+	out["replaced_items"], out["replaced_item_count"] = replaced, len(replaced)
+	out["extra_items"], out["extra_item_count"] = extras, len(extras)
+	out["refund_total"] = money(data["refund_total_minor_units"])
+	if _, ok := data["staff_note"]; !ok {
+		out["staff_note"] = ""
+	}
+	return out
+}
+
+// listOf is a payload list ([]any after JSON, or rows built in Go).
+func listOf(v any) []any {
+	switch l := v.(type) {
+	case []any:
+		return append([]any{}, l...)
+	case []map[string]any:
+		out := make([]any, len(l))
+		for i, r := range l {
+			out[i] = r
+		}
+		return out
+	}
+	return []any{}
+}
+
+func copyRow(v any) map[string]any {
+	out := map[string]any{}
+	if m, ok := v.(map[string]any); ok {
+		for k, x := range m {
+			out[k] = x
+		}
+	}
+	return out
+}
+
+// intOf is a payload number: float64 after JSON, an int when built in Go.
+func intOf(v any) int64 {
+	switch n := v.(type) {
+	case float64:
+		return int64(n)
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	}
+	return 0
+}
+
 func joinNonEmpty(sep string, parts ...string) string {
 	kept := parts[:0:0]
 	for _, p := range parts {

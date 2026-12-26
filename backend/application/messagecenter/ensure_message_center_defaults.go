@@ -16,8 +16,13 @@ import (
 // EnsureMessageCenterDefaultsUseCase gives the tenant in ctx every default
 // template with its rule (mcDomain.DefaultTemplates, in the tenant's
 // language), all enabled, so the tenant only switches off what it doesn't
-// want. It runs once per tenant (SetupRepository); a trigger the tenant
-// already has a rule for is left alone.
+// want. Each default is given once per tenant (SetupRepository records
+// its key): the first run gives them all, and a later one only defaults
+// added since (e.g. the packing changes messages for a shop that had the
+// others) -- one the tenant deleted never comes back and one it edited is
+// never touched. A default is passed over (and recorded) when the tenant
+// has a template from it already, or -- on the first run -- a rule of its
+// own for its trigger.
 type EnsureMessageCenterDefaultsUseCase struct {
 	db           *gorm.DB
 	templateRepo mcDomain.MessageTemplateRepository
@@ -42,9 +47,17 @@ func (uc *EnsureMessageCenterDefaultsUseCase) Execute(ctx context.Context) error
 	}
 	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		now := time.Now()
-		claimed, err := uc.setup.Claim(ctx, now)
-		if err != nil || !claimed {
+		firstRun, err := uc.setup.Claim(ctx, now)
+		if err != nil {
 			return err
+		}
+		given, err := uc.setup.SeededDefaults(ctx)
+		if err != nil {
+			return err
+		}
+		todo := missingDefaults(mcDomain.DefaultTemplates(s.Language), given)
+		if len(todo) == 0 {
+			return nil
 		}
 		rules, err := uc.ruleRepo.ListByTenant(ctx)
 		if err != nil {
@@ -54,8 +67,20 @@ func (uc *EnsureMessageCenterDefaultsUseCase) Execute(ctx context.Context) error
 		for _, r := range rules {
 			handled[r.TriggerSubject] = true
 		}
-		for _, d := range mcDomain.DefaultTemplates(s.Language) {
-			if handled[d.TriggerSubject] {
+		templates, err := uc.templateRepo.ListByTenant(ctx)
+		if err != nil {
+			return err
+		}
+		has := make(map[string]bool, len(templates))
+		for _, t := range templates {
+			has[t.DefaultKey] = true
+		}
+		for _, d := range todo {
+			claimed, err := uc.setup.ClaimDefault(ctx, d.Key, now)
+			if err != nil {
+				return err
+			}
+			if !claimed || has[d.Key] || (firstRun && handled[d.TriggerSubject]) {
 				continue
 			}
 			if err := uc.create(ctx, d, now); err != nil {
@@ -68,6 +93,21 @@ func (uc *EnsureMessageCenterDefaultsUseCase) Execute(ctx context.Context) error
 		return fmt.Errorf("ensureMessageCenterDefaults: %w", err)
 	}
 	return nil
+}
+
+// missingDefaults are the defaults not given yet.
+func missingDefaults(defaults []mcDomain.DefaultTemplate, given []string) []mcDomain.DefaultTemplate {
+	done := make(map[string]bool, len(given))
+	for _, k := range given {
+		done[k] = true
+	}
+	var out []mcDomain.DefaultTemplate
+	for _, d := range defaults {
+		if !done[d.Key] {
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 func (uc *EnsureMessageCenterDefaultsUseCase) create(ctx context.Context, d mcDomain.DefaultTemplate, now time.Time) error {
@@ -97,10 +137,10 @@ type defaultsEnsurer interface {
 	Execute(ctx context.Context) error
 }
 
-// SeedMessageCenterDefaultsUseCase gives every tenant that hasn't had them
-// yet the default templates and rules -- run when the scheduler starts, so
-// existing tenants get them without opening the Message Center. A failing
-// tenant doesn't stop the others.
+// SeedMessageCenterDefaultsUseCase gives every tenant the defaults it
+// hasn't had yet -- run when the scheduler starts, so existing tenants get
+// them (and defaults added since) without opening the Message Center. A
+// failing tenant doesn't stop the others.
 type SeedMessageCenterDefaultsUseCase struct {
 	db      *gorm.DB
 	setup   mcDomain.SetupRepository
@@ -115,7 +155,7 @@ func (uc *SeedMessageCenterDefaultsUseCase) Execute(ctx context.Context) error {
 	var tenants []string
 	err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), uc.db, func(ctx context.Context) error {
 		var err error
-		tenants, err = uc.setup.ListUnseededTenants(ctx)
+		tenants, err = uc.setup.ListTenantsMissingDefaults(ctx, mcDomain.DefaultKeys())
 		return err
 	})
 	if err != nil {

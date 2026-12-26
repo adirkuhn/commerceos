@@ -91,6 +91,9 @@ func (s SentEmailStatus) Valid() bool {
 const (
 	SkipNoRecipient      = "no_recipient"
 	SkipTemplateDisabled = "template_disabled"
+	// SkipToldAlready: another message told the customer already (a
+	// refund in the packing changes message is not "under review" too).
+	SkipToldAlready = "told_already"
 )
 
 // SentEmail is one message of the shop's sent-message history (email or
