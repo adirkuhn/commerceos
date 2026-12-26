@@ -1,4 +1,5 @@
-import type { PickingSessionLineItem } from './types'
+import type { PackScan, PackScanSKU, PickingSessionLineItem } from './types'
+import { packLineBreakdown } from './packLineBreakdown'
 import { SCANNER_SOLD_EXPIRY_CLASS, ScanSessionLineRow } from './ScanSessionLines'
 import { SoldExpiryNote } from '../oms/SoldExpiryNote'
 import { usePackLineOrder, PACK_LINE_HIGHLIGHT_CLASS } from './usePackLineOrder'
@@ -9,6 +10,10 @@ interface PackingLineListProps {
   sessionId: string
   lineItems: PickingSessionLineItem[]
   packedByLineItem: Map<string, number>
+  // The session's scans and the SKUs they put in the box -- for what was
+  // refunded or replaced on each line.
+  scans?: PackScan[]
+  skus?: PackScanSKU[]
   readOnly: boolean
   onOpenLine: (lineItem: PickingSessionLineItem, packedSoFar: number) => void
 }
@@ -16,7 +21,7 @@ interface PackingLineListProps {
 // The scanner's packing lines: the line just finished on top, then partly
 // packed, then not packed yet, then done (see usePackLineOrder) -- same
 // order and effects as the admin.
-export function PackingLineList({ token, sessionId, lineItems, packedByLineItem, readOnly, onOpenLine }: PackingLineListProps) {
+export function PackingLineList({ token, sessionId, lineItems, packedByLineItem, scans = [], skus = [], readOnly, onOpenLine }: PackingLineListProps) {
   const { lines, highlight } = usePackLineOrder(sessionId, lineItems, packedByLineItem)
   const flipRef = useFlipList(lines.map(li => li.id))
   return (
@@ -27,6 +32,7 @@ export function PackingLineList({ token, sessionId, lineItems, packedByLineItem,
         return (
           <ScanSessionLineRow
             key={li.id} token={token} lineItem={li} doneQty={packedQty} disabled={readOnly}
+            breakdown={packLineBreakdown(li, scans, skus)}
             rowRef={flipRef(li.id)} highlightClass={flash && PACK_LINE_HIGHLIGHT_CLASS[flash]}
             onClick={() => onOpenLine(li, packedQty)}
           >

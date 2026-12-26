@@ -43,6 +43,7 @@ type pickScanModel struct {
 	ScannedAt          time.Time
 	ScannedBy          string
 	ReplayedAt         *time.Time
+	ShippedWithout     bool `gorm:"column:shipped_without;not null;default:false"`
 }
 
 func (pickScanModel) TableName() string { return "pick_scans" }
@@ -242,7 +243,21 @@ func toPickScanDomain(m pickScanModel) omsDomain.PickScan {
 		ID: m.ID, TenantID: m.TenantID, SessionID: m.SessionID, LineItemID: m.LineItemID, SKUID: m.SKUID,
 		ActionType: omsDomain.PickScanActionType(m.ActionType), Quantity: m.Quantity, OriginalQtyCovered: m.OriginalQtyCovered, ReturnToStock: m.ReturnToStock,
 		PriceMinorUnits: m.PriceMinorUnits, Reason: m.Reason, ScannedAt: m.ScannedAt, ScannedBy: m.ScannedBy, ReplayedAt: m.ReplayedAt,
+		ShippedWithout: m.ShippedWithout,
 	}
+}
+
+// MarkShippedWithout -- see PickScanRepository.MarkShippedWithout.
+func (r *PickScanRepo) MarkShippedWithout(ctx context.Context, id string, replayedAt time.Time) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&pickScanModel{}).Where("id = ?", id).
+		Updates(map[string]any{"replayed_at": replayedAt, "shipped_without": true}).Error; err != nil {
+		return fmt.Errorf("pickScanRepo.MarkShippedWithout: %w", err)
+	}
+	return nil
 }
 
 func (r *PickScanRepo) MarkReplayed(ctx context.Context, id string, replayedAt time.Time) error {

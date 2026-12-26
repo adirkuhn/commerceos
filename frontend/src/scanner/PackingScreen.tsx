@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, Gift, Tag } from 'lucide-react'
@@ -6,6 +6,7 @@ import { canTakeOverLocks } from '../packing/lockDisplay'
 import * as api from './api'
 import { CameraScanner } from './CameraScanner'
 import { computeMissingPackItems, packedQuantityByLineItem } from './packingProgress'
+import { packingChanges } from './packLineBreakdown'
 import type { PackingSessionDetail, PickingSessionLineItem } from './types'
 import { LineChangeSheet } from './LineChangeSheet'
 import { AddItemSheet } from './AddItemSheet'
@@ -54,6 +55,10 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
   const completion = useSessionCompletion(
     resolutions => api.completePacking(token, sessionId, resolutions), onAuthError, setError,
   )
+  // Reload once finished: the done screen lists the changes as applied --
+  // a replacement shipped without is not one.
+  const finished = !!completion.result
+  useEffect(() => { if (finished) void session.load() }, [finished])
   const scanInput = useScanInput(codeInputRef)
   const { code, setCode, scanErrorAlert, showScanError } = scanInput
   const label = usePackingLabel({ token, sessionId, order, finished: !!completion.result, reload: session.load, onAuthError, setError })
@@ -93,7 +98,8 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
     const { stockShortfalls, finishing } = completion
     return (
       <PackingReviewScreen
-        order={order} missing={computeMissingPackItems(detail.line_items, detail.scans)}
+        token={token} order={order} missing={computeMissingPackItems(detail.line_items, detail.scans)}
+        changes={packingChanges(detail.line_items, detail.scans, detail.skus)}
         error={error} finishing={finishing} labelButton={labelButton}
         onBack={() => completion.setConfirmingFinish(false)} onConfirm={() => completion.confirmComplete()}
       >
@@ -110,7 +116,10 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
 
   if (completion.result) {
     return (
-      <PackingDoneScreen missingItems={completion.result.missing_items} labelButton={labelButton} onDone={onExit}>
+      <PackingDoneScreen
+        token={token} missingItems={completion.result.missing_items} labelButton={labelButton} onDone={onExit}
+        changes={packingChanges(detail?.line_items ?? [], detail?.scans ?? [], detail?.skus)}
+      >
         {labelModals}
       </PackingDoneScreen>
     )
@@ -163,7 +172,8 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
         {session.loading && <p className="text-center text-sm text-gray-400 py-8">{t('common:status.loading')}</p>}
         {detail && (
           <PackingLineList
-            token={token} sessionId={sessionId} lineItems={detail.line_items} packedByLineItem={packedByLineItem} readOnly={readOnly}
+            token={token} sessionId={sessionId} lineItems={detail.line_items} packedByLineItem={packedByLineItem}
+            scans={detail.scans} skus={detail.skus} readOnly={readOnly}
             onOpenLine={(lineItem, packedSoFar) => setPackLine({ lineItem, packedSoFar })}
           />
         )}

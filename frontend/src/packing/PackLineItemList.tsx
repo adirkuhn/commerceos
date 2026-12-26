@@ -1,7 +1,9 @@
-import { CheckCircle } from 'lucide-react'
+import { ArrowLeftRight, Ban, CheckCircle } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
-import type { PickingSessionLineItem } from '../scanner/types'
+import type { PackScan, PackScanSKU, PickingSessionLineItem } from '../scanner/types'
+import { packLineBreakdown } from '../scanner/packLineBreakdown'
+import { ADMIN_CHANGES, PackLineChanges, nothingToPack, showsChanges } from '../scanner/PackLineChanges'
 import { ProductThumb, ADMIN_THUMB } from '../pms/ProductThumb'
 import { EntityHoverCard } from '../entities/EntityHoverCard'
 import { SoldExpiryNote } from '../oms/SoldExpiryNote'
@@ -15,6 +17,10 @@ interface PackLineItemListProps {
   sessionId: string
   lineItems: PickingSessionLineItem[]
   packedByLineItem: Map<string, number>
+  // The session's scans and the SKUs they put in the box -- for what was
+  // refunded or replaced on each line.
+  scans?: PackScan[]
+  skus?: PackScanSKU[]
   readOnly: boolean
   // Opens the line's pack/substitute/refund panel.
   onOpenLine: (lineItem: PickingSessionLineItem, packedSoFar: number) => void
@@ -23,7 +29,7 @@ interface PackLineItemListProps {
 // The order's lines with how much of each is packed; tapping one opens it.
 // The line just finished sits on top, then partly packed lines, then lines
 // not packed yet, then done ones (see usePackLineOrder).
-export function PackLineItemList({ token, sessionId, lineItems, packedByLineItem, readOnly, onOpenLine }: PackLineItemListProps) {
+export function PackLineItemList({ token, sessionId, lineItems, packedByLineItem, scans = [], skus = [], readOnly, onOpenLine }: PackLineItemListProps) {
   const { t } = useTranslation('packing')
   const { lines, highlight } = usePackLineOrder(sessionId, lineItems, packedByLineItem)
   const flipRef = useFlipList(lines.map(li => li.id))
@@ -31,8 +37,13 @@ export function PackLineItemList({ token, sessionId, lineItems, packedByLineItem
     <div className="flex-1 overflow-y-auto p-4 space-y-2">
       {lines.map(li => {
         const packed = packedByLineItem.get(li.id) ?? 0
-        const done = packed >= li.quantity
-        const partial = packed > 0 && packed < li.quantity
+        const breakdown = packLineBreakdown(li, scans, skus)
+        // A refunded or replaced line is handled, never "packed": no green.
+        const changed = showsChanges(breakdown)
+        const done = packed >= li.quantity && !changed
+        const partial = (!changed && packed > 0 && packed < li.quantity) || (changed && breakdown.open > 0)
+        const struck = nothingToPack(breakdown)
+        const toBox = breakdown.packed + breakdown.open
         const flash = highlight.get(li.id)
         return (
           <div
@@ -53,21 +64,33 @@ export function PackLineItemList({ token, sessionId, lineItems, packedByLineItem
               <div className="w-10 h-10 rounded-lg bg-green-500/20 flex items-center justify-center shrink-0">
                 <CheckCircle size={18} className="text-success" />
               </div>
+            ) : changed && breakdown.open === 0 ? (
+              <div className="w-10 h-10 rounded-lg bg-hover flex items-center justify-center shrink-0">
+                {breakdown.refunded > 0 ? <Ban size={18} className="text-danger" aria-hidden /> : <ArrowLeftRight size={18} className="text-accent" aria-hidden />}
+              </div>
             ) : (
               <ProductThumb token={token} productId={li.product_id} mediaId={li.featured_media_id} appearance={ADMIN_THUMB} />
             )}
             <div className="flex-1 min-w-0">
-              <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : 'text-ink')}><EntityHoverCard type="product" id={li.product_id}>{li.name}</EntityHoverCard></p>
+              <p className={clsx('text-sm font-medium', done ? 'dark:text-green-300 text-success' : struck ? 'text-ink-4 line-through' : 'text-ink')}><EntityHoverCard type="product" id={li.product_id}>{li.name}</EntityHoverCard></p>
               <span className="text-2xs font-mono text-ink-4">{li.sku_code}</span>
               <ChannelReferenceNote reference={li.channel_reference} />
               <SoldExpiryNote date={li.sold_expiry_date} />
+              {changed && <PackLineChanges token={token} breakdown={breakdown} appearance={ADMIN_CHANGES} />}
             </div>
-            <div className="text-right shrink-0">
-              <p className={clsx('text-lg font-bold tabular-nums', done ? 'text-success' : partial ? 'text-warning' : 'text-ink')}>
-                {packed}/{li.quantity}
-              </p>
-              <p className="text-2xs text-ink-4">{t('line.packed')}</p>
-            </div>
+            {changed ? toBox > 0 && (
+              <div className="text-right shrink-0">
+                <p className={clsx('text-lg font-bold tabular-nums', breakdown.open > 0 ? 'text-warning' : 'text-ink-3')}>{breakdown.packed}/{toBox}</p>
+                <p className="text-2xs text-ink-4">{t('line.packed')}</p>
+              </div>
+            ) : (
+              <div className="text-right shrink-0">
+                <p className={clsx('text-lg font-bold tabular-nums', done ? 'text-success' : partial ? 'text-warning' : 'text-ink')}>
+                  {packed}/{li.quantity}
+                </p>
+                <p className="text-2xs text-ink-4">{t('line.packed')}</p>
+              </div>
+            )}
           </div>
         )
       })}

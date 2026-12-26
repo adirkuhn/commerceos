@@ -160,4 +160,8 @@ type PickScan struct {
 	// applies this row for real, then set once and never cleared -- see
 	// BookingScan's identical field for the crash-safety rationale.
 	ReplayedAt *time.Time
+	// ShippedWithout: staff chose to ship without this substitute or extra
+	// item (no stock) when completing -- nothing replaced the line, nothing
+	// was added. Set together with ReplayedAt.
+	ShippedWithout bool
 }

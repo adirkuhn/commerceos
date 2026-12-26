@@ -33,6 +33,8 @@ type StagedChange struct {
 	// ScannedBy is the lm2 UserID who recorded the change.
 	ScannedBy  string
 	ReplayedAt *time.Time
+	// ShippedWithout -- see PickScan.ShippedWithout.
+	ShippedWithout bool
 }
 
 // Change returns the order change this scan records -- false for a plain
@@ -47,5 +49,6 @@ func (s PickScan) Change() (StagedChange, bool) {
 		ID: s.ID, LineItemID: s.LineItemID, SKUID: s.SKUID, Action: ChangeAction(s.ActionType), Quantity: s.Quantity,
 		OriginalQtyCovered: s.OriginalQtyCovered, ReturnToStock: s.ReturnToStock, PriceMinorUnits: s.PriceMinorUnits,
 		Reason: s.Reason, ScannedAt: s.ScannedAt, ScannedBy: s.ScannedBy, ReplayedAt: s.ReplayedAt,
+		ShippedWithout: s.ShippedWithout,
 	}, true
 }

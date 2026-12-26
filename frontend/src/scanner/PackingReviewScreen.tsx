@@ -5,10 +5,18 @@ import type { SalesOrder } from '../oms/types'
 import type { MissingPackItem } from './types'
 import { ScanSessionOrderBand } from './ScanSessionOrderBand'
 import { MissingLineCard } from './ScanSessionLines'
+import type { PackingChanges } from './packLineBreakdown'
+import { PackingChangesList } from './PackingChangesList'
+import { SCANNER_CHANGES } from './PackLineChanges'
+
+export const SCANNER_CHANGE_CARD = 'rounded-lg bg-night-800 border border-night-700 px-3 py-2'
 
 interface PackingReviewScreenProps {
+  token: string
   order: SalesOrder
   missing: MissingPackItem[]
+  // Refunded, replaced and added items -- listed before finishing.
+  changes: PackingChanges
   error: string
   finishing: boolean
   labelButton: ReactNode
@@ -18,9 +26,9 @@ interface PackingReviewScreenProps {
   children?: ReactNode
 }
 
-// "Review before finishing": what isn't fully packed yet, the label, and
-// the confirm button.
-export function PackingReviewScreen({ order, missing, error, finishing, labelButton, onBack, onConfirm, children }: PackingReviewScreenProps) {
+// "Review before finishing": what isn't fully packed yet, every change to
+// the order, the label, and the confirm button.
+export function PackingReviewScreen({ token, order, missing, changes, error, finishing, labelButton, onBack, onConfirm, children }: PackingReviewScreenProps) {
   const { t } = useTranslation('scanner')
   return (
     <div className="fixed inset-0 flex flex-col bg-night-950 text-gray-100">
@@ -32,9 +40,10 @@ export function PackingReviewScreen({ order, missing, error, finishing, labelBut
       </div>
       <ScanSessionOrderBand order={order} />
       <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2">
-        {missing.length === 0 ? (
+        {missing.length === 0 && changes.count === 0 && (
           <p className="text-center text-sm text-gray-400 py-8">{t('review.allPacked')}</p>
-        ) : (
+        )}
+        {missing.length > 0 && (
           <>
             <p className="text-sm text-amber-400">{t('review.notFullyPacked', { count: missing.length })}</p>
             {missing.map(m => (
@@ -42,6 +51,7 @@ export function PackingReviewScreen({ order, missing, error, finishing, labelBut
             ))}
           </>
         )}
+        <PackingChangesList token={token} changes={changes} appearance={SCANNER_CHANGES} cardClassName={SCANNER_CHANGE_CARD} titleClassName="text-sm text-gray-300 pt-2" />
       </div>
       <div className="p-4 border-t border-night-700 shrink-0 space-y-2">
         {error && <p className="text-sm text-red-400">{error}</p>}

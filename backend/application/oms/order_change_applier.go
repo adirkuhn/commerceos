@@ -19,6 +19,10 @@ import (
 // or packing scan repository, whichever the change came from.
 type changeMarker interface {
 	MarkReplayed(ctx context.Context, id string, replayedAt time.Time) error
+	// MarkShippedWithout marks a substitute or extra item applied that
+	// staff chose to ship without (StockShortfallWithoutItem), so the
+	// session keeps that nothing replaced the line or was added.
+	MarkShippedWithout(ctx context.Context, id string, replayedAt time.Time) error
 }
 
 // OrderChangeApplier makes staged order changes (domain/oms.StagedChange)
@@ -178,7 +182,7 @@ func (a *OrderChangeApplier) Apply(ctx context.Context, step OrderChangeStep, so
 			if resolutions[s.ID] == StockShortfallWithoutItem {
 				// Staff chose to ship without this extra item -- it's
 				// never created and nothing is ever decremented for it.
-				if err := a.markApplied(ctx, marker, s.ID); err != nil {
+				if err := a.markShippedWithout(ctx, marker, s.ID); err != nil {
 					return err
 				}
 				continue
@@ -263,7 +267,7 @@ func (a *OrderChangeApplier) replaySubstituteGroup(ctx context.Context, step Ord
 				return err
 			}
 		}
-		if err := a.markSubstituted(ctx, marker, step, salesOrderID, li.ID, s); err != nil {
+		if err := a.markSubstituted(ctx, marker, step, salesOrderID, li.ID, s, resolutions[s.ID] == StockShortfallWithoutItem); err != nil {
 			return err
 		}
 		handledScanIDs[s.ID] = true
@@ -405,6 +409,12 @@ func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.
 // transaction, separate from the effect itself (tenant.WithTenant must
 // never nest), so this is the one small window a crash can still land in:
 // see replay's doc comment.
+func (a *OrderChangeApplier) markShippedWithout(ctx context.Context, marker changeMarker, id string) error {
+	return tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
+		return marker.MarkShippedWithout(ctx, id, time.Now())
+	})
+}
+
 func (a *OrderChangeApplier) markApplied(ctx context.Context, marker changeMarker, id string) error {
 	return tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
 		return marker.MarkReplayed(ctx, id, time.Now())
@@ -412,15 +422,21 @@ func (a *OrderChangeApplier) markApplied(ctx context.Context, marker changeMarke
 }
 
 // markSubstituted marks one substitute change applied and records it, in
-// one transaction.
-func (a *OrderChangeApplier) markSubstituted(ctx context.Context, marker changeMarker, step OrderChangeStep, salesOrderID, lineItemID string, s omsDomain.StagedChange) error {
+// one transaction. shippedWithout: staff chose to ship without the
+// substitute -- the line was given up, nothing replaced it.
+func (a *OrderChangeApplier) markSubstituted(ctx context.Context, marker changeMarker, step OrderChangeStep, salesOrderID, lineItemID string, s omsDomain.StagedChange, shippedWithout bool) error {
 	return tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
-		if err := marker.MarkReplayed(ctx, s.ID, time.Now()); err != nil {
+		mark := marker.MarkReplayed
+		if shippedWithout {
+			mark = marker.MarkShippedWithout
+		}
+		if err := mark(ctx, s.ID, time.Now()); err != nil {
 			return err
 		}
 		return eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderLineItemSubstituted, lineItemID, eventrecord.Data{
 			"sales_order_id": salesOrderID, "substitute_sku_id": s.SKUID, "quantity": s.Quantity,
 			"original_qty_covered": derefInt64(s.OriginalQtyCovered), "return_to_stock": s.ReturnToStock, "source": string(step),
+			"shipped_without": shippedWithout,
 		})
 	})
 }

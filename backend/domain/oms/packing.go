@@ -87,6 +87,8 @@ type PackScan struct {
 	// ReplayedAt is when CompletePackingUseCase applied this change -- nil
 	// for a plain pack, or a change not applied yet.
 	ReplayedAt *time.Time
+	// ShippedWithout -- see PickScan.ShippedWithout.
+	ShippedWithout bool
 }
 
 // Change returns the order change this row records -- false for a plain
@@ -101,6 +103,7 @@ func (s PackScan) Change() (StagedChange, bool) {
 		ID: s.ID, LineItemID: s.LineItemID, SKUID: s.SKUID, Action: ChangeAction(s.ActionType), Quantity: s.Quantity,
 		OriginalQtyCovered: s.OriginalQtyCovered, ReturnToStock: s.ReturnToStock, PriceMinorUnits: s.PriceMinorUnits,
 		Reason: s.Reason, ScannedAt: s.ScannedAt, ScannedBy: s.ScannedBy, ReplayedAt: s.ReplayedAt,
+		ShippedWithout: s.ShippedWithout,
 	}, true
 }
 
