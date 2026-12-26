@@ -233,6 +233,7 @@ const (
 	InventoryStockChanged               TriggerSubject = "inventory.stock.changed"
 	InventoryStockCloseToExpiryReported TriggerSubject = "inventory.stock.close_to_expiry_reported"
 	OmsSalesOrderCreated                TriggerSubject = "oms.sales_order.created"
+	OmsSalesOrderItemsChanged           TriggerSubject = "oms.sales_order.items_changed"
 	OmsSalesOrderStatusChanged          TriggerSubject = "oms.sales_order.status_changed"
 	PaymentsRefundIssued                TriggerSubject = "payments.refund.issued"
 	PaymentsRefundManualReviewRequired  TriggerSubject = "payments.refund.manual_review_required"
@@ -253,6 +254,8 @@ func (e TriggerSubject) Valid() bool {
 	case InventoryStockCloseToExpiryReported:
 		return true
 	case OmsSalesOrderCreated:
+		return true
+	case OmsSalesOrderItemsChanged:
 		return true
 	case OmsSalesOrderStatusChanged:
 		return true
@@ -288,7 +291,7 @@ type AutomationRule struct {
 	Name            string                `json:"name"`
 	TemplateId      string                `json:"template_id"`
 
-	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 	TriggerSubject TriggerSubject `json:"trigger_subject"`
 	UpdatedAt      time.Time      `json:"updated_at"`
 }
@@ -328,7 +331,7 @@ type CreateAutomationRuleRequest struct {
 	Name            string                 `json:"name"`
 	TemplateId      string                 `json:"template_id"`
 
-	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 	TriggerSubject TriggerSubject `json:"trigger_subject"`
 }
 
@@ -417,7 +420,7 @@ type MessageTemplateDefault struct {
 	// TextBody WhatsApp/SMS text.
 	TextBody string `json:"text_body"`
 
-	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 	TriggerSubject TriggerSubject `json:"trigger_subject"`
 }
 
@@ -475,7 +478,7 @@ type MessageTrigger struct {
 	// SampleData Example data for every variable, for previews.
 	SampleData map[string]interface{} `json:"sample_data"`
 
-	// Subject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+	// Subject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 	Subject   TriggerSubject     `json:"subject"`
 	Variables []TemplateVariable `json:"variables"`
 }
@@ -501,7 +504,7 @@ type PreviewMessageTemplateRequest struct {
 	// TextBody WhatsApp/SMS text; empty means body.
 	TextBody *string `json:"text_body,omitempty"`
 
-	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 	TriggerSubject TriggerSubject `json:"trigger_subject"`
 }
 
@@ -695,7 +698,7 @@ type TemplateVariable struct {
 // TemplateVariableType text is printed as {{name}}; list is repeated with {{#name}}...{{/name}}.
 type TemplateVariableType string
 
-// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 type TriggerSubject string
 
 // UpdateAutomationRuleRequest defines model for UpdateAutomationRuleRequest.
@@ -709,7 +712,7 @@ type UpdateAutomationRuleRequest struct {
 	Name            string                 `json:"name"`
 	TemplateId      string                 `json:"template_id"`
 
-	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead.
+	// TriggerSubject Domain event subject this rule can fire on -- mirrors domain/messagecenter.KnownTriggerSubjects. Most go to the customer of the event's sales order; inventory.stock.close_to_expiry_reported (the daily stock-close-to-expiry report, payload window_days, min_days_left, item_count and items[] with product_name, sku, image_url, quantity, expiry_date, days_left, price, sale_price) goes to the stock notification email recipients instead. oms.sales_order.items_changed is what packing refunded or replaced, once per packing session staff left the message on for.
 	TriggerSubject TriggerSubject `json:"trigger_subject"`
 }
 
@@ -1445,47 +1448,48 @@ var swaggerSpec = []string{
 	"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",
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,
