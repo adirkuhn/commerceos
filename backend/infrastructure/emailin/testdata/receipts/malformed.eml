@@ -1,0 +1,11 @@
+From: anna@example.com
+To: hello@shop.example.com
+Subject: Read: something
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=disposition-notification; boundary="b4"
+
+--b4
+Content-Type: text/plain
+
+Read, but the notification part is missing.
+--b4--
