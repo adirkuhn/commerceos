@@ -89,7 +89,7 @@ var SalesOrderLineItemSubstituted = defineAction("oms.sales_order_line_item.subs
 // session that refunded or replaced items with the message left on, and
 // again by "send again" on the order page.
 var SalesOrderItemsChanged = defineAction("oms.sales_order.items_changed",
-	"Packing refunded or replaced items and the customer is to be told (the Message Center trigger). data: sales_order_id, packing_session_id, message_key (one message per key: the session, or a new one for send again), resend, change_kind (refund, replacement, both), currency_code, refunded_items (name, quantity, amount_minor_units, reason), replaced_items (original_name, original_quantity, new_name, new_quantity), extra_items (name, quantity, free), refund_total_minor_units, staff_note.")
+	"Packing refunded or replaced items and the customer is to be told (the Message Center trigger). data: sales_order_id, packing_session_id, message_key (one message per key: the session, or a new one for send again), resend, change_kind (refund, replacement, both), currency_code, refunded_items (name, quantity, amount_minor_units, reason), replaced_items (original_name, original_quantity, new_name, new_quantity), extra_items (name, quantity, free), refund_total_minor_units, staff_note; message_language when staff chose the language of the message (with remember_language and customer_id when it becomes the customer's language).")
 
 // Order documents (backend/application/documents).
 var SalesOrderSent = defineAction("oms.sales_order.sent",

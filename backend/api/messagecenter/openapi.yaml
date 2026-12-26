@@ -504,7 +504,7 @@ components:
 
     MessageTemplate:
       type: object
-      required: [id, name, category, channels, subject, body, text_body, design, default_key, enabled, created_at, updated_at]
+      required: [id, name, category, channels, subject, body, text_body, design, text_language, translations, default_key, enabled, created_at, updated_at]
       properties:
         id: { type: string }
         name: { type: string }
@@ -526,12 +526,58 @@ components:
           additionalProperties: true
           nullable: true
           description: The visual email editor's project data body was built from; null for a hand-written template.
+        text_language:
+          type: string
+          description: >-
+            The language subject, body, text_body and design are written in
+            (en, nl or pt-BR). Empty for a template saved by the release
+            before languages: its words are in the shop's language.
+        translations:
+          type: object
+          description: >-
+            The template's words in its other languages (#297 part 4), by
+            language. A language not listed is missing: a customer who reads
+            it gets the whole message in the shop's language.
+          additionalProperties:
+            $ref: '#/components/schemas/TemplateText'
         default_key:
           type: string
           description: The built-in default this template was created from (can be reset to it); empty otherwise.
         enabled: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    TemplateLanguage:
+      type: string
+      enum: [en, nl, pt-BR]
+      description: A language a template can have words in.
+
+    TemplateText:
+      type: object
+      required: [subject, body, text_body, design]
+      properties:
+        subject: { type: string }
+        body: { type: string, description: Email HTML. }
+        text_body: { type: string, description: WhatsApp/SMS text; empty means body. }
+        design:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The visual editor's project data body was built from; null for a hand-written text.
+
+    TemplateTextInput:
+      type: object
+      properties:
+        subject: { type: string }
+        body:
+          type: string
+          description: Email HTML; required when channels include email, unless the language is left empty (missing).
+        text_body: { type: string }
+        design:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: The visual editor's project data. Omitted keeps the stored one while body is unchanged.
 
     CreateMessageTemplateRequest:
       type: object
@@ -560,6 +606,18 @@ components:
         default_key:
           type: string
           description: Key of the default (GET /message-template-defaults) this template starts from; unknown keys are 422 MESSAGE_TEMPLATE_DEFAULT_UNKNOWN.
+        text_language:
+          allOf: [{ $ref: '#/components/schemas/TemplateLanguage' }]
+          description: The language subject, body and text_body are in; left out, the shop's.
+        translations:
+          type: object
+          description: >-
+            The template's words in its other languages, by language (en, nl
+            or pt-BR; another is 422 MESSAGE_TEMPLATE_LANGUAGE_INVALID). A
+            language left out or with no words is missing; text_language's
+            own entry is ignored.
+          additionalProperties:
+            $ref: '#/components/schemas/TemplateTextInput'
 
     UpdateMessageTemplateRequest:
       type: object
@@ -589,6 +647,18 @@ components:
             unless body changes -- then the design is cleared so the editor
             reopens from the new body.
         enabled: { type: boolean }
+        text_language:
+          allOf: [{ $ref: '#/components/schemas/TemplateLanguage' }]
+          description: The language subject, body and text_body are in; left out, the template's.
+        translations:
+          type: object
+          description: >-
+            The template's words in its other languages, by language (en, nl
+            or pt-BR; another is 422 MESSAGE_TEMPLATE_LANGUAGE_INVALID). A
+            language left out or with no words is missing; text_language's
+            own entry is ignored. Omitted keeps them.
+          additionalProperties:
+            $ref: '#/components/schemas/TemplateTextInput'
 
     MessageTemplateDefault:
       type: object
@@ -610,6 +680,16 @@ components:
         subject: { type: string }
         body: { type: string, description: Email HTML. }
         text_body: { type: string, description: WhatsApp/SMS text. }
+        text_language:
+          type: string
+          description: The language subject, body and text_body are in (the shop's).
+        texts:
+          type: object
+          description: >-
+            The built-in words in every language (en, nl, pt-BR) -- what
+            "start from the built-in text" fills a missing language with.
+          additionalProperties:
+            $ref: '#/components/schemas/TemplateText'
 
     MessageTemplateDefaultListResponse:
       type: object
@@ -648,7 +728,7 @@ components:
 
     SentEmailSummary:
       type: object
-      required: [id, source, channel, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, quote_id, quote_number, sales_order_id, order_number, customer_id, customer_name, sent_by, created_at, reads]
+      required: [id, source, channel, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, quote_id, quote_number, sales_order_id, order_number, customer_id, customer_name, sent_by, language, created_at, reads]
       properties:
         id: { type: string }
         source: { $ref: '#/components/schemas/SentEmailSource' }
@@ -682,6 +762,12 @@ components:
         customer_id: { type: string, description: The customer the message went to; empty when none (staff, suppliers, a guest). }
         customer_name: { type: string, description: That customer's name; empty when none. }
         sent_by: { type: string, description: The user who sent it; empty when an automation, a rule or the system did. }
+        language:
+          type: string
+          description: >-
+            The language it was written in (en, nl, pt-BR): an automation
+            message's, an invoice's or an order confirmation's. Empty when
+            not known (sent before languages were kept, or a quote email).
         created_at:
           type: string
           format: date-time
@@ -879,6 +965,9 @@ components:
         subject: { type: string }
         body: { type: string, description: Email HTML. }
         text_body: { type: string, description: WhatsApp/SMS text; empty means body. }
+        language:
+          allOf: [{ $ref: '#/components/schemas/TemplateLanguage' }]
+          description: The language the words are in -- the sample's status name follows it.
 
     MessageTemplatePreview:
       type: object

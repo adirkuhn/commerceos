@@ -3,6 +3,7 @@ package oms
 import (
 	"context"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -92,6 +93,9 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 	if err != nil {
 		return nil, fmt.Errorf("completePacking: %w", err)
 	}
+	if err := validMessageLanguage(in.CustomerMessage.Language); err != nil {
+		return nil, fmt.Errorf("completePacking: %w", err)
+	}
 	notify := false
 	var session *omsDomain.PackingSession
 	var order *omsDomain.SalesOrder
@@ -120,7 +124,7 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 		}
 		// Kept before anything is applied: a refund it covers is not
 		// "under review" for the customer too (RefundsToldInPacking).
-		notify, err = uc.keepCustomerMessage(ctx, session, in.CustomerMessage.Send, note)
+		notify, err = uc.keepCustomerMessage(ctx, session, in.CustomerMessage.Send, note, in.CustomerMessage.Language)
 		return err
 	})
 	if err != nil {
@@ -164,7 +168,8 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 			return err
 		}
 		if notify {
-			told, err := uc.raiseItemsChanged(ctx, order, session.ID, lineItems, changes, in.Resolutions, note)
+			told, err := uc.raiseItemsChanged(ctx, order, session.ID, lineItems, changes, in.Resolutions, note,
+				messageLanguage{language: in.CustomerMessage.Language, remember: in.CustomerMessage.RememberLanguage})
 			if err != nil {
 				return err
 			}
@@ -186,7 +191,7 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 // keepCustomerMessage stores staff's choice on the session (Send nil: the
 // order's default) and reports whether the customer is to be told. Off
 // when the use case has no customer message.
-func (uc *CompletePackingUseCase) keepCustomerMessage(ctx context.Context, session *omsDomain.PackingSession, send *bool, note string) (bool, error) {
+func (uc *CompletePackingUseCase) keepCustomerMessage(ctx context.Context, session *omsDomain.PackingSession, send *bool, note string, language locale.Locale) (bool, error) {
 	if uc.message.Sessions == nil {
 		return false, nil
 	}
@@ -201,10 +206,10 @@ func (uc *CompletePackingUseCase) keepCustomerMessage(ctx context.Context, sessi
 		}
 		notify = NotifyCustomerByDefault(origin.Origin)
 	}
-	if err := uc.message.Sessions.SaveCustomerMessage(ctx, session.ID, notify, note); err != nil {
+	if err := uc.message.Sessions.SaveCustomerMessage(ctx, session.ID, notify, note, language); err != nil {
 		return false, err
 	}
-	session.NotifyCustomer, session.CustomerNote = &notify, note
+	session.NotifyCustomer, session.CustomerNote, session.CustomerMessageLanguage = &notify, note, language
 	return notify, nil
 }
 
@@ -212,7 +217,7 @@ func (uc *CompletePackingUseCase) keepCustomerMessage(ctx context.Context, sessi
 // really applied -- a substitute shipped without replaced nothing -- when
 // it refunded or replaced something; extra items alone tell nobody.
 // Keyed by the session: a finish retried sends one message.
-func (uc *CompletePackingUseCase) raiseItemsChanged(ctx context.Context, order *omsDomain.SalesOrder, sessionID string, lines []omsDomain.SalesOrderLineItem, changes []omsDomain.StagedChange, resolutions map[string]StockShortfallResolution, note string) (bool, error) {
+func (uc *CompletePackingUseCase) raiseItemsChanged(ctx context.Context, order *omsDomain.SalesOrder, sessionID string, lines []omsDomain.SalesOrderLineItem, changes []omsDomain.StagedChange, resolutions map[string]StockShortfallResolution, note string, lang messageLanguage) (bool, error) {
 	summary, err := summarizeForCustomer(ctx, uc.message.Names, changes, lines, func(id string) bool {
 		return resolutions[id] == StockShortfallWithoutItem
 	})
@@ -220,7 +225,7 @@ func (uc *CompletePackingUseCase) raiseItemsChanged(ctx context.Context, order *
 		return false, err
 	}
 	return true, eventrecord.Record(ctx, uc.outbox, events.SalesOrderItemsChanged, order.ID,
-		itemsChangedData(order, sessionID, sessionID, false, summary, note))
+		itemsChangedData(order, sessionID, sessionID, false, summary, note, lang))
 }
 
 // packScanChanges is every order change among a session's scans -- plain

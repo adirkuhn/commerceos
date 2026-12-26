@@ -39,7 +39,7 @@ func previewUC(t *testing.T, f completePackingFixture, p *stubPreviewer, origin 
 func TestPreviewPackingCustomerMessage_rendersTheMessageWithTheNote(t *testing.T) {
 	f, p := previewFixture([]omsDomain.PackScan{refundScan("r-1", 1), substituteScan("s-1")})
 
-	got, err := previewUC(t, f, p, "").Execute(context.Background(), "session-1", "Sorry")
+	got, err := previewUC(t, f, p, "").Execute(context.Background(), "session-1", "Sorry", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, omsDomain.ItemsChangeBoth, got.ChangeKind)
@@ -54,7 +54,7 @@ func TestPreviewPackingCustomerMessage_rendersTheMessageWithTheNote(t *testing.T
 func TestPreviewPackingCustomerMessage_noRefundsOrReplacementsNoMessage(t *testing.T) {
 	f, p := previewFixture([]omsDomain.PackScan{{ID: "x-1", SKUID: "sku-x", ActionType: omsDomain.PackScanActionFreebie, Quantity: 1, Reason: "Gift"}})
 
-	got, err := previewUC(t, f, p, "").Execute(context.Background(), "session-1", "")
+	got, err := previewUC(t, f, p, "").Execute(context.Background(), "session-1", "", "")
 
 	require.NoError(t, err)
 	assert.Equal(t, omsDomain.ItemsChangeNone, got.ChangeKind)
@@ -65,7 +65,7 @@ func TestPreviewPackingCustomerMessage_noRefundsOrReplacementsNoMessage(t *testi
 func TestPreviewPackingCustomerMessage_bolIsOffByDefault(t *testing.T) {
 	f, p := previewFixture([]omsDomain.PackScan{refundScan("r-1", 1)})
 
-	got, err := previewUC(t, f, p, integrations.OriginBol).Execute(context.Background(), "session-1", "")
+	got, err := previewUC(t, f, p, integrations.OriginBol).Execute(context.Background(), "session-1", "", "")
 
 	require.NoError(t, err)
 	assert.False(t, got.DefaultOn)

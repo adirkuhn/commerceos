@@ -45,9 +45,11 @@ func (s *stubCreateTemplate) Execute(_ context.Context, in appmc.CreateMessageTe
 type stubUpdateTemplate struct {
 	out *mcDomain.MessageTemplate
 	err error
+	got appmc.UpdateMessageTemplateInput
 }
 
-func (s *stubUpdateTemplate) Execute(_ context.Context, _ appmc.UpdateMessageTemplateInput) (*mcDomain.MessageTemplate, error) {
+func (s *stubUpdateTemplate) Execute(_ context.Context, in appmc.UpdateMessageTemplateInput) (*mcDomain.MessageTemplate, error) {
+	s.got = in
 	return s.out, s.err
 }
 

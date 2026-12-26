@@ -1846,6 +1846,13 @@ paths:
           in: query
           description: Staff's personal note for the message.
           schema: { type: string, maxLength: 500 }
+        - name: language
+          in: query
+          description: >-
+            The language staff chose for the message (#297 part 4). Left
+            out: the customer's language, else the order's, else the
+            shop's.
+          schema: { $ref: '#/components/schemas/MessageLanguage' }
       responses:
         '200':
           description: ok
@@ -3663,6 +3670,19 @@ components:
           type: string
           maxLength: 500
           description: Staff's personal note in the message.
+        language:
+          $ref: '#/components/schemas/MessageLanguage'
+        remember_language:
+          type: boolean
+          description: >-
+            Make language the customer's language from now on (their
+            invoices, quotes and messages); ignored without a language or
+            for an order without a customer.
+
+    MessageLanguage:
+      type: string
+      enum: [en, nl, pt-BR]
+      description: A language a message can be written in.
 
     PackingCustomerMessagePreview:
       type: object
@@ -3697,6 +3717,17 @@ components:
         body:
           type: string
           description: The email's HTML, or the WhatsApp text.
+        language:
+          type: string
+          description: >-
+            The language the message is written in; empty without a
+            template.
+        wanted_language:
+          type: string
+          description: >-
+            The language the message is for: staff's choice, the
+            customer's, the order's or the shop's. When the template has no
+            words in it, language is the shop's.
 
     PackingCustomerMessagePreviewResponse:
       type: object

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -490,7 +491,9 @@ func TestPackingSessionRepo_Integration_keepsTheCustomerMessageAndWhatItTold(t *
 	}
 	assert.False(t, told(), "no choice made yet")
 
-	in(func(ctx context.Context) error { return sessionRepo.SaveCustomerMessage(ctx, session.ID, true, "Sorry") })
+	in(func(ctx context.Context) error {
+		return sessionRepo.SaveCustomerMessage(ctx, session.ID, true, "Sorry", locale.Dutch)
+	})
 	assert.True(t, told())
 
 	var latest *omsDomain.PackingSession
@@ -512,7 +515,10 @@ func TestPackingSessionRepo_Integration_keepsTheCustomerMessageAndWhatItTold(t *
 	require.NotNil(t, latest.NotifyCustomer)
 	assert.True(t, *latest.NotifyCustomer)
 	assert.Equal(t, "Sorry", latest.CustomerNote, "Update keeps the message choice")
+	assert.Equal(t, locale.Dutch, latest.CustomerMessageLanguage, "and its language")
 
-	in(func(ctx context.Context) error { return sessionRepo.SaveCustomerMessage(ctx, session.ID, false, "") })
+	in(func(ctx context.Context) error {
+		return sessionRepo.SaveCustomerMessage(ctx, session.ID, false, "", "")
+	})
 	assert.False(t, told(), "switched off: the customer was not told")
 }

@@ -2,6 +2,7 @@ package oms_test
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"net/http"
 	"testing"
 
@@ -19,10 +20,11 @@ type stubPreviewPackingMessage struct {
 	out            *appoms.PackingCustomerMessagePreview
 	err            error
 	gotID, gotNote string
+	gotLanguage    locale.Locale
 }
 
-func (s *stubPreviewPackingMessage) Execute(_ context.Context, id, note string) (*appoms.PackingCustomerMessagePreview, error) {
-	s.gotID, s.gotNote = id, note
+func (s *stubPreviewPackingMessage) Execute(_ context.Context, id, note string, language locale.Locale) (*appoms.PackingCustomerMessagePreview, error) {
+	s.gotID, s.gotNote, s.gotLanguage = id, note, language
 	return s.out, s.err
 }
 
@@ -141,4 +143,34 @@ func TestCompletePacking_withoutAChoiceTakesTheDefault(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Nil(t, complete.gotIn.CustomerMessage.Send)
+}
+
+// The review screen's language picker: the preview in the chosen
+// language, and the finish keeps it and whether to remember it.
+func TestPreviewPackingCustomerMessage_inTheChosenLanguage(t *testing.T) {
+	preview := &stubPreviewPackingMessage{out: &appoms.PackingCustomerMessagePreview{ChangeKind: omsDomain.ItemsChangeRefund,
+		Message: &appoms.CustomerMessageRender{State: "ready", Language: locale.Portuguese, Wanted: locale.Dutch}}}
+
+	w := doRequest(routerWithPackingMessage(preview, &stubResendPackingMessage{}, &stubCompletePacking{}), "GET",
+		"/api/v1/packing-sessions/session-1/customer-message?language=nl", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, locale.Dutch, preview.gotLanguage)
+	assert.Contains(t, w.Body.String(), `"language":"pt-BR"`)
+	assert.Contains(t, w.Body.String(), `"wanted_language":"nl"`)
+
+	w = doRequest(routerWithPackingMessage(&stubPreviewPackingMessage{err: appoms.ErrCustomerMessageLanguageInvalid}, &stubResendPackingMessage{}, &stubCompletePacking{}), "GET",
+		"/api/v1/packing-sessions/session-1/customer-message", nil)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+}
+
+func TestCompletePacking_passesTheMessageLanguage(t *testing.T) {
+	complete := &stubCompletePacking{out: &appoms.CompletePackingResult{Completed: true}}
+
+	w := doRequest(routerWithPackingMessage(&stubPreviewPackingMessage{}, &stubResendPackingMessage{}, complete), "POST",
+		"/api/v1/packing-sessions/session-1/complete", map[string]any{"customer_message": map[string]any{"language": "en", "remember_language": true}})
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, locale.English, complete.gotIn.CustomerMessage.Language)
+	assert.True(t, complete.gotIn.CustomerMessage.RememberLanguage)
 }

@@ -82,3 +82,39 @@ func TestCustomerOrderLanguageConsumer_dropsABadPayload(t *testing.T) {
 
 	assert.Empty(t, fill.fills)
 }
+
+type stubRememberLanguage struct {
+	got []languageFill
+	err error
+}
+
+func (s *stubRememberLanguage) RememberFromMessage(ctx context.Context, customerID, orderID, language string) error {
+	s.got = append(s.got, languageFill{tenant.IDFromContext(ctx), customerID, orderID, language})
+	return s.err
+}
+
+// The packing message's language becomes the customer's only when staff
+// asked to remember it, once per event.
+func TestCustomerMessageLanguageConsumer_remembersOnlyWhenAsked(t *testing.T) {
+	processed := &stubProcessedEvents{processed: map[string]bool{}}
+	remember := &stubRememberLanguage{}
+	c := consumers.NewCustomerMessageLanguageConsumer(processed, remember, &stubDLQPublisher{})
+	subject := events.SalesOrderItemsChanged.Subject
+
+	c.Handle(orderEventMsg(t, subject, "evt-1", "so-1", map[string]any{"message_language": "nl"}))
+	c.Handle(orderEventMsg(t, subject, "evt-2", "so-1", map[string]any{"message_language": "nl", "remember_language": true, "customer_id": "c-1"}))
+	processed.processed[key("evt-2", consumers.CustomerLanguageItemsChangedConsumerName)] = true
+	c.Handle(orderEventMsg(t, subject, "evt-2", "so-1", map[string]any{"message_language": "nl", "remember_language": true, "customer_id": "c-1"}))
+
+	assert.Equal(t, []languageFill{{"tenant-1", "c-1", "so-1", "nl"}}, remember.got)
+	assert.Equal(t, []string{"evt-2|" + consumers.CustomerLanguageItemsChangedConsumerName}, processed.marked)
+}
+
+func TestCustomerMessageLanguageConsumer_failureIsNotMarkedDone(t *testing.T) {
+	processed := &stubProcessedEvents{processed: map[string]bool{}}
+	c := consumers.NewCustomerMessageLanguageConsumer(processed, &stubRememberLanguage{err: errors.New("db down")}, &stubDLQPublisher{})
+
+	c.Handle(orderEventMsg(t, events.SalesOrderItemsChanged.Subject, "evt-1", "so-1", map[string]any{"message_language": "nl", "remember_language": true, "customer_id": "c-1"}))
+
+	assert.Empty(t, processed.marked)
+}

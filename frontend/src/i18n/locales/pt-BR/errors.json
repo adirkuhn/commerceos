@@ -1231,5 +1231,7 @@
   "DEVICE_SHOP_REQUIRED": "Conecte um celular a partir de uma conta de loja.",
   "DEVICE_SIGNIN_REQUIRED": "Entre você mesmo para conectar um celular: uma sessão de scanner ou de celular não pode.",
   "ORDER_CURSOR_INVALID": "O cursor de página não é válido. Comece de novo.",
-  "OFF_TOTAL_CHECK_INVALID": "Escolha se quer comparar os totais ou o IVA."
+  "OFF_TOTAL_CHECK_INVALID": "Escolha se quer comparar os totais ou o IVA.",
+  "MESSAGE_TEMPLATE_LANGUAGE_INVALID": "Os textos do modelo podem ser em inglês, holandês ou português.",
+  "PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID": "A mensagem pode ser em inglês, holandês ou português."
 }

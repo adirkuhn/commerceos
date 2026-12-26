@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"time"
 
 	"gorm.io/gorm"
@@ -26,6 +27,8 @@ type packingSessionModel struct {
 	// Written by SaveCustomerMessage only.
 	NotifyCustomer *bool  `gorm:"column:notify_customer;->"`
 	CustomerNote   string `gorm:"column:customer_note;->"`
+	// CustomerMessageLanguage too.
+	CustomerMessageLanguage string `gorm:"column:customer_message_language;->"`
 }
 
 func (packingSessionModel) TableName() string { return "packing_sessions" }
@@ -168,21 +171,21 @@ func toPackingSessionDomain(m packingSessionModel) *omsDomain.PackingSession {
 		ID: m.ID, TenantID: m.TenantID, SalesOrderID: m.SalesOrderID, Status: omsDomain.PackingSessionStatus(m.Status),
 		StartedAt: m.StartedAt, CompletedAt: m.CompletedAt, CompletedBy: m.CompletedBy,
 		LockedBy: m.LockedBy, LockedAt: m.LockedAt, LockedSince: m.LockedSince,
-		NotifyCustomer: m.NotifyCustomer, CustomerNote: m.CustomerNote,
+		NotifyCustomer: m.NotifyCustomer, CustomerNote: m.CustomerNote, CustomerMessageLanguage: locale.Locale(m.CustomerMessageLanguage),
 	}
 }
 
 var _ omsDomain.PackingCustomerMessageRepository = (*PackingSessionRepo)(nil)
 
-func (r *PackingSessionRepo) SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string) error {
+func (r *PackingSessionRepo) SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string, language locale.Locale) error {
 	tx, err := r.tx(ctx)
 	if err != nil {
 		return err
 	}
 	// Raw: the model's columns are read-only (->) so Update never
 	// overwrites the choice, and GORM skips them in any model update too.
-	if err := tx.Exec(`UPDATE packing_sessions SET notify_customer = ?, customer_note = ? WHERE id = ?`,
-		notify, note, sessionID).Error; err != nil {
+	if err := tx.Exec(`UPDATE packing_sessions SET notify_customer = ?, customer_note = ?, customer_message_language = ? WHERE id = ?`,
+		notify, note, string(language), sessionID).Error; err != nil {
 		return fmt.Errorf("packingSessionRepo.SaveCustomerMessage: %w", err)
 	}
 	return nil

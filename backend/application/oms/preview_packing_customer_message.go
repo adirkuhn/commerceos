@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
@@ -20,6 +21,10 @@ type CustomerMessageRender struct {
 	Recipient    string
 	Subject      string
 	Body         string
+	// Language is the language the message is written in; Wanted the one
+	// it is for (they differ when the template has no words in Wanted:
+	// then it goes in the shop's).
+	Language, Wanted locale.Locale
 }
 
 // customerMessagePreviewer renders, without sending, the message an event
@@ -57,9 +62,14 @@ func NewPreviewPackingCustomerMessageUseCase(db *gorm.DB, sessionRepo omsDomain.
 	return &PreviewPackingCustomerMessageUseCase{db: db, sessionRepo: sessionRepo, orders: orders, lineItems: lineItems, scans: scans, message: message, previewer: previewer}
 }
 
-func (uc *PreviewPackingCustomerMessageUseCase) Execute(ctx context.Context, sessionID, note string) (*PackingCustomerMessagePreview, error) {
+// language is the one staff chose on the review screen ("" none: the
+// customer's, the order's, the shop's).
+func (uc *PreviewPackingCustomerMessageUseCase) Execute(ctx context.Context, sessionID, note string, language locale.Locale) (*PackingCustomerMessagePreview, error) {
 	note, err := validCustomerNote(note)
 	if err != nil {
+		return nil, fmt.Errorf("previewPackingCustomerMessage: %w", err)
+	}
+	if err := validMessageLanguage(language); err != nil {
 		return nil, fmt.Errorf("previewPackingCustomerMessage: %w", err)
 	}
 	out := &PackingCustomerMessagePreview{}
@@ -96,7 +106,7 @@ func (uc *PreviewPackingCustomerMessageUseCase) Execute(ctx context.Context, ses
 		if summary.Kind() == omsDomain.ItemsChangeNone {
 			return nil
 		}
-		payload = map[string]any{"entity_id": order.ID, "data": map[string]any(itemsChangedData(order, sessionID, sessionID, false, summary, note))}
+		payload = map[string]any{"entity_id": order.ID, "data": map[string]any(itemsChangedData(order, sessionID, sessionID, false, summary, note, messageLanguage{language: language}))}
 		return nil
 	})
 	if err != nil {

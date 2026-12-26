@@ -24,7 +24,7 @@ func (p messageCenterPreviewer) Preview(ctx context.Context, subject string, pay
 	}
 	return &appoms.CustomerMessageRender{
 		State: string(got.State), TemplateName: got.TemplateName, Channel: string(got.Channel),
-		Recipient: got.Recipient, Subject: got.Subject, Body: got.Body,
+		Recipient: got.Recipient, Subject: got.Subject, Body: got.Body, Language: got.Language, Wanted: got.Wanted,
 	}, nil
 }
 
@@ -37,6 +37,7 @@ func newMessageCenterPreviewer(db *gorm.DB) messageCenterPreviewer {
 			SalesOrders: repositories.NewSalesOrderRepo(db), Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)),
 			LineItems: repositories.NewSalesOrderLineItemRepo(db), Customers: repositories.NewCustomerRepo(db),
 			Shipments: repositories.NewShipmentRepo(db), CarrierOverrides: repositories.NewShippingCarrierOverrideRepo(db),
+			ProductNames: repositories.NewProductNameTranslationsRepo(db),
 		},
 		appmc.StoreSources{CompanyProfile: repositories.NewCompanyProfileRepo(db), Settings: repositories.NewTenantSettingsRepo(db)},
 		repositories.NewConnectionRepo(db), nil, "", nil, nil, nil,

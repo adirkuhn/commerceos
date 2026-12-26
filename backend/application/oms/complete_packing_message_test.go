@@ -3,6 +3,7 @@ package oms_test
 import (
 	"context"
 	"errors"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -20,13 +21,14 @@ type stubCustomerMessages struct {
 }
 
 type savedCustomerMessage struct {
-	session string
-	notify  bool
-	note    string
+	session  string
+	notify   bool
+	note     string
+	language locale.Locale
 }
 
-func (s *stubCustomerMessages) SaveCustomerMessage(_ context.Context, sessionID string, notify bool, note string) error {
-	s.saved = append(s.saved, savedCustomerMessage{sessionID, notify, note})
+func (s *stubCustomerMessages) SaveCustomerMessage(_ context.Context, sessionID string, notify bool, note string, language locale.Locale) error {
+	s.saved = append(s.saved, savedCustomerMessage{sessionID, notify, note, language})
 	return s.err
 }
 
@@ -73,7 +75,7 @@ func TestCompletePacking_refundAndReplacementRaiseOneBothMessage(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.True(t, result.CustomerMessage)
-	assert.Equal(t, []savedCustomerMessage{{"session-1", true, "Sorry!"}}, msgs.saved, "on by default, kept on the session")
+	assert.Equal(t, []savedCustomerMessage{{"session-1", true, "Sorry!", ""}}, msgs.saved, "on by default, kept on the session")
 	events := itemsChangedEvents(f.outbox)
 	require.Len(t, events, 1, "one message for every change of the order")
 	data := events[0].Payload["data"].(map[string]any)
@@ -140,7 +142,7 @@ func TestCompletePacking_switchedOffRaisesNoMessage(t *testing.T) {
 	assert.True(t, result.Completed)
 	assert.False(t, result.CustomerMessage)
 	assert.Empty(t, itemsChangedEvents(f.outbox))
-	assert.Equal(t, []savedCustomerMessage{{"session-1", false, ""}}, msgs.saved)
+	assert.Equal(t, []savedCustomerMessage{{"session-1", false, "", ""}}, msgs.saved)
 }
 
 func TestCompletePacking_bolOrdersAreOffByDefaultButStaffMaySwitchItOn(t *testing.T) {

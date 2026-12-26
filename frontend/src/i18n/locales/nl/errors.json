@@ -1231,5 +1231,7 @@
   "DEVICE_SHOP_REQUIRED": "Verbind een telefoon vanuit een winkelaccount.",
   "DEVICE_SIGNIN_REQUIRED": "Meld je zelf aan om een telefoon te verbinden: een scanner- of telefoonsessie kan dat niet.",
   "ORDER_CURSOR_INVALID": "De paginacursor is niet geldig. Begin opnieuw.",
-  "OFF_TOTAL_CHECK_INVALID": "Kies of je de totalen of de btw wilt vergelijken."
+  "OFF_TOTAL_CHECK_INVALID": "Kies of je de totalen of de btw wilt vergelijken.",
+  "MESSAGE_TEMPLATE_LANGUAGE_INVALID": "Sjabloonteksten kunnen in het Engels, Nederlands of Portugees zijn.",
+  "PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID": "Het bericht kan in het Engels, Nederlands of Portugees zijn."
 }

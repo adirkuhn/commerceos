@@ -16,6 +16,9 @@ const (
 	// LanguageFromOrder: an order placed in a language filled in a
 	// customer that had none.
 	LanguageFromOrder = "language_from_order"
+	// LanguageFromMessage: staff chose a language for a message to the
+	// customer (the packing review screen) and asked to remember it.
+	LanguageFromMessage = "language_from_message"
 )
 
 // ValidLanguage reports whether l is a language a customer can have; ""

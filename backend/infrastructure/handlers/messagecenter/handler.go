@@ -17,6 +17,7 @@ import (
 	genmc "github.com/adirkuhn/commerceos/api/messagecenter"
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -74,14 +75,14 @@ type Handler struct {
 
 	getReadReceiptSettings    getReadReceiptSettingsUC
 	updateReadReceiptSettings updateReadReceiptSettingsUC
-	listTemplates           listMessageTemplatesUC
-	createTemplate          createMessageTemplateUC
-	updateTemplate          updateMessageTemplateUC
-	deleteTemplate          deleteMessageTemplateUC
-	listRules               listAutomationRulesUC
-	createRule              createAutomationRuleUC
-	updateRule              updateAutomationRuleUC
-	deleteRule              deleteAutomationRuleUC
+	listTemplates             listMessageTemplatesUC
+	createTemplate            createMessageTemplateUC
+	updateTemplate            updateMessageTemplateUC
+	deleteTemplate            deleteMessageTemplateUC
+	listRules                 listAutomationRulesUC
+	createRule                createAutomationRuleUC
+	updateRule                updateAutomationRuleUC
+	deleteRule                deleteAutomationRuleUC
 }
 
 func NewHandler(
@@ -117,7 +118,7 @@ func (h *Handler) PreviewMessageTemplate(c *gin.Context) {
 	}
 	out, err := h.preview.Execute(c.Request.Context(), appmc.PreviewTemplateInput{
 		TriggerSubject: string(req.TriggerSubject), Subject: stringValue(req.Subject),
-		Body: stringValue(req.Body), TextBody: stringValue(req.TextBody),
+		Body: stringValue(req.Body), TextBody: stringValue(req.TextBody), Language: languageOf(req.Language),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -155,7 +156,7 @@ func Register(rg gin.IRouter, db *gorm.DB, storage pmsDomain.FileStorage, mailer
 	ensureDefaults := appmc.NewEnsureMessageCenterDefaultsUseCase(db, templateRepo, ruleRepo, repositories.NewMessageCenterSetupRepo(db), outboxRepo, settings)
 	h := NewHandler(
 		appmc.NewListMessageTemplatesWithDefaultsUseCase(ensureDefaults, appmc.NewListMessageTemplatesUseCase(db, templateRepo)),
-		appmc.NewCreateMessageTemplateUseCase(db, templateRepo, outboxRepo),
+		appmc.NewCreateMessageTemplateUseCase(db, templateRepo, outboxRepo).WithShopLanguage(settings),
 		appmc.NewUpdateMessageTemplateUseCase(db, templateRepo, outboxRepo),
 		appmc.NewDeleteMessageTemplateUseCase(db, templateRepo, outboxRepo),
 		appmc.NewListAutomationRulesUseCase(db, ruleRepo),
@@ -214,6 +215,7 @@ func (h *Handler) CreateMessageTemplate(c *gin.Context) {
 		Name: req.Name, Category: mcDomain.Category(req.Category), Channels: toDomainChannels(req.Channels),
 		Subject: stringValue(req.Subject), Body: stringValue(req.Body), TextBody: stringValue(req.TextBody),
 		Design: designBytes(req.Design), DefaultKey: stringValue(req.DefaultKey),
+		TextLanguage: languageOf(req.TextLanguage), Translations: translationInputs(req.Translations),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -231,6 +233,7 @@ func (h *Handler) UpdateMessageTemplate(c *gin.Context, id genmc.Id) {
 		ID: id, Name: req.Name, Category: mcDomain.Category(req.Category), Channels: toDomainChannels(req.Channels),
 		Subject: stringValue(req.Subject), Body: stringValue(req.Body), TextBody: stringValue(req.TextBody),
 		Design: designUpdate(req.Design), Enabled: req.Enabled,
+		TextLanguage: languageOf(req.TextLanguage), Translations: optionalTranslations(req.Translations),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -390,8 +393,49 @@ func toGenTemplate(t mcDomain.MessageTemplate) genmc.MessageTemplate {
 	return genmc.MessageTemplate{
 		Id: t.ID, Name: t.Name, Category: genmc.Category(t.Category), Channels: toGenChannels(t),
 		Subject: t.Subject, Body: t.Body, TextBody: t.TextBody, Design: designMap(t.Design), DefaultKey: t.DefaultKey,
+		TextLanguage: string(t.TextLanguage), Translations: toGenTexts(t.Translations),
 		Enabled: t.Enabled, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 	}
+}
+
+// toGenTexts is a template's words by language, the missing ones left out.
+func toGenTexts(tr map[locale.Locale]mcDomain.TemplateText) map[string]genmc.TemplateText {
+	out := make(map[string]genmc.TemplateText, len(tr))
+	for l, t := range tr {
+		if !t.IsEmpty() {
+			out[string(l)] = genmc.TemplateText{Subject: t.Subject, Body: t.Body, TextBody: t.TextBody, Design: designMap(t.Design)}
+		}
+	}
+	return out
+}
+
+func languageOf(l *genmc.TemplateLanguage) locale.Locale {
+	if l == nil {
+		return ""
+	}
+	return locale.Locale(*l)
+}
+
+// translationInputs are a request's other languages; an unknown key is
+// kept for the use case to refuse.
+func translationInputs(tr *map[string]genmc.TemplateTextInput) map[locale.Locale]appmc.TranslationInput {
+	if tr == nil {
+		return nil
+	}
+	out := make(map[locale.Locale]appmc.TranslationInput, len(*tr))
+	for l, t := range *tr {
+		out[locale.Locale(l)] = appmc.TranslationInput{Subject: stringValue(t.Subject), Body: stringValue(t.Body),
+			TextBody: stringValue(t.TextBody), Design: designUpdate(t.Design)}
+	}
+	return out
+}
+
+func optionalTranslations(tr *map[string]genmc.TemplateTextInput) *map[locale.Locale]appmc.TranslationInput {
+	if tr == nil {
+		return nil
+	}
+	out := translationInputs(tr)
+	return &out
 }
 
 // designBytes stores the editor's project data as raw JSON (nil when none).
@@ -450,7 +494,7 @@ func mapError(c *gin.Context, err error) error {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, mcDomain.ErrTemplateNameRequired), errors.Is(err, mcDomain.ErrInvalidCategory),
 		errors.Is(err, mcDomain.ErrNoChannelsSelected), errors.Is(err, mcDomain.ErrInvalidChannel),
-		errors.Is(err, mcDomain.ErrTemplateBodyRequired), errors.Is(err, mcDomain.ErrTemplateTextRequired),
+		errors.Is(err, mcDomain.ErrTemplateBodyRequired), errors.Is(err, mcDomain.ErrTemplateLanguageInvalid), errors.Is(err, mcDomain.ErrTemplateTextRequired),
 		errors.Is(err, mcDomain.ErrTemplateImageTypeUnsupported), errors.Is(err, mcDomain.ErrTemplateImageTooLarge), errors.Is(err, mcDomain.ErrRuleNameRequired),
 		errors.Is(err, mcDomain.ErrInvalidTriggerSubject), errors.Is(err, mcDomain.ErrTemplateIDRequired),
 		errors.Is(err, mcDomain.ErrInvalidCondition), errors.Is(err, mcDomain.ErrInvalidExtraRecipient),

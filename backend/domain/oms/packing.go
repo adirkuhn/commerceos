@@ -1,6 +1,10 @@
 package oms
 
-import "time"
+import (
+	"time"
+
+	"github.com/adirkuhn/commerceos/domain/locale"
+)
 
 type PackingSessionStatus string
 
@@ -42,6 +46,9 @@ type PackingSession struct {
 	// message.
 	NotifyCustomer *bool
 	CustomerNote   string
+	// CustomerMessageLanguage is the language staff chose for that
+	// message; "" none (the customer's, the order's, the shop's).
+	CustomerMessageLanguage locale.Locale
 }
 
 // MaxCustomerNote bounds staff's note in the packing changes message.

@@ -80,3 +80,66 @@ func (c *CustomerOrderLanguageConsumer) Handle(msg *nats.Msg) {
 	}
 	ackOrLog(msg, c.name)
 }
+
+// messageLanguageRememberer is application/customers.CustomerLanguageUseCase
+// narrowed to point of use: it makes a message's language the customer's.
+type messageLanguageRememberer interface {
+	RememberFromMessage(ctx context.Context, customerID, orderID, language string) error
+}
+
+const CustomerLanguageItemsChangedConsumerName = "customer-language-items-changed"
+
+// CustomerMessageLanguageConsumer makes the language staff chose for the
+// packing changes message the customer's own when they asked to remember
+// it (oms.sales_order.items_changed with remember_language, #297 part 4).
+// Idempotent via ProcessedEventRepository, and setting the same language
+// again changes nothing.
+type CustomerMessageLanguageConsumer struct {
+	processed events.ProcessedEventRepository
+	dlq       dlqPublisher
+	remember  messageLanguageRememberer
+}
+
+func NewCustomerMessageLanguageConsumer(processed events.ProcessedEventRepository, remember messageLanguageRememberer, dlq dlqPublisher) *CustomerMessageLanguageConsumer {
+	return &CustomerMessageLanguageConsumer{processed: processed, dlq: dlq, remember: remember}
+}
+
+// Name is the durable consumer name (and dedup key).
+func (c *CustomerMessageLanguageConsumer) Name() string {
+	return CustomerLanguageItemsChangedConsumerName
+}
+
+func (c *CustomerMessageLanguageConsumer) Handle(msg *nats.Msg) {
+	name := c.Name()
+	var e events.EntityAction
+	if err := json.Unmarshal(msg.Data, &e); err != nil || e.EntityID == "" {
+		log.Printf("%s: invalid payload, dropping (not retryable): %v", name, err)
+		ackOrLog(msg, name)
+		return
+	}
+	if remember, _ := e.Data["remember_language"].(bool); !remember {
+		ackOrLog(msg, name)
+		return
+	}
+	ctx := tenant.WithTenantID(context.Background(), e.TenantID)
+	done, err := c.processed.IsProcessed(ctx, e.EventID, name)
+	if err != nil {
+		nakOrDeadLetter(c.dlq, msg, name+": check processed "+e.EventID, err)
+		return
+	}
+	if done {
+		ackOrLog(msg, name)
+		return
+	}
+	customerID, _ := e.Data["customer_id"].(string)
+	language, _ := e.Data["message_language"].(string)
+	if err := c.remember.RememberFromMessage(ctx, customerID, e.EntityID, language); err != nil {
+		nakOrDeadLetter(c.dlq, msg, name+": remember language for "+e.EntityID, err)
+		return
+	}
+	if err := c.processed.MarkProcessed(ctx, e.EventID, name); err != nil {
+		nakOrDeadLetter(c.dlq, msg, name+": mark processed "+e.EventID, err)
+		return
+	}
+	ackOrLog(msg, name)
+}

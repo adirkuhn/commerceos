@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/sendstate"
@@ -50,22 +51,22 @@ func (r *SentEmailRepo) Create(ctx context.Context, e *mcDomain.SentEmail) error
 	}
 	var ids []string
 	err = tx.Raw(`INSERT INTO sent_emails (tenant_id, source, channel, recipient, subject, html_body, status, reason, rule_id, template_id,
-			trigger_subject, sales_order_id, customer_id, sent_by, message_id, dedupe_key, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			trigger_subject, sales_order_id, customer_id, sent_by, message_id, dedupe_key, created_at, language)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (tenant_id, dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
 		RETURNING id`,
 		e.TenantID, string(e.Source), channel, e.Recipient, e.Subject, e.HTMLBody, string(e.Status), e.Reason, optionalID(e.RuleID),
 		optionalID(e.TemplateID), e.TriggerSubject, optionalID(e.SalesOrderID), optionalID(e.CustomerID), e.SentBy, optional(e.MessageID),
-		optional(e.DedupeKey), e.CreatedAt).Scan(&ids).Error
+		optional(e.DedupeKey), e.CreatedAt, string(e.Language)).Scan(&ids).Error
 	if err != nil {
 		return fmt.Errorf("sentEmailRepo.Create: %w", err)
 	}
 	if len(ids) == 0 && e.DedupeKey != "" {
 		// Saved before under the key: a failed one goes again, as e.
 		err = tx.Raw(`UPDATE sent_emails SET status = ?, reason = ?, recipient = ?, subject = ?, html_body = ?, sent_by = ?, created_at = ?,
-				finished_at = NULL, message_id = ?
+				finished_at = NULL, message_id = ?, language = ?
 			WHERE tenant_id = ? AND dedupe_key = ? AND status = 'failed'
-			RETURNING id`, string(e.Status), e.Reason, e.Recipient, e.Subject, e.HTMLBody, e.SentBy, e.CreatedAt, optional(e.MessageID),
+			RETURNING id`, string(e.Status), e.Reason, e.Recipient, e.Subject, e.HTMLBody, e.SentBy, e.CreatedAt, optional(e.MessageID), string(e.Language),
 			e.TenantID, e.DedupeKey).
 			Scan(&ids).Error
 		if err != nil {
@@ -120,6 +121,7 @@ type sentEmailRow struct {
 	CustomerName   string    `gorm:"column:customer_name"`
 	SentBy         string    `gorm:"column:sent_by"`
 	MessageID      string    `gorm:"column:message_id"`
+	Language       string    `gorm:"column:language"`
 	CreatedAt      time.Time `gorm:"column:created_at"`
 	// Reads is a JSON array of {recipient, at}, first read first.
 	Reads string `gorm:"column:reads"`
@@ -155,27 +157,27 @@ FROM (
     SELECT id, tenant_id, source, channel, recipient, subject, %%[1]s AS html_body,
            CASE WHEN status = 'sending' AND created_at < now() - interval '%[1]d seconds' THEN 'unknown' ELSE status END AS status,
            reason, rule_id, template_id, trigger_subject, NULL::uuid AS invoice_id, '' AS invoice_number, FALSE AS credit_note,
-           NULL::uuid AS quote_id, '' AS quote_number, sales_order_id, customer_id, sent_by, COALESCE(message_id, '') AS message_id, created_at
+           NULL::uuid AS quote_id, '' AS quote_number, sales_order_id, customer_id, sent_by, COALESCE(message_id, '') AS message_id, language, created_at
     FROM sent_emails
     WHERE tenant_id = NULLIF(?, '')::uuid
     UNION ALL
     SELECT s.id, s.tenant_id, 'invoice', 'email', COALESCE(array_to_string(s.recipients, ', '), ''), COALESCE(s.subject, ''), %%[2]s,
            %[2]s, COALESCE(s.error, ''), NULL::uuid, NULL::uuid, '',
-           s.invoice_id, i.number, i.credits_invoice_id IS NOT NULL, NULL::uuid, '', i.sales_order_id, i.customer_id, s.created_by, '',
+           s.invoice_id, i.number, i.credits_invoice_id IS NOT NULL, NULL::uuid, '', i.sales_order_id, i.customer_id, s.created_by, '', i.language,
            COALESCE(s.sent_at, s.failed_at, s.claimed_at, s.scheduled_for)
     FROM invoice_sends s JOIN invoices i ON i.tenant_id = s.tenant_id AND i.id = s.invoice_id
     WHERE s.tenant_id = NULLIF(?, '')::uuid AND s.method = 'email' AND s.cancelled_at IS NULL
     UNION ALL
     SELECT s.id, s.tenant_id, 'quote', 'email', COALESCE(array_to_string(s.recipients, ', '), ''), COALESCE(s.subject, ''), %%[2]s,
            %[2]s, s.error, NULL::uuid, NULL::uuid, '',
-           NULL::uuid, '', FALSE, s.quote_id, COALESCE('Q-' || lpad(q.number::text, 4, '0'), ''), NULL::uuid, q.customer_id, s.created_by, '',
+           NULL::uuid, '', FALSE, s.quote_id, COALESCE('Q-' || lpad(q.number::text, 4, '0'), ''), NULL::uuid, q.customer_id, s.created_by, '', '',
            COALESCE(s.sent_at, s.failed_at, s.claimed_at, s.scheduled_for)
     FROM quote_sends s JOIN quotes q ON q.tenant_id = s.tenant_id AND q.id = s.quote_id
     WHERE s.tenant_id = NULLIF(?, '')::uuid AND s.method = 'email' AND s.cancelled_at IS NULL
     UNION ALL
     SELECT s.id, s.tenant_id, 'order', 'email', COALESCE(array_to_string(s.recipients, ', '), ''), COALESCE(s.subject, ''), %%[2]s,
            %[2]s, s.error, NULL::uuid, NULL::uuid, '',
-           NULL::uuid, '', FALSE, NULL::uuid, '', s.sales_order_id, so.customer_id, s.created_by, '',
+           NULL::uuid, '', FALSE, NULL::uuid, '', s.sales_order_id, so.customer_id, s.created_by, '', so.language,
            COALESCE(s.sent_at, s.failed_at, s.claimed_at, s.scheduled_for)
     FROM sales_order_sends s JOIN sales_orders so ON so.tenant_id = s.tenant_id AND so.id = s.sales_order_id
     WHERE s.tenant_id = NULLIF(?, '')::uuid AND s.method = 'email' AND s.cancelled_at IS NULL
@@ -334,7 +336,7 @@ func (m sentEmailRow) toDomain() mcDomain.SentEmail {
 		RuleID: derefID(m.RuleID), TemplateID: derefID(m.TemplateID), TriggerSubject: m.TriggerSubject,
 		InvoiceID: derefID(m.InvoiceID), InvoiceNumber: m.InvoiceNumber, CreditNote: m.CreditNote,
 		QuoteID: derefID(m.QuoteID), QuoteNumber: m.QuoteNumber, SalesOrderID: derefID(m.SalesOrderID), OrderNumber: m.OrderNumber,
-		CustomerID: derefID(m.CustomerID), CustomerName: m.CustomerName, SentBy: m.SentBy, MessageID: m.MessageID, CreatedAt: m.CreatedAt,
+		CustomerID: derefID(m.CustomerID), CustomerName: m.CustomerName, SentBy: m.SentBy, MessageID: m.MessageID, Language: locale.Locale(m.Language), CreatedAt: m.CreatedAt,
 		Reads: readsOf(m.Reads),
 	}
 }

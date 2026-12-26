@@ -467,6 +467,13 @@ func main() {
 			defer sub.Unsubscribe()
 		}
 	}
+	// Staff chose the packing message's language and asked to remember
+	// it: it becomes the customer's.
+	customerMessageLanguage := consumers.NewCustomerMessageLanguageConsumer(processedEventRepo, customerLanguageUC, js)
+	if sub := subscribeConsumer(js, events.SalesOrderItemsChanged.Subject, customerMessageLanguage.Name(),
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, customerMessageLanguage.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
 
 	// An order's invoice paid in full (by hand or a bank match) marks the
 	// order paid; a deleted payment that opens the invoice again takes it back.
@@ -693,6 +700,7 @@ func main() {
 		messagecenterapp.OrderSources{
 			SalesOrders: salesOrderRepo, Origins: orderOrigins, LineItems: salesOrderLineItemRepo, Customers: customerRepo,
 			Shipments: repositories.NewShipmentRepo(db), CarrierOverrides: repositories.NewShippingCarrierOverrideRepo(db),
+			ProductNames: repositories.NewProductNameTranslationsRepo(db),
 		},
 		messagecenterapp.StoreSources{CompanyProfile: repositories.NewCompanyProfileRepo(db), Settings: settingsRepo},
 		connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret,
