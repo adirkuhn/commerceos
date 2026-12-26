@@ -665,6 +665,6 @@
     "link": "Vincular"
   },
   "bookedOn": {
-    "note": "Esta data está em um período de IVA já declarado. O pagamento é vinculado agora e lançado em {{date}}."
+    "note": "Esta data está em um exercício encerrado ou em um período de IVA já declarado. O pagamento é vinculado agora e lançado em {{date}}."
   }
 }

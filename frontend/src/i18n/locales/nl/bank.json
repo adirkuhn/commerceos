@@ -662,6 +662,6 @@
     "link": "Koppelen"
   },
   "bookedOn": {
-    "note": "Deze datum valt in een ingediende btw-periode. De betaling wordt nu gekoppeld en geboekt op {{date}}."
+    "note": "Deze datum valt in een afgesloten boekjaar of een ingediende btw-periode. De betaling wordt nu gekoppeld en geboekt op {{date}}."
   }
 }

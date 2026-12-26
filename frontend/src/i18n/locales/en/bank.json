@@ -662,6 +662,6 @@
     "link": "Link"
   },
   "bookedOn": {
-    "note": "This date is in a filed VAT period. The payment is linked now and booked on {{date}}."
+    "note": "This date is in a closed year or a filed VAT period. The payment is linked now and booked on {{date}}."
   }
 }
