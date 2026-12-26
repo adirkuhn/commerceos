@@ -1,8 +1,9 @@
 // Package docsend is a sales document (a quote or an order confirmation)
 // going to its customer: emailed now, emailed at a time picked, or marked
 // as sent when the shop sent it itself. What was sent is the document's
-// own, so a send keeps only how and when -- and, while a planned email
-// waits, to whom and with what words.
+// own, so a send keeps how and when, and for an email to whom and with
+// what words (the one record of that email, read by the Message Center's
+// Sent list); a cancelled one forgets them.
 package docsend
 
 import (
@@ -79,10 +80,13 @@ type Send struct {
 	ScheduledFor *time.Time
 	// ClaimedAt is when its email started going out; SentAt or FailedAt
 	// ends it.
-	ClaimedAt      *time.Time
-	SentAt         *time.Time
-	FailedAt       *time.Time
-	CancelledAt    *time.Time
+	ClaimedAt   *time.Time
+	SentAt      *time.Time
+	FailedAt    *time.Time
+	CancelledAt *time.Time
+	// Error is why its email failed (sendstate.FailReason); "" unless it
+	// did.
+	Error          string
 	IdempotencyKey string
 	CreatedBy      string
 	CreatedAt      time.Time
@@ -119,9 +123,9 @@ type Repository interface {
 	Due(ctx context.Context, now time.Time) ([]Due, error)
 }
 
-// New checks a request to send document documentID. Sent at once (or
-// marked as sent) it is sent now and keeps no email; planned, it waits
-// with its email until its time.
+// New checks a request to send document documentID. Marked as sent it
+// keeps no email; emailed now it is taken for sending with its email;
+// planned, it waits with its email until its time.
 func New(documentID string, in Request, by string, now time.Time) (*Send, error) {
 	key, ok := sendstate.CleanKey(in.IdempotencyKey)
 	if !ok {
@@ -157,7 +161,7 @@ func New(documentID string, in Request, by string, now time.Time) (*Send, error)
 			return s, nil
 		}
 		// Going now: taken before the email goes, sent once it went.
-		s.ClaimedAt = &now
+		s.ClaimedAt, s.Recipients, s.Subject, s.Body = &now, to, subject, strings.TrimSpace(in.Body)
 		return s, nil
 	default:
 		return nil, ErrMethod
@@ -225,18 +229,13 @@ func (s Send) DueAt(now time.Time) bool {
 	return s.Waiting() && !s.ScheduledFor.After(now)
 }
 
-// MarkSent records that the email went out at now; its email is no
-// longer kept.
-func (s *Send) MarkSent(now time.Time) {
-	s.SentAt = &now
-	s.forget()
-}
+// MarkSent records that the email went out at now; its email is kept.
+func (s *Send) MarkSent(now time.Time) { s.SentAt = &now }
 
-// MarkFailed records that the email could not go out; it is not kept
-// and not tried again by itself.
-func (s *Send) MarkFailed(now time.Time) {
-	s.FailedAt = &now
-	s.forget()
+// MarkFailed records that the email could not go out, and why; it is
+// kept and not tried again by itself.
+func (s *Send) MarkFailed(now time.Time, why error) {
+	s.FailedAt, s.Error = &now, sendstate.FailReason(why)
 }
 
 // Cancel stops a waiting email from going out.
@@ -249,6 +248,7 @@ func (s *Send) Cancel(now time.Time) error {
 	return nil
 }
 
+// forget drops a cancelled email's words: it never went.
 func (s *Send) forget() { s.Recipients, s.Subject, s.Body = nil, "", "" }
 
 // LastSent is when the document last went to its customer; nil when it

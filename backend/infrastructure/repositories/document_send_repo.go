@@ -49,6 +49,7 @@ type documentSendRow struct {
 	SentAt       *time.Time `gorm:"column:sent_at"`
 	FailedAt     *time.Time `gorm:"column:failed_at"`
 	CancelledAt  *time.Time `gorm:"column:cancelled_at"`
+	Error        string     `gorm:"column:error"`
 	Key          *string    `gorm:"column:idempotency_key"`
 	CreatedBy    string     `gorm:"column:created_by"`
 	CreatedAt    time.Time  `gorm:"column:created_at"`
@@ -70,7 +71,7 @@ func (r *DocumentSendRepo) columns() string {
 		online = "online"
 	}
 	return `id, tenant_id, ` + r.column + ` AS document_id, method, recipients, subject, body,
-		scheduled_for, claimed_at, sent_at, failed_at, cancelled_at, idempotency_key, created_by, created_at, ` + online
+		scheduled_for, claimed_at, sent_at, failed_at, cancelled_at, error, idempotency_key, created_by, created_at, ` + online
 }
 
 func (r *DocumentSendRepo) selectRows(tx *gorm.DB) *gorm.DB {
@@ -80,7 +81,8 @@ func (r *DocumentSendRepo) selectRows(tx *gorm.DB) *gorm.DB {
 func fromDocumentSendRow(m documentSendRow) docsend.Send {
 	s := docsend.Send{ID: m.ID, TenantID: m.TenantID, DocumentID: m.DocumentID, Method: docsend.Method(m.Method),
 		Recipients: []string(m.Recipients), ScheduledFor: utcPtr(m.ScheduledFor), ClaimedAt: utcPtr(m.ClaimedAt), SentAt: utcPtr(m.SentAt),
-		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC(), Online: m.Online}
+		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), Error: m.Error, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC(),
+		Online: m.Online}
 	if m.Key != nil {
 		s.IdempotencyKey = *m.Key
 	}
@@ -93,9 +95,11 @@ func fromDocumentSendRow(m documentSendRow) docsend.Send {
 	return s
 }
 
-// kept is the email a send keeps: a planned one, until it ends.
+// kept is the email a send keeps: an email's, unless it was cancelled
+// (it never went). Older sends that went before emails were kept have
+// none.
 func kept(s docsend.Send) (textArray, *string, *string) {
-	if !keepsEmail(s.ScheduledFor, s.SentAt, s.CancelledAt, s.FailedAt) {
+	if s.Method != docsend.Email || s.CancelledAt != nil || (s.Recipients == nil && s.Subject == "" && s.Body == "") {
 		return nil, nil, nil
 	}
 	subject, body := s.Subject, s.Body
@@ -211,7 +215,7 @@ func (r *DocumentSendRepo) Update(ctx context.Context, s *docsend.Send) error {
 		q = q.Where("claimed_at IS NULL") // a claimed email is going: too late to cancel
 	}
 	res := q.Updates(map[string]any{"recipients": recipients, "subject": subject, "body": body,
-		"sent_at": s.SentAt, "failed_at": s.FailedAt, "cancelled_at": s.CancelledAt})
+		"sent_at": s.SentAt, "failed_at": s.FailedAt, "cancelled_at": s.CancelledAt, "error": s.Error})
 	if res.Error != nil {
 		return fmt.Errorf("documentSendRepo.Update: %w", res.Error)
 	}

@@ -166,7 +166,7 @@ func (s *Service) emailWithLink(ctx context.Context, d documents.Document, snd d
 // twice.
 func (s *Service) finishDocumentEmail(ctx context.Context, k sendable, number string, snd *docsend.Send, sent error) error {
 	if sent != nil {
-		snd.MarkFailed(s.now())
+		snd.MarkFailed(s.now(), sent)
 		err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error { return k.repo.Update(ctx, snd) })
 		if err != nil {
 			log.Printf("document send %s: failed, not recorded: %v", snd.ID, err)

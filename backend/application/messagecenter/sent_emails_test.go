@@ -3,7 +3,9 @@ package messagecenter_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -23,15 +25,47 @@ type stubSentEmailRepo struct {
 	byID      map[string]mcDomain.SentEmail
 	deleted   []string
 	err       error
+	finishErr error
+	// finished is each Finish: id, status and reason.
+	finished     []mcDomain.SentEmail
+	export       []mcDomain.SentEmail
+	erasedFor    string
+	erased       int
+	purgedBefore []time.Time
+	purged       int
 }
 
 func (s *stubSentEmailRepo) Create(_ context.Context, e *mcDomain.SentEmail) error {
 	if s.err != nil {
 		return s.err
 	}
-	e.ID = "sent-1"
+	for _, c := range s.created {
+		if e.DedupeKey != "" && c.DedupeKey == e.DedupeKey {
+			return mcDomain.ErrSentEmailDuplicate
+		}
+	}
+	e.ID = fmt.Sprintf("sent-%d", len(s.created)+1)
 	s.created = append(s.created, *e)
 	return nil
+}
+func (s *stubSentEmailRepo) Finish(_ context.Context, id string, status mcDomain.SentEmailStatus, reason string, _ time.Time) error {
+	if s.finishErr != nil {
+		return s.finishErr
+	}
+	s.finished = append(s.finished, mcDomain.SentEmail{ID: id, Status: status, Reason: reason})
+	return nil
+}
+func (s *stubSentEmailRepo) Export(_ context.Context, customerID string) ([]mcDomain.SentEmail, error) {
+	s.gotFilter.CustomerID = customerID
+	return s.export, s.err
+}
+func (s *stubSentEmailRepo) DeleteForCustomer(_ context.Context, customerID string) (int, error) {
+	s.erasedFor = customerID
+	return s.erased, s.err
+}
+func (s *stubSentEmailRepo) DeleteBefore(_ context.Context, cutoff time.Time) (int, error) {
+	s.purgedBefore = append(s.purgedBefore, cutoff)
+	return s.purged, s.err
 }
 func (s *stubSentEmailRepo) List(_ context.Context, f mcDomain.SentEmailFilter) ([]mcDomain.SentEmail, int, error) {
 	s.gotFilter = f
@@ -61,7 +95,7 @@ func TestRecordSentEmail_storesItForTheTenantAndRaisesAnEvent(t *testing.T) {
 	repo, outbox := &stubSentEmailRepo{}, &eventrecordtest.Outbox{}
 	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 1), repo, outbox)
 
-	err := uc.Execute(tenantCtx(), mcDomain.SentEmail{Source: mcDomain.SentEmailSourceNotification, Recipient: "a@b.c", Subject: "S", Status: mcDomain.SentEmailSent})
+	err := uc.Execute(tenantCtx(), mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, Recipient: "a@b.c", Subject: "S", Status: mcDomain.SentEmailSkipped})
 
 	require.NoError(t, err)
 	require.Len(t, repo.created, 1)
@@ -89,6 +123,9 @@ func (c *stubEmailClient) Send(_ context.Context, m messaging.Message) error {
 	return c.err
 }
 
+// recordedEmails is the history as the engine and clients see it: Keep
+// saves before sending (r.err: not saved, not sent), sends a dedupe key
+// once, and keeps how the send ended.
 type recordedEmails struct {
 	got []mcDomain.SentEmail
 	err error
@@ -99,17 +136,144 @@ func (r *recordedEmails) Execute(_ context.Context, e mcDomain.SentEmail) error 
 	return r.err
 }
 
-func TestRecordingEmailClient_recordsEverySend(t *testing.T) {
+func (r *recordedEmails) Keep(ctx context.Context, e mcDomain.SentEmail, send func(context.Context) error) error {
+	if r.err != nil {
+		return fmt.Errorf("%w: %v", appmc.ErrMessageNotSaved, r.err)
+	}
+	for _, g := range r.got {
+		if e.DedupeKey != "" && g.DedupeKey == e.DedupeKey {
+			return nil
+		}
+	}
+	err := send(ctx)
+	e.Status = mcDomain.SentEmailSent
+	if err != nil {
+		e.Status, e.Reason = mcDomain.SentEmailFailed, err.Error()
+	}
+	r.got = append(r.got, e)
+	return err
+}
+
+func TestKeep_savesTheMessageAsSendingBeforeItGoesThenSent(t *testing.T) {
+	repo, outbox := &stubSentEmailRepo{}, &eventrecordtest.Outbox{}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 2), repo, outbox)
+	ctx := tenant.WithUserID(tenantCtx(), "user-7")
+
+	var atSend []mcDomain.SentEmail
+	err := uc.Keep(ctx, mcDomain.SentEmail{Source: mcDomain.SentEmailSourcePaymentReminder, Recipient: "a@b.c", Subject: "S", HTMLBody: "<p>x</p>",
+		SalesOrderID: "order-1", CustomerID: "customer-1"}, func(context.Context) error {
+		atSend = append(atSend, repo.created...)
+		return nil
+	})
+
+	require.NoError(t, err)
+	require.Len(t, atSend, 1, "saved before it was sent")
+	assert.Equal(t, mcDomain.SentEmailSending, atSend[0].Status)
+	assert.Equal(t, "tenant-1", atSend[0].TenantID)
+	assert.Equal(t, messaging.ChannelEmail, atSend[0].Channel)
+	assert.Equal(t, "user-7", atSend[0].SentBy, "the person who sent it")
+	assert.Equal(t, "order-1", atSend[0].SalesOrderID)
+	assert.Equal(t, "customer-1", atSend[0].CustomerID)
+	assert.Equal(t, []mcDomain.SentEmail{{ID: "sent-1", Status: mcDomain.SentEmailSent}}, repo.finished)
+	require.Len(t, outbox.Events, 2)
+	assert.Equal(t, "messagecenter.sent_email.recorded", outbox.Events[0].Subject)
+	assert.Equal(t, "messagecenter.sent_email.sent", outbox.Events[1].Subject)
+	assert.NotContains(t, outbox.Events[0].Payload, "a@b.c", "addresses stay out of events")
+}
+
+func TestKeep_aFailedSendIsKeptAsFailedWithItsError(t *testing.T) {
+	repo, outbox := &stubSentEmailRepo{}, &eventrecordtest.Outbox{}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 2), repo, outbox)
+	boom := errors.New("550 mailbox\n unavailable")
+
+	err := uc.Keep(tenantCtx(), mcDomain.SentEmail{Source: mcDomain.SentEmailSourceNotification}, func(context.Context) error { return boom })
+
+	assert.ErrorIs(t, err, boom)
+	assert.Equal(t, []mcDomain.SentEmail{{ID: "sent-1", Status: mcDomain.SentEmailFailed, Reason: "550 mailbox unavailable"}}, repo.finished)
+	assert.Equal(t, "messagecenter.sent_email.failed", outbox.Events[1].Subject)
+}
+
+func TestKeep_whenTheMessageCannotBeSavedItIsNotSent(t *testing.T) {
+	repo := &stubSentEmailRepo{err: errors.New("db down")}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 1), repo, &eventrecordtest.Outbox{})
+	sent := false
+
+	err := uc.Keep(tenantCtx(), mcDomain.SentEmail{Source: mcDomain.SentEmailSourceNotification}, func(context.Context) error { sent = true; return nil })
+
+	assert.ErrorIs(t, err, appmc.ErrMessageNotSaved)
+	assert.False(t, sent, "not saved, not sent")
+}
+
+func TestKeep_aMessageSavedBeforeUnderItsKeyIsNeverSentAgain(t *testing.T) {
+	repo := &stubSentEmailRepo{}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 3), repo, &eventrecordtest.Outbox{})
+	sends := 0
+	send := func(context.Context) error { sends++; return errors.New("connection reset") }
+	e := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, DedupeKey: "automation:event-1"}
+
+	_ = uc.Keep(tenantCtx(), e, send)
+	err := uc.Keep(tenantCtx(), e, send)
+
+	require.NoError(t, err, "a redelivered event is done, not failed again")
+	assert.Equal(t, 1, sends, "sent once, even though it failed")
+}
+
+func TestKeep_whenHowItEndedCannotBeSavedItStaysSending(t *testing.T) {
+	repo := &stubSentEmailRepo{finishErr: errors.New("db gone")}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 2), repo, &eventrecordtest.Outbox{})
+
+	err := uc.Keep(tenantCtx(), mcDomain.SentEmail{Source: mcDomain.SentEmailSourceNotification}, func(context.Context) error { return nil })
+
+	require.NoError(t, err, "the message went: not reported failed")
+	require.Len(t, repo.created, 1)
+	saved := repo.created[0]
+	assert.Equal(t, mcDomain.SentEmailSending, saved.Status)
+	assert.Equal(t, mcDomain.SentEmailUnknown, saved.StateAt(saved.CreatedAt.Add(16*time.Minute)), "shown as unknown after a crash")
+}
+
+func TestKeep_withoutATenantSendsAndSavesNothing(t *testing.T) {
+	repo := &stubSentEmailRepo{}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 0), repo, &eventrecordtest.Outbox{})
+	sent := false
+
+	require.NoError(t, uc.Keep(context.Background(), mcDomain.SentEmail{}, func(context.Context) error { sent = true; return nil }))
+	assert.True(t, sent)
+	assert.Empty(t, repo.created)
+}
+
+func TestRecordSentEmail_aSkipRecordedTwiceUnderOneKeyIsKeptOnce(t *testing.T) {
+	repo := &stubSentEmailRepo{}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 2), repo, &eventrecordtest.Outbox{})
+	e := mcDomain.SentEmail{Status: mcDomain.SentEmailSkipped, DedupeKey: "automation-skip:e:r"}
+
+	require.NoError(t, uc.Execute(tenantCtx(), e))
+	require.NoError(t, uc.Execute(tenantCtx(), e))
+	assert.Len(t, repo.created, 1)
+}
+
+func TestRecordingEmailClient_savesEveryEmailBeforeSendingIt(t *testing.T) {
 	inner, rec := &stubEmailClient{}, &recordedEmails{}
-	client := appmc.NewRecordingEmailClient(inner, rec, mcDomain.SentEmailSourceSignInLink)
-	msg := messaging.Message{Channel: messaging.ChannelEmail, To: "a@b.c", Subject: "Sign in", HTMLBody: "<a>link</a>"}
+	client := appmc.NewRecordingEmailClient(inner, rec, mcDomain.SentEmailSourceNewsletter)
+	msg := messaging.Message{Channel: messaging.ChannelEmail, To: "a@b.c", Subject: "Confirm", HTMLBody: "<a>link</a>",
+		Kept: messaging.Kept{CustomerID: "customer-1", SalesOrderID: "order-1"}}
 
 	require.NoError(t, client.Send(tenantCtx(), msg))
 
 	assert.Equal(t, []messaging.Message{msg}, inner.got)
 	require.Len(t, rec.got, 1)
-	assert.Equal(t, mcDomain.SentEmail{Source: mcDomain.SentEmailSourceSignInLink, Recipient: "a@b.c", Subject: "Sign in",
-		HTMLBody: "<a>link</a>", Status: mcDomain.SentEmailSent}, rec.got[0])
+	assert.Equal(t, mcDomain.SentEmail{Source: mcDomain.SentEmailSourceNewsletter, Channel: messaging.ChannelEmail, Recipient: "a@b.c", Subject: "Confirm",
+		HTMLBody: "<a>link</a>", Status: mcDomain.SentEmailSent, CustomerID: "customer-1", SalesOrderID: "order-1"}, rec.got[0])
+}
+
+func TestRecordingEmailClient_keepsOtherWordsWhenTheMessageSaysSo(t *testing.T) {
+	inner, rec := &stubEmailClient{}, &recordedEmails{}
+	client := appmc.NewRecordingEmailClient(inner, rec, mcDomain.SentEmailSourceSignInLink)
+
+	require.NoError(t, client.Send(tenantCtx(), messaging.Message{To: "a@b.c", HTMLBody: `<a href="https://shop/login?token=secret">Sign in</a>`,
+		Kept: messaging.Kept{Body: "<p>Sign-in link (not kept)</p>"}}))
+
+	assert.Contains(t, inner.got[0].HTMLBody, "token=secret", "the customer gets the working link")
+	assert.Equal(t, "<p>Sign-in link (not kept)</p>", rec.got[0].HTMLBody)
 }
 
 func TestRecordingEmailClient_recordsAFailureAndStillReturnsIt(t *testing.T) {
@@ -125,10 +289,12 @@ func TestRecordingEmailClient_recordsAFailureAndStillReturnsIt(t *testing.T) {
 	assert.Equal(t, "550 mailbox unavailable", rec.got[0].Reason)
 }
 
-func TestRecordingEmailClient_aHistoryErrorDoesNotFailTheSend(t *testing.T) {
-	client := appmc.NewRecordingEmailClient(&stubEmailClient{}, &recordedEmails{err: errors.New("db down")}, mcDomain.SentEmailSourceNewsletter)
+func TestRecordingEmailClient_anEmailThatCannotBeSavedIsNotSent(t *testing.T) {
+	inner := &stubEmailClient{}
+	client := appmc.NewRecordingEmailClient(inner, &recordedEmails{err: errors.New("db down")}, mcDomain.SentEmailSourceNewsletter)
 
-	assert.NoError(t, client.Send(tenantCtx(), messaging.Message{To: "a@b.c"}), "the email went out")
+	assert.ErrorIs(t, client.Send(tenantCtx(), messaging.Message{To: "a@b.c"}), appmc.ErrMessageNotSaved)
+	assert.Empty(t, inner.got)
 }
 
 func TestRecordingEmailClient_plainTextBodyIsKept(t *testing.T) {
@@ -161,6 +327,20 @@ func TestListSentEmails_rejectsUnknownFilters(t *testing.T) {
 	assert.ErrorIs(t, err, mcDomain.ErrSentEmailFilter)
 	_, err = uc.Execute(tenantCtx(), mcDomain.SentEmailFilter{Source: "fax"})
 	assert.ErrorIs(t, err, mcDomain.ErrSentEmailFilter)
+	_, err = uc.Execute(tenantCtx(), mcDomain.SentEmailFilter{Channel: "pigeon"})
+	assert.ErrorIs(t, err, mcDomain.ErrSentEmailFilter)
+}
+
+func TestListSentEmails_passesTheOrderCustomerAndChannelFilters(t *testing.T) {
+	repo := &stubSentEmailRepo{}
+	uc := appmc.NewListSentEmailsUseCase(newMockGormDB(t, 1), repo)
+
+	_, err := uc.Execute(tenantCtx(), mcDomain.SentEmailFilter{Channel: messaging.ChannelWhatsApp, SalesOrderID: "o", CustomerID: "c"})
+
+	require.NoError(t, err)
+	assert.Equal(t, messaging.ChannelWhatsApp, repo.gotFilter.Channel)
+	assert.Equal(t, "o", repo.gotFilter.SalesOrderID)
+	assert.Equal(t, "c", repo.gotFilter.CustomerID)
 }
 
 func TestGetSentEmail(t *testing.T) {
@@ -196,7 +376,6 @@ func TestDeleteSentEmails_errors(t *testing.T) {
 	_, err = uc.Execute(tenantCtx(), []string{"gone"})
 	assert.ErrorIs(t, err, mcDomain.ErrSentEmailNotFound, "deleting a single missing entry is a 404")
 }
-
 
 type stubFactory struct{ client messaging.Client }
 

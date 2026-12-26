@@ -184,7 +184,7 @@ func TestSendDocument_laterThenByTheScheduler(t *testing.T) {
 	require.Len(t, f.mail.sent, 1)
 	assert.Equal(t, "a@example.com", f.mail.sent[0].To)
 	assert.NotNil(t, sends.byID[snd.ID].SentAt)
-	assert.Nil(t, sends.byID[snd.ID].Recipients)
+	assert.Equal(t, []string{"a@example.com"}, sends.byID[snd.ID].Recipients, "kept: the send is the one record of its email")
 }
 
 func TestCancelDocumentSend(t *testing.T) {

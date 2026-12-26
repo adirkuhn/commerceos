@@ -66,14 +66,19 @@ type Handler struct {
 	listSentEmails   listSentEmailsUC
 	getSentEmail     getSentEmailUC
 	deleteSentEmails deleteSentEmailsUC
-	listTemplates    listMessageTemplatesUC
-	createTemplate   createMessageTemplateUC
-	updateTemplate   updateMessageTemplateUC
-	deleteTemplate   deleteMessageTemplateUC
-	listRules        listAutomationRulesUC
-	createRule       createAutomationRuleUC
-	updateRule       updateAutomationRuleUC
-	deleteRule       deleteAutomationRuleUC
+	// a customer's messages and how long they are kept
+	exportSentEmails        exportSentEmailsUC
+	eraseSentEmails         eraseSentEmailsUC
+	getSentEmailSettings    getSentEmailSettingsUC
+	updateSentEmailSettings updateSentEmailSettingsUC
+	listTemplates           listMessageTemplatesUC
+	createTemplate          createMessageTemplateUC
+	updateTemplate          updateMessageTemplateUC
+	deleteTemplate          deleteMessageTemplateUC
+	listRules               listAutomationRulesUC
+	createRule              createAutomationRuleUC
+	updateRule              updateAutomationRuleUC
+	deleteRule              deleteAutomationRuleUC
 }
 
 func NewHandler(
@@ -167,6 +172,13 @@ func Register(rg gin.IRouter, db *gorm.DB, storage pmsDomain.FileStorage) {
 		appmc.NewListSentEmailsUseCase(db, sentEmailRepo),
 		appmc.NewGetSentEmailUseCase(db, sentEmailRepo),
 		appmc.NewDeleteSentEmailsUseCase(db, sentEmailRepo, outboxRepo),
+	)
+	sentEmailSettingsRepo := repositories.NewSentEmailSettingsRepo(db)
+	h.WithSentEmailData(
+		appmc.NewExportSentEmailsUseCase(db, sentEmailRepo),
+		appmc.NewEraseSentEmailsUseCase(db, sentEmailRepo, outboxRepo),
+		appmc.NewGetSentEmailSettingsUseCase(db, sentEmailSettingsRepo),
+		appmc.NewUpdateSentEmailSettingsUseCase(db, sentEmailSettingsRepo, outboxRepo),
 	)
 	genmc.RegisterHandlers(rg, h)
 }
@@ -435,7 +447,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, mcDomain.ErrInvalidCondition), errors.Is(err, mcDomain.ErrInvalidExtraRecipient),
 		errors.Is(err, mcDomain.ErrTooManyExtraRecipients),
 		errors.Is(err, mcDomain.ErrUnknownDefaultTemplate), errors.Is(err, mcDomain.ErrTemplateHasNoDefault),
-		errors.Is(err, mcDomain.ErrSentEmailFilter), errors.Is(err, mcDomain.ErrNoSentEmailsGiven):
+		errors.Is(err, mcDomain.ErrSentEmailFilter), errors.Is(err, mcDomain.ErrNoSentEmailsGiven),
+		errors.Is(err, mcDomain.ErrSentEmailKeepDays), errors.Is(err, mcDomain.ErrSentEmailCustomer):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
 	default:
 		log.Printf("messagecenter: unhandled error: %v", err)

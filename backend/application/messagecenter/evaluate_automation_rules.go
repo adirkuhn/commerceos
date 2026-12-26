@@ -2,9 +2,13 @@ package messagecenter
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"fmt"
-	"github.com/adirkuhn/commerceos/application/tenantemail"
 	"log"
+
+	"github.com/adirkuhn/commerceos/application/tenantemail"
 	"slices"
 	"strings"
 
@@ -32,8 +36,29 @@ type pendingSend struct {
 	to      string
 	subject string
 	body    string
-	// rule and template the send came from, for the email history.
-	ruleID, templateID string
+	// rule and template the send came from, the order it is about and
+	// the customer it is for (empty when none), for the history.
+	ruleID, templateID       string
+	salesOrderID, customerID string
+}
+
+// dedupeKey is one send of one event's rule: the same event redelivered
+// gives the same key, so it finds the message saved the first time and
+// does not send it again. No event id gives none.
+func (s pendingSend) dedupeKey(eventID string) string {
+	if eventID == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(strings.Join([]string{eventID, s.ruleID, string(s.channel), strings.ToLower(s.to)}, "\x00")))
+	return "automation:" + hex.EncodeToString(sum[:])
+}
+
+// skipKey is an event's rule recorded as skipped, once.
+func skipKey(eventID, ruleID string) string {
+	if eventID == "" {
+		return ""
+	}
+	return "automation-skip:" + eventID + ":" + ruleID
 }
 
 // EvaluateAutomationRulesUseCase is what every automation-engine consumer
@@ -58,9 +83,9 @@ type EvaluateAutomationRulesUseCase struct {
 	evolutionFactory   integrationsDomain.EvolutionAPIClientFactory
 	encryptionSecret   string
 	emailClientFactory messaging.EmailClientFactory
-	// history records automation emails in the tenant's sent-email
-	// history (sent, failed, or skipped and why); nil records nothing.
-	history sentEmailRecorder
+	// history saves automation messages in the tenant's sent-message
+	// history before they go (and skips, and why); nil saves nothing.
+	history sentHistory
 	// fallbackEmailClient is used when the tenant has no connected
 	// domain/integrations.ProviderEmail integration -- the platform-level
 	// SMTP client (or noop) cmd/scheduler/main.go already builds from
@@ -91,7 +116,7 @@ func NewEvaluateAutomationRulesUseCase(
 
 // WithEmailHistory makes the engine record its emails in the tenant's
 // sent-email history.
-func (uc *EvaluateAutomationRulesUseCase) WithEmailHistory(history sentEmailRecorder) *EvaluateAutomationRulesUseCase {
+func (uc *EvaluateAutomationRulesUseCase) WithEmailHistory(history sentHistory) *EvaluateAutomationRulesUseCase {
 	uc.history = history
 	return uc
 }
@@ -127,6 +152,7 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 			return err
 		}
 
+		orderID, customerID := links(trigger.Audience.Kind, order)
 		conns, err = uc.connRepo.ListByTenant(ctx)
 		if err != nil {
 			return err
@@ -147,8 +173,9 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 			}
 			skip := func(reason string) {
 				skipped = append(skipped, mcDomain.SentEmail{
-					Source: mcDomain.SentEmailSourceAutomation, Subject: renderSubject(template.Subject, data), Status: mcDomain.SentEmailSkipped,
-					Reason: reason, RuleID: rule.ID, TemplateID: template.ID, TriggerSubject: subject,
+					Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Subject: renderSubject(template.Subject, data),
+					Status: mcDomain.SentEmailSkipped, Reason: reason, RuleID: rule.ID, TemplateID: template.ID, TriggerSubject: subject,
+					SalesOrderID: orderID, CustomerID: customerID, DedupeKey: skipKey(eventID, rule.ID),
 				})
 			}
 			if !template.Enabled {
@@ -170,7 +197,8 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				}
 				subjectLine, body := renderSubject(template.Subject, data), renderBody(template.BodyFor(ch), data, ch)
 				for _, to := range addresses {
-					sends = append(sends, pendingSend{channel: ch, to: to, subject: subjectLine, body: body, ruleID: rule.ID, templateID: template.ID})
+					sends = append(sends, pendingSend{channel: ch, to: to, subject: subjectLine, body: body, ruleID: rule.ID, templateID: template.ID,
+						salesOrderID: orderID, customerID: customerID})
 				}
 			}
 		}
@@ -186,7 +214,26 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 	for _, e := range skipped {
 		recordBestEffort(ctx, uc.history, e)
 	}
-	return uc.dispatch(ctx, subject, sends, conns)
+	return uc.dispatch(ctx, subject, eventID, sends, conns)
+}
+
+// links are the order a trigger's messages are about and -- for a
+// customer's message -- the customer they go to.
+func links(kind mcDomain.AudienceKind, order *loadedOrder) (orderID, customerID string) {
+	if order == nil || order.order == nil {
+		return "", ""
+	}
+	orderID = order.order.ID
+	if kind != mcDomain.AudienceCustomer {
+		return orderID, ""
+	}
+	switch {
+	case order.customer != nil:
+		customerID = order.customer.ID
+	case order.order.CustomerID != nil:
+		customerID = *order.order.CustomerID
+	}
+	return orderID, customerID
 }
 
 // messageData is everything a template and a rule's conditions see: the
@@ -249,58 +296,88 @@ func channelAddresses(ch messaging.Channel, recipients []recipient, extras []str
 	return out
 }
 
-// dispatch actually sends every gathered pendingSend, outside the DB
-// transaction Execute opened above. Returns on the first failure (same
-// "safe to retry, an occasional duplicate is a smaller harm than a silent
-// drop" tradeoff every other consumer in this codebase already makes) --
-// the whole event is nacked and redelivered, not partially retried.
-func (uc *EvaluateAutomationRulesUseCase) dispatch(ctx context.Context, subject string, sends []pendingSend, conns []integrationsDomain.Connection) error {
-	var whatsappClient integrationsDomain.EvolutionAPIClient
-	var emailClient messaging.Client
-
+// dispatch sends every gathered pendingSend, outside the DB transaction
+// Execute opened above. Each message is saved before it goes (see
+// RecordSentEmailUseCase.Keep) and keyed by the event, so a redelivered
+// event sends nothing twice: a message that went, failed or was cut off
+// halfway stays as it ended (a failed one is shown in the Sent list) and
+// is never sent again by itself. Only a message that could not be saved
+// -- and so was not sent -- fails the event, to be redelivered and tried
+// again.
+func (uc *EvaluateAutomationRulesUseCase) dispatch(ctx context.Context, subject, eventID string, sends []pendingSend, conns []integrationsDomain.Connection) error {
+	c := &automationClients{uc: uc, conns: conns}
 	for _, s := range sends {
-		switch s.channel {
-		case messaging.ChannelEmail:
-			if emailClient == nil {
-				c, err := uc.resolveEmailClient(conns)
-				if err != nil {
-					return fmt.Errorf("evaluateAutomationRules: %w", err)
-				}
-				emailClient = c
+		send := func(ctx context.Context) error { return c.send(ctx, s) }
+		if uc.history == nil {
+			if err := send(ctx); err != nil {
+				return fmt.Errorf("evaluateAutomationRules: send %s: %w", s.channel, err)
 			}
-			// smtp.Client.Send only reads HTMLBody, never Body (see
-			// infrastructure/messaging/smtp.Client.Send) -- Body alone
-			// here would silently send an empty message.
-			sendErr := emailClient.Send(ctx, messaging.Message{Channel: messaging.ChannelEmail, To: s.to, Subject: s.subject, HTMLBody: s.body})
-			entry := mcDomain.SentEmail{
-				Source: mcDomain.SentEmailSourceAutomation, Recipient: s.to, Subject: s.subject, HTMLBody: s.body, Status: mcDomain.SentEmailSent,
-				RuleID: s.ruleID, TemplateID: s.templateID, TriggerSubject: subject,
-			}
-			if sendErr != nil {
-				entry.Status, entry.Reason = mcDomain.SentEmailFailed, sendErr.Error()
-			}
-			recordBestEffort(ctx, uc.history, entry)
-			if sendErr != nil {
-				return fmt.Errorf("evaluateAutomationRules: send email: %w", sendErr)
-			}
-		case messaging.ChannelWhatsApp:
-			if whatsappClient == nil {
-				conn := findWhatsAppConnection(conns)
-				if conn == nil {
-					continue
-				}
-				c, err := buildEvolutionClient(uc.evolutionFactory, uc.encryptionSecret, *conn)
-				if err != nil {
-					return fmt.Errorf("evaluateAutomationRules: %w", err)
-				}
-				whatsappClient = c
-			}
-			if err := whatsappClient.SendText(ctx, s.to, s.body); err != nil {
-				return fmt.Errorf("evaluateAutomationRules: send whatsapp: %w", err)
-			}
+			continue
+		}
+		err := uc.history.Keep(ctx, keptAutomation(subject, eventID, s), send)
+		switch {
+		case errors.Is(err, ErrMessageNotSaved):
+			return fmt.Errorf("evaluateAutomationRules: %w", err)
+		case err != nil:
+			log.Printf("evaluateAutomationRules: subject %s event %s: %s to rule %s failed, kept as failed: %v", subject, eventID, s.channel, s.ruleID, err)
 		}
 	}
 	return nil
+}
+
+// keptAutomation is how an automation message is saved: its exact words
+// (a WhatsApp text kept readable as HTML), what sent it and what it is
+// about.
+func keptAutomation(subject, eventID string, s pendingSend) mcDomain.SentEmail {
+	e := mcDomain.SentEmail{
+		Source: mcDomain.SentEmailSourceAutomation, Channel: s.channel, Recipient: s.to, Subject: s.subject, HTMLBody: s.body,
+		RuleID: s.ruleID, TemplateID: s.templateID, TriggerSubject: subject, SalesOrderID: s.salesOrderID, CustomerID: s.customerID,
+		DedupeKey: s.dedupeKey(eventID),
+	}
+	if s.channel != messaging.ChannelEmail {
+		e.Subject, e.HTMLBody = "", mcDomain.TextBody(s.body)
+	}
+	return e
+}
+
+// automationClients builds each channel's client once, on its first
+// message.
+type automationClients struct {
+	uc       *EvaluateAutomationRulesUseCase
+	conns    []integrationsDomain.Connection
+	email    messaging.Client
+	whatsapp integrationsDomain.EvolutionAPIClient
+}
+
+func (c *automationClients) send(ctx context.Context, s pendingSend) error {
+	switch s.channel {
+	case messaging.ChannelEmail:
+		if c.email == nil {
+			client, err := c.uc.resolveEmailClient(c.conns)
+			if err != nil {
+				return err
+			}
+			c.email = client
+		}
+		// smtp.Client.Send only reads HTMLBody, never Body (see
+		// infrastructure/messaging/smtp.Client.Send) -- Body alone
+		// here would silently send an empty message.
+		return c.email.Send(ctx, messaging.Message{Channel: messaging.ChannelEmail, To: s.to, Subject: s.subject, HTMLBody: s.body})
+	case messaging.ChannelWhatsApp:
+		if c.whatsapp == nil {
+			conn := findWhatsAppConnection(c.conns)
+			if conn == nil {
+				return errors.New("no WhatsApp connection")
+			}
+			client, err := buildEvolutionClient(c.uc.evolutionFactory, c.uc.encryptionSecret, *conn)
+			if err != nil {
+				return err
+			}
+			c.whatsapp = client
+		}
+		return c.whatsapp.SendText(ctx, s.to, s.body)
+	}
+	return fmt.Errorf("no sender for channel %q", s.channel)
 }
 
 // resolveEmailClient prefers the tenant's own connected email integration

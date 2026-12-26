@@ -1,6 +1,7 @@
 package docsend_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +19,7 @@ func email() docsend.Request {
 	return docsend.Request{Method: docsend.Email, Recipients: []string{" a@example.com ", "", "b@example.com"}, Subject: " Quote 7 ", Body: " Hello "}
 }
 
-func TestNew_EmailNowIsClaimedAndKeepsNoEmail(t *testing.T) {
+func TestNew_EmailNowIsClaimedWithItsEmail(t *testing.T) {
 	s, err := docsend.New("q-1", email(), "user-1", now)
 
 	require.NoError(t, err)
@@ -27,11 +28,11 @@ func TestNew_EmailNowIsClaimedAndKeepsNoEmail(t *testing.T) {
 	assert.Nil(t, s.SentAt, "not sent before the email went")
 	assert.Equal(t, sendstate.Sending, s.State(now))
 	assert.False(t, s.Waiting())
-	assert.Nil(t, s.Recipients, "what was sent is the document's own")
+	assert.Equal(t, []string{"a@example.com", "b@example.com"}, s.Recipients, "kept: the one record of the email")
 	assert.Equal(t, "user-1", s.CreatedBy)
 }
 
-func TestNew_LaterKeepsTheEmailUntilSent(t *testing.T) {
+func TestNew_LaterKeepsTheEmail(t *testing.T) {
 	in := email()
 	at := now.Add(2 * time.Hour)
 	in.ScheduledFor = &at
@@ -53,8 +54,8 @@ func TestNew_LaterKeepsTheEmailUntilSent(t *testing.T) {
 	s.MarkSent(at)
 	assert.False(t, s.Waiting())
 	assert.Equal(t, at, *s.SentAt)
-	assert.Nil(t, s.Recipients)
-	assert.Empty(t, s.Subject)
+	assert.Equal(t, []string{"a@example.com", "b@example.com"}, s.Recipients, "still kept once sent")
+	assert.Equal(t, "Quote 7", s.Subject)
 }
 
 func TestNew_ManualIsRecordedAsSent(t *testing.T) {
@@ -100,10 +101,23 @@ func TestNew_EmailNowCanFail(t *testing.T) {
 	s, err := docsend.New("q-1", email(), "user-1", now)
 	require.NoError(t, err)
 
-	s.MarkFailed(now)
+	s.MarkFailed(now, errors.New("550 mailbox\nunavailable"))
 
 	assert.Equal(t, sendstate.Failed, s.State(now))
 	assert.Nil(t, s.SentAt)
+	assert.Equal(t, "550 mailbox unavailable", s.Error, "why, on one line")
+	assert.NotEmpty(t, s.Recipients, "a failed email is kept")
+}
+
+func TestNew_EmailNowKeepsItsEmailOnceSent(t *testing.T) {
+	s, err := docsend.New("q-1", email(), "user-1", now)
+	require.NoError(t, err)
+	require.NotEmpty(t, s.Recipients, "kept while it goes")
+
+	s.MarkSent(now)
+
+	assert.NotEmpty(t, s.Recipients, "the send is the one record of its email")
+	assert.NotEmpty(t, s.Subject)
 }
 
 func TestNew_KeepsItsKey(t *testing.T) {
