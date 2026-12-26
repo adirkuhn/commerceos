@@ -218,5 +218,21 @@
       "new_item": "Added item",
       "refund": "Refunded"
     }
+  },
+  "customerMessage": {
+    "title": "Message the customer",
+    "noRule": "No message is set up for packing changes, so the customer is not told now. A refund still sends “Refund under review”.",
+    "ruleDisabled": "The message for packing changes is switched off in the Message Center.",
+    "templateDisabled": "The template “{{name}}” is switched off in the Message Center.",
+    "noRecipient": "This customer has no email address or WhatsApp number, so they can't be told.",
+    "offForMarketplace": "Off for Bol orders: the marketplace tells the customer.",
+    "toEmail": "Email to {{recipient}}",
+    "toWhatsApp": "WhatsApp to {{recipient}}",
+    "note": "Personal note (optional)",
+    "notePlaceholder": "e.g. Sorry, we ran out of this one.",
+    "subject": "Subject: {{subject}}",
+    "previewTitle": "Message to the customer",
+    "previewFailed": "Couldn't show the message to the customer.",
+    "sent": "The customer will get a message about these changes."
   }
 }

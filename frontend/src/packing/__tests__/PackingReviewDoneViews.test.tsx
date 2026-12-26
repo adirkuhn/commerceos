@@ -7,6 +7,7 @@ import { PackingDoneView } from '../PackingDoneView'
 import { packingChanges } from '../../scanner/packLineBreakdown'
 import type { SalesOrder } from '../../oms/types'
 import type { PackingSessionDetail } from '../../scanner/types'
+import type { PackingCustomerMessage } from '../customerMessage/usePackingCustomerMessage'
 
 vi.mock('../../pms/api', () => ({ listProductMedia: vi.fn().mockResolvedValue([]) }))
 
@@ -31,10 +32,10 @@ const refunded = session({
   ],
 })
 
-function renderReview(s: PackingSessionDetail) {
+function renderReview(s: PackingSessionDetail, customerMessage?: PackingCustomerMessage) {
   render(
     <MemoryRouter>
-      <PackingReviewView token="tok" order={order} session={s} error="" completing={false} labelAction={null} onConfirm={vi.fn()} onBack={vi.fn()} />
+      <PackingReviewView token="tok" order={order} session={s} error="" completing={false} labelAction={null} customerMessage={customerMessage} onConfirm={vi.fn()} onBack={vi.fn()} />
     </MemoryRouter>,
   )
 }
@@ -53,6 +54,16 @@ describe('PackingReviewView', () => {
     expect(changes).toHaveTextContent('Refunded × 2 – do not pack')
     expect(changes).toHaveTextContent('Reason: No stock')
     expect(changes).toHaveTextContent('Added: 1 × Gift box')
+  })
+
+  it('shows "Message the customer" with the changes', () => {
+    renderReview(refunded, {
+      preview: { change_kind: 'refund', default_on: true, message: { state: 'no_recipient', template_name: 'Item refunded', channel: 'email', recipient: '', subject: '', body: '' } },
+      loading: false, error: '', ready: false, send: false, setSend: vi.fn(), note: '', setNote: vi.fn(), choice: () => ({ send: false, note: '' }),
+    })
+    const block = screen.getByRole('region', { name: 'Message the customer' })
+    expect(block).toHaveTextContent("This customer has no email address or WhatsApp number, so they can't be told.")
+    expect(screen.getByRole('button', { name: 'Confirm & complete' })).toBeEnabled()
   })
 })
 

@@ -7,6 +7,7 @@ import { useResource } from '../../routing/useResource'
 import * as api from '../api'
 import { sentListPath, sentMessagePath, type SentListFilter } from '../messageCenterPaths'
 import { ChannelBadge, OrderLink, SentStatus } from './sentParts'
+import { PACKING_CHANGES_TRIGGER, SendPackingMessageAgain } from './SendPackingMessageAgain'
 
 const SHOWN = 10
 
@@ -39,6 +40,8 @@ export function SentMessagesCard({ filter, version = 0, actions, className = 'ro
     [token, key, version],
   )
   const forCustomer = 'customer_id' in filter
+  // An order's packing changes message can be sent again (once, on its latest).
+  const resendId = !forCustomer && data?.items.find(e => e.trigger_subject === PACKING_CHANGES_TRIGGER)?.id
 
   return (
     <section className={className}>
@@ -65,7 +68,10 @@ export function SentMessagesCard({ filter, version = 0, actions, className = 'ro
                   {forCustomer && e.sales_order_id && <> · <OrderLink e={e} /></>}
                 </p>
               </div>
-              <span className="shrink-0 text-2xs"><SentStatus e={e} compact /></span>
+              <span className="shrink-0 text-2xs flex flex-col items-end gap-0.5">
+                <SentStatus e={e} compact />
+                {e.id === resendId && 'sales_order_id' in filter && <SendPackingMessageAgain salesOrderId={filter.sales_order_id} />}
+              </span>
             </li>
           ))}
         </ul>

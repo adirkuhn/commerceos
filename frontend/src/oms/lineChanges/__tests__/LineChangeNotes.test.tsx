@@ -66,3 +66,13 @@ describe('NotAddedExtras', () => {
     expect(screen.getByText('Not added (no stock): Guaraná × 1')).toBeInTheDocument()
   })
 })
+
+describe('LineChangeNotes, a substitute shipped without', () => {
+  it('says the line was not replaced, not "Replaced by"', () => {
+    render(<LineChangeNotes currency="EUR" changes={[change({ shipped_without: true, quantity: 2, return_to_stock: true })]} />)
+
+    expect(screen.queryByText(/Replaced by/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Not replaced \(no stock, shipped without\): Feijão Preto 1kg.* × 2/)).toBeInTheDocument()
+    expect(screen.queryByText(/original back to stock/)).not.toBeInTheDocument()
+  })
+})

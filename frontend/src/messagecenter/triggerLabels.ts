@@ -15,5 +15,6 @@ export const triggerLabels = (t: TFunction<'messages'>): Record<TriggerSubject, 
   'shipping.shipment.fulfillment_signal': t('trigger.shipmentUpdate'),
   'inventory.stock.close_to_expiry_reported': t('trigger.stockCloseToExpiry'),
   'oms.sales_order.created': t('trigger.orderCreated'),
+  'oms.sales_order.items_changed': t('trigger.itemsChanged'),
 })
 
