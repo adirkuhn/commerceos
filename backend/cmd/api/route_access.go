@@ -227,6 +227,7 @@ var routeAccess = middleware.RouteAccess{
 		"POST /api/v1/sales-orders/:id/refunds/:refundId/match":     "oms.line_item.refund",
 		"POST /api/v1/sales-orders/:id/refunds/:refundId/undo-paid": "oms.line_item.refund",
 		"POST /api/v1/sales-orders/:id/refunds/:refundId/dismiss":   "oms.line_item.refund",
+		"POST /api/v1/sales-orders/:id/refunds/:refundId/send":      "oms.line_item.refund",
 		// Making the credit note of a refund recorded after its invoice
 		// was issued (#295) is part of recording that refund, as marking
 		// it paid is: the same draft is made by itself for a refund from

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, Link2, RefreshCw, RotateCcw, Search, XCircle } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, Link2, RefreshCw, RotateCcw, Search, Send, XCircle } from 'lucide-react'
 import { useAuth } from '../../auth/AuthContext'
 import { useCanWrite } from '../../auth/useCanWrite'
 import { actionRules } from '../../auth/actionRules'
@@ -12,7 +12,7 @@ import { refundDispatchState } from '../RefundDispatchStatus'
 import { MarkRefundPaidDialog, RefundReasonDialog } from './MarkRefundPaidDialog'
 import { MatchRefundDialog } from './MatchRefundDialog'
 import { notifyRefundsChanged, refundRouteLabel } from './refundRoutes'
-import type { MarkRefundPaidInput, SalesOrderRefund, SalesOrderRefundCheck } from '../types'
+import type { MarkRefundPaidInput, SalesOrderRefund, SalesOrderRefundCheck, SalesOrderRefundSendMode } from '../types'
 
 type Open = { kind: 'markPaid' } | { kind: 'match'; check?: SalesOrderRefundCheck } | { kind: 'undo' } | { kind: 'dismiss' }
 
@@ -24,9 +24,12 @@ const action = 'flex items-center gap-1 text-2xs font-semibold text-accent hover
 // confirmed it has no refund for; the confirmation names the amount and
 // the customer), check its route again and match it to a refund there
 // (check by hand), undo "paid by hand" and dismiss it ("Refund not
-// needed"), each with a reason. Every action needs the
+// needed"), each with a reason; and send a WooCommerce refund waiting by
+// hand to the shop (send_modes): through the payment gateway, or recorded
+// there only while staff pay the customer. Every action needs the
 // oms.line_item.refund rule; none waits for money to move -- "Try again"
-// only queues it for the refund_dispatch job.
+// and sending only queue it for the refund_dispatch job, which reads the
+// channel first.
 export function RefundActions({ refund, customerName, onMarkPaid, onChanged }: {
   refund: SalesOrderRefund
   customerName?: string
@@ -41,6 +44,7 @@ export function RefundActions({ refund, customerName, onMarkPaid, onChanged }: {
   const { confirm, confirmDialog } = useConfirm()
   const canMark = useCanWrite(actionRules('salesOrders.markRefundPaid'))
   const canTry = useCanWrite(actionRules('salesOrders.tryAgainRefund'))
+  const canSend = useCanWrite(actionRules('salesOrders.sendRefund'))
   const canCheck = useCanWrite(actionRules('salesOrders.checkRefund'))
   const canMatch = useCanWrite(actionRules('salesOrders.matchRefund'))
   const canUndo = useCanWrite(actionRules('salesOrders.undoRefundPaid'))
@@ -89,6 +93,27 @@ export function RefundActions({ refund, customerName, onMarkPaid, onChanged }: {
     })
   }
 
+  async function send(mode: SalesOrderRefundSendMode) {
+    const customer = customerName || t('refunds.actions.theCustomer')
+    const ok = await confirm(mode === 'gateway'
+      ? {
+          title: t('refunds.actions.sendGatewayTitle', { amount, customer, route }),
+          message: t('refunds.actions.sendGatewayMessage', { route }),
+          confirmLabel: t('refunds.actions.sendGatewayConfirm'),
+        }
+      : {
+          title: t('refunds.actions.sendRecordTitle', { amount, route }),
+          message: t('refunds.actions.sendRecordMessage', { route, customer }),
+          confirmLabel: t('refunds.actions.sendRecordConfirm', { route }),
+        })
+    if (!ok) return
+    await run('send', async () => {
+      await api.sendSalesOrderRefund(tok, refund.sales_order_id, refund.id, mode)
+      await changed()
+      setNote(t('refunds.actions.sent', { route }))
+    })
+  }
+
   async function checkAgain() {
     await run('check', async () => {
       const check = await api.checkSalesOrderRefund(tok, refund.sales_order_id, refund.id)
@@ -113,6 +138,17 @@ export function RefundActions({ refund, customerName, onMarkPaid, onChanged }: {
         <RefreshCw size={12} aria-hidden /> {t('refunds.actions.tryAgain')}
       </button>
     ),
+    ...(isOpen && !refund.being_sent && canSend ? (refund.send_modes ?? []) : []).map(mode => mode === 'gateway'
+      ? (
+          <button key="send-gateway" type="button" onClick={() => { void send(mode) }} disabled={busy !== ''} aria-label={t('refunds.actions.sendGatewayFor', { item, route })} className={action}>
+            <Send size={12} aria-hidden /> {t('refunds.actions.sendGateway')}
+          </button>
+        )
+      : (
+          <button key="send-record" type="button" onClick={() => { void send(mode) }} disabled={busy !== ''} aria-label={t('refunds.actions.sendRecordFor', { item, route })} className={action}>
+            <ClipboardCheck size={12} aria-hidden /> {t('refunds.actions.sendRecord', { route })}
+          </button>
+        )),
     checkable && canCheck && (
       <button key="check" type="button" onClick={() => { void checkAgain() }} disabled={busy !== ''} aria-label={t('refunds.actions.checkAgainFor', { item, route })} className={action}>
         <Search size={12} aria-hidden /> {busy === 'check' ? t('refunds.actions.checking') : t('refunds.actions.checkAgain')}

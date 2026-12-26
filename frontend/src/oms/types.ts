@@ -209,7 +209,15 @@ export interface SalesOrderRefund {
   can_try_again?: boolean
   // A worker is sending it right now: not to be marked paid meanwhile.
   being_sent?: boolean
+  // How staff chose to send it to its channel (null: the payment method's
+  // setting decides), and the modes they may send it with now.
+  send_mode?: SalesOrderRefundSendMode | null
+  send_modes?: SalesOrderRefundSendMode[]
 }
+
+// How staff send a refund waiting by hand to WooCommerce: through the
+// payment gateway, or only recorded there while they pay the customer.
+export type SalesOrderRefundSendMode = 'gateway' | 'record'
 
 // A refund in the route that could be one of ours (#295 part 2): "Check
 // again" lists them, to Match one or confirm it is a different refund.

@@ -76,6 +76,7 @@ func (r *SalesOrderRefundRepo) SaveDispatch(ctx context.Context, refund omsDomai
 		"check_outcome": m.CheckOutcome, "channel_refund_reference": m.ChannelRefundReference,
 		"channel_amount_minor_units": m.ChannelAmountMinorUnits, "ignored_channel_refunds": m.IgnoredChannelRefunds,
 		"claim_token": m.ClaimToken, "claimed_until": m.ClaimedUntil, "not_before": m.NotBefore, "dispatch_note": m.DispatchNote,
+		"send_mode": m.SendMode,
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(res.Error, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "sales_order_refunds_channel_reference_key" {

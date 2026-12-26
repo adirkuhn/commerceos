@@ -215,6 +215,34 @@ func TestWooRefundRoute_byHandMeanwhileSendsNothing(t *testing.T) {
 	assert.Empty(t, f.store.Created())
 }
 
+// Staff chose how to send this refund: their choice, over the method's
+// setting (by hand here), and the setting is not read.
+func TestWooRefundRoute_staffsChoiceOverTheMethodsSetting(t *testing.T) {
+	for _, tc := range []struct {
+		mode    omsDomain.RefundSendMode
+		gateway bool
+	}{{omsDomain.RefundSendThroughGateway, true}, {omsDomain.RefundSendRecordOnly, false}} {
+		t.Run(string(tc.mode), func(t *testing.T) {
+			f := newWooRouteFixture(t)
+			f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundByHand})
+			f.methods.Err = errors.New("not read for staff's choice")
+			r := wooRefund("r1", 545)
+			r.SendMode = tc.mode
+
+			_, err := f.route.Refund(wooCtx(), refundSalesOrder(), r)
+
+			require.NoError(t, err)
+			require.Len(t, f.store.Created(), 1)
+			assert.Equal(t, tc.gateway, f.store.Created()[0].PayThroughGateway)
+		})
+	}
+}
+
+func TestWooRefundRoute_offersBothSendModes(t *testing.T) {
+	f := newWooRouteFixture(t)
+	assert.Equal(t, []omsDomain.RefundSendMode{omsDomain.RefundSendThroughGateway, omsDomain.RefundSendRecordOnly}, f.route.SendModes())
+}
+
 func TestWooRefundRoute_methodUnreadableSendsNothing(t *testing.T) {
 	f := newWooRouteFixture(t)
 	f.methods.Err = errors.New("db down")

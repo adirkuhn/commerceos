@@ -1,5 +1,5 @@
 import type { QueueView } from './queueView/queueView'
-import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, SalesOrderRefundCheck, RefundToPayList, RefundToPayState, RefundRouteSetting, WooRefundMethod, WooRefundMethodInput, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, SalesOrderRefundCheck, SalesOrderRefundSendMode, RefundToPayList, RefundToPayState, RefundRouteSetting, WooRefundMethod, WooRefundMethodInput, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
@@ -258,6 +258,14 @@ export function checkSalesOrderRefund(token: string, orderId: string, refundId: 
 export function tryAgainSalesOrderRefund(token: string, orderId: string, refundId: string, confirmDifferent: string[] = []): Promise<SalesOrderRefund> {
   const body = confirmDifferent.length > 0 ? JSON.stringify({ confirm_different: confirmDifferent }) : undefined
   return refundAction(orderId, refundId, request<SalesOrderRefund>(refundPath(orderId, refundId, 'try-again'), token, { method: 'POST', body }))
+}
+
+// "Send through gateway" / "Record in WooCommerce": the refund is pending
+// again with the mode staff chose; the refund_dispatch job sends it after
+// reading the channel's refunds.
+export function sendSalesOrderRefund(token: string, orderId: string, refundId: string, mode: SalesOrderRefundSendMode): Promise<SalesOrderRefund> {
+  return refundAction(orderId, refundId, request<SalesOrderRefund>(refundPath(orderId, refundId, 'send'), token,
+    { method: 'POST', body: JSON.stringify({ mode }) }))
 }
 
 // "Match": links the refund to a refund that exists in its route; pays nothing.

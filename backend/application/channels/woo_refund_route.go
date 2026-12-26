@@ -40,7 +40,10 @@ type wooRefundLines interface {
 // method (omsDomain.WooRefundMethod, a RefundSendPolicy): through the
 // gateway (api_refund: WooCommerce asks the gateway the customer paid with
 // to pay the money back), recorded in WooCommerce only (staff pay the
-// customer), or by hand -- the default for every method.
+// customer), or by hand -- the default for every method. Staff may send
+// one refund waiting by hand themselves, choosing gateway or record
+// (SalesOrderRefund.SendMode, SendModes): that choice is used for it
+// instead of the setting.
 //
 // "Read before send" is the order's refunds in WooCommerce, each carrying
 // the CommerceOS refund id we sent in meta commerceos_refund_id; one
@@ -64,6 +67,7 @@ type WooRefundRoute struct {
 var (
 	_ omsDomain.RefundRoute      = (*WooRefundRoute)(nil)
 	_ omsDomain.RefundSendPolicy = (*WooRefundRoute)(nil)
+	_ omsDomain.RefundModeRoute  = (*WooRefundRoute)(nil)
 )
 
 func NewWooRefundRoute(db *gorm.DB, origins wooRefundOrigins, clients wooClientResolver, lines wooRefundLines, methods wooRefundMethodSettings) *WooRefundRoute {
@@ -71,6 +75,13 @@ func NewWooRefundRoute(db *gorm.DB, origins wooRefundOrigins, clients wooClientR
 }
 
 func (r *WooRefundRoute) Key() string { return WooRefundRouteKey }
+
+// SendModes: staff may send a refund waiting by hand to WooCommerce
+// through the gateway, or to be recorded there only (over the payment
+// method's setting, for that refund).
+func (r *WooRefundRoute) SendModes() []omsDomain.RefundSendMode {
+	return []omsDomain.RefundSendMode{omsDomain.RefundSendThroughGateway, omsDomain.RefundSendRecordOnly}
+}
 
 // wooOrderRef is a WooCommerce order: its shop connection and Woo's id.
 type wooOrderRef struct{ connectionID, externalOrderID string }
@@ -214,18 +225,23 @@ func (r *WooRefundRoute) ReadRefunds(ctx context.Context, order omsDomain.SalesO
 }
 
 func (r *WooRefundRoute) Refund(ctx context.Context, order omsDomain.SalesOrder, refund omsDomain.SalesOrderRefund) (omsDomain.ChannelRefund, error) {
-	client, ref, line, method, err := r.connectFor(ctx, order, refund.LineItemID, true)
+	staffChose := refund.SendMode.Valid()
+	client, ref, line, method, err := r.connectFor(ctx, order, refund.LineItemID, !staffChose)
 	if err != nil {
 		return omsDomain.ChannelRefund{}, err
 	}
-	if !method.Mode.Sends() {
-		// Set to by hand after the dispatcher read it: nothing is sent.
-		return omsDomain.ChannelRefund{}, &omsDomain.RefundRefusedError{Reason: "WooCommerce refunds of this payment method were set to by hand meanwhile"}
+	gateway := refund.SendMode == omsDomain.RefundSendThroughGateway
+	if !staffChose {
+		if !method.Mode.Sends() {
+			// Set to by hand after the dispatcher read it: nothing is sent.
+			return omsDomain.ChannelRefund{}, &omsDomain.RefundRefusedError{Reason: "WooCommerce refunds of this payment method were set to by hand meanwhile"}
+		}
+		gateway = method.Mode == omsDomain.WooRefundThroughGateway
 	}
 	in := integrationsDomain.WooRefundInput{
 		Amount: FormatMinorUnitsAsWooPrice(refund.AmountMinorUnits), Reason: refund.Reason, OurRefundID: refund.ID,
 		LineItems:         r.refundLines(ctx, client, ref, line, refund),
-		PayThroughGateway: method.Mode == omsDomain.WooRefundThroughGateway,
+		PayThroughGateway: gateway,
 	}
 	got, err := client.CreateOrderRefund(ctx, ref.externalOrderID, in)
 	if err != nil {

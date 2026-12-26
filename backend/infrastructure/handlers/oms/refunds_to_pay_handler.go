@@ -80,7 +80,7 @@ func (h *Handler) ListRefundsToPay(c *gin.Context, params genoms.ListRefundsToPa
 	}
 	for i, r := range page.Refunds {
 		out.Refunds[i] = genoms.RefundToPay{
-			Refund: toGenSalesOrderRefund(r.Refund), OrderNumber: r.OrderNumber, OrderedAt: r.OrderedAt,
+			Refund: h.toGenRefund(r.Refund), OrderNumber: r.OrderNumber, OrderedAt: r.OrderedAt,
 			CustomerId: r.CustomerID, CustomerName: r.CustomerName, PaymentMethod: r.PaymentMethod,
 			SalesChannelId: r.SalesChannelID, SalesChannelName: r.SalesChannel, Origin: r.Origin, ShopOrderUrl: r.ShopOrderURL,
 		}
