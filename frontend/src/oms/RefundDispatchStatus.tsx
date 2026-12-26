@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import { refundRouteLabel } from './refunds/refundRoutes'
 import type { SalesOrderRefund, SalesOrderRefundDispatchState } from './types'
 
 const TONE: Record<SalesOrderRefundDispatchState, string> = {
@@ -43,18 +44,21 @@ export function RefundDispatchDetails({ refund }: { refund: SalesOrderRefund }) 
   const { t } = useTranslation('orders')
   const state = refundDispatchState(refund)
   const showError = !!refund.last_error && (state === 'failed' || state === 'check_by_hand' || state === 'pending')
-  if (!refund.being_sent && !showError && !refund.route) return null
+  if (!refund.being_sent && !showError && !refund.route && !refund.dispatch_note) return null
   return (
     <>
       {(refund.route || refund.being_sent) && (
         <p className="text-2xs text-ink-4">
-          {refund.route && t('refunds.dispatch.via', { route: refund.route })}
+          {refund.route && t('refunds.dispatch.via', { route: refundRouteLabel(refund.route) })}
           {refund.route && refund.being_sent && ' · '}
           {refund.being_sent && t('refunds.dispatch.beingSent')}
         </p>
       )}
       {showError && (
         <p className="text-2xs text-danger break-words">{t('refunds.dispatch.lastError', { error: refund.last_error })}</p>
+      )}
+      {!!refund.dispatch_note && (
+        <p className="text-2xs text-ink-4 break-words">{t('refunds.dispatch.note', { note: refund.dispatch_note })}</p>
       )}
     </>
   )

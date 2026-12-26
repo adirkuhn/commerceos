@@ -521,7 +521,80 @@
       "not_needed": "Niet nodig",
       "beingSent": "Wordt nu verstuurd…",
       "lastError": "Laatste antwoord: {{error}}",
-      "via": "via {{route}}"
+      "via": "via {{route}}",
+      "note": "Reden: {{note}}"
+    },
+    "route": {
+      "woocommerce": "WooCommerce",
+      "stripe": "Stripe",
+      "revolut": "Revolut",
+      "none": "Alleen met de hand"
+    },
+    "actions": {
+      "tryAgain": "Opnieuw proberen",
+      "tryAgainFor": "Opnieuw proberen de terugbetaling voor {{item}} te betalen",
+      "tryAgainTitle": "{{amount}} opnieuw terugbetalen aan {{customer}}?",
+      "tryAgainMessage": "{{route}} wordt eerst nog een keer gelezen: er gaat niets uit als de terugbetaling er al is.",
+      "tryAgainConfirm": "Opnieuw versturen",
+      "theCustomer": "de klant",
+      "checkAgain": "Opnieuw controleren",
+      "checkAgainFor": "{{route}} opnieuw controleren voor de terugbetaling van {{item}}",
+      "checking": "Controleren…",
+      "checked": {
+        "matched": "{{route}} heeft deze terugbetaling betaald: ze is automatisch betaald.",
+        "none_found": "{{route}} heeft geen terugbetaling die deze kan zijn: je kunt het opnieuw proberen.",
+        "unclear": "Nog onduidelijk: kijk in {{route}} voordat je met de hand betaalt."
+      },
+      "match": "Koppelen",
+      "matchFor": "De terugbetaling voor {{item}} koppelen aan een terugbetaling in {{route}}",
+      "matchTitle": "Koppelen aan een terugbetaling in {{route}}",
+      "matchIntro": "Kies de terugbetaling in {{route}} die deze is ({{amount}}). Koppelen betaalt niets.",
+      "matchReading": "{{route}} lezen…",
+      "matchNone": "{{route}} heeft geen terugbetaling die deze kan zijn.",
+      "matchLegend": "Terugbetalingen in {{route}}",
+      "matchAmountDiffers": "Deze terugbetaling is {{amount}}, die in het kanaal {{channel}}. Toch koppelen.",
+      "matchConfirm": "Koppelen",
+      "differentTryAgain": "Geen van deze: opnieuw versturen",
+      "candidateStatus": {
+        "paid": "Betaald",
+        "pending": "Nog in behandeling",
+        "failed": "Mislukt",
+        "recorded_only": "Alleen genoteerd, niet betaald"
+      },
+      "undo": "Ongedaan maken",
+      "undoFor": "Ongedaan maken dat de terugbetaling voor {{item}} betaald is",
+      "undoTitle": "“Met de hand betaald” ongedaan maken",
+      "undoIntro": "De terugbetaling voor {{item}} gaat terug naar Met de hand nakijken. Zeg waarom.",
+      "undoConfirm": "Ongedaan maken",
+      "dismiss": "Terugbetaling niet nodig",
+      "dismissFor": "De terugbetaling voor {{item}} is niet nodig",
+      "dismissTitle": "Terugbetaling niet nodig",
+      "dismissIntro": "De klant krijgt {{amount}} voor {{item}} niet terug. Zeg waarom, bijvoorbeeld dat de klant een ander product nam.",
+      "dismissConfirm": "Niet nodig",
+      "reasonLabel": "Reden",
+      "failed": "Dat lukte niet. Probeer het opnieuw."
     }
+  },
+  "refundsToPay": {
+    "loadFailed": "De terug te betalen terugbetalingen konden niet worden geladen.",
+    "count_one": "{{count}} terugbetaling te betalen",
+    "count_other": "{{count}} terugbetalingen te betalen",
+    "stateFilter": "Status",
+    "allStates": "Alle",
+    "routeFilter": "Terugbetaald via",
+    "allRoutes": "Elke route",
+    "channelFilter": "Verkoopkanaal",
+    "allChannels": "Elk verkoopkanaal",
+    "colOrder": "Bestelling",
+    "colCustomer": "Klant",
+    "colItem": "Artikel",
+    "colAmount": "Bedrag",
+    "colPayment": "Betaling",
+    "colState": "Status",
+    "empty": "Geen terugbetalingen te betalen.",
+    "refundedOn": "Terugbetaald {{date}}",
+    "openInShop": "Openen in de winkel",
+    "noName": "Geen naam",
+    "unknownPayment": "Betaling onbekend"
   }
 }

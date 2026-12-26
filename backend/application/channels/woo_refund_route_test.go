@@ -308,3 +308,8 @@ func TestWooRefundRoute_aLostConnectionOrRejectedKeyIsAClearRefusal(t *testing.T
 		})
 	}
 }
+
+// The shop's automatic-refund switch for WooCommerce is this route's.
+func TestWooRefundRoute_keyIsTheSwitchableRoute(t *testing.T) {
+	assert.Equal(t, omsDomain.RefundRouteWooCommerce, appchannels.WooRefundRouteKey)
+}

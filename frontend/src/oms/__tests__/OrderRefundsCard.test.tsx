@@ -204,7 +204,7 @@ describe('OrderRefundsCard dispatch states (#295 part 2)', () => {
 
     const items = within(screen.getByRole('region', { name: 'Refunds' })).getAllByRole('listitem')
     expect(items[0].textContent).toContain('Failed')
-    expect(items[0].textContent).toContain('via stripe')
+    expect(items[0].textContent).toContain('via Stripe')
     expect(items[0].textContent).toContain("Last answer: the gateway can't refund this payment")
     expect(items[1].textContent).toContain('Paid back automatically')
     expect(items[1].textContent).not.toContain('old timeout')

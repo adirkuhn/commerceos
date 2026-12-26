@@ -91,7 +91,8 @@
     "reportsAuditFile": "Auditfile",
     "assets": "Vaste activa",
     "reportsAssetRegister": "Activastaat",
-    "handover": "Overdracht"
+    "handover": "Overdracht",
+    "refundsToPay": "Terug te betalen"
   },
   "role": {
     "customer_admin": "Beheerder",
