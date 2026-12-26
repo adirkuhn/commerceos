@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -134,6 +135,10 @@ func toGenSalesOrderRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRefund
 		State: genoms.SalesOrderRefundState(r.State), Reason: r.Reason, Reference: r.Reference,
 		InvoiceId: r.InvoiceID, CreditNoteId: r.CreditNoteID, InvoicePaymentId: r.InvoicePaymentID, CreatedAt: r.CreatedAt,
 		AfterInvoiceIssued: r.AfterInvoiceIssued, CreditNoteDue: r.CreditNoteDue(),
+		DispatchState: genoms.SalesOrderRefundDispatchState(r.Dispatch()), Route: r.Route, Attempts: r.Attempts,
+		LastAttemptAt: r.LastAttemptAt, LastError: r.LastError, CheckOutcome: genoms.SalesOrderRefundCheckOutcome(r.CheckOutcome),
+		ChannelRefundReference: r.ChannelRefundReference, ChannelAmountMinorUnits: r.ChannelAmountMinorUnits,
+		DispatchNote: r.DispatchNote, CanTryAgain: r.CanTryAgain(), BeingSent: r.InFlight(time.Now()),
 	}
 	if r.PaidOn != nil {
 		out.PaidOn = &openapi_types.Date{Time: *r.PaidOn}
