@@ -842,10 +842,21 @@ type stubRefundRoutes struct {
 	err     error
 	auto    omsDomain.AutoRefundSettings
 	autoErr error
+	// start, when set, is where every refund on a route starts.
+	start *omsDomain.RefundStart
 }
 
-func (s *stubRefundRoutes) AutoRefundSettings(context.Context) (omsDomain.AutoRefundSettings, error) {
-	return s.auto, s.autoErr
+func (s *stubRefundRoutes) StartDispatch(_ context.Context, _ omsDomain.SalesOrder, route string) (omsDomain.RefundStart, error) {
+	if route == "" {
+		return omsDomain.RefundStart{State: omsDomain.DispatchByHand}, nil
+	}
+	if s.autoErr != nil {
+		return omsDomain.RefundStart{}, s.autoErr
+	}
+	if s.start != nil {
+		return *s.start, nil
+	}
+	return omsDomain.RefundStart{State: s.auto.StartDispatch(route)}, nil
 }
 
 func (s *stubRefundRoutes) RouteKeyFor(_ context.Context, order omsDomain.SalesOrder) (string, error) {

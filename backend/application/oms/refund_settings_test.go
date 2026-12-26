@@ -48,10 +48,9 @@ func TestAutoRefundSettings_GetListsEveryRouteWithItsDefault(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []omsDomain.AutoRefundRouteSetting{
-		{Route: "woocommerce", Automatic: false, DefaultAutomatic: false},
 		{Route: "stripe", Automatic: true, DefaultAutomatic: true},
 		{Route: "revolut", Automatic: true, DefaultAutomatic: true},
-	}, got)
+	}, got, "woocommerce is set per payment method, not here")
 }
 
 func TestAutoRefundSettings_GetError(t *testing.T) {
@@ -61,24 +60,23 @@ func TestAutoRefundSettings_GetError(t *testing.T) {
 }
 
 func TestAutoRefundSettings_UpdateSwitchesOnlyTheGivenRoutesAndRecordsIt(t *testing.T) {
-	repo := &stubAutoRefundSettingsRepo{saved: omsDomain.AutoRefundSettings{"stripe": false}}
+	repo := &stubAutoRefundSettingsRepo{saved: omsDomain.AutoRefundSettings{"revolut": false}}
 	outbox := &eventrecordtest.Outbox{}
 	uc := appoms.NewAutoRefundSettingsUseCase(newMockGormDBN(t, 1), repo, outbox)
 	ctx := tenant.WithTenantID(context.Background(), "tenant-1")
 
-	got, err := uc.Update(ctx, map[string]bool{"woocommerce": true, "revolut": true})
+	got, err := uc.Update(ctx, map[string]bool{"stripe": false, "revolut": false})
 
 	require.NoError(t, err)
-	assert.Equal(t, []string{"revolut", "woocommerce"}, repo.sets, "only the routes given are written")
+	assert.Equal(t, []string{"revolut", "stripe"}, repo.sets, "only the routes given are written")
 	assert.Equal(t, []omsDomain.AutoRefundRouteSetting{
-		{Route: "woocommerce", Automatic: true, DefaultAutomatic: false},
 		{Route: "stripe", Automatic: false, DefaultAutomatic: true},
-		{Route: "revolut", Automatic: true, DefaultAutomatic: true},
-	}, got, "stripe keeps the shop's earlier choice")
+		{Route: "revolut", Automatic: false, DefaultAutomatic: true},
+	}, got)
 	require.Equal(t, []string{"oms.sales_order_refund_settings.updated"}, outbox.Subjects())
 	assert.Equal(t, "tenant-1", outbox.Events[0].Payload["entity_id"])
-	assert.Equal(t, map[string]any{"automatic.woocommerce": map[string]any{"before": false, "after": true}},
-		outbox.Events[0].Payload["changes"], "revolut was on already (its default): no change recorded for it")
+	assert.Equal(t, map[string]any{"automatic.stripe": map[string]any{"before": true, "after": false}},
+		outbox.Events[0].Payload["changes"], "revolut was off already: no change recorded for it")
 }
 
 func TestAutoRefundSettings_UpdateWithoutAChangeRecordsNoEvent(t *testing.T) {

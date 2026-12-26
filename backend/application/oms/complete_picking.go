@@ -103,12 +103,12 @@ type skuFinderForShortfallNames interface {
 }
 
 // refundRouteFinder is RefundRouting (ISP): which route, if any, pays an
-// order's refunds back -- the refund replay only stores it -- and whether
-// the shop sends refunds on it automatically (read inside the replay's
-// transaction).
+// order's refunds back -- the refund replay only stores it -- and where a
+// new refund on it starts (sent automatically or by hand, read inside the
+// replay's transaction).
 type refundRouteFinder interface {
 	RouteKeyFor(ctx context.Context, order omsDomain.SalesOrder) (string, error)
-	AutoRefundSettings(ctx context.Context) (omsDomain.AutoRefundSettings, error)
+	StartDispatch(ctx context.Context, order omsDomain.SalesOrder, route string) (omsDomain.RefundStart, error)
 }
 
 // CompletePickingUseCase is the scanner app's "Finish" action -- and the

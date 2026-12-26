@@ -15,7 +15,7 @@ import (
 // switching a route on never sends the refunds already waiting by hand,
 // and switching it off leaves refunds already pending as they are.
 
-// The routes a shop can switch (RefundRoute.Key of each).
+// Route keys (RefundRoute.Key of each).
 const (
 	RefundRouteWooCommerce = "woocommerce"
 	RefundRouteStripe      = "stripe"
@@ -25,14 +25,13 @@ const (
 // autoRefundRoutes are the switchable routes, in the order the settings
 // list them, each with its default. Stripe and Revolut are CommerceOS's
 // own payment connections, which sent refunds before this setting
-// existed: on. A sales channel's refund API pays through a gateway plugin
-// nobody tried yet (plugins differ in what they can refund): off until
-// the shop tried one real refund and switches it on.
+// existed: on. WooCommerce is not switched as a whole: the shop sets it
+// per payment method (WooRefundMethods, a RefundSendPolicy), and an old
+// saved woocommerce switch is no longer read.
 var autoRefundRoutes = []struct {
 	route     string
 	automatic bool
 }{
-	{RefundRouteWooCommerce, false},
 	{RefundRouteStripe, true},
 	{RefundRouteRevolut, true},
 }
