@@ -1,7 +1,7 @@
 import i18next from 'i18next'
 import { useState } from 'react'
 import * as packingApi from '../scanner/api'
-import type { PackingSessionDetail, CompletePackingResult, StockShortfall, StockShortfallResolution } from '../scanner/types'
+import type { PackingSessionDetail, CompletePackingResult, PackingCustomerMessageChoice, StockShortfall, StockShortfallResolution } from '../scanner/types'
 import { apiErrorText } from '../api/apiErrorText'
 
 interface PackingFinishOptions {
@@ -12,11 +12,13 @@ interface PackingFinishOptions {
   // Closes the line/add-item side panels (a reset discards what they show).
   closePanels: () => void
   onCompleted: () => Promise<void>
+  // Staff's "Message the customer" choice at the moment of finishing.
+  customerMessage?: () => PackingCustomerMessageChoice | undefined
 }
 
 // Ending a packing session: the review-then-complete step (with its stock
 // shortfall round trip) and the "start over" reset.
-export function usePackingFinish({ token, session, loadSession, setError, closePanels, onCompleted }: PackingFinishOptions) {
+export function usePackingFinish({ token, session, loadSession, setError, closePanels, onCompleted, customerMessage }: PackingFinishOptions) {
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
 
@@ -53,7 +55,10 @@ export function usePackingFinish({ token, session, loadSession, setError, closeP
     setCompleting(true)
     setError('')
     try {
-      const result = await packingApi.completePacking(token, session.session.id, resolutions)
+      const choice = customerMessage?.()
+      const result = choice
+        ? await packingApi.completePacking(token, session.session.id, resolutions, choice)
+        : await packingApi.completePacking(token, session.session.id, resolutions)
       if (!result.completed) {
         setStockShortfalls(result.stock_shortfalls ?? [])
         return

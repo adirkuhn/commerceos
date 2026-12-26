@@ -21,6 +21,29 @@ type stubSetupRepo struct {
 	marked   int
 	unseeded []string
 	err      error
+	// given are the default keys recorded for the tenant.
+	given   []string
+	missing []string
+	gotKeys []string
+}
+
+func (s *stubSetupRepo) SeededDefaults(context.Context) ([]string, error) {
+	return s.given, nil
+}
+
+func (s *stubSetupRepo) ClaimDefault(_ context.Context, key string, _ time.Time) (bool, error) {
+	for _, k := range s.given {
+		if k == key {
+			return false, nil
+		}
+	}
+	s.given = append(s.given, key)
+	return true, nil
+}
+
+func (s *stubSetupRepo) ListTenantsMissingDefaults(_ context.Context, keys []string) ([]string, error) {
+	s.gotKeys = keys
+	return append(append([]string{}, s.unseeded...), s.missing...), s.err
 }
 
 func (s *stubSetupRepo) Claim(context.Context, time.Time) (bool, error) {
@@ -59,7 +82,7 @@ func TestEnsureMessageCenterDefaults_createsEveryDefaultTemplateAndRule(t *testi
 
 func TestEnsureMessageCenterDefaults_runsOncePerTenant(t *testing.T) {
 	templates, rules := &stubMessageTemplateRepo{}, &stubAutomationRuleRepo{}
-	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 1), templates, rules, &stubSetupRepo{seeded: true}, &eventrecordtest.Outbox{}, dutchSettings())
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 1), templates, rules, &stubSetupRepo{seeded: true, given: mcDomain.DefaultKeys()}, &eventrecordtest.Outbox{}, dutchSettings())
 
 	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
 
@@ -143,4 +166,76 @@ func TestEnsureMessageCenterDefaults_withoutATenantDoesNothing(t *testing.T) {
 
 	require.NoError(t, uc.Execute(tenant.WithSuperAdmin(context.Background())), "a cross-tenant super admin has no tenant to seed")
 	assert.Empty(t, templates.created)
+}
+
+// A shop that had the defaults before the packing changes messages
+// existed: everything but those three was given.
+func shopBeforePackingMessages() *stubSetupRepo {
+	var given []string
+	for _, k := range mcDomain.DefaultKeys() {
+		if _, isNew := packingMessageKeys[k]; !isNew {
+			given = append(given, k)
+		}
+	}
+	return &stubSetupRepo{seeded: true, given: given}
+}
+
+var packingMessageKeys = map[string]bool{
+	mcDomain.DefaultItemRefunded: true, mcDomain.DefaultItemReplaced: true, mcDomain.DefaultItemsRefundedReplaced: true,
+}
+
+func TestEnsureMessageCenterDefaults_anExistingShopGetsTheNewDefaultsOnce(t *testing.T) {
+	templates, rules, setup := &stubMessageTemplateRepo{}, &stubAutomationRuleRepo{}, shopBeforePackingMessages()
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 2), templates, rules, setup, &eventrecordtest.Outbox{}, dutchSettings())
+	ctx := tenant.AsTenant(context.Background(), "tenant-1")
+
+	require.NoError(t, uc.Execute(ctx))
+	require.NoError(t, uc.Execute(ctx))
+
+	require.Len(t, templates.created, 3, "the three packing changes messages, once")
+	for i, tmpl := range templates.created {
+		assert.True(t, packingMessageKeys[tmpl.DefaultKey], tmpl.DefaultKey)
+		assert.Equal(t, mcDomain.TriggerItemsChanged, rules.created[i].TriggerSubject)
+	}
+	assert.Equal(t, "Artikel terugbetaald", templates.created[0].Name, "in the shop's language")
+}
+
+func TestEnsureMessageCenterDefaults_aDeletedNewDefaultStaysDeleted(t *testing.T) {
+	templates, rules, setup := &stubMessageTemplateRepo{}, &stubAutomationRuleRepo{}, shopBeforePackingMessages()
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 2), templates, rules, setup, &eventrecordtest.Outbox{}, dutchSettings())
+	ctx := tenant.AsTenant(context.Background(), "tenant-1")
+	require.NoError(t, uc.Execute(ctx))
+	templates.created, rules.created = nil, nil // the shop deletes them
+
+	require.NoError(t, uc.Execute(ctx))
+
+	assert.Empty(t, templates.created)
+	assert.Empty(t, rules.created)
+}
+
+func TestEnsureMessageCenterDefaults_anEditedTemplateIsLeftAsItIs(t *testing.T) {
+	edited := mcDomain.MessageTemplate{ID: "mine", DefaultKey: mcDomain.DefaultItemRefunded, Name: "Our own words", Subject: "Sorry!"}
+	templates := &stubMessageTemplateRepo{all: []mcDomain.MessageTemplate{edited}}
+	setup := shopBeforePackingMessages()
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 1), templates, &stubAutomationRuleRepo{}, setup, &eventrecordtest.Outbox{}, dutchSettings())
+
+	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
+
+	assert.Empty(t, templates.updated, "never changed")
+	require.Len(t, templates.created, 2, "the two it did not have yet")
+	for _, tmpl := range templates.created {
+		assert.NotEqual(t, mcDomain.DefaultItemRefunded, tmpl.DefaultKey)
+	}
+	assert.Contains(t, setup.given, mcDomain.DefaultItemRefunded, "recorded, so it is never offered again")
+}
+
+func TestSeedMessageCenterDefaults_alsoTopsUpShopsMissingNewDefaults(t *testing.T) {
+	ensurer := &recordingEnsurer{}
+	setup := &stubSetupRepo{unseeded: []string{"t-new"}, missing: []string{"t-old"}}
+	uc := appmc.NewSeedMessageCenterDefaultsUseCase(newMockGormDB(t, 1), setup, ensurer)
+
+	require.NoError(t, uc.Execute(context.Background()))
+
+	assert.Equal(t, []string{"t-new", "t-old"}, ensurer.tenants)
+	assert.ElementsMatch(t, mcDomain.DefaultKeys(), setup.gotKeys)
 }

@@ -4,6 +4,7 @@ import (
 	"html"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -23,7 +24,8 @@ func TestDefaultTemplates_catalog(t *testing.T) {
 	}
 	assert.Equal(t, []string{
 		mc.DefaultOrderConfirmation, mc.DefaultOrderStatus, mc.DefaultOrderShipped,
-		mc.DefaultRefundIssued, mc.DefaultRefundReview, mc.DefaultStockCloseToExpiry,
+		mc.DefaultRefundIssued, mc.DefaultRefundReview,
+		mc.DefaultItemRefunded, mc.DefaultItemReplaced, mc.DefaultItemsRefundedReplaced, mc.DefaultStockCloseToExpiry,
 	}, keys)
 }
 
@@ -125,6 +127,9 @@ func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T)
 // their orders so nobody gets two emails.
 func TestDefaultTemplates_customerRulesSkipMarketplaceOrders(t *testing.T) {
 	for _, d := range mc.DefaultTemplates(locale.English) {
+		if d.TriggerSubject == mc.TriggerItemsChanged {
+			continue // see TestDefaultTemplates_packingChangesReachEveryChannel
+		}
 		if mc.AudienceFor(d.TriggerSubject).Kind != mc.AudienceCustomer {
 			assert.Empty(t, d.Rule.Conditions, d.Key)
 			continue
@@ -145,4 +150,59 @@ func TestDefaultTemplates_shippedFiresOnlyWhenTheCarrierHasIt(t *testing.T) {
 	assert.True(t, d.Rule.Matches(data))
 	data["status_code"] = float64(7)
 	assert.False(t, d.Rule.Matches(data), "not on every later status update")
+}
+
+var packingChangeDefaults = map[string]string{
+	mc.DefaultItemRefunded: mc.ChangeKindRefund, mc.DefaultItemReplaced: mc.ChangeKindReplacement, mc.DefaultItemsRefundedReplaced: mc.ChangeKindBoth,
+}
+
+// The channel does not know what packing changed: nobody else tells a
+// WooCommerce customer, so these rules do not skip marketplace orders.
+// Each fires on its own change_kind only.
+func TestDefaultTemplates_packingChangesReachEveryChannel(t *testing.T) {
+	for key, kind := range packingChangeDefaults {
+		d, ok := mc.DefaultTemplateFor(key, locale.English)
+		require.True(t, ok, key)
+		assert.Equal(t, mc.TriggerItemsChanged, d.TriggerSubject)
+		for _, source := range []string{"internal", "woocommerce", "bol"} {
+			for _, k := range []string{mc.ChangeKindRefund, mc.ChangeKindReplacement, mc.ChangeKindBoth} {
+				data := map[string]any{"order_source": source, "change_kind": k}
+				assert.Equal(t, k == kind, d.Rule.Matches(data), "%s for %s from %s", key, k, source)
+			}
+		}
+	}
+}
+
+// Packing finishes before any refund is paid: the built-in texts say it
+// will be refunded, never that it was, and keep staff's reason internal.
+func TestDefaultTemplates_packingChangesNeverSayRefundedNorTheReason(t *testing.T) {
+	past := map[locale.Locale][]string{
+		locale.English: {"we refunded", "have refunded", "was refunded"}, locale.Dutch: {"hebben terugbetaald", "is terugbetaald"}, locale.Portuguese: {"reembolsamos ", "foi reembolsado"},
+	}
+	for _, lang := range allLocales {
+		for key := range packingChangeDefaults {
+			d, _ := mc.DefaultTemplateFor(key, lang)
+			all := strings.ToLower(d.Template.Subject + d.Template.Body + d.Template.TextBody)
+			for _, p := range past[lang] {
+				assert.NotContains(t, all, p, "%s %s", key, lang)
+			}
+			assert.NotContains(t, all, "{{reason}}", "%s %s", key, lang)
+		}
+	}
+}
+
+func TestDefaultTemplates_packingChangesListEveryChangeEscaped(t *testing.T) {
+	d, _ := mc.DefaultTemplateFor(mc.DefaultItemsRefundedReplaced, locale.English)
+	data := map[string]any{
+		"customer_first_name": "Ana", "order_number": "1001", "store_name": "Shop", "refund_total": "€ 4,99", "staff_note": "<b>sorry</b>",
+		"refunded_items": []any{map[string]any{"name": "Jam <script>", "quantity": 1, "amount": "€ 4,99", "reason": "no stock"}}, "refunded_item_count": 1,
+		"replaced_items": []any{map[string]any{"original_name": "Tea", "original_quantity": 2, "new_name": "Green tea", "new_quantity": 2}}, "replaced_item_count": 1,
+		"extra_items": []any{}, "extra_item_count": 0,
+	}
+	body := mc.Render(d.Template.Body, data, html.EscapeString)
+	assert.Contains(t, body, "Jam &lt;script&gt;")
+	assert.Contains(t, body, "&lt;b&gt;sorry&lt;/b&gt;")
+	assert.Contains(t, body, "Green tea")
+	assert.NotContains(t, body, "no stock")
+	assert.Equal(t, 1, strings.Count(body, "Jam &lt;script&gt;"), "each change listed once")
 }

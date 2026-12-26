@@ -55,6 +55,9 @@ test('packing: a refunded and a replaced line say what to do, and the review lis
     await expect(changes).toContainText('E2E refunded line')
     await expect(changes).toContainText(`3 × E2E replacement ${stamp}`)
     await expect(page.getByText('Every line is fully packed.')).toHaveCount(0)
+    // Telling the customer (#297): the block is there for refunds and
+    // replacements, whatever the shop's message setup says about it.
+    await expect(page.getByRole('region', { name: 'Message the customer' })).toBeVisible()
   } finally {
     if (sessionId) await api(request, token, `/packing-sessions/${sessionId}/reset`, { method: 'POST' }).catch(() => undefined)
     await api(request, token, `/sales-orders/${order.sales_order.id}`, { method: 'DELETE' }).catch(() => undefined)

@@ -19,6 +19,7 @@ vi.mock('../api', () => ({
   resetPackingSession: vi.fn(),
   releasePackingSessionLock: vi.fn(),
   takeOverPackingSession: vi.fn(),
+  previewPackingCustomerMessage: vi.fn().mockResolvedValue({ change_kind: 'none', default_on: true, message: null }),
 }))
 vi.mock('../../team/api', () => ({ listMembers: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../pms/searchCandidates', () => ({ searchSKUCandidates: vi.fn() }))
@@ -143,6 +144,27 @@ describe('PackingScreen order changes', () => {
     await user.click(confirms[confirms.length - 1])
 
     await waitFor(() => expect(api.completePacking).toHaveBeenLastCalledWith(TOKEN, 'pack-1', { x1: 'without_item' }))
+  })
+
+  it('a refund shows "Message the customer" on review and finishing sends staff\'s choice', async () => {
+    vi.mocked(api.getPackingSession).mockResolvedValue(detail({
+      scans: [{ id: 's1', session_id: 'pack-1', line_item_id: 'li-1', sku_id: 'sku-1', action_type: 'refund', quantity: 2, reason: 'No stock', scanned_at: '', scanned_by: '' }],
+    }))
+    vi.mocked(api.previewPackingCustomerMessage).mockResolvedValue({
+      change_kind: 'refund', default_on: true,
+      message: { state: 'ready', template_name: 'Item refunded', channel: 'email', recipient: 'jane@example.com', subject: 'A change to your order', body: '<p>Hi</p>' },
+    })
+    vi.mocked(api.completePacking).mockResolvedValue({ completed: true, session: detail().session, missing_items: [], customer_message: true })
+    const user = userEvent.setup()
+    renderScreen()
+
+    await user.click(await screen.findByRole('button', { name: /Finish/ }))
+    const block = await screen.findByRole('region', { name: 'Message the customer' })
+    expect(block).toHaveTextContent('Email to jane@example.com')
+    await user.type(within(block).getByRole('textbox'), 'Sorry')
+    await user.click(screen.getByRole('button', { name: 'Confirm & complete' }))
+
+    await waitFor(() => expect(api.completePacking).toHaveBeenLastCalledWith(TOKEN, 'pack-1', undefined, { send: true, note: 'Sorry' }))
   })
 })
 

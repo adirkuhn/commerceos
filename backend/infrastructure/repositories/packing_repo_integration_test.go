@@ -459,3 +459,60 @@ func TestPackScanRepo_Integration_ListAppliedBySalesOrderReturnsOnlyAppliedChang
 	assert.Equal(t, refundID, changes[1].ID)
 	assert.Equal(t, omsDomain.ChangeRefund, changes[1].Action)
 }
+
+func TestPackingSessionRepo_Integration_keepsTheCustomerMessageAndWhatItTold(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	sessionRepo, scanRepo := repositories.NewPackingSessionRepo(db), repositories.NewPackScanRepo(db)
+	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	orderID, lineID := seedSalesOrderWithLineItemForPackingDB(t, db, ctx, skuID, warehouseID)
+	in := func(fn func(ctx context.Context) error) { require.NoError(t, tenant.WithTenant(ctx, db, fn)) }
+
+	var session omsDomain.PackingSession
+	in(func(ctx context.Context) error {
+		session = omsDomain.PackingSession{TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID,
+			Status: omsDomain.PackingSessionStatusInProgress, StartedAt: time.Now()}
+		if err := sessionRepo.Create(ctx, &session); err != nil {
+			return err
+		}
+		return scanRepo.Create(ctx, &omsDomain.PackScan{TenantID: tenant.IDFromContext(ctx), SessionID: session.ID, LineItemID: &lineID,
+			SKUID: skuID, ActionType: omsDomain.PackScanActionRefund, Quantity: 1, ScannedAt: time.Now(), ScannedBy: "user-1"})
+	})
+	told := func() bool {
+		var ok bool
+		in(func(ctx context.Context) error {
+			var err error
+			ok, err = sessionRepo.RefundToldToCustomer(ctx, orderID, lineID)
+			return err
+		})
+		return ok
+	}
+	assert.False(t, told(), "no choice made yet")
+
+	in(func(ctx context.Context) error { return sessionRepo.SaveCustomerMessage(ctx, session.ID, true, "Sorry") })
+	assert.True(t, told())
+
+	var latest *omsDomain.PackingSession
+	in(func(ctx context.Context) error {
+		var err error
+		if latest, err = sessionRepo.LatestCompletedBySalesOrder(ctx, orderID); err != nil || latest != nil {
+			return err
+		}
+		now := time.Now()
+		session.Status, session.CompletedAt = omsDomain.PackingSessionStatusCompleted, &now
+		if err := sessionRepo.Update(ctx, &session); err != nil {
+			return err
+		}
+		latest, err = sessionRepo.LatestCompletedBySalesOrder(ctx, orderID)
+		return err
+	})
+	require.NotNil(t, latest)
+	assert.Equal(t, session.ID, latest.ID)
+	require.NotNil(t, latest.NotifyCustomer)
+	assert.True(t, *latest.NotifyCustomer)
+	assert.Equal(t, "Sorry", latest.CustomerNote, "Update keeps the message choice")
+
+	in(func(ctx context.Context) error { return sessionRepo.SaveCustomerMessage(ctx, session.ID, false, "") })
+	assert.False(t, told(), "switched off: the customer was not told")
+}

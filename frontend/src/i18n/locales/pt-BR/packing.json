@@ -218,5 +218,21 @@
       "new_item": "Item adicionado",
       "refund": "Reembolsado"
     }
+  },
+  "customerMessage": {
+    "title": "Avisar o cliente",
+    "noRule": "Nenhuma mensagem está configurada para mudanças na embalagem, então o cliente não é avisado agora. Um reembolso ainda envia “Reembolso em análise”.",
+    "ruleDisabled": "A mensagem para mudanças na embalagem está desligada na Central de Mensagens.",
+    "templateDisabled": "O modelo “{{name}}” está desligado na Central de Mensagens.",
+    "noRecipient": "Este cliente não tem e-mail nem número de WhatsApp, então não pode ser avisado.",
+    "offForMarketplace": "Desligado para pedidos Bol: o marketplace avisa o cliente.",
+    "toEmail": "E-mail para {{recipient}}",
+    "toWhatsApp": "WhatsApp para {{recipient}}",
+    "note": "Nota pessoal (opcional)",
+    "notePlaceholder": "ex.: Desculpe, este acabou.",
+    "subject": "Assunto: {{subject}}",
+    "previewTitle": "Mensagem para o cliente",
+    "previewFailed": "Não foi possível mostrar a mensagem para o cliente.",
+    "sent": "O cliente vai receber uma mensagem sobre estas mudanças."
   }
 }

@@ -33,6 +33,12 @@ type Trigger struct {
 	// EventVariables are the event's own payload fields; Variables adds the
 	// store's, and the order's when there is one.
 	EventVariables []Variable
+	// MessageKeyField names the payload field (an EntityAction's data
+	// field) that says which message an event asks for, "" for none: two
+	// events with the same key -- a finish retried, an event raised
+	// twice -- send one message, where events are otherwise told apart by
+	// their id. A "send again" gives a new key.
+	MessageKeyField string
 }
 
 // Variables lists everything this trigger's templates can use.
@@ -64,6 +70,18 @@ func sampleValue(v Variable) any {
 	}
 	return []any{row, row}
 }
+
+// TriggerItemsChanged is an order's refunded and replaced items, told to
+// the customer once packing finished (#297) -- see
+// domain/events.SalesOrderItemsChanged.
+const TriggerItemsChanged = "oms.sales_order.items_changed"
+
+// Values of the items-changed trigger's change_kind.
+const (
+	ChangeKindRefund      = "refund"
+	ChangeKindReplacement = "replacement"
+	ChangeKindBoth        = "both"
+)
 
 // TriggerStockCloseToExpiry is the daily stock-close-to-expiry report (one
 // event per report window) -- see domain/events.StockCloseToExpiryReported.
@@ -151,6 +169,22 @@ var Triggers = []Trigger{
 		EventVariables: []Variable{text("quantity", 1), text("refund_amount", "€ 4,99")}},
 	{Subject: "payments.refund.manual_review_required", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",
 		EventVariables: []Variable{text("quantity", 1), text("refund_amount", "€ 4,99")}},
+	{Subject: TriggerItemsChanged, Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "entity_id", MessageKeyField: "message_key",
+		EventVariables: []Variable{
+			text("change_kind", ChangeKindBoth),
+			{Name: "refunded_items", Type: VariableList, Fields: []Variable{
+				text("name", "Pão de queijo 400g"), text("quantity", 1), text("amount", "€ 4,99"), text("reason", "no stock"),
+			}},
+			text("refunded_item_count", 1),
+			{Name: "replaced_items", Type: VariableList, Fields: []Variable{
+				text("original_name", "Goiabada 300g"), text("original_quantity", 1), text("new_name", "Goiabada 500g"), text("new_quantity", 1),
+			}},
+			text("replaced_item_count", 1),
+			{Name: "extra_items", Type: VariableList, Fields: []Variable{text("name", "Brigadeiro"), text("quantity", 1)}},
+			text("extra_item_count", 1),
+			text("refund_total", "€ 4,99"),
+			text("staff_note", "Sorry, we ran out this morning."),
+		}},
 	{Subject: TriggerStockCloseToExpiry, Audience: Audience{Kind: AudienceStaff, StaffCategory: string(notifications.CategoryStock)},
 		EventVariables: []Variable{
 			text("window_days", 30), text("min_days_left", 8), text("item_count", 2),

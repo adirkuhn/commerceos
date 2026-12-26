@@ -18,6 +18,7 @@ vi.mock('../api', () => ({
   resetPackingSession: vi.fn(),
   releasePackingSessionLock: vi.fn(),
   takeOverPackingSession: vi.fn(),
+  previewPackingCustomerMessage: vi.fn().mockResolvedValue({ change_kind: 'none', default_on: true, message: null }),
 }))
 vi.mock('../../team/api', () => ({ listMembers: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../pms/api', () => ({ listProductMedia: vi.fn() }))

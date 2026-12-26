@@ -768,6 +768,8 @@ components:
         min_days_left, item_count and items[] with product_name, sku,
         image_url, quantity, expiry_date, days_left, price, sale_price) goes
         to the stock notification email recipients instead.
+        oms.sales_order.items_changed is what packing refunded or replaced,
+        once per packing session staff left the message on for.
       enum:
         - pms.product.deleted
         - storefront.order.placed
@@ -781,6 +783,7 @@ components:
         - shipping.shipment.fulfillment_signal
         - inventory.stock.close_to_expiry_reported
         - oms.sales_order.created
+        - oms.sales_order.items_changed
 
     PreviewMessageTemplateRequest:
       type: object

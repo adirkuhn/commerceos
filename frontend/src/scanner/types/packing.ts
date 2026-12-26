@@ -93,4 +93,34 @@ export interface CompletePackingResult {
   session?: PackingSession
   missing_items?: MissingPackItem[]
   stock_shortfalls?: StockShortfall[]
+  // The customer is told what packing refunded or replaced (sent after).
+  customer_message?: boolean
+}
+
+// Staff's choice on the review screen to tell the customer what packing
+// refunded or replaced (#297). send left out: the order's default.
+export interface PackingCustomerMessageChoice {
+  send?: boolean
+  note?: string
+}
+
+export type PackingMessageKind = 'none' | 'refund' | 'replacement' | 'both'
+// ready, or why the message would not go.
+export type PackingMessageState = 'ready' | 'no_rule' | 'rule_disabled' | 'template_disabled' | 'no_recipient'
+
+// GET /packing-sessions/{id}/customer-message: which message fits, whether
+// it is on by default (off for Bol orders) and the real text in the
+// shop's template.
+export interface PackingCustomerMessagePreview {
+  change_kind: PackingMessageKind
+  default_on: boolean
+  message?: {
+    state: PackingMessageState
+    template_name: string
+    channel: string
+    recipient: string
+    subject: string
+    // The email's HTML, or the WhatsApp text.
+    body: string
+  } | null
 }

@@ -23,7 +23,9 @@ func (s *stubAppliedChanges) ListAppliedBySalesOrder(_ context.Context, _ string
 	return s.out, s.err
 }
 
-type stubLineChangeLines struct{ out []omsDomain.SalesOrderLineItem }
+type stubLineChangeLines struct {
+	out []omsDomain.SalesOrderLineItem
+}
 
 func (s *stubLineChangeLines) ListBySalesOrder(_ context.Context, _ string) ([]omsDomain.SalesOrderLineItem, error) {
 	return s.out, nil
@@ -156,4 +158,19 @@ func TestListSalesOrderLineChanges_givesRefundsAndChargedExtrasTheirAmountInclVA
 	require.NotNil(t, got[1].AmountMinorUnits)
 	assert.Equal(t, int64(398), *got[1].AmountMinorUnits, "the added line's total incl. VAT")
 	assert.Nil(t, got[2].AmountMinorUnits, "an extra never added charged nothing")
+}
+
+func TestListSalesOrderLineChanges_aSubstituteShippedWithoutSaysSo(t *testing.T) {
+	covered := int64(1)
+	packing := &stubAppliedChanges{out: []omsDomain.StagedChange{
+		{ID: "sub", Action: omsDomain.ChangeSubstitute, LineItemID: strPtr("line-1"), SKUID: "sku-black", Quantity: 1, OriginalQtyCovered: &covered, ShippedWithout: true},
+		{ID: "sub-ok", Action: omsDomain.ChangeSubstitute, LineItemID: strPtr("line-1"), SKUID: "sku-black", Quantity: 1, OriginalQtyCovered: &covered},
+	}}
+
+	got, err := newLineChangesUC(t, packing, &stubAppliedChanges{}, nil).Execute(context.Background(), "so-1")
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.True(t, got[0].ShippedWithout, "nothing replaced the line: it is missing, not replaced")
+	assert.False(t, got[1].ShippedWithout)
 }

@@ -63,7 +63,7 @@ func TestCompletePacking_completesAndMarksOrderPacked(t *testing.T) {
 		"packing also marks the order fulfilled -- picking is optional")
 
 	require.Equal(t, []string{"oms.packing_session.completed", "oms.sales_order.updated"}, f.outbox.Subjects())
-	assert.Equal(t, map[string]any{"sales_order_id": "order-1", "completed_by": "user-1", "missing_item_count": float64(0), "change_count": float64(0)}, f.outbox.Events[0].Data())
+	assert.Equal(t, map[string]any{"sales_order_id": "order-1", "completed_by": "user-1", "missing_item_count": float64(0), "change_count": float64(0), "notify_customer": false}, f.outbox.Events[0].Data())
 	assert.Equal(t, map[string][2]any{"packed": {false, true}, "fulfilled": {false, true}}, f.outbox.Events[1].Changes())
 }
 
