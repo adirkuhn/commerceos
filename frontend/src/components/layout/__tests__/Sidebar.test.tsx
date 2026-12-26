@@ -19,8 +19,14 @@ vi.mock('../../../pms/api', () => ({
   listProducts: vi.fn(),
 }))
 
+vi.mock('../../../oms/api', () => ({
+  listRefundsToPay: vi.fn(async () => ({ refunds: [], total: 0, by_state: { pending: 0, by_hand: 0, failed: 0, check_by_hand: 0 } })),
+}))
+
 import { listProducts } from '../../../pms/api'
+import { listRefundsToPay } from '../../../oms/api'
 import { notifyProductsChanged } from '../../../pms/productsBus'
+import { notifyRefundsChanged } from '../../../oms/refunds/refundRoutes'
 
 function product(id: string): Product {
   return {
@@ -59,6 +65,23 @@ describe('Sidebar product count badge', () => {
     act(() => { notifyProductsChanged() })
 
     await waitFor(() => expect(screen.queryByText('3')).not.toBeInTheDocument())
+  })
+})
+
+describe('Sidebar refunds to pay count', () => {
+  beforeEach(() => vi.mocked(listProducts).mockResolvedValue({ products: [], total: 0 }))
+
+  it('shows how many refunds customers are still owed, and reads it again when one changes', async () => {
+    const counts = { pending: 0, by_hand: 0, failed: 0, check_by_hand: 0 }
+    vi.mocked(listRefundsToPay).mockResolvedValue({ refunds: [], total: 4, by_state: counts })
+    renderSidebar('/sales-orders')
+    const link = await screen.findByRole('button', { name: /Refunds to pay/ })
+    await waitFor(() => expect(link.textContent).toContain('4'))
+    expect(listRefundsToPay).toHaveBeenCalledWith('test-token', { perPage: 1 })
+
+    vi.mocked(listRefundsToPay).mockResolvedValue({ refunds: [], total: 0, by_state: counts })
+    act(() => { notifyRefundsChanged() })
+    await waitFor(() => expect(link.textContent).not.toContain('4'))
   })
 })
 

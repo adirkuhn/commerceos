@@ -320,11 +320,11 @@ type refundTotal struct {
 // replayRefund applies one refund change: the line item's refunded totals
 // accumulate and the change becomes one SalesOrderRefund (#295), in one
 // transaction. Nothing is sent from here: a refund whose order has a
-// route (refundRouteFinder) is pending, and the refund_dispatch job asks
-// that route to pay it back afterwards, outside any transaction
-// (RefundDispatcher); one without is by hand, and the order is flagged
-// for a manual refund. Finishing picking or packing never waits for a
-// channel or fails because of it.
+// route (refundRouting) the shop sends automatically is pending, and the
+// refund_dispatch job asks that route to pay it back afterwards, outside
+// any transaction (RefundDispatcher); any other is by hand (its route
+// remembered), and the order is flagged for a manual refund. Finishing
+// picking or packing never waits for a channel or fails because of it.
 //
 // The refund is keyed by the change, so a change already recorded (a
 // retry after its effect committed but before it was marked applied)
@@ -348,7 +348,7 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 	applied := false
 	err := tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
-		created, err := a.recordRefund(ctx, order, li, s, amount, route)
+		created, state, err := a.recordRefund(ctx, order, li, s, amount, route)
 		if err != nil || !created {
 			return err
 		}
@@ -364,7 +364,7 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 				Set("refunded_amount_minor_units", total.AmountMinorUnits-amount, total.AmountMinorUnits)); err != nil {
 			return err
 		}
-		if route != "" {
+		if state != omsDomain.DispatchByHand {
 			return nil
 		}
 		return flagOrderForRefundReview(ctx, a.salesOrderRepo, a.outboxRepo, order, li.ID, s.SKUID, s.Quantity, amount)
@@ -380,23 +380,29 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 // recordRefund stores the change's SalesOrderRefund and raises
 // oms.sales_order_refund.created -- created is false when the change has
-// one already. Pending when route is set, by hand otherwise.
-func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, route string) (bool, error) {
+// one already. Where it starts (pending or by hand) is the shop's
+// automatic-refund switch for its route, read in this transaction
+// (omsDomain.AutoRefundSettings.StartDispatch).
+func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, route string) (bool, omsDomain.DispatchState, error) {
+	var settings omsDomain.AutoRefundSettings
+	if route != "" {
+		var err error
+		if settings, err = a.refundRoutes.AutoRefundSettings(ctx); err != nil {
+			return false, "", fmt.Errorf("recordRefund: %w", err)
+		}
+	}
 	lineItemID, changeID := li.ID, s.ID
 	refund := omsDomain.SalesOrderRefund{
 		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, LineItemID: &lineItemID, ItemName: li.Name,
 		Quantity: s.Quantity, AmountMinorUnits: amount, CurrencyCode: order.CurrencyCode,
 		State: omsDomain.RefundStateOpen, Reason: s.Reason, SourceChangeID: &changeID,
-		Route: route, DispatchState: omsDomain.DispatchByHand,
-	}
-	if route != "" {
-		refund.DispatchState = omsDomain.DispatchPending
+		Route: route, DispatchState: settings.StartDispatch(route),
 	}
 	created, err := a.refundRepo.Create(ctx, &refund)
 	if err != nil || !created {
-		return created, err
+		return created, refund.DispatchState, err
 	}
-	return true, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
+	return true, refund.DispatchState, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
 		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": amount,
 		"currency_code": order.CurrencyCode, "state": string(refund.State), "dispatch_state": string(refund.DispatchState),
 		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference,

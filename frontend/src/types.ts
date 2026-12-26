@@ -27,6 +27,7 @@ export type NavItem =
   | 'purchase-planner'
   | 'customers'
   | 'sales-orders'
+  | 'refunds-to-pay'
   | 'stock-issues'
   | 'unmatched-skus'
   | 'integrations'

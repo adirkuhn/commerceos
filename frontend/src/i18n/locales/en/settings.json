@@ -350,7 +350,7 @@
     "sendersKeywords": "trading names, sender, brand, logo, reply-to, IBAN, address, other company name",
     "paymentMethods": "Payment methods",
     "paymentMethodsText": "What each payment code is called and where its money goes",
-    "paymentMethodsKeywords": "payment methods, payment codes, card, cash, Stripe, Revolut, bank transfer, cash on delivery, till, webshop, account",
+    "paymentMethodsKeywords": "payment methods, payment codes, card, cash, Stripe, Revolut, bank transfer, cash on delivery, till, webshop, account, refunds, automatic refunds",
     "lookups": "Lookups",
     "lookupsText": "Check VAT numbers (VIES) and find businesses in KVK",
     "lookupsKeywords": "VIES, KVK, chamber of commerce, VAT number check, validate, API key, company search, address lookup",
@@ -1084,5 +1084,20 @@
         "internal": "Internal"
       }
     }
+  },
+  "autoRefunds": {
+    "title": "Send refunds automatically",
+    "subtitle": "Per way of paying back: a new refund is paid back through it by itself, or waits on Refunds to pay for you to pay it by hand.",
+    "routeText": {
+      "woocommerce": "The shop’s own payment gateway pays the customer back. Off until you tried one real refund: gateways differ in what they can refund.",
+      "stripe": "Orders paid through CommerceOS’s own Stripe connection.",
+      "revolut": "Orders paid through CommerceOS’s own Revolut connection."
+    },
+    "switchLabel": "Send refunds through {{route}} automatically",
+    "on": "On",
+    "off": "Off",
+    "onlyNew": "Only refunds made after you switch a route on are sent. Refunds already waiting stay on Refunds to pay.",
+    "loadFailed": "Couldn't load the refund settings.",
+    "saveFailed": "Couldn't save the refund setting."
   }
 }

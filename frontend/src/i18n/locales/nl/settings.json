@@ -350,7 +350,7 @@
     "sendersKeywords": "handelsnamen, afzender, merk, logo, antwoordadres, IBAN, adres, andere bedrijfsnaam",
     "paymentMethods": "Betaalmethoden",
     "paymentMethodsText": "Hoe elke betaalcode heet en waar het geld heen gaat",
-    "paymentMethodsKeywords": "betaalmethoden, betaalcodes, pin, kaart, contant, Stripe, Revolut, overboeking, rembours, kassa, webshop, rekening",
+    "paymentMethodsKeywords": "betaalmethoden, betaalcodes, pin, kaart, contant, Stripe, Revolut, overboeking, rembours, kassa, webshop, rekening, terugbetalingen, automatisch terugbetalen",
     "lookups": "Opzoeken",
     "lookupsText": "Btw-nummers controleren (VIES) en bedrijven zoeken in KVK",
     "lookupsKeywords": "VIES, KVK, Kamer van Koophandel, btw-nummer controleren, valideren, API-sleutel, bedrijf zoeken, adres opzoeken",
@@ -1084,5 +1084,20 @@
         "internal": "Intern"
       }
     }
+  },
+  "autoRefunds": {
+    "title": "Terugbetalingen automatisch versturen",
+    "subtitle": "Per manier van terugbetalen: een nieuwe terugbetaling gaat er vanzelf doorheen, of wacht bij Terug te betalen tot je hem met de hand betaalt.",
+    "routeText": {
+      "woocommerce": "De eigen betaalprovider van de winkel betaalt de klant terug. Uit totdat je één echte terugbetaling hebt geprobeerd: providers verschillen in wat ze kunnen terugbetalen.",
+      "stripe": "Bestellingen betaald via de eigen Stripe-koppeling van CommerceOS.",
+      "revolut": "Bestellingen betaald via de eigen Revolut-koppeling van CommerceOS."
+    },
+    "switchLabel": "Terugbetalingen via {{route}} automatisch versturen",
+    "on": "Aan",
+    "off": "Uit",
+    "onlyNew": "Alleen terugbetalingen die je maakt nadat je een route aanzet worden verstuurd. Terugbetalingen die al wachten blijven bij Terug te betalen.",
+    "loadFailed": "De instellingen voor terugbetalingen konden niet worden geladen.",
+    "saveFailed": "De instelling voor terugbetalingen kon niet worden opgeslagen."
   }
 }

@@ -38,6 +38,9 @@ vi.mock('../notifications/hooks/useNotifications', () => ({
   useNotifications: () => ({ notifications: [], unreadCount: 0, loading: false, error: null, refresh: vi.fn(), markRead: vi.fn(), markAllRead: vi.fn() }),
 }))
 
+vi.mock('../oms/refunds/useRefundsToPayCount', () => ({
+  useRefundsToPayCount: () => 0,
+}))
 vi.mock('../pms/hooks/useProducts', () => ({
   useProducts: () => ({ products: [], total: 0, loading: false, error: null, refresh: vi.fn() }),
 }))

@@ -352,7 +352,7 @@
     "sendersKeywords": "nomes comerciais, remetente, marca, logo, responder para, IBAN, endereço, outro nome da empresa",
     "paymentMethods": "Formas de pagamento",
     "paymentMethodsText": "Como cada código de pagamento se chama e para onde vai o dinheiro",
-    "paymentMethodsKeywords": "formas de pagamento, códigos, cartão, dinheiro, Stripe, Revolut, transferência, pagamento na entrega, caixa, loja online, conta",
+    "paymentMethodsKeywords": "formas de pagamento, códigos, cartão, dinheiro, Stripe, Revolut, transferência, pagamento na entrega, caixa, loja online, conta, reembolsos, reembolsos automáticos",
     "lookups": "Consultas",
     "lookupsText": "Verificar números de IVA (VIES) e buscar empresas no KVK",
     "lookupsKeywords": "VIES, KVK, câmara de comércio, verificar número de IVA, validar, chave de API, buscar empresa, buscar endereço",
@@ -1089,5 +1089,20 @@
         "internal": "Interno"
       }
     }
+  },
+  "autoRefunds": {
+    "title": "Enviar reembolsos automaticamente",
+    "subtitle": "Por forma de devolver o dinheiro: um reembolso novo é pago por ela sozinho, ou espera em Reembolsos a pagar para você pagar manualmente.",
+    "routeText": {
+      "woocommerce": "O meio de pagamento da própria loja devolve o dinheiro ao cliente. Desligado até você testar um reembolso real: cada meio de pagamento reembolsa de um jeito.",
+      "stripe": "Pedidos pagos pela conexão Stripe do próprio CommerceOS.",
+      "revolut": "Pedidos pagos pela conexão Revolut do próprio CommerceOS."
+    },
+    "switchLabel": "Enviar reembolsos por {{route}} automaticamente",
+    "on": "Ligado",
+    "off": "Desligado",
+    "onlyNew": "Só os reembolsos feitos depois que você liga uma forma são enviados. Os que já esperam ficam em Reembolsos a pagar.",
+    "loadFailed": "Não foi possível carregar as configurações de reembolso.",
+    "saveFailed": "Não foi possível salvar a configuração de reembolso."
   }
 }

@@ -1,14 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle2, ReceiptText } from 'lucide-react'
+import { ReceiptText } from 'lucide-react'
 import { Money } from '../format/amountVisibility'
 import { useDateFormat } from '../format/DateFormatProvider'
-import { Dialog } from '../components/common/Dialog'
-import { backdrop, input, label, overlay, panel, primary, secondary } from '../bank/ui'
 import { apiErrorText } from '../api/apiErrorText'
 import { useCanWrite } from '../auth/useCanWrite'
 import { actionRules } from '../auth/actionRules'
-import { today } from '../journal/lines'
+import { RefundActions } from './refunds/RefundActions'
 import { EntityLink } from '../entities/EntityLink'
 import { entityPath } from '../entities/entityTypes'
 import { RefundDispatchDetails, RefundStateBadge } from './RefundDispatchStatus'
@@ -32,25 +30,26 @@ export function netPaidMinor(order: Pick<SalesOrder, 'payment_status' | 'total_m
 
 // The order's refunds (#295), under its payments: each refunded item as a
 // negative amount, open (still to pay back) or paid back on a day; what is
-// left to pay back, with "Mark as paid" for each open one not being sent
-// right now; how each is paid back (sent through its route, failed, to
-// check by hand) with the route's last answer; and what the
+// left to pay back, with staff's actions on each (RefundActions: mark as
+// paid, try again, check again, match, undo, refund not needed); how each
+// is paid back (sent through its route, failed, to check by hand) with
+// the route's last answer; and what the
 // customer paid net of what was paid back. A refund recorded after the
 // invoice was issued links its credit note, or offers "Make credit note"
 // when none credits it (invoiceIssued: the order's invoice is issued).
 // Nothing for an order without refunds.
-export function OrderRefundsCard({ order, refunds, onMarkPaid, invoiceIssued = false, onMakeCreditNote }: {
+export function OrderRefundsCard({ order, refunds, onMarkPaid, onChanged = () => undefined, invoiceIssued = false, onMakeCreditNote }: {
   order: SalesOrder
   refunds: SalesOrderRefund[]
   onMarkPaid: (refundId: string, input: MarkRefundPaidInput) => Promise<unknown>
+  // A refund changed by another action (try again, match, undo, dismiss).
+  onChanged?: () => unknown
   invoiceIssued?: boolean
   onMakeCreditNote?: (refundId: string) => Promise<unknown>
 }) {
   const { t } = useTranslation('orders')
   const { formatDate, formatDateTime } = useDateFormat()
-  const canMark = useCanWrite(actionRules('salesOrders.markRefundPaid'))
   const canCredit = useCanWrite(actionRules('salesOrders.makeRefundCreditNote'))
-  const [marking, setMarking] = useState<SalesOrderRefund | null>(null)
   const [crediting, setCrediting] = useState<string | null>(null)
   const [creditError, setCreditError] = useState('')
 
@@ -93,13 +92,7 @@ export function OrderRefundsCard({ order, refunds, onMarkPaid, invoiceIssued = f
                 <p><RefundStateBadge refund={r} /></p>
               </div>
             </div>
-            {r.state === 'open' && !r.being_sent && canMark && (
-              <button type="button" onClick={() => setMarking(r)}
-                aria-label={t('refunds.markPaidFor', { item: r.item_name })}
-                className="flex items-center gap-1 text-2xs font-semibold text-accent hover:underline">
-                <CheckCircle2 size={12} aria-hidden /> {t('refunds.markPaid')}
-              </button>
-            )}
+            <RefundActions refund={r} customerName={customerName(order)} onMarkPaid={onMarkPaid} onChanged={onChanged} />
             {onMakeCreditNote && canCredit && creditNoteOffered(r, invoiceIssued) && (
               <button type="button" onClick={() => { void makeCreditNote(r) }} disabled={crediting !== null}
                 aria-label={t('refunds.makeCreditNoteFor', { item: r.item_name })}
@@ -122,10 +115,6 @@ export function OrderRefundsCard({ order, refunds, onMarkPaid, invoiceIssued = f
           <span>{t('refunds.netPaid')}</span>
           <Money minor={net} currency={order.currency_code} className="text-ink" />
         </p>
-      )}
-      {marking && (
-        <MarkRefundPaidDialog refund={marking} onClose={() => setMarking(null)}
-          onSubmit={async input => { await onMarkPaid(marking.id, input); setMarking(null) }} />
       )}
     </section>
   )
@@ -164,56 +153,9 @@ function RefundLinks({ refund }: { refund: SalesOrderRefund }) {
   )
 }
 
-// Asks the day the refund was paid back (today by default, never later)
-// and, optionally, the provider's or bank's reference.
-function MarkRefundPaidDialog({ refund, onClose, onSubmit }: {
-  refund: SalesOrderRefund
-  onClose: () => void
-  onSubmit: (input: MarkRefundPaidInput) => Promise<void>
-}) {
-  const { t } = useTranslation('orders')
-  const [paidOn, setPaidOn] = useState(today())
-  const [reference, setReference] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setSaving(true)
-    setError('')
-    try {
-      const ref = reference.trim()
-      await onSubmit(ref ? { paid_on: paidOn, reference: ref } : { paid_on: paidOn })
-    } catch (err) {
-      setError(apiErrorText(err) ?? t('refunds.failed'))
-      setSaving(false)
-    }
-  }
-
-  return (
-    <Dialog onClose={onClose} className={overlay} dismissible={!saving} label={t('refunds.dialogTitle')}>
-      <div className={backdrop} onClick={() => { if (!saving) onClose() }} />
-      <form onSubmit={submit} className={`${panel} max-w-md space-y-3`}>
-        <h3 className="text-sm font-semibold text-ink">{t('refunds.dialogTitle')}</h3>
-        <p className="text-xs text-ink-3">
-          {t('refunds.dialogIntro', { item: refund.item_name })}{' '}
-          <Money minor={refund.amount_minor_units} currency={refund.currency_code} className="font-semibold text-ink" />
-        </p>
-        <div>
-          <label htmlFor="refund-paid-on" className={label}>{t('refunds.paidOnLabel')}</label>
-          <input id="refund-paid-on" type="date" required max={today()} value={paidOn} onChange={e => setPaidOn(e.target.value)} className={input} />
-        </div>
-        <div>
-          <label htmlFor="refund-reference" className={label}>{t('refunds.referenceLabel')}</label>
-          <input id="refund-reference" type="text" maxLength={200} value={reference} onChange={e => setReference(e.target.value)}
-            placeholder={t('refunds.referenceHint')} className={input} />
-        </div>
-        {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-        <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={onClose} disabled={saving} className={secondary}>{t('refunds.cancel')}</button>
-          <button type="submit" disabled={saving || !paidOn} className={primary}>{t('refunds.confirm')}</button>
-        </div>
-      </form>
-    </Dialog>
-  )
+// The customer a confirmation names: the billing name, or company.
+function customerName(order: SalesOrder): string {
+  const b = order.billing
+  if (!b) return ''
+  return [b.first_name, b.last_name].filter(Boolean).join(' ') || b.company || ''
 }
