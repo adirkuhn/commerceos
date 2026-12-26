@@ -36,7 +36,7 @@ type skuModel struct {
 	ScaleCode               *string `gorm:"column:scale_code"`
 	PricingMode             string  `gorm:"column:pricing_mode;not null;default:fixed"`
 	PricePerKiloMinorUnits  *int64  `gorm:"column:price_per_kilo_minor_units"`
-	VATCodeID              *string `gorm:"column:vat_code_id"`
+	VATCodeID               *string `gorm:"column:vat_code_id"`
 	WooTaxClassSlug         *string `gorm:"column:woo_tax_class_slug"`
 	WooTaxStatus            *string `gorm:"column:woo_tax_status"`
 	Status                  string  `gorm:"not null"`
@@ -90,7 +90,7 @@ func (r *SKURepo) Create(ctx context.Context, s *pmsDomain.SKU) error {
 		ScaleCode:              s.ScaleCode,
 		PricingMode:            string(s.PricingMode),
 		PricePerKiloMinorUnits: s.PricePerKiloMinorUnits,
-		VATCodeID:             s.VATCodeID,
+		VATCodeID:              s.VATCodeID,
 		WooTaxClassSlug:        s.WooTaxClassSlug,
 		WooTaxStatus:           s.WooTaxStatus,
 		Status:                 string(s.Status),
@@ -256,7 +256,7 @@ func (r *SKURepo) Update(ctx context.Context, s *pmsDomain.SKU) error {
 			"scale_code":                 s.ScaleCode,
 			"pricing_mode":               string(s.PricingMode),
 			"price_per_kilo_minor_units": s.PricePerKiloMinorUnits,
-			"vat_code_id":               s.VATCodeID,
+			"vat_code_id":                s.VATCodeID,
 			"woo_tax_class_slug":         s.WooTaxClassSlug,
 			"woo_tax_status":             s.WooTaxStatus,
 			"status":                     string(s.Status),
@@ -361,7 +361,7 @@ func toSKUDomain(m skuModel) *pmsDomain.SKU {
 		ScaleCode:               m.ScaleCode,
 		PricingMode:             pmsDomain.SKUPricingMode(m.PricingMode),
 		PricePerKiloMinorUnits:  m.PricePerKiloMinorUnits,
-		VATCodeID:              m.VATCodeID,
+		VATCodeID:               m.VATCodeID,
 		WooTaxClassSlug:         m.WooTaxClassSlug,
 		WooTaxStatus:            m.WooTaxStatus,
 		Status:                  pmsDomain.SKUStatus(m.Status),
@@ -371,4 +371,39 @@ func toSKUDomain(m skuModel) *pmsDomain.SKU {
 		CreatedAt:               m.CreatedAt,
 		UpdatedAt:               m.UpdatedAt,
 	}
+}
+
+// ListDisplayByIDs -- see pmsDomain.SKUDisplayLister. One query, joined
+// through the variant to its product.
+func (r *SKURepo) ListDisplayByIDs(ctx context.Context, skuIDs []string) ([]pmsDomain.SKUDisplay, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(skuIDs) == 0 {
+		return nil, nil
+	}
+	var rows []struct {
+		SKUID           string  `gorm:"column:sku_id"`
+		SKUCode         string  `gorm:"column:sku_code"`
+		ProductID       string  `gorm:"column:product_id"`
+		ProductName     string  `gorm:"column:product_name"`
+		FeaturedMediaID *string `gorm:"column:featured_media_id"`
+	}
+	err = tx.Table("skus").
+		Select("skus.id AS sku_id, skus.sku_code, products.id AS product_id, products.name AS product_name, variants.featured_media_id").
+		Joins("JOIN variants ON variants.id = skus.variant_id").
+		Joins("JOIN products ON products.id = variants.product_id").
+		Where("skus.id IN ?", skuIDs).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("skuRepo.ListDisplayByIDs: %w", err)
+	}
+	displays := make([]pmsDomain.SKUDisplay, len(rows))
+	for i, row := range rows {
+		displays[i] = pmsDomain.SKUDisplay{
+			SKUID: row.SKUID, SKUCode: row.SKUCode, ProductID: row.ProductID, ProductName: row.ProductName, FeaturedMediaID: row.FeaturedMediaID,
+		}
+	}
+	return displays, nil
 }

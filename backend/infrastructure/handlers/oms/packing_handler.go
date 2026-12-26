@@ -83,7 +83,13 @@ func (h *Handler) GetPackingSession(c *gin.Context, id genoms.Id) {
 	for i, s := range detail.Scans {
 		scans[i] = toGenPackScan(s)
 	}
-	resp := genoms.PackingSessionDetail{Session: toGenPackingSession(detail.Session), LineItems: lineItems, Scans: scans}
+	skus := make([]genoms.PackScanSKU, len(detail.SKUs))
+	for i, d := range detail.SKUs {
+		skus[i] = genoms.PackScanSKU{
+			SkuId: d.SKUID, SkuCode: d.SKUCode, ProductId: d.ProductID, ProductName: d.ProductName, FeaturedMediaId: d.FeaturedMediaID,
+		}
+	}
+	resp := genoms.PackingSessionDetail{Session: toGenPackingSession(detail.Session), LineItems: lineItems, Scans: scans, Skus: skus}
 	c.JSON(http.StatusOK, genoms.PackingSessionDetailResponse{Data: &resp})
 }
 
@@ -177,6 +183,7 @@ func toGenPackScan(s omsDomain.PackScan) genoms.PackScan {
 		ActionType: genoms.PackScanActionType(s.ActionType), Quantity: s.Quantity,
 		OriginalQuantityCovered: s.OriginalQtyCovered, ReturnToStock: s.ReturnToStock, PriceMinorUnits: s.PriceMinorUnits,
 		Reason: s.Reason, ScannedAt: s.ScannedAt, ScannedBy: s.ScannedBy, ReplayedAt: s.ReplayedAt,
+		ShippedWithout: s.ShippedWithout,
 	}
 }
 

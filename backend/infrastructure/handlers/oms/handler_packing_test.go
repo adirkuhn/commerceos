@@ -1,11 +1,13 @@
 package oms_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -71,6 +73,42 @@ func TestGetPackingSession_success(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "session-1")
+}
+
+// A substitute's SKU is on no order line: the session lists its product
+// name, code and image, and says when it was shipped without.
+func TestGetPackingSession_listsScannedSKUsAndShippedWithout(t *testing.T) {
+	media := "media-c"
+	w := doRequest(routerWithPacking(func(s *packingStubs) {
+		s.get.out = &appoms.PackingSessionDetail{
+			Session: omsDomain.PackingSession{ID: "session-1"},
+			Scans:   []omsDomain.PackScan{{ID: "scan-1", SKUID: "sku-c", ActionType: omsDomain.PackScanActionSubstitute, Quantity: 3, ShippedWithout: true}},
+			SKUs:    []pmsDomain.SKUDisplay{{SKUID: "sku-c", SKUCode: "C-1", ProductID: "prod-c", ProductName: "Product C", FeaturedMediaID: &media}},
+		}
+	}), "GET", "/api/v1/packing-sessions/session-1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data struct {
+			Scans []map[string]any `json:"scans"`
+			SKUs  []map[string]any `json:"skus"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.Len(t, body.Data.Scans, 1)
+	assert.Equal(t, true, body.Data.Scans[0]["shipped_without"])
+	assert.Equal(t, []map[string]any{{
+		"sku_id": "sku-c", "sku_code": "C-1", "product_id": "prod-c", "product_name": "Product C", "featured_media_id": "media-c",
+	}}, body.Data.SKUs)
+}
+
+func TestGetPackingSession_noScansHasEmptySKUList(t *testing.T) {
+	w := doRequest(routerWithPacking(func(s *packingStubs) {
+		s.get.out = &appoms.PackingSessionDetail{Session: omsDomain.PackingSession{ID: "session-1"}}
+	}), "GET", "/api/v1/packing-sessions/session-1", nil)
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"skus":[]`)
 }
 
 func TestGetPackingSession_notFound(t *testing.T) {
