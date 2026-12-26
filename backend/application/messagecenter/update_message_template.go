@@ -7,6 +7,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -25,6 +26,12 @@ type UpdateMessageTemplateInput struct {
 	// it (the simple template form never sends it) unless Body changed.
 	Design  *[]byte
 	Enabled bool
+	// TextLanguage is the language Subject, Body and TextBody are in; ""
+	// keeps the template's.
+	TextLanguage locale.Locale
+	// Translations replace the template's words in the other languages
+	// when set (a language left out is missing); nil keeps them.
+	Translations *map[locale.Locale]TranslationInput
 }
 
 type UpdateMessageTemplateUseCase struct {
@@ -49,6 +56,20 @@ func (uc *UpdateMessageTemplateUseCase) Execute(ctx context.Context, in UpdateMe
 			return err
 		}
 		before := *existing
+		// A template saved before languages keeps "" (the shop's) until
+		// it is told its language.
+		own := existing.TextLanguage
+		if in.TextLanguage != "" {
+			if own, err = ownLanguage(in.TextLanguage, "", ""); err != nil {
+				return err
+			}
+		}
+		if in.Translations != nil {
+			if existing.Translations, err = translationsOf(own, in.Channels, *in.Translations, before.Translations); err != nil {
+				return err
+			}
+		}
+		existing.TextLanguage = own
 		existing.Name = in.Name
 		existing.Category = in.Category
 		existing.Channels = in.Channels
@@ -77,6 +98,9 @@ func (uc *UpdateMessageTemplateUseCase) Execute(ctx context.Context, in UpdateMe
 			Set("body", before.Body, tmpl.Body).
 			Set("text_body", before.TextBody, tmpl.TextBody).
 			Set("has_design", len(before.Design) > 0, len(tmpl.Design) > 0).
+			Set("text_language", string(before.TextLanguage), string(tmpl.TextLanguage)).
+			Set("languages", languagesWithWords(before), languagesWithWords(tmpl)).
+			Set("translations", translationsDigest(before.Translations), translationsDigest(tmpl.Translations)).
 			Set("enabled", before.Enabled, tmpl.Enabled))
 	})
 	if err != nil {

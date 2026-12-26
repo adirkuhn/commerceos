@@ -10,6 +10,7 @@ import (
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
@@ -37,6 +38,24 @@ type evalDeps struct {
 	txs int
 	// origin is where every order came from (manual when unset).
 	origin integrationsDomain.Origin
+	// productNames translates product names; nil keeps the order's.
+	productNames *fakeProductNames
+}
+
+// fakeProductNames is the shop's product translations: SKU -> language
+// -> name.
+type fakeProductNames struct {
+	names map[string]map[locale.Locale]string
+}
+
+func (f *fakeProductNames) NamesIn(_ context.Context, skuIDs []string, l locale.Locale) (map[string]string, error) {
+	out := map[string]string{}
+	for _, id := range skuIDs {
+		if n, ok := f.names[id][l]; ok {
+			out[id] = n
+		}
+	}
+	return out, nil
 }
 
 type fakeLineItems struct {
@@ -117,6 +136,9 @@ func newEvalUseCase(t *testing.T, d evalDeps) *appmc.EvaluateAutomationRulesUseC
 	orders := appmc.OrderSources{
 		SalesOrders: d.salesOrders, Origins: fixedOrigins{d.origin}, Customers: d.customers, LineItems: fakeLineItems{bySO: d.lines},
 		Shipments: fakeShipments{bySO: d.shipments}, CarrierOverrides: noCarrierOverrides{},
+	}
+	if d.productNames != nil {
+		orders.ProductNames = d.productNames
 	}
 	store := appmc.StoreSources{CompanyProfile: fixedProfile{d.profile}, Settings: fixedSettings{d.settings}}
 	uc := appmc.NewEvaluateAutomationRulesUseCase(

@@ -130,6 +130,28 @@ func DefaultTemplates(lang locale.Locale) []DefaultTemplate {
 	return out
 }
 
+// TranslationsFillKey is the once-per-shop step that gives the built-in
+// templates a shop never edited their words in the other languages
+// (#297 part 4) -- recorded as given like a default's key.
+const TranslationsFillKey = "translations:2026-12"
+
+// IsUnedited reports whether t's own words are still the built-in words of
+// its default in some language (and which): no word changed, no visual
+// design of its own.
+func (t MessageTemplate) IsUnedited() (locale.Locale, bool) {
+	if t.DefaultKey == "" || len(t.Design) > 0 {
+		return "", false
+	}
+	own := t.Text()
+	for _, l := range Languages {
+		builtIn, ok := DefaultTexts(t.DefaultKey)[l]
+		if ok && builtIn.Subject == own.Subject && builtIn.Body == own.Body && builtIn.TextBody == own.TextBody {
+			return l, true
+		}
+	}
+	return "", false
+}
+
 // DefaultTexts is the built-in words of default key in every language.
 func DefaultTexts(key string) map[locale.Locale]TemplateText {
 	out := map[locale.Locale]TemplateText{}

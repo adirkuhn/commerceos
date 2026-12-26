@@ -36,7 +36,8 @@ func TestCreateMessageTemplate_RecordsCreated(t *testing.T) {
 	e := onlyEvent(t, outbox)
 	assert.Equal(t, "messagecenter.message_template.created", e.Subject)
 	assert.Equal(t, "template-1", e.Payload["entity_id"])
-	assert.Equal(t, map[string]any{"name": "Shipped", "category": string(mcDomain.CategoryOrderStatus), "channels": []any{"email"}}, e.Data())
+	assert.Equal(t, map[string]any{"name": "Shipped", "category": string(mcDomain.CategoryOrderStatus), "channels": []any{"email"},
+		"text_language": "en", "languages": []any{"en"}}, e.Data())
 }
 
 func TestUpdateMessageTemplate_RecordsChangedFields(t *testing.T) {

@@ -10,6 +10,7 @@ import (
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -48,7 +49,7 @@ func TestEvaluateAutomationRules_historyRecordsASentEmail(t *testing.T) {
 	assert.Equal(t, mcDomain.SentEmail{
 		Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Recipient: "jane@example.com", Subject: "Order update",
 		HTMLBody: "<p>Hi Jane</p>", Status: mcDomain.SentEmailSent, RuleID: "rule-1", TemplateID: "template-1", TriggerSubject: statusChanged,
-		SalesOrderID: "order-1", CustomerID: "cust-1",
+		SalesOrderID: "order-1", CustomerID: "cust-1", Language: locale.English,
 	}, got)
 }
 
@@ -108,7 +109,7 @@ func TestEvaluateAutomationRules_historyRecordsASkipWithNobodyToSendTo(t *testin
 	assert.Equal(t, mcDomain.SentEmail{
 		Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Subject: "Order update", Status: mcDomain.SentEmailSkipped,
 		Reason: mcDomain.SkipNoRecipient, RuleID: "rule-1", TemplateID: "template-1", TriggerSubject: statusChanged,
-		SalesOrderID: "order-1", CustomerID: "cust-1", DedupeKey: "automation-skip:evt-1:rule-1",
+		SalesOrderID: "order-1", CustomerID: "cust-1", DedupeKey: "automation-skip:evt-1:rule-1", Language: locale.English,
 	}, history.got[0])
 }
 

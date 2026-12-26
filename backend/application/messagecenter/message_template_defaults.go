@@ -31,7 +31,8 @@ func (uc *ListMessageTemplateDefaultsUseCase) Execute(ctx context.Context) ([]mc
 }
 
 // ResetMessageTemplateUseCase puts a template made from a default back to
-// that default's content (subject, email, text) in the tenant's language.
+// that default's content (subject, email, text) in every language, the
+// tenant's as its own.
 // The visual design is dropped so the editor reopens from the default's
 // HTML; name, channels and enabled stay as the tenant set them.
 type ResetMessageTemplateUseCase struct {
@@ -64,8 +65,10 @@ func (uc *ResetMessageTemplateUseCase) Execute(ctx context.Context, id string) (
 			return mcDomain.ErrUnknownDefaultTemplate
 		}
 		before := *existing
-		existing.Subject, existing.Body, existing.TextBody = def.Template.Subject, def.Template.Body, def.Template.TextBody
-		existing.Design = nil
+		// Every language back to the built-in words, the shop's as the
+		// template's own.
+		existing.SetText(def.Template.Text())
+		existing.TextLanguage, existing.Translations = def.Template.TextLanguage, def.Template.Translations
 		existing.UpdatedAt = time.Now()
 		if err := uc.repo.Update(ctx, existing); err != nil {
 			return err
@@ -76,6 +79,9 @@ func (uc *ResetMessageTemplateUseCase) Execute(ctx context.Context, id string) (
 			Set("body", before.Body, tmpl.Body).
 			Set("text_body", before.TextBody, tmpl.TextBody).
 			Set("has_design", len(before.Design) > 0, false).
+			Set("text_language", string(before.TextLanguage), string(tmpl.TextLanguage)).
+			Set("languages", languagesWithWords(before), languagesWithWords(tmpl)).
+			Set("translations", translationsDigest(before.Translations), translationsDigest(tmpl.Translations)).
 			Set("reset_to_default", "", tmpl.DefaultKey))
 	})
 	if err != nil {

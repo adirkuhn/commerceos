@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -39,6 +40,9 @@ type TriggerMessagePreview struct {
 	Recipient    string
 	Subject      string
 	Body         string
+	// Language is what the message is written in; Wanted the language it
+	// is for (they differ when the template has no words in Wanted).
+	Language, Wanted locale.Locale
 }
 
 // PreviewTriggerMessageUseCase renders, without sending, the customer
@@ -76,10 +80,13 @@ func (uc *PreviewTriggerMessageUseCase) Execute(ctx context.Context, subject str
 		if err != nil {
 			return err
 		}
-		data, order, err := e.messageData(ctx, trigger, event)
+		data, message, err := e.messageData(ctx, trigger, event)
 		if err != nil {
 			return err
 		}
+		order, want := message.order, message.language()
+		texts := &languageTexts{uc: e, m: message, byLang: map[locale.Locale]map[string]any{message.shop(): data}}
+		out.Wanted = want
 		rule, state := fittingRule(all, subject, data)
 		if rule == nil {
 			out.State = state
@@ -120,9 +127,13 @@ func (uc *PreviewTriggerMessageUseCase) Execute(ctx context.Context, subject str
 				continue
 			}
 			out.State, out.Channel, out.Recipient = PreviewReady, ch, addresses[0]
-			out.Body = renderBody(template.BodyFor(ch), data, ch)
+			subjectLine, body, used, err := texts.written(ctx, template, want, ch)
+			if err != nil {
+				return err
+			}
+			out.Body, out.Language = body, used
 			if ch == messaging.ChannelEmail {
-				out.Subject = renderSubject(template.Subject, data)
+				out.Subject = subjectLine
 			}
 			return nil
 		}

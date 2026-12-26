@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
@@ -55,6 +57,9 @@ func (uc *EnsureMessageCenterDefaultsUseCase) Execute(ctx context.Context) error
 		if err != nil {
 			return err
 		}
+		if err := uc.fillTranslations(ctx, given, now); err != nil {
+			return err
+		}
 		todo := missingDefaults(mcDomain.DefaultTemplates(s.Language), given)
 		if len(todo) == 0 {
 			return nil
@@ -91,6 +96,51 @@ func (uc *EnsureMessageCenterDefaultsUseCase) Execute(ctx context.Context) error
 	})
 	if err != nil {
 		return fmt.Errorf("ensureMessageCenterDefaults: %w", err)
+	}
+	return nil
+}
+
+// fillTranslations gives, once per shop, every built-in template it never
+// edited the built-in words in the other languages (#297 part 4). One it
+// edited keeps its words, the others missing -- the editor offers to start
+// them from the built-in text. A template made from now on comes with all
+// languages already.
+func (uc *EnsureMessageCenterDefaultsUseCase) fillTranslations(ctx context.Context, given []string, now time.Time) error {
+	if slices.Contains(given, mcDomain.TranslationsFillKey) {
+		return nil
+	}
+	claimed, err := uc.setup.ClaimDefault(ctx, mcDomain.TranslationsFillKey, now)
+	if err != nil || !claimed {
+		return err
+	}
+	templates, err := uc.templateRepo.ListByTenant(ctx)
+	if err != nil {
+		return err
+	}
+	for i := range templates {
+		t := &templates[i]
+		own, unedited := t.IsUnedited()
+		if !unedited || len(t.Translations) > 0 {
+			continue
+		}
+		before := *t
+		t.TextLanguage, t.Translations = own, map[locale.Locale]mcDomain.TemplateText{}
+		for l, text := range mcDomain.DefaultTexts(t.DefaultKey) {
+			if l != own {
+				t.Translations[l] = text
+			}
+		}
+		t.UpdatedAt = now
+		if err := uc.templateRepo.Update(ctx, t); err != nil {
+			return err
+		}
+		if err := eventrecord.Record(ctx, uc.outbox, events.MessageTemplateUpdated, t.ID, eventrecord.NewChanges().
+			Set("text_language", string(before.TextLanguage), string(t.TextLanguage)).
+			Set("languages", languagesWithWords(before), languagesWithWords(*t)).
+			Set("translations", translationsDigest(before.Translations), translationsDigest(t.Translations)).
+			Set("translations_filled", "", t.DefaultKey)); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -155,7 +205,7 @@ func (uc *SeedMessageCenterDefaultsUseCase) Execute(ctx context.Context) error {
 	var tenants []string
 	err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), uc.db, func(ctx context.Context) error {
 		var err error
-		tenants, err = uc.setup.ListTenantsMissingDefaults(ctx, mcDomain.DefaultKeys())
+		tenants, err = uc.setup.ListTenantsMissingDefaults(ctx, append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey))
 		return err
 	})
 	if err != nil {

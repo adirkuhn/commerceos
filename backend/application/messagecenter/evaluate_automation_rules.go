@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -40,6 +41,8 @@ type pendingSend struct {
 	// the customer it is for (empty when none), for the history.
 	ruleID, templateID       string
 	salesOrderID, customerID string
+	// language the message is written in.
+	language locale.Locale
 }
 
 // dedupeKey is one send of one event's rule: the same event redelivered
@@ -174,10 +177,12 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 		if !ok {
 			return fmt.Errorf("unknown trigger %q", subject)
 		}
-		data, order, err := uc.messageData(ctx, trigger, payload)
+		data, message, err := uc.messageData(ctx, trigger, payload)
 		if err != nil {
 			return err
 		}
+		order, want := message.order, message.language()
+		texts := &languageTexts{uc: uc, m: message, byLang: map[locale.Locale]map[string]any{message.shop(): data}}
 		resolver, ok := uc.audiences[trigger.Audience.Kind]
 		if !ok {
 			return fmt.Errorf("no audience resolver for %q", trigger.Audience.Kind)
@@ -213,20 +218,29 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 			if rule.ChannelOverride != nil {
 				channels = []messaging.Channel{*rule.ChannelOverride}
 			}
-			skip := func(reason string) {
+			skip := func(reason string) error {
+				subjectLine, _, used, err := texts.written(ctx, template, want, messaging.ChannelEmail)
+				if err != nil {
+					return err
+				}
 				skipped = append(skipped, mcDomain.SentEmail{
-					Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Subject: renderSubject(template.Subject, data),
+					Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Subject: subjectLine,
 					Status: mcDomain.SentEmailSkipped, Reason: reason, RuleID: rule.ID, TemplateID: template.ID, TriggerSubject: subject,
-					SalesOrderID: orderID, CustomerID: customerID, DedupeKey: skipKey(key, rule.ID),
+					SalesOrderID: orderID, CustomerID: customerID, DedupeKey: skipKey(key, rule.ID), Language: used,
 				})
+				return nil
 			}
 			if suppressed {
-				skip(mcDomain.SkipToldAlready)
+				if err := skip(mcDomain.SkipToldAlready); err != nil {
+					return err
+				}
 				continue
 			}
 			if !template.Enabled {
 				if slices.Contains(channels, messaging.ChannelEmail) {
-					skip(mcDomain.SkipTemplateDisabled)
+					if err := skip(mcDomain.SkipTemplateDisabled); err != nil {
+						return err
+					}
 				}
 				continue
 			}
@@ -237,14 +251,20 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				addresses := channelAddresses(ch, aud.recipients, rule.ExtraRecipients)
 				if len(addresses) == 0 {
 					if ch == messaging.ChannelEmail {
-						skip(mcDomain.SkipNoRecipient)
+						if err := skip(mcDomain.SkipNoRecipient); err != nil {
+							return err
+						}
 					}
 					continue
 				}
-				subjectLine, body := renderSubject(template.Subject, data), renderBody(template.BodyFor(ch), data, ch)
+				// Extra recipients get the customer's words too.
+				subjectLine, body, used, err := texts.written(ctx, template, want, ch)
+				if err != nil {
+					return err
+				}
 				for _, to := range addresses {
 					sends = append(sends, pendingSend{channel: ch, to: to, subject: subjectLine, body: body, ruleID: rule.ID, templateID: template.ID,
-						salesOrderID: orderID, customerID: customerID})
+						salesOrderID: orderID, customerID: customerID, language: used})
 				}
 			}
 		}
@@ -287,29 +307,49 @@ func links(kind mcDomain.AudienceKind, order *loadedOrder) (orderID, customerID 
 // store's details, and -- for a trigger with a sales order -- the order's
 // (see domain/messagecenter.Trigger.Variables). order is nil when the
 // trigger has none.
-func (uc *EvaluateAutomationRulesUseCase) messageData(ctx context.Context, trigger mcDomain.Trigger, payload map[string]any) (map[string]any, *loadedOrder, error) {
-	settings, err := uc.store.Settings.Get(ctx)
+//
+// The data is in the shop's language: what a rule's conditions match. A
+// message to a customer is then written in their language (see
+// loadedMessage.language and languageTexts).
+func (uc *EvaluateAutomationRulesUseCase) messageData(ctx context.Context, trigger mcDomain.Trigger, payload map[string]any) (map[string]any, *loadedMessage, error) {
+	m, err := uc.loadMessage(ctx, trigger, payload)
 	if err != nil {
 		return nil, nil, err
+	}
+	data, err := uc.dataIn(ctx, m, m.shop())
+	if err != nil {
+		return nil, nil, err
+	}
+	return data, m, nil
+}
+
+func (uc *EvaluateAutomationRulesUseCase) loadMessage(ctx context.Context, trigger mcDomain.Trigger, payload map[string]any) (*loadedMessage, error) {
+	settings, err := uc.store.Settings.Get(ctx)
+	if err != nil {
+		return nil, err
 	}
 	profile, err := uc.store.CompanyProfile.Get(ctx)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	var order *loadedOrder
+	m := &loadedMessage{trigger: trigger, payload: payload, profile: profile, settings: settings}
 	if id, _ := payload[trigger.OrderIDField].(string); trigger.OrderIDField != "" && id != "" {
-		if order, err = uc.orders.load(ctx, id); err != nil {
-			return nil, nil, err
+		if m.order, err = uc.orders.load(ctx, id); err != nil {
+			return nil, err
 		}
 	}
-	data := templateData(payload)
-	merge(data, storeVars(profile))
-	if order != nil {
-		merge(data, orderVars(order, settings.Language, settings.DateFormat))
+	return m, nil
+}
+
+// written is a template's message on ch in want, with the data it is
+// rendered with: the whole message in one language (TextFor).
+func (t *languageTexts) written(ctx context.Context, template *mcDomain.MessageTemplate, want locale.Locale, ch messaging.Channel) (subject, body string, used locale.Locale, err error) {
+	text, used := template.TextFor(want, t.m.shop(), ch)
+	data, err := t.data(ctx, used)
+	if err != nil {
+		return "", "", "", err
 	}
-	merge(data, eventVars(payload, order, settings.Language))
-	merge(data, changeVars(data, order, settings.Language))
-	return data, order, nil
+	return renderSubject(text.Subject, data), renderBody(text.BodyFor(ch), data, ch), used, nil
 }
 
 func merge(into, from map[string]any) {
@@ -382,7 +422,7 @@ func keptAutomation(subject, eventID string, s pendingSend) mcDomain.SentEmail {
 	e := mcDomain.SentEmail{
 		Source: mcDomain.SentEmailSourceAutomation, Channel: s.channel, Recipient: s.to, Subject: s.subject, HTMLBody: s.body,
 		RuleID: s.ruleID, TemplateID: s.templateID, TriggerSubject: subject, SalesOrderID: s.salesOrderID, CustomerID: s.customerID,
-		DedupeKey: s.dedupeKey(eventID),
+		DedupeKey: s.dedupeKey(eventID), Language: s.language,
 	}
 	if s.channel != messaging.ChannelEmail {
 		e.Subject, e.HTMLBody = "", mcDomain.TextBody(s.body)
