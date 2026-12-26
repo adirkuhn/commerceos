@@ -202,6 +202,11 @@
     "rules": ["oms.line_item.refund"],
     "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"]
   },
+  "salesOrders.sendRefund": {
+    "button": "Sales order / Refunds to pay: Send through gateway / Record in WooCommerce (a WooCommerce refund waiting by hand is sent to the shop, as staff chose)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/send"]
+  },
   "salesOrders.checkRefund": {
     "button": "Sales order / Refunds to pay: Check again (reads the refund's channel, sending nothing)",
     "rules": ["oms.line_item.refund"],

@@ -199,4 +199,80 @@ describe('RefundActions', () => {
     show({ ...base, dispatch_state: 'pending', being_sent: true, can_try_again: false })
     await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
   })
+
+  describe('send to WooCommerce', () => {
+    const byHand: SalesOrderRefund = {
+      ...base, dispatch_state: 'by_hand', can_try_again: false, send_modes: ['gateway', 'record'],
+      last_error: 'WooCommerce refunds of bacs are set to be paid back by hand',
+    }
+    const gatewayButton = 'Send the refund for Product B to WooCommerce to pay back through the payment gateway'
+    const recordButton = 'Record the refund for Product B in WooCommerce, paying the customer yourself'
+
+    it('offers both ways for a refund that may be sent, and neither when none is offered', async () => {
+      show(byHand)
+      expect(await screen.findByRole('button', { name: gatewayButton })).toHaveTextContent('Send through gateway')
+      expect(screen.getByRole('button', { name: recordButton })).toHaveTextContent('Record in WooCommerce')
+    })
+
+    it('offers neither when the refund may not be sent', async () => {
+      show({ ...byHand, send_modes: [] })
+      expect(await screen.findByRole('button', { name: 'Mark the refund for Product B as paid' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: gatewayButton })).toBeNull()
+      expect(screen.queryByRole('button', { name: recordButton })).toBeNull()
+    })
+
+    it('offers only the modes listed', async () => {
+      show({ ...byHand, send_modes: ['record'] })
+      expect(await screen.findByRole('button', { name: recordButton })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: gatewayButton })).toBeNull()
+    })
+
+    it('sends through the gateway only after a confirmation saying the gateway pays the customer', async () => {
+      const writes = recordWrites(() => ({ ...byHand, dispatch_state: 'pending', send_mode: 'gateway', send_modes: [] }))
+      const onChanged = show(byHand)
+
+      fireEvent.click(await screen.findByRole('button', { name: gatewayButton }))
+      const confirm = await screen.findByRole('alertdialog')
+      expect(confirm.textContent).toContain('Pay €5.45 back to Ada Example through WooCommerce?')
+      expect(confirm.textContent).toContain('payment gateway')
+      expect(writes).toEqual([])
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Send through gateway' }))
+
+      await waitFor(() => expect(onChanged).toHaveBeenCalled())
+      expect(writes).toEqual(['POST /api/v1/sales-orders/so-1/refunds/r-1/send'])
+      expectWritesCoveredBy('salesOrders.sendRefund', writes)
+      expect(await screen.findByRole('status')).toHaveTextContent('sent to WooCommerce within a minute')
+    })
+
+    it('records in WooCommerce only after a confirmation saying staff pay the customer', async () => {
+      const writes = recordWrites(() => ({ ...byHand, dispatch_state: 'pending', send_mode: 'record', send_modes: [] }))
+      const onChanged = show(byHand)
+
+      fireEvent.click(await screen.findByRole('button', { name: recordButton }))
+      const confirm = await screen.findByRole('alertdialog')
+      expect(confirm.textContent).toContain('Record the refund of €5.45 in WooCommerce?')
+      expect(confirm.textContent).toContain('you pay Ada Example back yourself')
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Record in WooCommerce' }))
+
+      await waitFor(() => expect(onChanged).toHaveBeenCalled())
+      expect(writes).toEqual(['POST /api/v1/sales-orders/so-1/refunds/r-1/send'])
+      const sent = vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === 'POST')
+      expect(sent.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([{ mode: 'record' }])
+    })
+
+    it('sends nothing when the confirmation is cancelled', async () => {
+      const writes = recordWrites(() => byHand)
+      show(byHand)
+      fireEvent.click(await screen.findByRole('button', { name: gatewayButton }))
+      fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+      expect(writes).toEqual([])
+    })
+
+    it('hides both from a read-only user without the refund rule', async () => {
+      auth.role = 'customer_user'
+      show(byHand)
+      await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
+    })
+  })
 })
