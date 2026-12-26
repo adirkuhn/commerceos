@@ -15,6 +15,10 @@ const (
 	DefaultRefundIssued       = "refund_issued"
 	DefaultRefundReview       = "refund_review"
 	DefaultStockCloseToExpiry = "stock_close_to_expiry"
+	// The packing changes messages (#297), one per change_kind.
+	DefaultItemRefunded          = "item_refunded"
+	DefaultItemReplaced          = "item_replaced"
+	DefaultItemsRefundedReplaced = "items_refunded_replaced"
 )
 
 // DefaultTemplate is a ready-made template a tenant can start from and then
@@ -80,6 +84,25 @@ var defaultSpecs = []defaultSpec{
 	{DefaultRefundReview, "payments.refund.manual_review_required", skipMarketplaces(), CategoryPurchase,
 		func(layoutTexts) string { return "" },
 		func(d defaultTexts) messageTexts { return d.refundReview }},
+	// The packing changes messages do not skip marketplace orders: the
+	// channel does not know what packing changed, so nobody else tells
+	// the customer. Bol orders have the message off by default when
+	// packing finishes instead.
+	{DefaultItemRefunded, TriggerItemsChanged, changeKind(ChangeKindRefund), CategoryOrderStatus,
+		func(l layoutTexts) string { return refundedItemsBlock(l) + extraItemsBlock(l) + staffNoteBlock() },
+		func(d defaultTexts) messageTexts { return d.changes.refunded }},
+	{DefaultItemReplaced, TriggerItemsChanged, changeKind(ChangeKindReplacement), CategoryOrderStatus,
+		func(l layoutTexts) string { return replacedItemsBlock(l) + extraItemsBlock(l) + staffNoteBlock() },
+		func(d defaultTexts) messageTexts { return d.changes.replaced }},
+	{DefaultItemsRefundedReplaced, TriggerItemsChanged, changeKind(ChangeKindBoth), CategoryOrderStatus,
+		func(l layoutTexts) string {
+			return replacedItemsBlock(l) + refundedItemsBlock(l) + extraItemsBlock(l) + staffNoteBlock()
+		},
+		func(d defaultTexts) messageTexts { return d.changes.both }},
+}
+
+func changeKind(kind string) []Condition {
+	return []Condition{{Field: "change_kind", Operator: OperatorEq, Value: kind}}
 }
 
 // DefaultTemplates is every built-in default in lang (English when unset
@@ -89,6 +112,11 @@ func DefaultTemplates(lang locale.Locale) []DefaultTemplate {
 	if !ok {
 		texts = defaultTextsByLocale[locale.English]
 	}
+	changes, ok := itemsChangedTextsByLocale[lang]
+	if !ok {
+		changes = itemsChangedTextsByLocale[locale.English]
+	}
+	texts.changes, texts.layout.changes = changes, changes.labels
 	out := make([]DefaultTemplate, 0, len(defaultSpecs)+1)
 	for _, s := range defaultSpecs {
 		m := s.texts(texts)
@@ -170,6 +198,38 @@ func shippingAddressBlock(l layoutTexts) string {
 func trackingBlock(l layoutTexts) string {
 	return `{{#tracking_url}}<p style="margin:0 0 16px"><a href="{{tracking_url}}" style="display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">` + l.track + `</a></p>{{/tracking_url}}
 {{#tracking_barcode}}<p style="margin:0 0 16px;color:#555555">{{carrier}} · {{tracking_barcode}}</p>{{/tracking_barcode}}
+`
+}
+
+// refundedItemsBlock lists what will be refunded, with the total; the
+// internal reason is left out.
+func refundedItemsBlock(l layoutTexts) string {
+	return `{{#refunded_item_count}}<p style="` + labelStyle + `">` + l.changes.refunded + `</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">
+<tr data-each="refunded_items"><td style="` + cellStyle + `">{{quantity}} × {{name}}</td><td style="` + cellStyle + `;text-align:right">{{amount}}</td></tr>
+<tr><td style="padding:4px 0;text-align:right;font-weight:bold">` + l.changes.refundTotal + `</td><td style="padding:4px 0;text-align:right;font-weight:bold">{{refund_total}}</td></tr>
+</table>{{/refunded_item_count}}
+`
+}
+
+func replacedItemsBlock(l layoutTexts) string {
+	return `{{#replaced_item_count}}<p style="` + labelStyle + `">` + l.changes.replaced + `</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">
+<tr data-each="replaced_items"><td style="` + cellStyle + `"><s style="color:#777777">{{original_quantity}} × {{original_name}}</s></td><td style="` + cellStyle + `;text-align:right">{{new_quantity}} × {{new_name}}</td></tr>
+</table>{{/replaced_item_count}}
+`
+}
+
+func extraItemsBlock(l layoutTexts) string {
+	return `{{#extra_item_count}}<p style="` + labelStyle + `">` + l.changes.extras + `</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">
+<tr data-each="extra_items"><td style="` + cellStyle + `">{{quantity}} × {{name}}</td></tr>
+</table>{{/extra_item_count}}
+`
+}
+
+func staffNoteBlock() string {
+	return `{{#staff_note}}<p style="margin:0 0 16px;padding:12px;background-color:#f4f4f5;border-radius:6px">{{staff_note}}</p>{{/staff_note}}
 `
 }
 

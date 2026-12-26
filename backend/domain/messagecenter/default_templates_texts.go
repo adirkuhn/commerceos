@@ -5,6 +5,9 @@ import "github.com/adirkuhn/commerceos/domain/locale"
 // layoutTexts are the labels the default email blocks share.
 type layoutTexts struct {
 	greeting, order, product, quantity, total, subtotal, shipping, orderTotal, shippingTo, track string
+	// changes are the packing changes messages' labels (filled from
+	// itemsChangedTextsByLocale).
+	changes changesLabels
 }
 
 // messageTexts are one default's own texts; text is the WhatsApp/SMS body.
@@ -16,6 +19,9 @@ type defaultTexts struct {
 	stockDescription                                                         string
 	layout                                                                   layoutTexts
 	orderConfirmation, orderStatus, orderShipped, refundIssued, refundReview messageTexts
+	// changes are the packing changes messages (filled from
+	// itemsChangedTextsByLocale).
+	changes itemsChangedTexts
 }
 
 var defaultTextsByLocale = map[locale.Locale]defaultTexts{

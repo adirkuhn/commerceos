@@ -74,7 +74,7 @@ var (
 	PackingSessionReset = defineAction("oms.packing_session.reset",
 		"A packing session was started over: its scans were removed. data: sales_order_id, removed_scan_count.")
 	PackingSessionCompleted = defineAction("oms.packing_session.completed",
-		"Packing was finished; staged order changes (substitutions, extra items, refunds) were applied. data: sales_order_id, completed_by, missing_item_count, change_count.")
+		"Packing was finished; staged order changes (substitutions, extra items, refunds) were applied. data: sales_order_id, completed_by, missing_item_count, change_count, notify_customer (staff left the customer message on).")
 	PackScanCreated = defineAction("oms.pack_scan.created",
 		"An item was handled while packing. data: session_id, line_item_id, sku_id, action_type (pack, freebie, new_item, substitute, refund), quantity, price_minor_units, original_qty_covered, return_to_stock, reason.")
 	PackScanDeleted = defineAction("oms.pack_scan.deleted",
@@ -83,6 +83,13 @@ var (
 
 var SalesOrderLineItemSubstituted = defineAction("oms.sales_order_line_item.substituted",
 	"A different product was given for an order line while picking or packing (its stock movements raise inventory events). data: sales_order_id, substitute_sku_id, quantity, original_qty_covered, return_to_stock, source (picking or packing), shipped_without (staff shipped without the substitute: nothing replaced the line).")
+
+// SalesOrderItemsChanged asks the Message Center to tell the customer what
+// packing really changed in their order (#297): raised once per packing
+// session that refunded or replaced items with the message left on, and
+// again by "send again" on the order page.
+var SalesOrderItemsChanged = defineAction("oms.sales_order.items_changed",
+	"Packing refunded or replaced items and the customer is to be told (the Message Center trigger). data: sales_order_id, packing_session_id, message_key (one message per key: the session, or a new one for send again), resend, change_kind (refund, replacement, both), currency_code, refunded_items (name, quantity, amount_minor_units, reason), replaced_items (original_name, original_quantity, new_name, new_quantity), extra_items (name, quantity, free), refund_total_minor_units, staff_note.")
 
 // Order documents (backend/application/documents).
 var SalesOrderSent = defineAction("oms.sales_order.sent",
