@@ -36,6 +36,10 @@ const (
 	// DecideNoneFound: a check found nothing that could be this refund,
 	// long enough after the last attempt: "Try again" may be offered.
 	DecideNoneFound DecisionKind = "none_found"
+	// DecideByHand: staff pay it back themselves (Reason says why): the
+	// route's policy says so now, or the route recorded it without moving
+	// money as the shop asked (Channel). Nothing more is sent.
+	DecideByHand DecisionKind = "by_hand"
 )
 
 // DispatchInput is everything DecideDispatch looks at. Others are the

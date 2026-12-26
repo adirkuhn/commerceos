@@ -142,6 +142,25 @@ func (o refundOutcomes) apply(ctx context.Context, r *omsDomain.SalesOrderRefund
 			return err
 		}
 		return o.toStaff(ctx, before, *r, order)
+	case omsDomain.DecideByHand:
+		r.DispatchState, r.CheckOutcome, r.NotBefore = omsDomain.DispatchByHand, omsDomain.CheckNone, nil
+		r.SetLastError(out.reason)
+		data := eventrecord.Data{"sales_order_id": r.SalesOrderID, "route": r.Route, "reason": out.reason}
+		if out.channel != nil {
+			amount := out.channel.AmountMinorUnits
+			r.ChannelRefundReference, r.ChannelAmountMinorUnits = out.channel.Reference, &amount
+			data["channel_amount_minor_units"] = amount
+		}
+		if err := o.Refunds.SaveDispatch(ctx, *r); err != nil {
+			return err
+		}
+		if err := eventrecord.Record(ctx, o.Outbox, events.SalesOrderRefundHandedToStaff, r.ID, data, eventrecord.NewChanges().
+			Set("dispatch_state", string(before.Dispatch()), string(r.DispatchState)).
+			Set("last_error", before.LastError, r.LastError).
+			Set("channel_refund_reference", before.ChannelRefundReference, r.ChannelRefundReference)); err != nil {
+			return err
+		}
+		return o.toStaff(ctx, before, *r, order)
 	case omsDomain.DecideCheckByHand, omsDomain.DecideNoneFound:
 		check := out.check
 		if out.kind == omsDomain.DecideNoneFound {

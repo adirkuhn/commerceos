@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
 // Mode is how the shop answers a refund request.
@@ -104,7 +105,7 @@ func (s *Store) CreateOrderRefund(_ context.Context, externalOrderID string, in 
 	}
 	s.nextID++
 	made := integrationsDomain.WooRefund{ID: strconv.Itoa(s.nextID), Amount: in.Amount, Reason: in.Reason,
-		OurRefundID: in.OurRefundID, RefundedPayment: s.Mode != RecordsOnly}
+		OurRefundID: in.OurRefundID, RefundedPayment: s.Mode != RecordsOnly && in.PayThroughGateway}
 	s.refunds = append(s.refunds, made)
 	if s.Mode == PaysThenTimesOut {
 		return integrationsDomain.WooRefund{}, ErrTimeout
@@ -208,4 +209,45 @@ func (o *Origins) Of(_ context.Context, salesOrderID string) (*integrationsDomai
 		return nil, integrationsDomain.ErrSalesOrderOriginNotFound
 	}
 	return &origin, nil
+}
+
+// Methods is the shop's setting per payment method (WooRefundRoute's
+// read); a method not in it is not saved (by hand). Err fails every read.
+type Methods struct {
+	mu   sync.Mutex
+	ByPM map[string]omsDomain.WooRefundMethod
+	Err  error
+}
+
+// AllThroughGateway sets paymentMethods to be refunded through the gateway.
+func AllThroughGateway(paymentMethods ...string) *Methods {
+	m := &Methods{ByPM: map[string]omsDomain.WooRefundMethod{}}
+	for _, pm := range paymentMethods {
+		m.Set(omsDomain.WooRefundMethod{PaymentMethod: pm, Mode: omsDomain.WooRefundThroughGateway})
+	}
+	return m
+}
+
+// Set saves one method's setting.
+func (m *Methods) Set(method omsDomain.WooRefundMethod) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.ByPM == nil {
+		m.ByPM = map[string]omsDomain.WooRefundMethod{}
+	}
+	method.PaymentMethod = omsDomain.WooRefundMethodKey(method.PaymentMethod)
+	m.ByPM[method.PaymentMethod] = method
+}
+
+func (m *Methods) Get(_ context.Context, paymentMethod string) (*omsDomain.WooRefundMethod, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.Err != nil {
+		return nil, m.Err
+	}
+	got, ok := m.ByPM[omsDomain.WooRefundMethodKey(paymentMethod)]
+	if !ok {
+		return nil, nil
+	}
+	return &got, nil
 }

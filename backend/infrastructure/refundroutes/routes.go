@@ -27,5 +27,5 @@ func New(db *gorm.DB, encryptionSecret string, wooFactory integrationsDomain.Woo
 	return append(routes, appchannels.NewWooRefundRoute(db,
 		appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)),
 		appchannels.NewWooConnectionClients(db, connRepo, wooFactory, encryptionSecret),
-		repositories.NewSalesOrderLineItemRepo(db)))
+		repositories.NewSalesOrderLineItemRepo(db), repositories.NewWooRefundMethodRepo(db)))
 }

@@ -24,13 +24,16 @@ type WooRefund struct {
 // WooRefundInput is a refund to create. Amount is a decimal string with
 // VAT included ("5.45"); OurRefundID goes in meta WooRefundMetaKey.
 // LineItems are only sent when the refunded order line is known for
-// certain; empty means a refund by amount only. The adapter always asks
-// the gateway to pay (api_refund) and never restocks (api_restock).
+// certain; empty means a refund by amount only. PayThroughGateway asks the
+// gateway to pay the money back (api_refund); false only records the
+// refund in WooCommerce, moving no money. The adapter never restocks
+// (api_restock).
 type WooRefundInput struct {
-	Amount      string
-	Reason      string
-	OurRefundID string
-	LineItems   []WooRefundLine
+	Amount            string
+	Reason            string
+	OurRefundID       string
+	LineItems         []WooRefundLine
+	PayThroughGateway bool
 }
 
 // WooRefundLine is the part of a refund taken from one Woo order line:
@@ -47,22 +50,4 @@ type WooRefundLine struct {
 type WooRefundTax struct {
 	TaxRateID int
 	Amount    string
-}
-
-// wooOfflineGateways are WooCommerce's own payment methods that take the
-// money outside the shop: bank transfer, cheque, cash on delivery. Their
-// refunds can't go through the gateway; staff pay them back by hand.
-var wooOfflineGateways = map[string]bool{
-	"bacs":   true,
-	"cheque": true,
-	"cod":    true,
-}
-
-// WooPaidOnline says whether a Woo order was paid through an online
-// payment gateway, so WooCommerce can refund it through that gateway:
-// it was paid (Woo set its date paid), by a payment method that is not
-// one of WooCommerce's offline ones. A gateway that can't refund after
-// all answers so, and the refund goes to the list.
-func WooPaidOnline(paymentMethod string, paid bool) bool {
-	return paid && paymentMethod != "" && !wooOfflineGateways[paymentMethod]
 }

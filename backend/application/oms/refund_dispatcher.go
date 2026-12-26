@@ -135,6 +135,12 @@ func (d *RefundDispatcher) Dispatch(ctx context.Context, claimed omsDomain.Sales
 		return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideFail,
 			reason: "the order can't be refunded through " + claimed.Route + " any more (the connection or shop changed)"})
 	}
+	policy, err := d.sendDecision(ctx, route, *order)
+	if err != nil {
+		until := d.now().Add(refundReadBackoff)
+		return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideWait, until: &until,
+			reason: "could not read how refunds through " + claimed.Route + " are paid back, nothing sent: " + err.Error()})
+	}
 	channel, err := readRoute(ctx, route, *order)
 	if err != nil {
 		if reason, refused := omsDomain.RefundRefused(err); refused {
@@ -148,14 +154,48 @@ func (d *RefundDispatcher) Dispatch(ctx context.Context, claimed omsDomain.Sales
 		Mode: omsDomain.ModeSend, Order: *order, Refund: claimed, Others: all, Channel: channel, Now: d.now(),
 	})
 	if decision.Kind != omsDomain.DecideSend {
-		return d.finish(ctx, claimed, outcomeOf(decision))
+		return d.finish(ctx, claimed, recorded(outcomeOf(decision), policy))
 	}
-	return d.send(ctx, claimed, *order, route, decision.Remaining)
+	if !policy.Send {
+		// Only once the route was read and has nothing that is or could
+		// be this refund: one sent before (a crash, a timeout) is matched
+		// or checked above, never handed to staff to pay a second time.
+		return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideByHand, reason: "not sent: " + policy.Reason})
+	}
+	return d.send(ctx, claimed, *order, route, decision.Remaining, policy)
+}
+
+// sendDecision is the route's policy for the order, read again right
+// before every send in a transaction of its own (the shop may have changed
+// it since the refund was recorded). A route without one sends.
+func (d *RefundDispatcher) sendDecision(ctx context.Context, route omsDomain.RefundRoute, order omsDomain.SalesOrder) (omsDomain.RefundSendDecision, error) {
+	policy, ok := route.(omsDomain.RefundSendPolicy)
+	if !ok {
+		return omsDomain.RefundSendDecision{Send: true}, nil
+	}
+	var out omsDomain.RefundSendDecision
+	err := tenant.WithTenant(ctx, d.DB, func(ctx context.Context) error {
+		var err error
+		out, err = policy.SendDecision(ctx, order, d.now())
+		return err
+	})
+	return out, err
+}
+
+// recorded: a refund sent only to be recorded (policy.RecordOnly) that the
+// route holds as recorded without paying is what the shop asked for, not
+// unclear: staff pay the customer themselves, the route's refund linked.
+func recorded(out refundOutcome, policy omsDomain.RefundSendDecision) refundOutcome {
+	if !policy.RecordOnly || out.kind != omsDomain.DecideCheckByHand || out.check != omsDomain.CheckNotPaid || out.channel == nil {
+		return out
+	}
+	return refundOutcome{kind: omsDomain.DecideByHand, channel: out.channel,
+		reason: "recorded in the channel as refund " + out.channel.Reference + " without moving money: pay the customer yourself, then mark it paid"}
 }
 
 // send stores the attempt, then asks the route to pay, outside any
 // transaction, and records the answer.
-func (d *RefundDispatcher) send(ctx context.Context, claimed omsDomain.SalesOrderRefund, order omsDomain.SalesOrder, route omsDomain.RefundRoute, remaining int64) error {
+func (d *RefundDispatcher) send(ctx context.Context, claimed omsDomain.SalesOrderRefund, order omsDomain.SalesOrder, route omsDomain.RefundRoute, remaining int64, policy omsDomain.RefundSendDecision) error {
 	sending, err := d.beginSend(ctx, claimed, remaining)
 	if errors.Is(err, errRefundLost) {
 		return nil
@@ -172,7 +212,7 @@ func (d *RefundDispatcher) send(ctx context.Context, claimed omsDomain.SalesOrde
 		}
 		return d.finish(ctx, sending, outcomeCheck(omsDomain.CheckUnclear, "no clear answer from the channel, it may have paid: "+err.Error()))
 	}
-	return d.finish(ctx, sending, outcomeOf(omsDomain.DecideConfirmed(sending, got, d.now())))
+	return d.finish(ctx, sending, recorded(outcomeOf(omsDomain.DecideConfirmed(sending, got, d.now())), policy))
 }
 
 // beginSend counts the attempt, in a transaction of its own, while this
