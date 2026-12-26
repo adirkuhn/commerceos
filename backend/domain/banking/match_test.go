@@ -231,3 +231,23 @@ func TestAutoMatch_NeverARefund(t *testing.T) {
 	c := banking.Candidate{Kind: banking.TargetInvoice, ID: "a", RF: "RF3120260001", OpenMinor: 5000, Refund: true}
 	assert.Nil(t, banking.AutoMatch(banking.Transaction{AmountMinor: 5000, Description: "RF31 2026 0001"}, []banking.Candidate{c}))
 }
+
+func TestSuggest_BestWhenPaidOnTheIssueDate(t *testing.T) {
+	issued := day
+	for _, term := range []int{14, 30, 60} {
+		due := day.AddDate(0, 0, term)
+		inv := banking.Candidate{Kind: banking.TargetInvoice, ID: "a", Number: "2026-0001", OpenMinor: 12100,
+			PartyName: "Example Buyer BV", DueDate: &due, Date: &issued}
+		tx := banking.Transaction{BookingDate: day, AmountMinor: 12100, CounterpartyName: "EXAMPLE BUYER", Description: "thanks"}
+
+		got := banking.Suggest(tx, []banking.Candidate{inv}, 5)
+		require.Len(t, got, 1, "term %d days", term)
+		assert.True(t, got[0].Best, "term %d days", term)
+
+		other := inv
+		other.ID, other.Number = "b", "2026-0002"
+		got = banking.Suggest(tx, []banking.Candidate{inv, other}, 5)
+		require.Len(t, got, 2)
+		assert.False(t, got[0].Best || got[1].Best, "two alike: neither is proposed")
+	}
+}
