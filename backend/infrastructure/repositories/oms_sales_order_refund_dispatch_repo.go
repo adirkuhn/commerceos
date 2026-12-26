@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -11,7 +12,10 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
-var _ omsDomain.SalesOrderRefundDispatchRepository = (*SalesOrderRefundRepo)(nil)
+var (
+	_ omsDomain.SalesOrderRefundDispatchRepository = (*SalesOrderRefundRepo)(nil)
+	_ omsDomain.SalesOrderRefundRecheckRepository  = (*SalesOrderRefundRepo)(nil)
+)
 
 // ClaimNext: the row is locked with SKIP LOCKED, so a second worker
 // taking a refund at the same moment skips it, and the lock's recheck sees
@@ -42,6 +46,38 @@ func (r *SalesOrderRefundRepo) ClaimNext(ctx context.Context, now, until time.Ti
 	}
 	out := rows[0].toDomain()
 	return &out, nil
+}
+
+// ClaimRechecks: the rows are locked with SKIP LOCKED, so a second worker
+// at the same moment skips them; the hold uses the send's claim columns
+// (a refund held so is "being sent" for that short while). The partial
+// index sales_order_refunds_recheck_due_idx serves the due ones.
+func (r *SalesOrderRefundRepo) ClaimRechecks(ctx context.Context, now, until time.Time, token string, limit int) ([]omsDomain.SalesOrderRefund, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []salesOrderRefundModel
+	if err := tx.Raw(`UPDATE sales_order_refunds SET claim_token = ?, claimed_until = ?
+		WHERE id IN (
+			SELECT c.id FROM sales_order_refunds c
+			WHERE c.recheck_due_at IS NOT NULL AND c.rechecked_at IS NULL
+			  AND c.recheck_due_at <= ?
+			  AND c.dispatch_state = ? AND c.state = ?
+			  AND (c.claimed_until IS NULL OR c.claimed_until <= ?)
+			ORDER BY c.recheck_due_at, c.id
+			LIMIT ?
+			FOR UPDATE SKIP LOCKED)
+		RETURNING *`, token, until, now, string(omsDomain.DispatchPaidAutomatically), string(omsDomain.RefundStatePaid), now, limit).
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("salesOrderRefundRepo.ClaimRechecks: %w", err)
+	}
+	out := make([]omsDomain.SalesOrderRefund, len(rows))
+	for i, m := range rows {
+		out[i] = m.toDomain()
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].RecheckDueAt.Before(*out[j].RecheckDueAt) })
+	return out, nil
 }
 
 func (r *SalesOrderRefundRepo) DueForCheck(ctx context.Context, before time.Time, limit int) ([]omsDomain.SalesOrderRefund, error) {
@@ -76,7 +112,7 @@ func (r *SalesOrderRefundRepo) SaveDispatch(ctx context.Context, refund omsDomai
 		"check_outcome": m.CheckOutcome, "channel_refund_reference": m.ChannelRefundReference,
 		"channel_amount_minor_units": m.ChannelAmountMinorUnits, "ignored_channel_refunds": m.IgnoredChannelRefunds,
 		"claim_token": m.ClaimToken, "claimed_until": m.ClaimedUntil, "not_before": m.NotBefore, "dispatch_note": m.DispatchNote,
-		"send_mode": m.SendMode,
+		"send_mode": m.SendMode, "recheck_due_at": m.RecheckDueAt, "rechecked_at": m.RecheckedAt,
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(res.Error, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "sales_order_refunds_channel_reference_key" {
