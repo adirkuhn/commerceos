@@ -17,6 +17,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { EntityLink } from '../entities/EntityLink'
 import { MaybeCompanyHint, type CompanyFields } from './companyNames/MaybeCompanyHint'
+import { CustomerMessagesCard } from '../messagecenter/sent/CustomerMessagesCard'
 
 // "3 days ago" style formatting for the "Last order placed" stat -- no
 // shared relative-time utility exists elsewhere in the app to reuse.
@@ -227,6 +228,8 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
                 </div>
 
                 <WhatsAppConversationPanel customerId={customer.id} />
+
+                <CustomerMessagesCard customerId={customer.id} />
               </div>
 
               {/* Aside column */}
