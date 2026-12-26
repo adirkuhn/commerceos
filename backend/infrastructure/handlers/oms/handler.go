@@ -151,16 +151,17 @@ type Handler struct {
 	charges salesOrderChargeLister
 	drafts  orderDraftsUC
 	// documents prints and sends order confirmations.
-	documents      orderDocumentsUC
-	orderBulk      orderBulkUC
-	layout         orderLayoutUC
-	sender         orderSenderUC
-	markPaid       MarkPaidUC
-	refunds        RefundsUC
-	refundDispatch RefundDispatchUC
-	refundsToPay   RefundsToPayUC
-	refundSettings RefundSettingsUC
-	paymentRemoval PaymentRemovalUC
+	documents        orderDocumentsUC
+	orderBulk        orderBulkUC
+	layout           orderLayoutUC
+	sender           orderSenderUC
+	markPaid         MarkPaidUC
+	refunds          RefundsUC
+	refundDispatch   RefundDispatchUC
+	refundsToPay     RefundsToPayUC
+	refundSettings   RefundSettingsUC
+	wooRefundMethods WooRefundMethodsUC
+	paymentRemoval   PaymentRemovalUC
 	// usedShippingMethods lists the methods the shop's orders came in with.
 	usedShippingMethods UsedShippingMethodsUC
 	// packingMessage previews and sends again the packing changes message.
@@ -380,6 +381,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		})).
 		WithRefundsToPay(appoms.NewListRefundsToPayUseCase(db, repositories.NewRefundsToPayRepo(db))).
 		WithRefundSettings(appoms.NewAutoRefundSettingsUseCase(db, refundSettingsRepo, outboxRepo)).
+		WithWooRefundMethods(appoms.NewWooRefundMethodsUseCase(db, repositories.NewWooRefundMethodRepo(db), outboxRepo)).
 		WithPaymentRemoval(invoiceshandler.PaymentRemoval(db, outboxRepo, invoiceshandler.NewService(db, outboxRepo))).
 		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo)).
 		WithPackingMessage(PackingMessageUCs{

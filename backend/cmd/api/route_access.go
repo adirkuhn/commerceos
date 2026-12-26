@@ -34,6 +34,7 @@ var routeAccess = middleware.RouteAccess{
 		"sent-emails":                 {Name: "oms"},
 		"sent-email-settings":         {Name: "oms"},
 		"sales-order-refund-settings": {Name: "oms"},
+		"woocommerce-refund-methods":  {Name: "oms"},
 		"read-receipt-settings":       {Name: "oms"},
 		"file-links":                  {Name: "oms"},
 
