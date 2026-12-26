@@ -229,6 +229,26 @@
       "hint": "Mensagens mais antigas são apagadas uma vez por dia. E-mails de faturas, orçamentos e pedidos ficam com o documento.",
       "daysValue_one": "{{count}} dia",
       "daysValue_other": "{{count}} dias"
+    },
+    "read": {
+      "on": "Lido em {{date}}",
+      "byOn": "Lido por {{recipient}} em {{date}}",
+      "hint": "O aplicativo de e-mail do destinatário enviou uma confirmação de leitura."
+    },
+    "receipts": {
+      "title": "Confirmações de leitura",
+      "on": "Ativadas",
+      "off": "Desativadas",
+      "hint": "Confirmações de pedido, orçamentos, faturas, notas de crédito e e-mails automáticos ao cliente pedem ao aplicativo de e-mail do cliente uma confirmação de leitura. Muitos aplicativos perguntam ao cliente antes, e alguns nunca enviam: sem confirmação não quer dizer não lido. Links de acesso, newsletters e e-mails à equipe e a fornecedores nunca pedem.",
+      "ask": "Pedir confirmações de leitura",
+      "address": "Enviar confirmações para",
+      "addressHint": "Vazio: {{sender}}, o endereço de onde seus e-mails saem. Melhor deixar vazio: muitos aplicativos perguntam ao cliente antes quando o endereço é outro.",
+      "addressHintNoSender": "Vazio: o endereço de onde seus e-mails saem. Melhor deixar vazio: muitos aplicativos perguntam ao cliente antes quando o endereço é outro.",
+      "mailboxHint": "O CommerceOS só vê as confirmações que chegam na caixa lida por Documentos por e-mail; as outras simplesmente chegam na sua própria caixa.",
+      "emailInOff": "Documentos por e-mail está desativado, então o CommerceOS não vê confirmações.",
+      "emailInLink": "Configurar Documentos por e-mail",
+      "save": "Salvar",
+      "saved": "Salvo."
     }
   },
   "tabs": {

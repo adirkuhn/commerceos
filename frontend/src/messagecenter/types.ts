@@ -183,6 +183,15 @@ export interface SentEmailSummary {
   // The user who sent it; empty when an automation, a rule or the system did.
   sent_by: string
   created_at: string
+  // Who read it: a read receipt said their mail app showed it, first read
+  // first (one per address for a document email to several). Empty when no
+  // receipt came -- it was sent, nothing more is known.
+  reads: SentEmailRead[]
+}
+
+export interface SentEmailRead {
+  recipient: string
+  read_at: string
 }
 
 export interface SentEmail extends SentEmailSummary {
@@ -213,4 +222,18 @@ export interface SentEmailFilter {
 // keep_days null = forever (the default), else 1..36500 days.
 export interface SentEmailSettings {
   keep_days: number | null
+}
+
+// Whether customer emails ask for a read receipt and where receipts go
+// (address empty: the address each email goes out from).
+export interface ReadReceiptSettingsInput {
+  ask: boolean
+  address: string
+}
+
+export interface ReadReceiptSettings extends ReadReceiptSettingsInput {
+  // The address the shop's emails go out from; empty when not known.
+  sender_address: string
+  // Email-in reads a mailbox: receipts are only seen when they arrive there.
+  email_in_on: boolean
 }

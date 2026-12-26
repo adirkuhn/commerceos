@@ -65,6 +65,19 @@ export function sentReason(t: TFunction<'messages'>, e: Pick<SentEmailSummary, '
   return e.reason
 }
 
+// readLines says who read a message, from its read receipts: "Read on
+// <date>" for a message to one address, "Read by <address> on <date>" per
+// reader when it went to several. None without a receipt: the message just
+// shows as sent, never as not read.
+export function readLines(t: TFunction<'messages'>, e: Pick<SentEmailSummary, 'recipient' | 'reads'>, formatDate: (iso: string) => string): string[] {
+  const reads = e.reads ?? []
+  if (reads.length === 0) return []
+  const several = reads.length > 1 || e.recipient.includes(',')
+  return reads.map(r => several
+    ? t('sent.read.byOn', { recipient: r.recipient, date: formatDate(r.read_at) })
+    : t('sent.read.on', { date: formatDate(r.read_at) }))
+}
+
 export const STATUS_CLASSES: Record<SentEmailStatus, string> = {
   sent: 'text-success', failed: 'text-danger', skipped: 'text-ink-4',
   scheduled: 'text-ink-3', sending: 'text-ink-3', unknown: 'text-warning',

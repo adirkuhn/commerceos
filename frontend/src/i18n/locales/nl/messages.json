@@ -228,6 +228,26 @@
       "hint": "Oudere berichten worden één keer per dag verwijderd. E-mails van facturen, offertes en orders blijven bij hun document.",
       "daysValue_one": "{{count}} dag",
       "daysValue_other": "{{count}} dagen"
+    },
+    "read": {
+      "on": "Gelezen op {{date}}",
+      "byOn": "Gelezen door {{recipient}} op {{date}}",
+      "hint": "De e-mailapp van de ontvanger stuurde een leesbevestiging."
+    },
+    "receipts": {
+      "title": "Leesbevestigingen",
+      "on": "Aan",
+      "off": "Uit",
+      "hint": "Orderbevestigingen, offertes, facturen, creditnota’s en automatische e-mails aan de klant vragen de e-mailapp van de klant om een leesbevestiging. Veel e-mailapps vragen de klant eerst, en sommige sturen er nooit een: geen bevestiging betekent niet dat het niet gelezen is. Inloglinks, nieuwsbrieven en e-mails aan medewerkers en leveranciers vragen er nooit om.",
+      "ask": "Vraag om leesbevestigingen",
+      "address": "Bevestigingen sturen naar",
+      "addressHint": "Leeg: {{sender}}, het adres waarvandaan je e-mails gaan. Laat het liefst leeg: veel e-mailapps vragen de klant eerst als het adres afwijkt.",
+      "addressHintNoSender": "Leeg: het adres waarvandaan je e-mails gaan. Laat het liefst leeg: veel e-mailapps vragen de klant eerst als het adres afwijkt.",
+      "mailboxHint": "CommerceOS ziet alleen bevestigingen die aankomen in de mailbox die Documenten per e-mail leest; andere komen gewoon in je eigen inbox.",
+      "emailInOff": "Documenten per e-mail staat uit, dus CommerceOS ziet geen bevestigingen.",
+      "emailInLink": "Documenten per e-mail instellen",
+      "save": "Opslaan",
+      "saved": "Opgeslagen."
     }
   },
   "tabs": {
