@@ -1,0 +1,42 @@
+package customers
+
+import "context"
+
+// A customer has one language (Invoicing.Language, the document_language
+// column): their invoices, quotes and messages are written in it. "" is
+// none set -- documents then follow the shop's language, messages the
+// language of the order they are about, else the shop's. Never guessed
+// from the country.
+
+// Why a customer's language changed -- data.reason of
+// customers.customer.updated.
+const (
+	// LanguageSetByStaff: staff set it, for one or many customers.
+	LanguageSetByStaff = "language_set"
+	// LanguageFromOrder: an order placed in a language filled in a
+	// customer that had none.
+	LanguageFromOrder = "language_from_order"
+)
+
+// ValidLanguage reports whether l is a language a customer can have; ""
+// (none set) is valid.
+func ValidLanguage(l string) bool {
+	return l == "" || isDocumentLanguage(l)
+}
+
+// LanguageChange is one customer whose language changed, and what it was.
+type LanguageChange struct {
+	ID     string
+	Before string
+}
+
+// LanguageSetter changes customers' language. Runs in the caller's tenant
+// transaction.
+type LanguageSetter interface {
+	// SetLanguages gives each of ids that exists language and returns
+	// those whose language changed.
+	SetLanguages(ctx context.Context, ids []string, language string) ([]LanguageChange, error)
+	// FillLanguage gives customer id language only when it has none;
+	// reports whether it did.
+	FillLanguage(ctx context.Context, id, language string) (bool, error)
+}
