@@ -122,7 +122,10 @@ func (d *RefundDispatcher) Match(ctx context.Context, in MatchInput) (*omsDomain
 	if err := matchable(*r, d); err != nil {
 		return nil, fmt.Errorf("matchSalesOrderRefund: %w", err)
 	}
-	route, ok := d.routeOf(*r, *order)
+	route, ok, err := d.routeOf(ctx, *r, *order)
+	if err != nil {
+		return nil, fmt.Errorf("matchSalesOrderRefund: %w: %v", omsDomain.ErrRefundChannelUnreachable, err)
+	}
 	if !ok {
 		return nil, fmt.Errorf("matchSalesOrderRefund: %w", omsDomain.ErrRefundNotCheckable)
 	}

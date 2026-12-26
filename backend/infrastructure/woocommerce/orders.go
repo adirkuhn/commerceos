@@ -3,6 +3,7 @@ package woocommerce
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -132,7 +133,7 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 	lineItems := make([]integrationsDomain.WooOrderLineItem, len(o.LineItems))
 	for i, li := range o.LineItems {
 		lineItems[i] = integrationsDomain.WooOrderLineItem{
-			ProductID: li.ProductID, VariationID: li.VariationID, SKU: li.Sku, Name: li.Name, Quantity: int64(li.Quantity),
+			ID: li.ID, TaxRateIDs: lineTaxRateIDs(li.Taxes), ProductID: li.ProductID, VariationID: li.VariationID, SKU: li.Sku, Name: li.Name, Quantity: int64(li.Quantity),
 			Price:    strconv.FormatFloat(li.Price, 'f', -1, 64),
 			Subtotal: li.Subtotal, SubtotalTax: li.SubtotalTax, Total: li.Total, TotalTax: li.TotalTax, TaxClass: li.TaxClass,
 			MetaData: toWooOrderLineItemMetaData(li.MetaData),
@@ -161,6 +162,18 @@ func toWooOrder(o wc.Order) integrationsDomain.WooOrder {
 		DatePaid: o.DatePaidGmt, DateCompleted: o.DateCompletedGmt, LineItems: lineItems, ShippingLines: shippingLines, FeeLines: feeLines,
 		MetaData: toWooOrderMetaData(o.MetaData),
 	}
+}
+
+// lineTaxRateIDs are the tax rates an order line is taxed at: Woo lists
+// each as {"id": <rate id>, "total": ..., "subtotal": ...}.
+func lineTaxRateIDs(taxes []wc.Taxes) []int {
+	var out []int
+	for _, t := range taxes {
+		if t.ID != 0 && !slices.Contains(out, t.ID) {
+			out = append(out, t.ID)
+		}
+	}
+	return out
 }
 
 // toWooOrderMetaData keeps an order's string meta values only: what is

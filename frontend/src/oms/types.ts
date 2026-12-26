@@ -196,7 +196,7 @@ export interface SalesOrderRefund {
   created_at: string
   // Paying it back (#295 part 2). Optional: older fixtures omit them.
   dispatch_state?: SalesOrderRefundDispatchState
-  // The route that pays it back (stripe, revolut); '' when by hand.
+  // The route that pays it back (stripe, revolut, woocommerce); '' when by hand.
   route?: string
   attempts?: number
   last_attempt_at?: string | null

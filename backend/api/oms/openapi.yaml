@@ -2211,7 +2211,7 @@ components:
             automatic route. failed: the route refused (last_error). check_by_hand: unclear whether the route
             paid, look there before paying (check_outcome). paid_by_hand: staff marked it paid. not_needed:
             dismissed (dispatch_note).
-        route: { type: string, description: "The route that pays it back (e.g. stripe, revolut); empty when the order has none." }
+        route: { type: string, description: "The route that pays it back (stripe, revolut: CommerceOS's own payment connection; woocommerce: the shop's refund API, for an order paid online there); empty when the order has none." }
         attempts: { type: integer, description: "How many times it was sent to its route." }
         last_attempt_at: { type: string, format: date-time, nullable: true }
         last_error: { type: string, description: "The route's last answer when it refused or was unclear; empty when none." }
@@ -2226,7 +2226,7 @@ components:
             still be handled late. amount_differs: the route has it for another amount. not_paid: the route
             recorded it without paying. none_found: nothing that could be it (Try again). never_sent: recorded
             before automatic refunds; never sent by itself.
-        channel_refund_reference: { type: string, description: "The route's own refund id, once matched or confirmed." }
+        channel_refund_reference: { type: string, description: "The route's own refund id, once matched or confirmed (woocommerce: '<connection id>:<shop refund id>')." }
         channel_amount_minor_units: { type: integer, format: int64, nullable: true, description: "The amount the route confirmed, when it did." }
         dispatch_note: { type: string, description: "Staff's reason to dismiss it or undo marking it paid." }
         can_try_again: { type: boolean, description: "Try again is offered (POST .../try-again)." }

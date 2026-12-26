@@ -2,6 +2,7 @@ package oms_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -249,6 +250,27 @@ func TestRefundDispatch_anUnreachableChannelSendsNothingAndTheRefundWaits(t *tes
 	f.channel.readFails = 0
 	f.run()
 	assert.Equal(t, omsDomain.DispatchPaidAutomatically, f.store.get("r1").DispatchState, "completed afterwards")
+	f.assertNeverTwice()
+}
+
+// A route that can't tell whether it still refunds the order (its lookup
+// of where the order came from failed) sends nothing and fails nothing:
+// the refund waits and is sent once the route can tell.
+func TestRefundDispatch_aRouteThatCannotTellSendsNothingAndTheRefundWaits(t *testing.T) {
+	f := newDispatchFixture(t, dispatchRefund("r1", 545, dispatchStart))
+	f.channel.canErr = errors.New("db down")
+
+	f.run()
+
+	r := f.store.get("r1")
+	assert.Zero(t, f.channel.calls)
+	assert.Equal(t, omsDomain.DispatchPending, r.DispatchState)
+	assert.Contains(t, r.LastError, "db down")
+
+	f.channel.canErr = nil
+	f.later(time.Hour)
+	f.run()
+	assert.Equal(t, omsDomain.DispatchPaidAutomatically, f.store.get("r1").DispatchState)
 	f.assertNeverTwice()
 }
 

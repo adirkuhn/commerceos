@@ -123,7 +123,15 @@ func (d *RefundDispatcher) Dispatch(ctx context.Context, claimed omsDomain.Sales
 		return fmt.Errorf("refundDispatch: %w", err)
 	}
 	route, ok := d.Routes.ByKey(claimed.Route)
-	if !ok || !route.CanRefund(*order) {
+	can := false
+	if ok {
+		if can, err = route.CanRefund(ctx, *order); err != nil {
+			until := d.now().Add(refundReadBackoff)
+			return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideWait, until: &until,
+				reason: "could not tell whether the order can still be refunded through " + claimed.Route + ", nothing sent: " + err.Error()})
+		}
+	}
+	if !can {
 		return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideFail,
 			reason: "the order can't be refunded through " + claimed.Route + " any more (the connection or shop changed)"})
 	}
@@ -247,7 +255,10 @@ func (d *RefundDispatcher) check(ctx context.Context, salesOrderID, refundID str
 	if err := checkable(*r, d.now()); err != nil {
 		return nil, nil, err
 	}
-	route, ok := d.routeOf(*r, *order)
+	route, ok, err := d.routeOf(ctx, *r, *order)
+	if err != nil {
+		return nil, nil, fmt.Errorf("checkSalesOrderRefund: %w: %v", omsDomain.ErrRefundChannelUnreachable, err)
+	}
 	if !ok {
 		return nil, nil, omsDomain.ErrRefundNotCheckable
 	}

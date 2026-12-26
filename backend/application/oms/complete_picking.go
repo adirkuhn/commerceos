@@ -105,7 +105,7 @@ type skuFinderForShortfallNames interface {
 // refundRouteFinder is omsDomain.RefundRoutes (ISP): which route, if any,
 // pays an order's refunds back -- the refund replay only stores it.
 type refundRouteFinder interface {
-	RouteKeyFor(order omsDomain.SalesOrder) string
+	RouteKeyFor(ctx context.Context, order omsDomain.SalesOrder) (string, error)
 }
 
 // CompletePickingUseCase is the scanner app's "Finish" action -- and the
