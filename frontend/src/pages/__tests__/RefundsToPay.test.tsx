@@ -51,7 +51,8 @@ beforeEach(() => {
     if (url.pathname.endsWith('/sales-order-refunds')) data = listOf(rows)
     else if (url.pathname.endsWith('/sales-channels')) data = [{ id: 'ch-1', name: 'Example shop' }]
     else if (url.pathname.endsWith('/mark-paid')) {
-      const id = url.pathname.split('/').at(-2)
+      const parts = url.pathname.split('/')
+      const id = parts[parts.length - 2]
       rows = rows.filter(r => r.refund.id !== id)
       data = { ...woo.refund, state: 'paid', dispatch_state: 'paid_by_hand' }
     }

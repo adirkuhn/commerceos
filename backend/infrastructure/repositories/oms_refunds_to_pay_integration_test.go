@@ -68,9 +68,10 @@ func TestRefundsToPayRepo_Integration_ListsOpenRefundsWithTheirOrder(t *testing.
 	t.Parallel()
 	db, dsn := newIntegrationDBAndDSN(t)
 	_, ctx := newTestTenant()
-	wooOrder, wooLine := seedRefundOrder(t, db, ctx)
+	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	wooOrder, wooLine := seedRefundOrderWith(t, db, ctx, skuID, warehouseID)
 	channelID := seedWooOrigin(t, db, ctx, wooOrder, "https://shop.example")
-	manualOrder, manualLine := seedRefundOrder(t, db, ctx)
+	manualOrder, manualLine := seedRefundOrderWith(t, db, ctx, skuID, warehouseID)
 
 	base := time.Now().Add(-time.Hour)
 	refund := func(orderID, lineID string, amount int64, route string, state omsDomain.DispatchState, at time.Duration) omsDomain.SalesOrderRefund {

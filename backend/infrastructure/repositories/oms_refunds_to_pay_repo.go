@@ -30,17 +30,19 @@ func NewRefundsToPayRepo(db *gorm.DB) *RefundsToPayRepo { return &RefundsToPayRe
 const refundDispatchSQL = `CASE WHEN r.dispatch_state IN ('paid_automatically', 'paid_by_hand', 'not_needed', '') THEN 'check_by_hand' ELSE r.dispatch_state END`
 
 type refundToPayRow struct {
-	salesOrderRefundModel `gorm:"embedded"`
-	OrderNumber           string    `gorm:"column:order_number"`
-	OrderedAt             time.Time `gorm:"column:ordered_at"`
-	CustomerID            *string   `gorm:"column:customer_id"`
-	CustomerName          string    `gorm:"column:customer_name"`
-	PaymentMethod         string    `gorm:"column:payment_method"`
-	SalesChannelID        *string   `gorm:"column:sales_channel_id"`
-	SalesChannel          string    `gorm:"column:sales_channel"`
-	Origin                string    `gorm:"column:origin"`
-	ExternalOrderID       string    `gorm:"column:external_order_id"`
-	StoreURL              string    `gorm:"column:store_url"`
+	// A named, exported field: GORM skips an unexported embedded struct,
+	// which left every refund column unread.
+	Refund          salesOrderRefundModel `gorm:"embedded"`
+	OrderNumber     string                `gorm:"column:order_number"`
+	OrderedAt       time.Time             `gorm:"column:ordered_at"`
+	CustomerID      *string               `gorm:"column:customer_id"`
+	CustomerName    string                `gorm:"column:customer_name"`
+	PaymentMethod   string                `gorm:"column:payment_method"`
+	SalesChannelID  *string               `gorm:"column:sales_channel_id"`
+	SalesChannel    string                `gorm:"column:sales_channel"`
+	Origin          string                `gorm:"column:origin"`
+	ExternalOrderID string                `gorm:"column:external_order_id"`
+	StoreURL        string                `gorm:"column:store_url"`
 }
 
 type refundStateCount struct {
@@ -134,7 +136,7 @@ func (r *RefundsToPayRepo) ListToPay(ctx context.Context, f omsDomain.RefundsToP
 	}
 	for _, row := range rows {
 		item := omsDomain.RefundToPay{
-			Refund: row.salesOrderRefundModel.toDomain(), OrderNumber: row.OrderNumber, OrderedAt: row.OrderedAt,
+			Refund: row.Refund.toDomain(), OrderNumber: row.OrderNumber, OrderedAt: row.OrderedAt,
 			CustomerID: row.CustomerID, CustomerName: row.CustomerName, PaymentMethod: row.PaymentMethod,
 			SalesChannelID: row.SalesChannelID, SalesChannel: row.SalesChannel, Origin: row.Origin, ExternalOrderID: row.ExternalOrderID,
 		}
