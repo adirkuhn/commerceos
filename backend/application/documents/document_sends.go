@@ -10,6 +10,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/docsend"
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/events"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -43,6 +44,8 @@ type sendable struct {
 	// doc is the document as printed; refused when it cannot be sent.
 	doc                        func(ctx context.Context, id string) (documents.Document, error)
 	sent, scheduled, cancelled events.ActionType
+	// source is what its emails are in the Sent list.
+	source mcDomain.SentEmailSource
 }
 
 func (s *Service) sendable(kind SendKind) (sendable, error) {
@@ -52,13 +55,15 @@ func (s *Service) sendable(kind SendKind) (sendable, error) {
 			return sendable{}, ErrNoSends
 		}
 		return sendable{repo: s.d.QuoteSends, doc: s.finalQuote,
-			sent: events.QuoteSent, scheduled: events.QuoteSendScheduled, cancelled: events.QuoteSendCancelled}, nil
+			sent: events.QuoteSent, scheduled: events.QuoteSendScheduled, cancelled: events.QuoteSendCancelled,
+			source: mcDomain.SentEmailSourceQuote}, nil
 	case SendOrder:
 		if s.d.OrderSends == nil {
 			return sendable{}, ErrNoSends
 		}
 		return sendable{repo: s.d.OrderSends, doc: s.orderDocument,
-			sent: events.SalesOrderSent, scheduled: events.SalesOrderSendScheduled, cancelled: events.SalesOrderSendCancelled}, nil
+			sent: events.SalesOrderSent, scheduled: events.SalesOrderSendScheduled, cancelled: events.SalesOrderSendCancelled,
+			source: mcDomain.SentEmailSourceOrder}, nil
 	}
 	return sendable{}, ErrNoSends
 }
@@ -139,7 +144,7 @@ func (s *Service) SendDocument(ctx context.Context, kind SendKind, id string, in
 	}
 	if snd.Sending() {
 		to, _ := docsend.CleanRecipients(in.Recipients)
-		if err := s.finishDocumentEmail(ctx, k, d.Number, snd, s.emailWithLink(ctx, d, *snd, to, in.Subject, in.Body)); err != nil {
+		if err := s.finishDocumentEmail(ctx, k, d.Number, snd, s.emailWithLink(ctx, k, d, snd, to, in.Subject, in.Body)); err != nil {
 			return nil, fmt.Errorf("sendDocument: %w", err)
 		}
 	}
@@ -147,8 +152,8 @@ func (s *Service) SendDocument(ctx context.Context, kind SendKind, id string, in
 }
 
 // emailWithLink emails the document, with a fresh link to answer it
-// online when the send asks for one.
-func (s *Service) emailWithLink(ctx context.Context, d documents.Document, snd docsend.Send, to []string, subject, body string) error {
+// online when the send asks for one; snd keeps each email's Message-ID.
+func (s *Service) emailWithLink(ctx context.Context, k sendable, d documents.Document, snd *docsend.Send, to []string, subject, body string) error {
 	link := ""
 	if snd.Online {
 		var err error
@@ -156,7 +161,9 @@ func (s *Service) emailWithLink(ctx context.Context, d documents.Document, snd d
 			return err
 		}
 	}
-	return s.emailDocument(ctx, d, to, subject, body, link)
+	var err error
+	snd.MessageIDs, err = s.emailDocument(ctx, k.source, d, to, subject, body, link)
+	return err
 }
 
 // finishDocumentEmail records how a claimed email ended: failed (sent is
@@ -255,7 +262,7 @@ func (s *Service) SendPlannedDocument(ctx context.Context, kind SendKind, id, se
 	}
 	d, err := k.doc(ctx, id)
 	if err == nil {
-		err = s.emailWithLink(ctx, d, *snd, snd.Recipients, snd.Subject, snd.Body)
+		err = s.emailWithLink(ctx, k, d, snd, snd.Recipients, snd.Subject, snd.Body)
 	}
 	if err := s.finishDocumentEmail(ctx, k, d.Number, snd, err); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
@@ -292,26 +299,20 @@ func (s *Service) recordSend(ctx context.Context, k sendable, number string, snd
 }
 
 // emailDocument emails the document to each address with its PDF, and
-// the link to answer it online when there is one.
-func (s *Service) emailDocument(ctx context.Context, d documents.Document, to []string, subject, body, link string) error {
+// the link to answer it online when there is one. It returns the
+// Message-ID of each email it sent or tried, in the order of to.
+func (s *Service) emailDocument(ctx context.Context, source mcDomain.SentEmailSource, d documents.Document, to []string, subject, body, link string) ([]string, error) {
 	msg, err := checkSend(SendInput{To: firstOr(to), Subject: subject, Message: body})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if link != "" {
 		msg = withQuoteLink(msg, d, link)
 	}
 	pdf, err := s.render(ctx, d)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: pdf.Name, ContentType: "application/pdf", Data: pdf.Data}}
-	msg = fromSender(msg, d.Sender)
-	for _, addr := range to {
-		msg.To = addr
-		if err := s.d.Mailer.Send(ctx, msg); err != nil {
-			return err
-		}
-	}
-	return nil
+	return s.mailEach(ctx, source, fromSender(msg, d.Sender), to)
 }
