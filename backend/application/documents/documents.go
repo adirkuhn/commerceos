@@ -6,6 +6,7 @@ package documents
 import (
 	"context"
 	"fmt"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"net/mail"
 	"strings"
 	"time"
@@ -15,7 +16,6 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
-	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/customfields"
@@ -26,6 +26,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/quotes"
 	"github.com/adirkuhn/commerceos/domain/senders"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -158,7 +159,11 @@ type Deps struct {
 	// Mailer sends as the shop (its own email connection, else the
 	// platform's).
 	Mailer messaging.Client
-	Outbox eventrecord.Enqueuer
+	// History saves the emails that are not a document's own sends
+	// (payment reminders, signed quotes) in the shop's sent-message
+	// history before they go; nil saves nothing.
+	History sentMessageKeeper
+	Outbox  eventrecord.Enqueuer
 	// Now is the time; nil is the clock's.
 	Now func() time.Time
 }
@@ -289,7 +294,7 @@ func (s *Service) SendQuote(ctx context.Context, id string, in SendInput) error 
 	if d.Draft {
 		return fmt.Errorf("sendQuote: %w", quotes.ErrQuoteIsDraft)
 	}
-	if err := s.send(ctx, d, msg); err != nil {
+	if err := s.send(ctx, d, msg, keptAs{}); err != nil {
 		return fmt.Errorf("sendQuote: %w", err)
 	}
 	return s.record(ctx, events.QuoteSent, id, d.Number)
@@ -592,13 +597,49 @@ func (s *Service) render(ctx context.Context, d documents.Document) (*File, erro
 	return &File{Name: s.d.Renderer.Filename(d), Data: data}, nil
 }
 
-func (s *Service) send(ctx context.Context, d documents.Document, msg messaging.Message) error {
+func (s *Service) send(ctx context.Context, d documents.Document, msg messaging.Message, kept keptAs) error {
 	f, err := s.render(ctx, d)
 	if err != nil {
 		return err
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: f.Name, ContentType: "application/pdf", Data: f.Data}}
-	return s.d.Mailer.Send(ctx, fromSender(msg, d.Sender))
+	return s.mailKept(ctx, fromSender(msg, d.Sender), kept)
+}
+
+// sentMessageKeeper saves a message in the shop's sent-message history
+// before it goes (application/messagecenter.RecordSentEmailUseCase.Keep):
+// one it cannot save is not sent.
+type sentMessageKeeper interface {
+	Keep(ctx context.Context, e mcDomain.SentEmail, send func(context.Context) error) error
+}
+
+// keptAs is how an email is kept in the sent-message history: what sent
+// it, what it is about and -- for one sent by itself -- the key that has
+// it sent once. No source keeps nothing (a document's own send).
+type keptAs struct {
+	source                   mcDomain.SentEmailSource
+	salesOrderID, customerID string
+	dedupeKey                string
+}
+
+// mailKept sends msg, saved in the history first as kept says. The PDF
+// it carries is the document's own and not copied.
+func (s *Service) mailKept(ctx context.Context, msg messaging.Message, kept keptAs) error {
+	send := func(ctx context.Context) error { return s.d.Mailer.Send(ctx, msg) }
+	if s.d.History == nil || kept.source == "" {
+		return send(ctx)
+	}
+	return s.d.History.Keep(ctx, mcDomain.SentEmail{
+		Source: kept.source, Channel: messaging.ChannelEmail, Recipient: msg.To, Subject: msg.Subject, HTMLBody: msg.HTMLBody,
+		SalesOrderID: kept.salesOrderID, CustomerID: kept.customerID, DedupeKey: kept.dedupeKey,
+	}, send)
+}
+
+func deref(id *string) string {
+	if id == nil {
+		return ""
+	}
+	return *id
 }
 
 func (s *Service) record(ctx context.Context, action events.ActionType, id, number string) error {

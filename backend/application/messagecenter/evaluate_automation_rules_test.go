@@ -33,6 +33,8 @@ type evalDeps struct {
 	profile      *settingsDomain.CompanyProfile
 	settings     *settingsDomain.TenantSettings
 	history      *recordedEmails
+	// txs is how many transactions the use case opens (1 by default).
+	txs int
 }
 
 type fakeLineItems struct {
@@ -116,7 +118,7 @@ func newEvalUseCase(t *testing.T, d evalDeps) *appmc.EvaluateAutomationRulesUseC
 	}
 	store := appmc.StoreSources{CompanyProfile: fixedProfile{d.profile}, Settings: fixedSettings{d.settings}}
 	uc := appmc.NewEvaluateAutomationRulesUseCase(
-		newMockGormDB(t, 1), d.ruleRepo, d.templateRepo, orders, store, d.conns,
+		newMockGormDB(t, max(d.txs, 1)), d.ruleRepo, d.templateRepo, orders, store, d.conns,
 		&fakeEvolutionAPIClientFactory{client: d.evoClient}, testEncryptionSecret,
 		d.emailFactory, d.emailClient, d.staff,
 	)

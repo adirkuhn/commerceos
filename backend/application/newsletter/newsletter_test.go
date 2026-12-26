@@ -154,6 +154,8 @@ func TestSubscribe_sendsAConfirmationLink(t *testing.T) {
 	assert.Contains(t, m.HTMLBody, "https://shop.test/store/chan-1/newsletter/confirm?token=tok1")
 	assert.Contains(t, m.HTMLBody, "Ann&#39;s &lt;Shop&gt;", "store name is HTML-escaped")
 	assert.NotContains(t, m.HTMLBody, "<Shop>")
+	assert.NotContains(t, m.Kept.Body, "tok1", "the sent-message history keeps it without the working link")
+	assert.Contains(t, m.Kept.Body, "Ann&#39;s &lt;Shop&gt;")
 	s, _ := w.repo.FindByEmail(ctx, "ann@example.com")
 	assert.Equal(t, newsletter.StatusPending, s.Status)
 	assert.Equal(t, newsletter.HashToken("tok1"), s.ConfirmTokenHash)

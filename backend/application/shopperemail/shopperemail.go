@@ -70,6 +70,10 @@ func escaped(l locale.Locale, key string, params map[string]string) string {
 }
 
 // SignIn is the magic-link email.
+// LinkNotKept stands for a working link (sign-in, confirmation) in the
+// copy of an email the sent-message history keeps.
+const LinkNotKept = "#link-not-kept"
+
 func SignIn(l locale.Locale, link string) (subject, htmlBody string) {
 	return text(l, "signIn.subject", nil),
 		fmt.Sprintf(`<p>%s</p><p><a href="%s">%s</a></p>`,

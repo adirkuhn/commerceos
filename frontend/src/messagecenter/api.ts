@@ -1,7 +1,7 @@
 import type {
   MessageTemplate, CreateMessageTemplateInput, UpdateMessageTemplateInput,
   MessageTrigger, PreviewTemplateInput, TemplatePreview, MessageTemplateDefault,
-  SentEmail, SentEmailFilter, SentEmailList,
+  SentEmail, SentEmailFilter, SentEmailList, SentEmailSettings,
   AutomationRule, CreateAutomationRuleInput, UpdateAutomationRuleInput,
   APIResponse,
 } from './types'
@@ -118,4 +118,24 @@ export function deleteSentEmail(token: string, id: string): Promise<null> {
 
 export function deleteSentEmails(token: string, ids: string[]): Promise<{ deleted: number }> {
   return request<{ deleted: number }>(`${apiBase()}/sent-emails/bulk-delete`, { method: 'POST', body: JSON.stringify({ ids }) }, token)
+}
+
+// exportSentEmails reads every message sent to the customer, with its
+// body, oldest first: their part of a personal data export.
+export function exportSentEmails(token: string, customerId: string): Promise<SentEmail[]> {
+  return request<SentEmail[]>(`${apiBase()}/sent-emails/export?customer_id=${encodeURIComponent(customerId)}`, { method: 'GET' }, token)
+}
+
+// eraseSentEmails deletes the customer's saved messages (document emails
+// stay with their document) and says how many went.
+export function eraseSentEmails(token: string, customerId: string): Promise<{ deleted: number }> {
+  return request<{ deleted: number }>(`${apiBase()}/sent-emails/erase`, { method: 'POST', body: JSON.stringify({ customer_id: customerId }) }, token)
+}
+
+export function getSentEmailSettings(token: string): Promise<SentEmailSettings> {
+  return request<SentEmailSettings>(`${apiBase()}/sent-email-settings`, { method: 'GET' }, token)
+}
+
+export function updateSentEmailSettings(token: string, settings: SentEmailSettings): Promise<SentEmailSettings> {
+  return request<SentEmailSettings>(`${apiBase()}/sent-email-settings`, { method: 'PUT', body: JSON.stringify(settings) }, token)
 }

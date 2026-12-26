@@ -122,14 +122,14 @@
     "when": "Als dit gebeurt"
   },
   "sent": {
-    "search": "Zoek op ontvanger, onderwerp of factuurnummer",
+    "search": "Zoek op ontvanger, onderwerp of factuur-, offerte- of ordernummer",
     "allStatuses": "Alle statussen",
     "allSources": "Alle bronnen",
     "from": "Van",
     "to": "Tot",
-    "count_one": "{{count}} e-mail",
-    "count_other": "{{count}} e-mails",
-    "empty": "Nog geen e-mails.",
+    "count_one": "{{count}} bericht",
+    "count_other": "{{count}} berichten",
+    "empty": "Nog geen berichten.",
     "pageOf": "Pagina {{page}} van {{pages}}",
     "previousPage": "Vorige pagina",
     "nextPage": "Volgende pagina",
@@ -141,8 +141,8 @@
     "select": "“{{subject}}” selecteren",
     "deleteSelected_one": "{{count}} verwijderen",
     "deleteSelected_other": "{{count}} verwijderen",
-    "deleteTitle_one": "Deze e-mail uit de geschiedenis verwijderen?",
-    "deleteTitle_other": "{{count}} e-mails uit de geschiedenis verwijderen?",
+    "deleteTitle_one": "Dit bericht uit de geschiedenis verwijderen?",
+    "deleteTitle_other": "{{count}} berichten uit de geschiedenis verwijderen?",
     "deleteMessage": "Ze worden definitief verwijderd. De ontvangers houden hun kopie.",
     "deleteConfirm": "Verwijderen",
     "bodyTitle": "E-mail zoals verzonden",
@@ -161,7 +161,13 @@
       "sign_in_link": "Inloglink winkel",
       "newsletter": "Nieuwsbrief",
       "supplier_issues": "Leveranciersproblemen",
-      "invoice": "Factuur"
+      "invoice": "Factuur",
+      "quote": "Offerte",
+      "order": "Orderbevestiging",
+      "payment_reminder": "Betalingsherinnering",
+      "signed_quote": "Getekende offerte",
+      "order_update": "Orderupdate",
+      "whatsapp_bot": "WhatsApp-assistent"
     },
     "reason": {
       "noRecipient": "Niemand om naar te sturen (geen e-mail van de klant en geen extra ontvangers)",
@@ -171,7 +177,58 @@
     "invoiceNumber": "Factuur {{number}}",
     "creditNoteNumber": "Creditnota {{number}}",
     "invoiceAttached": "De factuur-pdf zat als bijlage bij de e-mail.",
-    "noInvoiceBody": "Deze e-mail is verstuurd voordat factuur-e-mails bewaard werden. Ontvangers en bericht zijn daarom niet bekend."
+    "noInvoiceBody": "Deze e-mail is verstuurd voordat factuur-e-mails bewaard werden. Ontvangers en bericht zijn daarom niet bekend.",
+    "allChannels": "Alle kanalen",
+    "colChannel": "Kanaal",
+    "colAbout": "Over",
+    "colCustomer": "Klant",
+    "sentBy": "Verstuurd door",
+    "whatsappBodyTitle": "WhatsApp-bericht zoals verzonden",
+    "noDocumentBody": "Deze e-mail is verstuurd voordat het bericht bewaard werd.",
+    "quoteNumber": "Offerte {{number}}",
+    "orderNumber": "Order {{number}}",
+    "channel": {
+      "email": "E-mail",
+      "whatsapp": "WhatsApp"
+    },
+    "statusHint": {
+      "unknown": "Meer dan 15 minuten geleden bewaard als wordt verstuurd en nooit afgerond. Misschien is het verstuurd, misschien niet. Het wordt nooit vanzelf opnieuw verstuurd.",
+      "sending": "Bewaard en wordt nu verstuurd."
+    },
+    "filter": {
+      "order": "Order {{label}}",
+      "thisOrder": "Deze order",
+      "customer": "Klant {{label}}",
+      "thisCustomer": "Deze klant",
+      "remove": "Filter verwijderen: {{label}}"
+    },
+    "card": {
+      "title": "Berichten",
+      "empty": "Nog geen berichten verstuurd.",
+      "seeAll": "Alles bekijken",
+      "more": "{{shown}} van {{total}}"
+    },
+    "personal": {
+      "export": "Berichten exporteren",
+      "erase": "Berichten wissen",
+      "eraseTitle": "De berichten aan deze klant wissen?",
+      "eraseMessage": "Elke bewaarde e-mail en elk WhatsApp-bericht aan deze klant wordt definitief verwijderd. E-mails van facturen, creditnota’s, offertes en orderbevestigingen blijven bij hun document.",
+      "eraseConfirm": "Wissen",
+      "erased_one": "{{count}} bericht gewist.",
+      "erased_other": "{{count}} berichten gewist."
+    },
+    "keep": {
+      "title": "Verzonden berichten bewaren",
+      "forever": "Altijd",
+      "days": "Een aantal dagen",
+      "daysInput": "Dagen",
+      "save": "Opslaan",
+      "saved": "Opgeslagen.",
+      "invalid": "Vul een aantal dagen in van 1 tot 36500.",
+      "hint": "Oudere berichten worden één keer per dag verwijderd. E-mails van facturen, offertes en orders blijven bij hun document.",
+      "daysValue_one": "{{count}} dag",
+      "daysValue_other": "{{count}} dagen"
+    }
   },
   "tabs": {
     "conversations": "Gesprekken",

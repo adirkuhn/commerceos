@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-491 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+496 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -401,11 +401,16 @@ Payload (`events.EntityAction`):
 | `messagecenter.automation_rule.created` | action | An automation rule (send a template when an event happens) was created. data: name, trigger_subject, template_id. | envelope |
 | `messagecenter.automation_rule.deleted` | action | An automation rule was deleted. data: name. | envelope |
 | `messagecenter.automation_rule.updated` | action | An automation rule changed (changes: name, trigger_subject, conditions, template_id, channel_override, enabled). | envelope |
+| `messagecenter.customer_sent_emails.erased` | action | The saved messages to a customer were erased (their personal data). data: deleted. | envelope |
 | `messagecenter.message_template.created` | action | A message template was created. data: name, category, channels. | envelope |
 | `messagecenter.message_template.deleted` | action | A message template was deleted. data: name. | envelope |
 | `messagecenter.message_template.updated` | action | A message template changed (changes: name, category, channels, subject, body, enabled). | envelope |
-| `messagecenter.sent_email.deleted` | action | An entry was deleted from the sent-email history. | envelope |
-| `messagecenter.sent_email.recorded` | action | An email was sent, failed or was skipped and is now in the sent-email history. data: source, status, trigger_subject. | envelope |
+| `messagecenter.sent_email.deleted` | action | An entry was deleted from the sent-message history. | envelope |
+| `messagecenter.sent_email.failed` | action | A saved message could not be sent; it is not sent again by itself. data: source, channel. | envelope |
+| `messagecenter.sent_email.recorded` | action | A message (email or WhatsApp) was saved in the sent-message history: as sending, just before it goes, or skipped by an automation rule. data: source, channel, status, trigger_subject. | envelope |
+| `messagecenter.sent_email.sent` | action | A saved message was accepted by the mail server or WhatsApp connection. data: source, channel. | envelope |
+| `messagecenter.sent_email_history.purged` | action | Saved messages older than the shop keeps them were deleted. data: deleted, keep_days. | envelope |
+| `messagecenter.sent_email_settings.updated` | action | How long the shop keeps its sent messages changed (changes: keep_days). | envelope |
 
 ### newsletter
 

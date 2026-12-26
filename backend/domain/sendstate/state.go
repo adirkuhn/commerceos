@@ -9,6 +9,7 @@ package sendstate
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -108,4 +109,26 @@ func KeyFor(action, documentID string) string {
 	}
 	sum := sha256.Sum256([]byte(k))
 	return "h:" + hex.EncodeToString(sum[:])
+}
+
+// MaxFailReason is the most characters of a failed message's reason kept.
+const MaxFailReason = 500
+
+// credentialsInURL is the user and password part of an address
+// (scheme://user:password@host).
+var credentialsInURL = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@`)
+
+// FailReason is err as kept with a failed email, for the shop to read:
+// the mail server's (or the app's) words on one line, without any
+// user:password in an address, and at most MaxFailReason characters.
+// The mail client never puts its password in an error; this makes sure.
+func FailReason(err error) string {
+	if err == nil {
+		return ""
+	}
+	text := credentialsInURL.ReplaceAllString(strings.Join(strings.Fields(err.Error()), " "), "${1}***@")
+	if r := []rune(text); len(r) > MaxFailReason {
+		text = string(r[:MaxFailReason-1]) + "…"
+	}
+	return text
 }

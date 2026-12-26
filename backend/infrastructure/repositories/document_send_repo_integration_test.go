@@ -108,8 +108,8 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 		require.NoError(t, repo.Update(ctx, planned))
 		got, err := repo.Get(ctx, qA.ID, planned.ID)
 		require.NoError(t, err)
-		assert.Empty(t, got.Recipients, "the email is forgotten once sent")
-		assert.Empty(t, got.Subject)
+		assert.Equal(t, []string{"a@example.com", "b.c+tag@example.com"}, got.Recipients, "the email is kept once sent: the one record of it")
+		assert.Equal(t, "Quote", got.Subject)
 		assert.Equal(t, at, *got.SentAt)
 		q, err := quoteRepo.FindByID(ctx, qA.ID)
 		require.NoError(t, err)
@@ -134,9 +134,13 @@ func TestQuoteSendRepo_Integration(t *testing.T) {
 		return nil
 	})
 	assert.Error(t, tenant.WithTenant(ctxA, db, func(ctx context.Context) error {
-		return db.WithContext(ctx).Exec(`INSERT INTO quote_sends (tenant_id, quote_id, method, recipients, sent_at) VALUES (?, ?, 'email', '{x@example.com}', now())`,
+		return inTx(ctx).Exec(`INSERT INTO quote_sends (tenant_id, quote_id, method, recipients, sent_at) VALUES (?, ?, 'manual', '{x@example.com}', now())`,
 			tenantA, qA.ID).Error
-	}), "a sent email keeps no addresses")
+	}), "a send marked by hand keeps no addresses")
+	require.NoError(t, tenant.WithTenant(ctxA, db, func(ctx context.Context) error {
+		return inTx(ctx).Exec(`INSERT INTO quote_sends (tenant_id, quote_id, method, recipients, sent_at) VALUES (?, ?, 'email', '{x@example.com}', now())`,
+			tenantA, qA.ID).Error
+	}), "a sent email keeps its addresses")
 	assert.Error(t, tenant.WithTenant(ctxA, db, func(ctx context.Context) error {
 		return db.WithContext(ctx).Exec(`INSERT INTO quote_sends (tenant_id, quote_id, method, scheduled_for) VALUES (?, ?, 'manual', now())`,
 			tenantA, qA.ID).Error

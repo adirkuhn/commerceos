@@ -21,6 +21,7 @@ import (
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/webhooks"
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -85,6 +86,15 @@ type HandleInboundMessageUseCase struct {
 	aiIntentResolver aiIntentResolver
 	resolveSKU       skuQueryResolver
 	outbox           eventrecord.Enqueuer
+	// history saves each reply before it goes; nil saves nothing.
+	history sentMessageKeeper
+}
+
+// WithHistory saves every reply in the shop's sent-message history before
+// it goes.
+func (uc *HandleInboundMessageUseCase) WithHistory(h sentMessageKeeper) *HandleInboundMessageUseCase {
+	uc.history = h
+	return uc
 }
 
 func NewHandleInboundMessageUseCase(
@@ -106,6 +116,13 @@ func NewHandleInboundMessageUseCase(
 		aiIntentResolver: aiIntentResolver, resolveSKU: resolveSKU,
 		outbox: outbox,
 	}
+}
+
+func deref(id *string) string {
+	if id == nil {
+		return ""
+	}
+	return *id
 }
 
 func customerIDPtr(customer *customersDomain.Customer) *string {
@@ -185,7 +202,9 @@ func (uc *HandleInboundMessageUseCase) Execute(ctx context.Context, envelope web
 		return fmt.Errorf("handleInboundMessage: build reply: %w", err)
 	}
 
-	if err := client.SendText(ctx, phone, reply); err != nil {
+	kept := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceWhatsAppBot, CustomerID: deref(customerIDPtr(customer)),
+		DedupeKey: "whatsapp_bot:" + envelope.EventID}
+	if err := sendKept(ctx, uc.history, client, kept, phone, reply); err != nil {
 		return fmt.Errorf("handleInboundMessage: send reply: %w", err)
 	}
 

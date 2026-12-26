@@ -47,6 +47,7 @@ import { apiErrorText } from '../api/apiErrorText'
 import { channelLabel } from '../dashboard/widgets'
 import { FulfilmentLegs } from './FulfilmentLegs'
 import { LocalDeliveryCard } from '../deliveries/LocalDeliveryCard'
+import { SentMessagesCard } from '../messagecenter/sent/SentMessagesCard'
 
 // ── Sales Order Detail Page ──────────────────────────────────────────────────
 
@@ -360,6 +361,9 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                     ))}
                   </div>
                 )}
+
+                <SentMessagesCard filter={{ sales_order_id: detail.sales_order.id }} version={sendsVersion}
+                  className="rounded-lg border border-line bg-raised shadow-panel p-4 space-y-2 text-xs" />
               </div>
 
               {/* Aside column: what the shop sees but the customer does not */}

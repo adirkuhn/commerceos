@@ -16,7 +16,19 @@ var (
 		"An automation rule was deleted. data: name.")
 	// The recipient address is never in these -- read the row by entity_id.
 	SentEmailRecorded = defineAction("messagecenter.sent_email.recorded",
-		"An email was sent, failed or was skipped and is now in the sent-email history. data: source, status, trigger_subject.")
+		"A message (email or WhatsApp) was saved in the sent-message history: as sending, just before it goes, or skipped by an automation rule. data: source, channel, status, trigger_subject.")
+	SentEmailSent = defineAction("messagecenter.sent_email.sent",
+		"A saved message was accepted by the mail server or WhatsApp connection. data: source, channel.")
+	SentEmailFailed = defineAction("messagecenter.sent_email.failed",
+		"A saved message could not be sent; it is not sent again by itself. data: source, channel.")
 	SentEmailDeleted = defineAction("messagecenter.sent_email.deleted",
-		"An entry was deleted from the sent-email history.")
+		"An entry was deleted from the sent-message history.")
+	// entity_id is the customer.
+	CustomerSentEmailsErased = defineAction("messagecenter.customer_sent_emails.erased",
+		"The saved messages to a customer were erased (their personal data). data: deleted.")
+	// entity_id is the tenant.
+	SentEmailHistoryPurged = defineAction("messagecenter.sent_email_history.purged",
+		"Saved messages older than the shop keeps them were deleted. data: deleted, keep_days.")
+	SentEmailSettingsUpdated = defineAction("messagecenter.sent_email_settings.updated",
+		"How long the shop keeps its sent messages changed (changes: keep_days).")
 )

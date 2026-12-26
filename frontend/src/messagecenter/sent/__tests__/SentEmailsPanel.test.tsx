@@ -17,17 +17,22 @@ vi.mock('../../api', () => ({
   getSentEmail: vi.fn(),
   deleteSentEmail: vi.fn(),
   deleteSentEmails: vi.fn(),
+  getSentEmailSettings: vi.fn(),
+  updateSentEmailSettings: vi.fn(),
 }))
+vi.mock('../../../team/api', () => ({ listMembers: vi.fn(() => Promise.resolve([{ user_id: 'u-1', first_name: 'Sam', last_name: 'Staff', email: 'sam@example.com' }])) }))
 
 vi.mock('../../../modules/ModulesProvider', () => ({ useModules: () => ({ isOn: () => true }) }))
 vi.mock('../../../invoices/api', () => ({ getInvoice: vi.fn(() => new Promise(() => {})) }))
+vi.mock('../../../oms/api', () => ({ getSalesOrder: vi.fn(() => new Promise(() => {})) }))
 
 import * as api from '../../api'
 
 function entry(overrides: Partial<SentEmailSummary> = {}): SentEmailSummary {
   return {
-    id: 'e1', source: 'automation', recipient: 'ana@example.com', subject: 'Order #1001 confirmed', status: 'sent', reason: '',
+    id: 'e1', source: 'automation', channel: 'email', recipient: 'ana@example.com', subject: 'Order #1001 confirmed', status: 'sent', reason: '',
     rule_id: 'r1', template_id: 't1', trigger_subject: 'storefront.order.placed', invoice_id: '', invoice_number: '', credit_note: false,
+    quote_id: '', quote_number: '', sales_order_id: '', order_number: '', customer_id: '', customer_name: '', sent_by: '',
     created_at: '2026-10-12T09:30:00Z', ...overrides,
   }
 }
@@ -38,6 +43,7 @@ function page(items: SentEmailSummary[], total = items.length): SentEmailList {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  vi.mocked(api.getSentEmailSettings).mockResolvedValue({ keep_days: null })
   vi.mocked(api.listSentEmails).mockResolvedValue(page([
     entry(),
     entry({ id: 'e2', status: 'failed', reason: '550 mailbox unavailable', subject: 'Stock report', source: 'notification' }),
@@ -50,7 +56,7 @@ describe('SentEmailsPanel', () => {
     renderAt(<SentEmailsPanel />, '/message-center/sent')
 
     expect(await screen.findByText('Order #1001 confirmed')).toBeInTheDocument()
-    expect(screen.getByText('3 emails')).toBeInTheDocument()
+    expect(screen.getByText('3 messages')).toBeInTheDocument()
     expect(screen.getByText('550 mailbox unavailable')).toBeInTheDocument()
     expect(screen.getByText('Nobody to send to (no customer email and no extra recipients)')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Staff notification' })).toBeInTheDocument()
@@ -214,6 +220,139 @@ describe('SentEmailsPanel', () => {
       renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent/s1')
 
       expect(await screen.findByText('This email was sent before invoice emails were kept, so its recipients and message are not known.')).toBeInTheDocument()
+    })
+  })
+
+  describe('every message: email and WhatsApp', () => {
+    const whatsapp = (overrides: Partial<SentEmailSummary> = {}) => entry({
+      id: 'w1', source: 'order_update', channel: 'whatsapp', recipient: '+31612345678', subject: 'Your order 1042 is on its way',
+      rule_id: '', template_id: '', trigger_subject: '', sales_order_id: 'so-1', order_number: '1042', customer_id: 'c-1', customer_name: 'Ana Silva',
+      ...overrides,
+    })
+
+    beforeEach(() => {
+      vi.mocked(api.listSentEmails).mockResolvedValue(page([
+        whatsapp(),
+        entry({ id: 'q1', source: 'quote', subject: 'Your quote', quote_id: 'qu-7', quote_number: 'Q-7', customer_id: 'c-1', customer_name: 'Ana Silva', rule_id: '', template_id: '', trigger_subject: '' }),
+        entry({ id: 'p1', source: 'payment_reminder', subject: 'Reminder', status: 'unknown', invoice_id: 'inv-9', invoice_number: '2026-0009' }),
+        whatsapp({ id: 'w2', source: 'whatsapp_bot', subject: 'Hi! How can I help?', sales_order_id: '', order_number: '', status: 'sending' }),
+      ]))
+    })
+
+    it('shows each message\'s channel, source and links to its order, customer, quote and invoice', async () => {
+      renderAt(<SentEmailsPanel />, '/message-center/sent')
+
+      const row = (await screen.findByText('Your order 1042 is on its way')).closest('tr') as HTMLElement
+      expect(within(row).getByText('WhatsApp')).toBeInTheDocument()
+      expect(within(row).getByText('Order update')).toBeInTheDocument()
+      expect(within(row).getByRole('link', { name: 'Order 1042' })).toHaveAttribute('href', '/sales-orders/so-1')
+      expect(within(row).getByRole('link', { name: 'Ana Silva' })).toHaveAttribute('href', '/customers/c-1')
+      const quote = screen.getByText('Your quote').closest('tr') as HTMLElement
+      expect(within(quote).getByText('Email')).toBeInTheDocument()
+      expect(within(quote).getByRole('link', { name: 'Quote Q-7' })).toHaveAttribute('href', '/quotes/qu-7')
+      expect(within(quote).queryByLabelText('Select “Your quote”')).not.toBeInTheDocument()
+      const reminder = screen.getByText('Reminder').closest('tr') as HTMLElement
+      expect(within(reminder).getByText('Payment reminder')).toBeInTheDocument()
+      expect(within(reminder).getByRole('link', { name: 'Invoice 2026-0009' })).toHaveAttribute('href', '/invoices/inv-9')
+      expect(within(reminder).getByText('Unknown')).toHaveAttribute('title', expect.stringContaining('never sent again by itself'))
+      const bot = screen.getByText('Hi! How can I help?').closest('tr') as HTMLElement
+      expect(within(bot).getByText('WhatsApp assistant')).toBeInTheDocument()
+      expect(within(bot).getByText('Sending')).toHaveAttribute('title', 'Saved and going out now.')
+      expect(within(bot).getByLabelText('Select “Hi! How can I help?”')).toBeInTheDocument()
+    })
+
+    it('an order link shows its card and opens the order, not the message', async () => {
+      const { router } = renderAt(<SentEmailsPanel />, '/message-center/sent')
+      const row = (await screen.findByText('Your order 1042 is on its way')).closest('tr') as HTMLElement
+      const link = within(row).getByRole('link', { name: 'Order 1042' })
+
+      await expectHoverCard(link, '/sales-orders/so-1')
+      await userEvent.click(link)
+      expect(router.state.location.pathname).toBe('/sales-orders/so-1')
+    })
+
+    it('the channel filter lives in the URL and goes to the API', async () => {
+      const { router } = renderAt(<SentEmailsPanel />, '/message-center/sent')
+      await screen.findByText('Your order 1042 is on its way')
+
+      await userEvent.selectOptions(screen.getByLabelText('Channel'), 'whatsapp')
+
+      await waitFor(() => expect(api.listSentEmails).toHaveBeenLastCalledWith('tok', expect.objectContaining({ channel: 'whatsapp', page: 1 })))
+      expect(router.state.location.search).toBe('?channel=whatsapp')
+    })
+
+    it('the source filter offers the new sources', async () => {
+      renderAt(<SentEmailsPanel />, '/message-center/sent')
+      await screen.findByText('Your order 1042 is on its way')
+
+      const source = screen.getByLabelText('Source')
+      for (const label of ['Quote', 'Order confirmation', 'Payment reminder', 'Signed quote', 'Order update', 'WhatsApp assistant']) {
+        expect(within(source).getByRole('option', { name: label })).toBeInTheDocument()
+      }
+    })
+
+    it('a deep link to one order lists its messages, names it in a chip that removes the filter, and does not link it again', async () => {
+      vi.mocked(api.listSentEmails).mockResolvedValue(page([whatsapp()]))
+      const { router } = renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent?sales_order_id=so-1')
+
+      const row = (await screen.findByText('Your order 1042 is on its way')).closest('tr') as HTMLElement
+      expect(api.listSentEmails).toHaveBeenCalledWith('tok', expect.objectContaining({ sales_order_id: 'so-1' }))
+      expect(within(row).queryByRole('link', { name: 'Order 1042' })).not.toBeInTheDocument()
+      expect(within(row).getByRole('link', { name: 'Ana Silva' })).toBeInTheDocument()
+
+      await userEvent.click(screen.getByRole('button', { name: 'Remove filter: Order 1042' }))
+
+      expect(router.state.location.search).toBe('')
+      await waitFor(() => expect(api.listSentEmails).toHaveBeenLastCalledWith('tok', expect.objectContaining({ sales_order_id: undefined })))
+    })
+
+    it('a deep link to one customer names them in a chip', async () => {
+      vi.mocked(api.listSentEmails).mockResolvedValue(page([whatsapp()]))
+      renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent?customer_id=c-1')
+
+      expect(await screen.findByRole('button', { name: 'Remove filter: Customer Ana Silva' })).toBeInTheDocument()
+      expect(api.listSentEmails).toHaveBeenCalledWith('tok', expect.objectContaining({ customer_id: 'c-1' }))
+      const row = screen.getByText('Your order 1042 is on its way').closest('tr') as HTMLElement
+      expect(within(row).queryByRole('link', { name: 'Ana Silva' })).not.toBeInTheDocument()
+    })
+
+    it('a chip without a listed message still says what it filters', async () => {
+      vi.mocked(api.listSentEmails).mockResolvedValue(page([]))
+      renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent?sales_order_id=so-9')
+
+      expect(await screen.findByRole('button', { name: 'Remove filter: This order' })).toBeInTheDocument()
+    })
+
+    it('opening a WhatsApp message shows it as sent, its channel, order, customer and who sent it', async () => {
+      vi.mocked(api.getSentEmail).mockResolvedValue({ ...whatsapp({ sent_by: 'u-1' }), html_body: '<pre>Your order is on its way</pre>' })
+      renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent/w1')
+
+      expect(await screen.findByTitle('WhatsApp message as sent')).toHaveAttribute('srcdoc', '<pre>Your order is on its way</pre>')
+      const channel = screen.getByText('Channel').nextElementSibling as HTMLElement
+      expect(channel).toHaveTextContent('WhatsApp')
+      expect(screen.getByRole('link', { name: 'Order 1042' })).toHaveAttribute('href', '/sales-orders/so-1')
+      expect(screen.getByRole('link', { name: 'Ana Silva' })).toHaveAttribute('href', '/customers/c-1')
+      expect(await screen.findByRole('link', { name: 'Sam Staff' })).toHaveAttribute('href', expect.stringContaining('u-1'))
+      expect(screen.getByRole('button', { name: /Delete/ })).toBeInTheDocument()
+    })
+
+    it('a message an automation sent names nobody as its sender', async () => {
+      vi.mocked(api.getSentEmail).mockResolvedValue({ ...whatsapp(), html_body: '<pre>x</pre>' })
+      renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent/w1')
+
+      await screen.findByTitle('WhatsApp message as sent')
+      expect(screen.queryByText('Sent by')).not.toBeInTheDocument()
+    })
+
+    it('a quote email opens with its quote and without delete', async () => {
+      vi.mocked(api.getSentEmail).mockResolvedValue({
+        ...entry({ id: 'q1', source: 'quote', subject: 'Quote Q-7', quote_id: 'qu-7', quote_number: 'Q-7' }), html_body: '',
+      })
+      renderAt(<SentEmailsPanel />, '/message-center/sent', '/message-center/sent/q1')
+
+      expect(await screen.findByRole('link', { name: 'Quote Q-7' })).toHaveAttribute('href', '/quotes/qu-7')
+      expect(screen.getByText('This email was sent before its message was kept.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
     })
   })
 })

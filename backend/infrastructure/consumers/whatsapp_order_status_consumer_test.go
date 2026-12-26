@@ -18,7 +18,7 @@ type stubOrderStatusNotifier struct {
 	err   error
 }
 
-func (s *stubOrderStatusNotifier) Execute(_ context.Context, salesOrderID string) error {
+func (s *stubOrderStatusNotifier) Execute(_ context.Context, salesOrderID, _ string) error {
 	s.calls = append(s.calls, salesOrderID)
 	return s.err
 }

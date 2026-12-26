@@ -579,7 +579,11 @@ func main() {
 		Routes: refundroutes.New(db, cfg.IntegrationsEncryptionSecret, wooFactory),
 	})
 
-	notifyOrderStatusUC := whatsappapp.NewNotifyOrderStatusUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret)
+	// Every WhatsApp message to a customer is saved in the shop's
+	// sent-message history (Message Center > Sent) before it goes.
+	whatsappHistory := messagecenterapp.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo)
+	notifyOrderStatusUC := whatsappapp.NewNotifyOrderStatusUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret).
+		WithHistory(whatsappHistory)
 	whatsAppOrderStatusConsumer := consumers.NewWhatsAppOrderStatusConsumer(processedEventRepo, notifyOrderStatusUC, js)
 	if sub := subscribeConsumer(js, events.SalesOrderStatusChanged{}.EventName(), "whatsapp-order-status-scheduler",
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, whatsAppOrderStatusConsumer.Handle); sub != nil {
@@ -601,7 +605,7 @@ func main() {
 
 	notifyShipmentDeliveryUC := whatsappapp.NewNotifyShipmentDeliveryUseCase(
 		db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret,
-	)
+	).WithHistory(whatsappHistory)
 	shipmentReconcileUC := shippingapp.NewReconcileShipmentsUseCase(
 		db, repositories.NewShipmentRepo(db), repositories.NewShipmentStatusEventRepo(db),
 		connRepo, salesOrderRepo, carriers.NewDefaultRegistry(), cfg.IntegrationsEncryptionSecret,
@@ -658,9 +662,11 @@ func main() {
 			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
 		})
 	}
-	// Every email the scheduler sends goes into the tenant's sent-email
-	// history (Message Center > Sent).
+	// Every email the scheduler sends is saved in the tenant's
+	// sent-message history (Message Center > Sent) before it goes.
 	recordSentEmailUC := messagecenterapp.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo)
+	jobRunners[schedulerDomain.JobPurgeSentMessages] = messagecenterapp.NewPurgeSentEmailsUseCase(db, repositories.NewSentEmailRepo(db),
+		repositories.NewSentEmailSettingsRepo(db), outboxRepo, time.Now)
 	evaluateAutomationRulesUC := messagecenterapp.NewEvaluateAutomationRulesUseCase(
 		db, repositories.NewAutomationRuleRepo(db), repositories.NewMessageTemplateRepo(db),
 		messagecenterapp.OrderSources{
