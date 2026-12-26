@@ -54,13 +54,13 @@ type bankTransactionModel struct {
 	LinkedMinor int64 `gorm:"->;column:linked_minor"`
 	// Format and Provider are read only: its import's, where a query
 	// joins it.
-	Format    string `gorm:"->;column:import_format"`
-	Provider  string `gorm:"->;column:import_provider"`
+	Format   string `gorm:"->;column:import_format"`
+	Provider string `gorm:"->;column:import_provider"`
 	// BookkeepingImport is read only: whether a bookkeeping import's link
 	// points at the row, where a query reads it (bookkeepingImportSQL).
 	BookkeepingImport bool `gorm:"->;column:bookkeeping_import"`
 	CreatedAt         time.Time
-	UpdatedAt time.Time
+	UpdatedAt         time.Time
 }
 
 func (bankTransactionModel) TableName() string { return "bank_transactions" }

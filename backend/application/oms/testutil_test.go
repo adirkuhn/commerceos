@@ -835,20 +835,15 @@ func (s *stubPaymentLinkClient) Refund(_ context.Context, externalPaymentID stri
 	return s.refundRef, s.refundErr
 }
 
-// stubPaymentRefundClientResolver backs CompletePickingUseCase's refund
-// replay path -- resolveResult/resolveOK/resolveErr drive Resolve's return
-// directly, standing in for the real PaymentRefundClientResolver's
-// Connection/factory/decrypt plumbing (not exercised by these unit tests).
-type stubPaymentRefundClientResolver struct {
-	resolveResult integrations.PaymentLinkClient
-	resolveOK     bool
-	resolveErr    error
-	gotProvider   string
-}
+// stubRefundRoutes answers which route refunds an order: route for every
+// order with a PaymentProvider, none otherwise.
+type stubRefundRoutes struct{ route string }
 
-func (s *stubPaymentRefundClientResolver) Resolve(_ context.Context, provider string) (integrations.PaymentLinkClient, bool, error) {
-	s.gotProvider = provider
-	return s.resolveResult, s.resolveOK, s.resolveErr
+func (s *stubRefundRoutes) RouteKeyFor(order omsDomain.SalesOrder) string {
+	if order.PaymentProvider == "" {
+		return ""
+	}
+	return s.route
 }
 
 func strPtrLI(s string) *string { return &s }

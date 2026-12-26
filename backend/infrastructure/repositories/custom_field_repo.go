@@ -304,7 +304,6 @@ func (r *CustomFieldRepo) SearchText(ctx context.Context, entity cf.Entity, q st
 	return ids, nil
 }
 
-
 func customFieldDefinitionError(op string, err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {

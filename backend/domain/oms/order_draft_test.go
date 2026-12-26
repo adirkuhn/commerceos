@@ -61,8 +61,8 @@ func TestOrderDraft_Summary(t *testing.T) {
 		"company first": {`{"billing":{"company":"Example Shop B.V.","first_name":"Jan","last_name":"Voorbeeld"},
 			"currency_code":"EUR","total_minor_units":12100,"line_items":[{},{}]}`,
 			oms.OrderDraftSummary{CustomerName: "Example Shop B.V.", CurrencyCode: "EUR", TotalMinorUnits: 12100, LineCount: 2}},
-		"person": {`{"billing":{"first_name":"Jan","last_name":"Voorbeeld"}}`, oms.OrderDraftSummary{CustomerName: "Jan Voorbeeld"}},
-		"email only": {`{"billing":{"email":"jan@example.com"}}`, oms.OrderDraftSummary{CustomerName: "jan@example.com"}},
+		"person":                {`{"billing":{"first_name":"Jan","last_name":"Voorbeeld"}}`, oms.OrderDraftSummary{CustomerName: "Jan Voorbeeld"}},
+		"email only":            {`{"billing":{"email":"jan@example.com"}}`, oms.OrderDraftSummary{CustomerName: "jan@example.com"}},
 		"odd types are ignored": {`{"billing":"x","total_minor_units":"12","line_items":{}}`, oms.OrderDraftSummary{}},
 	}
 	for name, tc := range cases {

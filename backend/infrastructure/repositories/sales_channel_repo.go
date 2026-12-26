@@ -89,12 +89,12 @@ type salesChannelModel struct {
 	StorefrontMode             string                     `gorm:"column:storefront_mode;not null;default:'headless'"`
 	SignInURL                  *string                    `gorm:"column:sign_in_url"`
 	// No gorm default: false must be written as false.
-	ShippingIncludesVAT bool `gorm:"column:shipping_includes_vat;not null"`
-	StorefrontLocale           string                     `gorm:"column:storefront_locale;not null;default:'en'"`
-	StorefrontLocales          salesChannelLocales        `gorm:"column:storefront_locales;type:jsonb;not null;default:'[]'"`
-	Active                     bool                       `gorm:"not null;default:true"`
-	CreatedAt                  time.Time
-	UpdatedAt                  time.Time
+	ShippingIncludesVAT bool                `gorm:"column:shipping_includes_vat;not null"`
+	StorefrontLocale    string              `gorm:"column:storefront_locale;not null;default:'en'"`
+	StorefrontLocales   salesChannelLocales `gorm:"column:storefront_locales;type:jsonb;not null;default:'[]'"`
+	Active              bool                `gorm:"not null;default:true"`
+	CreatedAt           time.Time
+	UpdatedAt           time.Time
 }
 
 func (salesChannelModel) TableName() string { return "sales_channels" }

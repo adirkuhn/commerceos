@@ -293,12 +293,12 @@ func TestListOrdersOffTotal_Integration(t *testing.T) {
 		"web":      {origin: integrationsDomain.OriginWooCommerce, total: 4000, tax: 270, lines: s.tillLines()},
 		"vat":      {origin: integrationsDomain.OriginWooCommerce, total: 3270, tax: 300, lines: s.tillLines()},
 		// Left as they are.
-		"zero":      {origin: integrationsDomain.OriginWooCommerce, total: 0, lines: s.tillLines()},
+		"zero": {origin: integrationsDomain.OriginWooCommerce, total: 0, lines: s.tillLines()},
 		// Its refund lines (negative quantities) were not kept.
-		"return":    {origin: integrationsDomain.OriginWooCommerce, total: -3270, tax: -270},
-		"oldShort":  {origin: integrationsDomain.OriginPOS, total: 4000, tax: 270, at: before, lines: s.tillLines()},
-		"oldOver":   {origin: integrationsDomain.OriginPOS, total: 3000, tax: 270, at: before, lines: s.tillLines()},
-		"newShort":  {origin: integrationsDomain.OriginPOS, total: 4000, tax: 270, lines: s.tillLines()},
+		"return":   {origin: integrationsDomain.OriginWooCommerce, total: -3270, tax: -270},
+		"oldShort": {origin: integrationsDomain.OriginPOS, total: 4000, tax: 270, at: before, lines: s.tillLines()},
+		"oldOver":  {origin: integrationsDomain.OriginPOS, total: 3000, tax: 270, at: before, lines: s.tillLines()},
+		"newShort": {origin: integrationsDomain.OriginPOS, total: 4000, tax: 270, lines: s.tillLines()},
 	}
 	s.seed(t, seeds)
 

@@ -26,19 +26,19 @@ import (
 
 // reviewBooks is a shop with an issued invoice and a chart (held or not).
 type reviewBooks struct {
-	tid      string
-	ctx      context.Context
-	roles    map[ledger.Role]string
-	invoice  string
-	vatCode  string
-	svc      *postingapp.Service
-	journal  *repositories.JournalRepo
-	ledger   *repositories.LedgerRepo
-	setups   *repositories.LedgerSetupRepo
-	index    *repositories.PostingRepo
-	poster   *journalapp.Poster
-	outbox   *eventrecordtest.Outbox
-	db       *gorm.DB
+	tid     string
+	ctx     context.Context
+	roles   map[ledger.Role]string
+	invoice string
+	vatCode string
+	svc     *postingapp.Service
+	journal *repositories.JournalRepo
+	ledger  *repositories.LedgerRepo
+	setups  *repositories.LedgerSetupRepo
+	index   *repositories.PostingRepo
+	poster  *journalapp.Poster
+	outbox  *eventrecordtest.Outbox
+	db      *gorm.DB
 }
 
 func newReviewBooks(t *testing.T, held bool) *reviewBooks {

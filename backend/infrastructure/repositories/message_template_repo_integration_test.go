@@ -88,7 +88,7 @@ func TestMessageTemplateRepo_Integration_RoundTripsTextBodyDesignAndDefaultKey(t
 		created = mcDomain.MessageTemplate{
 			TenantID: tenant.IDFromContext(ctx), Name: "Order confirmation", Category: mcDomain.CategoryOrderStatus,
 			Channels: []messaging.Channel{messaging.ChannelEmail, messaging.ChannelWhatsApp},
-			Body: "<p>Hi</p>", TextBody: "Hi", Design: design, DefaultKey: "order_confirmation",
+			Body:     "<p>Hi</p>", TextBody: "Hi", Design: design, DefaultKey: "order_confirmation",
 			Enabled: true, CreatedAt: now, UpdatedAt: now,
 		}
 		return repo.Create(ctx, &created)

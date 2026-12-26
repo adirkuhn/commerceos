@@ -59,6 +59,32 @@ type SalesOrderRefund struct {
 	InvoicePaymentID   *string
 	AfterInvoiceIssued bool
 	CreatedAt          time.Time
+
+	// Paying it back through a route (refund_dispatch.go). Route is the
+	// RefundRoute key, "" when the order has none. Attempts counts sends,
+	// Retries the times staff chose "Try again" (a new idempotency key).
+	// LastError is the route's last answer, never dropped.
+	// ChannelRefundReference is the route's own refund id once matched or
+	// confirmed, ChannelAmountMinorUnits the amount it confirmed.
+	// IgnoredChannelRefunds are route refunds staff confirmed are not this
+	// one. ClaimToken/ClaimedUntil hold it for one worker; NotBefore is
+	// when the job may take it again. DispatchNote is staff's reason to
+	// dismiss or undo.
+	Route                   string
+	DispatchState           DispatchState
+	Attempts                int
+	Retries                 int
+	LastError               string
+	LastAttemptAt           *time.Time
+	LastCheckedAt           *time.Time
+	CheckOutcome            CheckOutcome
+	ChannelRefundReference  string
+	ChannelAmountMinorUnits *int64
+	IgnoredChannelRefunds   []string
+	ClaimToken              string
+	ClaimedUntil            *time.Time
+	NotBefore               *time.Time
+	DispatchNote            string
 }
 
 // IsOpen reports whether the customer is still owed this refund.
@@ -97,6 +123,8 @@ func (r *SalesOrderRefund) MarkPaid(p RefundPayment) bool {
 	}
 	paidOn := dateOnly(p.PaidOn)
 	r.State, r.PaidOn, r.Reference = RefundStatePaid, &paidOn, strings.TrimSpace(p.Reference)
+	r.DispatchState, r.CheckOutcome = DispatchPaidByHand, CheckNone
+	r.ClaimToken, r.ClaimedUntil, r.NotBefore = "", nil, nil
 	return true
 }
 

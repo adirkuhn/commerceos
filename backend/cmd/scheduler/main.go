@@ -64,6 +64,8 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/pdf"
 	"github.com/adirkuhn/commerceos/infrastructure/publishers"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/infrastructure/revolut"
+	"github.com/adirkuhn/commerceos/infrastructure/stripe"
 	"github.com/adirkuhn/commerceos/infrastructure/woocommerce"
 	"github.com/adirkuhn/commerceos/internal/config"
 	"github.com/adirkuhn/commerceos/internal/db"
@@ -570,6 +572,14 @@ func main() {
 		invapp.NewReportStockCloseToExpiryUseCase(db, repositories.NewExpiringStockRepo(db), outboxRepo, time.Now))
 	jobRunners[schedulerDomain.JobCheckBolShipmentConfirmations] = channelsapp.NewCheckBolShipmentConfirmationsUseCase(db, bolConfirmationRepo, bolClients, outboxRepo, time.Now)
 	jobRunners[schedulerDomain.JobRecheckBolForSale] = channelsapp.NewRecheckBolForSaleUseCase(db, listingRepo, productRepo, bolClients, notifyUC, outboxRepo, time.Now)
+	// Refunds (#295): pay pending ones back through their route, one at a
+	// time, reading the route before every send; read unclear ones again.
+	jobRunners[schedulerDomain.JobRefundDispatch] = appoms.NewRefundDispatcher(appoms.RefundDispatchDeps{
+		DB: db, Refunds: repositories.NewSalesOrderRefundRepo(db), Orders: repositories.NewSalesOrderRepo(db),
+		LineItems: repositories.NewSalesOrderLineItemRepo(db), Outbox: outboxRepo,
+		Routes: appoms.PaymentProviderRefundRoutes(appoms.NewPaymentRefundClientResolver(db, connRepo,
+			stripe.NewClientFactory(), revolut.NewClientFactory(), cfg.IntegrationsEncryptionSecret)),
+	})
 
 	notifyOrderStatusUC := whatsappapp.NewNotifyOrderStatusUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret)
 	whatsAppOrderStatusConsumer := consumers.NewWhatsAppOrderStatusConsumer(processedEventRepo, notifyOrderStatusUC, js)
