@@ -2,6 +2,7 @@ package repositories
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -62,9 +63,10 @@ func (r *SentEmailRepo) Create(ctx context.Context, e *mcDomain.SentEmail) error
 	if len(ids) == 0 && e.DedupeKey != "" {
 		// Saved before under the key: a failed one goes again, as e.
 		err = tx.Raw(`UPDATE sent_emails SET status = ?, reason = ?, recipient = ?, subject = ?, html_body = ?, sent_by = ?, created_at = ?,
-				finished_at = NULL
+				finished_at = NULL, message_id = ?
 			WHERE tenant_id = ? AND dedupe_key = ? AND status = 'failed'
-			RETURNING id`, string(e.Status), e.Reason, e.Recipient, e.Subject, e.HTMLBody, e.SentBy, e.CreatedAt, e.TenantID, e.DedupeKey).
+			RETURNING id`, string(e.Status), e.Reason, e.Recipient, e.Subject, e.HTMLBody, e.SentBy, e.CreatedAt, optional(e.MessageID),
+			e.TenantID, e.DedupeKey).
 			Scan(&ids).Error
 		if err != nil {
 			return fmt.Errorf("sentEmailRepo.Create: %w", err)
@@ -119,6 +121,8 @@ type sentEmailRow struct {
 	SentBy         string    `gorm:"column:sent_by"`
 	MessageID      string    `gorm:"column:message_id"`
 	CreatedAt      time.Time `gorm:"column:created_at"`
+	// Reads is a JSON array of {recipient, at}, first read first.
+	Reads string `gorm:"column:reads"`
 }
 
 // documentSendState is a document send's state, read from when it was
@@ -141,6 +145,8 @@ var documentSendState = fmt.Sprintf(`CASE WHEN s.sent_at IS NOT NULL THEN 'sent'
 // are read with them.
 var sentEmailsSQL = fmt.Sprintf(`
 SELECT e.*, COALESCE(o.number, '') AS order_number,
+       COALESCE((SELECT json_agg(json_build_object('recipient', r.recipient, 'at', r.read_at) ORDER BY r.read_at, r.recipient)
+                 FROM sent_message_reads r WHERE r.tenant_id = e.tenant_id AND r.sent_id = e.id), '[]')::text AS reads,
        CASE WHEN c.id IS NULL THEN ''
             WHEN c.customer_type = 'company' AND btrim(c.company_name) <> '' THEN btrim(c.company_name)
             ELSE COALESCE(NULLIF(btrim(btrim(c.first_name) || ' ' || btrim(c.last_name)), ''), NULLIF(btrim(c.billing_company), ''), c.email, '')
@@ -177,7 +183,9 @@ FROM (
 LEFT JOIN sales_orders o ON o.tenant_id = e.tenant_id AND o.id = e.sales_order_id
 LEFT JOIN customers c ON c.tenant_id = e.tenant_id AND c.id = e.customer_id`, int(sendstate.StuckAfter.Seconds()), documentSendState)
 
-// sentEmails is that list, with or without bodies. The tenant is named
+// sentEmails is that list (with who read each email: the reads of its
+// id, kept for a saved message or a document's send), with or without
+// bodies. The tenant is named
 // as well as kept by RLS, so each side reads its tenant index -- and a
 // super admin, whom RLS lets through, sees the shop of their token only.
 // Without a tenant there is no shop: the list is empty (NULL matches no
@@ -295,6 +303,22 @@ func withHTML(e mcDomain.SentEmail) mcDomain.SentEmail {
 	return e
 }
 
+// readsOf is a row's reads, from their JSON; none when unreadable.
+func readsOf(js string) []mcDomain.SentEmailRead {
+	var rows []struct {
+		Recipient string    `json:"recipient"`
+		At        time.Time `json:"at"`
+	}
+	if js == "" || json.Unmarshal([]byte(js), &rows) != nil || len(rows) == 0 {
+		return nil
+	}
+	out := make([]mcDomain.SentEmailRead, len(rows))
+	for i, r := range rows {
+		out[i] = mcDomain.SentEmailRead{Recipient: r.Recipient, At: r.At.UTC()}
+	}
+	return out
+}
+
 func toSentEmails(rows []sentEmailRow) []mcDomain.SentEmail {
 	out := make([]mcDomain.SentEmail, len(rows))
 	for i, m := range rows {
@@ -311,6 +335,7 @@ func (m sentEmailRow) toDomain() mcDomain.SentEmail {
 		InvoiceID: derefID(m.InvoiceID), InvoiceNumber: m.InvoiceNumber, CreditNote: m.CreditNote,
 		QuoteID: derefID(m.QuoteID), QuoteNumber: m.QuoteNumber, SalesOrderID: derefID(m.SalesOrderID), OrderNumber: m.OrderNumber,
 		CustomerID: derefID(m.CustomerID), CustomerName: m.CustomerName, SentBy: m.SentBy, MessageID: m.MessageID, CreatedAt: m.CreatedAt,
+		Reads: readsOf(m.Reads),
 	}
 }
 
@@ -320,7 +345,9 @@ func (r *SentEmailRepo) Delete(ctx context.Context, ids []string) ([]string, err
 		return nil, err
 	}
 	var deleted []sentEmailModel
-	if err := tx.Raw(`DELETE FROM sent_emails WHERE id IN ? RETURNING id`, ids).Scan(&deleted).Error; err != nil {
+	if err := tx.Raw(`WITH gone AS (DELETE FROM sent_emails WHERE id IN ? RETURNING id, tenant_id),
+			reads AS (DELETE FROM sent_message_reads r USING gone WHERE r.tenant_id = gone.tenant_id AND r.sent_id = gone.id)
+		SELECT id FROM gone`, ids).Scan(&deleted).Error; err != nil {
 		return nil, fmt.Errorf("sentEmailRepo.Delete: %w", err)
 	}
 	out := make([]string, len(deleted))
@@ -338,11 +365,11 @@ func (r *SentEmailRepo) DeleteForCustomer(ctx context.Context, customerID string
 	if _, err := uuid.Parse(customerID); err != nil {
 		return 0, nil
 	}
-	res := tx.Exec(`DELETE FROM sent_emails WHERE customer_id = ?`, customerID)
-	if res.Error != nil {
-		return 0, fmt.Errorf("sentEmailRepo.DeleteForCustomer: %w", res.Error)
+	n, err := deleteWithReads(tx, `customer_id = ?`, customerID)
+	if err != nil {
+		return 0, fmt.Errorf("sentEmailRepo.DeleteForCustomer: %w", err)
 	}
-	return int(res.RowsAffected), nil
+	return n, nil
 }
 
 func (r *SentEmailRepo) DeleteBefore(ctx context.Context, cutoff time.Time) (int, error) {
@@ -350,11 +377,24 @@ func (r *SentEmailRepo) DeleteBefore(ctx context.Context, cutoff time.Time) (int
 	if err != nil {
 		return 0, err
 	}
-	res := tx.Exec(`DELETE FROM sent_emails WHERE tenant_id = NULLIF(?, '')::uuid AND created_at < ?`, tenant.IDFromContext(ctx), cutoff)
-	if res.Error != nil {
-		return 0, fmt.Errorf("sentEmailRepo.DeleteBefore: %w", res.Error)
+	n, err := deleteWithReads(tx, `tenant_id = NULLIF(?, '')::uuid AND created_at < ?`, tenant.IDFromContext(ctx), cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("sentEmailRepo.DeleteBefore: %w", err)
 	}
-	return int(res.RowsAffected), nil
+	return n, nil
+}
+
+// deleteWithReads deletes the saved messages where says, with their
+// reads (who they went to goes with them), and counts them.
+func deleteWithReads(tx *gorm.DB, where string, args ...any) (int, error) {
+	var n []int
+	err := tx.Raw(`WITH gone AS (DELETE FROM sent_emails WHERE `+where+` RETURNING id, tenant_id),
+			reads AS (DELETE FROM sent_message_reads r USING gone WHERE r.tenant_id = gone.tenant_id AND r.sent_id = gone.id)
+		SELECT count(*) FROM gone`, args...).Scan(&n).Error
+	if err != nil || len(n) == 0 {
+		return 0, err
+	}
+	return n[0], nil
 }
 
 func optionalID(id string) *string {
