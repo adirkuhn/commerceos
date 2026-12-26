@@ -928,6 +928,90 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /sales-order-refunds:
+    get:
+      operationId: listRefundsToPay
+      summary: >
+        Refunds to pay: every refund a customer is still owed (state open --
+        not paid, not dismissed), across the shop's orders, newest first,
+        with its order, customer, payment method, sales channel and, for a
+        WooCommerce order, its page in the shop's admin. by_state counts
+        the open refunds per dispatch state under the route and
+        sales_channel_id filters (not the state filter), and total the
+        refunds the whole filter matches -- the menu's count is total
+        without filters. 422 REFUNDS_TO_PAY_STATE_INVALID for a state an
+        open refund can't be in.
+      parameters:
+        - name: state
+          in: query
+          description: Dispatch states to show; omitted means all of them.
+          explode: true
+          schema:
+            type: array
+            items: { $ref: '#/components/schemas/RefundToPayState' }
+        - name: route
+          in: query
+          description: A refund route (woocommerce, stripe, revolut), or none for refunds whose order has no route.
+          schema: { type: string, maxLength: 50 }
+        - name: sales_channel_id
+          in: query
+          description: Only refunds of orders of this sales channel.
+          schema: { type: string, format: uuid }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: per_page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundToPayListResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-order-refund-settings:
+    get:
+      operationId: getRefundSettings
+      summary: >
+        Per refund route, whether a new refund on it is sent automatically
+        (the refund_dispatch job pays it back through the route) or waits
+        by hand. Defaults: stripe and revolut on, woocommerce off until the
+        shop switches it on.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundSettingsResponse'
+    put:
+      operationId: updateRefundSettings
+      summary: >
+        Switch sending refunds automatically on or off for the routes given;
+        the others keep their switch. Only refunds recorded afterwards
+        follow it: switching a route on never sends the refunds already
+        waiting by hand. Raises oms.sales_order_refund_settings.updated.
+        422 REFUND_ROUTE_UNKNOWN, REFUND_SETTINGS_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateRefundSettingsRequest'
+      responses:
+        '200':
+          description: the settings, switched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefundSettingsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sales-order-refunds/{refundId}:
     get:
       operationId: getSalesOrderRefund
@@ -2231,6 +2315,93 @@ components:
         dispatch_note: { type: string, description: "Staff's reason to dismiss it or undo marking it paid." }
         can_try_again: { type: boolean, description: "Try again is offered (POST .../try-again)." }
         being_sent: { type: boolean, description: "A worker is sending it right now: it can't be paid by hand, matched or dismissed meanwhile." }
+
+    RefundToPayState:
+      type: string
+      enum: [pending, by_hand, failed, check_by_hand]
+      description: The dispatch states an open refund can be in (see SalesOrderRefund.dispatch_state).
+
+    RefundToPay:
+      type: object
+      required: [refund, order_number, ordered_at, customer_id, customer_name, payment_method, sales_channel_id, sales_channel_name, origin, shop_order_url]
+      properties:
+        refund: { $ref: '#/components/schemas/SalesOrderRefund' }
+        order_number: { type: string, description: "The order's number (refund.sales_order_id is its id)." }
+        ordered_at: { type: string, format: date-time }
+        customer_id: { type: string, nullable: true, description: "The order's customer, when it has one." }
+        customer_name: { type: string, description: "The billing name, or company, on the order." }
+        payment_method: { type: string, description: "How the order was paid, as the order names it (empty when not known)." }
+        sales_channel_id: { type: string, nullable: true }
+        sales_channel_name: { type: string, description: "Empty when the order has no sales channel." }
+        origin: { type: string, description: "Where the order came from (woocommerce, bol, pos, manual, ...); empty when not recorded." }
+        shop_order_url:
+          type: string
+          description: >-
+            The order in the shop's own admin, for a WooCommerce order
+            (<store url>/wp-admin/admin.php?page=wc-orders&action=edit&id=<id>; a shop that keeps orders as
+            posts is sent on by WooCommerce itself). Empty for any other order.
+
+    RefundToPayCounts:
+      type: object
+      required: [pending, by_hand, failed, check_by_hand]
+      properties:
+        pending: { type: integer, format: int64 }
+        by_hand: { type: integer, format: int64 }
+        failed: { type: integer, format: int64 }
+        check_by_hand: { type: integer, format: int64 }
+
+    RefundToPayList:
+      type: object
+      required: [refunds, total, by_state]
+      properties:
+        refunds:
+          type: array
+          items: { $ref: '#/components/schemas/RefundToPay' }
+        total: { type: integer, format: int64 }
+        by_state: { $ref: '#/components/schemas/RefundToPayCounts' }
+
+    RefundToPayListResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/RefundToPayList' }
+        error: { nullable: true }
+
+    RefundRouteSetting:
+      type: object
+      required: [route, automatic, default_automatic]
+      properties:
+        route: { type: string, enum: [woocommerce, stripe, revolut] }
+        automatic: { type: boolean, description: "New refunds on this route are sent by themselves." }
+        default_automatic: { type: boolean, description: "The switch when the shop never chose." }
+
+    RefundSettings:
+      type: object
+      required: [routes]
+      properties:
+        routes:
+          type: array
+          items: { $ref: '#/components/schemas/RefundRouteSetting' }
+
+    RefundSettingsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/RefundSettings' }
+        error: { nullable: true }
+
+    UpdateRefundSettingsRequest:
+      type: object
+      required: [routes]
+      properties:
+        routes:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: object
+            required: [route, automatic]
+            properties:
+              route: { type: string, maxLength: 50 }
+              automatic: { type: boolean }
 
     MarkSalesOrderRefundPaidRequest:
       type: object

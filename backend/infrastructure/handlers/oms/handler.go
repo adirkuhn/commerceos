@@ -158,6 +158,8 @@ type Handler struct {
 	markPaid       MarkPaidUC
 	refunds        RefundsUC
 	refundDispatch RefundDispatchUC
+	refundsToPay   RefundsToPayUC
+	refundSettings RefundSettingsUC
 	paymentRemoval PaymentRemovalUC
 	// usedShippingMethods lists the methods the shop's orders came in with.
 	usedShippingMethods UsedShippingMethodsUC
@@ -368,6 +370,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		WithRefundDispatch(appoms.NewRefundDispatcher(appoms.RefundDispatchDeps{
 			DB: db, Refunds: refundRepo, Orders: salesOrderRepo, LineItems: lineItemRepo, Outbox: outboxRepo, Routes: refundRoutes,
 		})).
+		WithRefundsToPay(appoms.NewListRefundsToPayUseCase(db, repositories.NewRefundsToPayRepo(db))).
+		WithRefundSettings(appoms.NewAutoRefundSettingsUseCase(db, refundSettingsRepo, outboxRepo)).
 		WithPaymentRemoval(invoiceshandler.PaymentRemoval(db, outboxRepo, invoiceshandler.NewService(db, outboxRepo))).
 		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo))
 	genoms.RegisterHandlers(rg, h)

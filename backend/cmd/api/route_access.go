@@ -33,6 +33,7 @@ var routeAccess = middleware.RouteAccess{
 		"order-invoice-rule-settings": {Name: "oms"},
 		"sent-emails":                 {Name: "oms"},
 		"sent-email-settings":         {Name: "oms"},
+		"sales-order-refund-settings": {Name: "oms"},
 		"file-links":                  {Name: "oms"},
 
 		// Warehouse.

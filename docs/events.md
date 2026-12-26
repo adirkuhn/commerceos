@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-496 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+497 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -479,6 +479,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order_refund.retry_requested` | action | Staff chose Try again on a failed refund, or one the route confirmed it has no refund for: it is pending again, read again before it is sent (changes: dispatch_state, retries, ignored_channel_refunds -- route refunds staff confirmed are different). data: sales_order_id, route. | envelope |
 | `oms.sales_order_refund.sent` | action | The refund_dispatch job is asking a refund's route to pay it back, having read the route's refunds first and found none that is or could be it (changes: attempts, last_attempt_at). Recorded before the request goes out, so a crash in between is never taken for no request. data: sales_order_id, route, amount_minor_units, currency_code, remaining_minor_units. | envelope |
 | `oms.sales_order_refund.unlinked` | action | The negative invoice payment that recorded a sales order's refund paid back was removed (the refund stays, paid, without a payment; changes: invoice_payment_id), or the draft credit note made for it was deleted or merged away (the refund stays, due for a credit note, made by hand only; changes: credit_note_id). data: sales_order_id, invoice_id. | envelope |
+| `oms.sales_order_refund_settings.updated` | action | The shop switched sending refunds automatically on or off for a refund route (changes: automatic.<route> -- woocommerce, stripe, revolut). Only refunds recorded afterwards follow it: refunds waiting by hand are never sent because a route was switched on. | envelope |
 
 ### payments
 
