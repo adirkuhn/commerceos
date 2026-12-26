@@ -2,6 +2,7 @@ package oms_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -31,7 +32,8 @@ func (l wooRouteLines) FindByID(_ context.Context, id string) (*omsDomain.SalesO
 
 type wooDispatchFixture struct {
 	*dispatchFixture
-	shop *woorefundtest.Store
+	shop    *woorefundtest.Store
+	methods *woorefundtest.Methods
 }
 
 func wooDispatchRefund(id string, amount int64, createdAt time.Time) omsDomain.SalesOrderRefund {
@@ -54,14 +56,15 @@ func newWooDispatchFixture(t *testing.T, refunds ...omsDomain.SalesOrderRefund) 
 			{ID: 12, Name: "Product B", Quantity: 1, Total: "4.50", TotalTax: "0.95", TaxRateIDs: []int{3}},
 		},
 	})
+	methods := woorefundtest.AllThroughGateway("mollie_wc_gateway_ideal")
 	route := appchannels.NewWooRefundRoute(newMockGormDBN(t, 400), woorefundtest.WooOrigin("order-1", "conn-1", "1234"),
 		&woorefundtest.Clients{ConnectionID: "conn-1", Store: shop},
-		wooRouteLines{"li-b": {ID: "li-b", SalesOrderID: "order-1", Name: "Product B", Quantity: 1, ChannelLineID: "12"}})
+		wooRouteLines{"li-b": {ID: "li-b", SalesOrderID: "order-1", Name: "Product B", Quantity: 1, ChannelLineID: "12"}}, methods)
 	f.d = appoms.NewRefundDispatcher(appoms.RefundDispatchDeps{
 		DB: newMockGormDBN(t, 400), Refunds: f.store, Orders: f.orders, LineItems: fakeLineItems{}, Outbox: f.outbox,
 		Routes: append(appoms.PaymentProviderRefundRoutes(nil), route),
 	}).WithClock(func() time.Time { return f.now })
-	return &wooDispatchFixture{dispatchFixture: f, shop: shop}
+	return &wooDispatchFixture{dispatchFixture: f, shop: shop, methods: methods}
 }
 
 // assertShopNeverPaidTwice: what left the shop is never more than the
@@ -91,6 +94,7 @@ func TestWooRefundDispatch_happyFlow(t *testing.T) {
 	sent := f.shop.Created()[0]
 	assert.Equal(t, "5.45", sent.Amount)
 	assert.Equal(t, "r1", sent.OurRefundID, "our reference goes along")
+	assert.True(t, sent.PayThroughGateway, "the method is set to refund through the gateway: api_refund true")
 	assert.Equal(t, []integrationsDomain.WooRefundLine{{LineID: 12, Quantity: 1, RefundTotal: "4.50",
 		RefundTax: []integrationsDomain.WooRefundTax{{TaxRateID: 3, Amount: "0.95"}}}}, sent.LineItems)
 	assert.Equal(t, int64(545), f.shop.MoneyLeft("r1"), "the shop paid 5.45 once")
@@ -161,7 +165,7 @@ func TestWooRefundDispatch_aTimeoutAfterTheShopPaidIsMatchedByOurReference(t *te
 // paid it already. The read before the first send finds it.
 func TestWooRefundDispatch_aRefundTheShopPaidAlreadyIsMatchedBeforeTheFirstSend(t *testing.T) {
 	f := newWooDispatchFixture(t, wooDispatchRefund("r1", 545, dispatchStart))
-	_, err := f.shop.CreateOrderRefund(context.Background(), "1234", integrationsDomain.WooRefundInput{Amount: "5.45", OurRefundID: "r1"})
+	_, err := f.shop.CreateOrderRefund(context.Background(), "1234", integrationsDomain.WooRefundInput{Amount: "5.45", OurRefundID: "r1", PayThroughGateway: true})
 	require.NoError(t, err)
 
 	f.run()
@@ -227,14 +231,105 @@ func TestWooRefundDispatch_anUnreachableShopSendsNothing(t *testing.T) {
 	assert.Equal(t, omsDomain.DispatchPending, f.store.get("r1").DispatchState)
 }
 
-// An order paid by bank transfer in the shop has no route: by hand.
-func TestWooRefundDispatch_bankTransferHasNoRoute(t *testing.T) {
+// An order paid by bank transfer in the shop has the WooCommerce route
+// like any other: its setting (by hand by default) decides what is sent.
+func TestWooRefundDispatch_bankTransferHasTheRouteToo(t *testing.T) {
 	f := newWooDispatchFixture(t)
 	f.orders.orders["order-1"].PaymentMethod = "bacs"
 
 	key, err := omsDomain.RefundRoutes{appchannels.NewWooRefundRoute(newMockGormDBN(t, 1), woorefundtest.WooOrigin("order-1", "conn-1", "1234"),
-		&woorefundtest.Clients{ConnectionID: "conn-1", Store: f.shop}, wooRouteLines{})}.RouteKeyFor(staffCtx(), *f.orders.orders["order-1"])
+		&woorefundtest.Clients{ConnectionID: "conn-1", Store: f.shop}, wooRouteLines{}, f.methods)}.RouteKeyFor(staffCtx(), *f.orders.orders["order-1"])
 
 	require.NoError(t, err)
-	assert.Empty(t, key)
+	assert.Equal(t, appchannels.WooRefundRouteKey, key)
+}
+
+// Record only: WooCommerce records the refund without moving money, as the
+// shop asked; the refund is left to staff to pay, the shop's refund linked
+// -- never "check by hand", never sent again.
+func TestWooRefundDispatch_recordOnlyIsRecordedThenLeftToStaffToPay(t *testing.T) {
+	f := newWooDispatchFixture(t, wooDispatchRefund("r1", 545, dispatchStart))
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundRecordOnly})
+
+	f.run()
+	f.later(time.Hour)
+	f.run()
+
+	r := f.store.get("r1")
+	require.Len(t, f.shop.Created(), 1, "recorded once")
+	assert.False(t, f.shop.Created()[0].PayThroughGateway, "api_refund false")
+	assert.Zero(t, f.shop.MoneyLeft(""), "no money moved")
+	assert.Equal(t, omsDomain.DispatchByHand, r.DispatchState, "staff pay the customer")
+	assert.Equal(t, omsDomain.RefundStateOpen, r.State)
+	assert.Equal(t, omsDomain.CheckNone, r.CheckOutcome)
+	assert.Equal(t, "conn-1:901", r.ChannelRefundReference, "the shop's refund is linked")
+	assert.Contains(t, r.LastError, "pay the customer yourself")
+	assert.False(t, r.CanTryAgain(), "never sent again")
+	assert.Equal(t, 1, f.outbox.count("oms.sales_order_refund.handed_to_staff"))
+	assert.Zero(t, f.outbox.count("payments.refund.issued"))
+	assert.Equal(t, true, f.orders.orders["order-1"].NeedsManualRefundReview, "the order shows a refund to pay by hand")
+}
+
+// The method was set to by hand after the refund was recorded: read again
+// right before sending, nothing is sent, the refund waits by hand (not
+// failed), saying why.
+func TestWooRefundDispatch_setToByHandSinceSendsNothing(t *testing.T) {
+	f := newWooDispatchFixture(t, wooDispatchRefund("r1", 545, dispatchStart))
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundByHand})
+
+	f.run()
+
+	r := f.store.get("r1")
+	assert.Empty(t, f.shop.Created(), "nothing sent")
+	assert.Equal(t, omsDomain.DispatchByHand, r.DispatchState)
+	assert.Contains(t, r.LastError, "by hand")
+	assert.Zero(t, r.Attempts)
+	assert.Equal(t, 1, f.outbox.count("oms.sales_order_refund.handed_to_staff"))
+	assert.Zero(t, f.outbox.count("oms.sales_order_refund.failed"))
+}
+
+// The order was paid longer ago than the method's age limit: nothing sent.
+func TestWooRefundDispatch_anOrderOlderThanTheLimitSendsNothing(t *testing.T) {
+	f := newWooDispatchFixture(t, wooDispatchRefund("r1", 545, dispatchStart))
+	paid := f.now.Add(-40 * 24 * time.Hour)
+	f.orders.orders["order-1"].DatePaid = &paid
+	age := 30
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundThroughGateway, MaxOrderAgeDays: &age})
+
+	f.run()
+
+	r := f.store.get("r1")
+	assert.Empty(t, f.shop.Created(), "nothing sent")
+	assert.Equal(t, omsDomain.DispatchByHand, r.DispatchState)
+	assert.Contains(t, r.LastError, "30 days")
+}
+
+// Sent before (WooCommerce paid it, the answer was lost), then the method
+// was set to by hand: the shop's refund is matched, never handed to staff
+// to pay a second time.
+func TestWooRefundDispatch_byHandNowStillMatchesARefundTheShopPaid(t *testing.T) {
+	f := newWooDispatchFixture(t, wooDispatchRefund("r1", 545, dispatchStart))
+	_, err := f.shop.CreateOrderRefund(context.Background(), "1234", integrationsDomain.WooRefundInput{Amount: "5.45", OurRefundID: "r1", PayThroughGateway: true})
+	require.NoError(t, err)
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundByHand})
+
+	f.run()
+
+	assert.Equal(t, omsDomain.DispatchPaidAutomatically, f.store.get("r1").DispatchState)
+	assert.Len(t, f.shop.Created(), 1, "nothing sent by the job")
+	f.assertShopNeverPaidTwice()
+}
+
+// The setting can't be read: nothing is sent, the refund waits.
+func TestWooRefundDispatch_anUnreadableSettingSendsNothing(t *testing.T) {
+	f := newWooDispatchFixture(t, wooDispatchRefund("r1", 545, dispatchStart))
+	f.methods.Err = errors.New("db down")
+
+	f.run()
+
+	r := f.store.get("r1")
+	assert.Empty(t, f.shop.Created())
+	assert.Equal(t, omsDomain.DispatchPending, r.DispatchState)
+	assert.NotNil(t, r.NotBefore)
+	assert.Contains(t, r.LastError, "nothing sent")
 }

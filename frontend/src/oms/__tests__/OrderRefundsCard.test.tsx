@@ -212,6 +212,18 @@ describe('OrderRefundsCard dispatch states (#295 part 2)', () => {
     expect(within(items[2]).queryByRole('button', { name: /Mark the refund/ })).toBeNull()
   })
 
+  it('says why a refund waits by hand', () => {
+    const byHand: SalesOrderRefund = { ...open, dispatch_state: 'by_hand', route: 'woocommerce',
+      last_error: 'recorded in the channel as refund c:901 without moving money: pay the customer yourself, then mark it paid' }
+
+    render(<OrderRefundsCard order={order} refunds={[byHand]} onMarkPaid={vi.fn()} />)
+
+    const card = screen.getByRole('region', { name: 'Refunds' })
+    expect(card.textContent).toContain('Pay back by hand')
+    expect(card.textContent).toContain('Why by hand: recorded in the channel as refund c:901')
+    expect(card.textContent).not.toContain('Last answer')
+  })
+
   it('offers no "Mark as paid" while the refund is being sent', () => {
     const sending: SalesOrderRefund = { ...open, dispatch_state: 'pending', route: 'stripe', being_sent: true }
 

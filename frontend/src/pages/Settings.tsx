@@ -28,6 +28,7 @@ import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
 import { PaymentMethodsSection } from '../paymentmethods/PaymentMethodsSection'
 import { AutoRefundSection } from '../settings/AutoRefundSection'
+import { WooRefundMethodsSection } from '../settings/WooRefundMethodsSection'
 import { CustomFieldsSection } from '../customfields/CustomFieldsSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
@@ -94,7 +95,7 @@ export default function Settings() {
 
         {activeSection === 'workflows' && <WorkflowsSection workflowId={connectionId} />}
 
-        {activeSection === 'payment-methods' && <><PaymentMethodsSection /><AutoRefundSection /></>}
+        {activeSection === 'payment-methods' && <><PaymentMethodsSection /><AutoRefundSection /><WooRefundMethodsSection /></>}
 
         {activeSection === 'chart' && <ChartSection />}
 

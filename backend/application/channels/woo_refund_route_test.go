@@ -51,6 +51,7 @@ type wooRouteFixture struct {
 	origins *woorefundtest.Origins
 	clients *woorefundtest.Clients
 	lines   fakeRefundLines
+	methods *woorefundtest.Methods
 	route   *appchannels.WooRefundRoute
 }
 
@@ -60,8 +61,9 @@ func newWooRouteFixture(t *testing.T) *wooRouteFixture {
 		store: store, origins: woorefundtest.WooOrigin("order-1", "conn-1", "1234"),
 		clients: &woorefundtest.Clients{ConnectionID: "conn-1", Store: store},
 		lines:   fakeRefundLines{"li-b": {ID: "li-b", SalesOrderID: "order-1", Name: "Product B", Quantity: 1, ChannelLineID: "12"}},
+		methods: woorefundtest.AllThroughGateway("mollie_wc_gateway_ideal"),
 	}
-	f.route = appchannels.NewWooRefundRoute(newMockGormDB(t, 50), f.origins, f.clients, f.lines)
+	f.route = appchannels.NewWooRefundRoute(newMockGormDB(t, 50), f.origins, f.clients, f.lines, f.methods)
 	return f
 }
 
@@ -73,7 +75,9 @@ func wooRefund(id string, amount int64) omsDomain.SalesOrderRefund {
 
 func wooCtx() context.Context { return tenant.WithTenantID(context.Background(), "tenant-1") }
 
-func TestWooRefundRoute_refundsWooCommerceOrdersPaidOnline(t *testing.T) {
+// Every paid order of a WooCommerce shop has the route, whatever its
+// payment method: whether a refund is sent is the method's setting.
+func TestWooRefundRoute_refundsPaidWooCommerceOrders(t *testing.T) {
 	conn := "conn-1"
 	cases := []struct {
 		name   string
@@ -83,9 +87,10 @@ func TestWooRefundRoute_refundsWooCommerceOrdersPaidOnline(t *testing.T) {
 		want   bool
 	}{
 		{"paid online in the shop", "mollie_wc_gateway_ideal", true, nil, true},
-		{"bank transfer: by hand", "bacs", true, nil, false},
-		{"cheque: by hand", "cheque", true, nil, false},
-		{"cash on delivery: by hand", "cod", true, nil, false},
+		{"bank transfer", "bacs", true, nil, true},
+		{"cheque", "cheque", true, nil, true},
+		{"cash on delivery", "cod", true, nil, true},
+		{"no payment method", "", true, nil, true},
 		{"not paid", "mollie_wc_gateway_ideal", false, nil, false},
 		{"a manual order", "mollie_wc_gateway_ideal", true, &integrationsDomain.SalesOrderOrigin{SalesOrderID: "order-1", Origin: integrationsDomain.OriginManual}, false},
 		{"a Bol order", "mollie_wc_gateway_ideal", true, &integrationsDomain.SalesOrderOrigin{SalesOrderID: "order-1", Origin: integrationsDomain.OriginBol, ConnectionID: &conn, ExternalOrderID: "B1"}, false},
@@ -130,16 +135,94 @@ func TestWooRefundRoute_aFailedLookupIsAnErrorNotNo(t *testing.T) {
 	assert.Error(t, err)
 }
 
-// An order paid offline is decided without a lookup.
-func TestWooRefundRoute_offlinePaymentNeedsNoLookup(t *testing.T) {
+// An order not paid is decided without a lookup.
+func TestWooRefundRoute_anUnpaidOrderNeedsNoLookup(t *testing.T) {
 	f := newWooRouteFixture(t)
 	order := refundSalesOrder()
-	order.PaymentMethod = "bacs"
+	order.DatePaid = nil
 
 	_, err := f.route.CanRefund(wooCtx(), order)
 
 	require.NoError(t, err)
 	assert.Zero(t, f.origins.Lookups)
+}
+
+// Whether a refund is sent is the setting of the order's payment method:
+// by hand by default, for any method.
+func TestWooRefundRoute_SendDecisionIsThePaymentMethodsSetting(t *testing.T) {
+	now := time.Date(2026, 12, 26, 12, 0, 0, 0, time.UTC)
+	f := newWooRouteFixture(t)
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "bacs", Mode: omsDomain.WooRefundRecordOnly})
+	age := 3
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "stripe", Mode: omsDomain.WooRefundThroughGateway, MaxOrderAgeDays: &age})
+	cases := []struct {
+		method string
+		send   bool
+		record bool
+	}{
+		{"mollie_wc_gateway_ideal", true, false},
+		{"MOLLIE_WC_GATEWAY_IDEAL", true, false},
+		{"bacs", true, true},
+		{"stripe", false, false},
+		{"cod", false, false},
+		{"", false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.method, func(t *testing.T) {
+			order := refundSalesOrder()
+			order.PaymentMethod = tc.method
+			got, err := f.route.SendDecision(wooCtx(), order, now)
+			require.NoError(t, err)
+			assert.Equal(t, tc.send, got.Send)
+			assert.Equal(t, tc.record, got.RecordOnly)
+			if !tc.send {
+				assert.NotEmpty(t, got.Reason)
+			}
+		})
+	}
+}
+
+func TestWooRefundRoute_SendDecisionUnreadableIsAnError(t *testing.T) {
+	f := newWooRouteFixture(t)
+	f.methods.Err = errors.New("db down")
+	_, err := f.route.SendDecision(wooCtx(), refundSalesOrder(), time.Now())
+	assert.Error(t, err)
+}
+
+// Record only: WooCommerce records the refund, the gateway is not asked.
+func TestWooRefundRoute_recordOnlyAsksNoGateway(t *testing.T) {
+	f := newWooRouteFixture(t)
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundRecordOnly})
+
+	got, err := f.route.Refund(wooCtx(), refundSalesOrder(), wooRefund("r1", 545))
+
+	require.NoError(t, err)
+	require.Len(t, f.store.Created(), 1)
+	assert.False(t, f.store.Created()[0].PayThroughGateway, "api_refund false")
+	assert.Equal(t, omsDomain.ChannelRefundRecordedOnly, got.Status)
+	assert.Zero(t, f.store.MoneyLeft("r1"), "no money moved")
+}
+
+// Set to by hand between the dispatcher's read and the send: nothing sent.
+func TestWooRefundRoute_byHandMeanwhileSendsNothing(t *testing.T) {
+	f := newWooRouteFixture(t)
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundByHand})
+
+	_, err := f.route.Refund(wooCtx(), refundSalesOrder(), wooRefund("r1", 545))
+
+	_, refused := omsDomain.RefundRefused(err)
+	assert.True(t, refused, "%v", err)
+	assert.Empty(t, f.store.Created())
+}
+
+func TestWooRefundRoute_methodUnreadableSendsNothing(t *testing.T) {
+	f := newWooRouteFixture(t)
+	f.methods.Err = errors.New("db down")
+
+	_, err := f.route.Refund(wooCtx(), refundSalesOrder(), wooRefund("r1", 545))
+
+	assert.Error(t, err)
+	assert.Empty(t, f.store.Created())
 }
 
 func TestWooRefundRoute_readsTheShopsRefundsAndWhatWasPaid(t *testing.T) {
@@ -174,7 +257,8 @@ func TestWooRefundRoute_refundsTheAmountWithVATNamingTheLine(t *testing.T) {
 		Amount: "5.45", Reason: "out of stock", OurRefundID: "r1",
 		LineItems: []integrationsDomain.WooRefundLine{{LineID: 12, Quantity: 1, RefundTotal: "4.50",
 			RefundTax: []integrationsDomain.WooRefundTax{{TaxRateID: 3, Amount: "0.95"}}}},
-	}, f.store.Created()[0])
+		PayThroughGateway: true,
+	}, f.store.Created()[0], "the method is set to refund through the gateway")
 	assert.Equal(t, int64(545), f.store.MoneyLeft("r1"))
 }
 
@@ -309,7 +393,7 @@ func TestWooRefundRoute_aLostConnectionOrRejectedKeyIsAClearRefusal(t *testing.T
 	}
 }
 
-// The shop's automatic-refund switch for WooCommerce is this route's.
-func TestWooRefundRoute_keyIsTheSwitchableRoute(t *testing.T) {
+// The route's key is the WooCommerce route the refunds keep.
+func TestWooRefundRoute_keyIsTheWooCommerceRoute(t *testing.T) {
 	assert.Equal(t, omsDomain.RefundRouteWooCommerce, appchannels.WooRefundRouteKey)
 }

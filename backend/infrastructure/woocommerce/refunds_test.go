@@ -69,7 +69,7 @@ func TestCreateOrderRefund_asksTheGatewayToPayAndNeverRestocks(t *testing.T) {
 	client := s.serve()
 
 	got, err := client.CreateOrderRefund(context.Background(), "1234", integrationsDomain.WooRefundInput{
-		Amount: "5.45", Reason: "out of stock", OurRefundID: "r1",
+		Amount: "5.45", Reason: "out of stock", OurRefundID: "r1", PayThroughGateway: true,
 	})
 
 	require.NoError(t, err)
@@ -83,6 +83,20 @@ func TestCreateOrderRefund_asksTheGatewayToPayAndNeverRestocks(t *testing.T) {
 	assert.Equal(t, []any{map[string]any{"key": "commerceos_refund_id", "value": "r1"}}, s.body["meta_data"])
 	assert.NotContains(t, s.body, "line_items", "by amount only")
 	assert.Equal(t, integrationsDomain.WooRefund{ID: "901", Amount: "5.45", Reason: "out of stock", OurRefundID: "r1", RefundedPayment: true}, got)
+}
+
+// Recorded only: WooCommerce's manual refund, the gateway is not asked.
+func TestCreateOrderRefund_recordOnlyAsksNoGateway(t *testing.T) {
+	s := &refundStore{t: t, status: http.StatusCreated, answer: paidRefund}
+	client := s.serve()
+
+	_, err := client.CreateOrderRefund(context.Background(), "1234", integrationsDomain.WooRefundInput{
+		Amount: "5.45", Reason: "out of stock", OurRefundID: "r1",
+	})
+
+	require.NoError(t, err)
+	assert.Equal(t, false, s.body["api_refund"], "recorded in WooCommerce only, no money moved")
+	assert.Equal(t, false, s.body["api_restock"])
 }
 
 func TestCreateOrderRefund_namesTheLineWhenKnown(t *testing.T) {

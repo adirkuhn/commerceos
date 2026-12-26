@@ -13,14 +13,16 @@ func TestAutoRefundSettings_Defaults(t *testing.T) {
 	// through a gateway nobody tried yet, so it waits until switched on.
 	assert.True(t, none.Automatic(RefundRouteStripe))
 	assert.True(t, none.Automatic(RefundRouteRevolut))
+	// WooCommerce is set per payment method (WooRefundMethods), not by a
+	// route switch: never automatic here.
 	assert.False(t, none.Automatic(RefundRouteWooCommerce))
+	assert.False(t, AutoRefundSettings{RefundRouteWooCommerce: true}.Automatic(RefundRouteWooCommerce), "an old saved switch is not read")
 	assert.False(t, none.Automatic("bol"), "a route not known here is never automatic by default")
 	assert.False(t, none.Automatic(""))
 }
 
 func TestAutoRefundSettings_SavedChoiceWins(t *testing.T) {
-	s := AutoRefundSettings{RefundRouteWooCommerce: true, RefundRouteStripe: false}
-	assert.True(t, s.Automatic(RefundRouteWooCommerce))
+	s := AutoRefundSettings{RefundRouteStripe: false}
 	assert.False(t, s.Automatic(RefundRouteStripe))
 	assert.True(t, s.Automatic(RefundRouteRevolut), "a route without a saved choice keeps its default")
 }
@@ -36,7 +38,7 @@ func TestAutoRefundSettings_StartDispatch(t *testing.T) {
 		{"stripe by default: sent", nil, RefundRouteStripe, DispatchPending},
 		{"revolut by default: sent", nil, RefundRouteRevolut, DispatchPending},
 		{"woocommerce by default: by hand", nil, RefundRouteWooCommerce, DispatchByHand},
-		{"woocommerce switched on: sent", AutoRefundSettings{RefundRouteWooCommerce: true}, RefundRouteWooCommerce, DispatchPending},
+		{"woocommerce's old switch is not read", AutoRefundSettings{RefundRouteWooCommerce: true}, RefundRouteWooCommerce, DispatchByHand},
 		{"stripe switched off: by hand", AutoRefundSettings{RefundRouteStripe: false}, RefundRouteStripe, DispatchByHand},
 		{"a route without a setting: by hand", AutoRefundSettings{"bol": true}, "bol", DispatchByHand},
 	}
@@ -50,14 +52,14 @@ func TestAutoRefundSettings_StartDispatch(t *testing.T) {
 func TestAutoRefundSettings_List(t *testing.T) {
 	got := AutoRefundSettings{RefundRouteWooCommerce: true, RefundRouteStripe: false}.List()
 	assert.Equal(t, []AutoRefundRouteSetting{
-		{Route: RefundRouteWooCommerce, Automatic: true, DefaultAutomatic: false},
 		{Route: RefundRouteStripe, Automatic: false, DefaultAutomatic: true},
 		{Route: RefundRouteRevolut, Automatic: true, DefaultAutomatic: true},
 	}, got)
 }
 
 func TestValidateAutoRefundChanges(t *testing.T) {
-	assert.NoError(t, ValidateAutoRefundChanges(map[string]bool{RefundRouteWooCommerce: true, RefundRouteRevolut: false}))
+	assert.NoError(t, ValidateAutoRefundChanges(map[string]bool{RefundRouteStripe: true, RefundRouteRevolut: false}))
+	assert.ErrorIs(t, ValidateAutoRefundChanges(map[string]bool{RefundRouteWooCommerce: true}), ErrRefundRouteUnknown, "set per payment method instead")
 	assert.ErrorIs(t, ValidateAutoRefundChanges(map[string]bool{"bol": true}), ErrRefundRouteUnknown)
 	assert.ErrorIs(t, ValidateAutoRefundChanges(map[string]bool{"": true}), ErrRefundRouteUnknown)
 	assert.ErrorIs(t, ValidateAutoRefundChanges(map[string]bool{}), ErrRefundSettingsEmpty)

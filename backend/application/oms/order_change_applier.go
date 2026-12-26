@@ -380,24 +380,22 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 // recordRefund stores the change's SalesOrderRefund and raises
 // oms.sales_order_refund.created -- created is false when the change has
-// one already. Where it starts (pending or by hand) is the shop's
-// automatic-refund switch for its route, read in this transaction
-// (omsDomain.AutoRefundSettings.StartDispatch).
+// one already. Where it starts (pending or by hand, and why by hand) is
+// read in this transaction (RefundRouting.StartDispatch: the shop's
+// switch for its route, or the route's own policy per order).
 func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, route string) (bool, omsDomain.DispatchState, error) {
-	var settings omsDomain.AutoRefundSettings
-	if route != "" {
-		var err error
-		if settings, err = a.refundRoutes.AutoRefundSettings(ctx); err != nil {
-			return false, "", fmt.Errorf("recordRefund: %w", err)
-		}
+	start, err := a.refundRoutes.StartDispatch(ctx, *order, route)
+	if err != nil {
+		return false, "", fmt.Errorf("recordRefund: %w", err)
 	}
 	lineItemID, changeID := li.ID, s.ID
 	refund := omsDomain.SalesOrderRefund{
 		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, LineItemID: &lineItemID, ItemName: li.Name,
 		Quantity: s.Quantity, AmountMinorUnits: amount, CurrencyCode: order.CurrencyCode,
 		State: omsDomain.RefundStateOpen, Reason: s.Reason, SourceChangeID: &changeID,
-		Route: route, DispatchState: settings.StartDispatch(route),
+		Route: route, DispatchState: start.State,
 	}
+	refund.SetLastError(start.Note)
 	created, err := a.refundRepo.Create(ctx, &refund)
 	if err != nil || !created {
 		return created, refund.DispatchState, err
@@ -405,7 +403,7 @@ func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.
 	return true, refund.DispatchState, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
 		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": amount,
 		"currency_code": order.CurrencyCode, "state": string(refund.State), "dispatch_state": string(refund.DispatchState),
-		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference,
+		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference, "by_hand_reason": start.Note,
 	})
 }
 

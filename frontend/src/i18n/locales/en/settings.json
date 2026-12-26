@@ -1089,7 +1089,6 @@
     "title": "Send refunds automatically",
     "subtitle": "Per way of paying back: a new refund is paid back through it by itself, or waits on Refunds to pay for you to pay it by hand.",
     "routeText": {
-      "woocommerce": "The shop’s own payment gateway pays the customer back. Off until you tried one real refund: gateways differ in what they can refund.",
       "stripe": "Orders paid through CommerceOS’s own Stripe connection.",
       "revolut": "Orders paid through CommerceOS’s own Revolut connection."
     },
@@ -1099,5 +1098,31 @@
     "onlyNew": "Only refunds made after you switch a route on are sent. Refunds already waiting stay on Refunds to pay.",
     "loadFailed": "Couldn't load the refund settings.",
     "saveFailed": "Couldn't save the refund setting."
+  },
+  "wooRefunds": {
+    "title": "WooCommerce refunds",
+    "subtitle": "Per payment method of your WooCommerce orders: how a new refund of an order paid with it is paid back. Every method starts by hand until you choose otherwise.",
+    "method": "Payment method",
+    "mode": "Pay back",
+    "maxAge": "Max order age (days)",
+    "recheck": "Check again after (hours)",
+    "modes": {
+      "gateway": "Through the gateway",
+      "record": "Record in WooCommerce only",
+      "by_hand": "By hand"
+    },
+    "modeFor": "How refunds of {{method}} are paid back",
+    "maxAgeFor": "Max order age in days for {{method}}",
+    "recheckFor": "Check again after hours for {{method}}",
+    "saveFor": "Save {{method}}",
+    "save": "Save",
+    "noLimit": "No limit",
+    "noMethod": "(no payment method)",
+    "orders_one": "{{count}} order",
+    "orders_other": "{{count}} orders",
+    "empty": "No WooCommerce orders yet.",
+    "help": "Through the gateway: WooCommerce asks the payment gateway to pay the customer back. Record in WooCommerce only: the refund is noted in WooCommerce without moving money, and it waits on Refunds to pay for you to pay the customer. An order paid longer ago than its max age is paid back by hand. Check again after 0 is off.",
+    "loadFailed": "Couldn't load the WooCommerce refund settings.",
+    "saveFailed": "Couldn't save the WooCommerce refund setting."
   }
 }

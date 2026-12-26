@@ -1004,8 +1004,8 @@ paths:
       summary: >
         Per refund route, whether a new refund on it is sent automatically
         (the refund_dispatch job pays it back through the route) or waits
-        by hand. Defaults: stripe and revolut on, woocommerce off until the
-        shop switches it on.
+        by hand. Defaults: stripe and revolut on. WooCommerce is set per
+        payment method instead (/woocommerce-refund-methods).
       responses:
         '200':
           description: ok
@@ -1034,6 +1034,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefundSettingsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /woocommerce-refund-methods:
+    get:
+      operationId: listWooCommerceRefundMethods
+      summary: >
+        Every payment method the shop's WooCommerce orders carry, or that it
+        set, with how a refund of an order paid with it is paid back:
+        through the gateway (the refund_dispatch job asks WooCommerce to
+        refund through it), recorded in WooCommerce only (staff pay the
+        customer), or by hand -- the default for every method. Ordered by
+        payment method; "" is the orders without one.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WooCommerceRefundMethodsResponse'
+    put:
+      operationId: updateWooCommerceRefundMethods
+      summary: >
+        Set the payment methods given, each whole; the others keep their
+        setting. Refunds recorded afterwards start by it, and every pending
+        refund is checked against it again right before it is sent. Raises
+        oms.woocommerce_refund_method.updated per method changed. 422
+        WOOCOMMERCE_REFUND_METHODS_EMPTY, WOOCOMMERCE_REFUND_MODE_UNKNOWN,
+        WOOCOMMERCE_REFUND_MAX_AGE_INVALID, WOOCOMMERCE_REFUND_RECHECK_INVALID,
+        WOOCOMMERCE_REFUND_METHOD_INVALID, WOOCOMMERCE_REFUND_METHOD_TWICE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateWooCommerceRefundMethodsRequest'
+      responses:
+        '200':
+          description: every method, as set now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WooCommerceRefundMethodsResponse'
         '422':
           $ref: '#/components/responses/Error'
 
@@ -2431,7 +2474,7 @@ components:
       type: object
       required: [route, automatic, default_automatic]
       properties:
-        route: { type: string, enum: [woocommerce, stripe, revolut] }
+        route: { type: string, enum: [stripe, revolut] }
         automatic: { type: boolean, description: "New refunds on this route are sent by themselves." }
         default_automatic: { type: boolean, description: "The switch when the shop never chose." }
 
@@ -2463,6 +2506,55 @@ components:
             properties:
               route: { type: string, maxLength: 50 }
               automatic: { type: boolean }
+
+    WooCommerceRefundMode:
+      type: string
+      enum: [gateway, record, by_hand]
+      description: >
+        gateway: sent to WooCommerce, which asks the gateway to pay it back
+        (api_refund true). record: sent to WooCommerce only to be recorded
+        (api_refund false); staff pay the customer and mark it paid.
+        by_hand: nothing is sent.
+
+    WooCommerceRefundMethod:
+      type: object
+      required: [payment_method, title, orders, mode, max_order_age_days, recheck_after_hours, saved]
+      properties:
+        payment_method: { type: string, description: "WooCommerce's gateway id, lower case; \"\" for orders without one." }
+        title: { type: string, description: "What the last order paid with it called it; \"\" when none does." }
+        orders: { type: integer, description: "How many WooCommerce orders carry it." }
+        mode: { $ref: '#/components/schemas/WooCommerceRefundMode' }
+        max_order_age_days:
+          type: integer
+          nullable: true
+          description: "An order paid longer ago is paid back by hand; null for no limit."
+        recheck_after_hours: { type: integer, description: "Read a sent refund again this long after; 0 is off." }
+        saved: { type: boolean, description: "The shop set it; false is the default (by hand)." }
+
+    WooCommerceRefundMethodsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/WooCommerceRefundMethod' }
+        error: { nullable: true }
+
+    UpdateWooCommerceRefundMethodsRequest:
+      type: object
+      required: [methods]
+      properties:
+        methods:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [payment_method, mode, recheck_after_hours]
+            properties:
+              payment_method: { type: string, maxLength: 100 }
+              mode: { type: string, maxLength: 20 }
+              max_order_age_days: { type: integer, nullable: true }
+              recheck_after_hours: { type: integer }
 
     MarkSalesOrderRefundPaidRequest:
       type: object

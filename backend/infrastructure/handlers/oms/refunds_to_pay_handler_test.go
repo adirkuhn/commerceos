@@ -134,7 +134,6 @@ func TestGetRefundSettings_listsEveryRoute(t *testing.T) {
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
 	require.NotNil(t, resp.Data)
 	assert.Equal(t, []genoms.RefundRouteSetting{
-		{Route: "woocommerce", Automatic: false, DefaultAutomatic: false},
 		{Route: "stripe", Automatic: true, DefaultAutomatic: true},
 		{Route: "revolut", Automatic: true, DefaultAutomatic: true},
 	}, resp.Data.Routes)
@@ -148,11 +147,11 @@ func TestGetRefundSettings_listsEveryRoute(t *testing.T) {
 func TestUpdateRefundSettings_switchesTheGivenRoutes(t *testing.T) {
 	uc := &stubRefundSettings{}
 	w := doRequest(refundsToPayRouter(nil, uc), "PUT", "/api/v1/sales-order-refund-settings",
-		map[string]any{"routes": []map[string]any{{"route": "woocommerce", "automatic": true}}})
+		map[string]any{"routes": []map[string]any{{"route": "stripe", "automatic": false}}})
 
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.Equal(t, map[string]bool{"woocommerce": true}, uc.got)
-	assert.Contains(t, w.Body.String(), `{"automatic":true,"default_automatic":false,"route":"woocommerce"}`)
+	assert.Equal(t, map[string]bool{"stripe": false}, uc.got)
+	assert.Contains(t, w.Body.String(), `{"automatic":false,"default_automatic":true,"route":"stripe"}`)
 }
 
 func TestUpdateRefundSettings_errors(t *testing.T) {

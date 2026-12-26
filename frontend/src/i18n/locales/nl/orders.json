@@ -521,6 +521,7 @@
       "not_needed": "Niet nodig",
       "beingSent": "Wordt nu verstuurd…",
       "lastError": "Laatste antwoord: {{error}}",
+      "byHandWhy": "Waarom met de hand: {{reason}}",
       "via": "via {{route}}",
       "note": "Reden: {{note}}"
     },

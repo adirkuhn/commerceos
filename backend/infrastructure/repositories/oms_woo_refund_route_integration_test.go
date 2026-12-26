@@ -57,7 +57,7 @@ func (s *fakeWooShop) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		s.requests = append(s.requests, body)
 		refund := map[string]any{"id": 901 + len(s.refunds), "amount": body["amount"], "reason": body["reason"],
-			"refunded_payment": true, "meta_data": body["meta_data"]}
+			"refunded_payment": body["api_refund"] == true, "meta_data": body["meta_data"]}
 		s.refunds = append(s.refunds, refund)
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(refund)
@@ -107,6 +107,11 @@ func TestWooRefundRoute_Integration_paysOnceThroughTheShop(t *testing.T) {
 		if err := repositories.NewSalesOrderLineItemRepo(db).Update(ctx, lineID, map[string]any{"channel_line_id": "12"}); err != nil {
 			return err
 		}
+		if err := repositories.NewWooRefundMethodRepo(db).Save(ctx, []omsDomain.WooRefundMethod{
+			{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundThroughGateway},
+		}); err != nil {
+			return err
+		}
 		return appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)).Record(ctx, integrationsDomain.SalesOrderOriginInput{
 			TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, Origin: integrationsDomain.OriginWooCommerce,
 			ConnectionID: &connID, ExternalOrderID: "1234", CreatedAt: now,
@@ -116,7 +121,7 @@ func TestWooRefundRoute_Integration_paysOnceThroughTheShop(t *testing.T) {
 	order := readWooRefundOrder(t, db, ctx, orderID)
 	key, err := routes.RouteKeyFor(ctx, order)
 	require.NoError(t, err)
-	require.Equal(t, appchannels.WooRefundRouteKey, key, "a shop order paid online goes through the shop")
+	require.Equal(t, appchannels.WooRefundRouteKey, key, "a paid shop order goes through the shop")
 
 	pending := pendingDispatchRefund(orderID, lineID, time.Now().Add(-time.Minute))
 	pending.Route, pending.Reason = key, "out of stock"

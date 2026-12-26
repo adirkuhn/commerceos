@@ -524,6 +524,7 @@
       "not_needed": "Não necessário",
       "beingSent": "Sendo enviado agora…",
       "lastError": "Última resposta: {{error}}",
+      "byHandWhy": "Por que à mão: {{reason}}",
       "via": "via {{route}}",
       "note": "Motivo: {{note}}"
     },

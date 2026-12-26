@@ -1,5 +1,5 @@
 import type { QueueView } from './queueView/queueView'
-import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, SalesOrderRefundCheck, RefundToPayList, RefundToPayState, RefundRouteSetting, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, SalesOrderRefundCheck, RefundToPayList, RefundToPayState, RefundRouteSetting, WooRefundMethod, WooRefundMethodInput, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
@@ -311,6 +311,20 @@ export async function getRefundSettings(token: string): Promise<RefundRouteSetti
 // Switches the routes given; the others keep theirs.
 export async function updateRefundSettings(token: string, routes: { route: string; automatic: boolean }[]): Promise<RefundRouteSetting[]> {
   return (await request<{ routes: RefundRouteSetting[] }>(refundSettingsPath(), token, { method: 'PUT', body: JSON.stringify({ routes }) })).routes
+}
+
+function wooRefundMethodsPath(): string {
+  return `${appEnv().VITE_API_BASE_URL}/woocommerce-refund-methods`
+}
+
+// Every WooCommerce payment method with how its refunds are paid back.
+export async function listWooRefundMethods(token: string): Promise<WooRefundMethod[]> {
+  return request<WooRefundMethod[]>(wooRefundMethodsPath(), token)
+}
+
+// Sets the methods given, each whole; the others keep theirs.
+export async function updateWooRefundMethods(token: string, methods: WooRefundMethodInput[]): Promise<WooRefundMethod[]> {
+  return request<WooRefundMethod[]>(wooRefundMethodsPath(), token, { method: 'PUT', body: JSON.stringify({ methods }) })
 }
 
 // Removes the order's payment, the reverse of markSalesOrderPaid; the

@@ -28,7 +28,7 @@ var (
 	SalesOrderPaymentRemoved = defineAction("oms.sales_order.payment_removed",
 		"Staff removed a sales order's payment, the reverse of marking it paid, on the order or by deleting the invoice payment recorded from it (changes: date_paid, status, payment_parts -- the number of parts that paid it). The invoice payments recorded from the order are deleted in the same transaction, each raising invoices.payment.deleted. data: source (order or invoice), invoice_id, invoice_payment_ids.")
 	SalesOrderRefundCreated = defineAction("oms.sales_order_refund.created",
-		"A refund was recorded for part of a sales order line, refunded in picking or packing: what the customer is owed back for it, VAT included. It is open until paid back: pending when its route (route: the sales channel or payment provider that pays it back) will be asked by the refund_dispatch job, by_hand when the order has none (dispatch_state). data: sales_order_id, line_item_id, quantity, amount_minor_units, currency_code, state, dispatch_state, route, reason, source_change_id, reference.")
+		"A refund was recorded for part of a sales order line, refunded in picking or packing: what the customer is owed back for it, VAT included. It is open until paid back: pending when its route (route: the sales channel or payment provider that pays it back) will be asked by the refund_dispatch job, by_hand when the order has none or the shop's setting for it says so (dispatch_state; by_hand_reason says why, also kept as the refund's last_error). data: sales_order_id, line_item_id, quantity, amount_minor_units, currency_code, state, dispatch_state, route, reason, source_change_id, reference, by_hand_reason.")
 	SalesOrderRefundPaid = defineAction("oms.sales_order_refund.paid",
 		"A sales order's refund was paid back to the customer: staff marked it paid (how: by_hand), its route confirmed it (how: channel) or staff matched it to a refund made in the channel (how: matched) (changes: state, dispatch_state, paid_on, reference, channel_refund_reference). data: sales_order_id, line_item_id, amount_minor_units, currency_code, how, route, channel_amount_minor_units.")
 	SalesOrderRefundSent = defineAction("oms.sales_order_refund.sent",
@@ -39,6 +39,8 @@ var (
 		"It is unclear whether a refund's route paid it (no clear answer, the route unreachable, a refund there not linked to any here, another amount, recorded without paying), or a check found the route has nothing that could be it so it may be tried again (check_outcome none_found) (changes: dispatch_state, check_outcome, last_error, last_checked_at). data: sales_order_id, route, candidate_references, channel_refund_reference.")
 	SalesOrderRefundDeferred = defineAction("oms.sales_order_refund.deferred",
 		"A pending refund is left for later: its route could not be read before sending, holds it as pending, or the last request may still be handled (changes: not_before, last_error, channel_refund_reference). data: sales_order_id, route.")
+	SalesOrderRefundHandedToStaff = defineAction("oms.sales_order_refund.handed_to_staff",
+		"A pending refund is left to staff to pay back by hand, nothing more sent: right before sending, the shop's setting for its route now says by hand (a WooCommerce payment method set to by hand, or the order older than the method's age limit), or its route recorded it without moving money as the shop asked (WooCommerce, record only: channel_refund_reference set) (changes: dispatch_state, last_error -- why, channel_refund_reference). data: sales_order_id, route, reason, channel_amount_minor_units.")
 	SalesOrderRefundRetryRequested = defineAction("oms.sales_order_refund.retry_requested",
 		"Staff chose Try again on a failed refund, or one the route confirmed it has no refund for: it is pending again, read again before it is sent (changes: dispatch_state, retries, ignored_channel_refunds -- route refunds staff confirmed are different). data: sales_order_id, route.")
 	SalesOrderRefundDismissed = defineAction("oms.sales_order_refund.dismissed",
@@ -51,7 +53,10 @@ var (
 		"The negative invoice payment that recorded a sales order's refund paid back was removed (the refund stays, paid, without a payment; changes: invoice_payment_id), or the draft credit note made for it was deleted or merged away (the refund stays, due for a credit note, made by hand only; changes: credit_note_id). data: sales_order_id, invoice_id.")
 	// entity_id is the tenant.
 	SalesOrderRefundSettingsUpdated = defineAction("oms.sales_order_refund_settings.updated",
-		"The shop switched sending refunds automatically on or off for a refund route (changes: automatic.<route> -- woocommerce, stripe, revolut). Only refunds recorded afterwards follow it: refunds waiting by hand are never sent because a route was switched on.")
+		"The shop switched sending refunds automatically on or off for a refund route (changes: automatic.<route> -- stripe, revolut; WooCommerce is set per payment method, oms.woocommerce_refund_method.updated). Only refunds recorded afterwards follow it: refunds waiting by hand are never sent because a route was switched on.")
+	// entity_id is the tenant.
+	WooCommerceRefundMethodUpdated = defineAction("oms.woocommerce_refund_method.updated",
+		"The shop changed how refunds of WooCommerce orders paid with one payment method are paid back (changes: mode -- gateway, record or by_hand; max_order_age_days -- null for no limit; recheck_after_hours -- 0 for off). Refunds recorded afterwards start by it, and every pending refund is checked against it again right before it is sent. data: payment_method (\"\" for orders without one).")
 	SalesOrderActivityRecorded = defineAction("oms.sales_order_activity.recorded",
 		"An entry was added to a sales order's activity log. data: sales_order_id, activity_type, summary.")
 

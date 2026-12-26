@@ -547,3 +547,4 @@ POST /api/v1/vat-returns/filed-elsewhere -> finance.vat_returns.filed_elsewhere
 POST /api/v1/webhooks/v1/:tenant_id/:provider -> public
 POST /api/v1/webhooks/v1/:tenant_id/:provider/:token -> public
 DELETE /api/v1/whatsapp/conversations/:phone/messages -> messages.conversation_messages.delete
+PUT /api/v1/woocommerce-refund-methods -> oms.woocommerce_refund_methods.update

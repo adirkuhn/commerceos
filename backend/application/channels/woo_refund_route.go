@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"strconv"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -22,16 +23,24 @@ type wooRefundOrigins interface {
 	Of(ctx context.Context, salesOrderID string) (*integrationsDomain.SalesOrderOrigin, error)
 }
 
+// wooRefundMethodSettings reads the shop's setting for a payment method
+// (omsDomain.WooRefundMethodRepository's read, ISP); nil when not saved.
+type wooRefundMethodSettings interface {
+	Get(ctx context.Context, paymentMethod string) (*omsDomain.WooRefundMethod, error)
+}
+
 // wooRefundLines finds the refunded order line (for Woo's line id).
 type wooRefundLines interface {
 	FindByID(ctx context.Context, id string) (*omsDomain.SalesOrderLineItem, error)
 }
 
 // WooRefundRoute pays an order's refunds back through WooCommerce's own
-// refund API (#295, part 2): WooCommerce asks the payment gateway the
-// customer paid with to pay the money back. It refunds orders imported
-// from a WooCommerce shop and paid online there (integrations.
-// WooPaidOnline: not by bank transfer, cheque or cash on delivery).
+// refund API (#295, part 2). It refunds every paid order imported from a
+// WooCommerce shop; how is the shop's setting for the order's payment
+// method (omsDomain.WooRefundMethod, a RefundSendPolicy): through the
+// gateway (api_refund: WooCommerce asks the gateway the customer paid with
+// to pay the money back), recorded in WooCommerce only (staff pay the
+// customer), or by hand -- the default for every method.
 //
 // "Read before send" is the order's refunds in WooCommerce, each carrying
 // the CommerceOS refund id we sent in meta commerceos_refund_id; one
@@ -49,12 +58,16 @@ type WooRefundRoute struct {
 	origins wooRefundOrigins
 	clients wooClientResolver
 	lines   wooRefundLines
+	methods wooRefundMethodSettings
 }
 
-var _ omsDomain.RefundRoute = (*WooRefundRoute)(nil)
+var (
+	_ omsDomain.RefundRoute      = (*WooRefundRoute)(nil)
+	_ omsDomain.RefundSendPolicy = (*WooRefundRoute)(nil)
+)
 
-func NewWooRefundRoute(db *gorm.DB, origins wooRefundOrigins, clients wooClientResolver, lines wooRefundLines) *WooRefundRoute {
-	return &WooRefundRoute{db: db, origins: origins, clients: clients, lines: lines}
+func NewWooRefundRoute(db *gorm.DB, origins wooRefundOrigins, clients wooClientResolver, lines wooRefundLines, methods wooRefundMethodSettings) *WooRefundRoute {
+	return &WooRefundRoute{db: db, origins: origins, clients: clients, lines: lines, methods: methods}
 }
 
 func (r *WooRefundRoute) Key() string { return WooRefundRouteKey }
@@ -79,8 +92,10 @@ func (r *WooRefundRoute) origin(ctx context.Context, salesOrderID string) (*inte
 	return o, err
 }
 
+// CanRefund: the order was paid and is linked to its WooCommerce shop.
+// Whether a refund is sent is the payment method's setting (SendDecision).
 func (r *WooRefundRoute) CanRefund(ctx context.Context, order omsDomain.SalesOrder) (bool, error) {
-	if !integrationsDomain.WooPaidOnline(order.PaymentMethod, order.DatePaid != nil) {
+	if order.DatePaid == nil {
 		return false, nil
 	}
 	var o *integrationsDomain.SalesOrderOrigin
@@ -96,14 +111,50 @@ func (r *WooRefundRoute) CanRefund(ctx context.Context, order omsDomain.SalesOrd
 	return ok, nil
 }
 
+// SendDecision is the setting of the order's payment method (by hand when
+// the shop never set it) for this order: sent through the gateway,
+// recorded only, or by hand -- also when the order was paid longer ago
+// than the method's age limit. Runs in the caller's transaction.
+func (r *WooRefundRoute) SendDecision(ctx context.Context, order omsDomain.SalesOrder, now time.Time) (omsDomain.RefundSendDecision, error) {
+	m, err := r.method(ctx, order.PaymentMethod)
+	if err != nil {
+		return omsDomain.RefundSendDecision{}, err
+	}
+	return m.Decide(order.DatePaid, now), nil
+}
+
+// method is the shop's setting for paymentMethod, the default when unset.
+func (r *WooRefundRoute) method(ctx context.Context, paymentMethod string) (omsDomain.WooRefundMethod, error) {
+	saved, err := r.methods.Get(ctx, paymentMethod)
+	if err != nil {
+		return omsDomain.WooRefundMethod{}, fmt.Errorf("wooRefundRoute: payment method setting: %w", err)
+	}
+	if saved == nil {
+		return omsDomain.DefaultWooRefundMethod(paymentMethod), nil
+	}
+	return *saved, nil
+}
+
 // connect is the order's shop and a client for it. An order that is no
 // WooCommerce order any more, or whose connection is gone, is a clear
 // refusal: nothing can be sent.
 func (r *WooRefundRoute) connect(ctx context.Context, order omsDomain.SalesOrder, lineItemID *string) (integrationsDomain.WooClient, wooOrderRef, *omsDomain.SalesOrderLineItem, error) {
+	client, ref, line, _, err := r.connectFor(ctx, order, lineItemID, false)
+	return client, ref, line, err
+}
+
+// connectFor is connect, with the payment method's setting when withMethod.
+func (r *WooRefundRoute) connectFor(ctx context.Context, order omsDomain.SalesOrder, lineItemID *string, withMethod bool) (integrationsDomain.WooClient, wooOrderRef, *omsDomain.SalesOrderLineItem, omsDomain.WooRefundMethod, error) {
 	var o *integrationsDomain.SalesOrderOrigin
 	var line *omsDomain.SalesOrderLineItem
+	var method omsDomain.WooRefundMethod
 	err := tenant.WithTenant(ctx, r.db, func(ctx context.Context) error {
 		var err error
+		if withMethod {
+			if method, err = r.method(ctx, order.PaymentMethod); err != nil {
+				return err
+			}
+		}
 		if o, err = r.origin(ctx, order.ID); err != nil || lineItemID == nil {
 			return err
 		}
@@ -115,20 +166,20 @@ func (r *WooRefundRoute) connect(ctx context.Context, order omsDomain.SalesOrder
 		return nil
 	})
 	if err != nil {
-		return nil, wooOrderRef{}, nil, fmt.Errorf("wooRefundRoute: %w", err)
+		return nil, wooOrderRef{}, nil, omsDomain.WooRefundMethod{}, fmt.Errorf("wooRefundRoute: %w", err)
 	}
 	ref, ok := refOf(o)
 	if !ok {
-		return nil, wooOrderRef{}, nil, &omsDomain.RefundRefusedError{Reason: "the order is not linked to a WooCommerce shop any more"}
+		return nil, wooOrderRef{}, nil, omsDomain.WooRefundMethod{}, &omsDomain.RefundRefusedError{Reason: "the order is not linked to a WooCommerce shop any more"}
 	}
 	client, err := r.clients.ClientFor(ctx, ref.connectionID)
 	if errors.Is(err, integrationsDomain.ErrConnectionNotFound) || errors.Is(err, integrationsDomain.ErrProviderNotSupported) {
-		return nil, wooOrderRef{}, nil, &omsDomain.RefundRefusedError{Reason: "the shop has no WooCommerce connection any more"}
+		return nil, wooOrderRef{}, nil, omsDomain.WooRefundMethod{}, &omsDomain.RefundRefusedError{Reason: "the shop has no WooCommerce connection any more"}
 	}
 	if err != nil {
-		return nil, wooOrderRef{}, nil, wooRefundErr(err)
+		return nil, wooOrderRef{}, nil, omsDomain.WooRefundMethod{}, wooRefundErr(err)
 	}
-	return client, ref, line, nil
+	return client, ref, line, method, nil
 }
 
 func (r *WooRefundRoute) ReadRefunds(ctx context.Context, order omsDomain.SalesOrder) (omsDomain.ChannelRefunds, error) {
@@ -163,13 +214,18 @@ func (r *WooRefundRoute) ReadRefunds(ctx context.Context, order omsDomain.SalesO
 }
 
 func (r *WooRefundRoute) Refund(ctx context.Context, order omsDomain.SalesOrder, refund omsDomain.SalesOrderRefund) (omsDomain.ChannelRefund, error) {
-	client, ref, line, err := r.connect(ctx, order, refund.LineItemID)
+	client, ref, line, method, err := r.connectFor(ctx, order, refund.LineItemID, true)
 	if err != nil {
 		return omsDomain.ChannelRefund{}, err
 	}
+	if !method.Mode.Sends() {
+		// Set to by hand after the dispatcher read it: nothing is sent.
+		return omsDomain.ChannelRefund{}, &omsDomain.RefundRefusedError{Reason: "WooCommerce refunds of this payment method were set to by hand meanwhile"}
+	}
 	in := integrationsDomain.WooRefundInput{
 		Amount: FormatMinorUnitsAsWooPrice(refund.AmountMinorUnits), Reason: refund.Reason, OurRefundID: refund.ID,
-		LineItems: r.refundLines(ctx, client, ref, line, refund),
+		LineItems:         r.refundLines(ctx, client, ref, line, refund),
+		PayThroughGateway: method.Mode == omsDomain.WooRefundThroughGateway,
 	}
 	got, err := client.CreateOrderRefund(ctx, ref.externalOrderID, in)
 	if err != nil {

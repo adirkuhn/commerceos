@@ -36,6 +36,7 @@ const (
 
 // wooRefundRequest is the body of POST orders/{id}/refunds. api_refund
 // and api_restock are always sent: WooCommerce defaults both to true.
+// api_refund false is WooCommerce's manual refund: recorded, no money moved.
 type wooRefundRequest struct {
 	Amount     string              `json:"amount"`
 	Reason     string              `json:"reason,omitempty"`
@@ -91,7 +92,7 @@ func (c *wooClient) CreateOrderRefund(ctx context.Context, externalOrderID strin
 
 func refundRequestBody(in integrationsDomain.WooRefundInput) ([]byte, error) {
 	req := wooRefundRequest{
-		Amount: in.Amount, Reason: in.Reason, APIRefund: true, APIRestock: false,
+		Amount: in.Amount, Reason: in.Reason, APIRefund: in.PayThroughGateway, APIRestock: false,
 		MetaData: []wooRefundMeta{{Key: integrationsDomain.WooRefundMetaKey, Value: in.OurRefundID}},
 	}
 	for _, l := range in.LineItems {
