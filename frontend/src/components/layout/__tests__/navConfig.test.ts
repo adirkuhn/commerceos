@@ -85,7 +85,7 @@ describe('navGroupsForRole', () => {
     const order = navGroupsForRole('customer_owner', allOn).map(g => g.id)
     expect(order).toEqual(['assistant', 'contacts', 'sales', 'warehouse', 'shipping', 'catalog', 'buying', 'financial', 'marketing', 'insight', 'setup'])
     const sales = navGroupsForRole('customer_owner', allOn).find(g => g.id === 'sales')
-    expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'invoices', 'sales-channels'])
+    expect(sales?.items.map(i => i.id)).toEqual(['quotes', 'sales-orders', 'refunds-to-pay', 'invoices', 'sales-channels'])
   })
 
   it('shows Financial > Incoming only with the Financial module', () => {

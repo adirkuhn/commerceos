@@ -1,5 +1,5 @@
 import type { QueueView } from './queueView/queueView'
-import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
+import type { SalesOrder, SalesOrderDetail, SalesOrderRefund, SalesOrderRefundCheck, RefundToPayList, RefundToPayState, RefundRouteSetting, MarkRefundPaidInput, SalesOrderStatus, SalesOrderSource, CreateSalesOrderInput, EditSalesOrderInput, UpdateSalesOrderInput, APIResponse, SalesOrderSortField, SortDirection, LinkLineItemSKUInput, RetryStockDecrementResult, ForceAcceptStockResult, SalesOrderActivity, SalesOrderLineChange, PaymentRemoval, PickList, OrderQueue, PackedOrders, UsedShippingMethod } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
@@ -229,6 +229,82 @@ export async function markSalesOrderRefundPaid(token: string, orderId: string, r
     { method: 'POST', body: JSON.stringify(input) },
   ))
   return saved('order', orderId)(Promise.resolve(refund))
+}
+
+function refundPath(orderId: string, refundId: string, action: string): string {
+  return `${base()}/${encodeURIComponent(orderId)}/refunds/${encodeURIComponent(refundId)}/${action}`
+}
+
+// The refund and its order change: both cached records are refreshed.
+async function refundAction<T>(orderId: string, refundId: string, call: Promise<T>): Promise<T> {
+  const out = await saved('refund', refundId)(call)
+  return saved('order', orderId)(Promise.resolve(out))
+}
+
+// "Check again": reads the refund's route, sending nothing; returns the
+// route's refunds that could be it.
+export function checkSalesOrderRefund(token: string, orderId: string, refundId: string): Promise<SalesOrderRefundCheck> {
+  return refundAction(orderId, refundId, request<SalesOrderRefundCheck>(refundPath(orderId, refundId, 'check'), token, { method: 'POST' }))
+}
+
+// "Try again": the refund is pending again; confirmDifferent are route
+// refunds staff confirmed are not this one.
+export function tryAgainSalesOrderRefund(token: string, orderId: string, refundId: string, confirmDifferent: string[] = []): Promise<SalesOrderRefund> {
+  const body = confirmDifferent.length > 0 ? JSON.stringify({ confirm_different: confirmDifferent }) : undefined
+  return refundAction(orderId, refundId, request<SalesOrderRefund>(refundPath(orderId, refundId, 'try-again'), token, { method: 'POST', body }))
+}
+
+// "Match": links the refund to a refund that exists in its route; pays nothing.
+export function matchSalesOrderRefund(token: string, orderId: string, refundId: string, reference: string, acceptAmountDifference = false): Promise<SalesOrderRefund> {
+  return refundAction(orderId, refundId, request<SalesOrderRefund>(refundPath(orderId, refundId, 'match'), token,
+    { method: 'POST', body: JSON.stringify({ reference, accept_amount_difference: acceptAmountDifference }) }))
+}
+
+// "Undo": a refund marked paid by mistake is open again, to check by hand.
+export function undoSalesOrderRefundPaid(token: string, orderId: string, refundId: string, note: string): Promise<SalesOrderRefund> {
+  return refundAction(orderId, refundId, request<SalesOrderRefund>(refundPath(orderId, refundId, 'undo-paid'), token,
+    { method: 'POST', body: JSON.stringify({ note }) }))
+}
+
+// "Refund not needed": dismisses the refund, with a reason.
+export function dismissSalesOrderRefund(token: string, orderId: string, refundId: string, note: string): Promise<SalesOrderRefund> {
+  return refundAction(orderId, refundId, request<SalesOrderRefund>(refundPath(orderId, refundId, 'dismiss'), token,
+    { method: 'POST', body: JSON.stringify({ note }) }))
+}
+
+export interface ListRefundsToPayParams {
+  states?: RefundToPayState[]
+  // A route key, or 'none' for refunds whose order has no route.
+  route?: string
+  salesChannelId?: string
+  page?: number
+  perPage?: number
+}
+
+// Every refund still owed to a customer, newest first (Refunds to pay).
+export function listRefundsToPay(token: string, params: ListRefundsToPayParams = {}): Promise<RefundToPayList> {
+  const q = new URLSearchParams()
+  for (const s of params.states ?? []) q.append('state', s)
+  if (params.route) q.set('route', params.route)
+  if (params.salesChannelId) q.set('sales_channel_id', params.salesChannelId)
+  if (params.page) q.set('page', String(params.page))
+  if (params.perPage) q.set('per_page', String(params.perPage))
+  const qs = q.toString()
+  return request<RefundToPayList>(`${appEnv().VITE_API_BASE_URL}/sales-order-refunds${qs ? `?${qs}` : ''}`, token)
+}
+
+function refundSettingsPath(): string {
+  return `${appEnv().VITE_API_BASE_URL}/sales-order-refund-settings`
+}
+
+// Per refund route, whether new refunds on it are sent automatically.
+export async function getRefundSettings(token: string): Promise<RefundRouteSetting[]> {
+  return (await request<{ routes: RefundRouteSetting[] }>(refundSettingsPath(), token)).routes
+}
+
+// Switches the routes given; the others keep theirs.
+export async function updateRefundSettings(token: string, routes: { route: string; automatic: boolean }[]): Promise<RefundRouteSetting[]> {
+  return (await request<{ routes: RefundRouteSetting[] }>(refundSettingsPath(), token, { method: 'PUT', body: JSON.stringify({ routes }) })).routes
 }
 
 // Removes the order's payment, the reverse of markSalesOrderPaid; the

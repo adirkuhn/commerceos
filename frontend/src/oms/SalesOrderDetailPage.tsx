@@ -60,7 +60,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
   const { t } = useTranslation(['orders', 'common'])
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
-  const { detail, loading, error, update, remove, markPaid, removePayment, markRefundPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
+  const { detail, loading, error, refresh, update, remove, markPaid, removePayment, markRefundPaid } = useSalesOrderDetail(token ?? '', salesOrderId)
   // Bumped when the confirmation is sent, so its sends load again.
   const [sendsVersion, setSendsVersion] = useState(0)
   const { activities, refresh: refreshActivities } = useSalesOrderActivities(token ?? '', salesOrderId)
@@ -373,6 +373,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
                 <SalesOrderPaymentsCard payments={detail.payments ?? []} currency={detail.sales_order.currency_code} />
                 <OrderRefundsCard order={detail.sales_order} refunds={detail.refunds ?? []}
                   onMarkPaid={async (refundId, input) => { await markRefundPaid(refundId, input); refreshActivities() }}
+                  onChanged={async () => { await refresh(); refreshActivities() }}
                   invoiceIssued={refundCredit.invoiceIssued} onMakeCreditNote={refundCredit.make} />
                 <OrderLayoutCard token={token ?? ''} order={detail.sales_order} />
                 <CustomFieldsPanel token={token ?? ''} entity="sales_order" entityId={detail.sales_order.id}

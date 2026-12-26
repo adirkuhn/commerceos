@@ -211,6 +211,51 @@ export interface SalesOrderRefund {
   being_sent?: boolean
 }
 
+// A refund in the route that could be one of ours (#295 part 2): "Check
+// again" lists them, to Match one or confirm it is a different refund.
+export interface SalesOrderRefundCandidate {
+  reference: string
+  amount_minor_units: number
+  currency_code: string
+  status: 'paid' | 'pending' | 'failed' | 'recorded_only'
+}
+
+export interface SalesOrderRefundCheck {
+  refund: SalesOrderRefund
+  candidates: SalesOrderRefundCandidate[]
+}
+
+// The dispatch states an open refund can be in: the Refunds to pay filter.
+export type RefundToPayState = 'pending' | 'by_hand' | 'failed' | 'check_by_hand'
+
+// One refund still to pay, with its order's facts (Refunds to pay).
+export interface RefundToPay {
+  refund: SalesOrderRefund
+  order_number: string
+  ordered_at: string
+  customer_id: string | null
+  customer_name: string
+  payment_method: string
+  sales_channel_id: string | null
+  sales_channel_name: string
+  origin: string
+  // The order in the shop's own admin (WooCommerce); '' for any other.
+  shop_order_url: string
+}
+
+export interface RefundToPayList {
+  refunds: RefundToPay[]
+  total: number
+  by_state: Record<RefundToPayState, number>
+}
+
+// Per refund route: whether new refunds on it are sent by themselves.
+export interface RefundRouteSetting {
+  route: 'woocommerce' | 'stripe' | 'revolut'
+  automatic: boolean
+  default_automatic: boolean
+}
+
 // Staff's "this refund was paid back".
 export interface MarkRefundPaidInput {
   paid_on: string

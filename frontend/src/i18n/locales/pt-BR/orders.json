@@ -523,7 +523,81 @@
       "not_needed": "Não necessário",
       "beingSent": "Sendo enviado agora…",
       "lastError": "Última resposta: {{error}}",
-      "via": "via {{route}}"
+      "via": "via {{route}}",
+      "note": "Motivo: {{note}}"
+    },
+    "route": {
+      "woocommerce": "WooCommerce",
+      "stripe": "Stripe",
+      "revolut": "Revolut",
+      "none": "Só manualmente"
+    },
+    "actions": {
+      "tryAgain": "Tentar de novo",
+      "tryAgainFor": "Tentar de novo pagar o reembolso de {{item}}",
+      "tryAgainTitle": "Enviar de novo {{amount}} para {{customer}}?",
+      "tryAgainMessage": "{{route}} é lido mais uma vez antes: nada é enviado se o reembolso já estiver lá.",
+      "tryAgainConfirm": "Enviar de novo",
+      "theCustomer": "o cliente",
+      "checkAgain": "Conferir de novo",
+      "checkAgainFor": "Conferir {{route}} de novo para o reembolso de {{item}}",
+      "checking": "Conferindo…",
+      "checked": {
+        "matched": "{{route}} pagou este reembolso: ele está pago automaticamente.",
+        "none_found": "{{route}} não tem reembolso que possa ser este: você pode tentar de novo.",
+        "unclear": "Ainda não está claro: confira em {{route}} antes de pagar manualmente."
+      },
+      "match": "Vincular",
+      "matchFor": "Vincular o reembolso de {{item}} a um reembolso em {{route}}",
+      "matchTitle": "Vincular a um reembolso em {{route}}",
+      "matchIntro": "Escolha o reembolso em {{route}} que é este ({{amount}}). Vincular não paga nada.",
+      "matchReading": "Lendo {{route}}…",
+      "matchNone": "{{route}} não tem reembolso que possa ser este.",
+      "matchLegend": "Reembolsos em {{route}}",
+      "matchAmountDiffers": "Este reembolso é de {{amount}}, o do canal é de {{channel}}. Vincular mesmo assim.",
+      "matchConfirm": "Vincular",
+      "differentTryAgain": "Nenhum destes: enviar de novo",
+      "candidateStatus": {
+        "paid": "Pago",
+        "pending": "Ainda pendente",
+        "failed": "Falhou",
+        "recorded_only": "Só registrado, não pago"
+      },
+      "undo": "Desfazer",
+      "undoFor": "Desfazer o pagamento manual do reembolso de {{item}}",
+      "undoTitle": "Desfazer “pago manualmente”",
+      "undoIntro": "O reembolso de {{item}} volta para Conferir manualmente. Diga por quê.",
+      "undoConfirm": "Desfazer",
+      "dismiss": "Reembolso não necessário",
+      "dismissFor": "O reembolso de {{item}} não é necessário",
+      "dismissTitle": "Reembolso não necessário",
+      "dismissIntro": "O cliente não recebe de volta {{amount}} por {{item}}. Diga por quê, por exemplo que ele levou outro produto.",
+      "dismissConfirm": "Não necessário",
+      "reasonLabel": "Motivo",
+      "failed": "Não deu certo. Tente de novo."
     }
+  },
+  "refundsToPay": {
+    "loadFailed": "Não foi possível carregar os reembolsos a pagar.",
+    "count_one": "{{count}} reembolso a pagar",
+    "count_other": "{{count}} reembolsos a pagar",
+    "count_many": "{{count}} reembolsos a pagar",
+    "stateFilter": "Situação",
+    "allStates": "Todos",
+    "routeFilter": "Pago de volta por",
+    "allRoutes": "Todas as formas",
+    "channelFilter": "Canal de venda",
+    "allChannels": "Todos os canais de venda",
+    "colOrder": "Pedido",
+    "colCustomer": "Cliente",
+    "colItem": "Item",
+    "colAmount": "Valor",
+    "colPayment": "Pagamento",
+    "colState": "Situação",
+    "empty": "Nenhum reembolso a pagar.",
+    "refundedOn": "Reembolsado {{date}}",
+    "openInShop": "Abrir na loja",
+    "noName": "Sem nome",
+    "unknownPayment": "Pagamento desconhecido"
   }
 }

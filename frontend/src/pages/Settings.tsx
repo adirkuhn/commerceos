@@ -27,6 +27,7 @@ import { OrdersOffTotalPage } from '../bookkeeping/settings/OrdersOffTotalPage'
 import { DocumentLayoutsSection } from '../layouts/DocumentLayoutsSection'
 import { SenderIdentitiesSection } from '../senders/SenderIdentitiesSection'
 import { PaymentMethodsSection } from '../paymentmethods/PaymentMethodsSection'
+import { AutoRefundSection } from '../settings/AutoRefundSection'
 import { CustomFieldsSection } from '../customfields/CustomFieldsSection'
 import { WorkflowsSection } from '../workflows/WorkflowsSection'
 import { EmailInSection } from '../incoming/EmailInSection'
@@ -93,7 +94,7 @@ export default function Settings() {
 
         {activeSection === 'workflows' && <WorkflowsSection workflowId={connectionId} />}
 
-        {activeSection === 'payment-methods' && <PaymentMethodsSection />}
+        {activeSection === 'payment-methods' && <><PaymentMethodsSection /><AutoRefundSection /></>}
 
         {activeSection === 'chart' && <ChartSection />}
 

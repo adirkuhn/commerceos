@@ -7,6 +7,7 @@ import { useApp } from '../../context/AppContext'
 import { useAuth } from '../../auth/AuthContext'
 import { isReadOnlyRole } from '../../auth/roles'
 import { useProducts } from '../../pms/hooks/useProducts'
+import { useRefundsToPayCount } from '../../oms/refunds/useRefundsToPayCount'
 import type { NavItem } from '../../types'
 import { appEnv } from '../../config/appEnv'
 import { HOME_LINK, navGroupsForRole, roleLabel, sidebarActiveId, type NavGroup, type NavLink } from './navConfig'
@@ -36,6 +37,8 @@ export default function Sidebar() {
   const { total } = useProducts(token ?? '', { page: 1, perPage: 1 })
 
   const { isOn } = useModules()
+  // Refunds customers are still owed: the Refunds to pay link's count.
+  const refundsToPay = useRefundsToPayCount(token ?? '', isOn('sales'))
   const groups = navGroupsForRole(user?.role, isOn)
   const activeId = sidebarActiveId(activeNav)
   const [open, setOpen] = useState(() => initiallyOpen(groups, activeId))
@@ -69,7 +72,8 @@ export default function Sidebar() {
   function renderLink(link: NavLink) {
     const active = activeId === link.id
     const Icon = link.icon
-    const badge = link.id === 'products' && total > 0 ? total : null
+    const badge = link.id === 'products' && total > 0 ? total
+      : link.id === 'refunds-to-pay' && refundsToPay > 0 ? refundsToPay : null
     return (
       <button
         key={link.id}
