@@ -395,3 +395,10 @@ func TestDeleteProviderWebhookUseCase_liveCallFailure_wrapsErrProviderWebhookReq
 
 	require.ErrorIs(t, err, integrationsDomain.ErrProviderWebhookRequestFailed)
 }
+
+func (f *fakeFullWooClient) ListOrderRefunds(context.Context, string) ([]integrationsDomain.WooRefund, error) {
+	return nil, nil
+}
+func (f *fakeFullWooClient) CreateOrderRefund(context.Context, string, integrationsDomain.WooRefundInput) (integrationsDomain.WooRefund, error) {
+	return integrationsDomain.WooRefund{}, nil
+}
