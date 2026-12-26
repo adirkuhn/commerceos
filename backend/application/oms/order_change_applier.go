@@ -333,7 +333,10 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 	amount := li.RefundAmount(s.Quantity)
 	route := ""
 	if a.refundRoutes != nil {
-		route = a.refundRoutes.RouteKeyFor(*order)
+		var err error
+		if route, err = a.refundRoutes.RouteKeyFor(ctx, *order); err != nil {
+			return fmt.Errorf("replayRefund: %w", err)
+		}
 	}
 
 	total, ok := totals[li.ID]

@@ -837,13 +837,16 @@ func (s *stubPaymentLinkClient) Refund(_ context.Context, externalPaymentID stri
 
 // stubRefundRoutes answers which route refunds an order: route for every
 // order with a PaymentProvider, none otherwise.
-type stubRefundRoutes struct{ route string }
+type stubRefundRoutes struct {
+	route string
+	err   error
+}
 
-func (s *stubRefundRoutes) RouteKeyFor(order omsDomain.SalesOrder) string {
-	if order.PaymentProvider == "" {
-		return ""
+func (s *stubRefundRoutes) RouteKeyFor(_ context.Context, order omsDomain.SalesOrder) (string, error) {
+	if s.err != nil || order.PaymentProvider == "" {
+		return "", s.err
 	}
-	return s.route
+	return s.route, nil
 }
 
 func strPtrLI(s string) *string { return &s }
