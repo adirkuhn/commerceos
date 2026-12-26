@@ -40,6 +40,9 @@ type pendingSend struct {
 	// the customer it is for (empty when none), for the history.
 	ruleID, templateID       string
 	salesOrderID, customerID string
+	// toCustomer: it goes to the customer the message is about (not to
+	// staff or a rule's extra recipient).
+	toCustomer bool
 }
 
 // dedupeKey is one send of one event's rule: the same event redelivered
@@ -86,6 +89,9 @@ type EvaluateAutomationRulesUseCase struct {
 	// history saves automation messages in the tenant's sent-message
 	// history before they go (and skips, and why); nil saves nothing.
 	history sentHistory
+	// receipts gives every email its Message-ID and asks the customer's
+	// for a read receipt; nil gives the Message-ID only.
+	receipts *ReadReceiptStamper
 	// fallbackEmailClient is used when the tenant has no connected
 	// domain/integrations.ProviderEmail integration -- the platform-level
 	// SMTP client (or noop) cmd/scheduler/main.go already builds from
@@ -118,6 +124,13 @@ func NewEvaluateAutomationRulesUseCase(
 // sent-email history.
 func (uc *EvaluateAutomationRulesUseCase) WithEmailHistory(history sentHistory) *EvaluateAutomationRulesUseCase {
 	uc.history = history
+	return uc
+}
+
+// WithReadReceipts makes the engine ask for read receipts on emails to
+// the customer, as the shop's settings say.
+func (uc *EvaluateAutomationRulesUseCase) WithReadReceipts(stamper *ReadReceiptStamper) *EvaluateAutomationRulesUseCase {
+	uc.receipts = stamper
 	return uc
 }
 
@@ -198,7 +211,8 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				subjectLine, body := renderSubject(template.Subject, data), renderBody(template.BodyFor(ch), data, ch)
 				for _, to := range addresses {
 					sends = append(sends, pendingSend{channel: ch, to: to, subject: subjectLine, body: body, ruleID: rule.ID, templateID: template.ID,
-						salesOrderID: orderID, customerID: customerID})
+						salesOrderID: orderID, customerID: customerID,
+						toCustomer: trigger.Audience.Kind == mcDomain.AudienceCustomer && audienceAddress(ch, aud.recipients, to)})
 				}
 			}
 		}
@@ -296,6 +310,17 @@ func channelAddresses(ch messaging.Channel, recipients []recipient, extras []str
 	return out
 }
 
+// audienceAddress reports addr is one of the audience's own (not a
+// rule's extra recipient).
+func audienceAddress(ch messaging.Channel, recipients []recipient, addr string) bool {
+	for _, r := range recipients {
+		if strings.EqualFold(r.address(ch), addr) {
+			return true
+		}
+	}
+	return false
+}
+
 // dispatch sends every gathered pendingSend, outside the DB transaction
 // Execute opened above. Each message is saved before it goes (see
 // RecordSentEmailUseCase.Keep) and keyed by the event, so a redelivered
@@ -309,12 +334,15 @@ func (uc *EvaluateAutomationRulesUseCase) dispatch(ctx context.Context, subject,
 	c := &automationClients{uc: uc, conns: conns}
 	var first error
 	for _, s := range sends {
-		send := func(ctx context.Context) error { return c.send(ctx, s) }
+		msg := c.prepare(ctx, s)
+		send := func(ctx context.Context) error { return c.send(ctx, s, msg) }
 		var err error
 		if uc.history == nil {
 			err = send(ctx)
 		} else {
-			err = uc.history.Keep(ctx, keptAutomation(subject, eventID, s), send)
+			kept := keptAutomation(subject, eventID, s)
+			kept.MessageID = msg.MessageID
+			err = uc.history.Keep(ctx, kept, send)
 		}
 		switch {
 		case err == nil, errors.Is(err, mcDomain.ErrSentEmailDuplicate):
@@ -352,20 +380,42 @@ type automationClients struct {
 	whatsapp integrationsDomain.EvolutionAPIClient
 }
 
-func (c *automationClients) send(ctx context.Context, s pendingSend) error {
+// emailClient is the tenant's email client, resolved once.
+func (c *automationClients) emailClient() (messaging.Client, error) {
+	if c.email == nil {
+		client, err := c.uc.resolveEmailClient(c.conns)
+		if err != nil {
+			return nil, err
+		}
+		c.email = client
+	}
+	return c.email, nil
+}
+
+// prepare is an email send's message, with its Message-ID and -- to the
+// customer -- the read receipt request, ready to be saved and sent. A
+// client that cannot be resolved still gives a Message-ID; sending
+// then fails as before. Other channels have none.
+func (c *automationClients) prepare(ctx context.Context, s pendingSend) messaging.Message {
+	if s.channel != messaging.ChannelEmail {
+		return messaging.Message{}
+	}
+	// smtp.Client.Send only reads HTMLBody, never Body (see
+	// infrastructure/messaging/smtp.Client.Send) -- Body alone here
+	// would silently send an empty message.
+	msg := messaging.Message{Channel: messaging.ChannelEmail, To: s.to, Subject: s.subject, HTMLBody: s.body}
+	client, _ := c.emailClient()
+	return c.uc.receipts.Stamp(ctx, client, mcDomain.SentEmailSourceAutomation, s.toCustomer, msg)
+}
+
+func (c *automationClients) send(ctx context.Context, s pendingSend, msg messaging.Message) error {
 	switch s.channel {
 	case messaging.ChannelEmail:
-		if c.email == nil {
-			client, err := c.uc.resolveEmailClient(c.conns)
-			if err != nil {
-				return err
-			}
-			c.email = client
+		client, err := c.emailClient()
+		if err != nil {
+			return err
 		}
-		// smtp.Client.Send only reads HTMLBody, never Body (see
-		// infrastructure/messaging/smtp.Client.Send) -- Body alone
-		// here would silently send an empty message.
-		return c.email.Send(ctx, messaging.Message{Channel: messaging.ChannelEmail, To: s.to, Subject: s.subject, HTMLBody: s.body})
+		return client.Send(ctx, msg)
 	case messaging.ChannelWhatsApp:
 		if c.whatsapp == nil {
 			conn := findWhatsAppConnection(c.conns)

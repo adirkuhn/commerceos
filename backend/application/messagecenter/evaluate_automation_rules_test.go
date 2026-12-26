@@ -33,6 +33,11 @@ type evalDeps struct {
 	profile      *settingsDomain.CompanyProfile
 	settings     *settingsDomain.TenantSettings
 	history      *recordedEmails
+	// receipts, when set, are the shop's read receipt settings.
+	receipts *stubReceiptSettings
+	// fallback, when set, is the platform email client instead of
+	// emailClient.
+	fallback messaging.Client
 	// txs is how many transactions the use case opens (1 by default).
 	txs int
 }
@@ -117,13 +122,20 @@ func newEvalUseCase(t *testing.T, d evalDeps) *appmc.EvaluateAutomationRulesUseC
 		Shipments: fakeShipments{bySO: d.shipments}, CarrierOverrides: noCarrierOverrides{},
 	}
 	store := appmc.StoreSources{CompanyProfile: fixedProfile{d.profile}, Settings: fixedSettings{d.settings}}
+	var fallback messaging.Client = d.emailClient
+	if d.fallback != nil {
+		fallback = d.fallback
+	}
 	uc := appmc.NewEvaluateAutomationRulesUseCase(
 		newMockGormDB(t, max(d.txs, 1)), d.ruleRepo, d.templateRepo, orders, store, d.conns,
 		&fakeEvolutionAPIClientFactory{client: d.evoClient}, testEncryptionSecret,
-		d.emailFactory, d.emailClient, d.staff,
+		d.emailFactory, fallback, d.staff,
 	)
 	if d.history != nil {
 		uc.WithEmailHistory(d.history)
+	}
+	if d.receipts != nil {
+		uc.WithReadReceipts(appmc.NewReadReceiptStamper(newMockGormDB(t, 5), d.receipts))
 	}
 	return uc
 }
