@@ -37,14 +37,14 @@ func TestSalesOrderRepo_Integration_SearchByNumberAndBillingName(t *testing.T) {
 		now := time.Now()
 		orders := []omsDomain.SalesOrder{
 			{
-				TenantID: tenant.IDFromContext(ctx), 
-				Number: "SO-10042", WarehouseID: warehouseID, CurrencyCode: "USD",
+				TenantID: tenant.IDFromContext(ctx),
+				Number:   "SO-10042", WarehouseID: warehouseID, CurrencyCode: "USD",
 				TotalMinorUnits: 1000, OccurredAt: now, CreatedAt: now,
 				Billing: omsDomain.Address{FirstName: "José", LastName: "Conceição"},
 			},
 			{
-				TenantID: tenant.IDFromContext(ctx), 
-				Number: "SO-20099", WarehouseID: warehouseID, CurrencyCode: "USD",
+				TenantID: tenant.IDFromContext(ctx),
+				Number:   "SO-20099", WarehouseID: warehouseID, CurrencyCode: "USD",
 				TotalMinorUnits: 1000, OccurredAt: now, CreatedAt: now,
 				Billing: omsDomain.Address{FirstName: "Renée", LastName: "Müller"},
 			},
@@ -91,7 +91,7 @@ func TestSalesOrderRepo_Integration_CreateAndFindByID(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			TotalMinorUnits: 1000, OccurredAt: now, CreatedAt: now,
 		}
@@ -150,7 +150,7 @@ func TestSalesOrderLineItemRepo_Integration_RoundTripsANilSKUID(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			TotalMinorUnits: 500, OccurredAt: now, CreatedAt: now,
 		}
@@ -208,9 +208,9 @@ func TestSalesOrderRepo_Integration_WooFieldsRoundTrip(t *testing.T) {
 
 		datePaid := now
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CustomerID: &customerID,
-			Status: omsDomain.SalesOrderStatusCompleted, Number: "1001", 
+			Status: omsDomain.SalesOrderStatusCompleted, Number: "1001",
 			Billing: omsDomain.Address{
 				FirstName: "Jane", LastName: "Doe", Address1: "123 Main St", Address2: "Apt 4",
 				City: "Springfield", State: "IL", Postcode: "62701", Country: "US", Email: "jane@example.com", Phone: "555-0100",
@@ -272,9 +272,9 @@ func TestSalesOrderRepo_Integration_RefundFieldsRoundTrip(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID,
-			Status: omsDomain.SalesOrderStatusProcessing, CurrencyCode: "USD", TotalMinorUnits: 1000,
+			Status:      omsDomain.SalesOrderStatusProcessing, CurrencyCode: "USD", TotalMinorUnits: 1000,
 			PaymentProvider: "stripe", PaymentExternalID: "cs_test_123",
 			OccurredAt: now, CreatedAt: now, UpdatedAt: now,
 		}
@@ -334,9 +334,9 @@ func TestSalesOrderLineItemRepo_Integration_RefundedFieldsRoundTrip(t *testing.T
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID,
-			Status: omsDomain.SalesOrderStatusProcessing, CurrencyCode: "USD", TotalMinorUnits: 1000,
+			Status:      omsDomain.SalesOrderStatusProcessing, CurrencyCode: "USD", TotalMinorUnits: 1000,
 			OccurredAt: now, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := salesOrderRepo.Create(ctx, &order); err != nil {
@@ -385,9 +385,9 @@ func TestSalesOrderLineItemRepo_Integration_SoldExpiryDateRoundTrips(t *testing.
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID,
-			Status: omsDomain.SalesOrderStatusProcessing, CurrencyCode: "USD", TotalMinorUnits: 1000,
+			Status:      omsDomain.SalesOrderStatusProcessing, CurrencyCode: "USD", TotalMinorUnits: 1000,
 			OccurredAt: now, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := salesOrderRepo.Create(ctx, &order); err != nil {
@@ -443,7 +443,7 @@ func TestSalesOrderRepo_Integration_List(t *testing.T) {
 		now := time.Now()
 		for range 2 {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CurrencyCode: "USD",
 				OccurredAt: now, CreatedAt: now,
 			}
@@ -569,7 +569,7 @@ func TestSalesOrderRepo_Integration_ListSortsByTotalAndDefaultsToOccurredAtDesc(
 		}
 		for _, s := range specs {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CurrencyCode: "USD",
 				TotalMinorUnits: s.total, OccurredAt: s.occurredAt, CreatedAt: now,
 			}
@@ -605,7 +605,6 @@ func TestSalesOrderRepo_Integration_ListSortsByTotalAndDefaultsToOccurredAtDesc(
 	require.Equal(t, midID, byDefault[0].ID, "no SortBy/SortDir set -- must default to occurred_at desc, the most-recently-created of these three")
 }
 
-
 func TestSalesOrderRepo_Integration_FindByNumberReturnsNilNotErrorWhenMissing(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
@@ -632,8 +631,8 @@ func TestSalesOrderRepo_Integration_FindByNumberFindsTheOrder(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
-			Number: "WA-1A2B3C4D", WarehouseID: warehouseID, CurrencyCode: "USD",
+			TenantID: tenant.IDFromContext(ctx),
+			Number:   "WA-1A2B3C4D", WarehouseID: warehouseID, CurrencyCode: "USD",
 			OccurredAt: now, CreatedAt: now,
 		}
 		return salesOrderRepo.Create(ctx, &order)
@@ -650,7 +649,6 @@ func TestSalesOrderRepo_Integration_FindByNumberFindsTheOrder(t *testing.T) {
 	require.NotNil(t, found)
 }
 
-
 func TestSalesOrderRepo_Integration_Update(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
@@ -662,7 +660,7 @@ func TestSalesOrderRepo_Integration_Update(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			Status: omsDomain.SalesOrderStatusPending, OccurredAt: now, CreatedAt: now,
 		}
@@ -719,7 +717,7 @@ func TestSalesOrderRepo_Integration_DeleteCascadesLineItems(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			OccurredAt: now, CreatedAt: now,
 		}
@@ -764,7 +762,7 @@ func TestSalesOrderLineItemStockMovementRepo_Integration_Create(t *testing.T) {
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			OccurredAt: now, CreatedAt: now,
 		}
@@ -809,8 +807,6 @@ func TestSalesOrderLineItemStockMovementRepo_Integration_Create(t *testing.T) {
 	require.Equal(t, int64(-1), links[0].QuantityDelta)
 }
 
-
-
 // TestSalesOrderRepo_Integration_TrySetStockDecrementedOnlyOneOfTwoConcurrentCallersWins
 // is the direct integration-level proof for the fix to the reported bug
 // ("insufficient stock for this batch/ledger" cascading from an earlier
@@ -832,7 +828,7 @@ func TestSalesOrderRepo_Integration_TrySetStockDecrementedOnlyOneOfTwoConcurrent
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			StockDecremented: false, OccurredAt: now, CreatedAt: now,
 		}
@@ -902,7 +898,7 @@ func TestSalesOrderLineItemRepo_Integration_StockStatusRoundTripsAndUpdate(t *te
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			OccurredAt: now, CreatedAt: now,
 		}
@@ -979,7 +975,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByNeedsStockReviewAndNeedsSKURevi
 		}
 		for _, s := range specs {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CurrencyCode: "USD",
 				OccurredAt: now, CreatedAt: now,
 			}
@@ -1027,7 +1023,7 @@ func TestSalesOrderRepo_Integration_FulfilledRoundTripsAndFilters(t *testing.T) 
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		fulfilled := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			Status: omsDomain.SalesOrderStatusCompleted, Fulfilled: true, OccurredAt: now, CreatedAt: now,
 		}
@@ -1037,7 +1033,7 @@ func TestSalesOrderRepo_Integration_FulfilledRoundTripsAndFilters(t *testing.T) 
 		fulfilledID = fulfilled.ID
 
 		unfulfilled := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			Status: omsDomain.SalesOrderStatusProcessing, Fulfilled: false, OccurredAt: now, CreatedAt: now,
 		}
@@ -1109,7 +1105,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByStatus(t *testing.T) {
 		}
 		for _, s := range specs {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CurrencyCode: "USD",
 				Status: s.status, OccurredAt: now, CreatedAt: now,
 			}
@@ -1301,7 +1297,7 @@ func TestSalesOrderRepo_Integration_ListFiltersByCustomerID(t *testing.T) {
 			{"customer-filter-guest-1", nil},
 		} {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CustomerID: spec.customerID, CurrencyCode: "USD",
 				Status: omsDomain.SalesOrderStatusProcessing, OccurredAt: now, CreatedAt: now,
 			}
@@ -1345,7 +1341,7 @@ func seedDashboardOrder(
 	var orderID string
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, Status: status, CurrencyCode: currency,
 			TotalMinorUnits: totalMinorUnits, OccurredAt: occurredAt, CreatedAt: occurredAt,
 		}
@@ -1665,7 +1661,7 @@ func TestSalesOrderRepo_Integration_CustomerPerformanceBetween_AggregatesPerCust
 		}
 		for _, o := range orders {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CustomerID: o.custID, Status: o.status, CurrencyCode: o.currency,
 				TotalMinorUnits: o.total, OccurredAt: o.occurred, CreatedAt: o.occurred,
 			}
@@ -1716,14 +1712,14 @@ func TestSalesOrderRepo_Integration_CustomerPerformanceBetween_OrdersByRevenueDe
 		highID = high.ID
 
 		if err := salesOrderRepo.Create(ctx, &omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CustomerID: &lowID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 			TotalMinorUnits: 500, OccurredAt: now, CreatedAt: now,
 		}); err != nil {
 			return err
 		}
 		return salesOrderRepo.Create(ctx, &omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CustomerID: &highID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 			TotalMinorUnits: 5000, OccurredAt: now, CreatedAt: now,
 		})
@@ -2190,7 +2186,7 @@ func TestSalesOrderRepo_Integration_CohortSizesBetween_CountsCustomersByFirstOrd
 		} {
 			custID := o.custID
 			if err := salesOrderRepo.Create(ctx, &omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CustomerID: &custID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 				TotalMinorUnits: 100, OccurredAt: o.occurred, CreatedAt: o.occurred,
 			}); err != nil {
@@ -2234,14 +2230,14 @@ func TestSalesOrderRepo_Integration_CohortRetentionBetween_TracksRepeatOrdersAcr
 		custID = customer.ID
 
 		if err := salesOrderRepo.Create(ctx, &omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CustomerID: &custID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 			TotalMinorUnits: 1000, OccurredAt: firstOrderAt, CreatedAt: firstOrderAt,
 		}); err != nil {
 			return err
 		}
 		return salesOrderRepo.Create(ctx, &omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CustomerID: &custID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 			TotalMinorUnits: 400, OccurredAt: repeatOrderAt, CreatedAt: repeatOrderAt,
 		})
@@ -2312,7 +2308,7 @@ func TestSalesOrderRepo_Integration_SKUSetSalesBetween_SumsOnlyGivenSKUsWithinWi
 			{"set-4", skuA, 9, 999, outsideWindow}, // excluded: outside the window
 		} {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 				TotalMinorUnits: o.total, OccurredAt: o.occurred, CreatedAt: o.occurred,
 			}
@@ -2393,7 +2389,7 @@ func TestSalesOrderRepo_Integration_ListOrderSKUsBetween_ReturnsDistinctSKUsPerQ
 	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		createOrderWithLines := func(extID string, occurred time.Time, skuIDs ...string) (string, error) {
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, Status: omsDomain.SalesOrderStatusCompleted, CurrencyCode: "EUR",
 				TotalMinorUnits: 100, OccurredAt: occurred, CreatedAt: occurred,
 			}
@@ -2600,7 +2596,7 @@ func TestSalesOrderRepo_Integration_ListMissingPaymentInfo(t *testing.T) {
 		for _, s := range specs {
 			at := base.Add(time.Duration(s.minutes) * time.Minute)
 			order := omsDomain.SalesOrder{
-				TenantID: tenant.IDFromContext(ctx), 
+				TenantID:    tenant.IDFromContext(ctx),
 				WarehouseID: warehouseID, CurrencyCode: "EUR", Status: s.status,
 				TransactionID: s.txnID, DatePaid: s.datePaid, OccurredAt: at, CreatedAt: at,
 			}
@@ -2667,9 +2663,9 @@ func TestSalesOrderRepo_Integration_QuoteLinkAndFilter(t *testing.T) {
 		q := newQuote(t, tenantID, "Sabor")
 		require.NoError(t, quoteRepo.Create(ctx, q))
 		now := time.Now()
-		fromQuote := omsDomain.SalesOrder{TenantID: tenantID, 
+		fromQuote := omsDomain.SalesOrder{TenantID: tenantID,
 			WarehouseID: warehouseID, QuoteID: &q.ID, CurrencyCode: "EUR", Status: omsDomain.SalesOrderStatusProcessing, OccurredAt: now, CreatedAt: now}
-		other := omsDomain.SalesOrder{TenantID: tenantID, 
+		other := omsDomain.SalesOrder{TenantID: tenantID,
 			WarehouseID: warehouseID, CurrencyCode: "EUR", Status: omsDomain.SalesOrderStatusProcessing, OccurredAt: now, CreatedAt: now}
 		require.NoError(t, salesOrderRepo.Create(ctx, &fromQuote))
 		require.NoError(t, salesOrderRepo.Create(ctx, &other))
@@ -2700,7 +2696,7 @@ func TestSalesOrderRepo_Integration_FeeRoundTrips(t *testing.T) {
 
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
-		o := omsDomain.SalesOrder{TenantID: tenantID, 
+		o := omsDomain.SalesOrder{TenantID: tenantID,
 			WarehouseID: warehouseID, CurrencyCode: "EUR", Status: omsDomain.SalesOrderStatusPending, OccurredAt: now, CreatedAt: now,
 			ShippingTotalMinorUnits: 695, FeeLabel: "Pallet", FeeTotalMinorUnits: 2500}
 		require.NoError(t, repo.Create(ctx, &o))

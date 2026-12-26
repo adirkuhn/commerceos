@@ -257,7 +257,7 @@ func TestCompletePicking_FailsWhenTheEventCantBeRecorded(t *testing.T) {
 		links := &stubSalesOrderLineItemStockMovementRepo{byLineItem: map[string][]omsDomain.SalesOrderLineItemStockMovement{
 			"li-1": {{SalesOrderLineItemID: "li-1", QuantityDelta: -line.Quantity}},
 		}}
-		resolver := &stubPaymentRefundClientResolver{resolveResult: &stubPaymentLinkClient{refundRef: "re_1"}, resolveOK: true}
+		resolver := &stubRefundRoutes{route: "stripe"}
 		uc := appoms.NewCompletePickingUseCase(newMockGormDBN(t, 10), sessions, orders, &stubSalesOrderLineItemRepo{listBySalesOrder: []omsDomain.SalesOrderLineItem{line}},
 			links, &stubPickScanRepo{listBySession: []omsDomain.PickScan{scan}}, &stubAddLineItemForPickCompletion{}, &stubRecordMovement{}, &stubReverseMovement{},
 			&stubStockAvailabilityChecker{}, &stubSKUFinderForShortfall{}, &subjectFailingOutbox{subject: failSubject}, resolver, &stubSalesOrderRefundRepo{})
@@ -285,8 +285,8 @@ func TestCompletePicking_FailsWhenTheEventCantBeRecorded(t *testing.T) {
 	paidByCard := func() *omsDomain.SalesOrder {
 		return &omsDomain.SalesOrder{ID: "order-1", WarehouseID: "warehouse-1", PaymentProvider: "stripe", PaymentExternalID: "cs_1"}
 	}
-	for _, subject := range []string{"oms.sales_order_refund.created", "oms.sales_order_line_item.updated", "oms.sales_order.updated", "oms.sales_order.status_changed", "payments.refund.issued"} {
-		t.Run("refund issued through the provider: "+subject, func(t *testing.T) {
+	for _, subject := range []string{"oms.sales_order_refund.created", "oms.sales_order_line_item.updated"} {
+		t.Run("refund left pending for its route: "+subject, func(t *testing.T) {
 			assert.ErrorIs(t, completePicking(t, subject, paidByCard(), widgetLine, refund), errOMSOutboxDown)
 		})
 	}

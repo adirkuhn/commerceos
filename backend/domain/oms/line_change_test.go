@@ -8,7 +8,6 @@ import (
 	"github.com/adirkuhn/commerceos/domain/oms"
 )
 
-
 func TestMatchAddedLines_matchesEachExtraToTheLineItBecame(t *testing.T) {
 	lines := []oms.SalesOrderLineItem{
 		{ID: "line-orig", SKUID: strPtr("sku-a"), Name: "Guaraná", Quantity: 1},

@@ -192,3 +192,38 @@ describe('creditNoteOffered', () => {
     expect(creditNoteOffered(open, false)).toBe(false)
   })
 })
+
+describe('OrderRefundsCard dispatch states (#295 part 2)', () => {
+  it('shows how each refund is paid back, with the route and its last answer', () => {
+    const failed: SalesOrderRefund = { ...open, dispatch_state: 'failed', route: 'stripe', attempts: 1,
+      last_error: "the gateway can't refund this payment" }
+    const auto: SalesOrderRefund = { ...paid, dispatch_state: 'paid_automatically', route: 'stripe', last_error: 'old timeout' }
+    const dismissed: SalesOrderRefund = { ...open, id: 'r-3', state: 'dismissed', dispatch_state: 'not_needed' }
+
+    render(<OrderRefundsCard order={order} refunds={[failed, auto, dismissed]} onMarkPaid={vi.fn()} />)
+
+    const items = within(screen.getByRole('region', { name: 'Refunds' })).getAllByRole('listitem')
+    expect(items[0].textContent).toContain('Failed')
+    expect(items[0].textContent).toContain('via stripe')
+    expect(items[0].textContent).toContain("Last answer: the gateway can't refund this payment")
+    expect(items[1].textContent).toContain('Paid back automatically')
+    expect(items[1].textContent).not.toContain('old timeout')
+    expect(items[2].textContent).toContain('Not needed')
+    expect(within(items[2]).queryByRole('button', { name: /Mark the refund/ })).toBeNull()
+  })
+
+  it('offers no "Mark as paid" while the refund is being sent', () => {
+    const sending: SalesOrderRefund = { ...open, dispatch_state: 'pending', route: 'stripe', being_sent: true }
+
+    render(<OrderRefundsCard order={order} refunds={[sending]} onMarkPaid={vi.fn()} />)
+
+    const card = screen.getByRole('region', { name: 'Refunds' })
+    expect(card.textContent).toContain('Sending')
+    expect(card.textContent).toContain('Being sent now')
+    expect(within(card).queryByRole('button', { name: /Mark the refund/ })).toBeNull()
+  })
+
+  it('a dismissed refund is not left to pay', () => {
+    expect(openRefundMinor([{ ...open, state: 'dismissed', dispatch_state: 'not_needed' }])).toBe(0)
+  })
+})

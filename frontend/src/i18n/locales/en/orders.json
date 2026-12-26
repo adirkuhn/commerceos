@@ -509,6 +509,18 @@
     "makeCreditNote": "Make credit note",
     "makeCreditNoteFor": "Make a credit note for the refund of {{item}}",
     "makingCreditNote": "Making credit note…",
-    "creditFailed": "Couldn't make the credit note."
+    "creditFailed": "Couldn't make the credit note.",
+    "dispatch": {
+      "pending": "Sending",
+      "paid_automatically": "Paid back automatically",
+      "by_hand": "Pay back by hand",
+      "failed": "Failed",
+      "check_by_hand": "Check by hand",
+      "paid_by_hand": "Paid back by hand",
+      "not_needed": "Not needed",
+      "beingSent": "Being sent now…",
+      "lastError": "Last answer: {{error}}",
+      "via": "via {{route}}"
+    }
   }
 }

@@ -80,8 +80,9 @@ func TestSalesOrderRefunds_MarkPaidLastOpenRefundClearsTheFlag(t *testing.T) {
 	assert.Equal(t, []string{"oms.sales_order_refund.paid", "oms.sales_order_activity.recorded", "oms.sales_order.updated"}, f.outbox.Subjects())
 	paid := f.outbox.Events[0]
 	assert.Equal(t, "r-1", paid.Payload["entity_id"])
-	assert.Equal(t, map[string][2]any{"state": {"open", "paid"}, "paid_on": {nil, "2026-12-23"}, "reference": {"", "re_9"}}, paid.Changes())
+	assert.Equal(t, map[string][2]any{"state": {"open", "paid"}, "dispatch_state": {"check_by_hand", "paid_by_hand"}, "paid_on": {nil, "2026-12-23"}, "reference": {"", "re_9"}}, paid.Changes())
 	assert.Equal(t, "order-1", paid.Data()["sales_order_id"])
+	assert.Equal(t, "by_hand", paid.Data()["how"])
 	assert.Equal(t, map[string][2]any{"needs_manual_refund_review": {true, false}}, f.outbox.Events[2].Changes())
 	assert.Equal(t, "refund_paid", f.outbox.Events[2].Data()["reason"])
 }
@@ -193,4 +194,18 @@ func TestSalesOrderRefunds_Get(t *testing.T) {
 
 	_, err = f.useCase(t).Get(context.Background(), "missing")
 	assert.ErrorIs(t, err, omsDomain.ErrSalesOrderRefundNotFound)
+}
+
+// "Mark as paid" while the automatic refund is being sent is refused, so
+// it is never paid twice.
+func TestSalesOrderRefunds_MarkPaidWhileTheRefundIsBeingSentIsRefused(t *testing.T) {
+	r := openRefund("r-1", 545)
+	until := refundsToday.Add(5 * time.Minute)
+	r.DispatchState, r.ClaimToken, r.ClaimedUntil = omsDomain.DispatchPending, "worker-1", &until
+	f := newRefundsFixture(r)
+
+	_, err := f.useCase(t).MarkPaid(context.Background(), markPaidInput("r-1"))
+
+	assert.ErrorIs(t, err, omsDomain.ErrRefundBeingSent)
+	assert.Empty(t, f.refunds.saved)
 }

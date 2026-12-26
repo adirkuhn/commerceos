@@ -7,7 +7,6 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
-	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
@@ -103,11 +102,10 @@ type skuFinderForShortfallNames interface {
 	FindByID(ctx context.Context, id string) (*pmsDomain.SKU, error)
 }
 
-// paymentRefundClientResolver narrows *PaymentRefundClientResolver to point
-// of use (ISP) -- CompletePickingUseCase's refund replay only ever needs to
-// resolve one live client for one provider name.
-type paymentRefundClientResolver interface {
-	Resolve(ctx context.Context, provider string) (integrationsDomain.PaymentLinkClient, bool, error)
+// refundRouteFinder is omsDomain.RefundRoutes (ISP): which route, if any,
+// pays an order's refunds back -- the refund replay only stores it.
+type refundRouteFinder interface {
+	RouteKeyFor(order omsDomain.SalesOrder) string
 }
 
 // CompletePickingUseCase is the scanner app's "Finish" action -- and the
@@ -199,14 +197,14 @@ func NewCompletePickingUseCase(
 	stockChecker stockAvailabilityChecker,
 	skuRepo skuFinderForShortfallNames,
 	outboxRepo outbox.Repository,
-	refundClientResolver paymentRefundClientResolver,
+	refundRoutes refundRouteFinder,
 	refundRepo omsDomain.SalesOrderRefundRepository,
 ) *CompletePickingUseCase {
 	return &CompletePickingUseCase{
 		db: db, sessionRepo: sessionRepo, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, scanRepo: scanRepo,
 		outbox: outboxRepo,
 		applier: NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, recordMovement,
-			reverseMovement, stockChecker, skuRepo, outboxRepo, refundClientResolver, refundRepo),
+			reverseMovement, stockChecker, skuRepo, outboxRepo, refundRoutes, refundRepo),
 	}
 }
 

@@ -21,20 +21,20 @@ import (
 // package-local SalesOrderUpdater interface). Picking has no SalesChannel
 // to resolve a connection through the way WhatsApp checkout does -- this
 // resolves directly by provider name instead, which is all
-// CompletePickingUseCase's refund replay has (SalesOrder.PaymentProvider).
+// a refund route has (SalesOrder.PaymentProvider).
 type PaymentRefundClientResolver struct {
 	db               *gorm.DB
 	connRepo         integrationsDomain.ConnectionRepository
-	stripeFactory    integrationsDomain.PaymentLinkClientFactory
-	revolutFactory   integrationsDomain.PaymentLinkClientFactory
+	stripeFactory    integrationsDomain.PaymentRefunderFactory
+	revolutFactory   integrationsDomain.PaymentRefunderFactory
 	encryptionSecret string
 }
 
 func NewPaymentRefundClientResolver(
 	db *gorm.DB,
 	connRepo integrationsDomain.ConnectionRepository,
-	stripeFactory integrationsDomain.PaymentLinkClientFactory,
-	revolutFactory integrationsDomain.PaymentLinkClientFactory,
+	stripeFactory integrationsDomain.PaymentRefunderFactory,
+	revolutFactory integrationsDomain.PaymentRefunderFactory,
 	encryptionSecret string,
 ) *PaymentRefundClientResolver {
 	return &PaymentRefundClientResolver{
@@ -42,12 +42,11 @@ func NewPaymentRefundClientResolver(
 	}
 }
 
-// Resolve returns ok=false (no error) when the tenant has no connection for
-// provider, or provider isn't a recognized payment provider -- both normal,
-// expected states (see CompletePickingUseCase's refund replay, which treats
-// either the same as an API-call failure: mark the line item refunded, flag
-// SalesOrder.NeedsManualRefundReview, never block completion).
-func (r *PaymentRefundClientResolver) Resolve(ctx context.Context, provider string) (integrationsDomain.PaymentLinkClient, bool, error) {
+// ResolveRefunder returns ok=false (no error) when the tenant has no
+// connection for provider, or provider isn't a recognized payment
+// provider. It opens its own transaction: never call it inside one (the
+// refund routes call it outside, see ProviderRefundRoute).
+func (r *PaymentRefundClientResolver) ResolveRefunder(ctx context.Context, provider string) (integrationsDomain.PaymentRefunder, bool, error) {
 	var conns []integrationsDomain.Connection
 	err := tenant.WithTenant(ctx, r.db, func(ctx context.Context) error {
 		var err error
@@ -69,7 +68,7 @@ func (r *PaymentRefundClientResolver) Resolve(ctx context.Context, provider stri
 		return nil, false, nil
 	}
 
-	var factory integrationsDomain.PaymentLinkClientFactory
+	var factory integrationsDomain.PaymentRefunderFactory
 	switch conn.Provider {
 	case integrationsDomain.ProviderStripe:
 		factory = r.stripeFactory
@@ -83,7 +82,7 @@ func (r *PaymentRefundClientResolver) Resolve(ctx context.Context, provider stri
 	if err != nil {
 		return nil, false, fmt.Errorf("paymentRefundClientResolver: decrypt connection secret: %w", err)
 	}
-	client, err := factory.NewClient(apiKey)
+	client, err := factory.NewRefunder(apiKey)
 	if err != nil {
 		return nil, false, fmt.Errorf("paymentRefundClientResolver: build client: %w", err)
 	}

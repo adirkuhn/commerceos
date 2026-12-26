@@ -912,9 +912,10 @@ paths:
       summary: >
         The order's refunds, oldest first: one per part of a line refunded
         in picking or packing, with what the customer is owed back (VAT
-        included) and whether it was paid back. A refund through the
-        order's payment provider is paid at once; any other stays open
-        until marked paid.
+        included), whether it was paid back, and where paying it back
+        stands (dispatch_state): a refund with a route (the payment
+        provider CommerceOS took the payment with) is sent by the
+        refund_dispatch job, any other waits to be paid by hand.
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
@@ -983,6 +984,194 @@ paths:
               schema:
                 $ref: '#/components/schemas/SalesOrderRefundResponse'
         '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds/{refundId}/check:
+    post:
+      operationId: checkSalesOrderRefund
+      summary: >
+        "Check again": read the refund's route (the channel or payment
+        provider) for its refunds, sending nothing. A refund there with our
+        reference makes it paid_automatically (raises
+        oms.sales_order_refund.paid); one that could be it, not linked to
+        any refund here, leaves it check_by_hand with check_outcome
+        candidate and lists it in candidates (Match it, or Try again with
+        it in confirm_different); nothing that could be it, long enough
+        after the last attempt, gives check_outcome none_found (Try again
+        is offered). An unreachable route gives check_outcome unreachable.
+        Only for a refund failed or checked by hand; a refund recorded
+        before routes gets the order's route now. Needs the
+        oms.line_item.refund rule for a customer_user. 404
+        SALES_ORDER_NOT_FOUND / SALES_ORDER_REFUND_NOT_FOUND; 409
+        SALES_ORDER_REFUND_NOT_CHECKABLE, SALES_ORDER_REFUND_BEING_SENT.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/refundId'
+      responses:
+        '200':
+          description: the refund as checked, and the route's refunds that could be it
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundCheckResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds/{refundId}/try-again:
+    post:
+      operationId: tryAgainSalesOrderRefund
+      summary: >
+        "Try again": a failed refund, or one checked by hand whose route
+        confirmed it has no refund that could be it (can_try_again), is
+        pending again with a new idempotency key (raises
+        oms.sales_order_refund.retry_requested). The refund_dispatch job
+        reads the route once more just before it sends. With
+        check_outcome candidate, confirm_different must list the route's
+        refunds staff confirmed are not this one. Refused for any other
+        refund -- paid, dismissed, pending, being sent, unclear -- by the
+        API, not only in the screen. Needs the oms.line_item.refund rule
+        for a customer_user. 404 SALES_ORDER_NOT_FOUND /
+        SALES_ORDER_REFUND_NOT_FOUND; 409 SALES_ORDER_REFUND_NOT_RETRYABLE,
+        SALES_ORDER_REFUND_BEING_SENT.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/refundId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TryAgainSalesOrderRefundRequest'
+      responses:
+        '200':
+          description: the refund, pending
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds/{refundId}/match:
+    post:
+      operationId: matchSalesOrderRefund
+      summary: >
+        "Match": link the refund to a refund that exists in its route
+        (made in the channel's admin, or without our reference). Pays
+        nothing. The route is read first: the refund must be there and
+        paid; one of another amount needs accept_amount_difference. The
+        refund becomes paid_automatically (raises
+        oms.sales_order_refund.paid, how matched). One route refund is
+        linked to one refund at most. Needs the oms.line_item.refund rule
+        for a customer_user. 404 SALES_ORDER_NOT_FOUND /
+        SALES_ORDER_REFUND_NOT_FOUND / SALES_ORDER_REFUND_MATCH_NOT_FOUND;
+        409 SALES_ORDER_REFUND_REFERENCE_LINKED,
+        SALES_ORDER_REFUND_NOT_MATCHABLE, SALES_ORDER_REFUND_BEING_SENT,
+        SALES_ORDER_REFUND_NOT_CHECKABLE; 422
+        SALES_ORDER_REFUND_MATCH_NOT_PAID,
+        SALES_ORDER_REFUND_MATCH_AMOUNT_DIFFERS; 502 when the route can't
+        be read.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/refundId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchSalesOrderRefundRequest'
+      responses:
+        '200':
+          description: the refund, paid automatically
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '502':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds/{refundId}/undo-paid:
+    post:
+      operationId: undoSalesOrderRefundPaid
+      summary: >
+        "Undo": take back "Mark as paid" clicked by mistake, with a
+        required reason. The refund is open again, check_by_hand, and the
+        order is flagged for a manual refund (raises
+        oms.sales_order_refund.payment_reverted). Only for a refund paid by
+        hand whose negative payment is not on the invoice (remove that
+        payment first). Needs the oms.line_item.refund rule for a
+        customer_user. 404 SALES_ORDER_NOT_FOUND /
+        SALES_ORDER_REFUND_NOT_FOUND; 409 SALES_ORDER_REFUND_NOT_UNDOABLE,
+        SALES_ORDER_REFUND_UNDO_PAYMENT_RECORDED; 422
+        SALES_ORDER_REFUND_NOTE_REQUIRED, SALES_ORDER_REFUND_NOTE_TOO_LONG.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/refundId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderRefundNoteRequest'
+      responses:
+        '200':
+          description: the refund, open again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sales-orders/{id}/refunds/{refundId}/dismiss:
+    post:
+      operationId: dismissSalesOrderRefund
+      summary: >
+        "Refund not needed": dismiss the refund, with a required reason
+        (the customer took another product). It is never sent afterwards
+        (raises oms.sales_order_refund.dismissed); once no refund of the
+        order is open, needs_manual_refund_review is cleared. Refused for
+        a refund paid, dismissed or being sent. Needs the
+        oms.line_item.refund rule for a customer_user. 404
+        SALES_ORDER_NOT_FOUND / SALES_ORDER_REFUND_NOT_FOUND; 409
+        SALES_ORDER_REFUND_NOT_DISMISSABLE, SALES_ORDER_REFUND_BEING_SENT;
+        422 SALES_ORDER_REFUND_NOTE_REQUIRED,
+        SALES_ORDER_REFUND_NOTE_TOO_LONG.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/refundId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SalesOrderRefundNoteRequest'
+      responses:
+        '200':
+          description: the refund, dismissed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SalesOrderRefundResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
           $ref: '#/components/responses/Error'
         '422':
           $ref: '#/components/responses/Error'
@@ -1649,6 +1838,11 @@ paths:
 
 components:
   parameters:
+    refundId:
+      name: refundId
+      in: path
+      required: true
+      schema: { type: string }
     QueueDate:
       name: date
       in: query
@@ -1979,7 +2173,7 @@ components:
 
     SalesOrderRefund:
       type: object
-      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at]
+      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at, dispatch_state, route, attempts, last_error, check_outcome, channel_refund_reference, dispatch_note, can_try_again, being_sent]
       properties:
         id: { type: string }
         sales_order_id: { type: string }
@@ -1990,8 +2184,8 @@ components:
         currency_code: { type: string }
         state:
           type: string
-          enum: [open, paid]
-          description: open until the money was paid back, then paid.
+          enum: [open, paid, dismissed]
+          description: open until the money was paid back, then paid; dismissed when staff marked it not needed.
         reason: { type: string }
         paid_on: { type: string, format: date, nullable: true, description: "When it was paid back; null while open." }
         reference: { type: string, description: "The payment provider's or bank's reference of the payback; empty when not known." }
@@ -2008,6 +2202,35 @@ components:
             deleted, or it could not be made by itself): POST /sales-order-refunds/{refundId}/credit-note makes one.
         invoice_payment_id: { type: string, nullable: true, description: "The negative invoice payment that records it paid back, if any." }
         created_at: { type: string, format: date-time }
+        dispatch_state:
+          type: string
+          enum: [pending, paid_automatically, by_hand, failed, check_by_hand, paid_by_hand, not_needed]
+          description: >-
+            Where paying it back stands. pending: waiting to be sent through its route, or being sent.
+            paid_automatically: the route confirmed it (channel_refund_reference). by_hand: the order has no
+            automatic route. failed: the route refused (last_error). check_by_hand: unclear whether the route
+            paid, look there before paying (check_outcome). paid_by_hand: staff marked it paid. not_needed:
+            dismissed (dispatch_note).
+        route: { type: string, description: "The route that pays it back (e.g. stripe, revolut); empty when the order has none." }
+        attempts: { type: integer, description: "How many times it was sent to its route." }
+        last_attempt_at: { type: string, format: date-time, nullable: true }
+        last_error: { type: string, description: "The route's last answer when it refused or was unclear; empty when none." }
+        check_outcome:
+          type: string
+          enum: ['', unclear, unreachable, candidate, too_soon, amount_differs, not_paid, none_found, never_sent]
+          x-enum-varnames: [SalesOrderRefundCheckOutcomeNone, SalesOrderRefundCheckOutcomeUnclear, SalesOrderRefundCheckOutcomeUnreachable, SalesOrderRefundCheckOutcomeCandidate, SalesOrderRefundCheckOutcomeTooSoon, SalesOrderRefundCheckOutcomeAmountDiffers, SalesOrderRefundCheckOutcomeNotPaid, SalesOrderRefundCheckOutcomeNoneFound, SalesOrderRefundCheckOutcomeNeverSent]
+          description: >-
+            For check_by_hand, what the last read of the route found. unclear: a send got no clear answer.
+            unreachable: the route could not be read. candidate: the route has a refund that could be this one
+            (Match it, or Try again confirming it is different). too_soon: nothing found yet, but a request may
+            still be handled late. amount_differs: the route has it for another amount. not_paid: the route
+            recorded it without paying. none_found: nothing that could be it (Try again). never_sent: recorded
+            before automatic refunds; never sent by itself.
+        channel_refund_reference: { type: string, description: "The route's own refund id, once matched or confirmed." }
+        channel_amount_minor_units: { type: integer, format: int64, nullable: true, description: "The amount the route confirmed, when it did." }
+        dispatch_note: { type: string, description: "Staff's reason to dismiss it or undo marking it paid." }
+        can_try_again: { type: boolean, description: "Try again is offered (POST .../try-again)." }
+        being_sent: { type: boolean, description: "A worker is sending it right now: it can't be paid by hand, matched or dismissed meanwhile." }
 
     MarkSalesOrderRefundPaidRequest:
       type: object
@@ -2015,6 +2238,51 @@ components:
       properties:
         paid_on: { type: string, format: date, description: "The day the money was paid back; not in the future." }
         reference: { type: string, maxLength: 200, description: "The payment provider's or bank's reference, if known." }
+
+    SalesOrderRefundCandidate:
+      type: object
+      required: [reference, amount_minor_units, currency_code, status]
+      properties:
+        reference: { type: string, description: "The route's own refund id." }
+        amount_minor_units: { type: integer, format: int64 }
+        currency_code: { type: string }
+        status: { type: string, enum: [paid, pending, failed, recorded_only] }
+
+    SalesOrderRefundCheck:
+      type: object
+      required: [refund, candidates]
+      properties:
+        refund: { $ref: '#/components/schemas/SalesOrderRefund' }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/SalesOrderRefundCandidate' }
+
+    SalesOrderRefundCheckResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SalesOrderRefundCheck' }
+        error: { nullable: true }
+
+    TryAgainSalesOrderRefundRequest:
+      type: object
+      properties:
+        confirm_different:
+          type: array
+          items: { type: string }
+          description: The route's refunds (candidates) staff confirmed are not this refund.
+
+    MatchSalesOrderRefundRequest:
+      type: object
+      required: [reference]
+      properties:
+        reference: { type: string, minLength: 1, maxLength: 200, description: "The route's refund to link." }
+        accept_amount_difference: { type: boolean, description: "Match a route refund of another amount." }
+
+    SalesOrderRefundNoteRequest:
+      type: object
+      required: [note]
+      properties:
+        note: { type: string, maxLength: 500, description: "Why (required)." }
 
     SalesOrderRefundResponse:
       type: object

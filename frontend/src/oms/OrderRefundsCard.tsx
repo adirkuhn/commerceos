@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import { CheckCircle2, ReceiptText } from 'lucide-react'
 import { Money } from '../format/amountVisibility'
@@ -12,6 +11,7 @@ import { actionRules } from '../auth/actionRules'
 import { today } from '../journal/lines'
 import { EntityLink } from '../entities/EntityLink'
 import { entityPath } from '../entities/entityTypes'
+import { RefundDispatchDetails, RefundStateBadge } from './RefundDispatchStatus'
 import type { MarkRefundPaidInput, SalesOrder, SalesOrderRefund } from './types'
 
 // The payment states in which the customer paid the order (so what was
@@ -32,7 +32,9 @@ export function netPaidMinor(order: Pick<SalesOrder, 'payment_status' | 'total_m
 
 // The order's refunds (#295), under its payments: each refunded item as a
 // negative amount, open (still to pay back) or paid back on a day; what is
-// left to pay back, with "Mark as paid" for each open one; and what the
+// left to pay back, with "Mark as paid" for each open one not being sent
+// right now; how each is paid back (sent through its route, failed, to
+// check by hand) with the route's last answer; and what the
 // customer paid net of what was paid back. A refund recorded after the
 // invoice was issued links its credit note, or offers "Make credit note"
 // when none credits it (invoiceIssued: the order's invoice is issued).
@@ -83,19 +85,15 @@ export function OrderRefundsCard({ order, refunds, onMarkPaid, invoiceIssued = f
                     : t('refunds.refundedOn', { date: formatDateTime(r.created_at) })}
                   {r.reference && <> · <span className="font-mono">{r.reference}</span></>}
                 </p>
+                <RefundDispatchDetails refund={r} />
                 <RefundLinks refund={r} />
               </div>
               <div className="text-right shrink-0">
                 <Money minor={-r.amount_minor_units} currency={r.currency_code} className="font-medium text-ink" />
-                <p>
-                  <span className={clsx('px-1.5 py-0.5 rounded-sm text-2xs font-semibold',
-                    r.state === 'open' ? 'bg-warning/10 text-warning' : 'bg-success/10 text-success')}>
-                    {t(r.state === 'open' ? 'refunds.stateOpen' : 'refunds.statePaid')}
-                  </span>
-                </p>
+                <p><RefundStateBadge refund={r} /></p>
               </div>
             </div>
-            {r.state === 'open' && canMark && (
+            {r.state === 'open' && !r.being_sent && canMark && (
               <button type="button" onClick={() => setMarking(r)}
                 aria-label={t('refunds.markPaidFor', { item: r.item_name })}
                 className="flex items-center gap-1 text-2xs font-semibold text-accent hover:underline">

@@ -33,6 +33,22 @@ type salesOrderRefundModel struct {
 	InvoicePaymentID   *string    `gorm:"column:invoice_payment_id;type:uuid"`
 	AfterInvoiceIssued bool       `gorm:"column:after_invoice_issued;not null;default:false"`
 	CreatedAt          time.Time  `gorm:"column:created_at;not null;default:now()"`
+
+	Route                   string     `gorm:"column:route;not null"`
+	DispatchState           string     `gorm:"column:dispatch_state;not null"`
+	Attempts                int        `gorm:"column:attempts;not null"`
+	Retries                 int        `gorm:"column:retries;not null"`
+	LastError               string     `gorm:"column:last_error;not null"`
+	LastAttemptAt           *time.Time `gorm:"column:last_attempt_at"`
+	LastCheckedAt           *time.Time `gorm:"column:last_checked_at"`
+	CheckOutcome            string     `gorm:"column:check_outcome;not null"`
+	ChannelRefundReference  string     `gorm:"column:channel_refund_reference;not null"`
+	ChannelAmountMinorUnits *int64     `gorm:"column:channel_amount_minor_units"`
+	IgnoredChannelRefunds   textArray  `gorm:"column:ignored_channel_refunds;type:text[];not null"`
+	ClaimToken              string     `gorm:"column:claim_token;not null"`
+	ClaimedUntil            *time.Time `gorm:"column:claimed_until"`
+	NotBefore               *time.Time `gorm:"column:not_before"`
+	DispatchNote            string     `gorm:"column:dispatch_note;not null"`
 }
 
 func (salesOrderRefundModel) TableName() string { return "sales_order_refunds" }
@@ -44,6 +60,11 @@ func toSalesOrderRefundModel(r omsDomain.SalesOrderRefund) salesOrderRefundModel
 		Reason: r.Reason, PaidOn: r.PaidOn, Reference: r.Reference, SourceChangeID: r.SourceChangeID,
 		InvoiceID: r.InvoiceID, CreditNoteID: r.CreditNoteID, InvoicePaymentID: r.InvoicePaymentID,
 		AfterInvoiceIssued: r.AfterInvoiceIssued, CreatedAt: r.CreatedAt,
+		Route: r.Route, DispatchState: string(r.DispatchState), Attempts: r.Attempts, Retries: r.Retries,
+		LastError: r.LastError, LastAttemptAt: r.LastAttemptAt, LastCheckedAt: r.LastCheckedAt, CheckOutcome: string(r.CheckOutcome),
+		ChannelRefundReference: r.ChannelRefundReference, ChannelAmountMinorUnits: r.ChannelAmountMinorUnits,
+		IgnoredChannelRefunds: textArray(append([]string{}, r.IgnoredChannelRefunds...)), ClaimToken: r.ClaimToken,
+		ClaimedUntil: r.ClaimedUntil, NotBefore: r.NotBefore, DispatchNote: r.DispatchNote,
 	}
 }
 
@@ -54,6 +75,11 @@ func (m salesOrderRefundModel) toDomain() omsDomain.SalesOrderRefund {
 		Reason: m.Reason, PaidOn: m.PaidOn, Reference: m.Reference, SourceChangeID: m.SourceChangeID,
 		InvoiceID: m.InvoiceID, CreditNoteID: m.CreditNoteID, InvoicePaymentID: m.InvoicePaymentID,
 		AfterInvoiceIssued: m.AfterInvoiceIssued, CreatedAt: m.CreatedAt,
+		Route: m.Route, DispatchState: omsDomain.DispatchState(m.DispatchState), Attempts: m.Attempts, Retries: m.Retries,
+		LastError: m.LastError, LastAttemptAt: m.LastAttemptAt, LastCheckedAt: m.LastCheckedAt, CheckOutcome: omsDomain.CheckOutcome(m.CheckOutcome),
+		ChannelRefundReference: m.ChannelRefundReference, ChannelAmountMinorUnits: m.ChannelAmountMinorUnits,
+		IgnoredChannelRefunds: []string(m.IgnoredChannelRefunds), ClaimToken: m.ClaimToken,
+		ClaimedUntil: m.ClaimedUntil, NotBefore: m.NotBefore, DispatchNote: m.DispatchNote,
 	}
 }
 
@@ -82,6 +108,10 @@ func (r *SalesOrderRefundRepo) Create(ctx context.Context, refund *omsDomain.Sal
 	m := toSalesOrderRefundModel(*refund)
 	if m.State == "" {
 		m.State = string(omsDomain.RefundStateOpen)
+	}
+	if m.DispatchState == "" {
+		// Recorded without a route decision: never sent by itself.
+		m.DispatchState, m.CheckOutcome = string(omsDomain.DispatchCheckByHand), string(omsDomain.CheckNeverSent)
 	}
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = time.Now()
@@ -161,6 +191,8 @@ func (r *SalesOrderRefundRepo) SavePayment(ctx context.Context, refund omsDomain
 	}
 	res := ownTenant(ctx, tx.Model(&salesOrderRefundModel{})).Where("id = ?", refund.ID).Updates(map[string]any{
 		"state": string(refund.State), "paid_on": refund.PaidOn, "reference": refund.Reference,
+		"dispatch_state": string(refund.DispatchState), "check_outcome": string(refund.CheckOutcome),
+		"claim_token": refund.ClaimToken, "claimed_until": refund.ClaimedUntil, "not_before": refund.NotBefore,
 	})
 	if res.Error != nil {
 		return fmt.Errorf("salesOrderRefundRepo.SavePayment: %w", res.Error)

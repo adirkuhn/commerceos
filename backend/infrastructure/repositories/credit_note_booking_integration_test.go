@@ -64,7 +64,9 @@ func TestCreditNote_Integration_BookedReversed(t *testing.T) {
 		require.NoError(t, repositories.NewSupplierRepo(gdb).Create(ctx, sup))
 		var s incomingSeed
 		s.supplierID = sup.ID
-		raw := func(q string, out *string, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error, q) }
+		raw := func(q string, out *string, args ...any) {
+			require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error, q)
+		}
 		raw(`INSERT INTO vat_codes (tenant_id, name, kind, rate_basis_points, boxes) VALUES (?, '21%', 'purchase', 2100, '["5b"]') RETURNING id`, &s.vatID, tid)
 		raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '4999', 'Returns test', 'expenses') RETURNING id`, &s.expense, tid)
 		expense = s.expense

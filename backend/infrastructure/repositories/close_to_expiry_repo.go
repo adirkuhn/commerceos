@@ -58,7 +58,7 @@ type closeToExpiryRow struct {
 	PromotionName       string     `gorm:"column:promotion_name"`
 	LotCostMinorUnits   *int64     `gorm:"column:lot_cost_minor_units"`
 	SKUCostMinorUnits   *int64     `gorm:"column:sku_cost_minor_units"`
-	VATCodeID          *string    `gorm:"column:vat_code_id"`
+	VATCodeID           *string    `gorm:"column:vat_code_id"`
 	UnitType            string     `gorm:"column:unit_type"`
 }
 
