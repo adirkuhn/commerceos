@@ -31,4 +31,8 @@ var (
 		"Saved messages older than the shop keeps them were deleted. data: deleted, keep_days.")
 	SentEmailSettingsUpdated = defineAction("messagecenter.sent_email_settings.updated",
 		"How long the shop keeps its sent messages changed (changes: keep_days).")
+	SentEmailRead = defineAction("messagecenter.sent_email.read",
+		"A read receipt said the recipient's mail app showed an email (disposition displayed); entity is the saved message or the document's send. data: source.")
+	ReadReceiptSettingsUpdated = defineAction("messagecenter.read_receipt_settings.updated",
+		"Whether the shop asks for read receipts, or where they go, changed (changes: ask, address).")
 )

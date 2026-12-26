@@ -6,9 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"strings"
 	"time"
+
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/documents"

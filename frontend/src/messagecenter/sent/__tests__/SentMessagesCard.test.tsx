@@ -17,7 +17,7 @@ function message(overrides: Partial<SentEmailSummary> = {}): SentEmailSummary {
     id: 'm1', source: 'order', channel: 'email', recipient: 'ana@example.com', subject: 'Order 1042 confirmed', status: 'sent', reason: '',
     rule_id: '', template_id: '', trigger_subject: '', invoice_id: '', invoice_number: '', credit_note: false,
     quote_id: '', quote_number: '', sales_order_id: 'so-1', order_number: '1042', customer_id: 'c-1', customer_name: 'Ana Silva', sent_by: '',
-    created_at: '2026-12-20T10:00:00Z', ...overrides,
+    created_at: '2026-12-20T10:00:00Z', reads: [], ...overrides,
   }
 }
 
@@ -75,5 +75,24 @@ describe('SentMessagesCard', () => {
     renderAt(<SentMessagesCard filter={{ sales_order_id: 'so-1' }} />, '/sales-orders/so-1')
 
     expect(await screen.findByRole('alert')).toHaveTextContent('offline')
+  })
+
+  it('shows "Read on" for a message a read receipt says was read, and only "Sent" otherwise', async () => {
+    vi.mocked(api.listSentEmails).mockResolvedValue({
+      items: [
+        message({ reads: [{ recipient: 'ana@example.com', read_at: '2026-12-20T11:00:00Z' }] }),
+        message({ id: 'm2', subject: 'Invoice 2026-0001', source: 'invoice' }),
+      ],
+      total: 2, page: 1, per_page: 10,
+    })
+    renderAt(<SentMessagesCard filter={{ sales_order_id: 'so-1' }} />, '/sales-orders/so-1')
+
+    const read = (await screen.findByRole('link', { name: 'Order 1042 confirmed' })).closest('li') as HTMLElement
+    expect(within(read).getByText('Sent')).toBeInTheDocument()
+    expect(within(read).getByText(/^Read on /)).toBeInTheDocument()
+    const notYet = screen.getByRole('link', { name: 'Invoice 2026-0001' }).closest('li') as HTMLElement
+    expect(within(notYet).getByText('Sent')).toBeInTheDocument()
+    expect(within(notYet).queryByText(/Read/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/not read/i)).not.toBeInTheDocument()
   })
 })

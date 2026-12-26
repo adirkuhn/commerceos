@@ -87,6 +87,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Renderer:  docpdf.Renderer{},
 		Mailer:    mailer,
 		History:   appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outbox),
+		Receipts:  appmc.NewReadReceiptStamper(db, repositories.NewReadReceiptSettingsRepo(db)),
 		Outbox:    outbox,
 	})
 }
@@ -158,6 +159,11 @@ func NewMailer(db *gorm.DB, encryptionSecret string, platform messaging.Client) 
 }
 
 type marking struct{ inner messaging.Client }
+
+// SenderAddress is the address the shop's email goes out as.
+func (m marking) SenderAddress(ctx context.Context) (string, error) {
+	return messaging.SenderAddressOf(ctx, m.inner)
+}
 
 func (m marking) Send(ctx context.Context, msg messaging.Message) error {
 	err := m.inner.Send(ctx, msg)

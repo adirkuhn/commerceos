@@ -291,6 +291,36 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /read-receipt-settings:
+    get:
+      operationId: getReadReceiptSettings
+      summary: Whether the shop asks for read receipts and where they go
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadReceiptSettingsResponse'
+    put:
+      operationId: updateReadReceiptSettings
+      summary: Switch read receipts on or off, and choose where they go
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadReceiptSettingsInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadReceiptSettingsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sent-emails/{id}:
     get:
       operationId: getSentEmail
@@ -618,7 +648,7 @@ components:
 
     SentEmailSummary:
       type: object
-      required: [id, source, channel, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, quote_id, quote_number, sales_order_id, order_number, customer_id, customer_name, sent_by, created_at]
+      required: [id, source, channel, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, quote_id, quote_number, sales_order_id, order_number, customer_id, customer_name, sent_by, created_at, reads]
       properties:
         id: { type: string }
         source: { $ref: '#/components/schemas/SentEmailSource' }
@@ -656,6 +686,62 @@ components:
           type: string
           format: date-time
           description: When it went or failed; for an invoice email not yet ended, when it started going or is planned for.
+        reads:
+          type: array
+          description: >-
+            The recipients whose mail app said it showed the email (a read
+            receipt with disposition displayed), first read first; one per
+            address for a document email to several. Empty when no receipt
+            came: the email was sent, nothing more is known (never "not
+            read"). Always empty for WhatsApp.
+          items: { $ref: '#/components/schemas/SentEmailRead' }
+
+    SentEmailRead:
+      type: object
+      required: [recipient, read_at]
+      properties:
+        recipient: { type: string, description: The address the email went to that the receipt is from. }
+        read_at: { type: string, format: date-time, description: When the receipt says it was read (when it arrived, if it does not say). }
+
+    ReadReceiptSettingsInput:
+      type: object
+      required: [ask, address]
+      properties:
+        ask:
+          type: boolean
+          description: >-
+            Customer emails (order confirmations, quotes, invoices and credit
+            notes, automation emails to the customer) ask the customer's mail
+            app for a read receipt (Disposition-Notification-To). On by
+            default. Sign-in links, newsletters, staff and supplier emails
+            never ask.
+        address:
+          type: string
+          maxLength: 254
+          description: >-
+            Where receipts go; empty is the address each email goes out from
+            (best: many mail apps ask the customer first when it differs).
+            CommerceOS only sees receipts that arrive in the mailbox email-in
+            reads.
+
+    ReadReceiptSettings:
+      allOf:
+        - $ref: '#/components/schemas/ReadReceiptSettingsInput'
+        - type: object
+          required: [sender_address, email_in_on]
+          properties:
+            sender_address:
+              type: string
+              description: The address the shop's emails go out from (its email connection's, else the platform's); empty when not known.
+            email_in_on:
+              type: boolean
+              description: Email-in reads a mailbox; when off, receipts are never seen by CommerceOS.
+
+    ReadReceiptSettingsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/ReadReceiptSettings' }
+        error: { nullable: true }
 
     SentEmail:
       allOf:

@@ -41,6 +41,7 @@ type invoiceSendModel struct {
 	Key          *string    `gorm:"column:idempotency_key"`
 	CreatedBy    string     `gorm:"column:created_by"`
 	CreatedAt    time.Time  `gorm:"column:created_at"`
+	MessageIDs   textArray  `gorm:"column:message_ids;type:text[]"`
 }
 
 func (invoiceSendModel) TableName() string { return "invoice_sends" }
@@ -65,6 +66,7 @@ func toSendModel(s invoices.Send) invoiceSendModel {
 	if s.Method == invoices.SendEmail && s.CancelledAt == nil {
 		subject, body := s.Subject, s.Body
 		m.Recipients, m.Subject, m.Body = textArray(s.Recipients), &subject, &body
+		m.MessageIDs = messageIDs(s.MessageIDs)
 	}
 	return m
 }
@@ -72,7 +74,8 @@ func toSendModel(s invoices.Send) invoiceSendModel {
 func fromSendModel(m invoiceSendModel) invoices.Send {
 	s := invoices.Send{ID: m.ID, TenantID: m.TenantID, InvoiceID: m.InvoiceID, Method: invoices.SendMethod(m.Method), AttachUBL: m.AttachUBL,
 		Recipients: []string(m.Recipients), ScheduledFor: utcPtr(m.ScheduledFor), ClaimedAt: utcPtr(m.ClaimedAt), SentAt: utcPtr(m.SentAt),
-		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC()}
+		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC(),
+		MessageIDs: []string(m.MessageIDs)}
 	if m.Key != nil {
 		s.IdempotencyKey = *m.Key
 	}
@@ -92,6 +95,14 @@ func fromSendModel(m invoiceSendModel) invoices.Send {
 // ends (sent, failed or cancelled), claimed or not.
 func keepsEmail(scheduled, sent, cancelled, failed *time.Time) bool {
 	return scheduled != nil && sent == nil && cancelled == nil && failed == nil
+}
+
+// messageIDs is the Message-IDs a send keeps: NULL for none.
+func messageIDs(ids []string) textArray {
+	if len(ids) == 0 {
+		return nil
+	}
+	return textArray(ids)
 }
 
 func optional(s string) *string {
@@ -208,7 +219,7 @@ func (r *InvoiceSendRepo) Update(ctx context.Context, s *invoices.Send) error {
 		q = q.Where("claimed_at IS NULL") // a claimed email is going: too late to cancel
 	}
 	res := q.Updates(map[string]any{"recipients": m.Recipients, "subject": m.Subject, "body": m.Body,
-		"sent_at": m.SentAt, "failed_at": m.FailedAt, "error": m.Error, "cancelled_at": m.CancelledAt})
+		"sent_at": m.SentAt, "failed_at": m.FailedAt, "error": m.Error, "cancelled_at": m.CancelledAt, "message_ids": m.MessageIDs})
 	if res.Error != nil {
 		return fmt.Errorf("invoiceSendRepo.Update: %w", res.Error)
 	}

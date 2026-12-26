@@ -63,6 +63,12 @@ func (c *Client) Send(_ context.Context, msg messaging.Message) error {
 	return nil
 }
 
+var _ messaging.SenderAddresser = (*Client)(nil)
+
+// SenderAddress is the address the client sends as (SMTP_FROM, or the
+// shop's email connection's).
+func (c *Client) SenderAddress(context.Context) (string, error) { return c.cfg.From, nil }
+
 // ClientFactory implements domain/messaging.EmailClientFactory -- see that
 // interface's doc comment for why a factory exists even though there's
 // only one Client implementation.

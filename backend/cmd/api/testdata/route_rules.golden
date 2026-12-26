@@ -412,6 +412,7 @@ POST /api/v1/quotes/bulk/finalise -> staff
 POST /api/v1/quotes/bulk/mark-sent -> staff
 POST /api/v1/quotes/bulk/pdf -> read
 POST /api/v1/quotes/bulk/send -> staff
+PUT /api/v1/read-receipt-settings -> oms.read_receipt_settings.update
 POST /api/v1/recurring-invoices -> oms.recurring_invoices.create
 DELETE /api/v1/recurring-invoices/:id -> oms.recurring_invoices.delete
 PUT /api/v1/recurring-invoices/:id -> oms.recurring_invoices.update

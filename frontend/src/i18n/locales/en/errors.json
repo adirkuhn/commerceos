@@ -444,6 +444,7 @@
   "PACKING_CUSTOMER_NOTE_TOO_LONG": "The note to the customer can be at most 500 characters.",
   "PACKING_CUSTOMER_MESSAGE_NONE": "The last packing of this order refunded or replaced nothing, so there is no message to send again.",
   "SENT_EMAIL_KEEP_DAYS": "Keep messages forever, or for 1 to 36500 days.",
+  "READ_RECEIPT_ADDRESS": "Read receipts go to one plain, valid email address.",
   "SENT_EMAIL_CUSTOMER_REQUIRED": "Choose the customer whose messages to export or erase.",
   "APPEARANCE_INVALID_LOOK": "Pick Ticket Wallet or Graphite as the default look.",
   "APPEARANCE_INVALID_CORNERS": "Pick sharp, normal or round corners.",

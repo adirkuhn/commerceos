@@ -26,6 +26,7 @@ type pollSetup struct {
 	outbox   *eventrecordtest.Outbox
 	senders  *fakeSenders
 	skipped  *fakeSkipped
+	receipts *fakeReceipts
 }
 
 func newPoll(t *testing.T) *pollSetup {
@@ -37,7 +38,7 @@ func newPoll(t *testing.T) *pollSetup {
 		repo: &memMailboxes{m: &emailin.Mailbox{TenantID: tenantID, Enabled: true, Host: "imap.example.com", Port: 993,
 			Security: emailin.SecurityTLS, Username: "docs@example.com", PasswordEncrypted: enc, Folder: "INBOX", ProcessedFolder: "Done"}},
 		box: box, dialer: &fakeDialer{box: box}, adder: &fakeAdder{}, notifier: &fakeNotifier{}, outbox: &eventrecordtest.Outbox{},
-		senders: &fakeSenders{}, skipped: &fakeSkipped{},
+		senders: &fakeSenders{}, skipped: &fakeSkipped{}, receipts: &fakeReceipts{},
 	}
 }
 
@@ -46,6 +47,7 @@ func (p *pollSetup) run(t *testing.T) {
 	require.NoError(t, appemailin.NewPoller(appemailin.PollDeps{
 		DB: mockDB(t, 30), Mailboxes: p.repo, Dialer: p.dialer, Secret: secret, Parse: fakeParse, BodyPDF: fakeBodyPDF,
 		Documents: p.adder, Senders: p.senders, Skipped: p.skipped, Notifier: p.notifier, Outbox: p.outbox, Now: func() time.Time { return now },
+		ParseReceipt: fakeReceipt, Receipts: p.receipts,
 	}).Run(context.Background()))
 }
 
@@ -241,4 +243,67 @@ func TestPoll_AnIgnoredSendersMailIsSkippedEvenWithADocument(t *testing.T) {
 	require.Len(t, p.skipped.got, 2)
 	assert.Equal(t, emailin.SkipIgnoredSender, p.skipped.got[0].Reason)
 	assert.Len(t, p.box.done, 3)
+}
+
+func TestPoll_AReadReceiptMarksTheEmailReadAndIsNoDocument(t *testing.T) {
+	p := newPoll(t)
+	p.box.add(1, "MDN <sent@shop.example.com> displayed anna@example.com")
+	p.box.add(2, "MDN <sent@shop.example.com> displayed anna@example.com")
+	p.box.add(3, "<bill@example.com>|Invoice 17|invoice-17.pdf")
+
+	p.run(t)
+
+	require.Len(t, p.receipts.got, 2, "both receipts taken")
+	assert.Equal(t, 1, p.receipts.read, "a second receipt changes nothing")
+	require.Len(t, p.adder.calls, 1, "a receipt never becomes an incoming document; the bill still does")
+	assert.Equal(t, "Invoice 17", p.adder.calls[0].mail.Subject)
+	assert.Empty(t, p.skipped.got, "a receipt is not listed as a skipped mail")
+	assert.Equal(t, map[uint32]string{1: "Done", 2: "Done", 3: "Done"}, p.box.done, "receipts are marked read and moved like any mail")
+	e, err := p.outbox.Only()
+	require.NoError(t, err)
+	assert.Equal(t, float64(3), e.Data()["mails"])
+	assert.Equal(t, float64(2), e.Data()["receipts"])
+	assert.Equal(t, float64(1), e.Data()["documents"])
+}
+
+func TestPoll_AReceiptThatMarksNothingStillLetsTheMailboxBeRead(t *testing.T) {
+	p := newPoll(t)
+	p.box.add(1, "MDN <unknown@shop.example.com> displayed anna@example.com")
+	p.box.add(2, "MDN <sent@shop.example.com> displayed bob@example.com")
+	p.box.add(3, "MDN <sent@shop.example.com> deleted anna@example.com")
+	p.box.add(4, "MDN broken")
+	p.box.add(5, "<bill@example.com>|Invoice 18|invoice-18.pdf")
+
+	p.run(t)
+
+	assert.Zero(t, p.receipts.read, "unknown id, another recipient, deleted, unreadable: nothing read")
+	assert.Len(t, p.receipts.got, 3, "the unreadable one is not even looked up")
+	assert.Len(t, p.adder.calls, 1)
+	assert.Len(t, p.box.done, 5)
+	require.Len(t, p.repo.states, 1)
+	assert.Empty(t, p.repo.states[0].LastErrorCode, "the check succeeded")
+}
+
+func TestPoll_AReceiptThatCannotBeKeptStaysUnread(t *testing.T) {
+	p := newPoll(t)
+	p.receipts.err = errors.New("db down")
+	p.box.add(1, "MDN <sent@shop.example.com> displayed anna@example.com")
+	p.box.add(2, "<bill@example.com>|Invoice 19|invoice-19.pdf")
+
+	p.run(t)
+
+	assert.Empty(t, p.box.done, "tried again next time")
+	require.Len(t, p.repo.states, 1)
+	assert.NotEmpty(t, p.repo.states[0].LastErrorCode)
+}
+
+func TestPoll_WithoutReceiptsAReceiptIsReadLikeAnyMail(t *testing.T) {
+	p := newPoll(t)
+	p.box.add(1, "MDN <sent@shop.example.com> displayed anna@example.com")
+	require.NoError(t, appemailin.NewPoller(appemailin.PollDeps{
+		DB: mockDB(t, 30), Mailboxes: p.repo, Dialer: p.dialer, Secret: secret, Parse: fakeParse, BodyPDF: fakeBodyPDF,
+		Documents: p.adder, Senders: p.senders, Skipped: p.skipped, Outbox: p.outbox, Now: func() time.Time { return now },
+	}).Run(context.Background()))
+	assert.Empty(t, p.receipts.got)
+	assert.Len(t, p.box.done, 1)
 }

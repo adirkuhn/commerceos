@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Mail, MessageCircle } from 'lucide-react'
 import { EntityLink } from '../../entities/EntityLink'
 import type { SentEmailSummary, SentMessageChannel } from '../types'
-import { STATUS_CLASSES, invoiceLabel, orderLabel, quoteLabel, sentChannelLabels, sentReason, sentStatusHint, sentStatusLabels } from './sentLabels'
+import { useDateFormat } from '../../format/DateFormatProvider'
+import { STATUS_CLASSES, invoiceLabel, orderLabel, quoteLabel, readLines, sentChannelLabels, sentReason, sentStatusHint, sentStatusLabels } from './sentLabels'
 
 const LINK = 'text-accent hover:underline'
 
@@ -57,12 +58,19 @@ export function CustomerLink({ e }: { e: SentEmailSummary }) {
 
 // SentStatus is a message's status; "sending" and "unknown" carry a hint
 // on what they mean, and failed/skipped say why when compact is off.
+// A read receipt adds who read it and when ("Read on ..."); without one a
+// sent message just shows "Sent".
 export function SentStatus({ e, compact = false }: { e: SentEmailSummary; compact?: boolean }) {
   const { t } = useTranslation('messages')
+  const { formatDateTime } = useDateFormat()
   const reason = sentReason(t, e)
+  const reads = readLines(t, e, formatDateTime)
   return (
     <>
       <span className={STATUS_CLASSES[e.status]} title={sentStatusHint(t, e.status)}>{sentStatusLabels(t)[e.status]}</span>
+      {reads.map(line => (
+        <span key={line} className="block text-2xs text-ink-3 whitespace-nowrap" title={t('sent.read.hint')}>{line}</span>
+      ))}
       {!compact && reason && <span className="block text-2xs text-ink-4 max-w-[220px] truncate" title={reason}>{reason}</span>}
     </>
   )

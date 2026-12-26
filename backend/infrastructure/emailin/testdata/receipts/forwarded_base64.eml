@@ -1,0 +1,31 @@
+From: "Carla" <carla@mail.example.net>
+To: receipts@shop.example.com
+Subject: Read: Quote Q-0007
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=Disposition-Notification;
+	boundary="=_outer_3"
+
+--=_outer_3
+Content-Type: multipart/alternative; boundary="=_alt_3"
+
+--=_alt_3
+Content-Type: text/plain; charset="utf-8"
+
+Your message was read.
+--=_alt_3
+Content-Type: text/html; charset="utf-8"
+
+<p>Your message was read.</p>
+--=_alt_3--
+
+--=_outer_3
+Content-Type: message/disposition-notification
+Content-Transfer-Encoding: base64
+
+UmVwb3J0aW5nLVVBOiBtYWlsLmV4YW1wbGUubmV0OyBFeGFtcGxlIENsaWVudA0KT3JpZ2lu
+YWwtUmVjaXBpZW50OiByZmM4MjI7Y2FybGFAZXhhbXBsZS5jb20NCkZpbmFsLVJlY2lwaWVu
+dDogcmZjODIyOyBDYXJsYUBtYWlsLmV4YW1wbGUubmV0DQpPcmlnaW5hbC1NZXNzYWdlLUlE
+OiA8cTdAc2hvcC5leGFtcGxlLmNvbT4NCkRpc3Bvc2l0aW9uOiBtYW51YWwtYWN0aW9uL01E
+Ti1zZW50LW1hbnVhbGx5OyBEaXNwbGF5ZWQNCg==
+
+--=_outer_3--

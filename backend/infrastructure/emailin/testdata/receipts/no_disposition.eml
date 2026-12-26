@@ -1,0 +1,12 @@
+From: anna@example.com
+To: hello@shop.example.com
+Subject: Read: something
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=disposition-notification; boundary="b5"
+
+--b5
+Content-Type: message/disposition-notification
+
+Final-Recipient: rfc822; anna@example.com
+Original-Message-ID: <x@shop.example.com>
+--b5--
