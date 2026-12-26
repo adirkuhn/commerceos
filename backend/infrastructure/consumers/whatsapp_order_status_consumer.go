@@ -15,7 +15,7 @@ import (
 // narrowed to point of use (ISP) -- lets this consumer be unit tested
 // without a real DB or Evolution API client.
 type orderStatusNotifier interface {
-	Execute(ctx context.Context, salesOrderID string) error
+	Execute(ctx context.Context, salesOrderID, eventID string) error
 }
 
 const whatsAppOrderStatusConsumerName = "whatsapp-order-status-notify"
@@ -58,7 +58,7 @@ func (c *WhatsAppOrderStatusConsumer) Handle(msg *nats.Msg) {
 		return
 	}
 
-	if err := c.notifier.Execute(ctx, event.SalesOrderID); err != nil {
+	if err := c.notifier.Execute(ctx, event.SalesOrderID, event.EventID); err != nil {
 		nakOrDeadLetter(c.dlq, msg, "whatsAppOrderStatusConsumer: notify order "+event.SalesOrderID, err)
 		return
 	}

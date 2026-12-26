@@ -30,7 +30,7 @@ func TestNotifyOrderStatusUseCase_knownCustomerWithPhone_sendsMessage(t *testing
 		testEncryptionSecret,
 	)
 
-	err := uc.Execute(context.Background(), "order-1")
+	err := uc.Execute(context.Background(), "order-1", "evt-1")
 
 	require.NoError(t, err)
 	assert.Equal(t, "31612345678", client.sentTo)
@@ -52,7 +52,7 @@ func TestNotifyOrderStatusUseCase_guestOrder_sendsNothing(t *testing.T) {
 		testEncryptionSecret,
 	)
 
-	err := uc.Execute(context.Background(), "order-1")
+	err := uc.Execute(context.Background(), "order-1", "evt-1")
 
 	require.NoError(t, err)
 	assert.Empty(t, client.sentTo, "a guest/walk-in order has no customer to notify")
@@ -73,7 +73,7 @@ func TestNotifyOrderStatusUseCase_customerWithNoPhoneOnFile_sendsNothing(t *test
 		testEncryptionSecret,
 	)
 
-	err := uc.Execute(context.Background(), "order-1")
+	err := uc.Execute(context.Background(), "order-1", "evt-1")
 
 	require.NoError(t, err)
 	assert.Empty(t, client.sentTo, "no verified phone on file means nowhere safe to send")
@@ -94,7 +94,7 @@ func TestNotifyOrderStatusUseCase_noWhatsAppChannelConfigured_sendsNothing(t *te
 		testEncryptionSecret,
 	)
 
-	err := uc.Execute(context.Background(), "order-1")
+	err := uc.Execute(context.Background(), "order-1", "evt-1")
 
 	require.NoError(t, err)
 	assert.Empty(t, client.sentTo)
@@ -114,7 +114,7 @@ func TestNotifyOrderStatusUseCase_deletedOrder_isNothingToNotify(t *testing.T) {
 		testEncryptionSecret,
 	)
 
-	err := uc.Execute(context.Background(), "deleted-order")
+	err := uc.Execute(context.Background(), "deleted-order", "evt-1")
 
 	require.NoError(t, err)
 	assert.Empty(t, client.sentTo)
