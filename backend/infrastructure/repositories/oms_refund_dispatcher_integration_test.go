@@ -28,7 +28,7 @@ type countingRoute struct {
 	keys    map[string]omsDomain.ChannelRefund
 }
 
-func (r *countingRoute) Key() string                           { return "stripe" }
+func (r *countingRoute) Key() string { return "stripe" }
 func (r *countingRoute) CanRefund(_ context.Context, o omsDomain.SalesOrder) (bool, error) {
 	return o.PaymentExternalID != "", nil
 }
