@@ -2452,20 +2452,36 @@ components:
         last_error: { type: string, description: "The route's last answer when it refused or was unclear; empty when none." }
         check_outcome:
           type: string
-          enum: ['', unclear, unreachable, candidate, too_soon, amount_differs, not_paid, none_found, never_sent]
-          x-enum-varnames: [SalesOrderRefundCheckOutcomeNone, SalesOrderRefundCheckOutcomeUnclear, SalesOrderRefundCheckOutcomeUnreachable, SalesOrderRefundCheckOutcomeCandidate, SalesOrderRefundCheckOutcomeTooSoon, SalesOrderRefundCheckOutcomeAmountDiffers, SalesOrderRefundCheckOutcomeNotPaid, SalesOrderRefundCheckOutcomeNoneFound, SalesOrderRefundCheckOutcomeNeverSent]
+          enum: ['', unclear, unreachable, candidate, too_soon, amount_differs, not_paid, none_found, never_sent, disappeared]
+          x-enum-varnames: [SalesOrderRefundCheckOutcomeNone, SalesOrderRefundCheckOutcomeUnclear, SalesOrderRefundCheckOutcomeUnreachable, SalesOrderRefundCheckOutcomeCandidate, SalesOrderRefundCheckOutcomeTooSoon, SalesOrderRefundCheckOutcomeAmountDiffers, SalesOrderRefundCheckOutcomeNotPaid, SalesOrderRefundCheckOutcomeNoneFound, SalesOrderRefundCheckOutcomeNeverSent, SalesOrderRefundCheckOutcomeDisappeared]
           description: >-
             For check_by_hand, what the last read of the route found. unclear: a send got no clear answer.
             unreachable: the route could not be read. candidate: the route has a refund that could be this one
             (Match it, or Try again confirming it is different). too_soon: nothing found yet, but a request may
             still be handled late. amount_differs: the route has it for another amount. not_paid: the route
             recorded it without paying. none_found: nothing that could be it (Try again). never_sent: recorded
-            before automatic refunds; never sent by itself.
+            before automatic refunds; never sent by itself. disappeared: it was paid automatically, but read
+            again when due (recheck_due_at) the route has it no more or holds it as failed -- the payment
+            provider may have refused it (the Revolut plugin deletes the WooCommerce refund then); check there,
+            then pay by hand, Try again or send it (the route is read before every send).
         channel_refund_reference: { type: string, description: "The route's own refund id, once matched or confirmed (woocommerce: '<connection id>:<shop refund id>')." }
         channel_amount_minor_units: { type: integer, format: int64, nullable: true, description: "The amount the route confirmed, when it did." }
         dispatch_note: { type: string, description: "Staff's reason to dismiss it or undo marking it paid." }
         can_try_again: { type: boolean, description: "Try again is offered (POST .../try-again)." }
         being_sent: { type: boolean, description: "A worker is sending it right now: it can't be paid by hand, matched or dismissed meanwhile." }
+        recheck_due_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: >-
+            When a refund paid automatically is read again in its route (WooCommerce: the payment method's check
+            again after, as set when it was paid; moved on when the route could not be read, last_error says
+            why). null when it is not read again.
+        rechecked_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When it was read again; with dispatch_state paid_automatically the route still had it, with check_outcome disappeared it did not.
         send_mode:
           allOf: [{ $ref: '#/components/schemas/SalesOrderRefundSendMode' }]
           nullable: true

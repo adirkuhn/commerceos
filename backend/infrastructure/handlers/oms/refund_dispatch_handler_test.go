@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -25,6 +26,8 @@ type stubRefundDispatch struct {
 	gotSend  appoms.SendRefundInput
 	called   string
 	modes    []omsDomain.RefundSendMode
+	// shape changes the refund each call returns.
+	shape func(*omsDomain.SalesOrderRefund)
 }
 
 func (s *stubRefundDispatch) Send(_ context.Context, in appoms.SendRefundInput) (*omsDomain.SalesOrderRefund, error) {
@@ -49,9 +52,13 @@ func (s *stubRefundDispatch) refund(id string, state omsDomain.DispatchState) (*
 	if state.IsPaid() {
 		refundState = omsDomain.RefundStatePaid
 	}
-	return &omsDomain.SalesOrderRefund{ID: id, SalesOrderID: "so-1", ItemName: "Product B", Quantity: 1, AmountMinorUnits: 545,
+	r := &omsDomain.SalesOrderRefund{ID: id, SalesOrderID: "so-1", ItemName: "Product B", Quantity: 1, AmountMinorUnits: 545,
 		CurrencyCode: "EUR", State: refundState, Route: "stripe", DispatchState: state, Attempts: 1,
-		LastError: "stripe: timeout"}, nil
+		LastError: "stripe: timeout"}
+	if s.shape != nil {
+		s.shape(r)
+	}
+	return r, nil
 }
 
 func (s *stubRefundDispatch) CheckAgain(_ context.Context, _, refundID string) (*appoms.RefundCheck, error) {
@@ -222,4 +229,32 @@ func TestRefunds_sayWhichSendModesAreOffered(t *testing.T) {
 
 	w = doRequest(dispatchRouter(&stubRefundDispatch{}), "POST", refundPath+"try-again", nil)
 	assert.Contains(t, w.Body.String(), `"send_modes":[]`, "none offered: an empty list")
+}
+
+// A refund paid automatically says when it is read again in its route,
+// and once it was; held for that read it is not "being sent".
+func TestRefunds_sayWhenTheyAreReadAgain(t *testing.T) {
+	due := time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)
+	held := time.Now().Add(5 * time.Minute)
+	uc := &stubRefundDispatch{shape: func(r *omsDomain.SalesOrderRefund) {
+		r.RecheckDueAt, r.ClaimToken, r.ClaimedUntil = &due, "w1", &held
+	}}
+	w := doRequest(dispatchRouter(uc), "POST", refundPath+"match", map[string]any{"reference": "re_admin"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var resp genoms.SalesOrderRefundResponse
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.NotNil(t, resp.Data)
+	require.NotNil(t, resp.Data.RecheckDueAt)
+	assert.True(t, due.Equal(*resp.Data.RecheckDueAt))
+	assert.Nil(t, resp.Data.RecheckedAt)
+	assert.False(t, resp.Data.BeingSent, "being read again is not being sent")
+
+	checked := due.Add(time.Minute)
+	uc = &stubRefundDispatch{shape: func(r *omsDomain.SalesOrderRefund) {
+		r.CheckOutcome, r.RecheckDueAt, r.RecheckedAt = omsDomain.CheckDisappeared, &due, &checked
+	}}
+	w = doRequest(dispatchRouter(uc), "POST", refundPath+"try-again", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"check_outcome":"disappeared"`)
+	assert.Contains(t, w.Body.String(), `"rechecked_at":"2026-12-28T09:01:00Z"`)
 }

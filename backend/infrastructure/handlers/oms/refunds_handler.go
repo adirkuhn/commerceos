@@ -151,8 +151,11 @@ func toGenSalesOrderRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRefund
 		DispatchState: genoms.SalesOrderRefundDispatchState(r.Dispatch()), Route: r.Route, Attempts: r.Attempts,
 		LastAttemptAt: r.LastAttemptAt, LastError: r.LastError, CheckOutcome: genoms.SalesOrderRefundCheckOutcome(r.CheckOutcome),
 		ChannelRefundReference: r.ChannelRefundReference, ChannelAmountMinorUnits: r.ChannelAmountMinorUnits,
-		DispatchNote: r.DispatchNote, CanTryAgain: r.CanTryAgain(), BeingSent: r.InFlight(time.Now()),
-		SendModes: []genoms.SalesOrderRefundSendMode{},
+		DispatchNote: r.DispatchNote, CanTryAgain: r.CanTryAgain(),
+		// Held to be read again (refund_recheck.go) is not being sent.
+		BeingSent:    r.InFlight(time.Now()) && !r.RecheckPending(),
+		SendModes:    []genoms.SalesOrderRefundSendMode{},
+		RecheckDueAt: r.RecheckDueAt, RecheckedAt: r.RecheckedAt,
 	}
 	if r.SendMode != "" {
 		mode := genoms.SalesOrderRefundSendMode(r.SendMode)
