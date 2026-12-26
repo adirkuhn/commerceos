@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
@@ -22,8 +23,8 @@ func seedSalesOrderForPickingDB(t *testing.T, db *gorm.DB, ctx context.Context, 
 	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
-			WarehouseID: warehouseID,
+			TenantID:     tenant.IDFromContext(ctx),
+			WarehouseID:  warehouseID,
 			CurrencyCode: "USD", Status: omsDomain.SalesOrderStatusProcessing,
 			TotalMinorUnits: 1000, OccurredAt: now, CreatedAt: now, UpdatedAt: now,
 		}
@@ -284,6 +285,49 @@ func TestPickScanRepo_Integration_MarkReplayed(t *testing.T) {
 	require.Len(t, scans, 1)
 	require.NotNil(t, scans[0].ReplayedAt, "MarkReplayed must persist -- a retried Finish needs this to skip the row")
 	require.WithinDuration(t, replayedAt, *scans[0].ReplayedAt, time.Second)
+	assert.False(t, scans[0].ShippedWithout)
+}
+
+func TestPickScanRepo_Integration_MarkShippedWithout(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	sessionRepo := repositories.NewPickingSessionRepo(db)
+	scanRepo := repositories.NewPickScanRepo(db)
+	skuID, warehouseID := seedProductSKUWarehouse(t, db, ctx)
+	orderID := seedSalesOrderForPickingDB(t, db, ctx, warehouseID)
+
+	var sessionID string
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		session := omsDomain.PickingSession{
+			TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID,
+			Status: omsDomain.PickingSessionStatusInProgress, StartedAt: time.Now(),
+		}
+		if err := sessionRepo.Create(ctx, &session); err != nil {
+			return err
+		}
+		sessionID = session.ID
+		scan := omsDomain.PickScan{
+			TenantID: tenant.IDFromContext(ctx), SessionID: sessionID, SKUID: skuID,
+			ActionType: omsDomain.PickScanActionFreebie, Quantity: 1, Reason: "Sample", ScannedAt: time.Now(), ScannedBy: "user-1",
+		}
+		if err := scanRepo.Create(ctx, &scan); err != nil {
+			return err
+		}
+		return scanRepo.MarkShippedWithout(ctx, scan.ID, time.Now())
+	})
+	require.NoError(t, err)
+
+	var scans []omsDomain.PickScan
+	err = tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		var err error
+		scans, err = scanRepo.ListBySession(ctx, sessionID)
+		return err
+	})
+	require.NoError(t, err)
+	require.Len(t, scans, 1)
+	assert.NotNil(t, scans[0].ReplayedAt)
+	assert.True(t, scans[0].ShippedWithout)
 }
 
 func TestPickScanRepo_Integration_Delete(t *testing.T) {

@@ -131,6 +131,7 @@ func TestCompletePacking_stopsOnStockShortfallUntilResolved(t *testing.T) {
 	assert.True(t, result.Completed)
 	assert.Empty(t, f.addLine.calls, "shipping without the item never creates it")
 	assert.Equal(t, []string{"free-1"}, f.scans.markReplayed)
+	assert.Equal(t, []string{"free-1"}, f.scans.shippedWithout, "the session keeps that the extra item was not sent")
 }
 
 func TestCompletePacking_substituteCoversTheOriginalLine(t *testing.T) {
@@ -160,6 +161,19 @@ func TestCompletePacking_substituteShippedWithoutIsStillMissing(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.MissingItems, 1)
 	assert.Equal(t, int64(0), result.MissingItems[0].PackedQty)
+	assert.Equal(t, []string{"sub-1"}, f.scans.shippedWithout, "the session keeps that nothing replaced the line")
+}
+
+func TestCompletePacking_substituteWithStockIsNotShippedWithout(t *testing.T) {
+	covered := int64(2)
+	f := newCompletePackingFixture([]omsDomain.SalesOrderLineItem{widget()}, []omsDomain.PackScan{
+		{ID: "sub-1", LineItemID: strPtrLI("li-1"), SKUID: "sku-sub", ActionType: omsDomain.PackScanActionSubstitute, Quantity: 4, OriginalQtyCovered: &covered},
+	})
+
+	_, err := f.useCase(t).Execute(context.Background(), appoms.CompletePackingInput{SessionID: "session-1", CompletedBy: "user-1"})
+
+	require.NoError(t, err)
+	assert.Empty(t, f.scans.shippedWithout)
 }
 
 func TestCompletePacking_propagatesOrderLookupError(t *testing.T) {

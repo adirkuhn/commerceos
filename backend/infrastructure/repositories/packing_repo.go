@@ -42,6 +42,7 @@ type packScanModel struct {
 	ScannedAt          time.Time
 	ScannedBy          string
 	ReplayedAt         *time.Time `gorm:"column:replayed_at"`
+	ShippedWithout     bool       `gorm:"column:shipped_without;not null;default:false"`
 }
 
 func (packScanModel) TableName() string { return "pack_scans" }
@@ -247,7 +248,21 @@ func toPackScanDomain(m packScanModel) omsDomain.PackScan {
 		ActionType: omsDomain.PackScanActionType(m.ActionType), Quantity: m.Quantity,
 		OriginalQtyCovered: m.OriginalQtyCovered, ReturnToStock: m.ReturnToStock, PriceMinorUnits: m.PriceMinorUnits,
 		Reason: m.Reason, ScannedAt: m.ScannedAt, ScannedBy: m.ScannedBy, ReplayedAt: m.ReplayedAt,
+		ShippedWithout: m.ShippedWithout,
 	}
+}
+
+// MarkShippedWithout -- see PackScanRepository.MarkShippedWithout.
+func (r *PackScanRepo) MarkShippedWithout(ctx context.Context, id string, replayedAt time.Time) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&packScanModel{}).Where("id = ?", id).
+		Updates(map[string]any{"replayed_at": replayedAt, "shipped_without": true}).Error; err != nil {
+		return fmt.Errorf("packScanRepo.MarkShippedWithout: %w", err)
+	}
+	return nil
 }
 
 // MarkReplayed -- see PackScanRepository.MarkReplayed.
