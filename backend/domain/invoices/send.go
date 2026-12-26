@@ -3,7 +3,6 @@ package invoices
 import (
 	"context"
 	"net/mail"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -243,26 +242,10 @@ func (s *Send) MarkFailed(now time.Time, why error) {
 }
 
 // MaxFailReason is the most characters of a failed email's reason kept.
-const MaxFailReason = 500
+const MaxFailReason = sendstate.MaxFailReason
 
-// credentialsInURL is the user and password part of an address
-// (scheme://user:password@host).
-var credentialsInURL = regexp.MustCompile(`([a-zA-Z][a-zA-Z0-9+.-]*://)[^/\s@]+@`)
-
-// FailReason is err as kept with a failed email, for the shop to read:
-// the mail server's (or the app's) words on one line, without any
-// user:password in an address, and at most MaxFailReason characters.
-// The mail client never puts its password in an error; this makes sure.
-func FailReason(err error) string {
-	if err == nil {
-		return ""
-	}
-	text := credentialsInURL.ReplaceAllString(strings.Join(strings.Fields(err.Error()), " "), "${1}***@")
-	if r := []rune(text); len(r) > MaxFailReason {
-		text = string(r[:MaxFailReason-1]) + "…"
-	}
-	return text
-}
+// FailReason is err as kept with a failed email (see sendstate.FailReason).
+func FailReason(err error) string { return sendstate.FailReason(err) }
 
 // Cancel stops a waiting email from going out.
 func (s *Send) Cancel(now time.Time) error {

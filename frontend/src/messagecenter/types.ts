@@ -142,17 +142,24 @@ export interface MessageTemplateDefault {
   text_body: string
 }
 
-// Sent-email history (GET /sent-emails). "sent" = accepted by the mail
-// server; "skipped" = an automation rule matched but sent nothing.
-// Invoice emails (source "invoice") are read from the invoice's own sends
-// and may also be scheduled, sending, or unknown (taken long ago, never
-// ended); they stay with their invoice and are not deleted from here.
+// Sent messages (GET /sent-emails): every email and WhatsApp message.
+// "sent" = accepted by the mail server or WhatsApp connection; "skipped" =
+// an automation rule matched but sent nothing; "sending" = going out now;
+// "unknown" = saved as sending 15+ minutes ago and never ended (may or may
+// not have gone, never sent again by itself); "scheduled" = a document
+// email planned for later. Document emails (source invoice, quote, order)
+// are read from the document's own sends; they stay with their document
+// and are not deleted from here.
 export type SentEmailStatus = 'sent' | 'failed' | 'skipped' | 'scheduled' | 'sending' | 'unknown'
-export type SentEmailSource = 'automation' | 'notification' | 'sign_in_link' | 'newsletter' | 'supplier_issues' | 'invoice'
+export type SentEmailSource =
+  | 'automation' | 'notification' | 'sign_in_link' | 'newsletter' | 'supplier_issues' | 'invoice'
+  | 'quote' | 'order' | 'payment_reminder' | 'signed_quote' | 'order_update' | 'whatsapp_bot'
+export type SentMessageChannel = 'email' | 'whatsapp'
 
 export interface SentEmailSummary {
   id: string
   source: SentEmailSource
+  channel: SentMessageChannel
   recipient: string
   subject: string
   status: SentEmailStatus
@@ -165,6 +172,16 @@ export interface SentEmailSummary {
   invoice_id: string
   invoice_number: string
   credit_note: boolean
+  // Quote emails only: the quote emailed.
+  quote_id: string
+  quote_number: string
+  // The sales order the message is about / the customer it went to; empty when none.
+  sales_order_id: string
+  order_number: string
+  customer_id: string
+  customer_name: string
+  // The user who sent it; empty when an automation, a rule or the system did.
+  sent_by: string
   created_at: string
 }
 
@@ -182,9 +199,18 @@ export interface SentEmailList {
 export interface SentEmailFilter {
   status?: SentEmailStatus
   source?: SentEmailSource
+  channel?: SentMessageChannel
+  sales_order_id?: string
+  customer_id?: string
   q?: string
   from?: string
   to?: string
   page?: number
   per_page?: number
+}
+
+// How long the shop keeps its saved messages (GET/PUT /sent-email-settings):
+// keep_days null = forever (the default), else 1..36500 days.
+export interface SentEmailSettings {
+  keep_days: number | null
 }

@@ -49,6 +49,12 @@ vi.mock('../../customers/api', () => ({
 vi.mock('../../oms/api', () => ({
   listSalesOrders: vi.fn(),
 }))
+// The order's / customer's Messages card (SentMessagesCard).
+vi.mock('../../messagecenter/api', () => ({
+  listSentEmails: vi.fn(async () => ({ items: [], total: 0, page: 1, per_page: 10 })),
+  exportSentEmails: vi.fn(),
+  eraseSentEmails: vi.fn(),
+}))
 
 import * as customersApi from '../../customers/api'
 import * as omsApi from '../../oms/api'

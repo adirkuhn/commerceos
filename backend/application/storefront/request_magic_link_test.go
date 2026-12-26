@@ -45,6 +45,10 @@ func TestRequestMagicLink_existingCustomer_createsTokenAndEmailsTheLink(t *testi
 	require.Len(t, emailClient.sent, 1)
 	require.Equal(t, "shopper@example.com", emailClient.sent[0].To)
 	require.Contains(t, emailClient.sent[0].HTMLBody, "https://shop.example.com/auth/verify?token="+tokenRepo.created.Token)
+	kept := emailClient.sent[0].Kept
+	require.NotContains(t, kept.Body, tokenRepo.created.Token, "the history keeps it without the working link")
+	require.Contains(t, kept.Body, "#link-not-kept")
+	require.Equal(t, "customer-1", kept.CustomerID, "linked to the shopper")
 }
 
 // The link always goes to the channel's own sign-in page. Nothing in the

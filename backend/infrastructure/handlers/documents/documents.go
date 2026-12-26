@@ -21,6 +21,7 @@ import (
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
 	applayouts "github.com/adirkuhn/commerceos/application/layouts"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	appquotes "github.com/adirkuhn/commerceos/application/quotes"
@@ -85,6 +86,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Numbers:   repositories.NewInvoiceRepo(db),
 		Renderer:  docpdf.Renderer{},
 		Mailer:    mailer,
+		History:   appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outbox),
 		Outbox:    outbox,
 	})
 }

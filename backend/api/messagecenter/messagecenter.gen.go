@@ -49,19 +49,19 @@ func (e Category) Valid() bool {
 
 // Defines values for Channel.
 const (
-	Email    Channel = "email"
-	Sms      Channel = "sms"
-	Whatsapp Channel = "whatsapp"
+	ChannelEmail    Channel = "email"
+	ChannelSms      Channel = "sms"
+	ChannelWhatsapp Channel = "whatsapp"
 )
 
 // Valid indicates whether the value is a known member of the Channel enum.
 func (e Channel) Valid() bool {
 	switch e {
-	case Email:
+	case ChannelEmail:
 		return true
-	case Sms:
+	case ChannelSms:
 		return true
-	case Whatsapp:
+	case ChannelWhatsapp:
 		return true
 	default:
 		return false
@@ -115,12 +115,18 @@ func (e Operator) Valid() bool {
 
 // Defines values for SentEmailSource.
 const (
-	Automation     SentEmailSource = "automation"
-	Invoice        SentEmailSource = "invoice"
-	Newsletter     SentEmailSource = "newsletter"
-	Notification   SentEmailSource = "notification"
-	SignInLink     SentEmailSource = "sign_in_link"
-	SupplierIssues SentEmailSource = "supplier_issues"
+	Automation      SentEmailSource = "automation"
+	Invoice         SentEmailSource = "invoice"
+	Newsletter      SentEmailSource = "newsletter"
+	Notification    SentEmailSource = "notification"
+	Order           SentEmailSource = "order"
+	OrderUpdate     SentEmailSource = "order_update"
+	PaymentReminder SentEmailSource = "payment_reminder"
+	Quote           SentEmailSource = "quote"
+	SignInLink      SentEmailSource = "sign_in_link"
+	SignedQuote     SentEmailSource = "signed_quote"
+	SupplierIssues  SentEmailSource = "supplier_issues"
+	WhatsappBot     SentEmailSource = "whatsapp_bot"
 )
 
 // Valid indicates whether the value is a known member of the SentEmailSource enum.
@@ -134,9 +140,21 @@ func (e SentEmailSource) Valid() bool {
 		return true
 	case Notification:
 		return true
+	case Order:
+		return true
+	case OrderUpdate:
+		return true
+	case PaymentReminder:
+		return true
+	case Quote:
+		return true
 	case SignInLink:
 		return true
+	case SignedQuote:
+		return true
 	case SupplierIssues:
+		return true
+	case WhatsappBot:
 		return true
 	default:
 		return false
@@ -167,6 +185,24 @@ func (e SentEmailStatus) Valid() bool {
 	case Skipped:
 		return true
 	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SentMessageChannel.
+const (
+	SentMessageChannelEmail    SentMessageChannel = "email"
+	SentMessageChannelWhatsapp SentMessageChannel = "whatsapp"
+)
+
+// Valid indicates whether the value is a known member of the SentMessageChannel enum.
+func (e SentMessageChannel) Valid() bool {
+	switch e {
+	case SentMessageChannelEmail:
+		return true
+	case SentMessageChannelWhatsapp:
 		return true
 	default:
 		return false
@@ -328,6 +364,11 @@ type DeleteSentEmailsResponse struct {
 	Error interface{} `json:"error,omitempty"`
 }
 
+// EraseSentEmailsRequest defines model for EraseSentEmailsRequest.
+type EraseSentEmailsRequest struct {
+	CustomerId openapi_types.UUID `json:"customer_id"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data,omitempty"`
@@ -466,13 +507,21 @@ type PreviewMessageTemplateRequest struct {
 
 // SentEmail defines model for SentEmail.
 type SentEmail struct {
+	Channel SentMessageChannel `json:"channel"`
+
 	// CreatedAt When it went or failed; for an invoice email not yet ended, when it started going or is planned for.
 	CreatedAt time.Time `json:"created_at"`
 
 	// CreditNote The invoice email is a credit note's.
 	CreditNote bool `json:"credit_note"`
 
-	// HtmlBody The email exactly as sent; for an invoice email its message (the invoice PDF it carried is the invoice's own), empty for one sent before December 2026.
+	// CustomerId The customer the message went to; empty when none (staff
+	CustomerId string `json:"customer_id"`
+
+	// CustomerName That customer's name; empty when none.
+	CustomerName string `json:"customer_name"`
+
+	// HtmlBody The message exactly as sent (a WhatsApp text as preformatted HTML; a sign-in link without its working link); for a document email (invoice, quote, order) its message -- the PDF it carried is the document's own -- empty for one sent before it was kept.
 	HtmlBody string `json:"html_body"`
 	Id       string `json:"id"`
 
@@ -482,6 +531,15 @@ type SentEmail struct {
 	// InvoiceNumber Its number (invoice emails only).
 	InvoiceNumber string `json:"invoice_number"`
 
+	// OrderNumber That order's number; empty when none.
+	OrderNumber string `json:"order_number"`
+
+	// QuoteId The quote emailed (quote emails only).
+	QuoteId string `json:"quote_id"`
+
+	// QuoteNumber Its number (quote emails only).
+	QuoteNumber string `json:"quote_number"`
+
 	// Reason For failed, the mail server's error (as given, not translated); for a failed invoice email, the error kept with its send (one line, at most 500 characters; empty for one that failed before errors were kept). For skipped, a code -- no_recipient or template_disabled. Empty for sent.
 	Reason string `json:"reason"`
 
@@ -489,10 +547,18 @@ type SentEmail struct {
 	Recipient string `json:"recipient"`
 
 	// RuleId The automation rule (automation emails only).
-	RuleId string          `json:"rule_id"`
+	RuleId string `json:"rule_id"`
+
+	// SalesOrderId The sales order the message is about; empty when none.
+	SalesOrderId string `json:"sales_order_id"`
+
+	// SentBy The user who sent it; empty when an automation
+	SentBy string `json:"sent_by"`
+
+	// Source What sent it. invoice (also credit notes), quote and order (order confirmations) are read from the document's own sends. payment_reminder -- an overdue invoice's reminder; signed_quote -- the signed quote emailed after it was accepted online; order_update -- WhatsApp order status and delivery messages; whatsapp_bot -- the WhatsApp assistant's replies.
 	Source SentEmailSource `json:"source"`
 
-	// Status sent -- accepted by the mail server; failed -- not sent (reason has the error, for history entries); skipped -- an automation rule matched but sent nothing (reason has why). Invoice emails only: scheduled -- planned for later; sending -- going out now; unknown -- taken for sending 15 minutes ago and never ended, it may or may not have gone.
+	// Status sent -- accepted by the mail server or WhatsApp connection; failed -- not sent (reason has the error); skipped -- an automation rule matched but sent nothing (reason has why); sending -- saved and going out now; unknown -- saved as sending 15 minutes ago and never ended, it may or may not have gone (never sent again by itself). Document emails only: scheduled -- planned for later.
 	Status  SentEmailStatus `json:"status"`
 	Subject string          `json:"subject"`
 
@@ -501,6 +567,12 @@ type SentEmail struct {
 
 	// TriggerSubject The event that triggered it (automation emails only).
 	TriggerSubject string `json:"trigger_subject"`
+}
+
+// SentEmailExportResponse defines model for SentEmailExportResponse.
+type SentEmailExportResponse struct {
+	Data  *[]SentEmail `json:"data,omitempty"`
+	Error interface{}  `json:"error,omitempty"`
 }
 
 // SentEmailList defines model for SentEmailList.
@@ -523,26 +595,55 @@ type SentEmailResponse struct {
 	Error interface{} `json:"error,omitempty"`
 }
 
-// SentEmailSource defines model for SentEmailSource.
+// SentEmailSettings defines model for SentEmailSettings.
+type SentEmailSettings struct {
+	// KeepDays Saved messages older than this many days are deleted once a day; null keeps them forever (the default). Document emails (invoice, quote, order) stay with their document.
+	KeepDays *int `json:"keep_days"`
+}
+
+// SentEmailSettingsResponse defines model for SentEmailSettingsResponse.
+type SentEmailSettingsResponse struct {
+	Data  *SentEmailSettings `json:"data,omitempty"`
+	Error interface{}        `json:"error,omitempty"`
+}
+
+// SentEmailSource What sent it. invoice (also credit notes), quote and order (order confirmations) are read from the document's own sends. payment_reminder -- an overdue invoice's reminder; signed_quote -- the signed quote emailed after it was accepted online; order_update -- WhatsApp order status and delivery messages; whatsapp_bot -- the WhatsApp assistant's replies.
 type SentEmailSource string
 
-// SentEmailStatus sent -- accepted by the mail server; failed -- not sent (reason has the error, for history entries); skipped -- an automation rule matched but sent nothing (reason has why). Invoice emails only: scheduled -- planned for later; sending -- going out now; unknown -- taken for sending 15 minutes ago and never ended, it may or may not have gone.
+// SentEmailStatus sent -- accepted by the mail server or WhatsApp connection; failed -- not sent (reason has the error); skipped -- an automation rule matched but sent nothing (reason has why); sending -- saved and going out now; unknown -- saved as sending 15 minutes ago and never ended, it may or may not have gone (never sent again by itself). Document emails only: scheduled -- planned for later.
 type SentEmailStatus string
 
 // SentEmailSummary defines model for SentEmailSummary.
 type SentEmailSummary struct {
+	Channel SentMessageChannel `json:"channel"`
+
 	// CreatedAt When it went or failed; for an invoice email not yet ended, when it started going or is planned for.
 	CreatedAt time.Time `json:"created_at"`
 
 	// CreditNote The invoice email is a credit note's.
-	CreditNote bool   `json:"credit_note"`
-	Id         string `json:"id"`
+	CreditNote bool `json:"credit_note"`
+
+	// CustomerId The customer the message went to; empty when none (staff
+	CustomerId string `json:"customer_id"`
+
+	// CustomerName That customer's name; empty when none.
+	CustomerName string `json:"customer_name"`
+	Id           string `json:"id"`
 
 	// InvoiceId The invoice or credit note emailed (invoice emails only).
 	InvoiceId string `json:"invoice_id"`
 
 	// InvoiceNumber Its number (invoice emails only).
 	InvoiceNumber string `json:"invoice_number"`
+
+	// OrderNumber That order's number; empty when none.
+	OrderNumber string `json:"order_number"`
+
+	// QuoteId The quote emailed (quote emails only).
+	QuoteId string `json:"quote_id"`
+
+	// QuoteNumber Its number (quote emails only).
+	QuoteNumber string `json:"quote_number"`
 
 	// Reason For failed, the mail server's error (as given, not translated); for a failed invoice email, the error kept with its send (one line, at most 500 characters; empty for one that failed before errors were kept). For skipped, a code -- no_recipient or template_disabled. Empty for sent.
 	Reason string `json:"reason"`
@@ -551,10 +652,18 @@ type SentEmailSummary struct {
 	Recipient string `json:"recipient"`
 
 	// RuleId The automation rule (automation emails only).
-	RuleId string          `json:"rule_id"`
+	RuleId string `json:"rule_id"`
+
+	// SalesOrderId The sales order the message is about; empty when none.
+	SalesOrderId string `json:"sales_order_id"`
+
+	// SentBy The user who sent it; empty when an automation
+	SentBy string `json:"sent_by"`
+
+	// Source What sent it. invoice (also credit notes), quote and order (order confirmations) are read from the document's own sends. payment_reminder -- an overdue invoice's reminder; signed_quote -- the signed quote emailed after it was accepted online; order_update -- WhatsApp order status and delivery messages; whatsapp_bot -- the WhatsApp assistant's replies.
 	Source SentEmailSource `json:"source"`
 
-	// Status sent -- accepted by the mail server; failed -- not sent (reason has the error, for history entries); skipped -- an automation rule matched but sent nothing (reason has why). Invoice emails only: scheduled -- planned for later; sending -- going out now; unknown -- taken for sending 15 minutes ago and never ended, it may or may not have gone.
+	// Status sent -- accepted by the mail server or WhatsApp connection; failed -- not sent (reason has the error); skipped -- an automation rule matched but sent nothing (reason has why); sending -- saved and going out now; unknown -- saved as sending 15 minutes ago and never ended, it may or may not have gone (never sent again by itself). Document emails only: scheduled -- planned for later.
 	Status  SentEmailStatus `json:"status"`
 	Subject string          `json:"subject"`
 
@@ -564,6 +673,9 @@ type SentEmailSummary struct {
 	// TriggerSubject The event that triggered it (automation emails only).
 	TriggerSubject string `json:"trigger_subject"`
 }
+
+// SentMessageChannel defines model for SentMessageChannel.
+type SentMessageChannel string
 
 // TemplateVariable defines model for TemplateVariable.
 type TemplateVariable struct {
@@ -631,10 +743,17 @@ type UploadMessageTemplateImageMultipartBody struct {
 
 // ListSentEmailsParams defines parameters for ListSentEmails.
 type ListSentEmailsParams struct {
-	Status *SentEmailStatus `form:"status,omitempty" json:"status,omitempty"`
-	Source *SentEmailSource `form:"source,omitempty" json:"source,omitempty"`
+	Status  *SentEmailStatus    `form:"status,omitempty" json:"status,omitempty"`
+	Source  *SentEmailSource    `form:"source,omitempty" json:"source,omitempty"`
+	Channel *SentMessageChannel `form:"channel,omitempty" json:"channel,omitempty"`
 
-	// Q Matches recipient, subject or invoice number (case-insensitive, literal).
+	// SalesOrderId Only messages about this sales order: those sent for it, and its order confirmations and invoices.
+	SalesOrderId *openapi_types.UUID `form:"sales_order_id,omitempty" json:"sales_order_id,omitempty"`
+
+	// CustomerId Only messages to this customer: those sent to them and their orders', quotes' and invoices' emails.
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// Q Matches recipient, subject or invoice, quote or order number (case-insensitive, literal).
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// From Only entries at or after this moment.
@@ -644,6 +763,11 @@ type ListSentEmailsParams struct {
 	To      *time.Time `form:"to,omitempty" json:"to,omitempty"`
 	Page    *int       `form:"page,omitempty" json:"page,omitempty"`
 	PerPage *int       `form:"per_page,omitempty" json:"per_page,omitempty"`
+}
+
+// ExportSentEmailsParams defines parameters for ExportSentEmails.
+type ExportSentEmailsParams struct {
+	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
 }
 
 // CreateAutomationRuleJSONRequestBody defines body for CreateAutomationRule for application/json ContentType.
@@ -664,8 +788,14 @@ type PreviewMessageTemplateJSONRequestBody = PreviewMessageTemplateRequest
 // UpdateMessageTemplateJSONRequestBody defines body for UpdateMessageTemplate for application/json ContentType.
 type UpdateMessageTemplateJSONRequestBody = UpdateMessageTemplateRequest
 
+// UpdateSentEmailSettingsJSONRequestBody defines body for UpdateSentEmailSettings for application/json ContentType.
+type UpdateSentEmailSettingsJSONRequestBody = SentEmailSettings
+
 // DeleteSentEmailsJSONRequestBody defines body for DeleteSentEmails for application/json ContentType.
 type DeleteSentEmailsJSONRequestBody = DeleteSentEmailsRequest
+
+// EraseSentEmailsJSONRequestBody defines body for EraseSentEmails for application/json ContentType.
+type EraseSentEmailsJSONRequestBody = EraseSentEmailsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -708,12 +838,24 @@ type ServerInterface interface {
 	// ListMessageTriggers Every event a rule can fire on, with the variables its templates can use
 	// (GET /message-triggers)
 	ListMessageTriggers(c *gin.Context)
-	// ListSentEmails The tenant's email history, newest first
+	// GetSentEmailSettings How long the shop keeps its sent messages
+	// (GET /sent-email-settings)
+	GetSentEmailSettings(c *gin.Context)
+	// UpdateSentEmailSettings Set how long the shop keeps its sent messages
+	// (PUT /sent-email-settings)
+	UpdateSentEmailSettings(c *gin.Context)
+	// ListSentEmails The shop's sent messages (email and WhatsApp), newest first
 	// (GET /sent-emails)
 	ListSentEmails(c *gin.Context, params ListSentEmailsParams)
 	// DeleteSentEmails Delete entries from the email history
 	// (POST /sent-emails/bulk-delete)
 	DeleteSentEmails(c *gin.Context)
+	// EraseSentEmails Erase the messages sent to one customer
+	// (POST /sent-emails/erase)
+	EraseSentEmails(c *gin.Context)
+	// ExportSentEmails Every message sent to one customer, with its content
+	// (GET /sent-emails/export)
+	ExportSentEmails(c *gin.Context, params ExportSentEmailsParams)
 	// DeleteSentEmail Delete one email from the history
 	// (DELETE /sent-emails/{id})
 	DeleteSentEmail(c *gin.Context, id Id)
@@ -960,6 +1102,32 @@ func (siw *ServerInterfaceWrapper) ListMessageTriggers(c *gin.Context) {
 	siw.Handler.ListMessageTriggers(c)
 }
 
+// GetSentEmailSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetSentEmailSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.GetSentEmailSettings(c)
+}
+
+// UpdateSentEmailSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSentEmailSettings(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.UpdateSentEmailSettings(c)
+}
+
 // ListSentEmails operation middleware
 func (siw *ServerInterfaceWrapper) ListSentEmails(c *gin.Context) {
 
@@ -982,6 +1150,30 @@ func (siw *ServerInterfaceWrapper) ListSentEmails(c *gin.Context) {
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", c.Request.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter source: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "channel" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "channel", c.Request.URL.Query(), &params.Channel, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter channel: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "sales_order_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sales_order_id", c.Request.URL.Query(), &params.SalesOrderId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter sales_order_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", c.Request.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter customer_id: %w", err), http.StatusBadRequest)
 		return
 	}
 
@@ -1046,6 +1238,46 @@ func (siw *ServerInterfaceWrapper) DeleteSentEmails(c *gin.Context) {
 	}
 
 	siw.Handler.DeleteSentEmails(c)
+}
+
+// EraseSentEmails operation middleware
+func (siw *ServerInterfaceWrapper) EraseSentEmails(c *gin.Context) {
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.EraseSentEmails(c)
+}
+
+// ExportSentEmails operation middleware
+func (siw *ServerInterfaceWrapper) ExportSentEmails(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportSentEmailsParams
+
+	// ------------- Required query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "customer_id", c.Request.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter customer_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.ExportSentEmails(c, params)
 }
 
 // DeleteSentEmail operation middleware
@@ -1132,6 +1364,10 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 	router.POST(options.BaseURL+"/message-templates/:id/reset", wrapper.ResetMessageTemplate)
 	router.GET(options.BaseURL+"/sent-emails", wrapper.ListSentEmails)
 	router.POST(options.BaseURL+"/sent-emails/bulk-delete", wrapper.DeleteSentEmails)
+	router.GET(options.BaseURL+"/sent-emails/export", wrapper.ExportSentEmails)
+	router.POST(options.BaseURL+"/sent-emails/erase", wrapper.EraseSentEmails)
+	router.GET(options.BaseURL+"/sent-email-settings", wrapper.GetSentEmailSettings)
+	router.PUT(options.BaseURL+"/sent-email-settings", wrapper.UpdateSentEmailSettings)
 	router.DELETE(options.BaseURL+"/sent-emails/:id", wrapper.DeleteSentEmail)
 	router.GET(options.BaseURL+"/sent-emails/:id", wrapper.GetSentEmail)
 	router.GET(options.BaseURL+"/message-templates", wrapper.ListMessageTemplates)
@@ -1149,91 +1385,107 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

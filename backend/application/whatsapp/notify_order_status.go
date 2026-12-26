@@ -10,6 +10,7 @@ import (
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -30,6 +31,15 @@ type NotifyOrderStatusUseCase struct {
 	connRepo         integrationsDomain.ConnectionRepository
 	evolutionFactory integrationsDomain.EvolutionAPIClientFactory
 	encryptionSecret string
+	// history saves each message before it goes; nil saves nothing.
+	history sentMessageKeeper
+}
+
+// WithHistory saves every message in the shop's sent-message history
+// before it goes.
+func (uc *NotifyOrderStatusUseCase) WithHistory(h sentMessageKeeper) *NotifyOrderStatusUseCase {
+	uc.history = h
+	return uc
 }
 
 func NewNotifyOrderStatusUseCase(
@@ -46,7 +56,10 @@ func NewNotifyOrderStatusUseCase(
 	}
 }
 
-func (uc *NotifyOrderStatusUseCase) Execute(ctx context.Context, salesOrderID string) error {
+// Execute notifies the customer of salesOrderID's status, for the event
+// eventID: a redelivered event finds its message saved and sends it no
+// second time.
+func (uc *NotifyOrderStatusUseCase) Execute(ctx context.Context, salesOrderID, eventID string) error {
 	var order *omsDomain.SalesOrder
 	var customer *customersDomain.Customer
 	var conn *integrationsDomain.Connection
@@ -94,7 +107,11 @@ func (uc *NotifyOrderStatusUseCase) Execute(ctx context.Context, salesOrderID st
 	}
 
 	message := fmt.Sprintf("Hi %s! Your order #%s: %s", customer.FirstName, order.Number, orderStatusMessage(order.Status))
-	if err := client.SendText(ctx, customer.PhoneE164, message); err != nil {
+	kept := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceOrderUpdate, SalesOrderID: order.ID, CustomerID: customer.ID}
+	if eventID != "" {
+		kept.DedupeKey = "order_status:" + eventID
+	}
+	if err := sendKept(ctx, uc.history, client, kept, customer.PhoneE164, message); err != nil {
 		return fmt.Errorf("notifyOrderStatus: send: %w", err)
 	}
 	return nil

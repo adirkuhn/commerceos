@@ -122,14 +122,14 @@
     "when": "When this happens"
   },
   "sent": {
-    "search": "Search recipient, subject or invoice number",
+    "search": "Search recipient, subject or invoice, quote or order number",
     "allStatuses": "All statuses",
     "allSources": "All sources",
     "from": "From",
     "to": "To",
-    "count_one": "{{count}} email",
-    "count_other": "{{count}} emails",
-    "empty": "No emails yet.",
+    "count_one": "{{count}} message",
+    "count_other": "{{count}} messages",
+    "empty": "No messages yet.",
     "pageOf": "Page {{page}} of {{pages}}",
     "previousPage": "Previous page",
     "nextPage": "Next page",
@@ -141,8 +141,8 @@
     "select": "Select “{{subject}}”",
     "deleteSelected_one": "Delete {{count}}",
     "deleteSelected_other": "Delete {{count}}",
-    "deleteTitle_one": "Delete this email from the history?",
-    "deleteTitle_other": "Delete {{count}} emails from the history?",
+    "deleteTitle_one": "Delete this message from the history?",
+    "deleteTitle_other": "Delete {{count}} messages from the history?",
     "deleteMessage": "They are removed for good. The recipients still have their copy.",
     "deleteConfirm": "Delete",
     "bodyTitle": "Email as sent",
@@ -161,7 +161,13 @@
       "sign_in_link": "Shop sign-in link",
       "newsletter": "Newsletter",
       "supplier_issues": "Supplier issues",
-      "invoice": "Invoice"
+      "invoice": "Invoice",
+      "quote": "Quote",
+      "order": "Order confirmation",
+      "payment_reminder": "Payment reminder",
+      "signed_quote": "Signed quote",
+      "order_update": "Order update",
+      "whatsapp_bot": "WhatsApp assistant"
     },
     "reason": {
       "noRecipient": "Nobody to send to (no customer email and no extra recipients)",
@@ -171,7 +177,58 @@
     "invoiceNumber": "Invoice {{number}}",
     "creditNoteNumber": "Credit note {{number}}",
     "invoiceAttached": "The invoice PDF was attached.",
-    "noInvoiceBody": "This email was sent before invoice emails were kept, so its recipients and message are not known."
+    "noInvoiceBody": "This email was sent before invoice emails were kept, so its recipients and message are not known.",
+    "allChannels": "All channels",
+    "colChannel": "Channel",
+    "colAbout": "About",
+    "colCustomer": "Customer",
+    "sentBy": "Sent by",
+    "whatsappBodyTitle": "WhatsApp message as sent",
+    "noDocumentBody": "This email was sent before its message was kept.",
+    "quoteNumber": "Quote {{number}}",
+    "orderNumber": "Order {{number}}",
+    "channel": {
+      "email": "Email",
+      "whatsapp": "WhatsApp"
+    },
+    "statusHint": {
+      "unknown": "Saved as sending more than 15 minutes ago and never finished. It may or may not have gone out, and it is never sent again by itself.",
+      "sending": "Saved and going out now."
+    },
+    "filter": {
+      "order": "Order {{label}}",
+      "thisOrder": "This order",
+      "customer": "Customer {{label}}",
+      "thisCustomer": "This customer",
+      "remove": "Remove filter: {{label}}"
+    },
+    "card": {
+      "title": "Messages",
+      "empty": "No messages sent yet.",
+      "seeAll": "See all",
+      "more": "Showing {{shown}} of {{total}}"
+    },
+    "personal": {
+      "export": "Export messages",
+      "erase": "Erase messages",
+      "eraseTitle": "Erase the messages sent to this customer?",
+      "eraseMessage": "Every saved email and WhatsApp message to them is deleted for good. Invoice, credit note, quote and order confirmation emails stay with their document.",
+      "eraseConfirm": "Erase",
+      "erased_one": "{{count}} message erased.",
+      "erased_other": "{{count}} messages erased."
+    },
+    "keep": {
+      "title": "Keep sent messages",
+      "forever": "Forever",
+      "days": "For a number of days",
+      "daysInput": "Days",
+      "save": "Save",
+      "saved": "Saved.",
+      "invalid": "Enter a number of days from 1 to 36500.",
+      "hint": "Older messages are deleted once a day. Invoice, quote and order emails stay with their document.",
+      "daysValue_one": "{{count}} day",
+      "daysValue_other": "{{count}} days"
+    }
   },
   "tabs": {
     "conversations": "Conversations",

@@ -8,6 +8,7 @@ import (
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -35,6 +36,15 @@ type NotifyShipmentDeliveryUseCase struct {
 	connRepo         integrationsDomain.ConnectionRepository
 	evolutionFactory integrationsDomain.EvolutionAPIClientFactory
 	encryptionSecret string
+	// history saves each message before it goes; nil saves nothing.
+	history sentMessageKeeper
+}
+
+// WithHistory saves every message in the shop's sent-message history
+// before it goes.
+func (uc *NotifyShipmentDeliveryUseCase) WithHistory(h sentMessageKeeper) *NotifyShipmentDeliveryUseCase {
+	uc.history = h
+	return uc
 }
 
 func NewNotifyShipmentDeliveryUseCase(
@@ -93,7 +103,11 @@ func (uc *NotifyShipmentDeliveryUseCase) Execute(ctx context.Context, salesOrder
 	}
 
 	message := fmt.Sprintf("Hi %s! Your order #%s: %s", customer.FirstName, order.Number, deliveryMessage(statusCode))
-	if err := client.SendText(ctx, customer.PhoneE164, message); err != nil {
+	// One message per order and delivery status: a status reported again
+	// (a redelivered signal, a carrier repeating itself) sends nothing.
+	kept := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceOrderUpdate, SalesOrderID: order.ID, CustomerID: customer.ID,
+		DedupeKey: fmt.Sprintf("delivery:%s:%d", order.ID, statusCode)}
+	if err := sendKept(ctx, uc.history, client, kept, customer.PhoneE164, message); err != nil {
 		return fmt.Errorf("notifyShipmentDelivery: send: %w", err)
 	}
 	return nil

@@ -125,15 +125,21 @@ paths:
   /sent-emails:
     get:
       operationId: listSentEmails
-      summary: The tenant's email history, newest first
+      summary: The shop's sent messages (email and WhatsApp), newest first
       description: >-
-        Every email CommerceOS sent (automations, notifications, sign-in
-        links, newsletter), failed to send, or -- for automation rules --
-        skipped, kept until deleted; and the shop's invoice and credit note
-        emails (source invoice), read from the invoice's own sends: sent,
-        failed, planned or going out, not cancelled ones. "sent" means the
-        mail server accepted it; SMTP reports nothing about delivery after
-        that. Bodies are left out; GET /sent-emails/{id} has them.
+        Every email and WhatsApp message CommerceOS sent, is sending, failed
+        to send or -- for automation rules -- skipped: automations,
+        notifications to staff, sign-in links (kept without their working
+        link), the newsletter, supplier emails, payment reminders, signed
+        quotes and WhatsApp messages to customers; each saved before it was
+        sent. Plus the shop's invoice, credit note, quote and order
+        confirmation emails, read from the document's own sends (source
+        invoice, quote or order): sent, failed, planned or going out, not
+        cancelled ones. "sent" means the mail server (or WhatsApp
+        connection) accepted it; nothing about delivery after that.
+        "unknown" is a message saved as sending 15 minutes ago that never
+        ended: it may or may not have gone and is never sent again by
+        itself. Bodies are left out; GET /sent-emails/{id} has them.
       parameters:
         - name: status
           in: query
@@ -141,9 +147,24 @@ paths:
         - name: source
           in: query
           schema: { $ref: '#/components/schemas/SentEmailSource' }
+        - name: channel
+          in: query
+          schema: { $ref: '#/components/schemas/SentMessageChannel' }
+        - name: sales_order_id
+          in: query
+          description: >-
+            Only messages about this sales order: those sent for it, and its
+            order confirmations and invoices.
+          schema: { type: string, format: uuid }
+        - name: customer_id
+          in: query
+          description: >-
+            Only messages to this customer: those sent to them and their
+            orders', quotes' and invoices' emails.
+          schema: { type: string, format: uuid }
         - name: q
           in: query
-          description: Matches recipient, subject or invoice number (case-insensitive, literal).
+          description: Matches recipient, subject or invoice, quote or order number (case-insensitive, literal).
           schema: { type: string }
         - name: from
           in: query
@@ -189,6 +210,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteSentEmailsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sent-emails/export:
+    get:
+      operationId: exportSentEmails
+      summary: Every message sent to one customer, with its content
+      description: >-
+        The customer's part of a personal data export: every message of the
+        Sent list to this customer (customer_id as in the list), oldest
+        first, each with its body.
+      parameters:
+        - name: customer_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentEmailExportResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sent-emails/erase:
+    post:
+      operationId: eraseSentEmails
+      summary: Erase the messages sent to one customer
+      description: >-
+        The customer's part of erasing their personal data: deletes every
+        saved message to them. Invoice, credit note, quote and order
+        confirmation emails stay with their document (the shop keeps those
+        for its books); the response says how many were removed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EraseSentEmailsRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteSentEmailsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /sent-email-settings:
+    get:
+      operationId: getSentEmailSettings
+      summary: How long the shop keeps its sent messages
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentEmailSettingsResponse'
+    put:
+      operationId: updateSentEmailSettings
+      summary: Set how long the shop keeps its sent messages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SentEmailSettings'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SentEmailSettingsResponse'
         '422':
           $ref: '#/components/responses/Error'
 
@@ -495,23 +594,35 @@ components:
       type: string
       enum: [sent, failed, skipped, scheduled, sending, unknown]
       description: >-
-        sent -- accepted by the mail server; failed -- not sent (reason has
-        the error, for history entries); skipped -- an automation rule
-        matched but sent nothing (reason has why). Invoice emails only:
-        scheduled -- planned for later; sending -- going out now; unknown --
-        taken for sending 15 minutes ago and never ended, it may or may not
-        have gone.
+        sent -- accepted by the mail server or WhatsApp connection; failed
+        -- not sent (reason has the error); skipped -- an automation rule
+        matched but sent nothing (reason has why); sending -- saved and
+        going out now; unknown -- saved as sending 15 minutes ago and never
+        ended, it may or may not have gone (never sent again by itself).
+        Document emails only: scheduled -- planned for later.
 
     SentEmailSource:
       type: string
-      enum: [automation, notification, sign_in_link, newsletter, supplier_issues, invoice]
+      enum: [automation, notification, sign_in_link, newsletter, supplier_issues, invoice, quote, order, payment_reminder, signed_quote, order_update, whatsapp_bot]
+      description: >-
+        What sent it. invoice (also credit notes), quote and order (order
+        confirmations) are read from the document's own sends.
+        payment_reminder -- an overdue invoice's reminder; signed_quote --
+        the signed quote emailed after it was accepted online; order_update
+        -- WhatsApp order status and delivery messages; whatsapp_bot -- the
+        WhatsApp assistant's replies.
+
+    SentMessageChannel:
+      type: string
+      enum: [email, whatsapp]
 
     SentEmailSummary:
       type: object
-      required: [id, source, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, created_at]
+      required: [id, source, channel, recipient, subject, status, reason, rule_id, template_id, trigger_subject, invoice_id, invoice_number, credit_note, quote_id, quote_number, sales_order_id, order_number, customer_id, customer_name, sent_by, created_at]
       properties:
         id: { type: string }
         source: { $ref: '#/components/schemas/SentEmailSource' }
+        channel: { $ref: '#/components/schemas/SentMessageChannel' }
         recipient:
           type: string
           description: >-
@@ -534,6 +645,13 @@ components:
         invoice_id: { type: string, description: The invoice or credit note emailed (invoice emails only). }
         invoice_number: { type: string, description: Its number (invoice emails only). }
         credit_note: { type: boolean, description: The invoice email is a credit note's. }
+        quote_id: { type: string, description: The quote emailed (quote emails only). }
+        quote_number: { type: string, description: Its number (quote emails only). }
+        sales_order_id: { type: string, description: The sales order the message is about; empty when none. }
+        order_number: { type: string, description: That order's number; empty when none. }
+        customer_id: { type: string, description: The customer the message went to; empty when none (staff, suppliers, a guest). }
+        customer_name: { type: string, description: That customer's name; empty when none. }
+        sent_by: { type: string, description: The user who sent it; empty when an automation, a rule or the system did. }
         created_at:
           type: string
           format: date-time
@@ -545,7 +663,7 @@ components:
         - type: object
           required: [html_body]
           properties:
-            html_body: { type: string, description: "The email exactly as sent; for an invoice email its message (the invoice PDF it carried is the invoice's own), empty for one sent before December 2026." }
+            html_body: { type: string, description: "The message exactly as sent (a WhatsApp text as preformatted HTML; a sign-in link without its working link); for a document email (invoice, quote, order) its message -- the PDF it carried is the document's own -- empty for one sent before it was kept." }
 
     SentEmailList:
       type: object
@@ -579,6 +697,40 @@ components:
           minItems: 1
           maxItems: 500
           items: { type: string }
+
+    SentEmailExportResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/SentEmail' }
+        error: { nullable: true }
+
+    EraseSentEmailsRequest:
+      type: object
+      required: [customer_id]
+      properties:
+        customer_id: { type: string, format: uuid }
+
+    SentEmailSettings:
+      type: object
+      required: [keep_days]
+      properties:
+        keep_days:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 36500
+          description: >-
+            Saved messages older than this many days are deleted once a day;
+            null keeps them forever (the default). Document emails (invoice,
+            quote, order) stay with their document.
+
+    SentEmailSettingsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/SentEmailSettings' }
+        error: { nullable: true }
 
     DeleteSentEmailsResponse:
       type: object

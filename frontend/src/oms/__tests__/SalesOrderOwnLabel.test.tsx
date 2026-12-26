@@ -26,6 +26,7 @@ vi.mock('../../invoices/OrderInvoiceButton', () => ({ OrderInvoiceButton: () => 
 vi.mock('../MarkPaidButton', () => ({ MarkPaidButton: () => null }))
 vi.mock('../OrderPaymentCard', () => ({ OrderPaymentCard: () => null }))
 vi.mock('../SalesOrderPaymentsCard', () => ({ SalesOrderPaymentsCard: () => null }))
+vi.mock('../../messagecenter/sent/SentMessagesCard', () => ({ SentMessagesCard: () => null }))
 vi.mock('../OrderLayoutCard', () => ({ OrderLayoutCard: () => null }))
 vi.mock('../FulfilmentLegs', () => ({ FulfilmentLegs: () => null }))
 vi.mock('../../shipping/api', () => ({

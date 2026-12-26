@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appparties "github.com/adirkuhn/commerceos/application/parties"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
 
@@ -397,7 +398,8 @@ func Register(
 		db, variantRepo, skuRepo, syncProductToChannelsUC, syncStockToChannelsUC, enrollProductInChannelsUC,
 	)
 	listAllProviderWebhooksUC := appintegrations.NewListAllProviderWebhooksUseCase(db, connRepo, wooFactory, myparcel.NewClientFactory(), encryptionSecret)
-	notifyShipmentDeliveryUC := appwhatsapp.NewNotifyShipmentDeliveryUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), encryptionSecret)
+	notifyShipmentDeliveryUC := appwhatsapp.NewNotifyShipmentDeliveryUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), encryptionSecret).
+		WithHistory(appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), repositories.NewOutboxRepository(db)))
 
 	h := NewHandler(
 		appintegrations.NewListConnectionsUseCase(db, connRepo),

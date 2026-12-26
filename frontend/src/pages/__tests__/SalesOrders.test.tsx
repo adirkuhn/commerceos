@@ -104,6 +104,12 @@ vi.mock('../../oms/drafts/draftsApi', () => ({
 }))
 
 vi.mock('../../layouts/api', () => ({ listLayouts: vi.fn(async () => []) }))
+// The order's / customer's Messages card (SentMessagesCard).
+vi.mock('../../messagecenter/api', () => ({
+  listSentEmails: vi.fn(async () => ({ items: [], total: 0, page: 1, per_page: 10 })),
+  exportSentEmails: vi.fn(),
+  eraseSentEmails: vi.fn(),
+}))
 vi.mock('../../senders/api', () => ({ listSenderIdentities: vi.fn(async () => []), setInvoiceSender: vi.fn(), setQuoteSender: vi.fn(), setSalesOrderSender: vi.fn(), setWorkflowSender: vi.fn() }))
 import * as omsApi from '../../oms/api'
 import * as draftsApi from '../../oms/drafts/draftsApi'

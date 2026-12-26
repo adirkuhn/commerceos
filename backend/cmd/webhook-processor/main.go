@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	"log"
 	"os/signal"
 	"syscall"
@@ -148,7 +149,7 @@ func main() {
 		lookupProductInfo, repositories.NewCustomerRepo(db), orderFlowUC, repositories.NewWhatsAppMessageRepo(db),
 		ai.NewWhatsAppIntentParserResolver(db, repositories.NewAIConnectionRepo(db), cfg.IntegrationsEncryptionSecret),
 		appwhatsapp.NewResolveSKUFromQueryUseCase(db, repositories.NewSKURepo(db), repositories.NewProductRepo(db), repositories.NewVariantRepo(db)), outboxRepo,
-	)
+	).WithHistory(appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo))
 
 	stripePaymentHandler := apppayments.NewWebhookDispatchHandler(db, salesOrderRepo, apppayments.NewStripeEventParser(), updateSalesOrder, "stripe")
 	revolutPaymentHandler := apppayments.NewWebhookDispatchHandler(db, salesOrderRepo, apppayments.NewRevolutEventParser(), updateSalesOrder, "revolut")

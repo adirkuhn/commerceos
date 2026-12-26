@@ -67,6 +67,9 @@ const (
 	// after the create is not reliable (see
 	// application/channels.RecheckBolForSaleUseCase).
 	JobRecheckBolForSale = "recheck_bol_for_sale"
+	// JobPurgeSentMessages deletes, once a day, the saved messages older
+	// than each shop keeps them (see application/messagecenter.PurgeSentEmailsUseCase).
+	JobPurgeSentMessages = "purge_sent_messages"
 	// JobRefundDispatch pays pending refunds back through their sales
 	// channel or payment provider, one at a time, and checks unclear ones
 	// again (see application/oms.RefundDispatcher).
@@ -81,7 +84,7 @@ func JobKeys() []string {
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
-		JobECBRates, JobRecheckBolForSale, JobRefundDispatch,
+		JobECBRates, JobRecheckBolForSale, JobPurgeSentMessages, JobRefundDispatch,
 	}
 }
 

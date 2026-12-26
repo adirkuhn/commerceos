@@ -38,6 +38,19 @@ type Message struct {
 	FromName    string
 	FromAddress string
 	ReplyTo     string
+	// Kept is how the shop's sent-message history keeps this message
+	// (see application/messagecenter.KeptClient); it is not sent.
+	Kept Kept
+}
+
+// Kept links a message to what it is about in the sent-message history,
+// and can keep other words than those sent.
+type Kept struct {
+	SalesOrderID string
+	CustomerID   string
+	// Body, when set, is kept instead of the message's own: a sign-in
+	// email is kept without its working link.
+	Body string
 }
 
 // Attachment is a file sent with an email.
