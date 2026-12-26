@@ -189,7 +189,7 @@ func (s *Service) invoiceCandidates(ctx context.Context, currency string) ([]ban
 // negative balance is money the customer is owed back.
 func invoiceCandidate(inv invoices.Invoice, open int64, ibans map[string]string) banking.Candidate {
 	c := banking.Candidate{Kind: banking.TargetInvoice, ID: inv.ID, Number: inv.Number, Reference: inv.Reference,
-		OpenMinor: abs(open), Refund: open < 0, Currency: inv.Currency, DueDate: inv.DueDate, PartyName: inv.BillTo.Name}
+		OpenMinor: abs(open), Refund: open < 0, Currency: inv.Currency, DueDate: inv.DueDate, Date: inv.IssueDate, PartyName: inv.BillTo.Name}
 	if rf, ok := invoices.RFReference(inv.Number); ok {
 		c.RF = rf
 	}
@@ -237,7 +237,7 @@ func (s *Service) incomingCandidates(ctx context.Context, currency string) ([]ba
 // balance is money the supplier owes back.
 func incomingCandidate(d incoming.Document, open int64, ibans map[string]string, inBatch map[string]banking.OpenBatchItem) banking.Candidate {
 	c := banking.Candidate{Kind: banking.TargetIncoming, ID: d.ID, Reference: d.Reference, OpenMinor: abs(open), Refund: open < 0,
-		Currency: d.Currency, DueDate: d.DueDate, PartyName: d.SupplierName}
+		Currency: d.Currency, DueDate: d.DueDate, Date: d.DocumentDate, PartyName: d.SupplierName}
 	if d.SupplierID != nil {
 		c.PartyIBAN = ibans[*d.SupplierID]
 	}
