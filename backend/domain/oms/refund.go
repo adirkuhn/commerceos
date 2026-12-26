@@ -69,7 +69,9 @@ type SalesOrderRefund struct {
 	// IgnoredChannelRefunds are route refunds staff confirmed are not this
 	// one. ClaimToken/ClaimedUntil hold it for one worker; NotBefore is
 	// when the job may take it again. DispatchNote is staff's reason to
-	// dismiss or undo.
+	// dismiss or undo. SendMode is how staff chose to send it to its
+	// route (refund_staff_send.go), "" when they did not: then the
+	// route's own policy decides.
 	Route                   string
 	DispatchState           DispatchState
 	Attempts                int
@@ -85,6 +87,7 @@ type SalesOrderRefund struct {
 	ClaimedUntil            *time.Time
 	NotBefore               *time.Time
 	DispatchNote            string
+	SendMode                RefundSendMode
 }
 
 // IsOpen reports whether the customer is still owed this refund.

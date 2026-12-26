@@ -320,7 +320,7 @@ type SalesOrderRefundDispatchRepository interface {
 // (a conflict, not a validation error).
 func IsRefundDispatchRefusal(err error) bool {
 	for _, e := range []error{ErrRefundNotRetryable, ErrRefundBeingSent, ErrRefundNotCheckable, ErrRefundNotMatchable,
-		ErrRefundReferenceLinked, ErrRefundNotUndoable, ErrRefundUndoPaymentLinked, ErrRefundNotDismissable} {
+		ErrRefundReferenceLinked, ErrRefundNotUndoable, ErrRefundUndoPaymentLinked, ErrRefundNotDismissable, ErrRefundNotSendable} {
 		if errors.Is(err, e) {
 			return true
 		}

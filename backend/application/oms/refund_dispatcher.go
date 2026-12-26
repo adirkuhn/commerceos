@@ -135,7 +135,7 @@ func (d *RefundDispatcher) Dispatch(ctx context.Context, claimed omsDomain.Sales
 		return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideFail,
 			reason: "the order can't be refunded through " + claimed.Route + " any more (the connection or shop changed)"})
 	}
-	policy, err := d.sendDecision(ctx, route, *order)
+	policy, err := d.sendDecision(ctx, route, *order, claimed)
 	if err != nil {
 		until := d.now().Add(refundReadBackoff)
 		return d.finish(ctx, claimed, refundOutcome{kind: omsDomain.DecideWait, until: &until,
@@ -167,8 +167,13 @@ func (d *RefundDispatcher) Dispatch(ctx context.Context, claimed omsDomain.Sales
 
 // sendDecision is the route's policy for the order, read again right
 // before every send in a transaction of its own (the shop may have changed
-// it since the refund was recorded). A route without one sends.
-func (d *RefundDispatcher) sendDecision(ctx context.Context, route omsDomain.RefundRoute, order omsDomain.SalesOrder) (omsDomain.RefundSendDecision, error) {
+// it since the refund was recorded). A route without one sends. A refund
+// staff chose to send (SendMode) goes as they chose, over the policy; the
+// route's refunds are read before it all the same.
+func (d *RefundDispatcher) sendDecision(ctx context.Context, route omsDomain.RefundRoute, order omsDomain.SalesOrder, refund omsDomain.SalesOrderRefund) (omsDomain.RefundSendDecision, error) {
+	if refund.SendMode.Valid() {
+		return refund.SendMode.Decision(), nil
+	}
 	policy, ok := route.(omsDomain.RefundSendPolicy)
 	if !ok {
 		return omsDomain.RefundSendDecision{Send: true}, nil

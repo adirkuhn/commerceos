@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-502 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+503 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -481,6 +481,7 @@ Payload (`events.EntityAction`):
 | `oms.sales_order_refund.paid` | action | A sales order's refund was paid back to the customer: staff marked it paid (how: by_hand), its route confirmed it (how: channel) or staff matched it to a refund made in the channel (how: matched) (changes: state, dispatch_state, paid_on, reference, channel_refund_reference). data: sales_order_id, line_item_id, amount_minor_units, currency_code, how, route, channel_amount_minor_units. | envelope |
 | `oms.sales_order_refund.payment_reverted` | action | Staff undid marking a refund as paid by hand, with a reason: it is open again, to be checked by hand (changes: state, dispatch_state, paid_on, reference, dispatch_note). data: sales_order_id, amount_minor_units, currency_code. | envelope |
 | `oms.sales_order_refund.retry_requested` | action | Staff chose Try again on a failed refund, or one the route confirmed it has no refund for: it is pending again, read again before it is sent (changes: dispatch_state, retries, ignored_channel_refunds -- route refunds staff confirmed are different). data: sales_order_id, route. | envelope |
+| `oms.sales_order_refund.send_requested` | action | Staff chose to send a refund waiting by hand (or failed, or one its route has nothing for) to its channel, choosing how -- through the gateway, or recorded in the channel only while staff pay the customer -- over the payment method's setting and age limit for this refund: it is pending again, and the route's refunds are read before it is sent (changes: dispatch_state, check_outcome, send_mode, retries). data: sales_order_id, route, mode. | envelope |
 | `oms.sales_order_refund.sent` | action | The refund_dispatch job is asking a refund's route to pay it back, having read the route's refunds first and found none that is or could be it (changes: attempts, last_attempt_at). Recorded before the request goes out, so a crash in between is never taken for no request. data: sales_order_id, route, amount_minor_units, currency_code, remaining_minor_units. | envelope |
 | `oms.sales_order_refund.unlinked` | action | The negative invoice payment that recorded a sales order's refund paid back was removed (the refund stays, paid, without a payment; changes: invoice_payment_id), or the draft credit note made for it was deleted or merged away (the refund stays, due for a credit note, made by hand only; changes: credit_note_id). data: sales_order_id, invoice_id. | envelope |
 | `oms.sales_order_refund_settings.updated` | action | The shop switched sending refunds automatically on or off for a refund route (changes: automatic.<route> -- stripe, revolut; WooCommerce is set per payment method, oms.woocommerce_refund_method.updated). Only refunds recorded afterwards follow it: refunds waiting by hand are never sent because a route was switched on. | envelope |

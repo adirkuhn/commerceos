@@ -256,3 +256,34 @@ func TestSalesOrderRefundDispatch_Integration_DueForCheck(t *testing.T) {
 }
 
 func ptrTimeRepo(t time.Time) *time.Time { return &t }
+
+// Staff's choice how to send a refund is stored, claimed with it, and
+// cleared again; the database holds only the known modes.
+func TestSalesOrderRefundDispatch_Integration_sendModeRoundTrip(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	orderID, lineID := seedRefundOrder(t, db, ctx)
+
+	r, _ := createRefund(t, db, ctx, pendingDispatchRefund(orderID, lineID, time.Now()))
+	assert.Empty(t, listRefunds(t, db, ctx, orderID)[0].SendMode, "NULL: staff did not choose")
+
+	r.SendMode = omsDomain.RefundSendRecordOnly
+	require.NoError(t, saveDispatch(t, db, ctx, r))
+	assert.Equal(t, omsDomain.RefundSendRecordOnly, listRefunds(t, db, ctx, orderID)[0].SendMode)
+
+	var locked *omsDomain.SalesOrderRefund
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		var err error
+		locked, err = repositories.NewSalesOrderRefundRepo(db).FindForUpdate(ctx, orderID, r.ID)
+		return err
+	}))
+	assert.Equal(t, omsDomain.RefundSendRecordOnly, locked.SendMode)
+
+	r.SendMode = ""
+	require.NoError(t, saveDispatch(t, db, ctx, r))
+	assert.Empty(t, listRefunds(t, db, ctx, orderID)[0].SendMode)
+
+	r.SendMode = "by_hand"
+	assert.Error(t, saveDispatch(t, db, ctx, r), "the database holds only gateway or record")
+}
