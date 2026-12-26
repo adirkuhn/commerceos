@@ -161,6 +161,8 @@ type Handler struct {
 	paymentRemoval PaymentRemovalUC
 	// usedShippingMethods lists the methods the shop's orders came in with.
 	usedShippingMethods UsedShippingMethodsUC
+	// packingMessage previews and sends again the packing changes message.
+	packingMessage PackingMessageUCs
 }
 
 func NewHandler(
@@ -307,6 +309,11 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 	// param, recordMovement (RecordStockMovementUseCase) the movementReverser.
 	orderChangeApplier := appoms.NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRoutes, refundRepo)
 
+	skuNames := appoms.SKUNames{SKUs: skuRepo, Variants: variantRepo, Products: productRepo}
+	packingMessage := appoms.CustomerMessageDeps{
+		Sessions: packingSessionRepo, Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Names: skuNames,
+	}
+
 	h := NewHandler(
 		appoms.NewListSalesOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db)),
 		appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, lineItemRepo, repositories.NewSalesOrderPaymentRepo(db)).WithBatches(linkRepo),
@@ -341,7 +348,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		appoms.NewResetPackingSessionUseCase(db, packingSessionRepo, packScanRepo, outboxRepo),
 		appoms.NewScanPackItemUseCase(db, packingSessionRepo, packScanRepo, lineItemRepo, skuRepo, barcodeAliasRepo, scaleCodeAliasRepo, variantRepo, productRepo, outboxRepo),
 		appoms.NewDeletePackScanUseCase(db, packingSessionRepo, packScanRepo, outboxRepo),
-		appoms.NewCompletePackingUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo, orderChangeApplier, outboxRepo),
+		appoms.NewCompletePackingUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo, orderChangeApplier, outboxRepo).
+			WithCustomerMessage(packingMessage),
 		appoms.NewBuildPickListUseCase(db, salesOrderRepo, lineItemRepo),
 		appoms.NewListPackingQueueUseCase(db, salesOrderRepo, pickingSessionRepo, packingSessionRepo, packScanRepo).WithOwnDelivery(ownDelivery),
 		appoms.NewMarkOrderPickedUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), packingSessionRepo, packScanRepo, pickingSessionRepo, pickScanRepo, repositories.NewSalesOrderActivityRepo(db), outboxRepo),
@@ -369,6 +377,11 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 			DB: db, Refunds: refundRepo, Orders: salesOrderRepo, LineItems: lineItemRepo, Outbox: outboxRepo, Routes: refundRoutes,
 		})).
 		WithPaymentRemoval(invoiceshandler.PaymentRemoval(db, outboxRepo, invoiceshandler.NewService(db, outboxRepo))).
-		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo))
+		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo)).
+		WithPackingMessage(PackingMessageUCs{
+			Preview: appoms.NewPreviewPackingCustomerMessageUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo,
+				packingMessage, newMessageCenterPreviewer(db)),
+			Resend: appoms.NewSendPackingCustomerMessageAgainUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo, skuNames, outboxRepo),
+		})
 	genoms.RegisterHandlers(rg, h)
 }

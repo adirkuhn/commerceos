@@ -436,7 +436,7 @@ func (h *Handler) ListSalesOrderLineChanges(c *gin.Context, id genoms.Id) {
 			Id: ch.ID, Step: genoms.SalesOrderLineChangeStep(ch.Step), Action: genoms.SalesOrderLineChangeAction(ch.Action),
 			LineItemId: ch.LineItemID, SkuId: ch.SKUID, SkuCode: ch.SKUCode, ProductName: ch.ProductName, VariantName: ch.VariantName,
 			Quantity: ch.Quantity, OriginalQtyCovered: ch.OriginalQtyCovered, ReturnToStock: ch.ReturnToStock,
-			PriceMinorUnits: ch.PriceMinorUnits, AmountMinorUnits: ch.AmountMinorUnits, Reason: ch.Reason, By: ch.By, At: ch.At,
+			PriceMinorUnits: ch.PriceMinorUnits, AmountMinorUnits: ch.AmountMinorUnits, Reason: ch.Reason, ShippedWithout: ch.ShippedWithout, By: ch.By, At: ch.At,
 		}
 	}
 	c.JSON(http.StatusOK, genoms.SalesOrderLineChangeListResponse{Data: &genoms.SalesOrderLineChangeList{Changes: out}})
