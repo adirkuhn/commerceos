@@ -16,6 +16,7 @@ import {
   SENT_EMAIL_SOURCES, SENT_EMAIL_STATUSES, SENT_MESSAGE_CHANNELS, dayEnd, dayStart, isDocumentEmail, sentChannelLabels, sentSourceLabels, sentStatusLabels,
 } from './sentLabels'
 import { ChannelBadge, CustomerLink, DocumentLink, NoRowClick, OrderLink, SentStatus } from './sentParts'
+import { ReadReceiptSetting } from './ReadReceiptSetting'
 import { SentKeepSetting } from './SentKeepSetting'
 
 const PER_PAGE = 50
@@ -143,6 +144,7 @@ export default function SentEmailsPanel() {
             <Trash2 size={13} /> {t('sent.deleteSelected', { count: selected.size })}
           </button>
         )}
+          <ReadReceiptSetting />
           <SentKeepSetting />
         </div>
       </div>

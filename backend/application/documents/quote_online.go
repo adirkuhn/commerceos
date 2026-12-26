@@ -3,10 +3,11 @@ package documents
 import (
 	"context"
 	"fmt"
-	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"html"
 	"log"
 	"strings"
+
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"

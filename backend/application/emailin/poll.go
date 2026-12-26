@@ -16,6 +16,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/incoming"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/internal/crypto"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -37,6 +38,12 @@ type DocumentAdder interface {
 	AddFromEmail(ctx context.Context, mail appincoming.EmailInput, uploads []appincoming.Upload) ([]incoming.Document, error)
 }
 
+// ReceiptRecorder marks the email a read receipt is about read
+// (application/messagecenter.RecordReadReceiptUseCase).
+type ReceiptRecorder interface {
+	Execute(ctx context.Context, r mcDomain.ReadReceipt) (mcDomain.ReceiptOutcome, error)
+}
+
 // Notifier tells the shop.
 type Notifier interface {
 	Execute(ctx context.Context, in appnotifications.CreateNotificationInput) (*notificationsDomain.Notification, error)
@@ -56,6 +63,11 @@ type PollDeps struct {
 	// is added.
 	Senders  emailin.SenderRepository
 	Skipped  emailin.SkippedRepository
+	// ParseReceipt reads a mail as a read receipt (ok false: it is none)
+	// and Receipts marks the email it is about read. A receipt is never a
+	// document. Without them a receipt is read like any other mail.
+	ParseReceipt func(raw []byte) (r mcDomain.ReadReceipt, ok bool, err error)
+	Receipts     ReceiptRecorder
 	Notifier Notifier
 	Outbox   eventrecord.Enqueuer
 	Now      func() time.Time
@@ -67,7 +79,10 @@ type PollDeps struct {
 // the mail is marked read and moved to the processed folder. Mail from an
 // ignored sender, and mail without documents that is no bill, is skipped:
 // marked read and moved too, and listed for a while (emailin.Skipped).
-// A mail is added once only, by its Message-ID. When a mailbox cannot be
+// A read receipt for an email the shop sent is no document: the email
+// is marked read (when the receipt says displayed) and the receipt
+// marked read and moved like any mail. A mail is added once only, by
+// its Message-ID. When a mailbox cannot be
 // read, its next check is put off, longer each time, and the shop is told
 // once.
 type Poller struct{ d PollDeps }
@@ -96,7 +111,13 @@ func (p *Poller) Run(ctx context.Context) error {
 	return nil
 }
 
-type outcome struct{ mails, documents, skipped int }
+type outcome struct{ mails, documents, skipped, receipts int }
+
+// mailResult is what one mail did.
+type mailResult struct {
+	documents        int
+	skipped, receipt bool
+}
 
 func (p *Poller) check(ctx context.Context, m emailin.Mailbox) {
 	res, err := p.read(ctx, m)
@@ -120,7 +141,8 @@ func (p *Poller) check(ctx context.Context, m emailin.Mailbox) {
 			}
 		}
 		return eventrecord.Record(ctx, p.d.Outbox, events.IncomingMailboxChecked, m.TenantID, eventrecord.Data{
-			"ok": code == "", "mails": res.mails, "documents": res.documents, "skipped": res.skipped, "error_code": code})
+			"ok": code == "", "mails": res.mails, "documents": res.documents, "skipped": res.skipped, "receipts": res.receipts,
+			"error_code": code})
 	})
 	if err != nil {
 		log.Printf("email-in %s: keep the check: %v", m.TenantID, err)
@@ -162,35 +184,42 @@ func (p *Poller) read(ctx context.Context, m emailin.Mailbox) (outcome, error) {
 		if err != nil {
 			return res, fmt.Errorf("%w: fetch: %v", emailin.ErrConnectFailed, err)
 		}
-		added, skipped, err := p.add(ctx, raw, ignored)
+		got, err := p.add(ctx, raw, ignored)
 		if err != nil {
 			return res, err
 		}
-		if skipped {
+		if got.skipped {
 			res.skipped++
+		}
+		if got.receipt {
+			res.receipts++
 		}
 		if err := box.Done(ctx, env.UID, m.ProcessedFolder); err != nil {
 			return res, fmt.Errorf("%w: %v", emailin.ErrConnectFailed, err)
 		}
 		res.mails++
-		res.documents += added
+		res.documents += got.documents
 	}
 	return res, nil
 }
 
 // add turns one mail into documents; a mail added before adds none. A
-// mail that cannot be read is skipped (and so marked read), not retried;
-// so is one that is no bill (skipped reports it).
-func (p *Poller) add(ctx context.Context, raw []byte, ignored []string) (int, bool, error) {
+// read receipt is taken first and never becomes one. A mail that cannot
+// be read is skipped (and so marked read), not retried; so is one that
+// is no bill (skipped reports it).
+func (p *Poller) add(ctx context.Context, raw []byte, ignored []string) (mailResult, error) {
+	if receipt, err := p.receipt(ctx, raw); receipt || err != nil {
+		return mailResult{receipt: receipt}, err
+	}
 	msg, err := p.d.Parse(raw)
 	if err != nil {
 		log.Printf("email-in %s: skip an unreadable mail: %v", tenant.IDFromContext(ctx), err)
-		return 0, false, nil
+		return mailResult{}, nil
 	}
 	key := emailin.Key(msg.MessageID, raw)
 	sender := emailin.Address(msg.From)
 	if emailin.Ignored(ignored, sender) {
-		return 0, true, p.skip(ctx, key, msg, emailin.SkipIgnoredSender)
+		return mailResult{skipped: true}, p.skip(ctx, key, msg, emailin.SkipIgnoredSender)
 	}
 	var uploads []appincoming.Upload
 	for _, f := range msg.Files {
@@ -201,14 +230,14 @@ func (p *Poller) add(ctx context.Context, raw []byte, ignored []string) (int, bo
 	if len(uploads) == 0 {
 		bill, err := p.bill(ctx, msg, sender)
 		if err != nil {
-			return 0, false, err
+			return mailResult{}, err
 		}
 		if !bill {
-			return 0, true, p.skip(ctx, key, msg, emailin.SkipNotABill)
+			return mailResult{skipped: true}, p.skip(ctx, key, msg, emailin.SkipNotABill)
 		}
 		body, err := p.d.BodyPDF(msg)
 		if err != nil {
-			return 0, false, fmt.Errorf("print the mail: %w", err)
+			return mailResult{}, fmt.Errorf("print the mail: %w", err)
 		}
 		uploads = []appincoming.Upload{{Name: bodyName, Data: body}}
 	}
@@ -216,12 +245,41 @@ func (p *Poller) add(ctx context.Context, raw []byte, ignored []string) (int, bo
 		Key: key, From: msg.From, Subject: msg.Subject, ReceivedAt: msg.Date,
 	}, uploads)
 	if errors.Is(err, incoming.ErrEmailAlreadyAdded) {
-		return 0, false, nil
+		return mailResult{}, nil
 	}
 	if err != nil {
-		return 0, false, err
+		return mailResult{}, err
 	}
-	return len(docs), false, nil
+	return mailResult{documents: len(docs)}, nil
+}
+
+// receipt takes raw when it is a read receipt (true): the email it is
+// about is marked read when it is the shop's and the receipt says so.
+// One that cannot be read, or is about no email of the shop's, marks
+// nothing and is logged; either way it is no document and the mailbox
+// goes on. Only a failure to keep it is an error (the mail stays unread,
+// tried again next time).
+func (p *Poller) receipt(ctx context.Context, raw []byte) (bool, error) {
+	if p.d.ParseReceipt == nil || p.d.Receipts == nil {
+		return false, nil
+	}
+	r, ok, err := p.d.ParseReceipt(raw)
+	if !ok {
+		return false, nil
+	}
+	tenantID := tenant.IDFromContext(ctx)
+	if err != nil {
+		log.Printf("email-in %s: a read receipt marks nothing: %v", tenantID, err)
+		return true, nil
+	}
+	got, err := p.d.Receipts.Execute(ctx, r)
+	if err != nil {
+		return true, fmt.Errorf("keep the read receipt: %w", err)
+	}
+	if got != mcDomain.ReceiptMarkedRead {
+		log.Printf("email-in %s: a read receipt marks nothing (%s)", tenantID, got)
+	}
+	return true, nil
 }
 
 // ignored is the shop's ignore list.

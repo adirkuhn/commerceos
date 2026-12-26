@@ -189,7 +189,9 @@ func TestEvaluateAutomationRules_anUnchangedShopSendsTheSameWords(t *testing.T) 
 		})
 		require.NoError(t, uc.Execute(tenantCtx(), "oms.sales_order.status_changed", "evt-1", map[string]any{"sales_order_id": "order-1"}))
 		require.Len(t, email.sent, 1)
-		return email.sent[0]
+		msg := email.sent[0]
+		msg.MessageID = "" // new for every message
+		return msg
 	}
 	for _, shop := range []locale.Locale{"", locale.English, locale.Dutch, locale.Portuguese} {
 		d, _ := mcDomain.DefaultTemplateFor(mcDomain.DefaultOrderStatus, shop)

@@ -1,6 +1,7 @@
 package messagecenter_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
@@ -37,8 +38,8 @@ func historyTemplate(enabled bool) mcDomain.MessageTemplate {
 }
 
 func TestEvaluateAutomationRules_historyRecordsASentEmail(t *testing.T) {
-	history := &recordedEmails{}
-	uc := newEvalUseCase(t, historyDeps(historyTemplate(true), "jane@example.com", history, &fakeEmailClient{}))
+	history, email := &recordedEmails{}, &fakeEmailClient{}
+	uc := newEvalUseCase(t, historyDeps(historyTemplate(true), "jane@example.com", history, email))
 
 	require.NoError(t, uc.Execute(tenantCtx(), statusChanged, "evt-1", map[string]any{"sales_order_id": "order-1"}))
 
@@ -46,11 +47,56 @@ func TestEvaluateAutomationRules_historyRecordsASentEmail(t *testing.T) {
 	got := history.got[0]
 	assert.NotEmpty(t, got.DedupeKey, "keyed by the event, so a redelivery does not send it again")
 	got.DedupeKey = ""
+	assert.NotEmpty(t, got.MessageID, "saved with its own Message-ID")
+	assert.Equal(t, got.MessageID, email.sent[0].MessageID, "the one it went out with")
+	got.MessageID = ""
 	assert.Equal(t, mcDomain.SentEmail{
 		Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Recipient: "jane@example.com", Subject: "Order update",
 		HTMLBody: "<p>Hi Jane</p>", Status: mcDomain.SentEmailSent, RuleID: "rule-1", TemplateID: "template-1", TriggerSubject: statusChanged,
 		SalesOrderID: "order-1", CustomerID: "cust-1", Language: locale.English,
 	}, got)
+}
+
+// senderEmailClient is the platform email client sending as an address.
+type senderEmailClient struct {
+	fakeEmailClient
+	from string
+}
+
+func (c *senderEmailClient) SenderAddress(context.Context) (string, error) { return c.from, nil }
+
+func TestEvaluateAutomationRules_theCustomersEmailAsksForAReadReceipt(t *testing.T) {
+	history := &recordedEmails{}
+	email := &senderEmailClient{from: "Shop <hello@shop.example.com>"}
+	d := historyDeps(historyTemplate(true), "jane@example.com", history, nil)
+	d.fallback = email
+	d.ruleRepo.bySubject[0].ExtraRecipients = []string{"staff@shop.example.com"}
+	d.receipts = &stubReceiptSettings{current: mcDomain.DefaultReadReceiptSettings()}
+	uc := newEvalUseCase(t, d)
+
+	require.NoError(t, uc.Execute(tenantCtx(), statusChanged, "evt-1", map[string]any{"sales_order_id": "order-1"}))
+
+	require.Len(t, email.sent, 2)
+	assert.Equal(t, "jane@example.com", email.sent[0].To)
+	assert.Equal(t, "hello@shop.example.com", email.sent[0].ReceiptTo, "the customer is asked")
+	assert.Contains(t, email.sent[0].MessageID, "@shop.example.com>")
+	assert.Equal(t, "staff@shop.example.com", email.sent[1].To)
+	assert.Empty(t, email.sent[1].ReceiptTo, "a rule's extra recipient is not")
+	assert.NotEqual(t, email.sent[0].MessageID, email.sent[1].MessageID, "each email its own Message-ID")
+}
+
+func TestEvaluateAutomationRules_noReadReceiptWhenTheShopSwitchedThemOff(t *testing.T) {
+	email := &senderEmailClient{from: "hello@shop.example.com"}
+	d := historyDeps(historyTemplate(true), "jane@example.com", &recordedEmails{}, nil)
+	d.fallback = email
+	d.receipts = &stubReceiptSettings{current: mcDomain.ReadReceiptSettings{Ask: false}}
+	uc := newEvalUseCase(t, d)
+
+	require.NoError(t, uc.Execute(tenantCtx(), statusChanged, "evt-1", map[string]any{"sales_order_id": "order-1"}))
+
+	require.Len(t, email.sent, 1)
+	assert.Empty(t, email.sent[0].ReceiptTo)
+	assert.NotEmpty(t, email.sent[0].MessageID)
 }
 
 func TestEvaluateAutomationRules_aFailedEmailIsKeptAsFailedAndTriedAgainOnRedelivery(t *testing.T) {

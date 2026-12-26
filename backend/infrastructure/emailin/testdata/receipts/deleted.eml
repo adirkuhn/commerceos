@@ -1,0 +1,20 @@
+From: bo@example.org
+To: hello@shop.example.com
+Subject: Not read: Invoice A-1
+Date: Mon, 21 Dec 2026 08:00:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/report; boundary="b2"; report-type="disposition-notification"
+
+--b2
+Content-Type: text/plain
+
+Your message was deleted without being read.
+--b2
+Content-Type: message/disposition-notification
+
+Reporting-UA: webmail.example.org
+Original-Recipient: rfc822; bo@example.org
+Final-Recipient: rfc822; bo@example.org
+Original-Message-ID: <a1b2c3@shop.example.com>
+Disposition: automatic-action/MDN-sent-automatically; deleted
+--b2--

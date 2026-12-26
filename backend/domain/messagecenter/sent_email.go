@@ -138,6 +138,10 @@ type SentEmail struct {
 	Language locale.Locale
 	// MessageID is the email's Message-ID header, when it has one.
 	MessageID string
+	// Reads are its recipients whose mail app said it was displayed (read
+	// receipts), first read first; a document email to several addresses
+	// can have one per address.
+	Reads []SentEmailRead
 	// DedupeKey makes a message sent for an event saved once: a
 	// redelivered event finds it instead of sending it again.
 	DedupeKey string

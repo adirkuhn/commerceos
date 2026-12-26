@@ -92,6 +92,10 @@ type Send struct {
 	CreatedAt      time.Time
 	// Online: the email carries a link to answer the document online.
 	Online bool
+	// MessageIDs are the Message-ID of each email it sent, in the order
+	// of Recipients (one email per address), for matching read receipts;
+	// none for a send from before they were kept.
+	MessageIDs []string
 }
 
 // Due is a planned email whose time has come, of any shop.

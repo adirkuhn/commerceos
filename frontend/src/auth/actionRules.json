@@ -206,5 +206,10 @@
     "button": "Message Center, Sent: Keep sent messages (forever or for a number of days)",
     "rules": ["oms.sent_email_settings.update"],
     "routes": ["PUT /api/v1/sent-email-settings"]
+  },
+  "sentEmails.readReceiptSetting": {
+    "button": "Message Center, Sent: Read receipts (ask customers' mail apps for them, and where they go)",
+    "rules": ["oms.read_receipt_settings.update"],
+    "routes": ["PUT /api/v1/read-receipt-settings"]
   }
 }

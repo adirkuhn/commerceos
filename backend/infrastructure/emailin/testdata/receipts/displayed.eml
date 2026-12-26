@@ -1,0 +1,41 @@
+Return-Path: <anna@example.com>
+From: Anna Voorbeeld <anna@example.com>
+To: Example Shop <hello@shop.example.com>
+Subject: Read: Your order 1001 has shipped
+Date: Sun, 20 Dec 2026 10:15:00 +0100
+Message-ID: <mdn-0001@mail.example.com>
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=disposition-notification;
+ boundary="------------mdn0001"
+
+This is a multi-part message in MIME format.
+--------------mdn0001
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+This is a Return Receipt for the mail that you sent to anna@example.com.
+
+Note: This Return Receipt only acknowledges that the message was displayed
+on the recipient's computer.
+
+--------------mdn0001
+Content-Type: message/disposition-notification; name="MDNPart2.txt"
+Content-Disposition: inline
+Content-Transfer-Encoding: 7bit
+
+Reporting-UA: mail.example.com; Example Mail 1.0
+Final-Recipient: rfc822;anna@example.com
+Original-Message-ID: <0f3c9a1b2c3d4e5f60718293a4b5c6d7@shop.example.com>
+Disposition: manual-action/MDN-sent-manually; displayed
+
+--------------mdn0001
+Content-Type: text/rfc822-headers; name="MDNPart3.txt"
+Content-Disposition: inline
+Content-Transfer-Encoding: 7bit
+
+To: anna@example.com
+From: Example Shop <hello@shop.example.com>
+Subject: Your order 1001 has shipped
+Message-ID: <0f3c9a1b2c3d4e5f60718293a4b5c6d7@shop.example.com>
+
+--------------mdn0001--
