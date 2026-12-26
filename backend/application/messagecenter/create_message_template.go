@@ -10,6 +10,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -29,6 +30,10 @@ type CreateMessageTemplateInput struct {
 	// DefaultKey names the built-in default this template starts from
 	// (empty for one written from scratch); it enables "reset to default".
 	DefaultKey string
+	// TextLanguage is the language Subject, Body and TextBody are in
+	// ("" the shop's); Translations the template's words in the others.
+	TextLanguage locale.Locale
+	Translations map[locale.Locale]TranslationInput
 }
 
 // validateMessageTemplateInput is shared by Create and Update -- same field
@@ -57,6 +62,26 @@ type CreateMessageTemplateUseCase struct {
 	db     *gorm.DB
 	repo   mcDomain.MessageTemplateRepository
 	outbox eventrecord.Enqueuer
+	// settings is the shop's language, the default for a template's own
+	// words; nil: English.
+	settings tenantSettingsGetter
+}
+
+// WithShopLanguage reads the shop's language from settings.
+func (uc *CreateMessageTemplateUseCase) WithShopLanguage(settings tenantSettingsGetter) *CreateMessageTemplateUseCase {
+	uc.settings = settings
+	return uc
+}
+
+func (uc *CreateMessageTemplateUseCase) shopLanguage(ctx context.Context) (locale.Locale, error) {
+	if uc.settings == nil {
+		return locale.English, nil
+	}
+	s, err := uc.settings.Execute(ctx)
+	if err != nil {
+		return "", err
+	}
+	return s.Language, nil
 }
 
 func NewCreateMessageTemplateUseCase(db *gorm.DB, repo mcDomain.MessageTemplateRepository, outbox eventrecord.Enqueuer) *CreateMessageTemplateUseCase {
@@ -73,12 +98,26 @@ func (uc *CreateMessageTemplateUseCase) Execute(ctx context.Context, in CreateMe
 		}
 	}
 
+	shop, err := uc.shopLanguage(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("createMessageTemplate: %w", err)
+	}
+	own, err := ownLanguage(in.TextLanguage, "", shop)
+	if err != nil {
+		return nil, fmt.Errorf("createMessageTemplate: %w", err)
+	}
+	translations, err := translationsOf(own, in.Channels, in.Translations, nil)
+	if err != nil {
+		return nil, fmt.Errorf("createMessageTemplate: %w", err)
+	}
+
 	var tmpl mcDomain.MessageTemplate
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		now := time.Now()
 		tmpl = mcDomain.MessageTemplate{
 			TenantID: tenant.IDFromContext(ctx), Name: in.Name, Category: in.Category,
 			Channels: in.Channels, Subject: in.Subject, Body: in.Body, TextBody: in.TextBody, Design: in.Design, DefaultKey: in.DefaultKey,
+			TextLanguage: own, Translations: translations,
 			Enabled: true, CreatedAt: now, UpdatedAt: now,
 		}
 		if err := uc.repo.Create(ctx, &tmpl); err != nil {
@@ -86,6 +125,7 @@ func (uc *CreateMessageTemplateUseCase) Execute(ctx context.Context, in CreateMe
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.MessageTemplateCreated, tmpl.ID, eventrecord.Data{
 			"name": tmpl.Name, "category": string(tmpl.Category), "channels": tmpl.Channels,
+			"text_language": string(tmpl.TextLanguage), "languages": languagesWithWords(tmpl),
 		})
 	})
 	if err != nil {

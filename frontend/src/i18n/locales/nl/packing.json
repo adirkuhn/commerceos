@@ -233,6 +233,14 @@
     "subject": "Onderwerp: {{subject}}",
     "previewTitle": "Bericht aan de klant",
     "previewFailed": "Het bericht aan de klant kon niet worden getoond.",
-    "sent": "De klant krijgt een bericht over deze wijzigingen."
+    "sent": "De klant krijgt een bericht over deze wijzigingen.",
+    "language": "Taal",
+    "rememberLanguage": "Onthouden voor deze klant",
+    "languageMissing": "Het sjabloon heeft geen tekst in het {{language}}: het gaat in het {{written}}.",
+    "languages": {
+      "en": "Engels",
+      "nl": "Nederlands",
+      "ptBR": "Portugees"
+    }
   }
 }

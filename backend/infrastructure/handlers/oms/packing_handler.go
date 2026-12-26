@@ -7,6 +7,7 @@ package oms
 
 import (
 	"context"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -150,6 +151,10 @@ func (h *Handler) CompletePacking(c *gin.Context, id genoms.Id) {
 		if m.Note != nil {
 			in.CustomerMessage.Note = *m.Note
 		}
+		if m.Language != nil {
+			in.CustomerMessage.Language = locale.Locale(*m.Language)
+		}
+		in.CustomerMessage.RememberLanguage = m.RememberLanguage != nil && *m.RememberLanguage
 	}
 	result, err := h.completePacking.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {

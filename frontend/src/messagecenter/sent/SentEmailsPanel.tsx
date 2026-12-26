@@ -15,14 +15,14 @@ import { SentEmailDetail } from './SentEmailDetail'
 import {
   SENT_EMAIL_SOURCES, SENT_EMAIL_STATUSES, SENT_MESSAGE_CHANNELS, dayEnd, dayStart, isDocumentEmail, sentChannelLabels, sentSourceLabels, sentStatusLabels,
 } from './sentLabels'
-import { ChannelBadge, CustomerLink, DocumentLink, NoRowClick, OrderLink, SentStatus } from './sentParts'
+import { ChannelBadge, CustomerLink, DocumentLink, MessageLanguage, NoRowClick, OrderLink, SentStatus } from './sentParts'
 import { ReadReceiptSetting } from './ReadReceiptSetting'
 import { SentKeepSetting } from './SentKeepSetting'
 
 const PER_PAGE = 50
 const ALL = 'all'
 const FILTER_RESETS = { resets: ['page'] } as const
-const COLUMNS = 8
+const COLUMNS = 9
 
 // SentEmailsPanel is the Message Center's Sent list: every email and
 // WhatsApp message sent, going out, failed or skipped, kept until deleted
@@ -172,6 +172,7 @@ export default function SentEmailsPanel() {
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colChannel')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colRecipient')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colSubject')}</th>
+              <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colLanguage')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colSource')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colAbout')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('sent.colStatus')}</th>
@@ -195,6 +196,7 @@ export default function SentEmailsPanel() {
                     <span className={e.customer_id && !customerId ? 'block text-2xs text-ink-4' : undefined}>{e.recipient || '—'}</span>
                   </td>
                   <td className="px-3 py-2.5 max-w-[320px] truncate text-ink">{e.subject || '—'}</td>
+                  <td className="px-3 py-2.5 text-ink-3"><MessageLanguage language={e.language} /></td>
                   <td className="px-3 py-2.5 text-ink-3">
                     {document && (e.invoice_id || e.quote_id)
                       ? <NoRowClick>{documentLink}</NoRowClick>

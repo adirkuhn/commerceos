@@ -233,6 +233,14 @@
     "subject": "Assunto: {{subject}}",
     "previewTitle": "Mensagem para o cliente",
     "previewFailed": "Não foi possível mostrar a mensagem para o cliente.",
-    "sent": "O cliente vai receber uma mensagem sobre estas mudanças."
+    "sent": "O cliente vai receber uma mensagem sobre estas mudanças.",
+    "language": "Idioma",
+    "rememberLanguage": "Lembrar para este cliente",
+    "languageMissing": "O modelo não tem texto em {{language}}: vai em {{written}}.",
+    "languages": {
+      "en": "Inglês",
+      "nl": "Holandês",
+      "ptBR": "Português"
+    }
   }
 }

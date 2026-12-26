@@ -10,6 +10,7 @@ package messagecenter
 import (
 	"time"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 )
 
@@ -63,6 +64,14 @@ type MessageTemplate struct {
 	// that Body was built from, so the design can be reopened; nil for a
 	// template written by hand.
 	Design []byte
+	// TextLanguage is the language Subject, Body, TextBody and Design are
+	// written in; "" for a template saved by a release before languages
+	// (the shop's -- see LanguageOf).
+	TextLanguage locale.Locale
+	// Translations are its words in the other languages (#297 part 4),
+	// never in TextLanguage; a language without words is missing, and a
+	// message in it goes in the shop's language instead (TextFor).
+	Translations map[locale.Locale]TemplateText
 	// DefaultKey names the built-in default this template was created from
 	// (e.g. "order_confirmation"), so it can be reset to it; "" otherwise.
 	DefaultKey string

@@ -2,6 +2,26 @@ export type MessageChannel = 'email' | 'sms' | 'whatsapp'
 
 export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom'
 
+// The languages a template has words in (#297 part 4).
+export type TemplateLanguage = 'en' | 'nl' | 'pt-BR'
+
+// A template's words in one language.
+export interface TemplateText {
+  subject: string
+  body: string
+  text_body: string
+  design?: Record<string, unknown> | null
+}
+
+// A language's words as saved; design left out keeps the stored one while
+// the body is unchanged.
+export interface TemplateTextInput {
+  subject?: string
+  body?: string
+  text_body?: string
+  design?: Record<string, unknown> | null
+}
+
 export interface MessageTemplate {
   id: string
   name: string
@@ -14,6 +34,11 @@ export interface MessageTemplate {
   text_body?: string
   // The visual email editor's project data body was built from.
   design?: Record<string, unknown> | null
+  // The language subject/body/text_body/design are in; '' for a template
+  // saved before languages (the shop's).
+  text_language: string
+  // Its words in the other languages; a language not listed is missing.
+  translations: Partial<Record<TemplateLanguage, TemplateText>>
   // The built-in default this template came from ('' when none).
   default_key?: string
   enabled: boolean
@@ -31,6 +56,9 @@ export interface CreateMessageTemplateInput {
   design?: Record<string, unknown> | null
   // The default this template starts from; enables "reset to default".
   default_key?: string
+  // The language subject/body/text_body are in, and the other languages'.
+  text_language?: TemplateLanguage
+  translations?: Partial<Record<TemplateLanguage, TemplateTextInput>>
 }
 
 export interface UpdateMessageTemplateInput extends CreateMessageTemplateInput {
@@ -120,6 +148,8 @@ export interface PreviewTemplateInput {
   subject?: string
   body?: string
   text_body?: string
+  // The language the words are in: the sample's status name follows it.
+  language?: TemplateLanguage
 }
 
 export interface TemplatePreview {
@@ -141,6 +171,10 @@ export interface MessageTemplateDefault {
   subject: string
   body: string
   text_body: string
+  // The language subject/body/text_body are in (the shop's).
+  text_language?: string
+  // The built-in words in every language.
+  texts?: Partial<Record<TemplateLanguage, TemplateText>>
 }
 
 // Sent messages (GET /sent-emails): every email and WhatsApp message.
@@ -183,6 +217,8 @@ export interface SentEmailSummary {
   customer_name: string
   // The user who sent it; empty when an automation, a rule or the system did.
   sent_by: string
+  // The language it was written in (en, nl, pt-BR); '' when not known.
+  language: string
   created_at: string
   // Who read it: a read receipt said their mail app showed it, first read
   // first (one per address for a document email to several). Empty when no

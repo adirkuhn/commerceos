@@ -146,3 +146,21 @@ func TestFillCustomerLanguageFromOrder_aGuestOrderIsNothing(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, langs.languages)
 }
+
+// Staff chose a language for a message and asked to remember it: it
+// replaces the customer's, as staff setting it does.
+func TestRememberCustomerLanguageFromMessage(t *testing.T) {
+	langs := &stubLanguages{languages: map[string]string{"c-1": "en"}}
+	outbox := &eventrecordtest.Outbox{}
+
+	require.NoError(t, appcustomers.NewCustomerLanguageUseCase(newMockGormDB(t), langs, outbox).
+		RememberFromMessage(context.Background(), "c-1", "so-1", "nl"))
+
+	assert.Equal(t, "nl", langs.languages["c-1"])
+	require.Len(t, outbox.Events, 1)
+	assert.Equal(t, map[string]any{"reason": "language_from_message", "sales_order_id": "so-1"}, outbox.Events[0].Data())
+	assert.Equal(t, [2]any{"en", "nl"}, outbox.Events[0].Changes()["document_language"])
+
+	assert.NoError(t, appcustomers.NewCustomerLanguageUseCase(nil, langs, outbox).RememberFromMessage(context.Background(), "", "so-1", "nl"), "a guest")
+	assert.Len(t, outbox.Events, 1)
+}

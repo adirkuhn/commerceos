@@ -253,7 +253,8 @@
       "emailInLink": "Documenten per e-mail instellen",
       "save": "Opslaan",
       "saved": "Opgeslagen."
-    }
+    },
+    "colLanguage": "Taal"
   },
   "tabs": {
     "conversations": "Gesprekken",
@@ -316,5 +317,18 @@
     "empty": "Nog geen WhatsApp-gesprekken.",
     "select": "Kies een gesprek",
     "title": "Gesprekken"
+  },
+  "languages": {
+    "tabs": "Talen",
+    "english": "Engels",
+    "dutch": "Nederlands",
+    "portuguese": "Portugees",
+    "own": "hoofdtaal",
+    "missing": "ontbreekt",
+    "missingHint": "Nog geen tekst in deze taal: klanten die deze taal lezen krijgen het hele bericht in de taal van de winkel.",
+    "ownMissing": "Schrijf het bericht eerst in deze taal.",
+    "startFromBuiltIn": "Begin met de standaardtekst",
+    "missingList": "Ontbreekt: {{languages}}",
+    "designLanguage": "Taal"
   }
 }

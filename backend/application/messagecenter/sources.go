@@ -56,6 +56,9 @@ type OrderSources struct {
 	Customers        customerFinder
 	Shipments        shipmentLister
 	CarrierOverrides carrierOverrideFinder
+	// ProductNames names products in a customer's language; nil keeps
+	// the names the order has.
+	ProductNames productNameTranslator
 }
 
 // StoreSources load the store's own details and formatting settings.

@@ -76,7 +76,7 @@ func (uc *SendPackingCustomerMessageAgainUseCase) Execute(ctx context.Context, s
 		}
 		key := session.ID + ":again:" + idgen.NewV4()
 		return eventrecord.Record(ctx, uc.outbox, events.SalesOrderItemsChanged, order.ID,
-			itemsChangedData(order, session.ID, key, true, summary, session.CustomerNote))
+			itemsChangedData(order, session.ID, key, true, summary, session.CustomerNote, messageLanguage{language: session.CustomerMessageLanguage}))
 	})
 	if err != nil {
 		return fmt.Errorf("sendPackingCustomerMessageAgain: %w", err)

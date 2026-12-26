@@ -3,9 +3,9 @@ package events
 // Message Center actions (backend/application/messagecenter).
 var (
 	MessageTemplateCreated = defineAction("messagecenter.message_template.created",
-		"A message template was created. data: name, category, channels.")
+		"A message template was created. data: name, category, channels, text_language (the language of its own words), languages (every language it has words in).")
 	MessageTemplateUpdated = defineAction("messagecenter.message_template.updated",
-		"A message template changed (changes: name, category, channels, subject, body, enabled).")
+		"A message template changed (changes: name, category, channels, subject, body, text_body, has_design, text_language, languages, translations (subject/body/text per other language), enabled; reset_to_default when reset, translations_filled when the built-in words in the other languages were added to an unedited built-in template).")
 	MessageTemplateDeleted = defineAction("messagecenter.message_template.deleted",
 		"A message template was deleted. data: name.")
 	AutomationRuleCreated = defineAction("messagecenter.automation_rule.created",

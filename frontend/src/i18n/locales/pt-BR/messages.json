@@ -254,7 +254,8 @@
       "emailInLink": "Configurar Documentos por e-mail",
       "save": "Salvar",
       "saved": "Salvo."
-    }
+    },
+    "colLanguage": "Idioma"
   },
   "tabs": {
     "conversations": "Conversas",
@@ -318,5 +319,18 @@
     "empty": "Nenhuma conversa no WhatsApp ainda.",
     "select": "Escolha uma conversa",
     "title": "Conversas"
+  },
+  "languages": {
+    "tabs": "Idiomas",
+    "english": "Inglês",
+    "dutch": "Holandês",
+    "portuguese": "Português",
+    "own": "principal",
+    "missing": "faltando",
+    "missingHint": "Ainda sem texto neste idioma: quem lê este idioma recebe a mensagem inteira no idioma da loja.",
+    "ownMissing": "Escreva a mensagem primeiro neste idioma.",
+    "startFromBuiltIn": "Começar com o texto padrão",
+    "missingList": "Faltando: {{languages}}",
+    "designLanguage": "Idioma"
   }
 }

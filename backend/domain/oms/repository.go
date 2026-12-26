@@ -3,6 +3,8 @@ package oms
 import (
 	"context"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/locale"
 )
 
 // SalesOrderSortField is the allow-list of columns List can sort by --
@@ -375,8 +377,9 @@ type PackingSessionRepository interface {
 // PackingCustomerMessageRepository keeps what packing tells the customer
 // (#297): staff's choice per session, and what it covered.
 type PackingCustomerMessageRepository interface {
-	// SaveCustomerMessage stores staff's choice and note on the session.
-	SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string) error
+	// SaveCustomerMessage stores staff's choice, note and the message's
+	// language ("" none chosen) on the session.
+	SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string, language locale.Locale) error
 	// LatestCompletedBySalesOrder is the order's last completed packing
 	// session; nil (no error) when none.
 	LatestCompletedBySalesOrder(ctx context.Context, salesOrderID string) (*PackingSession, error)

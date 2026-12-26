@@ -10,6 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/txctx"
@@ -45,22 +46,53 @@ func (c *messageTemplateChannels) Scan(value any) error {
 }
 
 type messageTemplateModel struct {
-	ID         string                  `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
-	TenantID   string                  `gorm:"column:tenant_id;not null;type:uuid"`
-	Name       string                  `gorm:"column:name;not null"`
-	Category   string                  `gorm:"column:category;not null"`
-	Channels   messageTemplateChannels `gorm:"column:channels;type:jsonb;not null"`
-	Subject    string                  `gorm:"column:subject;not null"`
-	Body       string                  `gorm:"column:body;not null"`
-	TextBody   string                  `gorm:"column:text_body;not null;default:''"`
-	Design     nullableJSON            `gorm:"column:design;type:jsonb"`
-	DefaultKey string                  `gorm:"column:default_key;not null;default:''"`
-	Enabled    bool                    `gorm:"column:enabled;not null"`
-	CreatedAt  time.Time               `gorm:"column:created_at"`
-	UpdatedAt  time.Time               `gorm:"column:updated_at"`
+	ID       string                  `gorm:"primaryKey;type:uuid;default:gen_random_uuid()"`
+	TenantID string                  `gorm:"column:tenant_id;not null;type:uuid"`
+	Name     string                  `gorm:"column:name;not null"`
+	Category string                  `gorm:"column:category;not null"`
+	Channels messageTemplateChannels `gorm:"column:channels;type:jsonb;not null"`
+	Subject  string                  `gorm:"column:subject;not null"`
+	Body     string                  `gorm:"column:body;not null"`
+	TextBody string                  `gorm:"column:text_body;not null;default:''"`
+	Design   nullableJSON            `gorm:"column:design;type:jsonb"`
+	// TextLanguage: NULL for a template the previous release saved.
+	TextLanguage *string                                   `gorm:"column:text_language"`
+	Translations jsonbValue[map[string]storedTemplateText] `gorm:"column:translations;type:jsonb;not null;default:'{}'"`
+	DefaultKey   string                                    `gorm:"column:default_key;not null;default:''"`
+	Enabled      bool                                      `gorm:"column:enabled;not null"`
+	CreatedAt    time.Time                                 `gorm:"column:created_at"`
+	UpdatedAt    time.Time                                 `gorm:"column:updated_at"`
 }
 
 func (messageTemplateModel) TableName() string { return "message_templates" }
+
+// storedTemplateText is one language's words in message_templates.translations.
+type storedTemplateText struct {
+	Subject  string          `json:"subject"`
+	Body     string          `json:"body"`
+	TextBody string          `json:"text_body"`
+	Design   json.RawMessage `json:"design,omitempty"`
+}
+
+func storedTranslations(tr map[locale.Locale]mcDomain.TemplateText) jsonbValue[map[string]storedTemplateText] {
+	out := make(map[string]storedTemplateText, len(tr))
+	for l, t := range tr {
+		out[string(l)] = storedTemplateText{Subject: t.Subject, Body: t.Body, TextBody: t.TextBody, Design: json.RawMessage(t.Design)}
+	}
+	return jsonbValue[map[string]storedTemplateText]{V: out}
+}
+
+func translationsOf(stored map[string]storedTemplateText) map[locale.Locale]mcDomain.TemplateText {
+	out := make(map[locale.Locale]mcDomain.TemplateText, len(stored))
+	for l, t := range stored {
+		var design []byte
+		if len(t.Design) > 0 && string(t.Design) != "null" {
+			design = []byte(t.Design)
+		}
+		out[locale.Locale(l)] = mcDomain.TemplateText{Subject: t.Subject, Body: t.Body, TextBody: t.TextBody, Design: design}
+	}
+	return out
+}
 
 type MessageTemplateRepo struct{ db *gorm.DB }
 
@@ -129,6 +161,7 @@ func (r *MessageTemplateRepo) Update(ctx context.Context, t *mcDomain.MessageTem
 	if err := tx.Model(&messageTemplateModel{}).Where("id = ?", t.ID).Updates(map[string]any{
 		"name": m.Name, "category": m.Category, "channels": m.Channels,
 		"subject": m.Subject, "body": m.Body, "text_body": m.TextBody, "design": m.Design,
+		"text_language": m.TextLanguage, "translations": m.Translations,
 		"enabled": m.Enabled, "updated_at": m.UpdatedAt,
 	}).Error; err != nil {
 		return fmt.Errorf("messageTemplateRepo.Update: %w", err)
@@ -152,8 +185,17 @@ func toMessageTemplateModel(t mcDomain.MessageTemplate) messageTemplateModel {
 		ID: t.ID, TenantID: t.TenantID, Name: t.Name, Category: string(t.Category),
 		Channels: messageTemplateChannels(t.Channels), Subject: t.Subject, Body: t.Body,
 		TextBody: t.TextBody, Design: nullableJSON(t.Design), DefaultKey: t.DefaultKey,
+		TextLanguage: textLanguageColumn(t.TextLanguage), Translations: storedTranslations(t.Translations),
 		Enabled: t.Enabled, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 	}
+}
+
+func textLanguageColumn(l locale.Locale) *string {
+	if l == "" {
+		return nil
+	}
+	s := string(l)
+	return &s
 }
 
 func toMessageTemplateDomain(m messageTemplateModel) mcDomain.MessageTemplate {
@@ -161,8 +203,16 @@ func toMessageTemplateDomain(m messageTemplateModel) mcDomain.MessageTemplate {
 		ID: m.ID, TenantID: m.TenantID, Name: m.Name, Category: mcDomain.Category(m.Category),
 		Channels: []messaging.Channel(m.Channels), Subject: m.Subject, Body: m.Body,
 		TextBody: m.TextBody, Design: []byte(m.Design), DefaultKey: m.DefaultKey,
+		TextLanguage: textLanguageOf(m.TextLanguage), Translations: translationsOf(m.Translations.V),
 		Enabled: m.Enabled, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
+}
+
+func textLanguageOf(l *string) locale.Locale {
+	if l == nil {
+		return ""
+	}
+	return locale.Locale(*l)
 }
 
 // nullableJSON stores raw JSON in a nullable jsonb column: empty is NULL.

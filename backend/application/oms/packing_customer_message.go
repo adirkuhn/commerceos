@@ -9,6 +9,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 )
@@ -30,6 +31,21 @@ var ErrNoPackingCustomerMessage = errs.New("PACKING_CUSTOMER_MESSAGE_NONE", "pac
 type CustomerMessageChoice struct {
 	Send *bool
 	Note string
+	// Language is the language staff chose for the message ("" none:
+	// the customer's, the order's, the shop's); RememberLanguage makes it
+	// the customer's language from now on (#297 part 4).
+	Language         locale.Locale
+	RememberLanguage bool
+}
+
+// ErrCustomerMessageLanguageInvalid: a language CommerceOS does not speak.
+var ErrCustomerMessageLanguageInvalid = errs.New("PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID", "the message's language is en, nl or pt-BR")
+
+func validMessageLanguage(l locale.Locale) error {
+	if l != "" && !l.Valid() {
+		return ErrCustomerMessageLanguageInvalid
+	}
+	return nil
 }
 
 // NotifyCustomerByDefault: the message is on unless the order came from
@@ -48,7 +64,7 @@ func validCustomerNote(note string) (string, error) {
 
 // customerMessageStore is omsDomain.PackingCustomerMessageRepository.
 type customerMessageStore interface {
-	SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string) error
+	SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string, language locale.Locale) error
 }
 
 // skuNameFinder names the products packing put in instead.
@@ -115,10 +131,17 @@ func summarizeForCustomer(ctx context.Context, names skuNameFinder, changes []om
 	return omsDomain.SummarizeItemsChanged(changes, lines, shippedWithout, func(id string) string { return named[id] }), nil
 }
 
+// messageLanguage is the language of a packing changes message: the one
+// staff chose ("" none), and whether it is the customer's from now on.
+type messageLanguage struct {
+	language locale.Locale
+	remember bool
+}
+
 // itemsChangedData is oms.sales_order.items_changed's data: everything the
 // message lists. messageKey names the message (the session, or a new key
 // for send again).
-func itemsChangedData(order *omsDomain.SalesOrder, sessionID, messageKey string, resend bool, c omsDomain.ItemsChanged, note string) eventrecord.Data {
+func itemsChangedData(order *omsDomain.SalesOrder, sessionID, messageKey string, resend bool, c omsDomain.ItemsChanged, note string, lang messageLanguage) eventrecord.Data {
 	refunded := make([]map[string]any, len(c.Refunded))
 	for i, r := range c.Refunded {
 		refunded[i] = map[string]any{"line_item_id": r.LineItemID, "name": r.Name, "quantity": r.Quantity, "amount_minor_units": r.AmountMinorUnits, "reason": r.Reason}
@@ -132,10 +155,17 @@ func itemsChangedData(order *omsDomain.SalesOrder, sessionID, messageKey string,
 	for i, e := range c.Extras {
 		extras[i] = map[string]any{"name": e.Name, "quantity": e.Quantity, "free": e.Free}
 	}
-	return eventrecord.Data{
+	data := eventrecord.Data{
 		"sales_order_id": order.ID, "packing_session_id": sessionID, "message_key": messageKey, "resend": resend,
 		"change_kind": string(c.Kind()), "currency_code": order.CurrencyCode,
 		"refunded_items": refunded, "replaced_items": replaced, "extra_items": extras,
 		"refund_total_minor_units": c.RefundTotal(), "staff_note": note,
 	}
+	if lang.language != "" {
+		data["message_language"] = string(lang.language)
+		if lang.remember && order.CustomerID != nil {
+			data["remember_language"], data["customer_id"] = true, *order.CustomerID
+		}
+	}
+	return data
 }

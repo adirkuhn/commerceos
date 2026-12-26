@@ -115,3 +115,25 @@ func TestResetMessageTemplateHandler_errors(t *testing.T) {
 		assert.Contains(t, w.Body.String(), `"code":"`+tc.code+`"`)
 	}
 }
+
+// Each default carries its built-in words in every language: what "start
+// from the built-in text" fills a missing language with.
+func TestListMessageTemplateDefaultsHandler_hasTheBuiltInWordsInEveryLanguage(t *testing.T) {
+	w := doRequest(newTestRouter(defaultsHandler(&stubListDefaults{out: mcDomain.DefaultTemplates(locale.Dutch)}, nil)),
+		http.MethodGet, "/api/v1/message-template-defaults", "")
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data []genmc.MessageTemplateDefault `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	require.NotEmpty(t, body.Data)
+	d := body.Data[0]
+	require.NotNil(t, d.TextLanguage)
+	assert.Equal(t, "nl", *d.TextLanguage)
+	require.NotNil(t, d.Texts)
+	builtIn := mcDomain.DefaultTexts(d.Key)
+	for _, l := range []locale.Locale{locale.English, locale.Dutch, locale.Portuguese} {
+		assert.Equal(t, builtIn[l].Subject, (*d.Texts)[string(l)].Subject, l)
+	}
+}

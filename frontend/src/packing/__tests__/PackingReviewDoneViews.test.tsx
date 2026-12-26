@@ -59,7 +59,8 @@ describe('PackingReviewView', () => {
   it('shows "Message the customer" with the changes', () => {
     renderReview(refunded, {
       preview: { change_kind: 'refund', default_on: true, message: { state: 'no_recipient', template_name: 'Item refunded', channel: 'email', recipient: '', subject: '', body: '' } },
-      loading: false, error: '', ready: false, send: false, setSend: vi.fn(), note: '', setNote: vi.fn(), choice: () => ({ send: false, note: '' }),
+      loading: false, error: '', ready: false, send: false, setSend: vi.fn(), note: '', setNote: vi.fn(),
+      language: '', languageChosen: false, setLanguage: vi.fn(), remember: false, setRemember: vi.fn(), choice: () => ({ send: false, note: '' }),
     })
     const block = screen.getByRole('region', { name: 'Message the customer' })
     expect(block).toHaveTextContent("This customer has no email address or WhatsApp number, so they can't be told.")

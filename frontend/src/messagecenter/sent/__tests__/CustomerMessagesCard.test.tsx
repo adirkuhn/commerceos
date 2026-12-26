@@ -18,7 +18,7 @@ import { CustomerMessagesCard } from '../CustomerMessagesCard'
 const summary: SentEmailSummary = {
   id: 'm1', source: 'automation', channel: 'email', recipient: 'ana@example.com', subject: 'Welcome back', status: 'sent', reason: '',
   rule_id: 'r1', template_id: 't1', trigger_subject: '', invoice_id: '', invoice_number: '', credit_note: false,
-  quote_id: '', quote_number: '', sales_order_id: '', order_number: '', customer_id: 'c-1', customer_name: 'Ana Silva', sent_by: '',
+  quote_id: '', quote_number: '', sales_order_id: '', order_number: '', customer_id: 'c-1', customer_name: 'Ana Silva', sent_by: '', language: '',
   created_at: '2026-12-20T10:00:00Z', reads: [],
 }
 const exported: SentEmail[] = [{ ...summary, html_body: '<p>Welcome back</p>' }]

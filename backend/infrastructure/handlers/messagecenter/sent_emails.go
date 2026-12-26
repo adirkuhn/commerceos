@@ -150,7 +150,7 @@ func toGenSentEmail(e mcDomain.SentEmail) genmc.SentEmail {
 		Id: s.Id, Source: s.Source, Channel: s.Channel, Recipient: s.Recipient, Subject: s.Subject, Status: s.Status, Reason: s.Reason,
 		RuleId: s.RuleId, TemplateId: s.TemplateId, TriggerSubject: s.TriggerSubject, InvoiceId: s.InvoiceId, InvoiceNumber: s.InvoiceNumber,
 		CreditNote: s.CreditNote, QuoteId: s.QuoteId, QuoteNumber: s.QuoteNumber, SalesOrderId: s.SalesOrderId, OrderNumber: s.OrderNumber,
-		CustomerId: s.CustomerId, CustomerName: s.CustomerName, SentBy: s.SentBy, CreatedAt: s.CreatedAt, HtmlBody: e.HTMLBody, Reads: s.Reads,
+		CustomerId: s.CustomerId, CustomerName: s.CustomerName, SentBy: s.SentBy, Language: s.Language, CreatedAt: s.CreatedAt, HtmlBody: e.HTMLBody, Reads: s.Reads,
 	}
 }
 
@@ -184,7 +184,7 @@ func toGenSentEmailSummary(e mcDomain.SentEmail) genmc.SentEmailSummary {
 		Id: e.ID, Source: genmc.SentEmailSource(e.Source), Channel: genmc.SentMessageChannel(channel), Recipient: e.Recipient, Subject: e.Subject,
 		Status: genmc.SentEmailStatus(e.Status), Reason: e.Reason, RuleId: e.RuleID, TemplateId: e.TemplateID, TriggerSubject: e.TriggerSubject,
 		InvoiceId: e.InvoiceID, InvoiceNumber: e.InvoiceNumber, CreditNote: e.CreditNote, QuoteId: e.QuoteID, QuoteNumber: e.QuoteNumber,
-		SalesOrderId: e.SalesOrderID, OrderNumber: e.OrderNumber, CustomerId: e.CustomerID, CustomerName: e.CustomerName, SentBy: e.SentBy,
+		SalesOrderId: e.SalesOrderID, OrderNumber: e.OrderNumber, CustomerId: e.CustomerID, CustomerName: e.CustomerName, SentBy: e.SentBy, Language: string(e.Language),
 		CreatedAt: e.CreatedAt, Reads: toGenReads(e.Reads),
 	}
 }

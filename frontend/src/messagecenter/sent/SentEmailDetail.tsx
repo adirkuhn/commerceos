@@ -12,7 +12,7 @@ import { triggerLabels } from '../triggerLabels'
 import type { TriggerSubject } from '../types'
 import * as api from '../api'
 import { isDocumentEmail, sentReason, sentSourceLabels } from './sentLabels'
-import { ChannelBadge, CustomerLink, DocumentLink, OrderLink, SentStatus } from './sentParts'
+import { ChannelBadge, CustomerLink, DocumentLink, MessageLanguage, OrderLink, SentStatus } from './sentParts'
 
 interface Props {
   id: string
@@ -66,6 +66,7 @@ export function SentEmailDetail({ id, onBack, onDeleted }: Props) {
             <dt className="text-ink-4">{t('sent.colDate')}</dt><dd className="text-ink-2">{formatDateTime(email.created_at)}</dd>
             <dt className="text-ink-4">{t('sent.colChannel')}</dt><dd className="text-ink-2"><ChannelBadge channel={email.channel} /></dd>
             <dt className="text-ink-4">{t('sent.colRecipient')}</dt><dd className="text-ink-2">{email.recipient || '—'}</dd>
+            <dt className="text-ink-4">{t('sent.colLanguage')}</dt><dd className="text-ink-2"><MessageLanguage language={email.language} /></dd>
             {email.customer_id && <><dt className="text-ink-4">{t('sent.colCustomer')}</dt><dd className="text-ink-2"><CustomerLink e={email} /></dd></>}
             <dt className="text-ink-4">{t('sent.colSource')}</dt>
             <dd className="text-ink-2">

@@ -237,5 +237,58 @@ func TestSeedMessageCenterDefaults_alsoTopsUpShopsMissingNewDefaults(t *testing.
 	require.NoError(t, uc.Execute(context.Background()))
 
 	assert.Equal(t, []string{"t-new", "t-old"}, ensurer.tenants)
-	assert.ElementsMatch(t, mcDomain.DefaultKeys(), setup.gotKeys)
+	assert.ElementsMatch(t, append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey), setup.gotKeys)
+}
+
+// Once, a shop's built-in templates it never edited get the built-in
+// words in the other languages; one it edited keeps every word and has
+// the other languages missing (#297 part 4).
+func TestEnsureMessageCenterDefaults_fillsTheOtherLanguagesOfUneditedBuiltIns(t *testing.T) {
+	builtIn := func(key string, lang locale.Locale) mcDomain.MessageTemplate {
+		d, ok := mcDomain.DefaultTemplateFor(key, lang)
+		require.True(t, ok)
+		tmpl := d.Template
+		// As the migration left it: its words in the shop's language,
+		// nothing translated.
+		tmpl.ID, tmpl.Translations = "t-"+key, nil
+		return tmpl
+	}
+	unedited := builtIn(mcDomain.DefaultOrderStatus, locale.Dutch)
+	edited := builtIn(mcDomain.DefaultOrderShipped, locale.Dutch)
+	edited.Subject = "Je pakket komt eraan!"
+	designed := builtIn(mcDomain.DefaultRefundIssued, locale.Dutch)
+	designed.Design = []byte(`{"pages":[]}`)
+	// Seeded in English before the shop switched to Dutch.
+	english := builtIn(mcDomain.DefaultItemRefunded, locale.English)
+	english.TextLanguage = locale.Dutch
+	own := mcDomain.MessageTemplate{ID: "t-own", Name: "Mine", Body: "<p>Hoi</p>", TextLanguage: locale.Dutch}
+
+	templates := &stubMessageTemplateRepo{all: []mcDomain.MessageTemplate{unedited, edited, designed, english, own}}
+	setup := &stubSetupRepo{seeded: true, given: mcDomain.DefaultKeys()}
+	outbox := &eventrecordtest.Outbox{}
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 2), templates, &stubAutomationRuleRepo{}, setup, outbox, dutchSettings())
+
+	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
+
+	require.Len(t, templates.updated, 2, "only the unedited built-ins")
+	filled := templates.updated[0]
+	assert.Equal(t, unedited.ID, filled.ID)
+	assert.Equal(t, unedited.Text(), filled.Text(), "not a word of its own changed")
+	assert.Equal(t, locale.Dutch, filled.TextLanguage)
+	assert.Equal(t, mcDomain.DefaultTexts(mcDomain.DefaultOrderStatus)[locale.English], filled.Translations[locale.English])
+	assert.Equal(t, mcDomain.DefaultTexts(mcDomain.DefaultOrderStatus)[locale.Portuguese], filled.Translations[locale.Portuguese])
+	assert.Empty(t, filled.Missing(locale.Dutch))
+
+	again := templates.updated[1]
+	assert.Equal(t, english.ID, again.ID)
+	assert.Equal(t, locale.English, again.TextLanguage, "its words are English: it says so now")
+	assert.Contains(t, again.Translations, locale.Dutch)
+
+	assert.Equal(t, []locale.Locale{locale.English, locale.Portuguese}, edited.Missing(locale.Dutch), "the edited one has the others missing")
+	require.Len(t, outbox.Events, 2)
+	assert.Equal(t, "messagecenter.message_template.updated", outbox.Events[0].Subject)
+
+	templates.updated = nil
+	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
+	assert.Empty(t, templates.updated, "once per shop")
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -90,4 +91,17 @@ func TestUploadTemplateImage_storageErrorPropagates(t *testing.T) {
 	uc := appmc.NewUploadTemplateImageUseCase(&fakeImageStorage{err: boom})
 	_, err := uc.Execute(tenant.WithTenantID(context.Background(), "tenant-1"), bytes.NewReader(pngBytes))
 	assert.ErrorIs(t, err, boom)
+}
+
+// A language's tab previews with the status name in its language.
+func TestPreviewTemplate_inALanguage(t *testing.T) {
+	uc := appmc.NewPreviewTemplateUseCase(newMockGormDB(t, 1), fixedProfile{&settingsDomain.CompanyProfile{}})
+	out, err := uc.Execute(context.Background(), appmc.PreviewTemplateInput{
+		TriggerSubject: "oms.sales_order.status_changed", Subject: "{{order_status_label}}", Body: "<p>x</p>", Language: locale.Dutch,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, mcDomain.OrderStatusLabel("processing", locale.Dutch), out.Subject)
+
+	_, err = uc.Execute(context.Background(), appmc.PreviewTemplateInput{TriggerSubject: "oms.sales_order.status_changed", Language: "de"})
+	assert.ErrorIs(t, err, mcDomain.ErrTemplateLanguageInvalid)
 }

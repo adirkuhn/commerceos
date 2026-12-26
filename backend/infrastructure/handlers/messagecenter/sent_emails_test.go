@@ -13,6 +13,7 @@ import (
 
 	genmc "github.com/adirkuhn/commerceos/api/messagecenter"
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	mchandler "github.com/adirkuhn/commerceos/infrastructure/handlers/messagecenter"
 )
@@ -57,7 +58,7 @@ var sentAt = time.Date(2026, 10, 12, 9, 30, 0, 0, time.UTC)
 func TestListSentEmailsHandler_passesFiltersAndReturnsThePage(t *testing.T) {
 	list := &stubListSent{out: &appmc.SentEmailPage{Total: 3, Page: 2, PerPage: 1, Items: []mcDomain.SentEmail{{
 		ID: "e1", Source: mcDomain.SentEmailSourceAutomation, Recipient: "ana@example.com", Subject: "Order", Status: mcDomain.SentEmailSkipped,
-		Reason: mcDomain.SkipNoRecipient, RuleID: "r1", TemplateID: "t1", TriggerSubject: "storefront.order.placed", CreatedAt: sentAt,
+		Reason: mcDomain.SkipNoRecipient, RuleID: "r1", TemplateID: "t1", TriggerSubject: "storefront.order.placed", Language: locale.Dutch, CreatedAt: sentAt,
 	}}}}
 
 	w := doRequest(newTestRouter(sentHandler(list, nil, nil)), http.MethodGet,
@@ -79,7 +80,7 @@ func TestListSentEmailsHandler_passesFiltersAndReturnsThePage(t *testing.T) {
 	require.Len(t, body.Data.Items, 1)
 	assert.Equal(t, genmc.SentEmailSummary{
 		Id: "e1", Source: genmc.Automation, Channel: genmc.SentMessageChannelEmail, Recipient: "ana@example.com", Subject: "Order", Status: genmc.Skipped,
-		Reason: "no_recipient", RuleId: "r1", TemplateId: "t1", TriggerSubject: "storefront.order.placed", CreatedAt: sentAt, Reads: []genmc.SentEmailRead{},
+		Reason: "no_recipient", RuleId: "r1", TemplateId: "t1", TriggerSubject: "storefront.order.placed", Language: "nl", CreatedAt: sentAt, Reads: []genmc.SentEmailRead{},
 	}, body.Data.Items[0])
 }
 

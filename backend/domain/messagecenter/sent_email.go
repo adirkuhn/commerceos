@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/sendstate"
 )
@@ -132,6 +133,9 @@ type SentEmail struct {
 	CustomerName string
 	// SentBy is the user who sent it; empty for a rule or the system.
 	SentBy string
+	// Language is the language the message was written in (#297 part 4);
+	// "" for one sent before languages were kept.
+	Language locale.Locale
 	// MessageID is the email's Message-ID header, when it has one.
 	MessageID string
 	// Reads are its recipients whose mail app said it was displayed (read

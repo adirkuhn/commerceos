@@ -32,6 +32,23 @@ func NewCustomerLanguageUseCase(db *gorm.DB, languages customersDomain.LanguageS
 // returns the customers whose language changed; an id that is no
 // customer is skipped.
 func (uc *CustomerLanguageUseCase) Set(ctx context.Context, ids []string, language string) ([]string, error) {
+	return uc.set(ctx, ids, language, eventrecord.Data{"reason": customersDomain.LanguageSetByStaff})
+}
+
+// RememberFromMessage makes language customer customerID's language:
+// staff chose it for a message about order orderID and asked to remember
+// it -- replacing the one the customer had, as staff setting it does. A
+// guest or no language changes nothing.
+func (uc *CustomerLanguageUseCase) RememberFromMessage(ctx context.Context, customerID, orderID, language string) error {
+	if customerID == "" || language == "" {
+		return nil
+	}
+	_, err := uc.set(ctx, []string{customerID}, language,
+		eventrecord.Data{"reason": customersDomain.LanguageFromMessage, "sales_order_id": orderID})
+	return err
+}
+
+func (uc *CustomerLanguageUseCase) set(ctx context.Context, ids []string, language string, data eventrecord.Data) ([]string, error) {
 	if !customersDomain.ValidLanguage(language) {
 		return nil, fmt.Errorf("setCustomerLanguages: %w", customersDomain.ErrInvalidDocumentLanguage)
 	}
@@ -47,8 +64,7 @@ func (uc *CustomerLanguageUseCase) Set(ctx context.Context, ids []string, langua
 		}
 		for _, c := range changes {
 			if err := eventrecord.Record(ctx, uc.outbox, events.CustomerUpdated, c.ID,
-				eventrecord.NewChanges().Set("document_language", c.Before, language),
-				eventrecord.Data{"reason": customersDomain.LanguageSetByStaff}); err != nil {
+				eventrecord.NewChanges().Set("document_language", c.Before, language), data); err != nil {
 				return err
 			}
 			changed = append(changed, c.ID)

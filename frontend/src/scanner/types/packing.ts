@@ -99,9 +99,17 @@ export interface CompletePackingResult {
 
 // Staff's choice on the review screen to tell the customer what packing
 // refunded or replaced (#297). send left out: the order's default.
+// The languages a customer message can be written in (#297 part 4).
+export type MessageLanguage = 'en' | 'nl' | 'pt-BR'
+
 export interface PackingCustomerMessageChoice {
   send?: boolean
   note?: string
+  // Staff's choice of language for this message; left out, the customer's,
+  // the order's or the shop's.
+  language?: MessageLanguage
+  // Make it the customer's language from now on.
+  remember_language?: boolean
 }
 
 export type PackingMessageKind = 'none' | 'refund' | 'replacement' | 'both'
@@ -122,5 +130,9 @@ export interface PackingCustomerMessagePreview {
     subject: string
     // The email's HTML, or the WhatsApp text.
     body: string
+    // The language it is written in, and the one it is for: they differ
+    // when the template has no words in it (then it goes in the shop's).
+    language?: string
+    wanted_language?: string
   } | null
 }

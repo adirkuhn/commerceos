@@ -3,6 +3,7 @@ import { Mail, MessageCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PackingMessageState } from '../../scanner/types'
 import { MAX_CUSTOMER_NOTE, type PackingCustomerMessage } from './usePackingCustomerMessage'
+import { MessageLanguageField } from './MessageLanguageField'
 
 // The scanner (dark) and the admin style the block their own way.
 export interface MessageBlockAppearance {
@@ -83,6 +84,7 @@ export function PackingCustomerMessageBlock({ message, appearance: a }: Props) {
                   placeholder={t('customerMessage.notePlaceholder')} className={a.input}
                 />
               </label>
+              <MessageLanguageField message={message} appearance={a} />
               {m.subject && <p className={a.muted}>{t('customerMessage.subject', { subject: m.subject })}</p>}
               {whatsapp
                 ? <pre className={clsx(a.preview, 'whitespace-pre-wrap p-3 text-sm h-auto max-h-64 overflow-y-auto font-sans')}>{m.body}</pre>

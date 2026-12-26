@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -15,6 +16,9 @@ type PreviewTemplateInput struct {
 	Subject        string
 	Body           string
 	TextBody       string
+	// Language is the language the words are in: the sample's status
+	// name follows it ("" the sample as it is).
+	Language locale.Locale
 }
 
 // PreviewTemplate is a template rendered the way it will be sent.
@@ -41,7 +45,13 @@ func (uc *PreviewTemplateUseCase) Execute(ctx context.Context, in PreviewTemplat
 	if !ok {
 		return nil, fmt.Errorf("previewTemplate: %w", mcDomain.ErrInvalidTriggerSubject)
 	}
+	if in.Language != "" && !in.Language.Valid() {
+		return nil, fmt.Errorf("previewTemplate: %w", mcDomain.ErrTemplateLanguageInvalid)
+	}
 	data := trigger.SampleData()
+	if _, ok := data["order_status_label"]; ok && in.Language != "" {
+		data["order_status_label"] = mcDomain.OrderStatusLabel("processing", in.Language)
+	}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		p, err := uc.profile.Get(ctx)
 		if err != nil {
