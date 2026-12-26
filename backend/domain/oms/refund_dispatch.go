@@ -272,13 +272,14 @@ func (r SalesOrderRefund) InFlight(now time.Time) bool {
 }
 
 // CanTryAgain: staff may have it sent again -- failed (a clear refusal),
-// or checked by hand once the route confirmed it has no such refund.
+// or checked by hand once the route confirmed it has no such refund (or
+// has it no more: disappeared).
 func (r SalesOrderRefund) CanTryAgain() bool {
 	switch r.Dispatch() {
 	case DispatchFailed:
 		return r.Route != ""
 	case DispatchCheckByHand:
-		return r.Route != "" && (r.CheckOutcome == CheckNoneFound || r.CheckOutcome == CheckCandidate)
+		return r.Route != "" && (r.CheckOutcome == CheckNoneFound || r.CheckOutcome == CheckCandidate || r.CheckOutcome == CheckDisappeared)
 	}
 	return false
 }

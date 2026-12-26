@@ -60,7 +60,8 @@ type RefundModeRoute interface {
 // recorded or paid there is never sent again), and waiting by hand,
 // failed (a clear refusal: no money moved), or checked by hand where
 // nothing went out (never sent) or the route was read and has nothing that
-// could be it (none found). The job reads the route again before it sends.
+// could be it (none found), or has it no more after it was paid
+// (disappeared). The job reads the route again before it sends.
 func (r SalesOrderRefund) StaffSendable(now time.Time) error {
 	if r.InFlight(now) {
 		return ErrRefundBeingSent
@@ -71,7 +72,7 @@ func (r SalesOrderRefund) StaffSendable(now time.Time) error {
 	switch r.Dispatch() {
 	case DispatchByHand, DispatchFailed:
 	case DispatchCheckByHand:
-		if r.CheckOutcome != CheckNeverSent && r.CheckOutcome != CheckNoneFound {
+		if r.CheckOutcome != CheckNeverSent && r.CheckOutcome != CheckNoneFound && r.CheckOutcome != CheckDisappeared {
 			return ErrRefundNotSendable
 		}
 	default:

@@ -71,7 +71,9 @@ type SalesOrderRefund struct {
 	// when the job may take it again. DispatchNote is staff's reason to
 	// dismiss or undo. SendMode is how staff chose to send it to its
 	// route (refund_staff_send.go), "" when they did not: then the
-	// route's own policy decides.
+	// route's own policy decides. RecheckDueAt is when a refund paid
+	// automatically is read again in its route (refund_recheck.go), nil
+	// when it is not; RecheckedAt when that was done.
 	Route                   string
 	DispatchState           DispatchState
 	Attempts                int
@@ -88,6 +90,8 @@ type SalesOrderRefund struct {
 	NotBefore               *time.Time
 	DispatchNote            string
 	SendMode                RefundSendMode
+	RecheckDueAt            *time.Time
+	RecheckedAt             *time.Time
 }
 
 // IsOpen reports whether the customer is still owed this refund.
