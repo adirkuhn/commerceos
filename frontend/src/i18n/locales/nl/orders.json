@@ -523,7 +523,11 @@
       "lastError": "Laatste antwoord: {{error}}",
       "byHandWhy": "Waarom met de hand: {{reason}}",
       "via": "via {{route}}",
-      "note": "Reden: {{note}}"
+      "note": "Reden: {{note}}",
+      "recheckDue": "{{route}} wordt op {{date}} opnieuw gecontroleerd: een betaalprovider kan de terugbetaling nog weigeren.",
+      "rechecked": "Op {{date}} opnieuw gecontroleerd in {{route}}: de terugbetaling staat er nog.",
+      "disappeared": "De terugbetaling is weg in {{route}}: de betaalprovider heeft haar mogelijk geweigerd. Controleer de provider en betaal de klant daarna handmatig terug of verstuur haar opnieuw.",
+      "disappearedOn": "Op {{date}} opnieuw gecontroleerd: de terugbetaling is weg in {{route}}. De betaalprovider heeft haar mogelijk geweigerd. Controleer de provider en betaal de klant daarna handmatig terug of verstuur haar opnieuw."
     },
     "route": {
       "woocommerce": "WooCommerce",
