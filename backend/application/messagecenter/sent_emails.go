@@ -155,6 +155,13 @@ func NewRecordingEmailClient(inner messaging.Client, keeper sentMessageKeeper, s
 
 var _ messaging.Client = (*RecordingEmailClient)(nil)
 
+var _ messaging.SenderAddresser = (*RecordingEmailClient)(nil)
+
+// SenderAddress is the address the client it wraps sends as.
+func (c *RecordingEmailClient) SenderAddress(ctx context.Context) (string, error) {
+	return messaging.SenderAddressOf(ctx, c.inner)
+}
+
 // Send gives msg its Message-ID (kept with it), saves it and sends it.
 // None of the kinds sent through it ask for a read receipt (see
 // SentEmailSource.AsksReadReceipt).

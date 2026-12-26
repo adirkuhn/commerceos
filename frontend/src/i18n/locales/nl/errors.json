@@ -442,6 +442,7 @@
   "SENT_EMAIL_INVALID_FILTER": "Onbekend status- of bronfilter.",
   "SENT_EMAIL_IDS_REQUIRED": "Kies minstens één e-mail om te verwijderen.",
   "SENT_EMAIL_KEEP_DAYS": "Bewaar berichten voor altijd, of 1 tot 36500 dagen.",
+  "READ_RECEIPT_ADDRESS": "Leesbevestigingen gaan naar één geldig e-mailadres.",
   "SENT_EMAIL_CUSTOMER_REQUIRED": "Kies de klant van wie je de berichten wilt exporteren of wissen.",
   "APPEARANCE_INVALID_LOOK": "Kies Ticket Wallet of Graphite als standaardstijl.",
   "APPEARANCE_INVALID_CORNERS": "Kies scherpe, normale of ronde hoeken.",

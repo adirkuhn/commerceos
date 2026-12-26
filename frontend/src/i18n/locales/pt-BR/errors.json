@@ -442,6 +442,7 @@
   "SENT_EMAIL_INVALID_FILTER": "Filtro de status ou origem desconhecido.",
   "SENT_EMAIL_IDS_REQUIRED": "Escolha pelo menos um e-mail para excluir.",
   "SENT_EMAIL_KEEP_DAYS": "Guarde as mensagens para sempre, ou de 1 a 36500 dias.",
+  "READ_RECEIPT_ADDRESS": "As confirmações de leitura vão para um único endereço de e-mail válido.",
   "SENT_EMAIL_CUSTOMER_REQUIRED": "Escolha o cliente cujas mensagens deseja exportar ou apagar.",
   "APPEARANCE_INVALID_LOOK": "Escolha Ticket Wallet ou Graphite como estilo padrão.",
   "APPEARANCE_INVALID_CORNERS": "Escolha cantos retos, normais ou arredondados.",

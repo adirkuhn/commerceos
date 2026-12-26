@@ -146,6 +146,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/lm2license"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/noop"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
+	"github.com/adirkuhn/commerceos/infrastructure/messaging/tenantmail"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	ocrclient "github.com/adirkuhn/commerceos/infrastructure/ocr"
 	"github.com/adirkuhn/commerceos/infrastructure/publishers"
@@ -352,7 +353,16 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	// to the other modules' routes — same reasoning as pmsGroup above.
 	messagecenterGroup := v1.Group("")
 	messagecenterGroup.Use(middleware.OpenAPIValidator(messagecenterSpec))
-	messagecenterhandler.Register(messagecenterGroup, db, publicFiles)
+	// The shop's emails go out as its own email connection, else the
+	// platform's: the read receipt settings show that address.
+	var messagecenterPlatformEmail messaging.Client = noop.Client{}
+	if cfg.SMTPHost != "" {
+		messagecenterPlatformEmail = smtp.NewClient(smtp.Config{
+			Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword, From: cfg.SMTPFrom,
+		})
+	}
+	messagecenterhandler.Register(messagecenterGroup, db, publicFiles,
+		tenantmail.New(db, repositories.NewConnectionRepo(db), cfg.IntegrationsEncryptionSecret, smtp.NewClientFactory(), messagecenterPlatformEmail))
 
 	emailintegrationSpec, err := genemailintegration.GetSpec()
 	if err != nil {

@@ -525,6 +525,10 @@ func main() {
 		DB: db, Mailboxes: repositories.NewIncomingMailboxRepo(db), Dialer: emailininfra.IMAP{}, Secret: cfg.IntegrationsEncryptionSecret,
 		Parse: emailininfra.Parse, BodyPDF: emailininfra.BodyPDF, Documents: incomingByMail, Senders: mailFilters, Skipped: mailFilters,
 		Notifier: notifyUC, Outbox: outboxRepo,
+		// Read receipts for the shop's emails mark them read, never
+		// become documents.
+		ParseReceipt: emailininfra.ParseReceipt,
+		Receipts:     messagecenterapp.NewRecordReadReceiptUseCase(db, repositories.NewReadReceiptRepo(db), outboxRepo, time.Now),
 	})
 
 	// Live bank connections: read once a day, consents warned of a week
@@ -679,7 +683,10 @@ func main() {
 		connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret,
 		smtp.NewClientFactory(), automationEmailClient,
 		notificationsapp.NewCategoryEmailRecipientsUseCase(db, repositories.NewNotificationPreferencesRepo(db)),
-	).WithEmailHistory(recordSentEmailUC)
+	).WithEmailHistory(recordSentEmailUC).
+		// Emails to the customer ask for a read receipt, unless the shop
+		// switched them off.
+		WithReadReceipts(messagecenterapp.NewReadReceiptStamper(db, repositories.NewReadReceiptSettingsRepo(db)))
 	for _, subject := range mcDomain.KnownTriggerSubjects() {
 		automationEngineConsumer := consumers.NewAutomationEngineConsumer(subject, processedEventRepo, evaluateAutomationRulesUC, js)
 		// JetStream durable names may not contain "." (see nats.go's
