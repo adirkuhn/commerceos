@@ -313,9 +313,9 @@ type Candidate struct {
 	OpenMinor int64
 	Currency  string
 	DueDate   *time.Time
-	// Date is the document's own date (an invoice's issue date): a
-	// transaction near it counts as near too. Only the document side's
-	// search sets it; the bank side goes by the due date alone.
+	// Date is the document's own date (an invoice's issue date, an
+	// incoming document's document date): a transaction near it counts as
+	// near too, as many pay on the day they get the document.
 	Date      *time.Time
 	PartyName string
 	PartyIBAN string

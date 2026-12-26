@@ -289,3 +289,60 @@ func TestSyncer_looksForMatchesAfterReadingTheBanks(t *testing.T) {
 	assert.Equal(t, 1, count.looked)
 	assert.Contains(t, fd.outbox.Subjects(), "bank.match_proposals.updated")
 }
+
+// paidOnIssueDate is an issued invoice dated today, due after the payment
+// term: a customer who pays at once pays far from the due date.
+func (d matchDeps) paidOnIssueDate(id, number string, termDays int) *invoices.Invoice {
+	inv := d.issuedInvoice(id, number)
+	issued, due := now, now.AddDate(0, 0, termDays)
+	inv.IssueDate, inv.DueDate = &issued, &due
+	return inv
+}
+
+func TestProposals_invoicePaidOnItsIssueDate(t *testing.T) {
+	for _, term := range []int{14, 30, 60} {
+		svc, d, p, acc := setupProposals(t)
+		d.paidOnIssueDate("inv-1", "2026-0001", term)
+
+		tx, err := svc.CreateTransaction(shopCtx(), acc, banking.TransactionInput{BookingDate: now, AmountMinor: 12100,
+			CounterpartyName: "Jan Voorbeeld", Description: "thanks"})
+		require.NoError(t, err)
+
+		open := p.open()
+		require.Len(t, open, 1, "term %d days", term)
+		assert.Equal(t, tx.ID, open[0].TransactionID)
+		assert.Equal(t, "inv-1", open[0].TargetID)
+		assert.Contains(t, open[0].Reasons, banking.ReasonDate, "near its issue date")
+	}
+}
+
+func TestProposals_incomingDocumentPaidOnItsDocumentDate(t *testing.T) {
+	for _, term := range []int{14, 30, 60} {
+		svc, d, p, acc := setupProposals(t)
+		doc := d.bookedBill("bill-1", "")
+		dated, due := now, now.AddDate(0, 0, term)
+		doc.DocumentDate, doc.DueDate = &dated, &due
+
+		tx, err := svc.CreateTransaction(shopCtx(), acc, banking.TransactionInput{BookingDate: now, AmountMinor: -6050,
+			CounterpartyName: "Example Cloud", Description: "hosting"})
+		require.NoError(t, err)
+
+		open := p.open()
+		require.Len(t, open, 1, "term %d days", term)
+		assert.Equal(t, tx.ID, open[0].TransactionID)
+		assert.Equal(t, "bill-1", open[0].TargetID)
+		assert.Contains(t, open[0].Reasons, banking.ReasonDate, "near its document date")
+	}
+}
+
+func TestProposals_notForTwoInvoicesOfTheCustomerNearThePayment(t *testing.T) {
+	svc, d, p, acc := setupProposals(t)
+	d.paidOnIssueDate("inv-1", "2026-0001", 30)
+	d.paidOnIssueDate("inv-2", "2026-0002", 30)
+
+	_, err := svc.CreateTransaction(shopCtx(), acc, banking.TransactionInput{BookingDate: now, AmountMinor: 12100,
+		CounterpartyName: "Jan Voorbeeld", Description: "thanks"})
+	require.NoError(t, err)
+
+	assert.Empty(t, p.open(), "either could be the one paid")
+}

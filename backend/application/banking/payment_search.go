@@ -167,7 +167,6 @@ func (s *Service) paymentTarget(ctx context.Context, in PaymentSearchInput) (ban
 			}
 		}
 		c := invoiceCandidate(*inv, open, ibans)
-		c.Date = inv.IssueDate
 		return target(c, banking.TargetInvoice, inv.ID, inv.Number, inv.Currency, open, waiting)
 	case in.IncomingID != "" && in.InvoiceID == "":
 		d, err := s.incoming.Get(ctx, in.IncomingID)
@@ -195,7 +194,6 @@ func (s *Service) paymentTarget(ctx context.Context, in PaymentSearchInput) (ban
 			}
 		}
 		c := incomingCandidate(*d, open, ibans, inBatch)
-		c.Date = d.DocumentDate
 		return target(c, banking.TargetIncoming, d.ID, d.Reference, d.Currency, open, waiting)
 	}
 	return banking.Candidate{}, PaymentTarget{}, banking.ErrSearchTarget
