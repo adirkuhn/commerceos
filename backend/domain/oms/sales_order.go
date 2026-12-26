@@ -171,7 +171,7 @@ type SalesOrder struct {
 	// else the shop's default.
 	SenderIdentityID *string
 
-	CurrencyCode            string
+	CurrencyCode string
 	// DiscountTotalMinorUnits is the order-level discount (a coupon, a
 	// discount at the till), already spread over the goods lines' totals
 	// (see SpreadDiscount): shown, never taken off again.
@@ -183,10 +183,10 @@ type SalesOrder struct {
 	// order charges is its charge lines (ChargeTotalsOf). The columns go
 	// once every order has its charge lines.
 	ShippingTotalMinorUnits int64
-	FeeLabel           string
-	FeeTotalMinorUnits int64
-	TaxTotalMinorUnits int64
-	TotalMinorUnits    int64
+	FeeLabel                string
+	FeeTotalMinorUnits      int64
+	TaxTotalMinorUnits      int64
+	TotalMinorUnits         int64
 
 	PaymentMethod      string
 	PaymentMethodTitle string
