@@ -372,6 +372,19 @@ type PackingSessionRepository interface {
 	ListActiveBySalesOrders(ctx context.Context, salesOrderIDs []string) ([]PackingSession, error)
 }
 
+// PackingCustomerMessageRepository keeps what packing tells the customer
+// (#297): staff's choice per session, and what it covered.
+type PackingCustomerMessageRepository interface {
+	// SaveCustomerMessage stores staff's choice and note on the session.
+	SaveCustomerMessage(ctx context.Context, sessionID string, notify bool, note string) error
+	// LatestCompletedBySalesOrder is the order's last completed packing
+	// session; nil (no error) when none.
+	LatestCompletedBySalesOrder(ctx context.Context, salesOrderID string) (*PackingSession, error)
+	// RefundToldToCustomer reports whether a packing session of the order
+	// with the customer message on refunded (part of) the line.
+	RefundToldToCustomer(ctx context.Context, salesOrderID, lineItemID string) (bool, error)
+}
+
 // PackScanRepository is PickScanRepository without the replay bookkeeping
 // (see PackScan's doc comment for why none is needed).
 type PackScanRepository interface {

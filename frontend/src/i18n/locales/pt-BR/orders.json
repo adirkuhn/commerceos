@@ -388,7 +388,8 @@
     "extraFree": "Extra · grátis",
     "extraCharged": "Extra · cobrado",
     "notAdded": "Não adicionado (sem estoque): {{product}} × {{quantity}}",
-    "atPicking": "na separação"
+    "atPicking": "na separação",
+    "notReplaced": "Não substituído (sem estoque, enviado sem): {{product}} × {{quantity}}"
   },
   "edit": {
     "title": "Editar pedido #{{number}}",

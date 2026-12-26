@@ -144,13 +144,21 @@ func (h *Handler) CompletePacking(c *gin.Context, id genoms.Id) {
 			resolutions[scanID] = appoms.StockShortfallResolution(r)
 		}
 	}
-	result, err := h.completePacking.Execute(c.Request.Context(), appoms.CompletePackingInput{
-		SessionID: id, CompletedBy: completedBy, Resolutions: resolutions,
-	})
+	in := appoms.CompletePackingInput{SessionID: id, CompletedBy: completedBy, Resolutions: resolutions}
+	if m := req.CustomerMessage; m != nil {
+		in.CustomerMessage.Send = m.Send
+		if m.Note != nil {
+			in.CustomerMessage.Note = *m.Note
+		}
+	}
+	result, err := h.completePacking.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {
 		return
 	}
 	resp := genoms.CompletePackingResult{Completed: result.Completed}
+	if result.CustomerMessage {
+		resp.CustomerMessage = &result.CustomerMessage
+	}
 	if result.Completed {
 		session := toGenPackingSession(result.Session)
 		resp.Session = &session

@@ -40,6 +40,8 @@ type evalDeps struct {
 	fallback messaging.Client
 	// txs is how many transactions the use case opens (1 by default).
 	txs int
+	// origin is where every order came from (manual when unset).
+	origin integrationsDomain.Origin
 }
 
 type fakeLineItems struct {
@@ -118,7 +120,7 @@ func newEvalUseCase(t *testing.T, d evalDeps) *appmc.EvaluateAutomationRulesUseC
 		d.settings = &settingsDomain.TenantSettings{}
 	}
 	orders := appmc.OrderSources{
-		SalesOrders: d.salesOrders, Origins: manualOrigins{}, Customers: d.customers, LineItems: fakeLineItems{bySO: d.lines},
+		SalesOrders: d.salesOrders, Origins: fixedOrigins{d.origin}, Customers: d.customers, LineItems: fakeLineItems{bySO: d.lines},
 		Shipments: fakeShipments{bySO: d.shipments}, CarrierOverrides: noCarrierOverrides{},
 	}
 	store := appmc.StoreSources{CompanyProfile: fixedProfile{d.profile}, Settings: fixedSettings{d.settings}}
@@ -364,9 +366,14 @@ func TestEvaluateAutomationRules_customerWithNoDestinationForChannel_sendsNothin
 	assert.Empty(t, email.sent)
 }
 
-// manualOrigins: every order was made here (manual).
-type manualOrigins struct{}
+// fixedOrigins: every order came from one origin (made here, manual,
+// when unset).
+type fixedOrigins struct{ origin integrationsDomain.Origin }
 
-func (manualOrigins) Of(_ context.Context, salesOrderID string) (*integrationsDomain.SalesOrderOrigin, error) {
-	return &integrationsDomain.SalesOrderOrigin{SalesOrderID: salesOrderID, Origin: integrationsDomain.OriginManual}, nil
+func (f fixedOrigins) Of(_ context.Context, salesOrderID string) (*integrationsDomain.SalesOrderOrigin, error) {
+	origin := f.origin
+	if origin == "" {
+		origin = integrationsDomain.OriginManual
+	}
+	return &integrationsDomain.SalesOrderOrigin{SalesOrderID: salesOrderID, Origin: origin}, nil
 }

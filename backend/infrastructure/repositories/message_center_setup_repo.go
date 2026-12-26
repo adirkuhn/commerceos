@@ -68,3 +68,58 @@ func (r *MessageCenterSetupRepo) ListUnseededTenants(ctx context.Context) ([]str
 	}
 	return ids, nil
 }
+
+// SeededDefaults reads the tenant's recorded default keys.
+func (r *MessageCenterSetupRepo) SeededDefaults(ctx context.Context) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var keys []string
+	if err := tx.Raw(`SELECT default_key FROM message_center_seeded_defaults WHERE tenant_id = ? ORDER BY default_key`,
+		tenant.IDFromContext(ctx)).Scan(&keys).Error; err != nil {
+		return nil, fmt.Errorf("messageCenterSetupRepo.SeededDefaults: %w", err)
+	}
+	return keys, nil
+}
+
+// ClaimDefault inserts the key's row; a concurrent claim blocks on the
+// primary key until the first commits, then inserts nothing.
+func (r *MessageCenterSetupRepo) ClaimDefault(ctx context.Context, key string, at time.Time) (bool, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return false, err
+	}
+	res := tx.Exec(`INSERT INTO message_center_seeded_defaults (tenant_id, default_key, seeded_at) VALUES (?, ?, ?)
+		ON CONFLICT (tenant_id, default_key) DO NOTHING`, tenant.IDFromContext(ctx), key, at)
+	if res.Error != nil {
+		return false, fmt.Errorf("messageCenterSetupRepo.ClaimDefault: %w", res.Error)
+	}
+	return res.RowsAffected == 1, nil
+}
+
+// ListTenantsMissingDefaults takes the tenants it knows about as
+// ListUnseededTenants does and keeps those lacking a row for any key.
+func (r *MessageCenterSetupRepo) ListTenantsMissingDefaults(ctx context.Context, keys []string) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	var ids []string
+	err = tx.Raw(`
+		SELECT tenant_id::text FROM (
+			SELECT tenant_id FROM tenant_settings
+			UNION SELECT tenant_id FROM message_templates
+			UNION SELECT tenant_id FROM automation_rules
+		) known
+		WHERE (SELECT count(*) FROM message_center_seeded_defaults d
+		       WHERE d.tenant_id = known.tenant_id AND d.default_key IN ?) < ?
+		ORDER BY tenant_id`, keys, len(keys)).Scan(&ids).Error
+	if err != nil {
+		return nil, fmt.Errorf("messageCenterSetupRepo.ListTenantsMissingDefaults: %w", err)
+	}
+	return ids, nil
+}

@@ -684,7 +684,11 @@ func main() {
 	).WithEmailHistory(recordSentEmailUC).
 		// Emails to the customer ask for a read receipt, unless the shop
 		// switched them off.
-		WithReadReceipts(messagecenterapp.NewReadReceiptStamper(db, repositories.NewReadReceiptSettingsRepo(db)))
+		WithReadReceipts(messagecenterapp.NewReadReceiptStamper(db, repositories.NewReadReceiptSettingsRepo(db))).
+		// A refund packing told the customer about (#297) is not "under
+		// review" for them too.
+		WithSuppressor(events.PaymentRefundManualReviewRequired{}.EventName(),
+			appoms.RefundsToldInPacking{Packing: repositories.NewPackingSessionRepo(db)})
 	for _, subject := range mcDomain.KnownTriggerSubjects() {
 		automationEngineConsumer := consumers.NewAutomationEngineConsumer(subject, processedEventRepo, evaluateAutomationRulesUC, js)
 		// JetStream durable names may not contain "." (see nats.go's

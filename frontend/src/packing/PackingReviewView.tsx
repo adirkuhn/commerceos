@@ -7,6 +7,8 @@ import { computeMissingPackItems } from '../scanner/packingProgress'
 import { packingChanges } from '../scanner/packLineBreakdown'
 import { PackingChangesList } from '../scanner/PackingChangesList'
 import { ADMIN_CHANGES } from '../scanner/PackLineChanges'
+import { ADMIN_MESSAGE_BLOCK, PackingCustomerMessageBlock } from './customerMessage/PackingCustomerMessageBlock'
+import type { PackingCustomerMessage } from './customerMessage/usePackingCustomerMessage'
 
 export const ADMIN_CHANGE_CARD = 'rounded-lg bg-raised border border-line px-3 py-2'
 import { shippingAddressLine } from '../oms/salesOrderDisplay'
@@ -21,13 +23,15 @@ interface PackingReviewViewProps {
   completing: boolean
   // The create/print label button, if any.
   labelAction: ReactNode
+  // "Message the customer" about what packing refunds and replaces.
+  customerMessage?: PackingCustomerMessage
   onConfirm: () => void
   onBack: () => void
 }
 
 // "Review before completing": which lines aren't fully packed yet and
 // every change to the order, then confirm (or go back to packing).
-export function PackingReviewView({ token, order, session, error, completing, labelAction, onConfirm, onBack }: PackingReviewViewProps) {
+export function PackingReviewView({ token, order, session, error, completing, labelAction, customerMessage, onConfirm, onBack }: PackingReviewViewProps) {
   const { t } = useTranslation('packing')
   const missing = computeMissingPackItems(session.line_items, session.scans)
   const changes = packingChanges(session.line_items, session.scans, session.skus)
@@ -61,6 +65,7 @@ export function PackingReviewView({ token, order, session, error, completing, la
           </>
         )}
         <PackingChangesList token={token} changes={changes} appearance={ADMIN_CHANGES} cardClassName={ADMIN_CHANGE_CARD} titleClassName="text-sm text-ink-2 pt-2" />
+        {customerMessage && <PackingCustomerMessageBlock message={customerMessage} appearance={ADMIN_MESSAGE_BLOCK} />}
       </div>
       <div className="p-6 border-t border-line shrink-0 space-y-2">
         {error && <p className="text-sm text-danger">{error}</p>}

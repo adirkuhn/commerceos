@@ -177,6 +177,11 @@
     "rules": ["finance.bank_transaction_matches.create"],
     "routes": ["POST /api/v1/bank-transactions/:id/matches"]
   },
+  "salesOrders.resendPackingMessage": {
+    "button": "Sales order: Messages, Send again (the message about what packing refunded or replaced)",
+    "rules": ["oms.sales_orders.resend_packing_message"],
+    "routes": ["POST /api/v1/sales-orders/:id/resend-packing-message"]
+  },
   "salesOrders.markRefundPaid": {
     "button": "Sales order: Refunds, Mark as paid (a refund paid back to the customer)",
     "rules": ["oms.line_item.refund"],

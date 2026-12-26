@@ -385,7 +385,8 @@
     "extraFree": "Extra · gratis",
     "extraCharged": "Extra · betaald",
     "notAdded": "Niet toegevoegd (geen voorraad): {{product}} × {{quantity}}",
-    "atPicking": "bij picken"
+    "atPicking": "bij picken",
+    "notReplaced": "Niet vervangen (geen voorraad, zonder verzonden): {{product}} × {{quantity}}"
   },
   "edit": {
     "title": "Order #{{number}} bewerken",

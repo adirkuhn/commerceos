@@ -441,6 +441,8 @@
   "SENT_EMAIL_NOT_FOUND": "That email isn’t in the history any more.",
   "SENT_EMAIL_INVALID_FILTER": "Unknown status or source filter.",
   "SENT_EMAIL_IDS_REQUIRED": "Choose at least one email to delete.",
+  "PACKING_CUSTOMER_NOTE_TOO_LONG": "The note to the customer can be at most 500 characters.",
+  "PACKING_CUSTOMER_MESSAGE_NONE": "The last packing of this order refunded or replaced nothing, so there is no message to send again.",
   "SENT_EMAIL_KEEP_DAYS": "Keep messages forever, or for 1 to 36500 days.",
   "READ_RECEIPT_ADDRESS": "Read receipts go to one plain, valid email address.",
   "SENT_EMAIL_CUSTOMER_REQUIRED": "Choose the customer whose messages to export or erase.",

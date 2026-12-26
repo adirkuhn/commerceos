@@ -261,7 +261,7 @@ func TestSpreadPOSDiscounts_anOrderSpreadAfterTheBatchWasListedIsLeftOut(t *test
 func TestSpreadPOSDiscounts_aStillOffReadingIsCheckedAgainUnderTheLock(t *testing.T) {
 	f := newSpreadFixture(t, 2, omsDomain.UnspreadPOSDiscount{Order: tillOrder("o1")})
 	ls := f.lines.lines["o1"]
-	ls[0].TotalMinorUnits = 981 // half spread when the batch read it
+	ls[0].TotalMinorUnits = 981                                 // half spread when the batch read it
 	f.orders.find = map[string]*omsDomain.UnspreadPOSDiscount{} // adds up once locked
 
 	res, err := f.uc.Execute(context.Background(), appoms.SpreadPOSDiscountsInput{Apply: true})

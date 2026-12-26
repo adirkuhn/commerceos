@@ -56,6 +56,20 @@ func (s pendingSend) dedupeKey(eventID string) string {
 	return "automation:" + hex.EncodeToString(sum[:])
 }
 
+// messageKey is what tells an event's messages apart: its id, or -- for a
+// trigger whose events name the message they ask for
+// (mcDomain.Trigger.MessageKeyField) -- that name, so the same message
+// asked for twice is sent once.
+func messageKey(trigger mcDomain.Trigger, eventID string, data map[string]any) string {
+	if trigger.MessageKeyField == "" {
+		return eventID
+	}
+	if k, _ := data[trigger.MessageKeyField].(string); strings.TrimSpace(k) != "" {
+		return trigger.Subject + ":" + k
+	}
+	return eventID
+}
+
 // skipKey is an event's rule recorded as skipped, once.
 func skipKey(eventID, ruleID string) string {
 	if eventID == "" {
@@ -92,6 +106,9 @@ type EvaluateAutomationRulesUseCase struct {
 	// receipts gives every email its Message-ID and asks the customer's
 	// for a read receipt; nil gives the Message-ID only.
 	receipts *ReadReceiptStamper
+	// suppressors keep a trigger's customer messages from going when
+	// another message told the customer already (see WithSuppressor).
+	suppressors map[string]messageSuppressor
 	// fallbackEmailClient is used when the tenant has no connected
 	// domain/integrations.ProviderEmail integration -- the platform-level
 	// SMTP client (or noop) cmd/scheduler/main.go already builds from
@@ -134,10 +151,28 @@ func (uc *EvaluateAutomationRulesUseCase) WithReadReceipts(stamper *ReadReceiptS
 	return uc
 }
 
+// messageSuppressor reports whether an event's messages need not go
+// because the customer was told already -- in the engine's transaction.
+type messageSuppressor interface {
+	Suppressed(ctx context.Context, payload map[string]any) (bool, error)
+}
+
+// WithSuppressor keeps subject's messages from going when s says the
+// customer was told already: each matching rule is recorded as skipped
+// (mcDomain.SkipToldAlready).
+func (uc *EvaluateAutomationRulesUseCase) WithSuppressor(subject string, s messageSuppressor) *EvaluateAutomationRulesUseCase {
+	if uc.suppressors == nil {
+		uc.suppressors = map[string]messageSuppressor{}
+	}
+	uc.suppressors[subject] = s
+	return uc
+}
+
 func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, eventID string, payload map[string]any) error {
 	var sends []pendingSend
 	var skipped []mcDomain.SentEmail
 	var conns []integrationsDomain.Connection
+	key := eventID
 
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		rules, err := uc.ruleRepo.ListActiveBySubject(ctx, subject)
@@ -166,6 +201,13 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 		}
 
 		orderID, customerID := links(trigger.Audience.Kind, order)
+		key = messageKey(trigger, eventID, data)
+		suppressed := false
+		if s, ok := uc.suppressors[subject]; ok {
+			if suppressed, err = s.Suppressed(ctx, payload); err != nil {
+				return err
+			}
+		}
 		conns, err = uc.connRepo.ListByTenant(ctx)
 		if err != nil {
 			return err
@@ -188,8 +230,12 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				skipped = append(skipped, mcDomain.SentEmail{
 					Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Subject: renderSubject(template.Subject, data),
 					Status: mcDomain.SentEmailSkipped, Reason: reason, RuleID: rule.ID, TemplateID: template.ID, TriggerSubject: subject,
-					SalesOrderID: orderID, CustomerID: customerID, DedupeKey: skipKey(eventID, rule.ID),
+					SalesOrderID: orderID, CustomerID: customerID, DedupeKey: skipKey(key, rule.ID),
 				})
+			}
+			if suppressed {
+				skip(mcDomain.SkipToldAlready)
+				continue
 			}
 			if !template.Enabled {
 				if slices.Contains(channels, messaging.ChannelEmail) {
@@ -228,7 +274,7 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 	for _, e := range skipped {
 		recordBestEffort(ctx, uc.history, e)
 	}
-	return uc.dispatch(ctx, subject, eventID, sends, conns)
+	return uc.dispatch(ctx, subject, key, sends, conns)
 }
 
 // links are the order a trigger's messages are about and -- for a
@@ -276,6 +322,7 @@ func (uc *EvaluateAutomationRulesUseCase) messageData(ctx context.Context, trigg
 		merge(data, orderVars(order, settings.Language, settings.DateFormat))
 	}
 	merge(data, eventVars(payload, order, settings.Language))
+	merge(data, changeVars(data, order, settings.Language))
 	return data, order, nil
 }
 

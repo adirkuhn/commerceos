@@ -173,7 +173,8 @@
     "reason": {
       "noRecipient": "Ninguém para enviar (sem e-mail do cliente e sem destinatários extras)",
       "templateDisabled": "O modelo está desativado",
-      "unknown": "Pode ou não ter sido enviado. Verifique antes de enviar de novo."
+      "unknown": "Pode ou não ter sido enviado. Verifique antes de enviar de novo.",
+      "toldAlready": "O cliente já foi avisado na mensagem sobre as mudanças na embalagem"
     },
     "invoiceNumber": "Fatura {{number}}",
     "creditNoteNumber": "Nota de crédito {{number}}",
@@ -207,7 +208,11 @@
       "title": "Mensagens",
       "empty": "Nenhuma mensagem enviada ainda.",
       "seeAll": "Ver todas",
-      "more": "{{shown}} de {{total}}"
+      "more": "{{shown}} de {{total}}",
+      "sendAgain": "Enviar de novo",
+      "sendingAgain": "Enviando de novo…",
+      "sentAgain": "A mensagem será enviada de novo em instantes.",
+      "sendAgainFailed": "Não foi possível enviar a mensagem de novo."
     },
     "personal": {
       "export": "Exportar mensagens",
@@ -301,7 +306,8 @@
     "shipmentUpdate": "Atualização do envio",
     "stockChanged": "Estoque alterado",
     "stockCloseToExpiry": "Relatório de estoque perto do vencimento",
-    "storefrontOrderPlaced": "Pedido feito na loja"
+    "storefrontOrderPlaced": "Pedido feito na loja",
+    "itemsChanged": "A embalagem reembolsou ou substituiu itens"
   },
   "whatsapp": {
     "deleteChat": "Excluir conversa",

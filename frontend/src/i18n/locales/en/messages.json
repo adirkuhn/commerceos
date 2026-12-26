@@ -172,7 +172,8 @@
     "reason": {
       "noRecipient": "Nobody to send to (no customer email and no extra recipients)",
       "templateDisabled": "The template is switched off",
-      "unknown": "It may or may not have gone out. Check before sending again."
+      "unknown": "It may or may not have gone out. Check before sending again.",
+      "toldAlready": "The customer was already told in the message about the packing changes"
     },
     "invoiceNumber": "Invoice {{number}}",
     "creditNoteNumber": "Credit note {{number}}",
@@ -206,7 +207,11 @@
       "title": "Messages",
       "empty": "No messages sent yet.",
       "seeAll": "See all",
-      "more": "Showing {{shown}} of {{total}}"
+      "more": "Showing {{shown}} of {{total}}",
+      "sendAgain": "Send again",
+      "sendingAgain": "Sending again…",
+      "sentAgain": "The message will be sent again shortly.",
+      "sendAgainFailed": "Couldn't send the message again."
     },
     "personal": {
       "export": "Export messages",
@@ -299,7 +304,8 @@
     "shipmentUpdate": "Shipment status update",
     "stockChanged": "Stock changed",
     "stockCloseToExpiry": "Stock close to expiry report",
-    "storefrontOrderPlaced": "Storefront order placed"
+    "storefrontOrderPlaced": "Storefront order placed",
+    "itemsChanged": "Packing refunded or replaced items"
   },
   "whatsapp": {
     "deleteChat": "Delete chat",

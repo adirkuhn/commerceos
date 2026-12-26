@@ -172,7 +172,8 @@
     "reason": {
       "noRecipient": "Niemand om naar te sturen (geen e-mail van de klant en geen extra ontvangers)",
       "templateDisabled": "Het sjabloon staat uit",
-      "unknown": "Misschien is hij verstuurd, misschien niet. Controleer dit voor je opnieuw verstuurt."
+      "unknown": "Misschien is hij verstuurd, misschien niet. Controleer dit voor je opnieuw verstuurt.",
+      "toldAlready": "De klant is al ingelicht in het bericht over de wijzigingen bij het inpakken"
     },
     "invoiceNumber": "Factuur {{number}}",
     "creditNoteNumber": "Creditnota {{number}}",
@@ -206,7 +207,11 @@
       "title": "Berichten",
       "empty": "Nog geen berichten verstuurd.",
       "seeAll": "Alles bekijken",
-      "more": "{{shown}} van {{total}}"
+      "more": "{{shown}} van {{total}}",
+      "sendAgain": "Opnieuw sturen",
+      "sendingAgain": "Opnieuw sturen…",
+      "sentAgain": "Het bericht wordt zo opnieuw verstuurd.",
+      "sendAgainFailed": "Het bericht kon niet opnieuw worden verstuurd."
     },
     "personal": {
       "export": "Berichten exporteren",
@@ -299,7 +304,8 @@
     "shipmentUpdate": "Update zendingstatus",
     "stockChanged": "Voorraad gewijzigd",
     "stockCloseToExpiry": "Rapport voorraad bijna over datum",
-    "storefrontOrderPlaced": "Bestelling geplaatst in webwinkel"
+    "storefrontOrderPlaced": "Bestelling geplaatst in webwinkel",
+    "itemsChanged": "Inpakken heeft artikelen terugbetaald of vervangen"
   },
   "whatsapp": {
     "deleteChat": "Gesprek verwijderen",

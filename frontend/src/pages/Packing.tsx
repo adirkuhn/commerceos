@@ -21,6 +21,7 @@ import { AddItemPanel } from '../packing/AddItemPanel'
 import { PACKING_PATH, usePackingSession } from '../packing/usePackingSession'
 import { usePackActions } from '../packing/usePackActions'
 import { usePackingFinish } from '../packing/usePackingFinish'
+import { usePackingCustomerMessage } from '../packing/customerMessage/usePackingCustomerMessage'
 import { useShippingLabel } from '../packing/useShippingLabel'
 import { packProgress } from '../packing/packProgress'
 import { ShippingLabelButton } from '../packing/ShippingLabelButton'
@@ -84,7 +85,13 @@ export default function Packing() {
     // -- a replacement shipped without is not one.
     closePanels: actions.closePanels,
     onCompleted: async () => { await Promise.all([queue.refresh(), session ? pack.loadSession(session.session.id) : undefined]) },
+    customerMessage: () => customerMessage.choice(),
   })
+  const reviewChanges = packingChanges(session?.line_items ?? [], session?.scans ?? [], session?.skus)
+  const customerMessage = usePackingCustomerMessage(
+    token ?? '', session?.session.id ?? '',
+    !!session && finish.confirmingFinish && !finish.completeResult && reviewChanges.refunded.length + reviewChanges.replaced.length > 0,
+  )
   // Before packing is finished, making the label is working the order --
   // take the lock first. Once packing is complete there's no session left
   // to claim (completeResult is set but the loaded session still says
@@ -163,7 +170,7 @@ export default function Packing() {
 
         {activeOrder && session && confirmingFinish && !completeResult && (
           <PackingReviewView
-            token={token ?? ''} order={activeOrder} session={session} error={error} completing={finish.completing}
+            token={token ?? ''} order={activeOrder} session={session} error={error} completing={finish.completing} customerMessage={customerMessage}
             labelAction={labelButton('w-full py-2.5 rounded-xl bg-fill text-ink-2 text-sm font-medium hover:bg-hover transition-colors')}
             onConfirm={() => finish.complete()} onBack={finish.cancelFinish}
           />

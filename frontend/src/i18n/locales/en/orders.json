@@ -385,7 +385,8 @@
     "extraFree": "Extra · free",
     "extraCharged": "Extra · charged",
     "notAdded": "Not added (no stock): {{product}} × {{quantity}}",
-    "atPicking": "at picking"
+    "atPicking": "at picking",
+    "notReplaced": "Not replaced (no stock, shipped without): {{product}} × {{quantity}}"
   },
   "edit": {
     "title": "Edit order #{{number}}",
