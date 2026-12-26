@@ -1,8 +1,23 @@
 import type { TFunction } from 'i18next'
-import type { SentEmailSource, SentEmailStatus, SentEmailSummary } from '../types'
+import type { SentEmailSource, SentEmailStatus, SentEmailSummary, SentMessageChannel } from '../types'
 
 export const SENT_EMAIL_STATUSES: SentEmailStatus[] = ['sent', 'failed', 'skipped', 'scheduled', 'sending', 'unknown']
-export const SENT_EMAIL_SOURCES: SentEmailSource[] = ['automation', 'notification', 'sign_in_link', 'newsletter', 'supplier_issues', 'invoice']
+export const SENT_EMAIL_SOURCES: SentEmailSource[] = [
+  'automation', 'notification', 'sign_in_link', 'newsletter', 'supplier_issues', 'invoice',
+  'quote', 'order', 'payment_reminder', 'signed_quote', 'order_update', 'whatsapp_bot',
+]
+export const SENT_MESSAGE_CHANNELS: SentMessageChannel[] = ['email', 'whatsapp']
+
+// Document emails are read from the document's own sends: they stay with
+// the invoice, quote or order and are not deleted from the Sent list.
+const DOCUMENT_SOURCES: readonly SentEmailSource[] = ['invoice', 'quote', 'order']
+export function isDocumentEmail(e: Pick<SentEmailSummary, 'source'>): boolean {
+  return DOCUMENT_SOURCES.includes(e.source)
+}
+
+export const sentChannelLabels = (t: TFunction<'messages'>): Record<SentMessageChannel, string> => ({
+  email: t('sent.channel.email'), whatsapp: t('sent.channel.whatsapp'),
+})
 
 export const sentStatusLabels = (t: TFunction<'messages'>): Record<SentEmailStatus, string> => ({
   sent: t('sent.status.sent'), failed: t('sent.status.failed'), skipped: t('sent.status.skipped'),
@@ -13,11 +28,30 @@ export const sentSourceLabels = (t: TFunction<'messages'>): Record<SentEmailSour
   automation: t('sent.source.automation'), notification: t('sent.source.notification'),
   sign_in_link: t('sent.source.sign_in_link'), newsletter: t('sent.source.newsletter'),
   supplier_issues: t('sent.source.supplier_issues'), invoice: t('sent.source.invoice'),
+  quote: t('sent.source.quote'), order: t('sent.source.order'), payment_reminder: t('sent.source.payment_reminder'),
+  signed_quote: t('sent.source.signed_quote'), order_update: t('sent.source.order_update'), whatsapp_bot: t('sent.source.whatsapp_bot'),
 })
+
+// The hint on a status: what "sending" and "unknown" mean for the shop.
+export function sentStatusHint(t: TFunction<'messages'>, status: SentEmailStatus): string | undefined {
+  if (status === 'unknown') return t('sent.statusHint.unknown')
+  if (status === 'sending') return t('sent.statusHint.sending')
+  return undefined
+}
 
 // invoiceLabel names the invoice (or credit note) an invoice email sent.
 export function invoiceLabel(t: TFunction<'messages'>, e: Pick<SentEmailSummary, 'invoice_number' | 'credit_note'>): string {
   return e.credit_note ? t('sent.creditNoteNumber', { number: e.invoice_number }) : t('sent.invoiceNumber', { number: e.invoice_number })
+}
+
+// quoteLabel names the quote a quote email sent.
+export function quoteLabel(t: TFunction<'messages'>, e: Pick<SentEmailSummary, 'quote_number'>): string {
+  return t('sent.quoteNumber', { number: e.quote_number })
+}
+
+// orderLabel names the sales order a message is about.
+export function orderLabel(t: TFunction<'messages'>, e: Pick<SentEmailSummary, 'order_number'>): string {
+  return t('sent.orderNumber', { number: e.order_number })
 }
 
 // sentReason explains a failed or skipped email: skip codes are translated,

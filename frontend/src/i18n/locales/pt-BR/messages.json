@@ -123,14 +123,14 @@
     "when": "Quando isto acontecer"
   },
   "sent": {
-    "search": "Buscar destinatário, assunto ou número da fatura",
+    "search": "Buscar destinatário, assunto ou número da fatura, orçamento ou pedido",
     "allStatuses": "Todos os status",
     "allSources": "Todas as origens",
     "from": "De",
     "to": "Até",
-    "count_one": "{{count}} e-mail",
-    "count_other": "{{count}} e-mails",
-    "empty": "Nenhum e-mail ainda.",
+    "count_one": "{{count}} mensagem",
+    "count_other": "{{count}} mensagens",
+    "empty": "Nenhuma mensagem ainda.",
     "pageOf": "Página {{page}} de {{pages}}",
     "previousPage": "Página anterior",
     "nextPage": "Próxima página",
@@ -142,8 +142,8 @@
     "select": "Selecionar “{{subject}}”",
     "deleteSelected_one": "Excluir {{count}}",
     "deleteSelected_other": "Excluir {{count}}",
-    "deleteTitle_one": "Excluir este e-mail do histórico?",
-    "deleteTitle_other": "Excluir {{count}} e-mails do histórico?",
+    "deleteTitle_one": "Excluir esta mensagem do histórico?",
+    "deleteTitle_other": "Excluir {{count}} mensagens do histórico?",
     "deleteMessage": "Eles serão removidos de vez. Os destinatários continuam com a cópia deles.",
     "deleteConfirm": "Excluir",
     "bodyTitle": "E-mail como foi enviado",
@@ -162,7 +162,13 @@
       "sign_in_link": "Link de acesso à loja",
       "newsletter": "Newsletter",
       "supplier_issues": "Problemas com fornecedor",
-      "invoice": "Fatura"
+      "invoice": "Fatura",
+      "quote": "Orçamento",
+      "order": "Confirmação de pedido",
+      "payment_reminder": "Lembrete de pagamento",
+      "signed_quote": "Orçamento assinado",
+      "order_update": "Atualização de pedido",
+      "whatsapp_bot": "Assistente de WhatsApp"
     },
     "reason": {
       "noRecipient": "Ninguém para enviar (sem e-mail do cliente e sem destinatários extras)",
@@ -172,7 +178,58 @@
     "invoiceNumber": "Fatura {{number}}",
     "creditNoteNumber": "Nota de crédito {{number}}",
     "invoiceAttached": "O PDF da fatura foi anexado.",
-    "noInvoiceBody": "Este e-mail foi enviado antes de os e-mails de fatura serem guardados, então os destinatários e a mensagem não são conhecidos."
+    "noInvoiceBody": "Este e-mail foi enviado antes de os e-mails de fatura serem guardados, então os destinatários e a mensagem não são conhecidos.",
+    "allChannels": "Todos os canais",
+    "colChannel": "Canal",
+    "colAbout": "Sobre",
+    "colCustomer": "Cliente",
+    "sentBy": "Enviado por",
+    "whatsappBodyTitle": "Mensagem de WhatsApp como foi enviada",
+    "noDocumentBody": "Este e-mail foi enviado antes de a mensagem ser guardada.",
+    "quoteNumber": "Orçamento {{number}}",
+    "orderNumber": "Pedido {{number}}",
+    "channel": {
+      "email": "E-mail",
+      "whatsapp": "WhatsApp"
+    },
+    "statusHint": {
+      "unknown": "Guardada como enviando há mais de 15 minutos e nunca terminou. Pode ou não ter sido enviada, e nunca é enviada de novo sozinha.",
+      "sending": "Guardada e sendo enviada agora."
+    },
+    "filter": {
+      "order": "Pedido {{label}}",
+      "thisOrder": "Este pedido",
+      "customer": "Cliente {{label}}",
+      "thisCustomer": "Este cliente",
+      "remove": "Remover filtro: {{label}}"
+    },
+    "card": {
+      "title": "Mensagens",
+      "empty": "Nenhuma mensagem enviada ainda.",
+      "seeAll": "Ver todas",
+      "more": "{{shown}} de {{total}}"
+    },
+    "personal": {
+      "export": "Exportar mensagens",
+      "erase": "Apagar mensagens",
+      "eraseTitle": "Apagar as mensagens enviadas a este cliente?",
+      "eraseMessage": "Todo e-mail e mensagem de WhatsApp guardados para ele são apagados de vez. E-mails de faturas, notas de crédito, orçamentos e confirmações de pedido ficam com o documento.",
+      "eraseConfirm": "Apagar",
+      "erased_one": "{{count}} mensagem apagada.",
+      "erased_other": "{{count}} mensagens apagadas."
+    },
+    "keep": {
+      "title": "Guardar mensagens enviadas",
+      "forever": "Para sempre",
+      "days": "Por um número de dias",
+      "daysInput": "Dias",
+      "save": "Salvar",
+      "saved": "Salvo.",
+      "invalid": "Informe um número de dias de 1 a 36500.",
+      "hint": "Mensagens mais antigas são apagadas uma vez por dia. E-mails de faturas, orçamentos e pedidos ficam com o documento.",
+      "daysValue_one": "{{count}} dia",
+      "daysValue_other": "{{count}} dias"
+    }
   },
   "tabs": {
     "conversations": "Conversas",
