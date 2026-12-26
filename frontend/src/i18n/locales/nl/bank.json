@@ -660,5 +660,8 @@
     "useWaiting": "De op {{date}} ingevoerde betaling eraan koppelen in plaats van een nieuwe toe te voegen",
     "cancel": "Annuleren",
     "link": "Koppelen"
+  },
+  "bookedOn": {
+    "note": "Deze datum valt in een ingediende btw-periode. De betaling wordt nu gekoppeld en geboekt op {{date}}."
   }
 }

@@ -93,6 +93,9 @@ export interface Matches {
   transaction: BankTransaction
   payments: LinkedPayment[]
   allocations: Allocation[]
+  /** Only when the transaction's date is in a closed year or filed VAT
+   *  period: the first open day, where a match (or undoing one) is booked. */
+  booked_on?: string
 }
 
 export type Reason = 'rf' | 'number' | 'amount' | 'iban' | 'name' | 'date' | 'batch'
@@ -253,7 +256,12 @@ export interface PaymentTarget {
   waiting_payments: WaitingPayment[]
 }
 
-export interface FoundTransaction { transaction: BankTransaction; account_name: string }
+export interface FoundTransaction {
+  transaction: BankTransaction
+  account_name: string
+  /** As Matches.booked_on: the first open day, only for a locked date. */
+  booked_on?: string
+}
 
 export interface TransactionSuggestion extends FoundTransaction {
   score: number

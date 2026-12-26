@@ -77,6 +77,33 @@ describe('MatchPanel', () => {
     await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))
   })
 
+  // #303: a transaction in a filed VAT period is matched all the same; the
+  // panel says on which day the match is booked before one is taken.
+  it('says a transaction in a filed VAT period is booked on the first open day', async () => {
+    vi.mocked(api.getMatches).mockResolvedValue(matches({ booked_on: '2026-10-01' }))
+    vi.mocked(api.getSuggestions).mockResolvedValue({
+      ...none,
+      documents: [{ kind: 'invoice', id: 'inv-1', number: '2026-0001', reference: '', open_minor: 12100, currency: 'EUR', due_date: null,
+        party_name: 'Jan Voorbeeld', score: 90, best: true, reasons: ['rf', 'amount'], refund: false, batch_id: null }],
+    })
+    vi.mocked(api.linkTransaction).mockResolvedValue(matches({ transaction: { ...tx, linked_minor: 12100, state: 'matched' } }))
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+
+    const note = await screen.findByRole('note')
+    expect(note).toHaveTextContent(/This date is in a filed VAT period\. The payment is linked now and booked on .*2026/)
+    expect(note.textContent).not.toContain('2026-10-01')
+    await userEvent.click(screen.getByRole('button', { name: 'Match' }))
+    await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))
+  })
+
+  it('says nothing about booking for a transaction on an open day', async () => {
+    vi.mocked(api.getMatches).mockResolvedValue(matches())
+    vi.mocked(api.getSuggestions).mockResolvedValue(none)
+    renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
+    await screen.findByText('RF31 2026 0001')
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('shows a clear best match first and folds the weaker ones away', async () => {
     const out = bankTransaction({ id: 'tx-1', amount_minor: -25000, description: 'Invoice payment' })
     const bill = { kind: 'incoming' as const, number: '', open_minor: 25000, currency: 'EUR', due_date: null, party_name: 'Example Software B.V.',

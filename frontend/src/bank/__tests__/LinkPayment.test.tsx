@@ -152,7 +152,7 @@ describe('Link payment on a sales invoice', () => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const post = (init?.method ?? 'GET') === 'POST'
       const envelope = post
-        ? { data: null, error: { code: 'PERIOD_LOCKED', message: 'locked' } }
+        ? { data: null, error: { code: 'BANK_LINK_TOO_MUCH', message: 'too much' } }
         : String(input).includes('/search') ? { ...found(), error: null } : { data: [], error: null }
       return { ok: !post, status: post ? 422 : 200, json: () => Promise.resolve(envelope), text: () => Promise.resolve(JSON.stringify(envelope)) }
     }))
@@ -165,6 +165,31 @@ describe('Link payment on a sales invoice', () => {
 
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  // #303: a payment dated in a filed VAT period is linked all the same;
+  // before confirming, the dialog says on which day it is booked.
+  it('says a payment in a filed VAT period is booked on the first open day', async () => {
+    const page = found()
+    page.data.results[2] = { transaction: older, account_name: 'Savings', booked_on: '2025-04-01' }
+    const calls = fetchStub(page)
+    vi.mocked(invoicesApi.getInvoice).mockResolvedValue(paid)
+    renderAt(<AsRole role="customer_owner"><InvoicePayments token="t" invoice={issued()} settlement={issued().settlement!} onChange={vi.fn()} /></AsRole>, '/invoices')
+    await userEvent.click(screen.getByRole('button', { name: 'Link payment' }))
+    const dialog = await screen.findByRole('dialog')
+    const all = await within(dialog).findByRole('region', { name: 'All transactions' })
+    const note = /This date is in a filed VAT period\. The payment is linked now and booked on/
+
+    await userEvent.click(within(all).getByText('Jan Voorbeeld', { exact: false }).closest('button')!)
+    expect(within(dialog).queryByText(note)).not.toBeInTheDocument()
+
+    await userEvent.click(within(all).getByText('Market stall', { exact: false }).closest('button')!)
+    const shown = within(dialog).getByRole('note')
+    expect(shown).toHaveTextContent(note)
+    expect(shown).toHaveTextContent(/2025/)
+    expect(shown.textContent).not.toContain('2025-04-01')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Link' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'POST' && c.path === '/api/v1/bank-transactions/tx-old/matches')).toBe(true))
   })
 
   it('is not offered once paid through the bank', () => {

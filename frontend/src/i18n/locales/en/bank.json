@@ -660,5 +660,8 @@
     "useWaiting": "Link the payment typed in on {{date}} to it instead of adding one",
     "cancel": "Cancel",
     "link": "Link"
+  },
+  "bookedOn": {
+    "note": "This date is in a filed VAT period. The payment is linked now and booked on {{date}}."
   }
 }
