@@ -10,6 +10,9 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 )
 
+// oneLine reports a header value cannot start another header.
+func oneLine(v string) bool { return !strings.ContainsAny(v, "\r\n") }
+
 // buildMessage writes the email as sent on the wire: an HTML body, and
 // with attachments a multipart/mixed message of the body and each file
 // (base64, lines of 76). boundary separates the parts. from is the
@@ -25,6 +28,14 @@ func buildMessage(from string, msg messaging.Message, boundary string) []byte {
 	}
 	header("To", msg.To)
 	header("Subject", mime.QEncoding.Encode("UTF-8", msg.Subject))
+	id := msg.MessageID
+	if !oneLine(id) || id == "" {
+		id = messaging.NewMessageID(fromHeader)
+	}
+	header("Message-ID", id)
+	if msg.ReceiptTo != "" && oneLine(msg.ReceiptTo) {
+		header("Disposition-Notification-To", msg.ReceiptTo)
+	}
 	header("MIME-Version", "1.0")
 	if len(msg.Attachments) == 0 {
 		header("Content-Type", "text/html; charset=UTF-8")

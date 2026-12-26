@@ -114,3 +114,35 @@ func TestBuildMessage_noReplyToWithoutSender(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, m.Header.Get("Reply-To"))
 }
+
+func TestBuildMessage_carriesItsMessageIDAndAsksForAReadReceipt(t *testing.T) {
+	raw := buildMessage("shop@example.com", messaging.Message{To: "jan@example.com", Subject: "Invoice", MessageID: "<abc123@example.com>",
+		ReceiptTo: "receipts@example.com"}, "b1")
+
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	require.NoError(t, err)
+	assert.Equal(t, "<abc123@example.com>", m.Header.Get("Message-ID"))
+	assert.Equal(t, "receipts@example.com", m.Header.Get("Disposition-Notification-To"))
+}
+
+func TestBuildMessage_withoutOneGetsANewMessageIDAndAsksNoReceipt(t *testing.T) {
+	raw := buildMessage("Shop <shop@example.com>", messaging.Message{To: "jan@example.com", Subject: "Hi"}, "b1")
+
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	require.NoError(t, err)
+	assert.Regexp(t, `^<[0-9a-f]{32}@example\.com>$`, m.Header.Get("Message-ID"))
+	_, asked := m.Header["Disposition-Notification-To"]
+	assert.False(t, asked)
+}
+
+func TestBuildMessage_headerValuesCannotAddHeaders(t *testing.T) {
+	raw := buildMessage("shop@example.com", messaging.Message{To: "jan@example.com", Subject: "Hi",
+		MessageID: "<a@example.com>\r\nBcc: x@example.com", ReceiptTo: "r@example.com\r\nBcc: y@example.com"}, "b1")
+
+	m, err := mail.ReadMessage(bytes.NewReader(raw))
+	require.NoError(t, err)
+	assert.Empty(t, m.Header.Get("Bcc"))
+	assert.Regexp(t, `^<[0-9a-f]{32}@example\.com>$`, m.Header.Get("Message-ID"), "a broken one is replaced")
+	_, asked := m.Header["Disposition-Notification-To"]
+	assert.False(t, asked)
+}
