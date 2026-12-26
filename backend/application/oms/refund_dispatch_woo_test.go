@@ -34,7 +34,10 @@ type wooDispatchFixture struct {
 	*dispatchFixture
 	shop    *woorefundtest.Store
 	methods *woorefundtest.Methods
+	clients *woorefundtest.Clients
 }
+
+func (f *wooDispatchFixture) shopClients() *woorefundtest.Clients { return f.clients }
 
 func wooDispatchRefund(id string, amount int64, createdAt time.Time) omsDomain.SalesOrderRefund {
 	r := dispatchRefund(id, amount, createdAt)
@@ -57,14 +60,15 @@ func newWooDispatchFixture(t *testing.T, refunds ...omsDomain.SalesOrderRefund) 
 		},
 	})
 	methods := woorefundtest.AllThroughGateway("mollie_wc_gateway_ideal")
+	clients := &woorefundtest.Clients{ConnectionID: "conn-1", Store: shop}
 	route := appchannels.NewWooRefundRoute(newMockGormDBN(t, 400), woorefundtest.WooOrigin("order-1", "conn-1", "1234"),
-		&woorefundtest.Clients{ConnectionID: "conn-1", Store: shop},
+		clients,
 		wooRouteLines{"li-b": {ID: "li-b", SalesOrderID: "order-1", Name: "Product B", Quantity: 1, ChannelLineID: "12"}}, methods)
 	f.d = appoms.NewRefundDispatcher(appoms.RefundDispatchDeps{
 		DB: newMockGormDBN(t, 400), Refunds: f.store, Orders: f.orders, LineItems: fakeLineItems{}, Outbox: f.outbox,
 		Routes: append(appoms.PaymentProviderRefundRoutes(nil), route),
 	}).WithClock(func() time.Time { return f.now })
-	return &wooDispatchFixture{dispatchFixture: f, shop: shop, methods: methods}
+	return &wooDispatchFixture{dispatchFixture: f, shop: shop, methods: methods, clients: clients}
 }
 
 // assertShopNeverPaidTwice: what left the shop is never more than the

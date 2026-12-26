@@ -117,6 +117,27 @@ func (s *fakeRefundStore) DueForCheck(_ context.Context, before time.Time, limit
 	return out, nil
 }
 
+func (s *fakeRefundStore) ClaimRechecks(_ context.Context, now, until time.Time, token string, limit int) ([]omsDomain.SalesOrderRefund, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var due []*omsDomain.SalesOrderRefund
+	for _, r := range s.sorted() {
+		if r.RecheckPending() && !r.RecheckDueAt.After(now) && !r.InFlight(now) {
+			due = append(due, r)
+		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return due[i].RecheckDueAt.Before(*due[j].RecheckDueAt) })
+	var out []omsDomain.SalesOrderRefund
+	for _, r := range due {
+		if len(out) == limit {
+			break
+		}
+		r.ClaimToken, r.ClaimedUntil = token, &until
+		out = append(out, *r)
+	}
+	return out, nil
+}
+
 func (s *fakeRefundStore) SaveDispatch(_ context.Context, r omsDomain.SalesOrderRefund) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

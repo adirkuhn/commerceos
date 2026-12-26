@@ -41,7 +41,9 @@ func (d *RefundDispatcher) Send(ctx context.Context, in SendRefundInput) (*omsDo
 			return err
 		}
 		before := *r
-		if before.Dispatch() == omsDomain.DispatchFailed {
+		if before.Dispatch() == omsDomain.DispatchFailed || before.CheckOutcome == omsDomain.CheckDisappeared {
+			// A new try: a provider that takes an idempotency key must not
+			// answer with the refund it refused.
 			r.Retries++
 		}
 		r.DispatchState, r.CheckOutcome, r.SendMode = omsDomain.DispatchPending, omsDomain.CheckNone, in.Mode

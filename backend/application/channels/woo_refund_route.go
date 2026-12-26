@@ -65,9 +65,10 @@ type WooRefundRoute struct {
 }
 
 var (
-	_ omsDomain.RefundRoute      = (*WooRefundRoute)(nil)
-	_ omsDomain.RefundSendPolicy = (*WooRefundRoute)(nil)
-	_ omsDomain.RefundModeRoute  = (*WooRefundRoute)(nil)
+	_ omsDomain.RefundRoute         = (*WooRefundRoute)(nil)
+	_ omsDomain.RefundSendPolicy    = (*WooRefundRoute)(nil)
+	_ omsDomain.RefundModeRoute     = (*WooRefundRoute)(nil)
+	_ omsDomain.RefundRecheckPolicy = (*WooRefundRoute)(nil)
 )
 
 func NewWooRefundRoute(db *gorm.DB, origins wooRefundOrigins, clients wooClientResolver, lines wooRefundLines, methods wooRefundMethodSettings) *WooRefundRoute {
@@ -132,6 +133,19 @@ func (r *WooRefundRoute) SendDecision(ctx context.Context, order omsDomain.Sales
 		return omsDomain.RefundSendDecision{}, err
 	}
 	return m.Decide(order.DatePaid, now), nil
+}
+
+// RecheckAfter is the order's payment method's "check again after": a
+// refund paid through the gateway is read again that long after, since
+// a gateway may refuse it later and its plugin then deletes the
+// WooCommerce refund (Revolut). Whatever the method's mode: staff may
+// send one by hand through the gateway. Runs in the caller's transaction.
+func (r *WooRefundRoute) RecheckAfter(ctx context.Context, order omsDomain.SalesOrder) (time.Duration, error) {
+	m, err := r.method(ctx, order.PaymentMethod)
+	if err != nil {
+		return 0, err
+	}
+	return m.RecheckAfter(), nil
 }
 
 // method is the shop's setting for paymentMethod, the default when unset.

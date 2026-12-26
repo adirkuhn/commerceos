@@ -189,6 +189,30 @@ func TestWooRefundRoute_SendDecisionUnreadableIsAnError(t *testing.T) {
 	assert.Error(t, err)
 }
 
+// A refund paid through the gateway is read again the payment method's
+// "check again after" later: Revolut deletes the WooCommerce refund when
+// it refuses it afterwards. Also for a method staff send by hand.
+func TestWooRefundRoute_RecheckAfterIsThePaymentMethodsSetting(t *testing.T) {
+	f := newWooRouteFixture(t)
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "revolut_pay", Mode: omsDomain.WooRefundThroughGateway, RecheckAfterHours: 48})
+	f.methods.Set(omsDomain.WooRefundMethod{PaymentMethod: "revolut_cc", Mode: omsDomain.WooRefundByHand, RecheckAfterHours: 24})
+	cases := map[string]time.Duration{"revolut_pay": 48 * time.Hour, "REVOLUT_CC": 24 * time.Hour, "mollie_wc_gateway_ideal": 0, "cod": 0}
+	for method, want := range cases {
+		order := refundSalesOrder()
+		order.PaymentMethod = method
+		got, err := f.route.RecheckAfter(wooCtx(), order)
+		require.NoError(t, err, method)
+		assert.Equal(t, want, got, method)
+	}
+}
+
+func TestWooRefundRoute_RecheckAfterUnreadableIsAnError(t *testing.T) {
+	f := newWooRouteFixture(t)
+	f.methods.Err = errors.New("db down")
+	_, err := f.route.RecheckAfter(wooCtx(), refundSalesOrder())
+	assert.Error(t, err)
+}
+
 // Record only: WooCommerce records the refund, the gateway is not asked.
 func TestWooRefundRoute_recordOnlyAsksNoGateway(t *testing.T) {
 	f := newWooRouteFixture(t)
