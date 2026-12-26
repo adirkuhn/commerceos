@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	genmc "github.com/adirkuhn/commerceos/api/messagecenter"
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
@@ -111,7 +112,11 @@ func (h *Handler) EraseSentEmails(c *gin.Context) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
 		return
 	}
-	n, err := h.eraseSentEmails.Execute(c.Request.Context(), req.CustomerId.String())
+	customerID := req.CustomerId.String()
+	if req.CustomerId == (openapi_types.UUID{}) {
+		customerID = "" // left out: no customer named
+	}
+	n, err := h.eraseSentEmails.Execute(c.Request.Context(), customerID)
 	if err := mapError(c, err); err != nil {
 		return
 	}
