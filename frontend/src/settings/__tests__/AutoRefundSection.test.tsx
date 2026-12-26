@@ -17,7 +17,6 @@ vi.mock('../../auth/AuthContext', () => ({
 }))
 
 const defaults: RefundRouteSetting[] = [
-  { route: 'woocommerce', automatic: false, default_automatic: false },
   { route: 'stripe', automatic: true, default_automatic: true },
   { route: 'revolut', automatic: true, default_automatic: true },
 ]
@@ -30,18 +29,18 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 describe('AutoRefundSection', () => {
-  it('shows each route with its switch, WooCommerce off by default', async () => {
+  it('shows each route with its switch, WooCommerce not among them (set per payment method)', async () => {
     recordWrites(() => ({ routes: defaults }))
     render(<AutoRefundSection />)
-    expect(await screen.findByRole('switch', { name: 'Send refunds through WooCommerce automatically' })).not.toBeChecked()
-    expect(screen.getByRole('switch', { name: 'Send refunds through Stripe automatically' })).toBeChecked()
+    expect(await screen.findByRole('switch', { name: 'Send refunds through Stripe automatically' })).toBeChecked()
+    expect(screen.queryByRole('switch', { name: 'Send refunds through WooCommerce automatically' })).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Send refunds through Revolut automatically' })).toBeChecked()
     expect(screen.getByText(/Refunds already waiting stay on Refunds to pay/)).toBeInTheDocument()
   })
 
   it('switches one route, sending only that route', async () => {
     const bodies: string[] = []
-    const writes = recordWrites((method) => ({ routes: method === 'PUT' ? [{ ...defaults[0], automatic: true }, defaults[1], defaults[2]] : defaults }))
+    const writes = recordWrites((method) => ({ routes: method === 'PUT' ? [{ ...defaults[0], automatic: false }, defaults[1]] : defaults }))
     const stubbed = globalThis.fetch
     vi.stubGlobal('fetch', vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       if (init?.body) bodies.push(String(init.body))
@@ -49,10 +48,10 @@ describe('AutoRefundSection', () => {
     }))
     render(<AutoRefundSection />)
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Send refunds through WooCommerce automatically' }))
+    fireEvent.click(await screen.findByRole('switch', { name: 'Send refunds through Stripe automatically' }))
 
-    await waitFor(() => expect(screen.getByRole('switch', { name: 'Send refunds through WooCommerce automatically' })).toBeChecked())
-    expect(bodies).toEqual([JSON.stringify({ routes: [{ route: 'woocommerce', automatic: true }] })])
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Send refunds through Stripe automatically' })).not.toBeChecked())
+    expect(bodies).toEqual([JSON.stringify({ routes: [{ route: 'stripe', automatic: false }] })])
     expect(screen.getByText('Saved')).toBeInTheDocument()
     expectWritesCoveredBy('refunds.automaticSetting', writes)
   })

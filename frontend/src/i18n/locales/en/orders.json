@@ -521,6 +521,7 @@
       "not_needed": "Not needed",
       "beingSent": "Being sent now…",
       "lastError": "Last answer: {{error}}",
+      "byHandWhy": "Why by hand: {{reason}}",
       "via": "via {{route}}",
       "note": "Reason: {{note}}"
     },

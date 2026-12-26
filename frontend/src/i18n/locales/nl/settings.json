@@ -1089,7 +1089,6 @@
     "title": "Terugbetalingen automatisch versturen",
     "subtitle": "Per manier van terugbetalen: een nieuwe terugbetaling gaat er vanzelf doorheen, of wacht bij Terug te betalen tot je hem met de hand betaalt.",
     "routeText": {
-      "woocommerce": "De eigen betaalprovider van de winkel betaalt de klant terug. Uit totdat je één echte terugbetaling hebt geprobeerd: providers verschillen in wat ze kunnen terugbetalen.",
       "stripe": "Bestellingen betaald via de eigen Stripe-koppeling van CommerceOS.",
       "revolut": "Bestellingen betaald via de eigen Revolut-koppeling van CommerceOS."
     },
@@ -1099,5 +1098,31 @@
     "onlyNew": "Alleen terugbetalingen die je maakt nadat je een route aanzet worden verstuurd. Terugbetalingen die al wachten blijven bij Terug te betalen.",
     "loadFailed": "De instellingen voor terugbetalingen konden niet worden geladen.",
     "saveFailed": "De instelling voor terugbetalingen kon niet worden opgeslagen."
+  },
+  "wooRefunds": {
+    "title": "WooCommerce-terugbetalingen",
+    "subtitle": "Per betaalmethode van je WooCommerce-bestellingen: hoe een nieuwe terugbetaling van een bestelling die ermee betaald is, terugbetaald wordt. Elke methode begint met de hand tot je iets anders kiest.",
+    "method": "Betaalmethode",
+    "mode": "Terugbetalen",
+    "maxAge": "Max. leeftijd bestelling (dagen)",
+    "recheck": "Opnieuw controleren na (uur)",
+    "modes": {
+      "gateway": "Via de betaalprovider",
+      "record": "Alleen vastleggen in WooCommerce",
+      "by_hand": "Met de hand"
+    },
+    "modeFor": "Hoe terugbetalingen van {{method}} gaan",
+    "maxAgeFor": "Max. leeftijd bestelling in dagen voor {{method}}",
+    "recheckFor": "Opnieuw controleren na uren voor {{method}}",
+    "saveFor": "{{method}} opslaan",
+    "save": "Opslaan",
+    "noLimit": "Geen grens",
+    "noMethod": "(geen betaalmethode)",
+    "orders_one": "{{count}} bestelling",
+    "orders_other": "{{count}} bestellingen",
+    "empty": "Nog geen WooCommerce-bestellingen.",
+    "help": "Via de betaalprovider: WooCommerce vraagt de betaalprovider de klant terug te betalen. Alleen vastleggen in WooCommerce: de terugbetaling wordt in WooCommerce genoteerd zonder geld te verplaatsen, en wacht bij Terug te betalen tot jij de klant betaalt. Een bestelling die langer geleden betaald is dan de max. leeftijd, betaal je met de hand terug. Opnieuw controleren na 0 is uit.",
+    "loadFailed": "Kon de WooCommerce-terugbetaalinstellingen niet laden.",
+    "saveFailed": "Kon de WooCommerce-terugbetaalinstelling niet opslaan."
   }
 }

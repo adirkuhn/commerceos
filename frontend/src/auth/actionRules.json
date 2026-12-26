@@ -227,6 +227,11 @@
     "rules": ["oms.sales_order_refund_settings.update"],
     "routes": ["PUT /api/v1/sales-order-refund-settings"]
   },
+  "refunds.wooCommerceMethods": {
+    "button": "Settings, Payment methods: WooCommerce refunds, Save (how refunds of one payment method are paid back)",
+    "rules": ["oms.woocommerce_refund_methods.update"],
+    "routes": ["PUT /api/v1/woocommerce-refund-methods"]
+  },
   "sentEmails.erase": {
     "button": "Customer: Erase messages (the customer's saved emails and WhatsApp messages, for erasing their personal data)",
     "rules": ["oms.sent_emails.erase"],

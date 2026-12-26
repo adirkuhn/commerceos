@@ -38,13 +38,15 @@ export function RefundStateBadge({ refund }: { refund: SalesOrderRefund }) {
   return <span className={clsx(badge, TONE[state])}>{t(`refunds.dispatch.${state}`)}</span>
 }
 
-// The route it goes through, that it is being sent right now, and the
-// route's last answer when it refused or was unclear.
+// The route it goes through, that it is being sent right now, the
+// route's last answer when it refused or was unclear, and why one waits by
+// hand (the shop's setting, or recorded in the channel only).
 export function RefundDispatchDetails({ refund }: { refund: SalesOrderRefund }) {
   const { t } = useTranslation('orders')
   const state = refundDispatchState(refund)
   const showError = !!refund.last_error && (state === 'failed' || state === 'check_by_hand' || state === 'pending')
-  if (!refund.being_sent && !showError && !refund.route && !refund.dispatch_note) return null
+  const showWhy = !!refund.last_error && state === 'by_hand'
+  if (!refund.being_sent && !showError && !showWhy && !refund.route && !refund.dispatch_note) return null
   return (
     <>
       {(refund.route || refund.being_sent) && (
@@ -56,6 +58,9 @@ export function RefundDispatchDetails({ refund }: { refund: SalesOrderRefund }) 
       )}
       {showError && (
         <p className="text-2xs text-danger break-words">{t('refunds.dispatch.lastError', { error: refund.last_error })}</p>
+      )}
+      {showWhy && (
+        <p className="text-2xs text-ink-3 break-words">{t('refunds.dispatch.byHandWhy', { reason: refund.last_error })}</p>
       )}
       {!!refund.dispatch_note && (
         <p className="text-2xs text-ink-4 break-words">{t('refunds.dispatch.note', { note: refund.dispatch_note })}</p>

@@ -250,10 +250,40 @@ export interface RefundToPayList {
 }
 
 // Per refund route: whether new refunds on it are sent by themselves.
+// WooCommerce is set per payment method instead (WooRefundMethod).
 export interface RefundRouteSetting {
-  route: 'woocommerce' | 'stripe' | 'revolut'
+  route: 'stripe' | 'revolut'
   automatic: boolean
   default_automatic: boolean
+}
+
+// How a refund of a WooCommerce order paid with a method is paid back:
+// through the gateway, recorded in WooCommerce only (staff pay the
+// customer), or by hand (the default for every method).
+export type WooRefundMode = 'gateway' | 'record' | 'by_hand'
+
+export const WOO_REFUND_MODES: readonly WooRefundMode[] = ['gateway', 'record', 'by_hand']
+
+// One WooCommerce payment method's refund setting. payment_method is
+// Woo's gateway id ('' for orders without one); title what the last
+// order called it; max_order_age_days null for no limit;
+// recheck_after_hours 0 for off; saved false while the shop never set it.
+export interface WooRefundMethod {
+  payment_method: string
+  title: string
+  orders: number
+  mode: WooRefundMode
+  max_order_age_days: number | null
+  recheck_after_hours: number
+  saved: boolean
+}
+
+// A method as staff set it, whole.
+export interface WooRefundMethodInput {
+  payment_method: string
+  mode: WooRefundMode
+  max_order_age_days: number | null
+  recheck_after_hours: number
 }
 
 // Staff's "this refund was paid back".
