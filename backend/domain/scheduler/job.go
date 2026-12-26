@@ -67,6 +67,9 @@ const (
 	// after the create is not reliable (see
 	// application/channels.RecheckBolForSaleUseCase).
 	JobRecheckBolForSale = "recheck_bol_for_sale"
+	// JobPurgeSentMessages deletes, once a day, the saved messages older
+	// than each shop keeps them (see application/messagecenter.PurgeSentEmailsUseCase).
+	JobPurgeSentMessages = "purge_sent_messages"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -77,7 +80,7 @@ func JobKeys() []string {
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
-		JobECBRates, JobRecheckBolForSale,
+		JobECBRates, JobRecheckBolForSale, JobPurgeSentMessages,
 	}
 }
 

@@ -453,8 +453,10 @@ POST /api/v1/sender-identities -> settings.sender_identities.create
 PUT /api/v1/sender-identities/:id -> settings.sender_identities.update
 POST /api/v1/sender-identities/:id/archive -> settings.sender_identities.archive
 POST /api/v1/sender-identities/:id/restore -> settings.sender_identities.restore
+PUT /api/v1/sent-email-settings -> oms.sent_email_settings.update
 DELETE /api/v1/sent-emails/:id -> oms.sent_emails.delete
 POST /api/v1/sent-emails/bulk-delete -> oms.sent_emails.delete
+POST /api/v1/sent-emails/erase -> oms.sent_emails.erase
 POST /api/v1/settings/api-keys -> settings.api_keys.create
 DELETE /api/v1/settings/api-keys/:id -> settings.api_keys.delete
 PUT /api/v1/settings/appearance -> settings.appearance.update
