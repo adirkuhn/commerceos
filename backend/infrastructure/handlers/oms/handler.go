@@ -300,10 +300,12 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 
 	refundRoutes := refundroutes.New(db, encryptionSecret, woocommerce.NewFactory())
 	refundRepo := repositories.NewSalesOrderRefundRepo(db)
+	refundSettingsRepo := repositories.NewAutoRefundSettingsRepo(db)
+	refundRouting := appoms.RefundRouting{Routes: refundRoutes, Settings: refundSettingsRepo}
 	// allocateStock/recordMovement's roles swap here vs. their names --
 	// allocateStock (AllocateSaleStockUseCase) is the recordSaleMovementUC
 	// param, recordMovement (RecordStockMovementUseCase) the movementReverser.
-	orderChangeApplier := appoms.NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRoutes, refundRepo)
+	orderChangeApplier := appoms.NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRouting, refundRepo)
 
 	h := NewHandler(
 		appoms.NewListSalesOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db)),
@@ -330,7 +332,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		// param, recordMovement (RecordStockMovementUseCase) is the
 		// movementReverser param. Same swap UpdateSalesOrderUseCase's own
 		// wiring above already has -- see CompletePickingUseCase's doc.
-		appoms.NewCompletePickingUseCase(db, pickingSessionRepo, salesOrderRepo, lineItemRepo, linkRepo, pickScanRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRoutes, refundRepo),
+		appoms.NewCompletePickingUseCase(db, pickingSessionRepo, salesOrderRepo, lineItemRepo, linkRepo, pickScanRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRouting, refundRepo),
 		appoms.NewBulkUpdateSalesOrderStatusUseCase(updateSalesOrder),
 		appoms.NewListSalesOrderActivitiesUseCase(db, repositories.NewSalesOrderActivityRepo(db)),
 		appoms.NewStartOrResumePackingUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), packingSessionRepo, pickingSessionRepo, pickScanRepo, outboxRepo),
