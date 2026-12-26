@@ -155,7 +155,17 @@ export interface SalesOrderPayment {
 }
 
 // Whether the customer was paid back for a refund.
-export type SalesOrderRefundState = 'open' | 'paid'
+export type SalesOrderRefundState = 'open' | 'paid' | 'dismissed'
+
+// Where paying a refund back stands (#295 part 2): sent automatically
+// through its route (the payment provider CommerceOS took the payment
+// with), or paid by hand.
+export type SalesOrderRefundDispatchState =
+  | 'pending' | 'paid_automatically' | 'by_hand' | 'failed' | 'check_by_hand' | 'paid_by_hand' | 'not_needed'
+
+// For check_by_hand: what the last read of the route found.
+export type SalesOrderRefundCheckOutcome =
+  | '' | 'unclear' | 'unreachable' | 'candidate' | 'too_soon' | 'amount_differs' | 'not_paid' | 'none_found' | 'never_sent'
 
 // One refunded part of an order line (#295): what the customer is owed
 // back for it, VAT included, and whether it was paid back.
@@ -184,6 +194,21 @@ export interface SalesOrderRefund {
   // (any more): "Make credit note" makes one.
   credit_note_due?: boolean
   created_at: string
+  // Paying it back (#295 part 2). Optional: older fixtures omit them.
+  dispatch_state?: SalesOrderRefundDispatchState
+  // The route that pays it back (stripe, revolut); '' when by hand.
+  route?: string
+  attempts?: number
+  last_attempt_at?: string | null
+  // The route's last answer when it refused or was unclear.
+  last_error?: string
+  check_outcome?: SalesOrderRefundCheckOutcome
+  channel_refund_reference?: string
+  channel_amount_minor_units?: number | null
+  dispatch_note?: string
+  can_try_again?: boolean
+  // A worker is sending it right now: not to be marked paid meanwhile.
+  being_sent?: boolean
 }
 
 // Staff's "this refund was paid back".

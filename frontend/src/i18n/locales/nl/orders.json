@@ -509,6 +509,18 @@
     "makeCreditNote": "Creditnota maken",
     "makeCreditNoteFor": "Maak een creditnota voor de terugbetaling van {{item}}",
     "makingCreditNote": "Creditnota maken…",
-    "creditFailed": "De creditnota kon niet worden gemaakt."
+    "creditFailed": "De creditnota kon niet worden gemaakt.",
+    "dispatch": {
+      "pending": "Wordt verstuurd",
+      "paid_automatically": "Automatisch terugbetaald",
+      "by_hand": "Handmatig terugbetalen",
+      "failed": "Mislukt",
+      "check_by_hand": "Handmatig controleren",
+      "paid_by_hand": "Handmatig terugbetaald",
+      "not_needed": "Niet nodig",
+      "beingSent": "Wordt nu verstuurd…",
+      "lastError": "Laatste antwoord: {{error}}",
+      "via": "via {{route}}"
+    }
   }
 }
