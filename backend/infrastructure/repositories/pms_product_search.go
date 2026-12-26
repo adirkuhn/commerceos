@@ -57,15 +57,15 @@ func (s *productSearch) where() (string, []any) {
 
 // orderBy ranks the matches, best first:
 //
-//	0. a SKU code, barcode, scale code or alias contains the whole search
-//	   (a scan or a typed code is what the search is about, however close
-//	   another product's name happens to be);
-//	1. the name starts with the search;
-//	2. every word starts a word of the name;
-//	3. the rest (a word inside a word, in the slug, a translated name or a
-//	   code; or a typo: product_search_ids only reads a word as a typo when
-//	   it matches nothing as typed, so a typo's matches never compete with
-//	   matches as typed);
+//  0. a SKU code, barcode, scale code or alias contains the whole search
+//     (a scan or a typed code is what the search is about, however close
+//     another product's name happens to be);
+//  1. the name starts with the search;
+//  2. every word starts a word of the name;
+//  3. the rest (a word inside a word, in the slug, a translated name or a
+//     code; or a typo: product_search_ids only reads a word as a typo when
+//     it matches nothing as typed, so a typo's matches never compete with
+//     matches as typed);
 //
 // then by how close the name is to the search, then by name.
 func (s *productSearch) orderBy() clause.Expr {

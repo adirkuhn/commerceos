@@ -205,7 +205,9 @@ func TestBooksStart_Integration_nothingIsPostedBeforeIt(t *testing.T) {
 	_, err = svc.SetOpening(b.ctx, on("2025-12-31"), lines)
 	assert.ErrorIs(t, err, periods.ErrBeforeBooks)
 	var customer string
-	b.in(t, func(ctx context.Context) { require.NoError(t, tx(ctx).Raw(`SELECT id FROM customers`).Scan(&customer).Error) })
+	b.in(t, func(ctx context.Context) {
+		require.NoError(t, tx(ctx).Raw(`SELECT id FROM customers`).Scan(&customer).Error)
+	})
 	svc.WithNames(repositories.NewFinancialReportsRepo(b.db))
 	owed := []journal.Line{{AccountID: b.roles[ledger.RoleDebtors], AmountMinor: 100, CustomerID: &customer},
 		{AccountID: b.roles[ledger.RoleSales], AmountMinor: -100}}

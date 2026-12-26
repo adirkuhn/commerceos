@@ -29,22 +29,22 @@ type changeMarker interface {
 // real when a picking or packing session completes: substitutes reverse the
 // original line's stock and decrement the substitute's, freebies/new items
 // become line items with their own stock movements, refunds go through the
-// order's payment provider (or flag the order for manual review). Shared by
+// refund's route by the refund_dispatch job, or wait for staff). Shared by
 // CompletePickingUseCase and CompletePackingUseCase -- the rules don't depend
 // on which step the change was recorded in.
 type OrderChangeApplier struct {
-	db                   *gorm.DB
-	salesOrderRepo       omsDomain.SalesOrderRepository
-	lineItemRepo         omsDomain.SalesOrderLineItemRepository
-	linkRepo             omsDomain.SalesOrderLineItemStockMovementRepository
-	addLineItem          addLineItemForPickCompletionUC
-	recordMovement       recordSaleMovementUC
-	reverseMovement      movementReverser
-	stockChecker         stockAvailabilityChecker
-	skuRepo              skuFinderForShortfallNames
-	outboxRepo           outbox.Repository
-	refundClientResolver paymentRefundClientResolver
-	refundRepo           omsDomain.SalesOrderRefundRepository
+	db              *gorm.DB
+	salesOrderRepo  omsDomain.SalesOrderRepository
+	lineItemRepo    omsDomain.SalesOrderLineItemRepository
+	linkRepo        omsDomain.SalesOrderLineItemStockMovementRepository
+	addLineItem     addLineItemForPickCompletionUC
+	recordMovement  recordSaleMovementUC
+	reverseMovement movementReverser
+	stockChecker    stockAvailabilityChecker
+	skuRepo         skuFinderForShortfallNames
+	outboxRepo      outbox.Repository
+	refundRoutes    refundRouteFinder
+	refundRepo      omsDomain.SalesOrderRefundRepository
 }
 
 func NewOrderChangeApplier(
@@ -58,13 +58,13 @@ func NewOrderChangeApplier(
 	stockChecker stockAvailabilityChecker,
 	skuRepo skuFinderForShortfallNames,
 	outboxRepo outbox.Repository,
-	refundClientResolver paymentRefundClientResolver,
+	refundRoutes refundRouteFinder,
 	refundRepo omsDomain.SalesOrderRefundRepository,
 ) *OrderChangeApplier {
 	return &OrderChangeApplier{
 		db: db, salesOrderRepo: salesOrderRepo, lineItemRepo: lineItemRepo, linkRepo: linkRepo,
 		addLineItem: addLineItem, recordMovement: recordMovement, reverseMovement: reverseMovement,
-		stockChecker: stockChecker, skuRepo: skuRepo, outboxRepo: outboxRepo, refundClientResolver: refundClientResolver,
+		stockChecker: stockChecker, skuRepo: skuRepo, outboxRepo: outboxRepo, refundRoutes: refundRoutes,
 		refundRepo: refundRepo,
 	}
 }
@@ -317,29 +317,23 @@ type refundTotal struct {
 	AmountMinorUnits int64
 }
 
-// replayRefund applies one refund change: attempts a real refund
-// through the order's own payment provider when known, otherwise (or on any
-// API failure) falls back to flagging the order for manual review -- either
-// way the line item's refunded totals accumulate and picking completion is
-// never blocked by a payment-provider problem. See PickScanActionRefund's
-// domain doc comment for the full policy.
+// replayRefund applies one refund change: the line item's refunded totals
+// accumulate and the change becomes one SalesOrderRefund (#295), in one
+// transaction. Nothing is sent from here: a refund whose order has a
+// route (refundRouteFinder) is pending, and the refund_dispatch job asks
+// that route to pay it back afterwards, outside any transaction
+// (RefundDispatcher); one without is by hand, and the order is flagged
+// for a manual refund. Finishing picking or packing never waits for a
+// channel or fails because of it.
 //
-// Each change also becomes one SalesOrderRefund (#295), in the same
-// transaction: paid when the provider paid it back, open otherwise. The
-// refund is keyed by the change, so a change already recorded (a retry
-// after its effect committed but before it was marked applied) changes
-// nothing a second time.
+// The refund is keyed by the change, so a change already recorded (a
+// retry after its effect committed but before it was marked applied)
+// changes nothing a second time.
 func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, totals map[string]refundTotal, marker changeMarker) error {
 	amount := li.RefundAmount(s.Quantity)
-
-	issued, reference := false, ""
-	if order.PaymentProvider != "" && order.PaymentExternalID != "" {
-		client, ok, err := a.refundClientResolver.Resolve(ctx, order.PaymentProvider)
-		if err == nil && ok {
-			if ref, rerr := client.Refund(ctx, order.PaymentExternalID, amount, s.Reason); rerr == nil {
-				issued, reference = true, ref
-			}
-		}
+	route := ""
+	if a.refundRoutes != nil {
+		route = a.refundRoutes.RouteKeyFor(*order)
 	}
 
 	total, ok := totals[li.ID]
@@ -351,7 +345,7 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 	applied := false
 	err := tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
-		created, err := a.recordRefund(ctx, order, li, s, amount, issued, reference)
+		created, err := a.recordRefund(ctx, order, li, s, amount, route)
 		if err != nil || !created {
 			return err
 		}
@@ -367,10 +361,10 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 				Set("refunded_amount_minor_units", total.AmountMinorUnits-amount, total.AmountMinorUnits)); err != nil {
 			return err
 		}
-		if issued {
-			return a.markRefunded(ctx, order, li, s, amount)
+		if route != "" {
+			return nil
 		}
-		return a.flagRefundForReview(ctx, order, li, s, amount)
+		return flagOrderForRefundReview(ctx, a.salesOrderRepo, a.outboxRepo, order, li.ID, s.SKUID, s.Quantity, amount)
 	})
 	if err != nil {
 		return err
@@ -383,16 +377,17 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 // recordRefund stores the change's SalesOrderRefund and raises
 // oms.sales_order_refund.created -- created is false when the change has
-// one already.
-func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, issued bool, reference string) (bool, error) {
+// one already. Pending when route is set, by hand otherwise.
+func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, route string) (bool, error) {
 	lineItemID, changeID := li.ID, s.ID
 	refund := omsDomain.SalesOrderRefund{
 		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, LineItemID: &lineItemID, ItemName: li.Name,
 		Quantity: s.Quantity, AmountMinorUnits: amount, CurrencyCode: order.CurrencyCode,
 		State: omsDomain.RefundStateOpen, Reason: s.Reason, SourceChangeID: &changeID,
+		Route: route, DispatchState: omsDomain.DispatchByHand,
 	}
-	if issued {
-		refund.MarkPaid(omsDomain.RefundPayment{PaidOn: time.Now(), Reference: reference})
+	if route != "" {
+		refund.DispatchState = omsDomain.DispatchPending
 	}
 	created, err := a.refundRepo.Create(ctx, &refund)
 	if err != nil || !created {
@@ -400,8 +395,8 @@ func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.
 	}
 	return true, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
 		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": amount,
-		"currency_code": order.CurrencyCode, "state": string(refund.State), "reason": s.Reason,
-		"source_change_id": s.ID, "reference": refund.Reference,
+		"currency_code": order.CurrencyCode, "state": string(refund.State), "dispatch_state": string(refund.DispatchState),
+		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference,
 	})
 }
 
@@ -439,38 +434,4 @@ func (a *OrderChangeApplier) markSubstituted(ctx context.Context, marker changeM
 			"shipped_without": shippedWithout,
 		})
 	})
-}
-
-// markRefunded sets the order partially refunded after a real refund --
-// the same status change UpdateSalesOrderUseCase would announce.
-func (a *OrderChangeApplier) markRefunded(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64) error {
-	before := order.Status
-	if err := a.salesOrderRepo.Update(ctx, order.ID, map[string]any{"status": string(omsDomain.SalesOrderStatusPartiallyRefunded)}); err != nil {
-		return err
-	}
-	order.Status = omsDomain.SalesOrderStatusPartiallyRefunded
-	if before != order.Status {
-		if err := enqueueSalesOrderStatusChanged(ctx, a.outboxRepo, order.ID, before, order.Status, OrderChangeReasonRefundIssued); err != nil {
-			return err
-		}
-	}
-	return enqueuePaymentRefundIssued(ctx, a.outboxRepo, order.ID, li.ID, s.SKUID, s.Quantity, amount)
-}
-
-// flagRefundForReview flags the order when the refund couldn't be issued
-// through the provider.
-func (a *OrderChangeApplier) flagRefundForReview(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64) error {
-	before := order.NeedsManualRefundReview
-	if err := a.salesOrderRepo.Update(ctx, order.ID, map[string]any{"needs_manual_refund_review": true}); err != nil {
-		return err
-	}
-	order.NeedsManualRefundReview = true
-	if !before {
-		if err := eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderUpdated, order.ID,
-			eventrecord.Data{"reason": OrderChangeReasonRefundNeedsReview},
-			eventrecord.NewChanges().Set("needs_manual_refund_review", before, true)); err != nil {
-			return err
-		}
-	}
-	return enqueuePaymentRefundManualReviewRequired(ctx, a.outboxRepo, order.ID, li.ID, s.SKUID, s.Quantity, amount)
 }

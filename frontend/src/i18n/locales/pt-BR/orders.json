@@ -512,6 +512,18 @@
     "makeCreditNote": "Criar nota de crédito",
     "makeCreditNoteFor": "Criar uma nota de crédito para o reembolso de {{item}}",
     "makingCreditNote": "Criando nota de crédito…",
-    "creditFailed": "Não foi possível criar a nota de crédito."
+    "creditFailed": "Não foi possível criar a nota de crédito.",
+    "dispatch": {
+      "pending": "Enviando",
+      "paid_automatically": "Devolvido automaticamente",
+      "by_hand": "Devolver manualmente",
+      "failed": "Falhou",
+      "check_by_hand": "Verificar manualmente",
+      "paid_by_hand": "Devolvido manualmente",
+      "not_needed": "Não necessário",
+      "beingSent": "Sendo enviado agora…",
+      "lastError": "Última resposta: {{error}}",
+      "via": "via {{route}}"
+    }
   }
 }
