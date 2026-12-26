@@ -14,7 +14,6 @@ import (
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/invoices"
-	"github.com/adirkuhn/commerceos/domain/periods"
 )
 
 // memFinder searches the memRepo's transactions as the database does.
@@ -78,13 +77,6 @@ func (f memFinder) PaymentLeads(_ context.Context, lf banking.LeadFilter) ([]ban
 		}
 	}
 	return f.sorted(out), nil
-}
-
-// fixedLocks locks the books up to a day.
-type fixedLocks struct{ to *time.Time }
-
-func (l fixedLocks) Lock(context.Context) (periods.Lock, error) {
-	return periods.Lock{YearsTo: l.to}, nil
 }
 
 func setupSearch(t *testing.T) (*bankingapp.Service, matchDeps, string) {
@@ -310,26 +302,4 @@ func TestSearchPayments_NotForAPaidDraftOrCreditNote(t *testing.T) {
 	}
 	_, err := svc.SearchPayments(shopCtx(), bankingapp.PaymentSearchInput{})
 	assert.ErrorIs(t, err, banking.ErrSearchTarget)
-}
-
-// A transaction dated in a closed year or filed VAT period is refused,
-// from either side.
-func TestLink_RefusedInALockedPeriod(t *testing.T) {
-	svc, d, acc := setupSearch(t)
-	lockedTo := now.AddDate(0, 0, -5)
-	svc.WithPeriodLocks(fixedLocks{to: &lockedTo})
-	d.unpaidInvoice("inv-1", "2026-0042")
-	d.bookedBill("doc-1", "INV-1")
-	in := txOn(t, svc, acc, now.AddDate(0, 0, -6), 4210, "Example Buyer", "old")
-	out := txOn(t, svc, acc, now.AddDate(0, 0, -6), -6050, "Example Cloud", "old")
-
-	_, err := svc.Link(shopCtx(), in.ID, bankingapp.LinkInput{InvoiceID: "inv-1"})
-	assert.ErrorIs(t, err, periods.ErrLocked)
-	_, err = svc.Link(shopCtx(), out.ID, bankingapp.LinkInput{IncomingID: "doc-1"})
-	assert.ErrorIs(t, err, periods.ErrLocked)
-	assert.Empty(t, d.inv.byID["inv-1"].Payments)
-
-	open := txOn(t, svc, acc, now, 4210, "Example Buyer", "new")
-	_, err = svc.Link(shopCtx(), open.ID, bankingapp.LinkInput{InvoiceID: "inv-1"})
-	assert.NoError(t, err)
 }

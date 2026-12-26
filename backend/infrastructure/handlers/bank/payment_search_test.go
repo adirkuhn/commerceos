@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,6 +16,9 @@ import (
 )
 
 var lastSearch appbanking.PaymentSearchInput
+
+// firstOpen is where a match of a transaction in a locked period is booked.
+var firstOpen = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 
 func (f *fakeSvc) SearchPayments(_ context.Context, in appbanking.PaymentSearchInput) (*appbanking.PaymentSearch, error) {
 	lastSearch = in
@@ -31,9 +35,9 @@ func (f *fakeSvc) SearchPayments(_ context.Context, in appbanking.PaymentSearchI
 	return &appbanking.PaymentSearch{
 		Target: appbanking.PaymentTarget{Kind: banking.TargetInvoice, ID: in.InvoiceID, Label: "2026-0042", Currency: "EUR", OpenMinor: 4210,
 			MoneyIn: true, Waiting: []appbanking.WaitingPayment{{ID: "p-1", PaidOn: day, AmountMinor: 4210}}},
-		Suggestions: []banking.TransactionSuggestion{{FoundTransaction: banking.FoundTransaction{Transaction: tx, AccountName: "Main"},
+		Suggestions: []banking.TransactionSuggestion{{FoundTransaction: banking.FoundTransaction{Transaction: tx, AccountName: "Main", BookedOn: &firstOpen},
 			Score: 50, Reasons: []banking.Reason{banking.ReasonAmount, banking.ReasonName}, Best: true}},
-		Results: []banking.FoundTransaction{{Transaction: tx, AccountName: "Main"}, {Transaction: used, AccountName: "Main"}},
+		Results: []banking.FoundTransaction{{Transaction: tx, AccountName: "Main", BookedOn: &firstOpen}, {Transaction: used, AccountName: "Main"}},
 		Total:   2,
 	}, nil
 }
@@ -67,6 +71,7 @@ func TestSearchPayments(t *testing.T) {
 					Currency string `json:"currency"`
 				} `json:"transaction"`
 				AccountName string   `json:"account_name"`
+				BookedOn    *string  `json:"booked_on"`
 				Best        bool     `json:"best"`
 				Reasons     []string `json:"reasons"`
 			} `json:"suggestions"`
@@ -76,6 +81,7 @@ func TestSearchPayments(t *testing.T) {
 					Linked int64  `json:"linked_minor"`
 					State  string `json:"state"`
 				} `json:"transaction"`
+				BookedOn *string `json:"booked_on"`
 			} `json:"results"`
 		} `json:"data"`
 		Meta struct {
@@ -95,6 +101,11 @@ func TestSearchPayments(t *testing.T) {
 	assert.Equal(t, []string{"amount", "name"}, body.Data.Suggestions[0].Reasons)
 	require.Len(t, body.Data.Results, 2)
 	assert.Equal(t, "matched", body.Data.Results[1].Transaction.State)
+	require.NotNil(t, body.Data.Suggestions[0].BookedOn)
+	assert.Equal(t, "2026-12-01", *body.Data.Suggestions[0].BookedOn, "booked on the first open day")
+	require.NotNil(t, body.Data.Results[0].BookedOn)
+	assert.Equal(t, "2026-12-01", *body.Data.Results[0].BookedOn)
+	assert.Nil(t, body.Data.Results[1].BookedOn, "an open day: not there")
 	assert.Equal(t, 2, body.Meta.Total)
 }
 

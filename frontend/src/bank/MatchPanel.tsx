@@ -15,6 +15,7 @@ import {
 } from './api'
 import { MATCH_KIND, matchEntity, type BankAccount, type DocumentSuggestion, type LinkInput, type MatchKind, type Matches, type Payout, type Suggestions } from './types'
 import { amountText, input, primary, secondary } from './ui'
+import { BookedOnNote } from './BookedOnNote'
 import { EntityLink } from '../entities/EntityLink'
 import { Link } from 'react-router-dom'
 import { PAYMENT_METHODS_PATH } from '../paymentmethods/paths'
@@ -316,6 +317,7 @@ export function MatchPanel({ token, transactionId, accounts, onClose, onNext, on
                 )}
                 <section aria-label={t('match.suggestions')}>
                   <h3 className={h2}>{incoming ? t('match.likelyInvoices') : t('match.likelyDocuments')}</h3>
+                  <BookedOnNote bookedOn={matches.booked_on} className="mb-1.5" />
                   {docs.length === 0
                     ? <p className="text-xs text-ink-4">{t('match.noSuggestions')}</p>
                     : (

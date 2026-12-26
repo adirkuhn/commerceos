@@ -17,7 +17,6 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/events"
-	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -212,19 +211,30 @@ func TestPaymentSearch_Integration_WaitingPaymentAndIncomingDocument(t *testing.
 	require.NoError(t, err)
 }
 
-// A transaction dated in a closed year is refused with the lock's error.
-func TestPaymentSearch_Integration_LockedPeriodIsRefused(t *testing.T) {
+// A transaction dated in a closed year is matched all the same (#303):
+// the search tells, for it, the first open day its match is booked on.
+func TestPaymentSearch_Integration_LockedPeriodTellsWhereTheMatchIsBooked(t *testing.T) {
 	t.Parallel()
 	s := newPayoutShop(t)
+	svc := s.searching()
 	inv := s.invoice(t, "2026-0060", "2026-11-02", 4210)
 	row := s.row(t, "2026-11-05", 4210, "Example Buyer", "thanks")
 	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
 		return tx(ctx).Exec(`INSERT INTO financial_years (tenant_id, start_date, end_date, closed_at) VALUES (?, '2026-01-01', '2026-11-30', NOW())`, s.tid).Error
 	}))
 
-	_, err := s.svc.Link(s.ctx, row, bankingapp.LinkInput{InvoiceID: inv})
+	got, err := svc.SearchPayments(s.ctx, bankingapp.PaymentSearchInput{InvoiceID: inv})
+	require.NoError(t, err)
+	require.NotEmpty(t, got.Results)
+	require.NotNil(t, got.Results[0].BookedOn)
+	assert.Equal(t, "2026-12-01", got.Results[0].BookedOn.Format(time.DateOnly))
 
-	assert.ErrorIs(t, err, periods.ErrLocked)
+	m, err := svc.Link(s.ctx, row, bankingapp.LinkInput{InvoiceID: inv})
+
+	require.NoError(t, err)
+	assert.Equal(t, banking.Matched, m.Transaction.State())
+	require.NotNil(t, m.BookedOn)
+	assert.Equal(t, "2026-12-01", m.BookedOn.Format(time.DateOnly))
 }
 
 // A shop with many transactions on several accounts: the search and its

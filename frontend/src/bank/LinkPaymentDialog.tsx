@@ -9,6 +9,7 @@ import { parseMinor } from '../invoices/numbers'
 import { linkTransaction, searchPayments } from './api'
 import { MATCH_KIND, type FoundTransaction, type MatchKind, type PaymentSearchFilter, type PaymentSearchPage, type TransactionSuggestion } from './types'
 import { amountText, backdrop, input, label, overlay, panel, primary, secondary } from './ui'
+import { BookedOnNote } from './BookedOnNote'
 
 const PER_PAGE = 20
 
@@ -223,6 +224,7 @@ export function LinkPaymentDialog({ token, kind, documentId, onClose, onLinked }
             <p className="text-xs text-ink-2">
               {t('linkPayment.chosen', { date: formatDate(chosen.transaction.booking_date), name: chosen.transaction.counterparty_name || '—' })}
             </p>
+            <BookedOnNote bookedOn={chosen.booked_on} />
             <div className="flex flex-wrap items-end gap-2">
               <div className="w-32">
                 <label htmlFor="lp-amount" className={label}>{t('linkPayment.amount')}</label>

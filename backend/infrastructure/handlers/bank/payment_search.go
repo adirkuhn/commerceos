@@ -46,10 +46,11 @@ func (h *Handler) SearchBankPayments(c *gin.Context, p genbank.SearchBankPayment
 	}
 	for i, x := range s.Suggestions {
 		out.Suggestions[i] = genbank.BankTransactionSuggestion{Transaction: toTransaction(x.Transaction, cur), AccountName: x.AccountName,
-			Score: x.Score, Best: x.Best, Reasons: reasons(x.Reasons)}
+			BookedOn: date(x.BookedOn), Score: x.Score, Best: x.Best, Reasons: reasons(x.Reasons)}
 	}
 	for i, x := range s.Results {
-		out.Results[i] = genbank.BankFoundTransaction{Transaction: toTransaction(x.Transaction, cur), AccountName: x.AccountName}
+		out.Results[i] = genbank.BankFoundTransaction{Transaction: toTransaction(x.Transaction, cur), AccountName: x.AccountName,
+			BookedOn: date(x.BookedOn)}
 	}
 	var resp genbank.BankPaymentSearchResponse
 	resp.Data = out

@@ -11,6 +11,10 @@ import (
 type FoundTransaction struct {
 	Transaction
 	AccountName string
+	// BookedOn is the first open day, when the transaction's date is in a
+	// closed year or a filed VAT period: a match's payment keeps the
+	// transaction's date but is booked on that day. Nil on an open day.
+	BookedOn *time.Time
 }
 
 // TransactionSuggestion is a transaction a document's payment might be,

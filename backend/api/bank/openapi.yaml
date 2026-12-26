@@ -447,9 +447,10 @@ paths:
         owed money, or money in from a supplier that owes the shop, is a
         refund (a negative payment). 422 BANK_LINK_SIGN (the document's
         balance goes the other way),
-        BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN,
-        PERIOD_LOCKED (a payment on a transaction dated in a closed year or
-        filed VAT period).
+        BANK_LINK_TOO_MUCH, BANK_LINK_CURRENCY_DIFFERS, BANK_LINK_TARGET_NOT_OPEN.
+        A transaction dated in a closed year or filed VAT period is matched
+        too (#303): the payment keeps its booking date, and the ledger entry
+        lands on the first open day (booked_on); a match changes no VAT.
       requestBody:
         required: true
         content:
@@ -1578,6 +1579,15 @@ components:
       properties:
         transaction: { $ref: '#/components/schemas/BankTransaction' }
         account_name: { type: string }
+        booked_on:
+          type: string
+          format: date
+          description: >
+            only when the transaction's booking date is in a closed financial
+            year or a filed VAT period: the first open day. A match (or
+            undoing one) is allowed there; its payment keeps the booking date
+            as paid_on, while the ledger entry is booked on this day and the
+            entries of the locked period stay as they are.
     BankTransactionSuggestion:
       type: object
       required: [transaction, account_name, score, best, reasons]
@@ -1589,6 +1599,15 @@ components:
         reasons:
           type: array
           items: { $ref: '#/components/schemas/BankMatchReason' }
+        booked_on:
+          type: string
+          format: date
+          description: >
+            only when the transaction's booking date is in a closed financial
+            year or a filed VAT period: the first open day. A match (or
+            undoing one) is allowed there; its payment keeps the booking date
+            as paid_on, while the ledger entry is booked on this day and the
+            entries of the locked period stay as they are.
     BankTransactionListResponse:
       type: object
       required: [data, meta]
@@ -1875,6 +1894,15 @@ components:
         allocations:
           type: array
           items: { $ref: '#/components/schemas/BankAllocation' }
+        booked_on:
+          type: string
+          format: date
+          description: >
+            only when the transaction's booking date is in a closed financial
+            year or a filed VAT period: the first open day. A match (or
+            undoing one) is allowed there; its payment keeps the booking date
+            as paid_on, while the ledger entry is booked on this day and the
+            entries of the locked period stay as they are.
     BankMatchesResponse:
       type: object
       required: [data]

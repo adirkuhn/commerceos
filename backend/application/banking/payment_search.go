@@ -19,26 +19,40 @@ func (s *Service) WithPaymentSearch(f banking.PaymentFinder) *Service {
 	return s
 }
 
-// WithPeriodLocks keeps matches with a document out of a closed year or a
-// filed VAT period.
+// WithPeriodLocks tells which days are locked, so a match can say on
+// which day its payment is booked (bookedOn).
 func (s *Service) WithPeriodLocks(l PeriodLocks) *Service {
 	s.locks = l
 	return s
 }
 
-// checkOpen refuses a day in a closed year or a filed VAT period: the
-// payment a match makes is booked on the transaction's day. A day before
-// the books start is not booked at all, so not refused.
-func (s *Service) checkOpen(ctx context.Context, day time.Time) error {
+// bookedOn tells, for a transaction's day, the day a match's payment is
+// booked on when that day is in a closed year or a filed VAT period: the
+// first open day, where posting moves a late change (posting.Decide). The
+// payment keeps the transaction's day; entries in the locked period stay
+// as they are. Nil for an open day, and for a day before the books start
+// (not booked at all). A match does not change any VAT: its payment
+// entry has no VAT line, so matching is allowed in a locked period.
+func (s *Service) bookedOn(ctx context.Context) (func(time.Time) *time.Time, error) {
+	none := func(time.Time) *time.Time { return nil }
 	if s.locks == nil {
-		return nil
+		return none, nil
 	}
 	l, err := s.locks.Lock(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	filed := periods.Lock{YearsTo: l.YearsTo, VATTo: l.VATTo}
-	return filed.Check(day, false)
+	if filed.Date() == nil {
+		return none, nil
+	}
+	return func(day time.Time) *time.Time {
+		if !filed.Locked(day) {
+			return nil
+		}
+		on := l.Open(day)
+		return &on
+	}, nil
 }
 
 // PaymentSearchInput asks for the transactions that could pay a sales
@@ -130,10 +144,23 @@ func (s *Service) SearchPayments(ctx context.Context, in PaymentSearchInput) (*P
 		out.Results, out.Total, err = s.paymentFinder.FindTransactions(ctx, banking.PaymentFilter{Currency: target.Currency,
 			MoneyIn: target.MoneyIn, AmountMin: in.AmountMin, AmountMax: in.AmountMax, From: in.From, To: in.To,
 			Text: strings.TrimSpace(in.Text), Page: max(in.Page, 1), PerPage: per})
+		if err != nil {
+			return err
+		}
 		if out.Results == nil {
 			out.Results = []banking.FoundTransaction{}
 		}
-		return err
+		booked, err := s.bookedOn(ctx)
+		if err != nil {
+			return err
+		}
+		for i := range out.Results {
+			out.Results[i].BookedOn = booked(out.Results[i].BookingDate)
+		}
+		for i := range out.Suggestions {
+			out.Suggestions[i].BookedOn = booked(out.Suggestions[i].BookingDate)
+		}
+		return nil
 	})
 	return out, err
 }

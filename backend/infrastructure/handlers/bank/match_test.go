@@ -45,8 +45,13 @@ func (f *fakeSvc) Link(_ context.Context, id string, in appbanking.LinkInput) (*
 	}
 	t := f.txs[id]
 	t.LinkedMinor = 1700
-	return &appbanking.Matches{Transaction: t, Payments: []banking.LinkedPayment{{Kind: banking.TargetInvoice, PaymentID: "p1",
-		TargetID: in.InvoiceID, Label: "2026-0001", AmountMinor: 1700, Via: banking.ViaManual}}}, nil
+	m := &appbanking.Matches{Transaction: t, Payments: []banking.LinkedPayment{{Kind: banking.TargetInvoice, PaymentID: "p1",
+		TargetID: in.InvoiceID, Label: "2026-0001", AmountMinor: 1700, Via: banking.ViaManual}}}
+	if in.InvoiceID == "inv-locked" {
+		open := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+		m.BookedOn = &open
+	}
+	return m, nil
 }
 
 func (f *fakeSvc) Unlink(_ context.Context, id string, in appbanking.UnlinkInput) (*appbanking.Matches, error) {
@@ -143,6 +148,24 @@ func TestLinkAndUnlink(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	w = do(t, r, http.MethodDelete, "/api/v1/bank-transactions/tx-2/matches/allocations/nope", "")
 	assert.Equal(t, http.StatusNotFound, w.Code)
+}
+
+// #303: a match on a transaction dated in a filed VAT period tells the
+// first open day it is booked on; one on an open day does not.
+func TestLink_bookedOnWhenTheDateIsLocked(t *testing.T) {
+	r := router(newFake())
+
+	w := do(t, r, http.MethodPost, "/api/v1/bank-transactions/tx-2/matches", `{"invoice_id":"inv-locked"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	var body struct {
+		Data map[string]json.RawMessage `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.JSONEq(t, `"2026-10-01"`, string(body.Data["booked_on"]))
+
+	w = do(t, r, http.MethodPost, "/api/v1/bank-transactions/tx-2/matches", `{"invoice_id":"inv-1"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.NotContains(t, w.Body.String(), "booked_on")
 }
 
 func TestSuggestions(t *testing.T) {
