@@ -41,8 +41,8 @@ func PaymentProviderRefundRoutes(refunders paymentRefunderResolver) omsDomain.Re
 
 func (r ProviderRefundRoute) Key() string { return string(r.provider) }
 
-func (r ProviderRefundRoute) CanRefund(order omsDomain.SalesOrder) bool {
-	return order.PaymentProvider == string(r.provider) && order.PaymentExternalID != ""
+func (r ProviderRefundRoute) CanRefund(_ context.Context, order omsDomain.SalesOrder) (bool, error) {
+	return order.PaymentProvider == string(r.provider) && order.PaymentExternalID != "", nil
 }
 
 func (r ProviderRefundRoute) refunder(ctx context.Context) (integrationsDomain.PaymentRefunder, error) {

@@ -2,6 +2,7 @@ package oms_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -536,4 +537,27 @@ func TestCompletePicking_refundAlreadyRecordedIsNotAppliedTwice(t *testing.T) {
 	assert.Empty(t, lineItemRepo.updateCalls, "the line keeps its refunded totals")
 	assert.Equal(t, []string{"scan-1"}, scanRepo.markReplayed)
 	assert.Equal(t, []string{"oms.picking_session.completed", "oms.sales_order.updated"}, outboxRepo.calls)
+}
+
+// A route that can't tell whether it refunds the order (its lookup
+// failed) records nothing: the refund is not saved as "by hand" on a
+// guess, and finishing can be tried again.
+func TestCompletePicking_refundWhoseRouteCannotTellRecordsNothing(t *testing.T) {
+	db := newMockGormDBN(t, 1)
+	sessionRepo := &stubPickingSessionRepo{findByIDResult: &omsDomain.PickingSession{ID: "session-1", SalesOrderID: "order-1", Status: omsDomain.PickingSessionStatusInProgress}}
+	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", WarehouseID: "warehouse-1", CurrencyCode: "EUR"}}
+	lineItemRepo := &stubSalesOrderLineItemRepo{listBySalesOrder: []omsDomain.SalesOrderLineItem{
+		{ID: "li-1", SKUID: strPtr("sku-1"), Name: "Widget", Quantity: 2, PriceMinorUnits: 500, TotalMinorUnits: 1000, TotalTaxMinorUnits: 90},
+	}}
+	scanRepo := &stubPickScanRepo{listBySession: []omsDomain.PickScan{
+		{ID: "scan-1", LineItemID: strPtr("li-1"), SKUID: "sku-1", ActionType: omsDomain.PickScanActionRefund, Quantity: 2, Reason: "damaged"},
+	}}
+	refunds := &stubSalesOrderRefundRepo{}
+	uc := appoms.NewCompletePickingUseCase(db, sessionRepo, salesOrderRepo, lineItemRepo, &stubSalesOrderLineItemStockMovementRepo{}, scanRepo, &stubAddLineItemForPickCompletion{}, &stubRecordMovement{}, &stubReverseMovement{}, &stubStockAvailabilityChecker{}, &stubSKUFinderForShortfall{}, &stubOutboxRepo{}, &stubRefundRoutes{err: errors.New("db down")}, refunds)
+
+	_, err := uc.Execute(context.Background(), appoms.CompletePickingInput{SessionID: "session-1", CompletedBy: "user-1"})
+
+	require.Error(t, err)
+	assert.Empty(t, refunds.created)
+	assert.Empty(t, lineItemRepo.updateCalls)
 }

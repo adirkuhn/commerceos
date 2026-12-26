@@ -29,7 +29,9 @@ type countingRoute struct {
 }
 
 func (r *countingRoute) Key() string                           { return "stripe" }
-func (r *countingRoute) CanRefund(o omsDomain.SalesOrder) bool { return o.PaymentExternalID != "" }
+func (r *countingRoute) CanRefund(_ context.Context, o omsDomain.SalesOrder) (bool, error) {
+	return o.PaymentExternalID != "", nil
+}
 func (r *countingRoute) ReadRefunds(context.Context, omsDomain.SalesOrder) (omsDomain.ChannelRefunds, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

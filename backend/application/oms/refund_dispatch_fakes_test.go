@@ -244,14 +244,18 @@ type fakeChannel struct {
 	calls     int
 	keys      []string
 	paid      *int64
+	// canErr: CanRefund can't tell (its lookup failed).
+	canErr error
 }
 
 func newFakeChannel() *fakeChannel {
 	return &fakeChannel{can: true, hiddenFor: map[string]int{}}
 }
 
-func (c *fakeChannel) Key() string                           { return "stripe" }
-func (c *fakeChannel) CanRefund(_ omsDomain.SalesOrder) bool { return c.can }
+func (c *fakeChannel) Key() string { return "stripe" }
+func (c *fakeChannel) CanRefund(_ context.Context, _ omsDomain.SalesOrder) (bool, error) {
+	return c.can, c.canErr
+}
 
 func (c *fakeChannel) ReadRefunds(_ context.Context, _ omsDomain.SalesOrder) (omsDomain.ChannelRefunds, error) {
 	c.mu.Lock()
