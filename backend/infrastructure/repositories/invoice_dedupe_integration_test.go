@@ -30,8 +30,8 @@ import (
 func saleInvoice(t *testing.T, ctx context.Context, repo *repositories.InvoiceRepo, vatID, number string, external bool, day time.Time, paid ...int64) *invoices.Invoice {
 	t.Helper()
 	inv := &invoices.Invoice{TenantID: tenant.IDFromContext(ctx), Status: invoices.Draft, Currency: "EUR", Language: "en", PaymentTermDays: 14,
-		BillTo: invoices.BillTo{Name: "Example Shop B.V."},
-		Lines: []invoices.Line{{Description: "Coffee beans", QuantityMilli: 1000, UnitPriceMinor: 1000, VATCodeID: &vatID, VATRateBasisPoints: 2100}},
+		BillTo:    invoices.BillTo{Name: "Example Shop B.V."},
+		Lines:     []invoices.Line{{Description: "Coffee beans", QuantityMilli: 1000, UnitPriceMinor: 1000, VATCodeID: &vatID, VATRateBasisPoints: 2100}},
 		CreatedAt: day, UpdatedAt: day}
 	if number != "" {
 		inv.IssueDate = &day

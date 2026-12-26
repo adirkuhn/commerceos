@@ -34,7 +34,9 @@ func (assistantProposalModel) TableName() string { return "assistant_proposals" 
 // AssistantProposalRepo implements assistant.ProposalRepository.
 type AssistantProposalRepo struct{ db *gorm.DB }
 
-func NewAssistantProposalRepo(db *gorm.DB) *AssistantProposalRepo { return &AssistantProposalRepo{db: db} }
+func NewAssistantProposalRepo(db *gorm.DB) *AssistantProposalRepo {
+	return &AssistantProposalRepo{db: db}
+}
 
 func (r *AssistantProposalRepo) Create(ctx context.Context, p *assistant.Proposal) error {
 	tx, err := assistantTx(ctx)

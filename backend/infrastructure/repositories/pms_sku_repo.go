@@ -36,7 +36,7 @@ type skuModel struct {
 	ScaleCode               *string `gorm:"column:scale_code"`
 	PricingMode             string  `gorm:"column:pricing_mode;not null;default:fixed"`
 	PricePerKiloMinorUnits  *int64  `gorm:"column:price_per_kilo_minor_units"`
-	VATCodeID              *string `gorm:"column:vat_code_id"`
+	VATCodeID               *string `gorm:"column:vat_code_id"`
 	WooTaxClassSlug         *string `gorm:"column:woo_tax_class_slug"`
 	WooTaxStatus            *string `gorm:"column:woo_tax_status"`
 	Status                  string  `gorm:"not null"`
@@ -90,7 +90,7 @@ func (r *SKURepo) Create(ctx context.Context, s *pmsDomain.SKU) error {
 		ScaleCode:              s.ScaleCode,
 		PricingMode:            string(s.PricingMode),
 		PricePerKiloMinorUnits: s.PricePerKiloMinorUnits,
-		VATCodeID:             s.VATCodeID,
+		VATCodeID:              s.VATCodeID,
 		WooTaxClassSlug:        s.WooTaxClassSlug,
 		WooTaxStatus:           s.WooTaxStatus,
 		Status:                 string(s.Status),
@@ -256,7 +256,7 @@ func (r *SKURepo) Update(ctx context.Context, s *pmsDomain.SKU) error {
 			"scale_code":                 s.ScaleCode,
 			"pricing_mode":               string(s.PricingMode),
 			"price_per_kilo_minor_units": s.PricePerKiloMinorUnits,
-			"vat_code_id":               s.VATCodeID,
+			"vat_code_id":                s.VATCodeID,
 			"woo_tax_class_slug":         s.WooTaxClassSlug,
 			"woo_tax_status":             s.WooTaxStatus,
 			"status":                     string(s.Status),
@@ -361,7 +361,7 @@ func toSKUDomain(m skuModel) *pmsDomain.SKU {
 		ScaleCode:               m.ScaleCode,
 		PricingMode:             pmsDomain.SKUPricingMode(m.PricingMode),
 		PricePerKiloMinorUnits:  m.PricePerKiloMinorUnits,
-		VATCodeID:              m.VATCodeID,
+		VATCodeID:               m.VATCodeID,
 		WooTaxClassSlug:         m.WooTaxClassSlug,
 		WooTaxStatus:            m.WooTaxStatus,
 		Status:                  pmsDomain.SKUStatus(m.Status),

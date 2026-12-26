@@ -272,3 +272,36 @@ func (r SalesOrderRefund) CanTryAgain() bool {
 	}
 	return false
 }
+
+// MaxRefundLastErrorLength caps SalesOrderRefund.LastError (the database
+// checks the same).
+const MaxRefundLastErrorLength = 2000
+
+// SetLastError stores a route's answer, cut to what the database holds.
+func (r *SalesOrderRefund) SetLastError(msg string) {
+	if runes := []rune(msg); len(runes) > MaxRefundLastErrorLength {
+		msg = string(runes[:MaxRefundLastErrorLength])
+	}
+	r.LastError = msg
+}
+
+// SalesOrderRefundDispatchRepository stores what the refund_dispatch job
+// and staff's dispatch actions change. Every method runs in the caller's
+// tenant.WithTenant transaction; ClaimNext and DueForCheck look across
+// shops and need the super-admin bypass.
+type SalesOrderRefundDispatchRepository interface {
+	// ClaimNext holds the oldest pending refund due at now (its NotBefore
+	// passed) that no worker holds, and no worker holds another refund of
+	// its order, for token until until; nil when there is none. Taken
+	// with SKIP LOCKED: two workers never get the same refund.
+	ClaimNext(ctx context.Context, now, until time.Time, token string) (*SalesOrderRefund, error)
+	// DueForCheck are refunds checked by hand that were sent and whose
+	// last read was unclear, unreachable or too soon, last read before
+	// before; oldest read first, at most limit.
+	DueForCheck(ctx context.Context, before time.Time, limit int) ([]SalesOrderRefund, error)
+	// SaveDispatch stores the refund's state, payment and dispatch fields.
+	SaveDispatch(ctx context.Context, r SalesOrderRefund) error
+	// ReferenceLinked says whether another refund of the shop links the
+	// route's refund reference already.
+	ReferenceLinked(ctx context.Context, route, reference, exceptRefundID string) (bool, error)
+}

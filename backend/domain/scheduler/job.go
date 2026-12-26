@@ -67,6 +67,10 @@ const (
 	// after the create is not reliable (see
 	// application/channels.RecheckBolForSaleUseCase).
 	JobRecheckBolForSale = "recheck_bol_for_sale"
+	// JobRefundDispatch pays pending refunds back through their sales
+	// channel or payment provider, one at a time, and checks unclear ones
+	// again (see application/oms.RefundDispatcher).
+	JobRefundDispatch = "refund_dispatch"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -77,7 +81,7 @@ func JobKeys() []string {
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
-		JobECBRates, JobRecheckBolForSale,
+		JobECBRates, JobRecheckBolForSale, JobRefundDispatch,
 	}
 }
 

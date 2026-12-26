@@ -54,7 +54,7 @@ func (r *ChartResetRepo) ChartState(ctx context.Context) (ledger.ResetState, err
 	}
 	if err := tx.Raw(`SELECT
 		EXISTS (SELECT 1 FROM moneybird_import_links) AS imported,
-		(` + ownEntryExistsSQL + `) AS own_entries,
+		(`+ownEntryExistsSQL+`) AS own_entries,
 		(EXISTS (SELECT 1 FROM vat_periods WHERE filed_at IS NOT NULL) OR EXISTS (SELECT 1 FROM vat_corrections)
 			OR EXISTS (SELECT 1 FROM oss_returns)) AS vat_filed,
 		EXISTS (SELECT 1 FROM financial_years WHERE closed_at IS NOT NULL) AS year_closed`, tid, tid).Scan(&row).Error; err != nil {

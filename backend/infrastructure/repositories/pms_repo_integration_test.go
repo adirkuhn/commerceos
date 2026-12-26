@@ -828,7 +828,7 @@ func TestProductRepo_Integration_DeleteBlockedBySalesOrderHistory(t *testing.T) 
 
 		now := time.Now()
 		order := omsDomain.SalesOrder{
-			TenantID: tenant.IDFromContext(ctx), 
+			TenantID:    tenant.IDFromContext(ctx),
 			WarehouseID: warehouseID, CurrencyCode: "USD",
 			OccurredAt: now, CreatedAt: now,
 		}
