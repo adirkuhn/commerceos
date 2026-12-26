@@ -167,9 +167,9 @@ describe('Link payment on a sales invoice', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
   })
 
-  // #303: a payment dated in a filed VAT period is linked all the same;
+  // #303: a payment dated in a closed year or filed VAT period is linked all the same;
   // before confirming, the dialog says on which day it is booked.
-  it('says a payment in a filed VAT period is booked on the first open day', async () => {
+  it('says a payment in a closed year or filed VAT period is booked on the first open day', async () => {
     const page = found()
     page.data.results[2] = { transaction: older, account_name: 'Savings', booked_on: '2025-04-01' }
     const calls = fetchStub(page)
@@ -178,7 +178,7 @@ describe('Link payment on a sales invoice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Link payment' }))
     const dialog = await screen.findByRole('dialog')
     const all = await within(dialog).findByRole('region', { name: 'All transactions' })
-    const note = /This date is in a filed VAT period\. The payment is linked now and booked on/
+    const note = /This date is in a closed year or a filed VAT period\. The payment is linked now and booked on/
 
     await userEvent.click(within(all).getByText('Jan Voorbeeld', { exact: false }).closest('button')!)
     expect(within(dialog).queryByText(note)).not.toBeInTheDocument()
