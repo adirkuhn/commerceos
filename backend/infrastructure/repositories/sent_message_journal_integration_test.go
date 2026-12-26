@@ -83,6 +83,26 @@ func TestSentMessageJournal_Integration(t *testing.T) {
 		assert.ErrorIs(t, repo.Create(ctx, &again), mcDomain.ErrSentEmailDuplicate)
 		return nil
 	})
+	// A failed one is taken again under its key, as the new attempt.
+	failedFirst := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, Recipient: "team@example.com", Subject: "Try 1",
+		Status: mcDomain.SentEmailSending, DedupeKey: "automation:evt-2", CreatedAt: now.Add(-time.Hour)}
+	save(shop, &failedFirst)
+	in(shop, func(ctx context.Context) error {
+		return repo.Finish(ctx, failedFirst.ID, mcDomain.SentEmailFailed, "connection refused", now)
+	})
+	retry := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, Recipient: "team@example.com", Subject: "Try 2",
+		Status: mcDomain.SentEmailSending, DedupeKey: "automation:evt-2", CreatedAt: now}
+	save(shop, &retry)
+	assert.Equal(t, failedFirst.ID, retry.ID, "the same message, tried again")
+	in(shop, func(ctx context.Context) error {
+		got, err := repo.FindByID(ctx, retry.ID)
+		require.NoError(t, err)
+		assert.Equal(t, mcDomain.SentEmailSending, got.Status)
+		assert.Equal(t, "Try 2", got.Subject)
+		assert.Empty(t, got.Reason)
+		_, err = repo.Delete(ctx, []string{retry.ID})
+		return err
+	})
 	// Another shop may use the same key.
 	otherMsg := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, Channel: messaging.ChannelEmail, Recipient: "bo@example.com",
 		Subject: "Other shop", Status: mcDomain.SentEmailSending, CustomerID: other.customerID, DedupeKey: "automation:evt-1", CreatedAt: now}

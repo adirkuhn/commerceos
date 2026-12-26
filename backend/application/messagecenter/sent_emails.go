@@ -53,8 +53,10 @@ func (uc *RecordSentEmailUseCase) Execute(ctx context.Context, e mcDomain.SentEm
 //
 //   - When e cannot be saved, send does not run: ErrMessageNotSaved.
 //   - When the shop saved a message under e's DedupeKey before (a
-//     redelivered event), send does not run and Keep returns nil: a
-//     message is sent once, whatever became of it.
+//     redelivered event) that went, is going or was cut off halfway
+//     (unknown), send does not run: mcDomain.ErrSentEmailDuplicate. It
+//     is never sent twice. One that failed -- it did not go -- is tried
+//     again.
 //   - When how it ended cannot be saved (or the process stops while it
 //     goes), it stays sending, is shown as unknown after a while and is
 //     never sent again by itself.
@@ -70,7 +72,7 @@ func (uc *RecordSentEmailUseCase) Keep(ctx context.Context, e mcDomain.SentEmail
 	if err := uc.save(ctx, &e); err != nil {
 		if errors.Is(err, mcDomain.ErrSentEmailDuplicate) {
 			log.Printf("sent messages: %s message %s saved before, not sent again", e.Source, e.DedupeKey)
-			return nil
+			return fmt.Errorf("keepSentMessage: %w", err)
 		}
 		return fmt.Errorf("keepSentMessage: %w: %v", ErrMessageNotSaved, err)
 	}

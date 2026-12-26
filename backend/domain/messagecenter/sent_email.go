@@ -196,7 +196,10 @@ func (f SentEmailFilter) Normalized() SentEmailFilter {
 
 type SentEmailRepository interface {
 	// Create saves e; ID is assigned. When the shop already has a message
-	// with e's DedupeKey nothing is saved: ErrSentEmailDuplicate.
+	// with e's DedupeKey: one that failed (it did not go) is taken again
+	// as e -- its words, state and time renewed, ID set; any other (sent,
+	// sending, unknown, skipped) is left alone and nothing is saved:
+	// ErrSentEmailDuplicate.
 	Create(ctx context.Context, e *SentEmail) error
 	// Finish ends a message saved as sending: sent, or failed with
 	// reason; ErrSentEmailNotSending when it is not sending.
@@ -266,7 +269,7 @@ var (
 	ErrSentEmailCustomer = errs.New("SENT_EMAIL_CUSTOMER_REQUIRED", "choose the customer whose messages to export or erase")
 
 	// ErrSentEmailDuplicate: a message with this dedupe key was saved
-	// before -- it is not sent again.
+	// before and did not fail -- it is not sent again.
 	ErrSentEmailDuplicate = errors.New("sent message already saved")
 	// ErrSentEmailNotSending: the message is not sending (any more).
 	ErrSentEmailNotSending = errors.New("sent message is not sending")

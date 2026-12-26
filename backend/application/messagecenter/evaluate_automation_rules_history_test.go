@@ -52,16 +52,25 @@ func TestEvaluateAutomationRules_historyRecordsASentEmail(t *testing.T) {
 	}, got)
 }
 
-func TestEvaluateAutomationRules_aFailedEmailIsKeptAsFailedAndNotRetried(t *testing.T) {
-	history := &recordedEmails{}
-	uc := newEvalUseCase(t, historyDeps(historyTemplate(true), "jane@example.com", history, &fakeEmailClient{err: errors.New("smtp: 535 auth failed")}))
+func TestEvaluateAutomationRules_aFailedEmailIsKeptAsFailedAndTriedAgainOnRedelivery(t *testing.T) {
+	history, email := &recordedEmails{}, &fakeEmailClient{err: errors.New("smtp: 535 auth failed")}
+	d := historyDeps(historyTemplate(true), "jane@example.com", history, email)
+	d.txs = 2
+	uc := newEvalUseCase(t, d)
+	payload := map[string]any{"sales_order_id": "order-1"}
 
-	err := uc.Execute(tenantCtx(), statusChanged, "evt-1", map[string]any{"sales_order_id": "order-1"})
+	err := uc.Execute(tenantCtx(), statusChanged, "evt-1", payload)
 
-	require.NoError(t, err, "not redelivered: it is never sent again by itself")
+	require.Error(t, err, "redelivered: it did not go")
 	require.Len(t, history.got, 1)
 	assert.Equal(t, mcDomain.SentEmailFailed, history.got[0].Status)
 	assert.Equal(t, "smtp: 535 auth failed", history.got[0].Reason)
+
+	email.err = nil
+	require.NoError(t, uc.Execute(tenantCtx(), statusChanged, "evt-1", payload))
+	require.Len(t, history.got, 1, "the same message")
+	assert.Equal(t, mcDomain.SentEmailSent, history.got[0].Status)
+	assert.Len(t, email.sent, 1, "went on the second try")
 }
 
 func TestEvaluateAutomationRules_anEmailThatCannotBeSavedIsNotSentAndTheEventIsRetried(t *testing.T) {

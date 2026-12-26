@@ -59,6 +59,17 @@ func (r *SentEmailRepo) Create(ctx context.Context, e *mcDomain.SentEmail) error
 	if err != nil {
 		return fmt.Errorf("sentEmailRepo.Create: %w", err)
 	}
+	if len(ids) == 0 && e.DedupeKey != "" {
+		// Saved before under the key: a failed one goes again, as e.
+		err = tx.Raw(`UPDATE sent_emails SET status = ?, reason = ?, recipient = ?, subject = ?, html_body = ?, sent_by = ?, created_at = ?,
+				finished_at = NULL
+			WHERE tenant_id = ? AND dedupe_key = ? AND status = 'failed'
+			RETURNING id`, string(e.Status), e.Reason, e.Recipient, e.Subject, e.HTMLBody, e.SentBy, e.CreatedAt, e.TenantID, e.DedupeKey).
+			Scan(&ids).Error
+		if err != nil {
+			return fmt.Errorf("sentEmailRepo.Create: %w", err)
+		}
+	}
 	if len(ids) == 0 {
 		return mcDomain.ErrSentEmailDuplicate
 	}

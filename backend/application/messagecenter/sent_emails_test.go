@@ -39,9 +39,14 @@ func (s *stubSentEmailRepo) Create(_ context.Context, e *mcDomain.SentEmail) err
 	if s.err != nil {
 		return s.err
 	}
-	for _, c := range s.created {
+	for i, c := range s.created {
 		if e.DedupeKey != "" && c.DedupeKey == e.DedupeKey {
-			return mcDomain.ErrSentEmailDuplicate
+			if c.Status != mcDomain.SentEmailFailed {
+				return mcDomain.ErrSentEmailDuplicate
+			}
+			e.ID = c.ID
+			s.created[i] = *e
+			return nil
 		}
 	}
 	e.ID = fmt.Sprintf("sent-%d", len(s.created)+1)
@@ -53,6 +58,11 @@ func (s *stubSentEmailRepo) Finish(_ context.Context, id string, status mcDomain
 		return s.finishErr
 	}
 	s.finished = append(s.finished, mcDomain.SentEmail{ID: id, Status: status, Reason: reason})
+	for i := range s.created {
+		if s.created[i].ID == id {
+			s.created[i].Status = status
+		}
+	}
 	return nil
 }
 func (s *stubSentEmailRepo) Export(_ context.Context, customerID string) ([]mcDomain.SentEmail, error) {
@@ -140,9 +150,13 @@ func (r *recordedEmails) Keep(ctx context.Context, e mcDomain.SentEmail, send fu
 	if r.err != nil {
 		return fmt.Errorf("%w: %v", appmc.ErrMessageNotSaved, r.err)
 	}
-	for _, g := range r.got {
+	at := len(r.got)
+	for i, g := range r.got {
 		if e.DedupeKey != "" && g.DedupeKey == e.DedupeKey {
-			return nil
+			if g.Status != mcDomain.SentEmailFailed {
+				return mcDomain.ErrSentEmailDuplicate
+			}
+			at = i
 		}
 	}
 	err := send(ctx)
@@ -150,7 +164,11 @@ func (r *recordedEmails) Keep(ctx context.Context, e mcDomain.SentEmail, send fu
 	if err != nil {
 		e.Status, e.Reason = mcDomain.SentEmailFailed, err.Error()
 	}
-	r.got = append(r.got, e)
+	if at == len(r.got) {
+		r.got = append(r.got, e)
+	} else {
+		r.got[at] = e
+	}
 	return err
 }
 
@@ -208,14 +226,43 @@ func TestKeep_aMessageSavedBeforeUnderItsKeyIsNeverSentAgain(t *testing.T) {
 	repo := &stubSentEmailRepo{}
 	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 3), repo, &eventrecordtest.Outbox{})
 	sends := 0
-	send := func(context.Context) error { sends++; return errors.New("connection reset") }
+	send := func(context.Context) error { sends++; return nil }
+	e := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, DedupeKey: "automation:event-1"}
+
+	require.NoError(t, uc.Keep(tenantCtx(), e, send))
+	err := uc.Keep(tenantCtx(), e, send)
+
+	require.ErrorIs(t, err, mcDomain.ErrSentEmailDuplicate, "a redelivered event finds it saved")
+	assert.Equal(t, 1, sends, "sent once")
+}
+
+func TestKeep_aMessageCutOffWhileItWentIsNeverSentAgain(t *testing.T) {
+	repo := &stubSentEmailRepo{finishErr: errors.New("process stopped")}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 3), repo, &eventrecordtest.Outbox{})
+	sends := 0
+	send := func(context.Context) error { sends++; return nil }
 	e := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, DedupeKey: "automation:event-1"}
 
 	_ = uc.Keep(tenantCtx(), e, send)
 	err := uc.Keep(tenantCtx(), e, send)
 
-	require.NoError(t, err, "a redelivered event is done, not failed again")
-	assert.Equal(t, 1, sends, "sent once, even though it failed")
+	require.ErrorIs(t, err, mcDomain.ErrSentEmailDuplicate)
+	assert.Equal(t, 1, sends, "it may have gone: not sent again by itself")
+}
+
+func TestKeep_aFailedMessageIsTriedAgainUnderItsKey(t *testing.T) {
+	repo := &stubSentEmailRepo{}
+	uc := appmc.NewRecordSentEmailUseCase(newMockGormDB(t, 4), repo, &eventrecordtest.Outbox{})
+	sends := 0
+	e := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceAutomation, DedupeKey: "automation:event-1"}
+
+	_ = uc.Keep(tenantCtx(), e, func(context.Context) error { sends++; return errors.New("connection refused") })
+	err := uc.Keep(tenantCtx(), e, func(context.Context) error { sends++; return nil })
+
+	require.NoError(t, err)
+	assert.Equal(t, 2, sends, "it did not go the first time")
+	require.Len(t, repo.created, 1, "the same message, tried again")
+	assert.Equal(t, mcDomain.SentEmailSent, repo.created[0].Status)
 }
 
 func TestKeep_whenHowItEndedCannotBeSavedItStaysSending(t *testing.T) {

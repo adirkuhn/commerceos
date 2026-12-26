@@ -299,30 +299,33 @@ func channelAddresses(ch messaging.Channel, recipients []recipient, extras []str
 // dispatch sends every gathered pendingSend, outside the DB transaction
 // Execute opened above. Each message is saved before it goes (see
 // RecordSentEmailUseCase.Keep) and keyed by the event, so a redelivered
-// event sends nothing twice: a message that went, failed or was cut off
-// halfway stays as it ended (a failed one is shown in the Sent list) and
-// is never sent again by itself. Only a message that could not be saved
-// -- and so was not sent -- fails the event, to be redelivered and tried
-// again.
+// event never sends a message twice: one that went, or was cut off
+// halfway (unknown), is left as it is. A send that failed fails the
+// event once every message was tried, so it is redelivered and only the
+// failed ones are tried again -- the same retry every other consumer
+// here makes; a message that could not be saved was not sent and is
+// retried the same way.
 func (uc *EvaluateAutomationRulesUseCase) dispatch(ctx context.Context, subject, eventID string, sends []pendingSend, conns []integrationsDomain.Connection) error {
 	c := &automationClients{uc: uc, conns: conns}
+	var first error
 	for _, s := range sends {
 		send := func(ctx context.Context) error { return c.send(ctx, s) }
+		var err error
 		if uc.history == nil {
-			if err := send(ctx); err != nil {
-				return fmt.Errorf("evaluateAutomationRules: send %s: %w", s.channel, err)
-			}
-			continue
+			err = send(ctx)
+		} else {
+			err = uc.history.Keep(ctx, keptAutomation(subject, eventID, s), send)
 		}
-		err := uc.history.Keep(ctx, keptAutomation(subject, eventID, s), send)
 		switch {
-		case errors.Is(err, ErrMessageNotSaved):
-			return fmt.Errorf("evaluateAutomationRules: %w", err)
-		case err != nil:
-			log.Printf("evaluateAutomationRules: subject %s event %s: %s to rule %s failed, kept as failed: %v", subject, eventID, s.channel, s.ruleID, err)
+		case err == nil, errors.Is(err, mcDomain.ErrSentEmailDuplicate):
+			// Sent now, or handled the first time.
+		case first == nil:
+			first = fmt.Errorf("evaluateAutomationRules: send %s: %w", s.channel, err)
+		default:
+			log.Printf("evaluateAutomationRules: subject %s event %s: %s for rule %s: %v", subject, eventID, s.channel, s.ruleID, err)
 		}
 	}
-	return nil
+	return first
 }
 
 // keptAutomation is how an automation message is saved: its exact words
