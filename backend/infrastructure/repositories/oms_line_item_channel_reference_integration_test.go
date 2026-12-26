@@ -16,8 +16,8 @@ import (
 )
 
 // A channel's own reference for the item sold (Bol's offer reference)
-// is kept on the line as it was at sale time; a line without one reads
-// back empty.
+// and its id of the line (Woo's order item id) are kept on the line as at
+// sale time; a line without them reads back empty.
 func TestSalesOrderLineItemRepo_Integration_ChannelReferenceRoundTrips(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
@@ -38,7 +38,7 @@ func TestSalesOrderLineItemRepo_Integration_ChannelReferenceRoundTrips(t *testin
 			return err
 		}
 		a := omsDomain.SalesOrderLineItem{TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, SKUID: &skuID,
-			Name: "Carne Seca", Quantity: 1, PriceMinorUnits: 500, ChannelReference: "SHELF-A3", CreatedAt: now}
+			Name: "Carne Seca", Quantity: 1, PriceMinorUnits: 500, ChannelReference: "SHELF-A3", ChannelLineID: "11", CreatedAt: now}
 		if err := lineItemRepo.Create(ctx, &a); err != nil {
 			return err
 		}
@@ -63,5 +63,7 @@ func TestSalesOrderLineItemRepo_Integration_ChannelReferenceRoundTrips(t *testin
 	})
 	require.NoError(t, err)
 	assert.Equal(t, "SHELF-A3", a.ChannelReference)
+	assert.Equal(t, "11", a.ChannelLineID, "the channel's own id of the line")
 	assert.Empty(t, b.ChannelReference)
+	assert.Empty(t, b.ChannelLineID)
 }

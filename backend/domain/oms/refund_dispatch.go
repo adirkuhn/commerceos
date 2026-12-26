@@ -3,6 +3,7 @@ package oms
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -192,8 +193,10 @@ type RefundRoute interface {
 	// Key names the route; stored on the refund (SalesOrderRefund.Route).
 	// Channel refund references are unique within one key.
 	Key() string
-	// CanRefund says whether this route pays the order's refunds back.
-	CanRefund(order SalesOrder) bool
+	// CanRefund says whether this route pays the order's refunds back. It
+	// may read where the order came from (ctx carries the tenant); an
+	// error means it could not tell, never "no".
+	CanRefund(ctx context.Context, order SalesOrder) (bool, error)
 	// ReadRefunds is the order's refunds as the route has them, made in
 	// CommerceOS or in the channel's own admin. Read before every send.
 	ReadRefunds(ctx context.Context, order SalesOrder) (ChannelRefunds, error)
@@ -207,14 +210,19 @@ type RefundRoute interface {
 // refund an order is its route.
 type RefundRoutes []RefundRoute
 
-// RouteFor is the route that refunds order, if any.
-func (rs RefundRoutes) RouteFor(order SalesOrder) (RefundRoute, bool) {
+// RouteFor is the route that refunds order, if any. A route that could
+// not tell is an error: the order may have that route.
+func (rs RefundRoutes) RouteFor(ctx context.Context, order SalesOrder) (RefundRoute, bool, error) {
 	for _, r := range rs {
-		if r.CanRefund(order) {
-			return r, true
+		ok, err := r.CanRefund(ctx, order)
+		if err != nil {
+			return nil, false, fmt.Errorf("refund route %s: %w", r.Key(), err)
+		}
+		if ok {
+			return r, true, nil
 		}
 	}
-	return nil, false
+	return nil, false, nil
 }
 
 // ByKey is the route stored on a refund.
@@ -228,11 +236,12 @@ func (rs RefundRoutes) ByKey(key string) (RefundRoute, bool) {
 }
 
 // RouteKeyFor is the key of the route that refunds order; "" when none.
-func (rs RefundRoutes) RouteKeyFor(order SalesOrder) string {
-	if r, ok := rs.RouteFor(order); ok {
-		return r.Key()
+func (rs RefundRoutes) RouteKeyFor(ctx context.Context, order SalesOrder) (string, error) {
+	r, ok, err := rs.RouteFor(ctx, order)
+	if err != nil || !ok {
+		return "", err
 	}
-	return ""
+	return r.Key(), nil
 }
 
 // IdempotencyKey is the key a route that takes one is sent: the same for

@@ -312,7 +312,13 @@ type SalesOrderLineItem struct {
 	// sold, as sent with the order (Bol: the offer's reference). Empty when
 	// the channel sent none.
 	ChannelReference string
-	Quantity         int64
+	// ChannelLineID is the sales channel's own id of this order line
+	// (WooCommerce: the order item id), as sent with the order. A refund
+	// through the channel names the line by it. Empty when the channel
+	// sent none, and for lines imported before it was kept: those are
+	// refunded by amount only.
+	ChannelLineID string
+	Quantity      int64
 	// WeightGrams is the total weight of a weighed (per-kilo) line, which is
 	// always one package (Quantity 1). Nil for a unit line. A weight-pool
 	// SKU's stock is counted in grams, so this -- not Quantity -- is what

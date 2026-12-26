@@ -253,12 +253,12 @@ func (o refundOutcomes) lockRefund(ctx context.Context, salesOrderID, refundID s
 
 // routeOf is the refund's route; for a refund without one (recorded
 // before routes), the order's route now.
-func (o refundOutcomes) routeOf(r omsDomain.SalesOrderRefund, order omsDomain.SalesOrder) (omsDomain.RefundRoute, bool) {
+func (o refundOutcomes) routeOf(ctx context.Context, r omsDomain.SalesOrderRefund, order omsDomain.SalesOrder) (omsDomain.RefundRoute, bool, error) {
 	if r.Route != "" {
 		route, ok := o.Routes.ByKey(r.Route)
-		return route, ok
+		return route, ok, nil
 	}
-	return o.Routes.RouteFor(order)
+	return o.Routes.RouteFor(ctx, order)
 }
 
 func dateOnlyUTC(t time.Time) time.Time {

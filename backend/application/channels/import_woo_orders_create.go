@@ -7,6 +7,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	"github.com/adirkuhn/commerceos/domain/vat"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -232,7 +233,17 @@ func wooGoodsLine(vatCodes *apptax.OrderCodes, li integrationsDomain.WooOrderLin
 		VATCodeID: vatCodes.Pick(vat.SoldLine{Net: total, Tax: totalTax, Quantity: li.Quantity, TaxKnown: true,
 			ClassCodeID: vatCodes.Class(wooTaxClassSlugs(li.TaxClass)...), ProductCodeID: productCodeID}),
 		SoldExpiryDate: wooLineItemSoldExpiryDate(li.MetaData),
+		ChannelLineID:  wooLineID(li),
 	}
+}
+
+// wooLineID is Woo's own id of the order line, kept so a refund through
+// WooCommerce can name the line; "" when Woo sent none.
+func wooLineID(li integrationsDomain.WooOrderLineItem) string {
+	if li.ID <= 0 {
+		return ""
+	}
+	return strconv.Itoa(li.ID)
 }
 
 // wooLineSKUs finds the catalog SKU of a Woo order line.

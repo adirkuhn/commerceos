@@ -21,9 +21,9 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/infrastructure/refundroutes"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
-	"github.com/adirkuhn/commerceos/infrastructure/revolut"
-	"github.com/adirkuhn/commerceos/infrastructure/stripe"
+	"github.com/adirkuhn/commerceos/infrastructure/woocommerce"
 )
 
 // ── Use-case interfaces (defined at point of use — ISP) ───────────────────────
@@ -300,9 +300,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 
 	permissionRepo := repositories.NewGroupPermissionRepo(db)
 
-	connRepo := repositories.NewConnectionRepo(db)
-	refundRoutes := appoms.PaymentProviderRefundRoutes(
-		appoms.NewPaymentRefundClientResolver(db, connRepo, stripe.NewClientFactory(), revolut.NewClientFactory(), encryptionSecret))
+	refundRoutes := refundroutes.New(db, encryptionSecret, woocommerce.NewFactory())
 	refundRepo := repositories.NewSalesOrderRefundRepo(db)
 	// allocateStock/recordMovement's roles swap here vs. their names --
 	// allocateStock (AllocateSaleStockUseCase) is the recordSaleMovementUC

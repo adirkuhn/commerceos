@@ -1723,3 +1723,11 @@ func dutchSalesCodes() []vat.Code {
 func noVATCodes() *apptax.SalesLineCodes {
 	return apptax.NewSalesLineCodes(&stubChannelsVATCodes{}, &stubChannelsExternalTaxClassLinkRepo{}, &stubVATProblems{})
 }
+
+func (s *stubWooClient) ListOrderRefunds(_ context.Context, _ string) ([]integrationsDomain.WooRefund, error) {
+	return nil, nil
+}
+
+func (s *stubWooClient) CreateOrderRefund(_ context.Context, _ string, _ integrationsDomain.WooRefundInput) (integrationsDomain.WooRefund, error) {
+	return integrationsDomain.WooRefund{}, errors.New("stubWooClient: no refunds")
+}

@@ -22,9 +22,11 @@ type salesOrderLineItemModel struct {
 	Barcode      string `gorm:"column:barcode"`
 	// ChannelReference is NULL in the table when empty.
 	ChannelReference *string `gorm:"column:channel_reference"`
-	Quantity         int64   `gorm:"not null"`
-	WeightGrams      *int64  `gorm:"column:weight_grams"`
-	StockStatus      string  `gorm:"column:stock_status;not null;default:decremented"`
+	// ChannelLineID is NULL in the table when empty.
+	ChannelLineID *string `gorm:"column:channel_line_id"`
+	Quantity      int64   `gorm:"not null"`
+	WeightGrams   *int64  `gorm:"column:weight_grams"`
+	StockStatus   string  `gorm:"column:stock_status;not null;default:decremented"`
 
 	PriceMinorUnits       int64   `gorm:"not null;default:0"`
 	SubtotalMinorUnits    int64   `gorm:"not null;default:0"`
@@ -77,9 +79,9 @@ func (r *SalesOrderLineItemRepo) Create(ctx context.Context, li *omsDomain.Sales
 	m := salesOrderLineItemModel{
 		TenantID: li.TenantID, SalesOrderID: li.SalesOrderID, SKUID: li.SKUID,
 		Name: li.Name, SKUCode: li.SKUCode, Barcode: li.Barcode, Quantity: li.Quantity, WeightGrams: li.WeightGrams,
-		ChannelReference: nilIfEmpty(li.ChannelReference),
-		StockStatus:      string(stockStatus),
-		PriceMinorUnits:  li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
+		ChannelReference: nilIfEmpty(li.ChannelReference), ChannelLineID: nilIfEmpty(li.ChannelLineID),
+		StockStatus:     string(stockStatus),
+		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
 		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, Kind: string(li.KindOrProduct()), TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
 		RefundedQuantity: li.RefundedQuantity, RefundedAmountMinorUnits: li.RefundedAmountMinorUnits,
@@ -126,9 +128,9 @@ func toSalesOrderLineItemDomain(m salesOrderLineItemModel) *omsDomain.SalesOrder
 	return &omsDomain.SalesOrderLineItem{
 		ID: m.ID, TenantID: m.TenantID, SalesOrderID: m.SalesOrderID, SKUID: m.SKUID,
 		Name: m.Name, SKUCode: m.SKUCode, Barcode: m.Barcode, Quantity: m.Quantity, WeightGrams: m.WeightGrams,
-		ChannelReference: derefString(m.ChannelReference),
-		StockStatus:      omsDomain.StockStatus(m.StockStatus),
-		PriceMinorUnits:  m.PriceMinorUnits, SubtotalMinorUnits: m.SubtotalMinorUnits,
+		ChannelReference: derefString(m.ChannelReference), ChannelLineID: derefString(m.ChannelLineID),
+		StockStatus:     omsDomain.StockStatus(m.StockStatus),
+		PriceMinorUnits: m.PriceMinorUnits, SubtotalMinorUnits: m.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: m.SubtotalTaxMinorUnits, TotalMinorUnits: m.TotalMinorUnits,
 		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, Kind: omsDomain.LineKind(m.Kind), TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,
 		RefundedQuantity: m.RefundedQuantity, RefundedAmountMinorUnits: m.RefundedAmountMinorUnits,

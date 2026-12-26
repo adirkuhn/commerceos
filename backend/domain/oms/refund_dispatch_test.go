@@ -17,10 +17,13 @@ import (
 type fakeRoute struct {
 	key string
 	can bool
+	err error
 }
 
-func (f fakeRoute) Key() string                           { return f.key }
-func (f fakeRoute) CanRefund(_ omsDomain.SalesOrder) bool { return f.can }
+func (f fakeRoute) Key() string { return f.key }
+func (f fakeRoute) CanRefund(_ context.Context, _ omsDomain.SalesOrder) (bool, error) {
+	return f.can, f.err
+}
 func (fakeRoute) ReadRefunds(_ context.Context, _ omsDomain.SalesOrder) (omsDomain.ChannelRefunds, error) {
 	return omsDomain.ChannelRefunds{}, nil
 }
@@ -31,20 +34,40 @@ func (fakeRoute) Refund(_ context.Context, _ omsDomain.SalesOrder, _ omsDomain.S
 func TestRefundRoutes_theFirstRouteThatCanRefundTheOrderIsItsRoute(t *testing.T) {
 	routes := omsDomain.RefundRoutes{fakeRoute{key: "woocommerce"}, fakeRoute{key: "stripe", can: true}, fakeRoute{key: "revolut", can: true}}
 
-	r, ok := routes.RouteFor(omsDomain.SalesOrder{})
+	ctx := context.Background()
+	r, ok, err := routes.RouteFor(ctx, omsDomain.SalesOrder{})
+	require.NoError(t, err)
 	require.True(t, ok)
 	assert.Equal(t, "stripe", r.Key())
-	assert.Equal(t, "stripe", routes.RouteKeyFor(omsDomain.SalesOrder{}))
+	key, err := routes.RouteKeyFor(ctx, omsDomain.SalesOrder{})
+	require.NoError(t, err)
+	assert.Equal(t, "stripe", key)
 
-	_, ok = omsDomain.RefundRoutes{fakeRoute{key: "woocommerce"}}.RouteFor(omsDomain.SalesOrder{})
+	_, ok, err = omsDomain.RefundRoutes{fakeRoute{key: "woocommerce"}}.RouteFor(ctx, omsDomain.SalesOrder{})
+	require.NoError(t, err)
 	assert.False(t, ok, "no route: by hand")
-	assert.Equal(t, "", omsDomain.RefundRoutes{}.RouteKeyFor(omsDomain.SalesOrder{}))
+	key, err = omsDomain.RefundRoutes{}.RouteKeyFor(ctx, omsDomain.SalesOrder{})
+	require.NoError(t, err)
+	assert.Equal(t, "", key)
 
 	byKey, ok := routes.ByKey("revolut")
 	require.True(t, ok)
 	assert.Equal(t, "revolut", byKey.Key())
 	_, ok = routes.ByKey("")
 	assert.False(t, ok)
+}
+
+// A route that can't tell (its lookup failed) is not "no route": the
+// order would wrongly become by hand, or go to a later route.
+func TestRefundRoutes_aRouteThatCannotTellIsAnError(t *testing.T) {
+	routes := omsDomain.RefundRoutes{fakeRoute{key: "woocommerce", err: errors.New("db down")}, fakeRoute{key: "stripe", can: true}}
+
+	_, ok, err := routes.RouteFor(context.Background(), omsDomain.SalesOrder{})
+	assert.Error(t, err)
+	assert.False(t, ok)
+	key, err := routes.RouteKeyFor(context.Background(), omsDomain.SalesOrder{})
+	assert.Error(t, err)
+	assert.Empty(t, key)
 }
 
 func TestRefundRefused(t *testing.T) {

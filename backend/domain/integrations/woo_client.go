@@ -256,6 +256,9 @@ type WooCustomer struct {
 }
 
 type WooOrderLineItem struct {
+	// ID is Woo's own id of the order line (order item id); a refund of
+	// the line names it.
+	ID          int
 	ProductID   int
 	VariationID int // 0 if this line is a simple product, not a variation
 	SKU         string
@@ -272,6 +275,9 @@ type WooOrderLineItem struct {
 	// TaxClass is the line's Woo tax class slug; "" is the standard class
 	// (which the store's rate table calls "standard").
 	TaxClass string
+	// TaxRateIDs are the Woo tax rates the line is taxed at (its "taxes"),
+	// each once; a refund of the line names the rate its tax comes off.
+	TaxRateIDs []int
 	// MetaData carries this line item's order-item meta, narrowly for
 	// reading the commerceos-woo plugin's commerceos_expiry_date snapshot
 	// (see the plugin's class-commerceos-orders.php) -- not a general
@@ -445,6 +451,18 @@ type WooClient interface {
 	CreateWebhook(ctx context.Context, topic, deliveryURL, secret string) (WooWebhook, error)
 	// DeleteWebhook permanently removes one subscription by its Woo id.
 	DeleteWebhook(ctx context.Context, id string) error
+	// ListOrderRefunds reads every refund of one order (made through
+	// CommerceOS or in WooCommerce's admin), with the CommerceOS refund id
+	// each carries in meta WooRefundMetaKey.
+	ListOrderRefunds(ctx context.Context, externalOrderID string) ([]WooRefund, error)
+	// CreateOrderRefund creates one refund of an order and asks its
+	// payment gateway to pay it back (api_refund), never putting stock
+	// back (api_restock false: CommerceOS owns the stock). Sent once,
+	// never retried by the adapter. A clear refusal (WooCommerce or the
+	// gateway said no, the API key may not) is a *PaymentRefundRefusedError;
+	// any other error (timeout, 5xx, no readable answer) is unclear: the
+	// gateway may have paid.
+	CreateOrderRefund(ctx context.Context, externalOrderID string, in WooRefundInput) (WooRefund, error)
 }
 
 // WooWebhook is one currently-registered WooCommerce webhook subscription.
