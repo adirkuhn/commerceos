@@ -166,6 +166,39 @@ describe('PackingScreen order changes', () => {
 
     await waitFor(() => expect(api.completePacking).toHaveBeenLastCalledWith(TOKEN, 'pack-1', undefined, { send: true, note: 'Sorry' }))
   })
+
+  it('the message shows its language, staff can change it and remember it for the customer', async () => {
+    vi.mocked(api.getPackingSession).mockResolvedValue(detail({
+      scans: [{ id: 's1', session_id: 'pack-1', line_item_id: 'li-1', sku_id: 'sku-1', action_type: 'refund', quantity: 2, reason: 'No stock', scanned_at: '', scanned_by: '' }],
+    }))
+    // The customer reads English; the template has no Dutch words, so a
+    // Dutch message goes in the shop's Portuguese.
+    vi.mocked(api.previewPackingCustomerMessage).mockImplementation(async (_t, _id, _note, language) => ({
+      change_kind: 'refund', default_on: true,
+      message: {
+        state: 'ready', template_name: 'Item refunded', channel: 'email', recipient: 'jane@example.com', subject: 'A change', body: '<p>Hi</p>',
+        wanted_language: language ?? 'en', language: language === 'nl' ? 'pt-BR' : (language ?? 'en'),
+      },
+    }))
+    vi.mocked(api.completePacking).mockResolvedValue({ completed: true, session: detail().session, missing_items: [], customer_message: true })
+    const user = userEvent.setup()
+    renderScreen()
+
+    await user.click(await screen.findByRole('button', { name: /Finish/ }))
+    const block = await screen.findByRole('region', { name: 'Message the customer' })
+    const picker = await within(block).findByRole('combobox', { name: 'Language' })
+    expect(picker).toHaveValue('en')
+    expect(within(block).queryByRole('checkbox', { name: 'Remember for this customer' })).not.toBeInTheDocument()
+
+    await user.selectOptions(picker, 'nl')
+    await waitFor(() => expect(api.previewPackingCustomerMessage).toHaveBeenLastCalledWith(TOKEN, 'pack-1', '', 'nl'))
+    expect(await within(block).findByText('The template has no Dutch text: it goes in Portuguese.')).toBeInTheDocument()
+    await user.click(within(block).getByRole('checkbox', { name: 'Remember for this customer' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm & complete' }))
+
+    await waitFor(() => expect(api.completePacking).toHaveBeenLastCalledWith(TOKEN, 'pack-1', undefined,
+      { send: true, note: '', language: 'nl', remember_language: true }))
+  })
 })
 
 describe('PackingScreen locks and labels', () => {

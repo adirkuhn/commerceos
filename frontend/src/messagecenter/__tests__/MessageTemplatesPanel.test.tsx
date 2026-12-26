@@ -31,6 +31,7 @@ function template(overrides: Partial<MessageTemplate> = {}): MessageTemplate {
   return {
     id: 'template-1', name: 'Order confirmed', category: 'purchase', channels: ['email', 'whatsapp'],
     subject: 'Confirmed', body: 'Hi {{customer_name}}', enabled: true,
+    text_language: 'en', translations: {},
     created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-01T00:00:00Z',
     ...overrides,
   }
@@ -149,6 +150,7 @@ describe('MessageTemplatesPanel', () => {
     await waitFor(() => expect(messagecenterApi.createMessageTemplate).toHaveBeenCalledWith('test-token', {
       name: 'Order confirmation', category: 'purchase', channels: ['email', 'whatsapp'],
       subject: 'Order #{{order_number}} confirmed', body: '<p>Thanks</p>', text_body: 'Thanks on WhatsApp', default_key: 'order_confirmation',
+      text_language: 'en', translations: {},
     }))
   })
 

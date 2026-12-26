@@ -4,6 +4,7 @@ import { Mail, MessageCircle } from 'lucide-react'
 import { EntityLink } from '../../entities/EntityLink'
 import type { SentEmailSummary, SentMessageChannel } from '../types'
 import { useDateFormat } from '../../format/DateFormatProvider'
+import { LANGUAGE_NAME_KEYS, isTemplateLanguage } from '../languages/templateTexts'
 import { STATUS_CLASSES, invoiceLabel, orderLabel, quoteLabel, readLines, sentChannelLabels, sentReason, sentStatusHint, sentStatusLabels } from './sentLabels'
 
 const LINK = 'text-accent hover:underline'
@@ -74,4 +75,12 @@ export function SentStatus({ e, compact = false }: { e: SentEmailSummary; compac
       {!compact && reason && <span className="block text-2xs text-ink-4 max-w-[220px] truncate" title={reason}>{reason}</span>}
     </>
   )
+}
+
+// MessageLanguage names the language a message was written in; a dash
+// when not known (sent before languages were kept).
+export function MessageLanguage({ language }: { language: string }) {
+  const { t } = useTranslation('messages')
+  if (!isTemplateLanguage(language)) return <span className="text-ink-4">—</span>
+  return <span className="whitespace-nowrap">{t(`languages.${LANGUAGE_NAME_KEYS[language]}`)}</span>
 }

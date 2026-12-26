@@ -8,7 +8,7 @@ import { TEMPLATES_PATH } from './messageCenterPaths'
 import { useRoutedEditor, NEW_RECORD } from '../routing/useRoutedEditor'
 import { useInitOnce } from '../routing/useInitOnce'
 import { useMessageTemplates } from './hooks/useMessageTemplates'
-import type { MessageTemplate, MessageChannel, MessageCategory, MessageTemplateDefault } from './types'
+import type { MessageTemplate, MessageChannel, MessageCategory, MessageTemplateDefault, TemplateLanguage } from './types'
 import { Dialog } from '../components/common/Dialog'
 import { useConfirm } from '../components/common/useConfirm'
 import { apiErrorText } from '../api/apiErrorText'
@@ -16,6 +16,14 @@ import { EmailDesignEditor } from './design/EmailDesignEditor'
 import { StartFromSelect } from './design/StartFromSelect'
 import { DESIGN_VIEW, templateDesignPath } from './messageCenterPaths'
 import { plainTextExcerpt } from './design/designHelpers'
+import { useQueryEnum } from '../routing/useQueryState'
+import { useTemplateDefaults } from './hooks/useTemplateDefaults'
+import { TemplateTextsFields } from './languages/TemplateTextsFields'
+import { DesignLanguageSwitch } from './languages/DesignLanguageSwitch'
+import {
+  LANGUAGE_NAME_KEYS, TEMPLATE_LANGUAGES, draftOf, draftsOf, emptyDrafts, isTemplateLanguage, languageView, missingLanguages, ownLanguage,
+  toSave, withLanguageDesign, type TextDrafts,
+} from './languages/templateTexts'
 
 
 const CHANNEL_ICONS: Record<MessageChannel, typeof Mail> = {
@@ -31,21 +39,23 @@ interface FormState {
   name: string
   category: MessageCategory
   channels: MessageChannel[]
-  subject: string
-  body: string
-  textBody: string
+  // The words per language, and the language of the template's own.
+  drafts: TextDrafts
+  own: TemplateLanguage
   enabled: boolean
   // The default a new template starts from ('' = blank).
   defaultKey: string
 }
 
-function emptyForm(): FormState {
-  return { name: '', category: 'purchase', channels: [], subject: '', body: '', textBody: '', enabled: true, defaultKey: '' }
+function emptyForm(shop: TemplateLanguage): FormState {
+  return { name: '', category: 'purchase', channels: [], drafts: emptyDrafts(), own: shop, enabled: true, defaultKey: '' }
 }
 
-function toForm(tpl: MessageTemplate): FormState {
-  return { name: tpl.name, category: tpl.category, channels: tpl.channels, subject: tpl.subject, body: tpl.body, textBody: tpl.text_body ?? '', enabled: tpl.enabled, defaultKey: tpl.default_key ?? '' }
+function toForm(tpl: MessageTemplate, shop: TemplateLanguage): FormState {
+  return { name: tpl.name, category: tpl.category, channels: tpl.channels, drafts: draftsOf(tpl, shop), own: ownLanguage(tpl, shop), enabled: tpl.enabled, defaultKey: tpl.default_key ?? '' }
 }
+
+const DESIGN_LANGUAGES = ['', ...TEMPLATE_LANGUAGES] as const
 
 export default function MessageTemplatesPanel() {
   const { confirm, confirmDialog } = useConfirm()
@@ -57,6 +67,9 @@ export default function MessageTemplatesPanel() {
   }
   const CHANNEL_LABELS: Record<MessageChannel, string> = { email: t('channel.email'), sms: t('channel.sms'), whatsapp: t('channel.whatsapp') }
   const { templates, loading, error, create, update, reset, remove } = useMessageTemplates(token ?? '')
+  const { defaults, shop, loaded: shopKnown, error: defaultsError } = useTemplateDefaults(token ?? '')
+  // The visual editor's language: ?lang= (the template's own when unset).
+  const [designLangParam, setDesignLang] = useQueryEnum('lang', DESIGN_LANGUAGES, '')
 
   const location = useLocation()
   const navigate = useNavigate()
@@ -70,7 +83,8 @@ export default function MessageTemplatesPanel() {
   const editor = useRoutedEditor(TEMPLATES_PATH)
   const creating = editor.editingId === NEW_RECORD
   const editingTemplate = editor.editingId && !creating ? templates.find(tpl => tpl.id === editor.editingId) ?? null : null
-  const [form, setForm] = useState<FormState>(emptyForm())
+  const [form, setForm] = useState<FormState>(emptyForm(shop))
+  const [activeLang, setActiveLang] = useState<TemplateLanguage>(shop)
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -78,8 +92,10 @@ export default function MessageTemplatesPanel() {
   const q = search.toLowerCase()
   const filtered = templates.filter(tpl => tpl.name.toLowerCase().includes(q) || tpl.body.toLowerCase().includes(q))
 
-  const formReady = useInitOnce(editor.editingId, creating || !!editingTemplate, () => {
-    setForm(editingTemplate ? toForm(editingTemplate) : emptyForm())
+  const formReady = useInitOnce(editor.editingId, shopKnown && (creating || !!editingTemplate), () => {
+    const next = editingTemplate ? toForm(editingTemplate, shop) : emptyForm(shop)
+    setForm(next)
+    setActiveLang(next.own)
     setFormError('')
   })
   const openCreate = editor.openNew
@@ -98,7 +114,7 @@ export default function MessageTemplatesPanel() {
     setSaving(true)
     setFormError('')
     try {
-      const content = { name: form.name, category: form.category, channels: form.channels, subject: form.subject, body: form.body, text_body: form.textBody }
+      const content = { name: form.name, category: form.category, channels: form.channels, ...toSave(form.drafts, form.own) }
       if (editingTemplate) {
         await update(editingTemplate.id, { ...content, enabled: form.enabled })
       } else {
@@ -122,16 +138,23 @@ export default function MessageTemplatesPanel() {
     }
   }
 
-  async function saveDesign(tpl: MessageTemplate, changes: { subject: string; body: string; design: Record<string, unknown> }) {
+  async function saveDesign(tpl: MessageTemplate, lang: TemplateLanguage, changes: { subject: string; body: string; design: Record<string, unknown> }) {
     await update(tpl.id, {
-      name: tpl.name, category: tpl.category, channels: tpl.channels, text_body: tpl.text_body, enabled: tpl.enabled, ...changes,
+      name: tpl.name, category: tpl.category, channels: tpl.channels, enabled: tpl.enabled, ...withLanguageDesign(tpl, shop, lang, changes),
     })
   }
 
   function startFrom(d: MessageTemplateDefault | null) {
-    setForm(f => d
-      ? { ...f, name: d.name, category: d.category, channels: d.channels, subject: d.subject, body: d.body, textBody: d.text_body, defaultKey: d.key }
-      : { ...emptyForm(), enabled: f.enabled })
+    if (!d) {
+      setForm(f => ({ ...emptyForm(shop), enabled: f.enabled }))
+      return
+    }
+    const own = isTemplateLanguage(d.text_language) ? d.text_language : shop
+    const drafts = emptyDrafts()
+    for (const l of TEMPLATE_LANGUAGES) drafts[l] = draftOf(d.texts?.[l])
+    drafts[own] = draftOf(d)
+    setForm(f => ({ ...f, name: d.name, category: d.category, channels: d.channels, drafts, own, defaultKey: d.key }))
+    setActiveLang(own)
   }
 
   async function resetDesign(tpl: MessageTemplate) {
@@ -140,13 +163,16 @@ export default function MessageTemplatesPanel() {
   }
 
   if (view === DESIGN_VIEW) {
-    if (designing) {
+    if (designing && shopKnown) {
+      const designLang = isTemplateLanguage(designLangParam) ? designLangParam : ownLanguage(designing, shop)
       return (
-        <EmailDesignEditor key={`${designing.id}:${resets}`} template={designing} onSave={saveDesign}
-          onReset={designing.default_key ? resetDesign : undefined} onBack={() => navigate(TEMPLATES_PATH)} />
+        <EmailDesignEditor key={`${designing.id}:${designLang}:${resets}`} template={languageView(designing, designLang, shop)} language={designLang}
+          languageSwitch={<DesignLanguageSwitch value={designLang} missing={missingLanguages(draftsOf(designing, shop))} onChange={setDesignLang} />}
+          onSave={(_tpl, changes) => saveDesign(designing, designLang, changes)}
+          onReset={designing.default_key ? () => resetDesign(designing) : undefined} onBack={() => navigate(TEMPLATES_PATH)} />
       )
     }
-    return <p className="p-6 text-xs text-ink-4">{loading ? t('common:status.loading') : t('design.notFound')}</p>
+    return <p className="p-6 text-xs text-ink-4">{loading || (designing && !shopKnown) ? t('common:status.loading') : t('design.notFound')}</p>
   }
 
   return (
@@ -171,7 +197,7 @@ export default function MessageTemplatesPanel() {
 
       <div className="flex items-center gap-6 px-5 py-2.5 border-b border-line bg-surface shrink-0">
         <span className="text-xs text-ink-4">{t('templates.count', { count: filtered.length })}</span>
-        {(error || actionError) && <span className="text-xs text-danger ml-auto">{error || actionError}</span>}
+        {(error || actionError || defaultsError) && <span className="text-xs text-danger ml-auto">{error || actionError || defaultsError}</span>}
       </div>
 
       <div className="flex-1 overflow-auto">
@@ -195,7 +221,10 @@ export default function MessageTemplatesPanel() {
             )}
             {filtered.map(tpl => (
               <tr key={tpl.id} className="group hover:bg-hover/60 transition-colors">
-                <td className="px-3 py-2.5 font-medium text-ink">{tpl.name}</td>
+                <td className="px-3 py-2.5 font-medium text-ink">
+                  {tpl.name}
+                  <MissingLanguages tpl={tpl} shop={shop} />
+                </td>
                 <td className="px-3 py-2.5 text-ink-3">{CATEGORY_LABELS[tpl.category]}</td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5">
@@ -309,54 +338,9 @@ export default function MessageTemplatesPanel() {
                 </div>
               </div>
 
-              {form.channels.includes('email') && (
-                <div>
-                  <label htmlFor="template-subject" className="block text-2xs text-ink-4 caps-label mb-1.5">
-                    {t('templates.subject')}
-                  </label>
-                  <input
-                    id="template-subject"
-                    type="text"
-                    value={form.subject}
-                    onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-surface border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus"
-                  />
-                </div>
-              )}
-
-              {form.channels.includes('email') && (
-                <div>
-                  <label htmlFor="template-body" className="block text-2xs text-ink-4 caps-label mb-1.5">
-                    {t('templates.body')}
-                  </label>
-                  <textarea
-                    id="template-body"
-                    required
-                    rows={4}
-                    value={form.body}
-                    onChange={e => setForm(f => ({ ...f, body: e.target.value }))}
-                    placeholder={t('templates.bodyPlaceholder', { customer: '{{customer_name}}', order: '{{order_number}}' })}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-surface border border-line text-ink-2 font-mono outline-none focus:ring-1 focus:ring-focus"
-                  />
-                  {editingTemplate && <p className="text-2xs text-ink-4 mt-1">{t('templates.designHint')}</p>}
-                </div>
-              )}
-
-              {form.channels.some(ch => ch !== 'email') && (
-                <div>
-                  <label htmlFor="template-text" className="block text-2xs text-ink-4 caps-label mb-1.5">
-                    {t('templates.textBody')}
-                  </label>
-                  <textarea
-                    id="template-text"
-                    rows={4}
-                    value={form.textBody}
-                    onChange={e => setForm(f => ({ ...f, textBody: e.target.value }))}
-                    placeholder={t('templates.bodyPlaceholder', { customer: '{{customer_name}}', order: '{{order_number}}' })}
-                    className="w-full px-3 py-2 text-xs rounded-lg bg-surface border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus"
-                  />
-                </div>
-              )}
+              <TemplateTextsFields drafts={form.drafts} own={form.own} active={activeLang} onActive={setActiveLang} channels={form.channels}
+                onChange={(l, d) => setForm(f => ({ ...f, drafts: { ...f.drafts, [l]: d } }))}
+                builtIn={defaults.find(d => d.key === form.defaultKey)?.texts} designHint={!!editingTemplate} />
 
               <p className="text-2xs text-ink-4">
                 {t('templates.tokensHint', { token: '{{token}}', loop: '{{#items}}…{{/items}}', ifSet: '{{#sale_price}}…{{/sale_price}}', ifEmpty: '{{^sale_price}}…{{/sale_price}}' })}
@@ -397,5 +381,18 @@ export default function MessageTemplatesPanel() {
       )}
       {confirmDialog}
     </div>
+  )
+}
+
+// MissingLanguages names, beside a template, the languages it has no
+// words in: their customers get the shop's language.
+function MissingLanguages({ tpl, shop }: { tpl: MessageTemplate; shop: TemplateLanguage }) {
+  const { t } = useTranslation('messages')
+  const missing = missingLanguages(draftsOf(tpl, shop))
+  if (missing.length === 0) return null
+  return (
+    <span className="block text-2xs font-normal text-warning">
+      {t('languages.missingList', { languages: missing.map(l => t(`languages.${LANGUAGE_NAME_KEYS[l]}`)).join(', ') })}
+    </span>
   )
 }

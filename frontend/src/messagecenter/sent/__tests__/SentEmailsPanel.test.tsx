@@ -34,7 +34,7 @@ function entry(overrides: Partial<SentEmailSummary> = {}): SentEmailSummary {
   return {
     id: 'e1', source: 'automation', channel: 'email', recipient: 'ana@example.com', subject: 'Order #1001 confirmed', status: 'sent', reason: '',
     rule_id: 'r1', template_id: 't1', trigger_subject: 'storefront.order.placed', invoice_id: '', invoice_number: '', credit_note: false,
-    quote_id: '', quote_number: '', sales_order_id: '', order_number: '', customer_id: '', customer_name: '', sent_by: '',
+    quote_id: '', quote_number: '', sales_order_id: '', order_number: '', customer_id: '', customer_name: '', sent_by: '', language: '',
     created_at: '2026-10-12T09:30:00Z', reads: [], ...overrides,
   }
 }
@@ -64,6 +64,20 @@ describe('SentEmailsPanel', () => {
     expect(screen.getByText('Nobody to send to (no customer email and no extra recipients)')).toBeInTheDocument()
     expect(screen.getByRole('cell', { name: 'Staff notification' })).toBeInTheDocument()
     expect(api.listSentEmails).toHaveBeenCalledWith('tok', expect.objectContaining({ page: 1, per_page: 50 }))
+  })
+
+  it('shows the language each message was written in', async () => {
+    vi.mocked(api.listSentEmails).mockResolvedValue(page([
+      entry({ id: 'e1', subject: 'Pedido confirmado', language: 'pt-BR' }),
+      entry({ id: 'e2', subject: 'Bestelling bevestigd', language: 'nl' }),
+      entry({ id: 'e3', subject: 'Old message', language: '' }),
+    ]))
+    renderAt(<SentEmailsPanel />, '/message-center/sent')
+
+    expect(await screen.findByRole('columnheader', { name: 'Language' })).toBeInTheDocument()
+    expect(screen.getByRole('row', { name: /Pedido confirmado/ })).toHaveTextContent('Portuguese')
+    expect(screen.getByRole('row', { name: /Bestelling bevestigd/ })).toHaveTextContent('Dutch')
+    expect(screen.getByRole('row', { name: /Old message/ })).toHaveTextContent('—')
   })
 
   it('filters live in the URL and go to the API', async () => {

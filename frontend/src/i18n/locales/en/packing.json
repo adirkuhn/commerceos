@@ -233,6 +233,14 @@
     "subject": "Subject: {{subject}}",
     "previewTitle": "Message to the customer",
     "previewFailed": "Couldn't show the message to the customer.",
-    "sent": "The customer will get a message about these changes."
+    "sent": "The customer will get a message about these changes.",
+    "language": "Language",
+    "rememberLanguage": "Remember for this customer",
+    "languageMissing": "The template has no {{language}} text: it goes in {{written}}.",
+    "languages": {
+      "en": "English",
+      "nl": "Dutch",
+      "ptBR": "Portuguese"
+    }
   }
 }

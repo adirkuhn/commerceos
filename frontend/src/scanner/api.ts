@@ -5,7 +5,7 @@ import type {
   SubstituteLineItemInput, SubstituteLineItemResult, RefundLineItemRequest, RefundLineItemResult,
   ResolvePickScanCodeResult, CompletePickingResult, StockShortfallResolution,
   PackingSession, PackingSessionDetail, ScanPackItemInput, ScanPackItemResult, CompletePackingResult,
-  PackingCustomerMessageChoice, PackingCustomerMessagePreview,
+  MessageLanguage, PackingCustomerMessageChoice, PackingCustomerMessagePreview,
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
@@ -217,8 +217,11 @@ export function completePacking(
 
 // The message finishing would send the customer about what packing
 // refunds and replaces, with staff's note -- nothing is sent.
-export function previewPackingCustomerMessage(token: string, id: string, note: string): Promise<PackingCustomerMessagePreview> {
-  const query = note ? `?note=${encodeURIComponent(note)}` : ''
+export function previewPackingCustomerMessage(token: string, id: string, note: string, language?: MessageLanguage): Promise<PackingCustomerMessagePreview> {
+  const params = new URLSearchParams()
+  if (note) params.set('note', note)
+  if (language) params.set('language', language)
+  const query = params.toString() ? `?${params.toString()}` : ''
   return request<PackingCustomerMessagePreview>(`${base()}/packing-sessions/${id}/customer-message${query}`, { method: 'GET' }, token)
 }
 

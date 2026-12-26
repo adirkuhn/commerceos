@@ -253,7 +253,8 @@
       "emailInLink": "Set up Documents by email",
       "save": "Save",
       "saved": "Saved."
-    }
+    },
+    "colLanguage": "Language"
   },
   "tabs": {
     "conversations": "Conversations",
@@ -316,5 +317,18 @@
     "empty": "No WhatsApp conversations yet.",
     "select": "Select a conversation",
     "title": "Conversations"
+  },
+  "languages": {
+    "tabs": "Languages",
+    "english": "English",
+    "dutch": "Dutch",
+    "portuguese": "Portuguese",
+    "own": "main",
+    "missing": "missing",
+    "missingHint": "No text in this language yet: customers who read it get the whole message in the shop's language.",
+    "ownMissing": "Write the message in this language first.",
+    "startFromBuiltIn": "Start from the built-in text",
+    "missingList": "Missing: {{languages}}",
+    "designLanguage": "Language"
   }
 }

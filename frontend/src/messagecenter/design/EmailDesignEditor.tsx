@@ -6,7 +6,8 @@ import { useConfirm } from '../../components/common/useConfirm'
 import { useAuth } from '../../auth/AuthContext'
 import { apiErrorText } from '../../api/apiErrorText'
 import * as api from '../api'
-import type { MessageTemplate, MessageTrigger, TemplatePreview, TriggerSubject } from '../types'
+import type { ReactNode } from 'react'
+import type { MessageTemplate, MessageTrigger, TemplateLanguage, TemplatePreview, TriggerSubject } from '../types'
 import { triggerLabels } from '../triggerLabels'
 import { emailBlocks, type BlockTexts } from './emailBlocks'
 import { toEditorBlocks } from './editorBlocks'
@@ -22,13 +23,17 @@ interface Props {
   // Set for a template made from a default: puts it back to that default.
   onReset?: (template: MessageTemplate) => Promise<void>
   onBack: () => void
+  // The language of the words edited (#297 part 4): the preview is in it.
+  language?: TemplateLanguage
+  // Switches the language edited, in the header.
+  languageSwitch?: ReactNode
 }
 
 // EmailDesignEditor is the visual email editor (GrapesJS + newsletter
 // preset) for one template: blocks and styles in the canvas, the trigger's
 // variables on the side, a server-rendered preview, and save -- which
 // stores the inline-styled HTML that is sent and the design to reopen.
-export function EmailDesignEditor({ template, onSave, onReset, onBack }: Props) {
+export function EmailDesignEditor({ template, onSave, onReset, onBack, language, languageSwitch }: Props) {
   const { confirm, confirmDialog } = useConfirm()
   const { token } = useAuth()
   const { t, i18n } = useTranslation(['messages', 'common'])
@@ -98,7 +103,7 @@ export function EmailDesignEditor({ template, onSave, onReset, onBack }: Props) 
     try {
       const { html } = editor.content()
       setPreview(await api.previewMessageTemplate(token ?? '', {
-        trigger_subject: previewAs, subject, body: html, text_body: template.text_body,
+        trigger_subject: previewAs, subject, body: html, text_body: template.text_body, ...(language ? { language } : {}),
       }))
     } catch (err) {
       setStatus({ kind: 'error', text: apiErrorText(err) ?? t('design.previewFailed') })
@@ -121,6 +126,7 @@ export function EmailDesignEditor({ template, onSave, onReset, onBack }: Props) 
             <ArrowLeft size={16} />
           </button>
           <h2 className="text-base font-semibold text-ink truncate">{template.name}</h2>
+          {languageSwitch}
           <label className="flex items-center gap-2 flex-1 min-w-[220px] ml-4 text-xs font-medium text-ink-3">
             {t('design.previewSubject')}
             <input value={subject} onChange={e => setSubject(e.target.value)}

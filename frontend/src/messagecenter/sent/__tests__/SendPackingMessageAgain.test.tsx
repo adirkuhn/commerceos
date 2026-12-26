@@ -19,7 +19,7 @@ function message(overrides: Partial<SentEmailSummary> = {}): SentEmailSummary {
   return {
     id: 'm1', source: 'order_update', channel: 'email', recipient: 'ana@example.com', subject: 'Order 1042 confirmed', status: 'sent', reason: '',
     rule_id: '', template_id: '', trigger_subject: 'oms.sales_order.created', invoice_id: '', invoice_number: '', credit_note: false,
-    quote_id: '', quote_number: '', sales_order_id: 'so-1', order_number: '1042', customer_id: 'c-1', customer_name: 'Ana Silva', sent_by: '',
+    quote_id: '', quote_number: '', sales_order_id: 'so-1', order_number: '1042', customer_id: 'c-1', customer_name: 'Ana Silva', sent_by: '', language: '',
     created_at: '2026-12-20T10:00:00Z', reads: [], ...overrides,
   }
 }

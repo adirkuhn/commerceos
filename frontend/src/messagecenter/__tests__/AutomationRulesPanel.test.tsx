@@ -28,6 +28,7 @@ function template(overrides: Partial<MessageTemplate> = {}): MessageTemplate {
   return {
     id: 'template-1', name: 'Collect point notice', category: 'tracking', channels: ['whatsapp'],
     subject: '', body: 'Your package is at a collection point', enabled: true,
+    text_language: 'en', translations: {},
     created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-01T00:00:00Z',
     ...overrides,
   }

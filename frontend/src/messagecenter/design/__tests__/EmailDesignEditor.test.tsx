@@ -45,6 +45,7 @@ import { acceptConfirm } from '../../../test/confirm'
 const template: MessageTemplate = {
   id: 'tpl-1', name: 'Order confirmed', category: 'purchase', channels: ['email'],
   subject: 'Order {{order_number}}', body: '<p>Hi</p>', text_body: '', enabled: true,
+  text_language: 'en', translations: {},
   created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-01T00:00:00Z',
 }
 

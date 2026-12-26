@@ -25,6 +25,7 @@ function mockFetchError(code: string, message: string, status = 404) {
 const sampleTemplate: MessageTemplate = {
   id: 'template-1', name: 'Order confirmed', category: 'purchase', channels: ['email', 'whatsapp'],
   subject: 'Confirmed', body: 'Hi {{customer_name}}', enabled: true,
+  text_language: 'en', translations: {},
   created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-01T00:00:00Z',
 }
 

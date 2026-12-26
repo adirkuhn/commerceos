@@ -157,4 +157,4 @@ export interface APIResponse<T> {
 }
 
 export type { CompletePickingResult, MissingPickItem, PickScan, PickScanActionType, PickingSession, PickingSessionDetail, PickingSessionLineItem, PickingSessionStatus, RefundLineItemRequest, RefundLineItemResult, ResolvePickScanCodeResult, ScanPickItemInput, ScanPickItemResult, StockShortfall, StockShortfallResolution, SubstituteLine, SubstituteLineItemInput, SubstituteLineItemResult } from './types/picking'
-export type { CompletePackingResult, MissingPackItem, PackingCustomerMessageChoice, PackingCustomerMessagePreview, PackingMessageKind, PackingMessageState, PackScan, PackScanActionType, PackScanSKU, PackingSession, PackingSessionDetail, PackingSessionStatus, ScanPackItemInput, ScanPackItemResult } from './types/packing'
+export type { CompletePackingResult, MissingPackItem, MessageLanguage, PackingCustomerMessageChoice, PackingCustomerMessagePreview, PackingMessageKind, PackingMessageState, PackScan, PackScanActionType, PackScanSKU, PackingSession, PackingSessionDetail, PackingSessionStatus, ScanPackItemInput, ScanPackItemResult } from './types/packing'
