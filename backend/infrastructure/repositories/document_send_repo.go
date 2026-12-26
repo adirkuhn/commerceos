@@ -54,6 +54,7 @@ type documentSendRow struct {
 	CreatedBy    string     `gorm:"column:created_by"`
 	CreatedAt    time.Time  `gorm:"column:created_at"`
 	Online       bool       `gorm:"column:online"`
+	MessageIDs   textArray  `gorm:"column:message_ids;type:text[]"`
 }
 
 func (r *DocumentSendRepo) tx(ctx context.Context) (*gorm.DB, error) {
@@ -71,7 +72,7 @@ func (r *DocumentSendRepo) columns() string {
 		online = "online"
 	}
 	return `id, tenant_id, ` + r.column + ` AS document_id, method, recipients, subject, body,
-		scheduled_for, claimed_at, sent_at, failed_at, cancelled_at, error, idempotency_key, created_by, created_at, ` + online
+		scheduled_for, claimed_at, sent_at, failed_at, cancelled_at, error, idempotency_key, created_by, created_at, message_ids, ` + online
 }
 
 func (r *DocumentSendRepo) selectRows(tx *gorm.DB) *gorm.DB {
@@ -82,7 +83,7 @@ func fromDocumentSendRow(m documentSendRow) docsend.Send {
 	s := docsend.Send{ID: m.ID, TenantID: m.TenantID, DocumentID: m.DocumentID, Method: docsend.Method(m.Method),
 		Recipients: []string(m.Recipients), ScheduledFor: utcPtr(m.ScheduledFor), ClaimedAt: utcPtr(m.ClaimedAt), SentAt: utcPtr(m.SentAt),
 		FailedAt: utcPtr(m.FailedAt), CancelledAt: utcPtr(m.CancelledAt), Error: m.Error, CreatedBy: m.CreatedBy, CreatedAt: m.CreatedAt.UTC(),
-		Online: m.Online}
+		Online: m.Online, MessageIDs: []string(m.MessageIDs)}
 	if m.Key != nil {
 		s.IdempotencyKey = *m.Key
 	}
@@ -214,8 +215,12 @@ func (r *DocumentSendRepo) Update(ctx context.Context, s *docsend.Send) error {
 	if s.CancelledAt != nil {
 		q = q.Where("claimed_at IS NULL") // a claimed email is going: too late to cancel
 	}
+	ids := messageIDs(s.MessageIDs)
+	if recipients == nil {
+		ids = nil
+	}
 	res := q.Updates(map[string]any{"recipients": recipients, "subject": subject, "body": body,
-		"sent_at": s.SentAt, "failed_at": s.FailedAt, "cancelled_at": s.CancelledAt, "error": s.Error})
+		"sent_at": s.SentAt, "failed_at": s.FailedAt, "cancelled_at": s.CancelledAt, "error": s.Error, "message_ids": ids})
 	if res.Error != nil {
 		return fmt.Errorf("documentSendRepo.Update: %w", res.Error)
 	}

@@ -233,6 +233,26 @@
       "hint": "Older messages are deleted once a day. Invoice, quote and order emails stay with their document.",
       "daysValue_one": "{{count}} day",
       "daysValue_other": "{{count}} days"
+    },
+    "read": {
+      "on": "Read on {{date}}",
+      "byOn": "Read by {{recipient}} on {{date}}",
+      "hint": "The recipient's mail app sent a read receipt."
+    },
+    "receipts": {
+      "title": "Read receipts",
+      "on": "On",
+      "off": "Off",
+      "hint": "Order confirmations, quotes, invoices, credit notes and automation emails to the customer ask the customer's mail app for a read receipt. Many mail apps ask the customer first, and some never send one: no receipt does not mean not read. Sign-in links, newsletters, staff and supplier emails never ask.",
+      "ask": "Ask for read receipts",
+      "address": "Send receipts to",
+      "addressHint": "Empty: {{sender}}, the address your emails go out from. Best left empty: many mail apps ask the customer first when the address differs.",
+      "addressHintNoSender": "Empty: the address your emails go out from. Best left empty: many mail apps ask the customer first when the address differs.",
+      "mailboxHint": "CommerceOS only sees receipts that arrive in the mailbox read by Documents by email; others simply arrive in your own inbox.",
+      "emailInOff": "Documents by email is off, so CommerceOS sees no receipts.",
+      "emailInLink": "Set up Documents by email",
+      "save": "Save",
+      "saved": "Saved."
     }
   },
   "tabs": {

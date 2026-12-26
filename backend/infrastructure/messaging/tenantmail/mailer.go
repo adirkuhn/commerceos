@@ -38,6 +38,26 @@ func New(db *gorm.DB, conns connectionLister, encryptionSecret string, factory m
 var _ messaging.Client = (*Mailer)(nil)
 
 func (m *Mailer) Send(ctx context.Context, msg messaging.Message) error {
+	client, err := m.client(ctx)
+	if err != nil {
+		return err
+	}
+	return client.Send(ctx, msg)
+}
+
+var _ messaging.SenderAddresser = (*Mailer)(nil)
+
+// SenderAddress is the address the tenant's email goes out as: its email
+// connection's, else the platform's; "" when that client cannot say.
+func (m *Mailer) SenderAddress(ctx context.Context) (string, error) {
+	client, err := m.client(ctx)
+	if err != nil {
+		return "", err
+	}
+	return messaging.SenderAddressOf(ctx, client)
+}
+
+func (m *Mailer) client(ctx context.Context) (messaging.Client, error) {
 	var client messaging.Client
 	err := tenant.WithTenant(ctx, m.db, func(ctx context.Context) error {
 		conns, err := m.conns.ListByTenant(ctx)
@@ -48,7 +68,7 @@ func (m *Mailer) Send(ctx context.Context, msg messaging.Message) error {
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("tenant mailer: %w", err)
+		return nil, fmt.Errorf("tenant mailer: %w", err)
 	}
-	return client.Send(ctx, msg)
+	return client, nil
 }

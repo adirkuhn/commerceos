@@ -19,6 +19,8 @@ vi.mock('../../api', () => ({
   deleteSentEmails: vi.fn(),
   getSentEmailSettings: vi.fn(),
   updateSentEmailSettings: vi.fn(),
+  getReadReceiptSettings: vi.fn(),
+  updateReadReceiptSettings: vi.fn(),
 }))
 vi.mock('../../../team/api', () => ({ listMembers: vi.fn(() => Promise.resolve([{ user_id: 'u-1', first_name: 'Sam', last_name: 'Staff', email: 'sam@example.com' }])) }))
 
@@ -33,7 +35,7 @@ function entry(overrides: Partial<SentEmailSummary> = {}): SentEmailSummary {
     id: 'e1', source: 'automation', channel: 'email', recipient: 'ana@example.com', subject: 'Order #1001 confirmed', status: 'sent', reason: '',
     rule_id: 'r1', template_id: 't1', trigger_subject: 'storefront.order.placed', invoice_id: '', invoice_number: '', credit_note: false,
     quote_id: '', quote_number: '', sales_order_id: '', order_number: '', customer_id: '', customer_name: '', sent_by: '',
-    created_at: '2026-10-12T09:30:00Z', ...overrides,
+    created_at: '2026-10-12T09:30:00Z', reads: [], ...overrides,
   }
 }
 
@@ -44,6 +46,7 @@ function page(items: SentEmailSummary[], total = items.length): SentEmailList {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.getSentEmailSettings).mockResolvedValue({ keep_days: null })
+  vi.mocked(api.getReadReceiptSettings).mockResolvedValue({ ask: true, address: '', sender_address: 'hello@shop.example.com', email_in_on: true })
   vi.mocked(api.listSentEmails).mockResolvedValue(page([
     entry(),
     entry({ id: 'e2', status: 'failed', reason: '550 mailbox unavailable', subject: 'Stock report', source: 'notification' }),
@@ -354,5 +357,17 @@ describe('SentEmailsPanel', () => {
       expect(screen.getByText('This email was sent before its message was kept.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument()
     })
+  })
+
+  it('shows who read a document email sent to several addresses', async () => {
+    vi.mocked(api.listSentEmails).mockResolvedValue(page([
+      entry({ id: 'e9', source: 'invoice', recipient: 'ana@example.com, bo@example.com', subject: 'Invoice 2026-0001',
+        reads: [{ recipient: 'bo@example.com', read_at: '2026-12-21T08:00:00Z' }] }),
+    ]))
+    renderAt(<SentEmailsPanel />, '/message-center/sent')
+
+    expect(await screen.findByText(/^Read by bo@example.com on /)).toBeInTheDocument()
+    expect(screen.queryByText(/ana@example.com on/)).not.toBeInTheDocument()
+    expect(screen.getByText('Read receipts', { exact: false, selector: 'summary' })).toBeInTheDocument()
   })
 })

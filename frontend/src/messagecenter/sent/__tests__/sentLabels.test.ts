@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import type { TFunction } from 'i18next'
-import { dayEnd, dayStart, sentReason } from '../sentLabels'
+import { dayEnd, dayStart, readLines, sentReason } from '../sentLabels'
 
-const t = ((key: string) => `t:${key}`) as unknown as TFunction<'messages'>
+const t = ((key: string, o?: Record<string, string>) => `t:${key}${o ? ' ' + JSON.stringify(o) : ''}`) as unknown as TFunction<'messages'>
 
 describe('sentReason', () => {
   it('translates skip codes and shows server errors as given', () => {
@@ -23,5 +23,24 @@ describe('dayStart / dayEnd', () => {
     expect(from.getDate()).toBe(12)
     expect(to.getDate()).toBe(13)
     expect(to.getHours()).toBe(0)
+  })
+})
+
+describe('readLines', () => {
+  const day = (iso: string) => iso.slice(0, 10)
+
+  it('says nothing without a read receipt: just sent, never not read', () => {
+    expect(readLines(t, { recipient: 'ana@example.com', reads: [] }, day)).toEqual([])
+    expect(readLines(t, { recipient: 'ana@example.com', reads: undefined as never }, day)).toEqual([])
+  })
+
+  it('a message to one address: read on its date', () => {
+    expect(readLines(t, { recipient: 'ana@example.com', reads: [{ recipient: 'ana@example.com', read_at: '2026-12-20T09:15:00Z' }] }, day))
+      .toEqual(['t:sent.read.on {"date":"2026-12-20"}'])
+  })
+
+  it('a message to several: who read it, each on their date', () => {
+    expect(readLines(t, { recipient: 'ana@example.com, bo@example.com', reads: [{ recipient: 'bo@example.com', read_at: '2026-12-21T08:00:00Z' }] }, day))
+      .toEqual(['t:sent.read.byOn {"recipient":"bo@example.com","date":"2026-12-21"}'])
   })
 })

@@ -38,6 +38,13 @@ type Message struct {
 	FromName    string
 	FromAddress string
 	ReplyTo     string
+	// MessageID is the email's Message-ID ("<id@domain>"), kept with the
+	// sent message so a read receipt can be matched to it; empty gets a
+	// new one when it is sent (see NewMessageID).
+	MessageID string
+	// ReceiptTo, when set, asks the customer's mail app for a read
+	// receipt to this address (Disposition-Notification-To, RFC 8098).
+	ReceiptTo string
 	// Kept is how the shop's sent-message history keeps this message
 	// (see application/messagecenter.KeptClient); it is not sent.
 	Kept Kept

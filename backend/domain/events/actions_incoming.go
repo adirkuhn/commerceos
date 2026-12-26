@@ -48,7 +48,7 @@ var (
 	IncomingMailboxDeleted = defineAction("incoming.mailbox.deleted",
 		"The shop's mailbox for incoming documents was removed; entity_id is the tenant.")
 	IncomingMailboxChecked = defineAction("incoming.mailbox.checked",
-		"The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, skipped = mails that became no document, from an ignored sender or no bill; error_code).")
+		"The shop's mailbox for incoming documents was read; entity_id is the tenant (data: ok, mails, documents, skipped = mails that became no document, from an ignored sender or no bill; receipts = read receipts, never documents; error_code).")
 	IncomingSenderIgnored = defineAction("incoming.sender.ignored",
 		"An address or a whole domain was put on the shop's list of senders whose mails become no incoming documents; entity_id is the entry (data: domain = whether it is a whole domain; source = settings or document, document_id when the draft it came with was deleted with it -- incoming.document.deleted). Never the address.")
 	IncomingSenderUnignored = defineAction("incoming.sender.unignored",
