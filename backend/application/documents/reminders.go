@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"strings"
 	"time"
 
@@ -121,7 +122,16 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 	if err != nil {
 		return nil, err
 	}
-	if err := s.send(ctx, d, msg); err != nil {
+	kept := keptAs{source: mcDomain.SentEmailSourcePaymentReminder, salesOrderID: deref(inv.SalesOrderID), customerID: deref(inv.CustomerID)}
+	if !manual {
+		// Sent by itself: once per reminder, even when the run is cut
+		// off between sending and recording it.
+		kept.dedupeKey = fmt.Sprintf("reminder:%s:%d", id, n)
+	}
+	if err := s.send(ctx, d, msg, kept); err != nil {
+		if errors.Is(err, mcDomain.ErrSentEmailDuplicate) {
+			return nil, nil
+		}
 		return nil, err
 	}
 	r := &invoices.Reminder{InvoiceID: id, Number: n, SentAt: s.now(), Manual: manual}

@@ -88,7 +88,9 @@ func (uc *SubscribeUseCase) Execute(ctx context.Context, in SubscribeInput) erro
 
 func confirmationEmail(store Store, to, confirmURL, unsubscribeURL string) messaging.Message {
 	subject, body := shopperemail.NewsletterConfirmation(store.Locale, store.Name, confirmURL, unsubscribeURL)
-	return messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: subject, HTMLBody: body}
+	// Kept without its working links, like a sign-in email.
+	_, kept := shopperemail.NewsletterConfirmation(store.Locale, store.Name, shopperemail.LinkNotKept, shopperemail.LinkNotKept)
+	return messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: subject, HTMLBody: body, Kept: messaging.Kept{Body: kept}}
 }
 
 func recordSubscribed(ctx context.Context, deps Deps, s newsletter.Subscriber, resubscribed bool) error {

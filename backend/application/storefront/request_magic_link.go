@@ -131,7 +131,11 @@ func (uc *RequestMagicLinkUseCase) Execute(ctx context.Context, in RequestMagicL
 	// transaction above, same "never do external I/O inside
 	// tenant.WithTenant" rule this codebase applies to NATS publishes.
 	subject, body := shopperemail.SignIn(channel.StorefrontLocale, link)
-	msg := messaging.Message{Channel: messaging.ChannelEmail, To: email, Subject: subject, HTMLBody: body}
+	// The sent-message history keeps the email without its working link:
+	// anyone reading it there must not be able to sign in as the shopper.
+	_, kept := shopperemail.SignIn(channel.StorefrontLocale, shopperemail.LinkNotKept)
+	msg := messaging.Message{Channel: messaging.ChannelEmail, To: email, Subject: subject, HTMLBody: body,
+		Kept: messaging.Kept{CustomerID: customerID, Body: kept}}
 	if err := uc.emailClient.Send(ctx, msg); err != nil {
 		return fmt.Errorf("requestMagicLink: %w", err)
 	}

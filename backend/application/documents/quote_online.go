@@ -3,6 +3,7 @@ package documents
 import (
 	"context"
 	"fmt"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"html"
 	"log"
 	"strings"
@@ -309,7 +310,7 @@ func (s *Service) AcceptQuote(ctx context.Context, token string, in AnswerInput)
 	}
 	number := quotes.Reference(q.Number)
 	s.notify(shop, notificationsDomain.TypeQuoteAccepted, number, "", q.ID)
-	if err := s.mailSigned(shop, q.ID, strings.TrimSpace(in.Email)); err != nil {
+	if err := s.mailSigned(shop, q, strings.TrimSpace(in.Email)); err != nil {
 		log.Printf("acceptQuote %s: mail the signed quote: %v", q.ID, err)
 	}
 	s.autoOrder(shop, q)
@@ -371,8 +372,8 @@ func (s *Service) notify(ctx context.Context, t notificationsDomain.Type, number
 
 // mailSigned emails the signed quote to whoever accepted it and to the
 // shop.
-func (s *Service) mailSigned(ctx context.Context, id, signer string) error {
-	d, err := s.quoteDocument(ctx, id)
+func (s *Service) mailSigned(ctx context.Context, q *quotes.Quote, signer string) error {
+	d, err := s.quoteDocument(ctx, q.ID)
 	if err != nil {
 		return err
 	}
@@ -391,9 +392,13 @@ func (s *Service) mailSigned(ctx context.Context, id, signer string) error {
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: pdf.Name, ContentType: "application/pdf", Data: pdf.Data}}
 	msg = fromSender(msg, d.Sender)
-	for _, addr := range to {
+	for i, addr := range to {
 		msg.To = addr
-		if err := s.d.Mailer.Send(ctx, msg); err != nil {
+		kept := keptAs{source: mcDomain.SentEmailSourceSignedQuote}
+		if i == 0 {
+			kept.customerID = deref(q.CustomerID())
+		}
+		if err := s.mailKept(ctx, msg, kept); err != nil {
 			return err
 		}
 	}

@@ -111,7 +111,9 @@ func (r *renderer) Render(d documents.Document, l layouts.Layout) ([]byte, error
 	r.doc, r.layout = d, l
 	return []byte("%PDF-test"), nil
 }
-func (r *renderer) Filename(d documents.Document) string { return string(d.Kind) + "-" + d.Number + ".pdf" }
+func (r *renderer) Filename(d documents.Document) string {
+	return string(d.Kind) + "-" + d.Number + ".pdf"
+}
 func (r *renderer) RenderPNG(d documents.Document, l layouts.Layout) ([]byte, error) {
 	r.doc, r.layout = d, l
 	return []byte("\x89PNG-test"), nil
@@ -133,17 +135,18 @@ func (m *mailer) Send(_ context.Context, msg messaging.Message) error {
 }
 
 type fixture struct {
-	svc    *appdocuments.Service
-	r      *renderer
-	mail   *mailer
-	outbox *eventrecordtest.Outbox
-	sends  *sendBook
+	svc     *appdocuments.Service
+	r       *renderer
+	mail    *mailer
+	outbox  *eventrecordtest.Outbox
+	sends   *sendBook
+	history *keptHistory
 }
 
 // setup is the service on sample data; change adjusts its dependencies.
 func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 	day := time.Date(2026, 11, 27, 0, 0, 0, 0, time.UTC)
-	f := fixture{r: &renderer{}, mail: &mailer{}, outbox: &eventrecordtest.Outbox{}, sends: &sendBook{}}
+	f := fixture{r: &renderer{}, mail: &mailer{}, outbox: &eventrecordtest.Outbox{}, sends: &sendBook{}, history: &keptHistory{}}
 	deps := appdocuments.Deps{
 		DB: mockDB(t),
 		Invoices: stubInvoices{
@@ -169,7 +172,7 @@ func setup(t *testing.T, change ...func(*appdocuments.Deps)) fixture {
 		Company: stubCompany{}, Shop: stubShop{},
 		Layouts: stubLayouts{{ID: "l-order", Kind: layouts.KindOrder, IsDefault: true}, {ID: "l-invoice", Kind: layouts.KindInvoice, IsDefault: true},
 			{ID: "l-invoice-2", Kind: layouts.KindInvoice}},
-		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox,
+		Renderer: f.r, Mailer: f.mail, Outbox: f.outbox, History: f.history,
 		Sends: f.sends, EInvoice: einvoicer{},
 	}
 	for _, c := range change {
