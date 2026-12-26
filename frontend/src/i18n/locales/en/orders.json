@@ -521,7 +521,80 @@
       "not_needed": "Not needed",
       "beingSent": "Being sent now…",
       "lastError": "Last answer: {{error}}",
-      "via": "via {{route}}"
+      "via": "via {{route}}",
+      "note": "Reason: {{note}}"
+    },
+    "route": {
+      "woocommerce": "WooCommerce",
+      "stripe": "Stripe",
+      "revolut": "Revolut",
+      "none": "By hand only"
+    },
+    "actions": {
+      "tryAgain": "Try again",
+      "tryAgainFor": "Try again to pay back the refund for {{item}}",
+      "tryAgainTitle": "Send {{amount}} back to {{customer}} again?",
+      "tryAgainMessage": "{{route}} is read once more first: nothing is sent if the refund is there already.",
+      "tryAgainConfirm": "Send again",
+      "theCustomer": "the customer",
+      "checkAgain": "Check again",
+      "checkAgainFor": "Check {{route}} again for the refund of {{item}}",
+      "checking": "Checking…",
+      "checked": {
+        "matched": "{{route}} has paid this refund: it is paid automatically.",
+        "none_found": "{{route}} has no refund that could be this one: you can try again.",
+        "unclear": "Still unclear: check {{route}} before paying by hand."
+      },
+      "match": "Match",
+      "matchFor": "Match the refund for {{item}} to a refund in {{route}}",
+      "matchTitle": "Match to a refund in {{route}}",
+      "matchIntro": "Pick the refund in {{route}} that is this one ({{amount}}). Matching pays nothing.",
+      "matchReading": "Reading {{route}}…",
+      "matchNone": "{{route}} has no refund that could be this one.",
+      "matchLegend": "Refunds in {{route}}",
+      "matchAmountDiffers": "This refund is {{amount}}, the one in the channel {{channel}}. Link it anyway.",
+      "matchConfirm": "Match",
+      "differentTryAgain": "None of these: send again",
+      "candidateStatus": {
+        "paid": "Paid",
+        "pending": "Still pending",
+        "failed": "Failed",
+        "recorded_only": "Recorded only, not paid"
+      },
+      "undo": "Undo",
+      "undoFor": "Undo marking the refund for {{item}} as paid",
+      "undoTitle": "Undo “paid by hand”",
+      "undoIntro": "The refund for {{item}} goes back to Check by hand. Say why.",
+      "undoConfirm": "Undo",
+      "dismiss": "Refund not needed",
+      "dismissFor": "The refund for {{item}} is not needed",
+      "dismissTitle": "Refund not needed",
+      "dismissIntro": "The customer is not paid back {{amount}} for {{item}}. Say why, for example that they took another product.",
+      "dismissConfirm": "Not needed",
+      "reasonLabel": "Reason",
+      "failed": "That did not work. Try again."
     }
+  },
+  "refundsToPay": {
+    "loadFailed": "Couldn't load the refunds to pay.",
+    "count_one": "{{count}} refund to pay",
+    "count_other": "{{count}} refunds to pay",
+    "stateFilter": "State",
+    "allStates": "All",
+    "routeFilter": "Paid back through",
+    "allRoutes": "Every route",
+    "channelFilter": "Sales channel",
+    "allChannels": "Every sales channel",
+    "colOrder": "Order",
+    "colCustomer": "Customer",
+    "colItem": "Item",
+    "colAmount": "Amount",
+    "colPayment": "Payment",
+    "colState": "State",
+    "empty": "No refunds to pay.",
+    "refundedOn": "Refunded {{date}}",
+    "openInShop": "Open in the shop",
+    "noName": "No name",
+    "unknownPayment": "Payment not known"
   }
 }

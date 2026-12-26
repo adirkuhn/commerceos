@@ -192,6 +192,36 @@
     "rules": ["oms.line_item.refund"],
     "routes": ["POST /api/v1/sales-order-refunds/:refundId/credit-note"]
   },
+  "salesOrders.tryAgainRefund": {
+    "button": "Sales order / Refunds to pay: Try again (a failed refund, or one its channel confirmed it has no refund for, is sent again)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"]
+  },
+  "salesOrders.checkRefund": {
+    "button": "Sales order / Refunds to pay: Check again (reads the refund's channel, sending nothing)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/check"]
+  },
+  "salesOrders.matchRefund": {
+    "button": "Sales order / Refunds to pay: Match (reads the channel, links the refund to one made there, or sends it again when none is)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/check", "POST /api/v1/sales-orders/:id/refunds/:refundId/match", "POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"]
+  },
+  "salesOrders.undoRefundPaid": {
+    "button": "Sales order: Refunds, Undo (a refund marked as paid by hand by mistake, with a reason)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/undo-paid"]
+  },
+  "salesOrders.dismissRefund": {
+    "button": "Sales order / Refunds to pay: Refund not needed (with a reason)",
+    "rules": ["oms.line_item.refund"],
+    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/dismiss"]
+  },
+  "refunds.automaticSetting": {
+    "button": "Settings, Payment methods: Send refunds automatically (per refund route)",
+    "rules": ["oms.sales_order_refund_settings.update"],
+    "routes": ["PUT /api/v1/sales-order-refund-settings"]
+  },
   "sentEmails.erase": {
     "button": "Customer: Erase messages (the customer's saved emails and WhatsApp messages, for erasing their personal data)",
     "rules": ["oms.sent_emails.erase"],

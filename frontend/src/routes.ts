@@ -18,6 +18,7 @@ import Collections from './pages/Collections'
 import Reviews from './pages/Reviews'
 import MessageCenter from './pages/MessageCenter'
 import Newsletter from './pages/Newsletter'
+import RefundsToPay from './pages/RefundsToPay'
 import Inventory from './pages/Inventory'
 import Warehouses from './pages/Warehouses'
 import OldOrdersRedirect, { OLD_ORDERS_PATH } from './pages/OldOrdersRedirect'
@@ -88,6 +89,7 @@ export const PAGE_ROUTES: PageRoute[] = [
   { nav: 'dashboard', path: '/', Component: Home },
   { nav: 'assistant', path: '/assistant', Component: Assistant },
   { nav: 'sales-orders', path: '/sales-orders', Component: SalesOrders },
+  { nav: 'refunds-to-pay', path: '/refunds-to-pay', Component: RefundsToPay },
   { nav: 'quotes', path: '/quotes', Component: Quotes },
   { nav: 'invoices', path: '/invoices', Component: Invoices },
   { nav: 'incoming', path: '/incoming', Component: Incoming },

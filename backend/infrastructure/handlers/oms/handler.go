@@ -158,6 +158,8 @@ type Handler struct {
 	markPaid       MarkPaidUC
 	refunds        RefundsUC
 	refundDispatch RefundDispatchUC
+	refundsToPay   RefundsToPayUC
+	refundSettings RefundSettingsUC
 	paymentRemoval PaymentRemovalUC
 	// usedShippingMethods lists the methods the shop's orders came in with.
 	usedShippingMethods UsedShippingMethodsUC
@@ -302,10 +304,12 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 
 	refundRoutes := refundroutes.New(db, encryptionSecret, woocommerce.NewFactory())
 	refundRepo := repositories.NewSalesOrderRefundRepo(db)
+	refundSettingsRepo := repositories.NewAutoRefundSettingsRepo(db)
+	refundRouting := appoms.RefundRouting{Routes: refundRoutes, Settings: refundSettingsRepo}
 	// allocateStock/recordMovement's roles swap here vs. their names --
 	// allocateStock (AllocateSaleStockUseCase) is the recordSaleMovementUC
 	// param, recordMovement (RecordStockMovementUseCase) the movementReverser.
-	orderChangeApplier := appoms.NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRoutes, refundRepo)
+	orderChangeApplier := appoms.NewOrderChangeApplier(db, salesOrderRepo, lineItemRepo, linkRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRouting, refundRepo)
 
 	skuNames := appoms.SKUNames{SKUs: skuRepo, Variants: variantRepo, Products: productRepo}
 	packingMessage := appoms.CustomerMessageDeps{
@@ -337,7 +341,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		// param, recordMovement (RecordStockMovementUseCase) is the
 		// movementReverser param. Same swap UpdateSalesOrderUseCase's own
 		// wiring above already has -- see CompletePickingUseCase's doc.
-		appoms.NewCompletePickingUseCase(db, pickingSessionRepo, salesOrderRepo, lineItemRepo, linkRepo, pickScanRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRoutes, refundRepo),
+		appoms.NewCompletePickingUseCase(db, pickingSessionRepo, salesOrderRepo, lineItemRepo, linkRepo, pickScanRepo, addLineItem, allocateStock, recordMovement, allocateStock, skuRepo, outboxRepo, refundRouting, refundRepo),
 		appoms.NewBulkUpdateSalesOrderStatusUseCase(updateSalesOrder),
 		appoms.NewListSalesOrderActivitiesUseCase(db, repositories.NewSalesOrderActivityRepo(db)),
 		appoms.NewStartOrResumePackingUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), packingSessionRepo, pickingSessionRepo, pickScanRepo, outboxRepo),
@@ -374,6 +378,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		WithRefundDispatch(appoms.NewRefundDispatcher(appoms.RefundDispatchDeps{
 			DB: db, Refunds: refundRepo, Orders: salesOrderRepo, LineItems: lineItemRepo, Outbox: outboxRepo, Routes: refundRoutes,
 		})).
+		WithRefundsToPay(appoms.NewListRefundsToPayUseCase(db, repositories.NewRefundsToPayRepo(db))).
+		WithRefundSettings(appoms.NewAutoRefundSettingsUseCase(db, refundSettingsRepo, outboxRepo)).
 		WithPaymentRemoval(invoiceshandler.PaymentRemoval(db, outboxRepo, invoiceshandler.NewService(db, outboxRepo))).
 		WithUsedShippingMethods(appoms.NewListUsedShippingMethodsUseCase(db, salesOrderRepo)).
 		WithPackingMessage(PackingMessageUCs{
