@@ -46,6 +46,7 @@ type listCustomerWhatsAppMessagesUC interface {
 type Handler struct {
 	dedupe                       partyDedupe
 	companyNames                 companyNames
+	languages                    customerLanguages
 	listCustomers                listCustomersUC
 	createCustomer               createCustomerUC
 	updateCustomer               updateCustomerUC
@@ -100,6 +101,7 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 	})
 	h.WithDedupe(newPartyService(db, customerRepo, repositories.NewSupplierRepo(db), outboxRepo))
 	h.WithCompanyNames(appcustomers.NewCompanyNamesFromBillingUseCase(db, customerRepo, outboxRepo))
+	h.WithLanguages(appcustomers.NewCustomerLanguageUseCase(db, customerRepo, outboxRepo))
 	gencustomers.RegisterHandlers(rg, h)
 }
 

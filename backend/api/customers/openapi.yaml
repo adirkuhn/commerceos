@@ -346,6 +346,34 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /customers/bulk/language:
+    post:
+      operationId: setCustomerLanguages
+      summary: Set the language of many customers at once
+      description: >
+        Gives each of customer_ids language (empty: none set, so the
+        shop's language is used) and records customers.customer.updated
+        for each whose language changed (changes document_language; data
+        reason language_set). An id that is not one of the shop's customers
+        is skipped. Returns the customers that changed. 422
+        CUSTOMER_INVALID_DOCUMENT_LANGUAGE for a language CommerceOS does
+        not speak.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCustomerLanguagesInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetCustomerLanguagesResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /customers/{id}/merge:
     post:
       operationId: mergeCustomers
@@ -557,7 +585,12 @@ components:
         language:
           type: string
           enum: ['', en, nl, pt-BR]
-          description: Language of invoices and quotes sent to the customer. Empty uses the shop's language.
+          description: >
+            The customer's one language: their invoices, quotes and
+            messages are written in it. Empty is none set: documents use
+            the shop's language, messages the language of the order they
+            are about, else the shop's. An order placed in a language fills
+            in an empty one; it never replaces one staff set.
 
     ContactPerson:
       type: object
@@ -768,6 +801,33 @@ components:
           minItems: 1
           maxItems: 10000
           items: { type: string, format: uuid }
+
+    SetCustomerLanguagesInput:
+      type: object
+      required: [customer_ids, language]
+      properties:
+        customer_ids:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items: { type: string, format: uuid }
+        language:
+          type: string
+          enum: ['', en, nl, pt-BR]
+
+    SetCustomerLanguagesResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [customer_ids]
+          properties:
+            customer_ids:
+              type: array
+              description: The customers whose language changed.
+              items: { type: string, format: uuid }
+        error: { nullable: true }
 
     PartyMergeInput:
       type: object
