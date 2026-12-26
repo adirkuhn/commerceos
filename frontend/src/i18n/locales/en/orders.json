@@ -523,7 +523,11 @@
       "lastError": "Last answer: {{error}}",
       "byHandWhy": "Why by hand: {{reason}}",
       "via": "via {{route}}",
-      "note": "Reason: {{note}}"
+      "note": "Reason: {{note}}",
+      "recheckDue": "{{route}} is checked again on {{date}}: a payment provider may still refuse the refund.",
+      "rechecked": "Checked again in {{route}} on {{date}}: the refund is still there.",
+      "disappeared": "The refund is gone in {{route}}: the payment provider may have refused it. Check the provider, then pay the customer back by hand or send it again.",
+      "disappearedOn": "Checked again on {{date}}, the refund is gone in {{route}}: the payment provider may have refused it. Check the provider, then pay the customer back by hand or send it again."
     },
     "route": {
       "woocommerce": "WooCommerce",

@@ -124,6 +124,21 @@ func (s *Store) AdminRefund(amount string, paid bool) string {
 	return id
 }
 
+// Delete removes refund id from the shop, as the Revolut plugin does when
+// the gateway refuses a refund after WooCommerce made it: the money it
+// paid is no more (it never left).
+func (s *Store) Delete(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.refunds[:0]
+	for _, r := range s.refunds {
+		if r.ID != id {
+			kept = append(kept, r)
+		}
+	}
+	s.refunds = kept
+}
+
 // Created is every refund request the shop got, in order.
 func (s *Store) Created() []integrationsDomain.WooRefundInput {
 	s.mu.Lock()

@@ -42,12 +42,15 @@ type RefundDispatcher struct {
 	MaxPerRun   int
 	CheckEvery  time.Duration
 	CheckPerRun int
+	// RecheckPerRun bounds the refunds paid automatically read again in
+	// one run (refund_recheck.go).
+	RecheckPerRun int
 }
 
 func NewRefundDispatcher(deps RefundDispatchDeps) *RefundDispatcher {
 	return &RefundDispatcher{
 		refundOutcomes: refundOutcomes{RefundDispatchDeps: deps, now: time.Now},
-		NewToken:       idgen.NewV4, MaxPerRun: 50, CheckEvery: 15 * time.Minute, CheckPerRun: 20,
+		NewToken:       idgen.NewV4, MaxPerRun: 50, CheckEvery: 15 * time.Minute, CheckPerRun: 20, RecheckPerRun: 20,
 	}
 }
 
@@ -58,7 +61,7 @@ func (d *RefundDispatcher) WithClock(now func() time.Time) *RefundDispatcher {
 }
 
 // Run sends what is pending, then reads again the refunds a send left
-// unclear.
+// unclear, then those paid automatically that are due to be read again.
 func (d *RefundDispatcher) Run(ctx context.Context) error {
 	var errs []error
 	for i := 0; i < d.MaxPerRun; i++ {
@@ -82,6 +85,9 @@ func (d *RefundDispatcher) Run(ctx context.Context) error {
 		if _, _, err := d.check(tenant.AsTenant(ctx, r.TenantID), r.SalesOrderID, r.ID); err != nil {
 			log.Printf("refund_dispatch: check refund %s: %v", r.ID, err)
 		}
+	}
+	if err := d.recheckDue(ctx); err != nil {
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }

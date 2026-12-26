@@ -147,7 +147,7 @@ function RefundRow({ row, onChanged }: { row: RefundToPay; onChanged: () => unkn
       </td>
       <td className="px-3 py-2.5 space-y-1 min-w-56">
         <RefundStateBadge refund={r} />
-        <RefundDispatchDetails refund={{ ...r, route: '' }} />
+        <RefundDispatchDetails refund={r} showRoute={false} />
         <RefundActions refund={r} customerName={row.customer_name} onChanged={onChanged} />
       </td>
     </tr>

@@ -163,9 +163,12 @@ export type SalesOrderRefundState = 'open' | 'paid' | 'dismissed'
 export type SalesOrderRefundDispatchState =
   | 'pending' | 'paid_automatically' | 'by_hand' | 'failed' | 'check_by_hand' | 'paid_by_hand' | 'not_needed'
 
-// For check_by_hand: what the last read of the route found.
+// For check_by_hand: what the last read of the route found. disappeared:
+// paid automatically, but read again later the route had it no more (the
+// payment provider may have refused it).
 export type SalesOrderRefundCheckOutcome =
   | '' | 'unclear' | 'unreachable' | 'candidate' | 'too_soon' | 'amount_differs' | 'not_paid' | 'none_found' | 'never_sent'
+  | 'disappeared'
 
 // One refunded part of an order line (#295): what the customer is owed
 // back for it, VAT included, and whether it was paid back.
@@ -213,6 +216,10 @@ export interface SalesOrderRefund {
   // setting decides), and the modes they may send it with now.
   send_mode?: SalesOrderRefundSendMode | null
   send_modes?: SalesOrderRefundSendMode[]
+  // A refund paid automatically is read again in its route at
+  // recheck_due_at (null: it is not); rechecked_at once it was (#295 part 3).
+  recheck_due_at?: string | null
+  rechecked_at?: string | null
 }
 
 // How staff send a refund waiting by hand to WooCommerce: through the

@@ -526,7 +526,11 @@
       "lastError": "Última resposta: {{error}}",
       "byHandWhy": "Por que à mão: {{reason}}",
       "via": "via {{route}}",
-      "note": "Motivo: {{note}}"
+      "note": "Motivo: {{note}}",
+      "recheckDue": "{{route}} será verificado de novo em {{date}}: o provedor de pagamento ainda pode recusar o reembolso.",
+      "rechecked": "Verificado de novo em {{route}} em {{date}}: o reembolso continua lá.",
+      "disappeared": "O reembolso sumiu em {{route}}: o provedor de pagamento pode tê-lo recusado. Verifique no provedor e depois devolva ao cliente manualmente ou envie de novo.",
+      "disappearedOn": "Verificado de novo em {{date}}, o reembolso sumiu em {{route}}: o provedor de pagamento pode tê-lo recusado. Verifique no provedor e depois devolva ao cliente manualmente ou envie de novo."
     },
     "route": {
       "woocommerce": "WooCommerce",

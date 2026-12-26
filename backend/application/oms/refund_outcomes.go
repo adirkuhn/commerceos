@@ -20,6 +20,7 @@ type refundDispatchStore interface {
 	FindForUpdate(ctx context.Context, salesOrderID, refundID string) (*omsDomain.SalesOrderRefund, error)
 	ListBySalesOrder(ctx context.Context, salesOrderID string) (omsDomain.SalesOrderRefunds, error)
 	omsDomain.SalesOrderRefundDispatchRepository
+	omsDomain.SalesOrderRefundRecheckRepository
 }
 
 // refundDispatchOrders reads and updates the refund's order.
@@ -224,6 +225,13 @@ func (o refundOutcomes) applyPaid(ctx context.Context, before omsDomain.SalesOrd
 	}
 	r.ChannelRefundReference, r.ChannelAmountMinorUnits = c.Reference, &amount
 	r.CheckOutcome, r.LastError, r.NotBefore = omsDomain.CheckNone, "", nil
+	// Read again later when its route says so (a provider may still
+	// refuse it): the setting now, so changing it later moves nothing.
+	after, err := o.recheckAfter(ctx, *r, *order)
+	if err != nil {
+		return err
+	}
+	r.ScheduleRecheck(o.now(), after)
 	if err := o.Refunds.SaveDispatch(ctx, *r); err != nil {
 		return err
 	}
@@ -235,7 +243,8 @@ func (o refundOutcomes) applyPaid(ctx context.Context, before omsDomain.SalesOrd
 		Set("dispatch_state", string(before.Dispatch()), string(r.DispatchState)).
 		Set("paid_on", dateText(before.PaidOn), dateText(r.PaidOn)).
 		Set("reference", before.Reference, r.Reference).
-		Set("channel_refund_reference", before.ChannelRefundReference, r.ChannelRefundReference)); err != nil {
+		Set("channel_refund_reference", before.ChannelRefundReference, r.ChannelRefundReference).
+		Set("recheck_due_at", timeText(before.RecheckDueAt), timeText(r.RecheckDueAt))); err != nil {
 		return err
 	}
 	if err := markOrderRefundIssued(ctx, o.Orders, o.Outbox, order, derefOrEmpty(r.LineItemID), o.skuOf(ctx, *r), r.Quantity, r.AmountMinorUnits); err != nil {

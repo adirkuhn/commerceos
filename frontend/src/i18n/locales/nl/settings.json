@@ -1121,7 +1121,7 @@
     "orders_one": "{{count}} bestelling",
     "orders_other": "{{count}} bestellingen",
     "empty": "Nog geen WooCommerce-bestellingen.",
-    "help": "Via de betaalprovider: WooCommerce vraagt de betaalprovider de klant terug te betalen. Alleen vastleggen in WooCommerce: de terugbetaling wordt in WooCommerce genoteerd zonder geld te verplaatsen, en wacht bij Terug te betalen tot jij de klant betaalt. Een bestelling die langer geleden betaald is dan de max. leeftijd, betaal je met de hand terug. Opnieuw controleren na 0 is uit.",
+    "help": "Via de betaalprovider: WooCommerce vraagt de betaalprovider de klant terug te betalen. Alleen vastleggen in WooCommerce: de terugbetaling wordt in WooCommerce genoteerd zonder geld te verplaatsen, en wacht bij Terug te betalen tot jij de klant betaalt. Een bestelling die langer geleden betaald is dan de max. leeftijd, betaal je met de hand terug. Opnieuw controleren na: zoveel uur nadat een terugbetaling via de betaalprovider is betaald, wordt WooCommerce opnieuw gelezen om te zien of ze er nog staat (een betaalprovider kan een terugbetaling later weigeren, en de Revolut-plugin verwijdert haar dan); een verdwenen terugbetaling wacht bij Terug te betalen. 0 is uit.",
     "loadFailed": "Kon de WooCommerce-terugbetaalinstellingen niet laden.",
     "saveFailed": "Kon de WooCommerce-terugbetaalinstelling niet opslaan."
   }

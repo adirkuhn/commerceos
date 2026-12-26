@@ -1121,7 +1121,7 @@
     "orders_one": "{{count}} order",
     "orders_other": "{{count}} orders",
     "empty": "No WooCommerce orders yet.",
-    "help": "Through the gateway: WooCommerce asks the payment gateway to pay the customer back. Record in WooCommerce only: the refund is noted in WooCommerce without moving money, and it waits on Refunds to pay for you to pay the customer. An order paid longer ago than its max age is paid back by hand. Check again after 0 is off.",
+    "help": "Through the gateway: WooCommerce asks the payment gateway to pay the customer back. Record in WooCommerce only: the refund is noted in WooCommerce without moving money, and it waits on Refunds to pay for you to pay the customer. An order paid longer ago than its max age is paid back by hand. Check again after: that many hours after a refund was paid through the gateway, WooCommerce is read again to see it is still there (a gateway may refuse a refund later, and the Revolut plugin then deletes it); a refund gone waits on Refunds to pay. 0 is off.",
     "loadFailed": "Couldn't load the WooCommerce refund settings.",
     "saveFailed": "Couldn't save the WooCommerce refund setting."
   }

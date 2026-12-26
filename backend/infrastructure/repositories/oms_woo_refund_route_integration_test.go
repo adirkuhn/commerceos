@@ -108,7 +108,7 @@ func TestWooRefundRoute_Integration_paysOnceThroughTheShop(t *testing.T) {
 			return err
 		}
 		if err := repositories.NewWooRefundMethodRepo(db).Save(ctx, []omsDomain.WooRefundMethod{
-			{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundThroughGateway},
+			{PaymentMethod: "mollie_wc_gateway_ideal", Mode: omsDomain.WooRefundThroughGateway, RecheckAfterHours: 48},
 		}); err != nil {
 			return err
 		}
@@ -131,6 +131,7 @@ func TestWooRefundRoute_Integration_paysOnceThroughTheShop(t *testing.T) {
 		LineItems: repositories.NewSalesOrderLineItemRepo(db), Outbox: repositories.NewOutboxRepository(db), Routes: routes,
 	})
 
+	before := time.Now()
 	require.NoError(t, d.Run(context.Background()))
 	require.NoError(t, d.Run(context.Background()))
 
@@ -148,6 +149,9 @@ func TestWooRefundRoute_Integration_paysOnceThroughTheShop(t *testing.T) {
 	assert.Equal(t, omsDomain.DispatchPaidAutomatically, refunds[0].DispatchState)
 	assert.Equal(t, omsDomain.RefundStatePaid, refunds[0].State)
 	assert.Equal(t, fmt.Sprintf("%s:901", connID), refunds[0].ChannelRefundReference)
+	require.NotNil(t, refunds[0].RecheckDueAt, "read again the method's 48 hours later")
+	assert.WithinRange(t, *refunds[0].RecheckDueAt, before.Add(48*time.Hour), time.Now().Add(48*time.Hour))
+	assert.Nil(t, refunds[0].RecheckedAt)
 	assert.Equal(t, omsDomain.SalesOrderStatusPartiallyRefunded, readWooRefundOrder(t, db, ctx, orderID).Status)
 }
 

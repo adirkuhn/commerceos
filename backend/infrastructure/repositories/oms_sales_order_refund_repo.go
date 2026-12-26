@@ -50,6 +50,8 @@ type salesOrderRefundModel struct {
 	NotBefore               *time.Time `gorm:"column:not_before"`
 	DispatchNote            string     `gorm:"column:dispatch_note;not null"`
 	SendMode                *string    `gorm:"column:send_mode"`
+	RecheckDueAt            *time.Time `gorm:"column:recheck_due_at"`
+	RecheckedAt             *time.Time `gorm:"column:rechecked_at"`
 }
 
 func (salesOrderRefundModel) TableName() string { return "sales_order_refunds" }
@@ -66,6 +68,7 @@ func toSalesOrderRefundModel(r omsDomain.SalesOrderRefund) salesOrderRefundModel
 		ChannelRefundReference: r.ChannelRefundReference, ChannelAmountMinorUnits: r.ChannelAmountMinorUnits,
 		IgnoredChannelRefunds: textArray(append([]string{}, r.IgnoredChannelRefunds...)), ClaimToken: r.ClaimToken,
 		ClaimedUntil: r.ClaimedUntil, NotBefore: r.NotBefore, DispatchNote: r.DispatchNote, SendMode: sendModeColumn(r.SendMode),
+		RecheckDueAt: r.RecheckDueAt, RecheckedAt: r.RecheckedAt,
 	}
 }
 
@@ -81,7 +84,8 @@ func (m salesOrderRefundModel) toDomain() omsDomain.SalesOrderRefund {
 		ChannelRefundReference: m.ChannelRefundReference, ChannelAmountMinorUnits: m.ChannelAmountMinorUnits,
 		IgnoredChannelRefunds: []string(m.IgnoredChannelRefunds), ClaimToken: m.ClaimToken,
 		ClaimedUntil: m.ClaimedUntil, NotBefore: m.NotBefore, DispatchNote: m.DispatchNote,
-		SendMode: omsDomain.RefundSendMode(derefString(m.SendMode)),
+		SendMode:     omsDomain.RefundSendMode(derefString(m.SendMode)),
+		RecheckDueAt: m.RecheckDueAt, RecheckedAt: m.RecheckedAt,
 	}
 }
 

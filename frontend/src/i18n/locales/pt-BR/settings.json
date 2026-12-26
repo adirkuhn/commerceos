@@ -1126,7 +1126,7 @@
     "orders_one": "{{count}} pedido",
     "orders_other": "{{count}} pedidos",
     "empty": "Nenhum pedido do WooCommerce ainda.",
-    "help": "Pelo gateway: o WooCommerce pede ao gateway de pagamento para devolver o dinheiro ao cliente. Só registrar no WooCommerce: o reembolso é anotado no WooCommerce sem mover dinheiro, e espera em Reembolsos a pagar até você pagar o cliente. Um pedido pago há mais tempo que a idade máx. é devolvido à mão. Verificar de novo após 0 é desligado.",
+    "help": "Pelo gateway: o WooCommerce pede ao gateway de pagamento para devolver o dinheiro ao cliente. Só registrar no WooCommerce: o reembolso é anotado no WooCommerce sem mover dinheiro, e espera em Reembolsos a pagar até você pagar o cliente. Um pedido pago há mais tempo que a idade máx. é devolvido à mão. Verificar de novo após: tantas horas depois de um reembolso pago pelo gateway, o WooCommerce é lido de novo para ver se ele continua lá (um gateway pode recusar o reembolso depois, e o plugin da Revolut então o apaga); um reembolso que sumiu espera em Reembolsos a pagar. 0 é desligado.",
     "loadFailed": "Não foi possível carregar as configurações de reembolso do WooCommerce.",
     "saveFailed": "Não foi possível salvar a configuração de reembolso do WooCommerce."
   }
