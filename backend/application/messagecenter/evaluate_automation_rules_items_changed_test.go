@@ -38,9 +38,9 @@ func itemsChangedPayload(t *testing.T, kind, key string) map[string]any {
 	t.Helper()
 	data := map[string]any{
 		"sales_order_id": "order-1", "packing_session_id": "session-1", "message_key": key, "change_kind": kind, "currency_code": "EUR",
-		"refunded_items": []map[string]any{{"name": "Jam <b>x</b>", "quantity": 1, "amount_minor_units": 499, "reason": "no stock"}},
-		"replaced_items": []map[string]any{{"original_name": "Tea", "original_quantity": 2, "new_name": "Green tea", "new_quantity": 2}},
-		"extra_items":    []map[string]any{},
+		"refunded_items":           []map[string]any{{"name": "Jam <b>x</b>", "quantity": 1, "amount_minor_units": 499, "reason": "no stock"}},
+		"replaced_items":           []map[string]any{{"original_name": "Tea", "original_quantity": 2, "new_name": "Green tea", "new_quantity": 2}},
+		"extra_items":              []map[string]any{},
 		"refund_total_minor_units": 499, "staff_note": "Sorry & thanks",
 	}
 	raw, err := json.Marshal(map[string]any{"event": mcDomain.TriggerItemsChanged, "entity_id": "order-1", "data": data})
