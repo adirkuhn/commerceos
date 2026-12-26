@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
+	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 	"gorm.io/gorm"
 )
@@ -15,6 +16,10 @@ type PackingSessionDetail struct {
 	Session   omsDomain.PackingSession
 	LineItems []omsDomain.SalesOrderLineItem
 	Scans     []omsDomain.PackScan
+	// SKUs is the display of every SKU the scans put in the box, once each
+	// -- a substitute's or extra item's SKU is on no order line, so the
+	// screen has no other way to name it or show its photo.
+	SKUs []pmsDomain.SKUDisplay
 }
 
 type GetPackingSessionUseCase struct {
@@ -24,6 +29,7 @@ type GetPackingSessionUseCase struct {
 	scanRepo     omsDomain.PackScanRepository
 	skuRepo      skuFinderForPickingImages
 	variantRepo  variantFinderForPickingImages
+	skuDisplays  pmsDomain.SKUDisplayLister
 }
 
 func NewGetPackingSessionUseCase(
@@ -33,10 +39,11 @@ func NewGetPackingSessionUseCase(
 	scanRepo omsDomain.PackScanRepository,
 	skuRepo skuFinderForPickingImages,
 	variantRepo variantFinderForPickingImages,
+	skuDisplays pmsDomain.SKUDisplayLister,
 ) *GetPackingSessionUseCase {
 	return &GetPackingSessionUseCase{
 		db: db, sessionRepo: sessionRepo, lineItemRepo: lineItemRepo, scanRepo: scanRepo,
-		skuRepo: skuRepo, variantRepo: variantRepo,
+		skuRepo: skuRepo, variantRepo: variantRepo, skuDisplays: skuDisplays,
 	}
 }
 
@@ -65,10 +72,27 @@ func (uc *GetPackingSessionUseCase) Execute(ctx context.Context, id string) (*Pa
 			return err
 		}
 		detail.Scans = scans
-		return nil
+		detail.SKUs, err = uc.scannedSKUs(ctx, scans)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("getPackingSession: %w", err)
 	}
 	return &detail, nil
+}
+
+// scannedSKUs loads the display of each distinct scanned SKU in one call.
+func (uc *GetPackingSessionUseCase) scannedSKUs(ctx context.Context, scans []omsDomain.PackScan) ([]pmsDomain.SKUDisplay, error) {
+	seen := make(map[string]bool, len(scans))
+	var ids []string
+	for _, s := range scans {
+		if s.SKUID != "" && !seen[s.SKUID] {
+			seen[s.SKUID] = true
+			ids = append(ids, s.SKUID)
+		}
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return uc.skuDisplays.ListDisplayByIDs(ctx, ids)
 }

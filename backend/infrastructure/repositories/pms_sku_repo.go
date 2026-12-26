@@ -372,3 +372,38 @@ func toSKUDomain(m skuModel) *pmsDomain.SKU {
 		UpdatedAt:               m.UpdatedAt,
 	}
 }
+
+// ListDisplayByIDs -- see pmsDomain.SKUDisplayLister. One query, joined
+// through the variant to its product.
+func (r *SKURepo) ListDisplayByIDs(ctx context.Context, skuIDs []string) ([]pmsDomain.SKUDisplay, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(skuIDs) == 0 {
+		return nil, nil
+	}
+	var rows []struct {
+		SKUID           string  `gorm:"column:sku_id"`
+		SKUCode         string  `gorm:"column:sku_code"`
+		ProductID       string  `gorm:"column:product_id"`
+		ProductName     string  `gorm:"column:product_name"`
+		FeaturedMediaID *string `gorm:"column:featured_media_id"`
+	}
+	err = tx.Table("skus").
+		Select("skus.id AS sku_id, skus.sku_code, products.id AS product_id, products.name AS product_name, variants.featured_media_id").
+		Joins("JOIN variants ON variants.id = skus.variant_id").
+		Joins("JOIN products ON products.id = variants.product_id").
+		Where("skus.id IN ?", skuIDs).
+		Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("skuRepo.ListDisplayByIDs: %w", err)
+	}
+	displays := make([]pmsDomain.SKUDisplay, len(rows))
+	for i, row := range rows {
+		displays[i] = pmsDomain.SKUDisplay{
+			SKUID: row.SKUID, SKUCode: row.SKUCode, ProductID: row.ProductID, ProductName: row.ProductName, FeaturedMediaID: row.FeaturedMediaID,
+		}
+	}
+	return displays, nil
+}

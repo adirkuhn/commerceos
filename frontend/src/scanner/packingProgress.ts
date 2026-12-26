@@ -2,14 +2,15 @@ import type { PackScan, PickingSessionLineItem, MissingPackItem } from './types'
 
 // How much of a line a pack row accounts for -- mirrors backend
 // PackScan.Covers: packed and refunded units count as-is, a substitute
-// counts the original quantity it replaces, extra items cover no line.
+// counts the original quantity it replaces (nothing when staff shipped
+// without it -- see missingPackItems), extra items cover no line.
 function covers(s: PackScan): number {
   switch (s.action_type) {
     case 'pack':
     case 'refund':
       return s.quantity
     case 'substitute':
-      return s.original_quantity_covered ?? 0
+      return s.shipped_without ? 0 : s.original_quantity_covered ?? 0
     default:
       return 0
   }

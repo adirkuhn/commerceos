@@ -544,8 +544,18 @@ type stubPickScanRepo struct {
 	listErr         error
 	markReplayed    []string
 	markReplayedErr error
+	shippedWithout  []string
 	deleteErr       error
 	deleted         []string
+}
+
+// MarkShippedWithout marks the scan replayed too, as the real repo does.
+func (s *stubPickScanRepo) MarkShippedWithout(ctx context.Context, id string, at time.Time) error {
+	if err := s.MarkReplayed(ctx, id, at); err != nil {
+		return err
+	}
+	s.shippedWithout = append(s.shippedWithout, id)
+	return nil
 }
 
 func (s *stubPickScanRepo) Create(_ context.Context, scan *omsDomain.PickScan) error {
@@ -649,6 +659,9 @@ type stubPackScanRepo struct {
 	deleted       []string
 	markReplayed  []string
 	markErr       error
+	// shippedWithout: MarkShippedWithout also lands in markReplayed, as
+	// the real repo sets replayed_at too.
+	shippedWithout []string
 
 	sessionsWithScans []string
 	withScansErr      error
@@ -661,6 +674,14 @@ func (s *stubPackScanRepo) SessionIDsWithScans(_ context.Context, ids []string) 
 		return nil, s.withScansErr
 	}
 	return s.sessionsWithScans, nil
+}
+
+func (s *stubPackScanRepo) MarkShippedWithout(ctx context.Context, id string, at time.Time) error {
+	if err := s.MarkReplayed(ctx, id, at); err != nil {
+		return err
+	}
+	s.shippedWithout = append(s.shippedWithout, id)
+	return nil
 }
 
 func (s *stubPackScanRepo) MarkReplayed(_ context.Context, id string, _ time.Time) error {

@@ -124,7 +124,7 @@ func TestCompletePicking_substituteReversesOriginalAndDecrementsSubstitute(t *te
 	assert.Equal(t, "li-1", substituted[0]["entity_id"])
 	assert.Equal(t, map[string]any{
 		"sales_order_id": "order-1", "substitute_sku_id": "sku-sub", "quantity": float64(5),
-		"original_qty_covered": float64(5), "return_to_stock": true, "source": "picking",
+		"original_qty_covered": float64(5), "return_to_stock": true, "source": "picking", "shipped_without": false,
 	}, substituted[0]["data"])
 	assert.Empty(t, result.MissingItems, "a substitute fully covers the original line's expected quantity")
 	assert.Equal(t, omsDomain.PickingSessionStatusCompleted, result.Session.Status)
@@ -401,6 +401,7 @@ func TestCompletePicking_resolutionWithoutItem_substituteShipsWithoutReplacement
 	assert.Empty(t, recordMovement.calls, "without_item never decrements the substitute SKU")
 	require.Len(t, result.MissingItems, 1, "the line ships with nothing, so it's a gap")
 	assert.Equal(t, "li-1", result.MissingItems[0].LineItemID)
+	assert.Equal(t, []string{"scan-1"}, scanRepo.shippedWithout)
 }
 
 func TestCompletePicking_resolutionWithoutItem_freebieNeverCreatedOrDecremented(t *testing.T) {
@@ -423,6 +424,7 @@ func TestCompletePicking_resolutionWithoutItem_freebieNeverCreatedOrDecremented(
 	assert.Empty(t, addLineItem.calls)
 	assert.Empty(t, recordMovement.calls)
 	require.Len(t, scanRepo.markReplayed, 1, "the scan is still marked replayed so it's not re-prompted")
+	assert.Equal(t, []string{"scan-1"}, scanRepo.shippedWithout)
 }
 
 // A refund whose order has a route is only saved, pending, with the

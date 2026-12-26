@@ -348,6 +348,9 @@ type PickScanRepository interface {
 	// MarkReplayed records that CompletePickingUseCase's replay applied
 	// this row for real -- see PickScan.ReplayedAt's doc.
 	MarkReplayed(ctx context.Context, id string, replayedAt time.Time) error
+	// MarkShippedWithout is MarkReplayed for a substitute or extra item
+	// staff chose to ship without -- see PickScan.ShippedWithout.
+	MarkShippedWithout(ctx context.Context, id string, replayedAt time.Time) error
 	// Delete removes a staged row before it's ever been replayed -- see
 	// DeletePickScanUseCase, mirrors procurement.BookingScanRepository.Delete.
 	Delete(ctx context.Context, id string) error
@@ -380,6 +383,8 @@ type PackScanRepository interface {
 	// MarkReplayed records that CompletePackingUseCase applied this row's
 	// order change -- see PackScan.ReplayedAt.
 	MarkReplayed(ctx context.Context, id string, replayedAt time.Time) error
+	// MarkShippedWithout -- see PickScanRepository.MarkShippedWithout.
+	MarkShippedWithout(ctx context.Context, id string, replayedAt time.Time) error
 	// SessionIDsWithScans returns which of the given sessions have at least
 	// one scan -- see PackingSession.BlocksPicking.
 	SessionIDsWithScans(ctx context.Context, sessionIDs []string) ([]string, error)

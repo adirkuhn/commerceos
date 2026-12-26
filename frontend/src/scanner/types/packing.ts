@@ -38,6 +38,20 @@ export interface PackScan {
   scanned_at: string
   scanned_by: string
   replayed_at?: string | null
+  // Staff chose to ship without this substitute or extra item (no stock)
+  // when completing -- nothing replaced the line, nothing was added.
+  shipped_without?: boolean
+}
+
+// What a screen shows for the SKU a scan puts in the box -- a substitute's
+// or extra item's is on no order line.
+export interface PackScanSKU {
+  sku_id: string
+  sku_code: string
+  product_id: string
+  product_name: string
+  // The variant's chosen image; null shows the product's first image.
+  featured_media_id: string | null
 }
 
 export interface PackingSessionDetail {
@@ -45,6 +59,8 @@ export interface PackingSessionDetail {
   // Reuses the same loosely-typed line item shape as PickingSessionDetail.
   line_items: PickingSessionLineItem[]
   scans: PackScan[]
+  // Every SKU the scans put in the box, once each.
+  skus?: PackScanSKU[]
 }
 
 export interface ScanPackItemInput {

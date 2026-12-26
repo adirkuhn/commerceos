@@ -319,7 +319,10 @@ func TestPackScanRepo_Integration_OrderChangesRoundTripAndMarkReplayed(t *testin
 		if rows[0].ActionType != omsDomain.PackScanActionPack {
 			t.Errorf("an unset action is stored as pack, got %q", rows[0].ActionType)
 		}
-		return scanRepo.MarkReplayed(ctx, substituteID, time.Now())
+		if err := scanRepo.MarkReplayed(ctx, substituteID, time.Now()); err != nil {
+			return err
+		}
+		return scanRepo.MarkShippedWithout(ctx, freebieID, time.Now())
 	})
 	require.NoError(t, err)
 
@@ -346,13 +349,15 @@ func TestPackScanRepo_Integration_OrderChangesRoundTripAndMarkReplayed(t *testin
 	assert.True(t, sub.ReturnToStock)
 	assert.Equal(t, "out of stock", sub.Reason)
 	assert.NotNil(t, sub.ReplayedAt)
+	assert.False(t, sub.ShippedWithout)
 
 	extra := scans[2]
 	assert.Equal(t, freebieID, extra.ID)
 	assert.Nil(t, extra.LineItemID)
 	require.NotNil(t, extra.PriceMinorUnits)
 	assert.Equal(t, int64(250), *extra.PriceMinorUnits)
-	assert.Nil(t, extra.ReplayedAt)
+	assert.NotNil(t, extra.ReplayedAt, "shipping without still marks the change applied")
+	assert.True(t, extra.ShippedWithout)
 }
 
 func TestPackScanRepo_Integration_SessionIDsWithScans(t *testing.T) {

@@ -66,3 +66,10 @@ describe('computeMissingPackItems', () => {
     expect(missing).toEqual([{ line_item_id: 'li-1', name: 'Beans', expected_qty: 4, packed_qty: 0 }])
   })
 })
+
+describe('packedQuantityByLineItem shipped without', () => {
+  it('a substitute shipped without covers nothing -- the line is missing', () => {
+    const result = packedQuantityByLineItem([packScan({ action_type: 'substitute', quantity: 3, original_quantity_covered: 2, shipped_without: true })])
+    expect(result.get('li-1')).toBeUndefined()
+  })
+})

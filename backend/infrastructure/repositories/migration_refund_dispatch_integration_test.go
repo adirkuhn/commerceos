@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Migration 20261226100000 adds refund dispatch (#295, part 2). Refunds
+// Migration 20261226130000 adds refund dispatch (#295, part 2). Refunds
 // recorded before it are never sent by themselves: the open ones become
 // "check by hand, never sent", the paid ones paid by hand. The job is
 // seeded.
@@ -19,7 +19,7 @@ func TestMigrationRefundDispatch_Integration(t *testing.T) {
 	_, ctx := newTestTenant()
 	orderID, lineID := seedRefundOrder(t, db, ctx)
 	mig := newMigrator(t, dsn)
-	mig.DownTo(20261224160100)
+	mig.DownTo(20261226120000)
 
 	exec := func(q string, args ...any) { require.NoError(t, db.Exec(q, args...).Error, q) }
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
@@ -32,7 +32,7 @@ func TestMigrationRefundDispatch_Integration(t *testing.T) {
 	open := insert("open", nil)
 	paid := insert("paid", "2026-12-20")
 
-	mig.UpTo(20261226100300)
+	mig.UpTo(20261226130300)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 
 	dispatch := func(id string) (state, outcome string) {
@@ -61,7 +61,7 @@ func TestMigrationRefundDispatch_Integration(t *testing.T) {
 	assert.Equal(t, "never_sent", outcome)
 
 	exec(`UPDATE sales_order_refunds SET state = 'dismissed', dispatch_state = 'not_needed' WHERE id = ?`, legacy)
-	mig.DownTo(20261224160100)
+	mig.DownTo(20261226120000)
 	exec(`SELECT set_config('app.current_tenant', 'bypass_rls', false)`)
 	var after string
 	require.NoError(t, db.Raw(`SELECT state FROM sales_order_refunds WHERE id = ?`, legacy).Row().Scan(&after))

@@ -77,9 +77,9 @@ describe('MatchPanel', () => {
     await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))
   })
 
-  // #303: a transaction in a filed VAT period is matched all the same; the
+  // #303: a transaction in a closed year or filed VAT period is matched all the same; the
   // panel says on which day the match is booked before one is taken.
-  it('says a transaction in a filed VAT period is booked on the first open day', async () => {
+  it('says a transaction in a closed year or filed VAT period is booked on the first open day', async () => {
     vi.mocked(api.getMatches).mockResolvedValue(matches({ booked_on: '2026-10-01' }))
     vi.mocked(api.getSuggestions).mockResolvedValue({
       ...none,
@@ -90,7 +90,7 @@ describe('MatchPanel', () => {
     renderAt(<MatchPanel token="t" transactionId="tx-1" accounts={[bankAccount()]} onClose={vi.fn()} onChanged={vi.fn()} />, '/bank')
 
     const note = await screen.findByRole('note')
-    expect(note).toHaveTextContent(/This date is in a filed VAT period\. The payment is linked now and booked on .*2026/)
+    expect(note).toHaveTextContent(/This date is in a closed year or a filed VAT period\. The payment is linked now and booked on .*2026/)
     expect(note.textContent).not.toContain('2026-10-01')
     await userEvent.click(screen.getByRole('button', { name: 'Match' }))
     await waitFor(() => expect(api.linkTransaction).toHaveBeenCalledWith('t', 'tx-1', { invoice_id: 'inv-1' }))

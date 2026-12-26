@@ -3455,7 +3455,7 @@ components:
 
     PackScan:
       type: object
-      required: [id, session_id, line_item_id, sku_id, action_type, quantity, return_to_stock, reason, scanned_at, scanned_by, replayed_at]
+      required: [id, session_id, line_item_id, sku_id, action_type, quantity, return_to_stock, reason, scanned_at, scanned_by, replayed_at, shipped_without]
       properties:
         id: { type: string }
         session_id: { type: string }
@@ -3487,10 +3487,27 @@ components:
           format: date-time
           nullable: true
           description: When completing the session applied this change; null for a plain pack or an unapplied change.
+        shipped_without:
+          type: boolean
+          description: Staff chose to ship without this substitute or extra item (no stock) when completing -- nothing replaced the line, nothing was added.
+
+    PackScanSKU:
+      type: object
+      description: What a screen shows for a SKU a scan puts in the box -- a substitute's or extra item's is on no order line.
+      required: [sku_id, sku_code, product_id, product_name, featured_media_id]
+      properties:
+        sku_id: { type: string }
+        sku_code: { type: string }
+        product_id: { type: string }
+        product_name: { type: string }
+        featured_media_id:
+          type: string
+          nullable: true
+          description: The variant's chosen image; null shows the product's first image.
 
     PackingSessionDetail:
       type: object
-      required: [session, line_items, scans]
+      required: [session, line_items, scans, skus]
       properties:
         session: { $ref: '#/components/schemas/PackingSession' }
         line_items:
@@ -3501,6 +3518,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PackScan'
+        skus:
+          type: array
+          description: Every SKU the scans put in the box, once each.
+          items:
+            $ref: '#/components/schemas/PackScanSKU'
 
     PackingSessionDetailResponse:
       type: object
