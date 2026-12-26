@@ -29,6 +29,9 @@ type CompletePackingResult struct {
 	Session         omsDomain.PackingSession
 	MissingItems    []MissingPackItem
 	StockShortfalls []StockShortfall
+	// CustomerMessage: oms.sales_order.items_changed was raised -- the
+	// customer is told what packing refunded or replaced.
+	CustomerMessage bool
 }
 
 type CompletePackingInput struct {
@@ -37,6 +40,9 @@ type CompletePackingInput struct {
 	// Resolutions decides, per pack scan ID, each stock shortfall a previous
 	// attempt reported -- see StockShortfallResolution.
 	Resolutions map[string]StockShortfallResolution
+	// CustomerMessage is staff's choice to tell the customer what packing
+	// refunded or replaced, and their note.
+	CustomerMessage CustomerMessageChoice
 }
 
 // CompletePackingUseCase is the packing screen's "Finish" action: applies
@@ -54,6 +60,8 @@ type CompletePackingUseCase struct {
 	lineItemRepo   omsDomain.SalesOrderLineItemRepository
 	scanRepo       omsDomain.PackScanRepository
 	applier        *OrderChangeApplier
+	// message tells the customer what packing changed; zero sends none.
+	message CustomerMessageDeps
 }
 
 func NewCompletePackingUseCase(
@@ -70,12 +78,26 @@ func NewCompletePackingUseCase(
 	}
 }
 
+// WithCustomerMessage makes finishing tell the customer what packing
+// refunded or replaced (#297): staff's choice is kept on the session and,
+// when on, oms.sales_order.items_changed is raised once with the session
+// completing -- the Message Center sends it afterwards.
+func (uc *CompletePackingUseCase) WithCustomerMessage(d CustomerMessageDeps) *CompletePackingUseCase {
+	uc.message = d
+	return uc
+}
+
 func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackingInput) (*CompletePackingResult, error) {
+	note, err := validCustomerNote(in.CustomerMessage.Note)
+	if err != nil {
+		return nil, fmt.Errorf("completePacking: %w", err)
+	}
+	notify := false
 	var session *omsDomain.PackingSession
 	var order *omsDomain.SalesOrder
 	var lineItems []omsDomain.SalesOrderLineItem
 	var scans []omsDomain.PackScan
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		var err error
 		session, err = uc.sessionRepo.FindByID(ctx, in.SessionID)
 		if err != nil {
@@ -93,7 +115,12 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 		if lineItems, err = uc.lineItemRepo.ListBySalesOrder(ctx, session.SalesOrderID); err != nil {
 			return err
 		}
-		scans, err = uc.scanRepo.ListBySession(ctx, in.SessionID)
+		if scans, err = uc.scanRepo.ListBySession(ctx, in.SessionID); err != nil {
+			return err
+		}
+		// Kept before anything is applied: a refund it covers is not
+		// "under review" for the customer too (RefundsToldInPacking).
+		notify, err = uc.keepCustomerMessage(ctx, session, in.CustomerMessage.Send, note)
 		return err
 	})
 	if err != nil {
@@ -132,8 +159,16 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 		}
 		if err := recordSession(ctx, uc.outbox, events.PackingSessionCompleted, session.ID, session.SalesOrderID, eventrecord.Data{
 			"completed_by": in.CompletedBy, "missing_item_count": len(result.MissingItems), "change_count": len(changes),
+			"notify_customer": notify,
 		}); err != nil {
 			return err
+		}
+		if notify {
+			told, err := uc.raiseItemsChanged(ctx, order, session.ID, lineItems, changes, in.Resolutions, note)
+			if err != nil {
+				return err
+			}
+			result.CustomerMessage = told
 		}
 		if err := recordSalesOrderUpdated(ctx, uc.outbox, session.SalesOrderID, eventrecord.NewChanges().
 			Set("packed", order.Packed, true).Set("fulfilled", order.Fulfilled, true), OrderChangeReasonPackingCompleted); err != nil {
@@ -146,6 +181,46 @@ func (uc *CompletePackingUseCase) Execute(ctx context.Context, in CompletePackin
 		return nil, fmt.Errorf("completePacking: %w", err)
 	}
 	return &result, nil
+}
+
+// keepCustomerMessage stores staff's choice on the session (Send nil: the
+// order's default) and reports whether the customer is to be told. Off
+// when the use case has no customer message.
+func (uc *CompletePackingUseCase) keepCustomerMessage(ctx context.Context, session *omsDomain.PackingSession, send *bool, note string) (bool, error) {
+	if uc.message.Sessions == nil {
+		return false, nil
+	}
+	notify := true
+	switch {
+	case send != nil:
+		notify = *send
+	case uc.message.Origins != nil:
+		origin, err := uc.message.Origins.Of(ctx, session.SalesOrderID)
+		if err != nil {
+			return false, err
+		}
+		notify = NotifyCustomerByDefault(origin.Origin)
+	}
+	if err := uc.message.Sessions.SaveCustomerMessage(ctx, session.ID, notify, note); err != nil {
+		return false, err
+	}
+	session.NotifyCustomer, session.CustomerNote = &notify, note
+	return notify, nil
+}
+
+// raiseItemsChanged raises oms.sales_order.items_changed for what packing
+// really applied -- a substitute shipped without replaced nothing -- when
+// it refunded or replaced something; extra items alone tell nobody.
+// Keyed by the session: a finish retried sends one message.
+func (uc *CompletePackingUseCase) raiseItemsChanged(ctx context.Context, order *omsDomain.SalesOrder, sessionID string, lines []omsDomain.SalesOrderLineItem, changes []omsDomain.StagedChange, resolutions map[string]StockShortfallResolution, note string) (bool, error) {
+	summary, err := summarizeForCustomer(ctx, uc.message.Names, changes, lines, func(id string) bool {
+		return resolutions[id] == StockShortfallWithoutItem
+	})
+	if err != nil || summary.Kind() == omsDomain.ItemsChangeNone {
+		return false, err
+	}
+	return true, eventrecord.Record(ctx, uc.outbox, events.SalesOrderItemsChanged, order.ID,
+		itemsChangedData(order, sessionID, sessionID, false, summary, note))
 }
 
 // packScanChanges is every order change among a session's scans -- plain

@@ -36,7 +36,16 @@ type PackingSession struct {
 	LockedBy    *string
 	LockedAt    *time.Time
 	LockedSince *time.Time
+	// NotifyCustomer is staff's choice, as packing finishes, to tell the
+	// customer what packing refunded or replaced (#297); nil until a
+	// finish was tried. CustomerNote is staff's personal note in that
+	// message.
+	NotifyCustomer *bool
+	CustomerNote   string
 }
+
+// MaxCustomerNote bounds staff's note in the packing changes message.
+const MaxCustomerNote = 500
 
 // Lock is the session's lock state, for SessionLock's rules.
 func (s PackingSession) Lock() SessionLock {
