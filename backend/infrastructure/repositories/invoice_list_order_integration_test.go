@@ -204,9 +204,9 @@ func TestInvoiceService_StatePageFastAtVolume(t *testing.T) {
 	}
 	slices.Sort(took)
 	t.Logf("state=overdue over %d invoices, %d lines: %v", n, n*57/10, took)
-	if atVolume {
-		assert.Less(t, took[1], 200*time.Millisecond, "the issue's bound, median of 3")
-	}
+	// The plans below guard the speed; the clock only catches a query per
+	// row or a scan far past the ~200ms the issue measured (GitHub issue 128).
+	assertNotSlow(t, took[1], 200*time.Millisecond, "a state page over %d invoices, median of 3", n)
 
 	repo.full = 0
 	list, total, err := svc.List(ctx, invoices.Filter{Page: 2, PerPage: 50}, invoices.StateOpen)
@@ -220,4 +220,5 @@ func TestInvoiceService_StatePageFastAtVolume(t *testing.T) {
 		return err
 	})
 	assertIndexCond(t, plans, "invoices")
+	assertNoSeqScan(t, plans, "invoices", "invoice_lines", "invoice_payments")
 }
