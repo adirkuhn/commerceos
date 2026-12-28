@@ -34,6 +34,12 @@ var (
 		"A shop set how a financial year's result is split over its partners (labour fee, interest on capital, share of the rest); entity_id is the year (data: partners, share_basis_points per partner id).")
 	IncomeTaxCorrectionsSet = defineAction("bookkeeping.income_tax_corrections.set",
 		"A shop set a partner's fiscal corrections on their share of a financial year's profit, for their income-tax return; entity_id is the year (data: partner_id, corrections, total_minor).")
+	IncomeTaxParamsSet = defineAction("bookkeeping.income_tax_params.set",
+		"A shop set a financial year's own tax figures for the partners' deductions (zelfstandigenaftrek, startersaftrek, MKB-winstvrijstelling, KIA table), or went back to the app's; entity_id is the year (data: year, own).")
+	IncomeTaxKIASet = defineAction("bookkeeping.income_tax_kia.set",
+		"A shop set which assets bought in a financial year it leaves out of the small-scale investment deduction (KIA); entity_id is the year (data: excluded).")
+	IncomeTaxPartnerYearSet = defineAction("bookkeeping.income_tax_partner_year.set",
+		"A shop set what a partner says about a financial year for their deductions: the hours criterion met, a starter; entity_id is the year (data: partner_id, meets_hours, starter).")
 	FinancialYearReopened = defineAction("bookkeeping.financial_year.reopened",
 		"A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries).")
 	VATFrequencyChanged = defineAction("bookkeeping.vat_frequency.changed",

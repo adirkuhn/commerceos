@@ -1016,6 +1016,8 @@
   "SUSPENSE_DIRECTION": "A direção é entrada ou saída.",
   "INCOMETAX_CORRECTION_DESCRIPTION": "Uma correção precisa de uma descrição de até 200 caracteres.",
   "INCOMETAX_CORRECTION_AMOUNT": "Uma correção precisa de um valor diferente de 0.",
+  "INCOMETAX_PARAMS_INVALID": "Os valores fiscais são quantias de 0 ou mais, percentuais de no máximo 100%, e as faixas de investimento são crescentes.",
+  "INCOMETAX_KIA_ASSET_NOT_OF_YEAR": "Só um ativo comprado no ano pode ficar fora do KIA desse ano.",
   "INCOMETAX_TOO_MANY_CORRECTIONS": "O ano de um sócio tem no máximo 20 correções.",
   "OWNERS_LEGAL_FORM_INVALID": "Escolha uma forma jurídica: VOF, eenmanszaak, BV ou nenhuma.",
   "OWNERS_NO_PARTNERS": "Esta forma jurídica não tem sócios: o lucro não é dividido. Defina antes a forma jurídica como VOF ou eenmanszaak.",

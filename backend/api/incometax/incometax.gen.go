@@ -43,6 +43,24 @@ func (e IncomeTaxLegalForm) Valid() bool {
 	}
 }
 
+// Defines values for KIAAssetNotCounted.
+const (
+	BelowMinimum KIAAssetNotCounted = "below_minimum"
+	Excluded     KIAAssetNotCounted = "excluded"
+)
+
+// Valid indicates whether the value is a known member of the KIAAssetNotCounted enum.
+func (e KIAAssetNotCounted) Valid() bool {
+	switch e {
+	case BelowMinimum:
+		return true
+	case Excluded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Line.
 const (
 	Cash                  Line = "cash"
@@ -127,6 +145,27 @@ func (e Line) Valid() bool {
 	}
 }
 
+// Defines values for ParamsSource.
+const (
+	BuiltIn   ParamsSource = "built_in"
+	Estimated ParamsSource = "estimated"
+	Shop      ParamsSource = "shop"
+)
+
+// Valid indicates whether the value is a known member of the ParamsSource enum.
+func (e ParamsSource) Valid() bool {
+	switch e {
+	case BuiltIn:
+		return true
+	case Estimated:
+		return true
+	case Shop:
+		return true
+	default:
+		return false
+	}
+}
+
 // Balance Assets debit positive, liabilities and equity credit positive.
 type Balance struct {
 	Assets                 []BalanceLine `json:"assets"`
@@ -191,6 +230,28 @@ type CorrectionsBody struct {
 	Corrections []Correction `json:"corrections"`
 }
 
+// Deductions From the partner's profit to their taxable profit from the business.
+type Deductions struct {
+	// EntrepreneurMinor Ondernemersaftrek.
+	EntrepreneurMinor int64 `json:"entrepreneur_minor"`
+	HoursNotMet       bool  `json:"hours_not_met"`
+
+	// KiaMinor Their part of the KIA
+	KiaMinor int64 `json:"kia_minor"`
+
+	// ProfitMinor Profit with corrections
+	ProfitMinor int64 `json:"profit_minor"`
+
+	// SelfEmployedCapped The deduction was more than the profit; the rest may be carried to the next nine years.
+	SelfEmployedCapped bool  `json:"self_employed_capped"`
+	SelfEmployedMinor  int64 `json:"self_employed_minor"`
+	SmeExemptionMinor  int64 `json:"sme_exemption_minor"`
+	StarterMinor       int64 `json:"starter_minor"`
+
+	// TaxableMinor Belastbare winst uit onderneming.
+	TaxableMinor int64 `json:"taxable_minor"`
+}
+
 // ErrorResponse defines model for ErrorResponse.
 type ErrorResponse struct {
 	Data  interface{} `json:"data"`
@@ -200,13 +261,24 @@ type ErrorResponse struct {
 	} `json:"error"`
 }
 
+// Facts defines model for Facts.
+type Facts struct {
+	// MeetsHours At least the hours criterion on the business.
+	MeetsHours bool `json:"meets_hours"`
+	Starter    bool `json:"starter"`
+}
+
 // IncomeTax defines model for IncomeTax.
 type IncomeTax struct {
 	// Balance Assets debit positive, liabilities and equity credit positive.
-	Balance   Balance            `json:"balance"`
-	Closed    bool               `json:"closed"`
-	EndDate   openapi_types.Date `json:"end_date"`
+	Balance Balance            `json:"balance"`
+	Closed  bool               `json:"closed"`
+	EndDate openapi_types.Date `json:"end_date"`
+
+	// Kia The year's investments (assets bought in it) and the KIA of the business as a whole.
+	Kia       KIA                `json:"kia"`
 	LegalForm IncomeTaxLegalForm `json:"legal_form"`
+	Params    Params             `json:"params"`
 	Partners  []PartnerTax       `json:"partners"`
 	Results   Results            `json:"results"`
 
@@ -224,20 +296,111 @@ type IncomeTaxResponse struct {
 	Data IncomeTax `json:"data"`
 }
 
+// KIA The year's investments (assets bought in it) and the KIA of the business as a whole.
+type KIA struct {
+	Assets         []KIAAsset `json:"assets"`
+	DeductionMinor int64      `json:"deduction_minor"`
+	EligibleMinor  int64      `json:"eligible_minor"`
+}
+
+// KIAAsset defines model for KIAAsset.
+type KIAAsset struct {
+	AssetId    openapi_types.UUID  `json:"asset_id"`
+	CostMinor  int64               `json:"cost_minor"`
+	Counted    bool                `json:"counted"`
+	Name       string              `json:"name"`
+	NotCounted *KIAAssetNotCounted `json:"not_counted"`
+}
+
+// KIAAssetNotCounted defines model for KIAAsset.NotCounted.
+type KIAAssetNotCounted string
+
+// KIABody defines model for KIABody.
+type KIABody struct {
+	ExcludedAssetIds []openapi_types.UUID `json:"excluded_asset_ids"`
+}
+
+// KIATable Nothing up to floor_minor; rate_basis_points of the year's total investment up to rate_to_minor; fixed_minor up to fixed_to_minor; fixed_minor less phase_out_basis_points of what is above fixed_to_minor up to end_minor; nothing above.
+type KIATable struct {
+	EndMinor            int64 `json:"end_minor"`
+	FixedMinor          int64 `json:"fixed_minor"`
+	FixedToMinor        int64 `json:"fixed_to_minor"`
+	FloorMinor          int64 `json:"floor_minor"`
+	PhaseOutBasisPoints int   `json:"phase_out_basis_points"`
+	RateBasisPoints     int   `json:"rate_basis_points"`
+	RateToMinor         int64 `json:"rate_to_minor"`
+}
+
 // Line A line of the return's balance sheet or profit and loss.
 type Line string
+
+// Params defines model for Params.
+type Params struct {
+	HoursCriterion int `json:"hours_criterion"`
+
+	// Kia Nothing up to floor_minor; rate_basis_points of the year's total investment up to rate_to_minor; fixed_minor up to fixed_to_minor; fixed_minor less phase_out_basis_points of what is above fixed_to_minor up to end_minor; nothing above.
+	Kia                     KIATable `json:"kia"`
+	KiaMinAssetMinor        int64    `json:"kia_min_asset_minor"`
+	SelfEmployedMinor       int64    `json:"self_employed_minor"`
+	SmeExemptionBasisPoints int      `json:"sme_exemption_basis_points"`
+
+	// Source built_in, the app's for the year; estimated, the app does not know the year (the nearest year's, to check); shop, the shop's own.
+	Source       ParamsSource `json:"source"`
+	Sources      []string     `json:"sources"`
+	StarterMinor int64        `json:"starter_minor"`
+
+	// Year The calendar year taxed (the one the financial year starts in).
+	Year int `json:"year"`
+}
+
+// ParamsSource built_in, the app's for the year; estimated, the app does not know the year (the nearest year's, to check); shop, the shop's own.
+type ParamsSource string
+
+// ParamsBody defines model for ParamsBody.
+type ParamsBody struct {
+	// Params null goes back to the app's figures.
+	Params *ParamsInput `json:"params"`
+}
+
+// ParamsInput defines model for ParamsInput.
+type ParamsInput struct {
+	// HoursCriterion Urencriterium
+	HoursCriterion int `json:"hours_criterion"`
+
+	// Kia Nothing up to floor_minor; rate_basis_points of the year's total investment up to rate_to_minor; fixed_minor up to fixed_to_minor; fixed_minor less phase_out_basis_points of what is above fixed_to_minor up to end_minor; nothing above.
+	Kia KIATable `json:"kia"`
+
+	// KiaMinAssetMinor What an asset costs at least to count for the KIA.
+	KiaMinAssetMinor int64 `json:"kia_min_asset_minor"`
+
+	// SelfEmployedMinor Zelfstandigenaftrek.
+	SelfEmployedMinor int64 `json:"self_employed_minor"`
+
+	// SmeExemptionBasisPoints MKB-winstvrijstelling (1270 = 12.70%).
+	SmeExemptionBasisPoints int `json:"sme_exemption_basis_points"`
+
+	// Sources Where the figures come from.
+	Sources []string `json:"sources"`
+
+	// StarterMinor Startersaftrek.
+	StarterMinor int64 `json:"starter_minor"`
+}
 
 // PartnerTax defines model for PartnerTax.
 type PartnerTax struct {
 	// Capital The partner's capital (ondernemingsvermogen), credit positive.
-	Capital          Capital            `json:"capital"`
-	Corrections      []Correction       `json:"corrections"`
-	CorrectionsMinor int64              `json:"corrections_minor"`
-	InterestMinor    int64              `json:"interest_minor"`
-	LabourFeeMinor   int64              `json:"labour_fee_minor"`
-	Name             string             `json:"name"`
-	Number           int                `json:"number"`
-	PartnerId        openapi_types.UUID `json:"partner_id"`
+	Capital          Capital      `json:"capital"`
+	Corrections      []Correction `json:"corrections"`
+	CorrectionsMinor int64        `json:"corrections_minor"`
+
+	// Deductions From the partner's profit to their taxable profit from the business.
+	Deductions     Deductions         `json:"deductions"`
+	Facts          Facts              `json:"facts"`
+	InterestMinor  int64              `json:"interest_minor"`
+	LabourFeeMinor int64              `json:"labour_fee_minor"`
+	Name           string             `json:"name"`
+	Number         int                `json:"number"`
+	PartnerId      openapi_types.UUID `json:"partner_id"`
 
 	// ProfitMinor Profit from the business before the entrepreneur's deductions.
 	ProfitMinor int64 `json:"profit_minor"`
@@ -285,17 +448,35 @@ type Results struct {
 // Error defines model for Error.
 type Error = ErrorResponse
 
+// SetIncomeTaxKIAJSONRequestBody defines body for SetIncomeTaxKIA for application/json ContentType.
+type SetIncomeTaxKIAJSONRequestBody = KIABody
+
+// SetIncomeTaxParamsJSONRequestBody defines body for SetIncomeTaxParams for application/json ContentType.
+type SetIncomeTaxParamsJSONRequestBody = ParamsBody
+
 // SetIncomeTaxCorrectionsJSONRequestBody defines body for SetIncomeTaxCorrections for application/json ContentType.
 type SetIncomeTaxCorrectionsJSONRequestBody = CorrectionsBody
+
+// SetIncomeTaxPartnerFactsJSONRequestBody defines body for SetIncomeTaxPartnerFacts for application/json ContentType.
+type SetIncomeTaxPartnerFactsJSONRequestBody = Facts
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// GetIncomeTax A financial year's income-tax figures
 	// (GET /financial-years/{id}/income-tax)
 	GetIncomeTax(c *gin.Context, id openapi_types.UUID)
+	// SetIncomeTaxKIA Set which assets bought in the year are left out of its KIA
+	// (PUT /financial-years/{id}/income-tax/kia)
+	SetIncomeTaxKIA(c *gin.Context, id openapi_types.UUID)
+	// SetIncomeTaxParams Set a year's own tax figures, or go back to the app's
+	// (PUT /financial-years/{id}/income-tax/params)
+	SetIncomeTaxParams(c *gin.Context, id openapi_types.UUID)
 	// SetIncomeTaxCorrections Replace a partner's fiscal corrections of a year
 	// (PUT /financial-years/{id}/income-tax/partners/{partner_id}/corrections)
 	SetIncomeTaxCorrections(c *gin.Context, id openapi_types.UUID, partnerId openapi_types.UUID)
+	// SetIncomeTaxPartnerFacts Set what a partner says about their year
+	// (PUT /financial-years/{id}/income-tax/partners/{partner_id}/facts)
+	SetIncomeTaxPartnerFacts(c *gin.Context, id openapi_types.UUID, partnerId openapi_types.UUID)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -332,6 +513,56 @@ func (siw *ServerInterfaceWrapper) GetIncomeTax(c *gin.Context) {
 	siw.Handler.GetIncomeTax(c, id)
 }
 
+// SetIncomeTaxKIA operation middleware
+func (siw *ServerInterfaceWrapper) SetIncomeTaxKIA(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetIncomeTaxKIA(c, id)
+}
+
+// SetIncomeTaxParams operation middleware
+func (siw *ServerInterfaceWrapper) SetIncomeTaxParams(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetIncomeTaxParams(c, id)
+}
+
 // SetIncomeTaxCorrections operation middleware
 func (siw *ServerInterfaceWrapper) SetIncomeTaxCorrections(c *gin.Context) {
 
@@ -366,6 +597,40 @@ func (siw *ServerInterfaceWrapper) SetIncomeTaxCorrections(c *gin.Context) {
 	siw.Handler.SetIncomeTaxCorrections(c, id, partnerId)
 }
 
+// SetIncomeTaxPartnerFacts operation middleware
+func (siw *ServerInterfaceWrapper) SetIncomeTaxPartnerFacts(c *gin.Context) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", c.Param("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	// ------------- Path parameter "partner_id" -------------
+	var partnerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "partner_id", c.Param("partner_id"), &partnerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandler(c, fmt.Errorf("Invalid format for parameter partner_id: %w", err), http.StatusBadRequest)
+		return
+	}
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		middleware(c)
+		if c.IsAborted() {
+			return
+		}
+	}
+
+	siw.Handler.SetIncomeTaxPartnerFacts(c, id, partnerId)
+}
+
 // GinServerOptions provides options for the Gin server.
 type GinServerOptions struct {
 	BaseURL      string
@@ -395,6 +660,9 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 
 	router.GET(options.BaseURL+"/financial-years/:id/income-tax", wrapper.GetIncomeTax)
 	router.PUT(options.BaseURL+"/financial-years/:id/income-tax/partners/:partner_id/corrections", wrapper.SetIncomeTaxCorrections)
+	router.PUT(options.BaseURL+"/financial-years/:id/income-tax/params", wrapper.SetIncomeTaxParams)
+	router.PUT(options.BaseURL+"/financial-years/:id/income-tax/kia", wrapper.SetIncomeTaxKIA)
+	router.PUT(options.BaseURL+"/financial-years/:id/income-tax/partners/:partner_id/facts", wrapper.SetIncomeTaxPartnerFacts)
 }
 
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
@@ -402,42 +670,66 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

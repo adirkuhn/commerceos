@@ -1016,6 +1016,8 @@
   "SUSPENSE_DIRECTION": "The direction is in or out.",
   "INCOMETAX_CORRECTION_DESCRIPTION": "A correction needs a description of at most 200 characters.",
   "INCOMETAX_CORRECTION_AMOUNT": "A correction needs an amount other than 0.",
+  "INCOMETAX_PARAMS_INVALID": "The tax figures are amounts of 0 or more, percentages of at most 100%, and the investment brackets go up.",
+  "INCOMETAX_KIA_ASSET_NOT_OF_YEAR": "Only an asset bought in the year can be left out of its KIA.",
   "INCOMETAX_TOO_MANY_CORRECTIONS": "A partner's year has at most 20 corrections.",
   "OWNERS_LEGAL_FORM_INVALID": "Pick a legal form: VOF, eenmanszaak, BV or none.",
   "OWNERS_NO_PARTNERS": "This legal form has no partners: its profit is not split. Set the legal form to VOF or eenmanszaak first.",

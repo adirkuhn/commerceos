@@ -52,6 +52,9 @@ type Deps struct {
 	Chart  Chart
 	Books  Books
 	Outbox eventrecord.Enqueuer
+	// Settings and Assets give the partners' deductions.
+	Settings Settings
+	Assets   Assets
 }
 
 type Service struct{ d Deps }
@@ -71,6 +74,8 @@ type PartnerTax struct {
 	// their corrections.
 	ProfitMinor int64
 	Capital     incometax.Capital
+	Facts       incometax.Facts
+	Deductions  incometax.Deductions
 }
 
 // Report is a year's income-tax page.
@@ -81,6 +86,10 @@ type Report struct {
 	Balance      incometax.Balance
 	Results      incometax.Results
 	Partners     []PartnerTax
+	// Params are the year's tax figures, from ParamsSource.
+	Params       incometax.Params
+	ParamsSource ParamsSource
+	KIA          incometax.Investments
 }
 
 // SetCorrections replaces a partner's fiscal corrections of a year; a

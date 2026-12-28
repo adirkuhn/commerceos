@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-513 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+516 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -133,6 +133,9 @@ Payload (`events.EntityAction`):
 | `bookkeeping.fixed_asset.updated` | action | A fixed asset was changed; entity_id is the asset (data as bookkeeping.fixed_asset.created). The books post its months again. | envelope |
 | `bookkeeping.fixed_asset_accounts.set_up` | action | The shop's fixed asset ledger accounts were set up; entity_id is the tenant (data: assigned, created). | envelope |
 | `bookkeeping.income_tax_corrections.set` | action | A shop set a partner's fiscal corrections on their share of a financial year's profit, for their income-tax return; entity_id is the year (data: partner_id, corrections, total_minor). | envelope |
+| `bookkeeping.income_tax_kia.set` | action | A shop set which assets bought in a financial year it leaves out of the small-scale investment deduction (KIA); entity_id is the year (data: excluded). | envelope |
+| `bookkeeping.income_tax_params.set` | action | A shop set a financial year's own tax figures for the partners' deductions (zelfstandigenaftrek, startersaftrek, MKB-winstvrijstelling, KIA table), or went back to the app's; entity_id is the year (data: year, own). | envelope |
+| `bookkeeping.income_tax_partner_year.set` | action | A shop set what a partner says about a financial year for their deductions: the hours criterion met, a starter; entity_id is the year (data: partner_id, meets_hours, starter). | envelope |
 | `bookkeeping.journal_entry.posted` | action | A journal entry was posted; entity_id is the entry (data: kind, entry_date, lines, total_minor_units; source_type when posted from a document). | envelope |
 | `bookkeeping.journal_entry.reversed` | action | A journal entry was cancelled by a reversal; entity_id is the reversed entry (data: reversal_id, entry_date, kind of the reversed entry). | envelope |
 | `bookkeeping.ledger_account.archived` | action | A shop archived a used ledger account: kept for its history and reports, no longer offered for new bookings; entity_id is the account. | envelope |

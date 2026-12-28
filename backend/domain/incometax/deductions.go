@@ -6,6 +6,10 @@ import (
 	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
+// ErrKIAAssetNotOfYear is an asset left out of a year's KIA that was not
+// bought in it.
+var ErrKIAAssetNotOfYear = errs.New("INCOMETAX_KIA_ASSET_NOT_OF_YEAR", "only an asset bought in the year can be left out of its KIA")
+
 // ErrParams is a year's tax figures that cannot be right.
 var ErrParams = errs.New("INCOMETAX_PARAMS_INVALID", "the tax figures are amounts of 0 or more, percentages of at most 100%, and the investment brackets go up")
 
@@ -255,4 +259,11 @@ func NewDeductions(p Params, profitMinor, kiaMinor int64, f Facts) Deductions {
 	d.SMEExemptionMinor = part(d.ProfitMinor-d.EntrepreneurMinor, p.SMEExemptionBasisPoints)
 	d.TaxableMinor = d.ProfitMinor - d.EntrepreneurMinor - d.SMEExemptionMinor
 	return d
+}
+
+// YearSettings are what a shop keeps on a year's deductions: its own
+// figures (nil: the app's, BuiltIn) and the assets left out of the KIA.
+type YearSettings struct {
+	Params      *Params
+	KIAExcluded []string
 }
