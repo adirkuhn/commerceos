@@ -335,6 +335,34 @@ func TestSplit_problems(t *testing.T) {
 	assert.Empty(t, got.Partners)
 }
 
+// A closed year keeps the partners its split was booked for, archived
+// since or not: its split is done, so it has no problem.
+func TestSplit_of_a_closed_year_keeps_its_partners(t *testing.T) {
+	w := newWorld(t)
+	w.twoPartners()
+	w.years.pl = []periods.AccountBalance{{AccountID: "sales", BalanceMinor: -10_000}}
+	w.store.splits = map[string]owners.Split{"y25": {YearID: "y25", Shares: []owners.Share{
+		{PartnerID: "a", ShareBasisPoints: 6000}, {PartnerID: "b", ShareBasisPoints: 4000}}}}
+	closed := date("2026-01-05")
+	w.years.years[0].ClosedAt = &closed
+	archived := date("2026-02-01")
+	w.store.partners[1].ArchivedAt = &archived
+
+	got, err := w.svc.Split(ctx(), "y25")
+	require.NoError(t, err)
+	assert.NoError(t, got.Problem)
+	require.Len(t, got.Partners, 2)
+	assert.Equal(t, "b", got.Partners[1].ID)
+	assert.Equal(t, int64(4_000), got.Allocations[1].TotalMinor)
+
+	// An open year leaves the archived partner out: their share is a problem.
+	w.years.years[0].ClosedAt = nil
+	got, err = w.svc.Split(ctx(), "y25")
+	require.NoError(t, err)
+	assert.ErrorIs(t, got.Problem, owners.ErrSplitPartners)
+	assert.Len(t, got.Partners, 1)
+}
+
 // --- closing ---
 
 func TestClosingLines_moves_the_result_and_the_private_accounts_to_capital(t *testing.T) {

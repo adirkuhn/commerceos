@@ -92,6 +92,25 @@ func (s *Service) SetSplit(ctx context.Context, yearID string, shares []owners.S
 	return s.Split(ctx, yearID)
 }
 
+// withShares is active with the partners of split's shares added, in the
+// order of all.
+func withShares(all, active []owners.Partner, split owners.Split) []owners.Partner {
+	in := map[string]bool{}
+	for _, p := range active {
+		in[p.ID] = true
+	}
+	for _, sh := range split.Shares {
+		in[sh.PartnerID] = true
+	}
+	var out []owners.Partner
+	for _, p := range all {
+		if in[p.ID] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 func (s *Service) year(ctx context.Context, id string) (periods.Year, error) {
 	ys, err := s.d.Years.Years(ctx)
 	if err != nil {
@@ -126,7 +145,13 @@ func (s *Service) yearSplit(ctx context.Context, y periods.Year) (YearSplit, err
 		// One partner has the whole result.
 		out.Split = owners.Split{YearID: y.ID, Shares: []owners.Share{{PartnerID: out.Partners[0].ID, ShareBasisPoints: 10000}}}
 	}
+	if y.ClosedAt != nil && out.Set {
+		// Booked already: the partners it was booked for, archived since
+		// or not.
+		out.Partners = withShares(all, out.Partners, out.Split)
+	}
 	switch {
+	case y.ClosedAt != nil && out.Set:
 	case len(out.Partners) == 0:
 		out.Problem = owners.ErrNoPartners
 	case len(out.Split.Shares) == 0:
