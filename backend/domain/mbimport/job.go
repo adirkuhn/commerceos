@@ -39,6 +39,10 @@ const (
 	StepFinancialAccounts     = "financial_accounts"
 	StepFinancialMutations    = "financial_mutations"
 	StepAssets                = "assets"
+	// StepJournalDocuments takes in the entries booked by hand in
+	// Moneybird (general journal documents): after the accounts and
+	// contacts they book on.
+	StepJournalDocuments = "journal_documents"
 	// StepOriginals takes in the sales invoices' PDFs, last: one request
 	// each, so the books are in long before.
 	StepOriginals = "originals"
@@ -46,7 +50,7 @@ const (
 
 // Steps is every step in order.
 var Steps = []string{StepLedgerAccounts, StepTaxRates, StepSalesInvoices, StepExternalSalesInvoices, StepPurchaseInvoices, StepReceipts,
-	StepContacts, StepFinancialAccounts, StepFinancialMutations, StepAssets, StepOriginals}
+	StepContacts, StepFinancialAccounts, StepFinancialMutations, StepAssets, StepJournalDocuments, StepOriginals}
 
 // State is where an import is.
 type State string

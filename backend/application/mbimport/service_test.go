@@ -400,6 +400,7 @@ type targets struct {
 	accounts  []appmb.FinancialAccount
 	txs       []appmb.Transaction
 	assets    []appmb.Asset
+	entries   []appmb.JournalEntry
 	merges    []string
 	refuse    map[string]error
 	added     []vat.Code
@@ -667,6 +668,13 @@ func (t *targets) FinancialAccount(_ context.Context, in appmb.FinancialAccount)
 func (t *targets) RecordTransaction(_ context.Context, account string, in appmb.Transaction) (string, error) {
 	t.txs = append(t.txs, in)
 	return fmt.Sprintf("tx-%d", len(t.txs)), nil
+}
+func (t *targets) PostJournalEntry(_ context.Context, in appmb.JournalEntry) (string, error) {
+	if err := t.refuse[in.Description]; err != nil {
+		return "", err
+	}
+	t.entries = append(t.entries, in)
+	return fmt.Sprintf("entry-%d", len(t.entries)), nil
 }
 func (t *targets) CreateAsset(_ context.Context, in appmb.Asset) (string, error) {
 	t.assets = append(t.assets, in)

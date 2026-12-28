@@ -16,7 +16,7 @@ import * as api from '../api'
 import { MoneybirdImportSection } from '../MoneybirdImportSection'
 
 const KINDS = ['ledger_accounts', 'tax_rates', 'sales_invoices', 'external_sales_invoices', 'purchase_invoices', 'receipts', 'contacts',
-  'financial_accounts', 'financial_mutations', 'assets', 'originals'] as const
+  'financial_accounts', 'financial_mutations', 'assets', 'journal_documents', 'originals'] as const
 
 function job(over: Partial<MoneybirdImport> = {}): MoneybirdImport {
   return {
@@ -67,8 +67,8 @@ describe('MoneybirdImportSection', () => {
     renderAt(<MoneybirdImportSection />, '/settings/moneybird-import')
 
     const progress = await screen.findByRole('progressbar', { name: 'Import progress' })
-    // Two steps and half the third of eleven.
-    expect(progress).toHaveAttribute('aria-valuenow', '23')
+    // Two steps and half the third of twelve.
+    expect(progress).toHaveAttribute('aria-valuenow', '21')
     const steps = screen.getByRole('list', { name: 'Steps' })
     expect(within(steps).getByText('Sales invoices').parentElement).toHaveTextContent('5 of 10')
     expect(within(steps).getByText('Fixed assets').parentElement).toHaveTextContent('Waiting')

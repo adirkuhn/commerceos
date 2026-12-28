@@ -24,6 +24,7 @@ import (
 	appfx "github.com/adirkuhn/commerceos/application/fx"
 	appincoming "github.com/adirkuhn/commerceos/application/incoming"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	appjournal "github.com/adirkuhn/commerceos/application/journal"
 	appmb "github.com/adirkuhn/commerceos/application/mbimport"
 	appsuppliers "github.com/adirkuhn/commerceos/application/suppliers"
 	"github.com/adirkuhn/commerceos/domain/assets"
@@ -35,6 +36,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/fx"
 	"github.com/adirkuhn/commerceos/domain/incoming"
 	"github.com/adirkuhn/commerceos/domain/invoices"
+	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/mbimport"
 	"github.com/adirkuhn/commerceos/domain/paydedupe"
@@ -45,6 +47,7 @@ import (
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	invoicehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/invoices"
+	journalhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/journal"
 	statementshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/statements"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/patch"
@@ -72,6 +75,7 @@ type Targets struct {
 	// taken in is never matched by the shop's own rules on its way in.
 	matcher *appbanking.Service
 	assets  *appassets.Service
+	journal *appjournal.Service
 	rates   *appfx.Service
 	outbox  eventrecord.Enqueuer
 }
@@ -104,9 +108,10 @@ func New(db *gorm.DB, outbox eventrecord.Enqueuer, files pms.FileStorage) *Targe
 		matcher: appbanking.NewService(db, bankRepo, outbox).WithShop(settings).
 			WithMatching(bankRepo, repositories.NewInvoiceRepo(db), invoicehandler.NewService(db, outbox),
 				repositories.NewIncomingDocumentRepo(db), incominghandler.PaymentService(db, outbox)),
-		assets: statementshandler.NewAssetService(db, outbox),
-		rates:  fxhandler.NewService(db, outbox),
-		outbox: outbox,
+		assets:  statementshandler.NewAssetService(db, outbox),
+		journal: journalhandler.NewService(db, outbox),
+		rates:   fxhandler.NewService(db, outbox),
+		outbox:  outbox,
 	}
 }
 
@@ -840,6 +845,22 @@ func (t *Targets) CreateAsset(ctx context.Context, in appmb.Asset) (string, erro
 		return "", err
 	}
 	return a.ID, nil
+}
+
+// PostJournalEntry books the entry as one typed in by hand: checked
+// against the chart and the period lock, raised as an event, and
+// reversible like any other.
+func (t *Targets) PostJournalEntry(ctx context.Context, in appmb.JournalEntry) (string, error) {
+	lines := make([]journal.Line, len(in.Lines))
+	for i, l := range in.Lines {
+		lines[i] = journal.Line{AccountID: l.AccountID, AmountMinor: l.AmountMinor, Description: l.Description,
+			CustomerID: l.CustomerID, SupplierID: l.SupplierID}
+	}
+	e, err := t.journal.CreateManual(ctx, in.Date, in.Description, lines)
+	if err != nil {
+		return "", err
+	}
+	return e.ID, nil
 }
 
 // UpdateAsset gives an asset taken in before the accounts in names (those

@@ -225,6 +225,24 @@ type Asset struct {
 	ProrateFirstMonth bool
 }
 
+// JournalEntry is a Moneybird journal document as the shop books it.
+type JournalEntry struct {
+	Date        time.Time
+	Description string
+	Lines       []JournalLine
+}
+
+// JournalLine is an amount on one of the shop's accounts: positive a
+// debit, negative a credit; for the customer or supplier the Moneybird
+// contact became, if any.
+type JournalLine struct {
+	AccountID   string
+	AmountMinor int64
+	Description string
+	CustomerID  *string
+	SupplierID  *string
+}
+
 // Targets take the records in, each through the shop's own use case, so
 // an imported record is checked, stored, raised as an event and posted to
 // the books like one made here. Each runs in its own tenant transaction.
@@ -316,6 +334,9 @@ type Targets interface {
 	// false when none waits.
 	BookPurchasePaymentOn(ctx context.Context, documentID string, p Payment) (bool, error)
 	CreateAsset(ctx context.Context, in Asset) (string, error)
+	// PostJournalEntry books an entry Moneybird had booked by hand, as one
+	// typed in here; it returns the journal entry's id.
+	PostJournalEntry(ctx context.Context, in JournalEntry) (string, error)
 	// UpdateAsset brings an asset taken in before in line with in: its
 	// accounts and how its first month is written off.
 	UpdateAsset(ctx context.Context, id string, in Asset) error
