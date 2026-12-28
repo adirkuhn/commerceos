@@ -6,11 +6,15 @@ import { renderAt } from '../../test/renderAt'
 import { IncomeTaxPage } from '../IncomeTaxPage'
 import { correctionsOf } from '../CorrectionsEditor'
 import type { IncomeTax, PartnerTax } from '../types'
+import { params2025 } from './taxFixtures'
 
 const partner = (id: string, name: string, over: Partial<PartnerTax> = {}): PartnerTax => ({
   partner_id: id, number: 1, name, labour_fee_minor: 2000000, interest_minor: 0, share_minor: 4000000, profit_share_minor: 6000000,
   corrections: [], corrections_minor: 0, profit_minor: 6000000,
   capital: { start_minor: 2000000, profit_minor: 6000000, deposits_minor: 100000, withdrawals_minor: 700000, other_minor: 0, end_minor: 7400000 },
+  facts: { meets_hours: false, starter: false },
+  deductions: { kia_minor: 0, profit_minor: 6000000, self_employed_minor: 0, starter_minor: 0, entrepreneur_minor: 0, sme_exemption_minor: 762000,
+    taxable_minor: 5238000, hours_not_met: true, self_employed_capped: false },
   ...over,
 })
 
@@ -24,6 +28,8 @@ const tax = (over: Partial<IncomeTax> = {}): IncomeTax => ({
   },
   results: { income: [{ key: 'turnover', minor: 10000000, accounts: [{ account_id: 's', code: '8000', name: 'Sales', by_type: true, minor: 10000000 }] }], costs: [], result_minor: 10000000 },
   partners: [partner('p-a', 'Anna'), partner('p-b', 'Bo', { profit_minor: 4000000 })],
+  params: params2025,
+  kia: { assets: [], eligible_minor: 0, deduction_minor: 0 },
   ...over,
 })
 
@@ -117,5 +123,47 @@ describe('Income tax page', () => {
     renderAt(<IncomeTaxPage token="t" currency="EUR" canPost={false} />, '/bookkeeping/income-tax')
     expect(screen.getByText("Only owners and admins see the partners' tax figures.")).toBeInTheDocument()
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('Income tax deductions', () => {
+  it('ticks the hours criterion and shows the deductions it gives', async () => {
+    const after = tax({ partners: [partner('p-a', 'Anna', {
+      facts: { meets_hours: true, starter: false },
+      deductions: { kia_minor: 70000, profit_minor: 5930000, self_employed_minor: 247000, starter_minor: 0, entrepreneur_minor: 247000,
+        sme_exemption_minor: 721740, taxable_minor: 4961260, hours_not_met: false, self_employed_capped: false },
+    })] })
+    const calls = stub((m, path) => (path.endsWith('/periods') ? years : m === 'PUT' ? after : tax()))
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    expect(await screen.findByText(/Without the hours criterion/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('checkbox', { name: /Worked at least 1225 hours/ }))
+    await screen.findByRole('button', { name: 'Copy − Zelfstandigenaftrek' })
+    const put = calls.find(c => c.method === 'PUT')!
+    expect(put.path).toBe('/api/v1/financial-years/y25/income-tax/partners/p-a/facts')
+    expect(put.body).toEqual({ meets_hours: true, starter: false })
+    expect(screen.getByRole('checkbox', { name: /Worked at least/ })).toBeChecked()
+    expect(screen.queryByText(/Without the hours criterion/)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Copy Taxable profit from the business' })).toBeInTheDocument()
+  })
+
+  it('lists the assets bought, and leaves one out of the KIA', async () => {
+    const kia = (excluded: boolean) => ({
+      assets: [
+        { asset_id: 'car', name: 'Car', cost_minor: 2000000, counted: !excluded, not_counted: excluded ? 'excluded' as const : null },
+        { asset_id: 'mouse', name: 'Mouse', cost_minor: 2000, counted: false, not_counted: 'below_minimum' as const },
+      ],
+      eligible_minor: excluded ? 0 : 2000000, deduction_minor: excluded ? 0 : 560000,
+    })
+    const calls = stub((m, path) => (path.endsWith('/periods') ? years : tax({ kia: kia(m === 'PUT') })))
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    expect(await screen.findByRole('link', { name: 'Car' })).toHaveAttribute('href', '/assets/car')
+    expect(screen.getByText('below the minimum')).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Leave Mouse out of the KIA' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Check or change the figures' })).toHaveAttribute('href', '/bookkeeping/income-tax/figures?year=y25')
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Leave Car out of the KIA' }))
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Leave Car out of the KIA' })).toBeChecked())
+    const put = calls.find(c => c.method === 'PUT')!
+    expect(put.path).toBe('/api/v1/financial-years/y25/income-tax/kia')
+    expect(put.body).toEqual({ excluded_asset_ids: ['car'] })
   })
 })

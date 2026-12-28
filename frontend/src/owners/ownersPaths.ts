@@ -17,6 +17,11 @@ export function profitSplitPath(yearId: string): string {
 // The owners' income-tax page; year and partner in the query.
 export const INCOME_TAX_PATH = '/bookkeeping/income-tax'
 
+// A year's tax figures for the deductions, to check or set.
+export function taxFiguresPath(yearId: string): string {
+  return `${INCOME_TAX_PATH}/figures?${new URLSearchParams({ year: yearId })}`
+}
+
 export function incomeTaxPath(yearId: string, partnerId?: string): string {
   const q = new URLSearchParams({ year: yearId })
   if (partnerId) q.set('partner', partnerId)

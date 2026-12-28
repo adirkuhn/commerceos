@@ -149,6 +149,67 @@
       "vehicles": "Despesas com veículos (Kosten van vervoermiddelen)",
       "selling": "Despesas de vendas (Verkoopkosten)",
       "other_costs": "Outras despesas (Andere kosten)"
+    },
+    "deductions": "Deduções",
+    "meetsHours": "Trabalhou pelo menos {{hours}} horas na empresa (urencriterium)",
+    "starter": "Iniciante (primeiros cinco anos, startersaftrek usada no máximo duas vezes antes)",
+    "kiaShare": "− Parte do KIA",
+    "profitAfterKIA": "Lucro da empresa (winst uit onderneming)",
+    "selfEmployed": "− Zelfstandigenaftrek",
+    "starterDeduction": "− Startersaftrek",
+    "smeExemption": "− MKB-winstvrijstelling ({{percent}}%)",
+    "taxable": "Lucro tributável da empresa",
+    "hoursNotMet": "Sem o critério de horas não há zelfstandigenaftrek nem startersaftrek; a MKB-winstvrijstelling vale mesmo assim.",
+    "selfEmployedCapped": "A zelfstandigenaftrek era maior que o lucro e para no lucro. O restante pode ir para os próximos nove anos; isso não é calculado aqui.",
+    "figures": "Valores fiscais {{year}}",
+    "source": {
+      "built_in": "Os valores do app para este ano",
+      "estimated": "O app ainda não conhece este ano: valores do último ano conhecido, confira",
+      "shop": "Seus próprios valores"
+    },
+    "checkFigures": "Conferir ou alterar os valores",
+    "kia": "Dedução por pequenos investimentos (KIA)",
+    "kiaHint": "Os ativos comprados neste ano, cada um de pelo menos €{{min}}. Deixe de fora os que não contam: carro de passeio, terreno, moradia, algo alugado na maior parte. O KIA é calculado sobre o total da empresa e dividido pelas participações dos sócios.",
+    "noInvestments": "Nenhum ativo comprado neste ano. Adicione em Ativos fixos.",
+    "belowMinimum": "abaixo do mínimo",
+    "leftOut": "Deixar de fora",
+    "leaveOut": "Deixar {{name}} fora do KIA",
+    "eligible": "Investimentos que contam",
+    "kiaTotal": "KIA da empresa",
+    "profitBeforeKIA": "Lucro antes do KIA"
+  },
+  "taxFigures": {
+    "title": "Valores fiscais {{year}}",
+    "titleNoYear": "Valores fiscais",
+    "back": "Voltar ao imposto de renda",
+    "hint": "Os valores que as deduções usam, das tabelas da Belastingdienst. Confira nas fontes; defina os seus se forem diferentes.",
+    "estimated": "O app ainda não conhece os valores deste ano. Estes são os do último ano conhecido: confira antes de usar.",
+    "entrepreneur": "Deduções do empreendedor",
+    "kia": "Dedução por pequenos investimentos (KIA)",
+    "sources": "Fontes (um link por linha)",
+    "save": "Salvar estes valores",
+    "useApps": "Usar os valores do app",
+    "saved": "Valores salvos.",
+    "reset": "De volta aos valores do app.",
+    "invalid": "Cada campo precisa de um valor: quantias de 0 ou mais, percentuais até 100.",
+    "unit": {
+      "eur": "€",
+      "pct": "%",
+      "hours": "horas"
+    },
+    "field": {
+      "selfEmployed": "Zelfstandigenaftrek",
+      "starter": "Startersaftrek",
+      "hours": "Urencriterium",
+      "smeExemption": "MKB-winstvrijstelling",
+      "kiaMinAsset": "Mínimo por ativo",
+      "kiaFloor": "Sem KIA até",
+      "kiaRate": "Percentual",
+      "kiaRateTo": "Percentual até",
+      "kiaFixed": "Valor fixo",
+      "kiaFixedTo": "Valor fixo até",
+      "kiaPhaseOut": "Depois menos, da parte acima",
+      "kiaEnd": "Sem KIA acima"
     }
   }
 }

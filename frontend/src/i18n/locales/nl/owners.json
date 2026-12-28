@@ -149,6 +149,67 @@
       "vehicles": "Kosten van vervoermiddelen",
       "selling": "Verkoopkosten",
       "other_costs": "Andere kosten"
+    },
+    "deductions": "Aftrekposten",
+    "meetsHours": "Minstens {{hours}} uur aan de onderneming gewerkt (urencriterium)",
+    "starter": "Starter (eerste vijf jaar, startersaftrek hooguit twee keer eerder gehad)",
+    "kiaShare": "− Aandeel in de KIA",
+    "profitAfterKIA": "Winst uit onderneming",
+    "selfEmployed": "− Zelfstandigenaftrek",
+    "starterDeduction": "− Startersaftrek",
+    "smeExemption": "− MKB-winstvrijstelling ({{percent}}%)",
+    "taxable": "Belastbare winst uit onderneming",
+    "hoursNotMet": "Zonder urencriterium geen zelfstandigenaftrek of startersaftrek; de MKB-winstvrijstelling geldt wel.",
+    "selfEmployedCapped": "De zelfstandigenaftrek was hoger dan de winst en stopt bij de winst. Het restant kan naar de volgende negen jaar; dat wordt hier niet berekend.",
+    "figures": "Belastingcijfers {{year}}",
+    "source": {
+      "built_in": "De cijfers van de app voor dit jaar",
+      "estimated": "De app kent dit jaar nog niet: cijfers van het laatst bekende jaar, controleer ze",
+      "shop": "Je eigen cijfers"
+    },
+    "checkFigures": "Cijfers controleren of wijzigen",
+    "kia": "Kleinschaligheidsinvesteringsaftrek (KIA)",
+    "kiaHint": "De bedrijfsmiddelen die dit jaar zijn gekocht, elk minstens €{{min}}. Laat weg wat niet meetelt: een personenauto, grond, een woning, iets dat vooral wordt verhuurd. De KIA wordt berekend over het totaal van de onderneming en verdeeld naar de aandelen van de vennoten.",
+    "noInvestments": "Dit jaar geen bedrijfsmiddelen gekocht. Voeg ze toe bij Vaste activa.",
+    "belowMinimum": "onder het minimum",
+    "leftOut": "Weglaten",
+    "leaveOut": "{{name}} buiten de KIA laten",
+    "eligible": "Investeringen die meetellen",
+    "kiaTotal": "KIA van de onderneming",
+    "profitBeforeKIA": "Winst vóór de KIA"
+  },
+  "taxFigures": {
+    "title": "Belastingcijfers {{year}}",
+    "titleNoYear": "Belastingcijfers",
+    "back": "Terug naar de inkomstenbelasting",
+    "hint": "De cijfers die de aftrekposten gebruiken, uit de tabellen van de Belastingdienst. Controleer ze aan de bronnen; zet je eigen als ze afwijken.",
+    "estimated": "De app kent de cijfers van dit jaar nog niet. Dit zijn die van het laatst bekende jaar: controleer ze voor gebruik.",
+    "entrepreneur": "Ondernemersaftrek",
+    "kia": "Kleinschaligheidsinvesteringsaftrek (KIA)",
+    "sources": "Bronnen (één link per regel)",
+    "save": "Deze cijfers opslaan",
+    "useApps": "De cijfers van de app gebruiken",
+    "saved": "Cijfers opgeslagen.",
+    "reset": "Terug naar de cijfers van de app.",
+    "invalid": "Elk veld heeft een cijfer nodig: bedragen 0 of meer, percentages tot 100.",
+    "unit": {
+      "eur": "€",
+      "pct": "%",
+      "hours": "uur"
+    },
+    "field": {
+      "selfEmployed": "Zelfstandigenaftrek",
+      "starter": "Startersaftrek",
+      "hours": "Urencriterium",
+      "smeExemption": "MKB-winstvrijstelling",
+      "kiaMinAsset": "Minimum per bedrijfsmiddel",
+      "kiaFloor": "Geen KIA tot en met",
+      "kiaRate": "Percentage",
+      "kiaRateTo": "Percentage tot en met",
+      "kiaFixed": "Vast bedrag",
+      "kiaFixedTo": "Vast bedrag tot en met",
+      "kiaPhaseOut": "Daarna minder, van het deel boven",
+      "kiaEnd": "Geen KIA boven"
     }
   }
 }

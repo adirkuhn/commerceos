@@ -74,7 +74,7 @@ export function pageOf(sub: string): BooksPage {
   if (sub === 'opening-balance') return 'opening'
   if (sub === 'periods') return 'periods'
   // A partner's page and a year's profit split belong to the partners.
-  if (sub === 'income-tax') return 'incomeTax'
+  if (sub === 'income-tax' || sub.startsWith('income-tax/')) return 'incomeTax'
   if (sub === 'partners' || sub.startsWith('partners/') || sub.startsWith('profit-split/')) return 'partners'
   return 'vatReturns'
 }

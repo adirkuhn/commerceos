@@ -1,6 +1,6 @@
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { Correction, IncomeTax, LegalForm, LegalFormState, Partner, PartnerInput, ProfitSplit, Share } from './types'
+import type { Correction, IncomeTax, LegalForm, LegalFormState, Partner, PartnerFacts, PartnerInput, ProfitSplit, Share, TaxParamsInput } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
 const partner = (id: string) => `${api()}/partners/${encodeURIComponent(id)}`
@@ -49,4 +49,19 @@ export function getIncomeTax(token: string, yearId: string): Promise<IncomeTax> 
 
 export function setIncomeTaxCorrections(token: string, yearId: string, partnerId: string, corrections: Correction[]): Promise<IncomeTax> {
   return codedRequest<IncomeTax>('PUT', `${incomeTax(yearId)}/partners/${encodeURIComponent(partnerId)}/corrections`, token, { corrections })
+}
+
+/** Sets a year's own tax figures; null goes back to the app's. */
+export function setIncomeTaxParams(token: string, yearId: string, params: TaxParamsInput | null): Promise<IncomeTax> {
+  return codedRequest<IncomeTax>('PUT', `${incomeTax(yearId)}/params`, token, { params })
+}
+
+/** Sets which assets bought in the year are left out of its KIA. */
+export function setIncomeTaxKIA(token: string, yearId: string, excludedAssetIds: string[]): Promise<IncomeTax> {
+  return codedRequest<IncomeTax>('PUT', `${incomeTax(yearId)}/kia`, token, { excluded_asset_ids: excludedAssetIds })
+}
+
+/** Sets what a partner says about their year. */
+export function setIncomeTaxFacts(token: string, yearId: string, partnerId: string, facts: PartnerFacts): Promise<IncomeTax> {
+  return codedRequest<IncomeTax>('PUT', `${incomeTax(yearId)}/partners/${encodeURIComponent(partnerId)}/facts`, token, facts)
 }
