@@ -508,6 +508,14 @@ func main() {
 		}
 	}
 
+	// A line added to an order while picking or packing (#335): its draft
+	// invoice takes it, net of the refunds it came off.
+	orderLineInvoices := consumers.NewOrderLineInvoiceConsumer(processedEventRepo, refundInvoices, js)
+	if sub := subscribeConsumer(js, events.SalesOrderLineItemAdded.Subject, orderLineInvoices.Name(),
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, orderLineInvoices.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
+
 	// Incoming documents: a new draft's file, or one asked to be read again,
 	// is read and the draft filled in (OCR when OCR_URL is set; the shop's
 	// AI connection only when it has one).

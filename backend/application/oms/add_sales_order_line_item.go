@@ -91,7 +91,7 @@ func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSales
 			// its doc comment for why the two aren't one transaction.
 			PriceMinorUnits: in.PriceMinorUnits, SubtotalMinorUnits: amounts.Subtotal, SubtotalTaxMinorUnits: amounts.SubtotalTax,
 			TotalMinorUnits: amounts.Total, TotalTaxMinorUnits: amounts.TotalTax, TotalIncludesTax: includesTax,
-			CreatedAt: time.Now(),
+			AddedAfterCheckout: true, CreatedAt: time.Now(),
 		}
 		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
 		if err != nil {

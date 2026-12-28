@@ -102,7 +102,16 @@ func (s *Service) followRefund(ctx context.Context, inv *invoices.Invoice, refun
 		return eventrecord.Record(ctx, s.outbox, events.InvoiceRefundReviewFlagged, inv.ID, data,
 			eventrecord.NewChanges().Set("refund_review", false, true))
 	}
-	items, err := s.orders.ListAllBySalesOrder(ctx, refund.SalesOrderID)
+	return s.refreshDraftFromOrder(ctx, inv, refund.SalesOrderID, events.InvoiceRefundApplied, data)
+}
+
+// refreshDraftFromOrder makes a refreshable draft's lines from its order
+// again -- every line, net of its refunds -- and links the refunds to it,
+// recording applied; a draft of an order whose goods were all refunded is
+// deleted. Each run reads the whole order, so the last of several changes
+// leaves the draft complete whatever order they come in.
+func (s *Service) refreshDraftFromOrder(ctx context.Context, inv *invoices.Invoice, salesOrderID string, applied events.ActionType, data eventrecord.Data) error {
+	items, err := s.orders.ListAllBySalesOrder(ctx, salesOrderID)
 	if err != nil {
 		return err
 	}
@@ -110,7 +119,7 @@ func (s *Service) followRefund(ctx context.Context, inv *invoices.Invoice, refun
 		if err := s.repo.Delete(ctx, inv.ID); err != nil {
 			return err
 		}
-		return eventrecord.Record(ctx, s.outbox, events.InvoiceDeleted, inv.ID, eventrecord.Data{"reason": "order_refunded", "sales_order_id": refund.SalesOrderID})
+		return eventrecord.Record(ctx, s.outbox, events.InvoiceDeleted, inv.ID, eventrecord.Data{"reason": "order_refunded", "sales_order_id": salesOrderID})
 	}
 	before := *inv
 	in, labelled := orderLines(items)
@@ -123,12 +132,12 @@ func (s *Service) followRefund(ctx context.Context, inv *invoices.Invoice, refun
 	if err := s.repo.Update(ctx, inv); err != nil {
 		return err
 	}
-	if err := eventrecord.Record(ctx, s.outbox, events.InvoiceRefundApplied, inv.ID, data, eventrecord.NewChanges().
+	if err := eventrecord.Record(ctx, s.outbox, applied, inv.ID, data, eventrecord.NewChanges().
 		Set("line_count", len(before.Lines), len(inv.Lines)).
 		Set("gross_minor_units", before.Totals().Gross, inv.Totals().Gross)); err != nil {
 		return err
 	}
-	return s.linkOrderRefunds(ctx, refund.SalesOrderID, inv.ID)
+	return s.linkOrderRefunds(ctx, salesOrderID, inv.ID)
 }
 
 // linkOrderRefunds links the order's refunds no invoice records yet to

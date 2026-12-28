@@ -369,6 +369,10 @@ type SalesOrderLineItem struct {
 	// order) or has it on top (Woo, the storefront). Read the totals through
 	// TotalExclTax/TotalInclTax, never the raw column.
 	TotalIncludesTax bool
+	// AddedAfterCheckout: added while picking or packing (#335), so not in
+	// what the customer paid at checkout -- it is paid with a refund it
+	// came off, or still owed.
+	AddedAfterCheckout bool
 
 	// RefundedQuantity/RefundedAmountMinorUnits accumulate across possibly
 	// more than one PickScanActionRefund row against this line (partial-by-

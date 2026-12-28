@@ -76,6 +76,18 @@ func RefundedMinorUnits(items []SalesOrderLineItem) int64 {
 	return sum
 }
 
+// AddedAfterCheckoutMinorUnits is what the lines added while picking or
+// packing come to, VAT included (#335): not in what was paid at checkout.
+func AddedAfterCheckoutMinorUnits(items []SalesOrderLineItem) int64 {
+	var sum int64
+	for _, li := range items {
+		if li.AddedAfterCheckout {
+			sum += li.TotalInclTax()
+		}
+	}
+	return sum
+}
+
 // EveryGoodsLineRefunded reports an order whose goods were all refunded:
 // nothing was sold, so it gets no invoice. Its shipping and fees alone are
 // no sale. An order without goods lines says false.
