@@ -17,6 +17,10 @@ type GetSalesOrderResult struct {
 	// Batches are the batches each goods line took its stock from, keyed
 	// by line item id; nil unless the use case was built WithBatches.
 	Batches map[string][]omsDomain.LineItemBatch
+	// UnfinishedPackingID is the open packing session of an order that
+	// shipped while it still held changes waiting (#337); nil otherwise,
+	// and unless the use case was built WithUnfinishedPacking.
+	UnfinishedPackingID *string
 }
 
 type GetSalesOrderUseCase struct {
@@ -25,6 +29,15 @@ type GetSalesOrderUseCase struct {
 	lineItemRepo   omsDomain.SalesOrderLineItemRepository
 	paymentRepo    omsDomain.SalesOrderPaymentRepository
 	batches        omsDomain.LineItemBatchReader
+	packing        activePackingFinder
+	packScans      packScanLister
+}
+
+// WithUnfinishedPacking makes Execute also say whether the order shipped
+// while its packing was still open with changes waiting.
+func (uc *GetSalesOrderUseCase) WithUnfinishedPacking(sessions activePackingFinder, scans packScanLister) *GetSalesOrderUseCase {
+	uc.packing, uc.packScans = sessions, scans
+	return uc
 }
 
 func NewGetSalesOrderUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, lineItemRepo omsDomain.SalesOrderLineItemRepository, paymentRepo omsDomain.SalesOrderPaymentRepository) *GetSalesOrderUseCase {
@@ -55,6 +68,9 @@ func (uc *GetSalesOrderUseCase) Execute(ctx context.Context, id string) (*GetSal
 			return err
 		}
 		result = GetSalesOrderResult{SalesOrder: *order, LineItems: lineItems, ChargeLines: charges}
+		if result.UnfinishedPackingID, err = uc.unfinishedPacking(ctx, *order); err != nil {
+			return err
+		}
 		if uc.batches == nil || len(lineItems) == 0 {
 			return nil
 		}
@@ -69,4 +85,24 @@ func (uc *GetSalesOrderUseCase) Execute(ctx context.Context, id string) (*GetSal
 		return nil, fmt.Errorf("getSalesOrder: %w", err)
 	}
 	return &result, nil
+}
+
+// unfinishedPacking is the open packing session of an order that has left
+// the warehouse holding changes waiting (SalesOrder.CanResumePacking), if any.
+func (uc *GetSalesOrderUseCase) unfinishedPacking(ctx context.Context, order omsDomain.SalesOrder) (*string, error) {
+	if uc.packing == nil || order.Packed || !order.Status.HasLeft() {
+		return nil, nil
+	}
+	session, err := uc.packing.FindActiveBySalesOrder(ctx, order.ID)
+	if err != nil || session == nil {
+		return nil, err
+	}
+	scans, err := uc.packScans.ListBySession(ctx, session.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !omsDomain.ChangesWaiting(scans) {
+		return nil, nil
+	}
+	return &session.ID, nil
 }

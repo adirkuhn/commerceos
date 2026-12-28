@@ -92,6 +92,10 @@ func (h *Handler) GetSalesOrder(c *gin.Context, id genoms.Id) {
 		return
 	}
 	resp := genoms.SalesOrderDetail{SalesOrder: order, LineItems: lineItems, ChargeLines: toGenChargeLines(result.ChargeLines), Payments: toGenSalesOrderPayments(result.SalesOrder.Payments), Refunds: &refunds}
+	if result.UnfinishedPackingID != nil {
+		id, _ := uuid.Parse(*result.UnfinishedPackingID) // session ids come from the database, always UUIDs
+		resp.UnfinishedPackingId = &id
+	}
 	c.JSON(http.StatusOK, genoms.SalesOrderDetailResponse{Data: &resp})
 }
 

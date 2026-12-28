@@ -319,7 +319,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 
 	h := NewHandler(
 		appoms.NewListSalesOrdersUseCase(db, salesOrderRepo, repositories.NewTenantSettingsRepo(db)),
-		appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, lineItemRepo, repositories.NewSalesOrderPaymentRepo(db)).WithBatches(linkRepo),
+		appoms.NewGetSalesOrderUseCase(db, salesOrderRepo, lineItemRepo, repositories.NewSalesOrderPaymentRepo(db)).WithBatches(linkRepo).WithUnfinishedPacking(packingSessionRepo, packScanRepo),
 		NewCreateSalesOrderUseCase(db, outboxRepo),
 		updateSalesOrder,
 		appoms.NewDeleteSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), lineItemRepo, linkRepo, recordMovement, outboxRepo),
