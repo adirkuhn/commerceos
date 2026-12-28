@@ -52,6 +52,11 @@ var ledgerAccountRefs = []ledgerAccountRef{
 	{ref: "asset_expense_accounts", table: "fixed_assets", column: "expense_account_id", foreignKey: true},
 	{ref: "asset_proceeds_accounts", table: "fixed_assets", column: "proceeds_account_id", foreignKey: true},
 	{ref: "vat_codes", table: "vat_codes", column: "revenue_account_id", foreignKey: true},
+	// A partner's equity accounts are theirs: merging one away is refused
+	// (merging another account into it is fine).
+	{ref: "partner_capital_accounts", table: "partners", column: "capital_account_id", block: alwaysBlocks, foreignKey: true},
+	{ref: "partner_deposits_accounts", table: "partners", column: "deposits_account_id", block: alwaysBlocks, foreignKey: true},
+	{ref: "partner_withdrawals_accounts", table: "partners", column: "withdrawals_account_id", block: alwaysBlocks, foreignKey: true},
 	// What a bookkeeping import's account became here (no foreign key):
 	// moved, so the import run again finds the kept account.
 	{ref: "import_links", table: "moneybird_import_links", column: "target_id", where: "x.kind = 'ledger_account'"},

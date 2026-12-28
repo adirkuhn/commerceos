@@ -24,7 +24,8 @@
     "bank-account": "Conta bancária",
     "provider-payout": "Repasse do provedor",
     "user": "Membro da equipe",
-    "refund": "Reembolso"
+    "refund": "Reembolso",
+    "partner": "Sócio"
   },
   "facts": {
     "clientNumber": "Nº do cliente",

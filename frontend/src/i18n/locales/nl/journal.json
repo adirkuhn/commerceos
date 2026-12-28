@@ -7,6 +7,7 @@
     "groups": {
       "vat": "Btw",
       "reports": "Rapporten",
+      "owners": "Eigenaren",
       "advanced": "Geavanceerd"
     },
     "advancedHint": "Voor je boekhouder",
@@ -22,7 +23,9 @@
       "journal": "Journaal",
       "trialBalance": "Proefbalans",
       "opening": "Beginbalans",
-      "periods": "Boekjaren en perioden"
+      "periods": "Boekjaren en perioden",
+      "partners": "Vennoten",
+      "incomeTax": "Inkomstenbelasting"
     },
     "hints": {
       "journal": "Elke boeking, regel voor regel",
@@ -247,7 +250,8 @@
     "saveFailed": "De frequentie van de btw-aangifte kon niet worden opgeslagen",
     "filedLater": "Btw-aangiften doe je in de stap btw-aangifte.",
     "cancel": "Annuleren",
-    "settingsLink": "Wanneer het boekjaar begint en hoe vaak je btw aangeeft, stel je in bij Boekhouding."
+    "settingsLink": "Wanneer het boekjaar begint en hoe vaak je btw aangeeft, stel je in bij Boekhouding.",
+    "toProfitSplit": "Winstverdeling instellen"
   },
   "vat": {
     "intro": "De aangifte van elk btw-tijdvak, opgemaakt uit het journaal. Dien hem zelf in bij de Belastingdienst en markeer hem hier als ingediend: het tijdvak is dan afgesloten.",

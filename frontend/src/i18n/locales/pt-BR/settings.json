@@ -714,6 +714,9 @@
         "asset_expense_accounts": "Ativos fixos (custo de depreciação)",
         "asset_proceeds_accounts": "Ativos fixos (baixa)",
         "vat_codes": "Códigos de IVA (conta de receita)",
+        "partner_capital_accounts": "Sócio (capital)",
+        "partner_deposits_accounts": "Sócio (aportes particulares)",
+        "partner_withdrawals_accounts": "Sócio (retiradas particulares)",
         "import_links": "Vínculos de importação"
       }
     }

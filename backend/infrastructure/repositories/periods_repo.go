@@ -295,6 +295,10 @@ type plRow struct {
 	Balance int64
 }
 
+// ProfitAndLoss is each P&L account's balance from from through to. A
+// closing entry (or its reversal on a reopen) is left out: it moves
+// the result, it does not earn or spend, so a closed year reads as it was
+// closed.
 func (r *PeriodsRepo) ProfitAndLoss(ctx context.Context, from, to time.Time) ([]periods.AccountBalance, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
@@ -306,6 +310,8 @@ func (r *PeriodsRepo) ProfitAndLoss(ctx context.Context, from, to time.Time) ([]
 		JOIN journal_lines l ON l.ledger_account_id = a.id
 		JOIN journal_entries e ON e.id = l.entry_id
 		WHERE a.tenant_id = ? AND a.type IN ? AND e.entry_date BETWEEN ? AND ?
+			AND e.kind <> 'closing'
+			AND NOT EXISTS (SELECT 1 FROM journal_entries c WHERE c.id = e.reverses_entry_id AND c.kind = 'closing')
 		GROUP BY a.id, a.code, a.name, a.position
 		HAVING SUM(l.amount_minor) <> 0
 		ORDER BY a.position, a.code`, tenant.IDFromContext(ctx), plTypes(), from, to).Scan(&rows).Error; err != nil {

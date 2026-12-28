@@ -1,0 +1,322 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Owners API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). Who owns the business: its legal form (vof,
+    eenmanszaak, bv or none), a partnership's partners with their own
+    capital and private deposit and withdrawal accounts (RGS BEivKap for
+    partner 1, BEivKa2 to BEivKa5 for partners 2 to 5), and how each
+    financial year's result is split over them: a labour fee, interest on
+    their capital at the year's start, then a share of the rest. Closing a
+    year of a VOF or eenmanszaak books the split in its closing entry
+    (POST /financial-years/{id}/close). Every role reads; only owners and
+    admins change, as everywhere in the books, else 403. Needs the Financial module, else 404 MODULE_OFF.
+    Amounts are minor units; percentages basis points (10000 = 100%).
+servers:
+  - url: /api/v1
+
+paths:
+  /legal-form:
+    get:
+      operationId: getLegalForm
+      summary: The business's legal form
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalFormResponse' }
+    put:
+      operationId: setLegalForm
+      summary: Set the legal form
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LegalFormBody' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalFormResponse' }
+
+  /partners:
+    get:
+      operationId: listPartners
+      summary: The partners, archived ones too, by number
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerListResponse' }
+    post:
+      operationId: createPartner
+      summary: Add a partner with their equity accounts
+      description: >
+        The chart's own accounts of the partner's RGS heading are used when
+        it has them (an imported chart); the others are added. 422
+        OWNERS_NO_PARTNERS when the legal form has no partners (BV, none),
+        OWNERS_TOO_MANY_PARTNERS past its number.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewPartner' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '201':
+          description: created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerResponse' }
+
+  /partners/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPartner
+      summary: One partner
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerResponse' }
+    put:
+      operationId: updatePartner
+      summary: Change a partner's name and the days they joined and left
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PartnerUpdate' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerResponse' }
+
+  /partners/{id}/archive:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: archivePartner
+      summary: Archive a partner (kept with their accounts and past years)
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartnerResponse' }
+
+  /financial-years/{id}/profit-split:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getProfitSplit
+      summary: A year's profit split and what it gives each partner of the result so far
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfitSplitResponse' }
+    put:
+      operationId: setProfitSplit
+      summary: Set an open year's profit split
+      description: >
+        Each partner of the year (joined by its end, not left before its
+        start, not archived) once; shares add up to 10000. 409
+        OWNERS_YEAR_CLOSED for a closed year.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ProfitSplitBody' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProfitSplitResponse' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    LegalForm:
+      type: string
+      enum: ['', vof, eenmanszaak, bv]
+      description: Empty until the shop picks one.
+
+    LegalFormBody:
+      type: object
+      required: [legal_form]
+      additionalProperties: false
+      properties:
+        legal_form: { $ref: '#/components/schemas/LegalForm' }
+
+    LegalFormState:
+      type: object
+      required: [legal_form, splits_profit, max_partners]
+      properties:
+        legal_form: { $ref: '#/components/schemas/LegalForm' }
+        splits_profit: { type: boolean, description: The year's result is the partners' and split at the close (vof, eenmanszaak). }
+        max_partners: { type: integer }
+
+    LegalFormResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/LegalFormState' }
+
+    NewPartner:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        joined_on: { type: string, format: date, nullable: true }
+
+    PartnerUpdate:
+      type: object
+      required: [name, joined_on, left_on]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        joined_on: { type: string, format: date, nullable: true }
+        left_on: { type: string, format: date, nullable: true }
+
+    Partner:
+      type: object
+      required: [id, number, name, joined_on, left_on, capital_account_id, deposits_account_id, withdrawals_account_id, archived_at]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: integer, minimum: 1, maximum: 5, description: The partner's RGS equity heading (1 BEivKap, 2-5 BEivKa2-5). }
+        name: { type: string }
+        joined_on: { type: string, format: date, nullable: true }
+        left_on: { type: string, format: date, nullable: true }
+        capital_account_id: { type: string, format: uuid }
+        deposits_account_id: { type: string, format: uuid }
+        withdrawals_account_id: { type: string, format: uuid }
+        archived_at: { type: string, format: date-time, nullable: true }
+
+    PartnerResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Partner' }
+
+    PartnerListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Partner' }
+
+    Share:
+      type: object
+      required: [partner_id, labour_fee_minor, interest_basis_points, share_basis_points]
+      additionalProperties: false
+      properties:
+        partner_id: { type: string, format: uuid }
+        labour_fee_minor: { type: integer, format: int64, minimum: 0, description: Fixed labour fee for the year. }
+        interest_basis_points: { type: integer, minimum: 0, maximum: 10000, description: Interest on the partner's capital at the year's start (none on a negative capital). }
+        share_basis_points: { type: integer, minimum: 0, maximum: 10000, description: Share of what is left after the fees and interest. }
+
+    ProfitSplitBody:
+      type: object
+      required: [shares]
+      additionalProperties: false
+      properties:
+        shares:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/Share' }
+
+    Allocation:
+      type: object
+      required: [partner_id, labour_fee_minor, interest_minor, share_minor, total_minor]
+      properties:
+        partner_id: { type: string, format: uuid }
+        labour_fee_minor: { type: integer, format: int64 }
+        interest_minor: { type: integer, format: int64 }
+        share_minor: { type: integer, format: int64 }
+        total_minor: { type: integer, format: int64 }
+
+    YearPartner:
+      type: object
+      required: [partner_id, name, capital_at_start_minor]
+      properties:
+        partner_id: { type: string, format: uuid }
+        name: { type: string }
+        capital_at_start_minor: { type: integer, format: int64, description: Capital on the day before the year starts, credit positive. }
+
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+    ProfitSplit:
+      type: object
+      required: [year_id, start_date, end_date, closed, legal_form, set, problem, result_minor, partners, shares, allocations]
+      properties:
+        year_id: { type: string, format: uuid }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        closed: { type: boolean }
+        legal_form: { $ref: '#/components/schemas/LegalForm' }
+        set: { type: boolean, description: The split was set; a year of one partner needs none (they get it all). }
+        problem:
+          nullable: true
+          description: Why the split cannot be booked (and the year not closed); null when it can or the business keeps its result.
+          allOf: [{ $ref: '#/components/schemas/Problem' }]
+        result_minor: { type: integer, format: int64, description: The year's result so far, profit positive. }
+        partners:
+          type: array
+          items: { $ref: '#/components/schemas/YearPartner' }
+        shares:
+          type: array
+          items: { $ref: '#/components/schemas/Share' }
+        allocations:
+          type: array
+          description: What the split gives each partner of result_minor; empty while there is a problem.
+          items: { $ref: '#/components/schemas/Allocation' }
+
+    ProfitSplitResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ProfitSplit' }
+
+    ErrorResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }

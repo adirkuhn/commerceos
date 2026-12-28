@@ -102,6 +102,8 @@ POST /api/v1/document-layouts/:id/default -> settings.document_layouts.default
 POST /api/v1/document-layouts/preview -> settings.document_layouts.preview
 POST /api/v1/file-links -> read
 POST /api/v1/financial-years/:id/close -> finance.financial_years.close
+PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/corrections -> finance.income_tax_corrections.update
+PUT /api/v1/financial-years/:id/profit-split -> finance.financial_year_profit_split.update
 POST /api/v1/financial-years/:id/reopen -> finance.financial_years.reopen
 PUT /api/v1/fiscal-year-start -> finance.fiscal_year_start.update
 PUT /api/v1/fixed-asset-accounts -> finance.fixed_asset_accounts.update
@@ -275,6 +277,7 @@ POST /api/v1/ledger-accounts/:id/archive -> finance.ledger_accounts.archive
 POST /api/v1/ledger-accounts/:id/merge -> finance.ledger_accounts.merge
 POST /api/v1/ledger-accounts/:id/restore -> finance.ledger_accounts.restore
 PUT /api/v1/ledger-roles/:role -> finance.ledger_roles.update
+PUT /api/v1/legal-form -> finance.legal_form.update
 PUT /api/v1/lookup-settings -> settings.lookup_settings.update
 DELETE /api/v1/lookup-settings/kvk-key -> settings.lookup_settings_kvk_key.delete
 PUT /api/v1/lookup-settings/kvk-key -> settings.lookup_settings_kvk_key.update
@@ -316,6 +319,9 @@ DELETE /api/v1/packing-sessions/:id/scans/:scanId -> staff
 POST /api/v1/packing-sessions/:id/substitute-batch -> staff
 POST /api/v1/packing-sessions/:id/take-over -> staff
 POST /api/v1/packing-sessions/:id/touch -> staff
+POST /api/v1/partners -> finance.partners.create
+PUT /api/v1/partners/:id -> finance.partners.update
+POST /api/v1/partners/:id/archive -> finance.partners.archive
 POST /api/v1/payment-batches -> finance.payment_batches.create
 DELETE /api/v1/payment-batches/:id -> finance.payment_batches.delete
 POST /api/v1/payment-batches/:id/export -> finance.payment_batches.export

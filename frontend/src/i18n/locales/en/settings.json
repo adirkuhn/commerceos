@@ -711,6 +711,9 @@
         "asset_expense_accounts": "Fixed assets (depreciation cost)",
         "asset_proceeds_accounts": "Fixed assets (disposal)",
         "vat_codes": "VAT codes (revenue account)",
+        "partner_capital_accounts": "Partner (capital)",
+        "partner_deposits_accounts": "Partner (private deposits)",
+        "partner_withdrawals_accounts": "Partner (private withdrawals)",
         "import_links": "Import links"
       }
     }

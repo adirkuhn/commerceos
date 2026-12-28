@@ -30,6 +30,7 @@ import type ns_messages from './locales/en/messages.json'
 import type ns_newsletter from './locales/en/newsletter.json'
 import type ns_notifications from './locales/en/notifications.json'
 import type ns_orders from './locales/en/orders.json'
+import type ns_owners from './locales/en/owners.json'
 import type ns_packing from './locales/en/packing.json'
 import type ns_paymentmethods from './locales/en/paymentmethods.json'
 import type ns_picking from './locales/en/picking.json'
@@ -90,6 +91,7 @@ declare module 'i18next' {
       newsletter: typeof ns_newsletter
       notifications: typeof ns_notifications
       orders: typeof ns_orders
+      owners: typeof ns_owners
       packing: typeof ns_packing
       paymentmethods: typeof ns_paymentmethods
       picking: typeof ns_picking

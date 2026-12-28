@@ -4,11 +4,12 @@ import { BANK_PATH, bankAccountPath, providerPayoutPath } from '../bank/bankPath
 import { WAREHOUSES_PATH } from '../inventory/warehousePaths'
 import { USERS_PATH } from '../team/usersPaths'
 import { isTenantOwner } from '../auth/roles'
+import { partnerPath } from '../owners/ownersPaths'
 
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
   | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment' | 'bank-account' | 'user'
-  | 'provider-payout' | 'refund'
+  | 'provider-payout' | 'refund' | 'partner'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -63,6 +64,8 @@ export function entityPath(type: EntityType, id: string): string {
     case 'provider-payout': return providerPayoutPath(id)
     // A team member, open on the users page.
     case 'user': return `${USERS_PATH}/${e}`
+    // An owner of the business (VOF partner, sole trader), under the books.
+    case 'partner': return partnerPath(id)
   }
 }
 
@@ -106,6 +109,7 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   refund: 'sales',
   'bank-account': 'financial',
   'provider-payout': 'financial',
+  partner: 'financial',
 }
 
 // The records whose cards add stock levels while the warehouse is on.

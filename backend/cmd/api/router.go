@@ -26,6 +26,7 @@ import (
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genhandover "github.com/adirkuhn/commerceos/api/handover"
 	genia "github.com/adirkuhn/commerceos/api/iam"
+	genincometax "github.com/adirkuhn/commerceos/api/incometax"
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
@@ -41,6 +42,7 @@ import (
 	gennotifications "github.com/adirkuhn/commerceos/api/notifications"
 	genoms "github.com/adirkuhn/commerceos/api/oms"
 	genorderpayments "github.com/adirkuhn/commerceos/api/orderpayments"
+	genowners "github.com/adirkuhn/commerceos/api/owners"
 	genpaymentmethods "github.com/adirkuhn/commerceos/api/paymentmethods"
 	genpms "github.com/adirkuhn/commerceos/api/pms"
 	genpos "github.com/adirkuhn/commerceos/api/pos"
@@ -98,6 +100,7 @@ import (
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	handoverhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/handover"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
+	incometaxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incometax"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
@@ -112,6 +115,7 @@ import (
 	notificationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/notifications"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	orderpaymentshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/orderpayments"
+	ownershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/owners"
 	paymentmethodshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/paymentmethods"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
 	poshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pos"
@@ -676,6 +680,27 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	suspenseGroup.Use(middleware.OpenAPIValidator(suspenseSpec))
 	suspenseGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	suspensehandler.Register(suspenseGroup, db, outboxRepo)
+
+	// Who owns the business: legal form, partners, profit split; Financial.
+	ownersSpec, err := genowners.GetSpec()
+	if err != nil {
+		log.Fatalf("owners: load openapi spec: %v", err)
+	}
+	ownersGroup := v1.Group("")
+	ownersGroup.Use(middleware.OpenAPIValidator(ownersSpec))
+	ownersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	ownershandler.Register(ownersGroup, db, outboxRepo)
+
+	// What each partner copies into their income-tax return: owners and
+	// admins only, reads included (personal figures).
+	incomeTaxSpec, err := genincometax.GetSpec()
+	if err != nil {
+		log.Fatalf("incometax: load openapi spec: %v", err)
+	}
+	incomeTaxGroup := v1.Group("")
+	incomeTaxGroup.Use(middleware.OpenAPIValidator(incomeTaxSpec))
+	incomeTaxGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	incometaxhandler.Register(incomeTaxGroup, db, outboxRepo)
 
 	// The one-off import from Moneybird books into the shop's own books,
 	// so it comes with Financial too.

@@ -22,6 +22,18 @@ var (
 		"A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts).")
 	FinancialYearClosed = defineAction("bookkeeping.financial_year.closed",
 		"A shop closed a financial year: its result moved to the result account and nothing can be posted in it any more; entity_id is the year (data: start_date, end_date, result_minor_units; closing_entry_id when anything moved).")
+	LegalFormChanged = defineAction("bookkeeping.legal_form.changed",
+		"A shop set the legal form of its business (vof, eenmanszaak, bv or none), which decides whether its year result is split over partners; entity_id is the tenant (data: legal_form, previous).")
+	PartnerCreated = defineAction("bookkeeping.partner.created",
+		"A shop added a partner (owner) of its business, with their capital and private deposit and withdrawal accounts; entity_id is the partner (data: number, accounts_created).")
+	PartnerUpdated = defineAction("bookkeeping.partner.updated",
+		"A shop changed a partner's name or the days they joined or left; entity_id is the partner (changes: name, joined_on, left_on).")
+	PartnerArchived = defineAction("bookkeeping.partner.archived",
+		"A shop archived a partner: kept with their accounts and past years, no longer in new profit splits; entity_id is the partner.")
+	ProfitSplitSet = defineAction("bookkeeping.profit_split.set",
+		"A shop set how a financial year's result is split over its partners (labour fee, interest on capital, share of the rest); entity_id is the year (data: partners, share_basis_points per partner id).")
+	IncomeTaxCorrectionsSet = defineAction("bookkeeping.income_tax_corrections.set",
+		"A shop set a partner's fiscal corrections on their share of a financial year's profit, for their income-tax return; entity_id is the year (data: partner_id, corrections, total_minor).")
 	FinancialYearReopened = defineAction("bookkeeping.financial_year.reopened",
 		"A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries).")
 	VATFrequencyChanged = defineAction("bookkeeping.vat_frequency.changed",

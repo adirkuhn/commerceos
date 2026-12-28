@@ -711,6 +711,9 @@
         "asset_expense_accounts": "Vaste activa (afschrijvingskosten)",
         "asset_proceeds_accounts": "Vaste activa (verkoop)",
         "vat_codes": "Btw-codes (omzetrekening)",
+        "partner_capital_accounts": "Vennoot (kapitaal)",
+        "partner_deposits_accounts": "Vennoot (privéstortingen)",
+        "partner_withdrawals_accounts": "Vennoot (privéopnamen)",
         "import_links": "Importkoppelingen"
       }
     }
