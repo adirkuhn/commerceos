@@ -93,6 +93,11 @@ const (
 	// TypeBankConsentExpiring: a bank consent ends within a week.
 	TypeBankConnectionFailing Type = "bank.connection.failing"
 	TypeBankConsentExpiring   Type = "bank.connection.expiring"
+
+	// TypeOrderLinesNotInvoiced: items added to an order after its invoice
+	// was issued are on no invoice or credit note (#337); the shop is to
+	// invoice them.
+	TypeOrderLinesNotInvoiced Type = "invoices.order_lines.not_invoiced"
 )
 
 // messageCenterEmailTypes are the types whose email a Message Center rule
