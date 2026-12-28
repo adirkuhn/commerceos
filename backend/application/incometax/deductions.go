@@ -178,18 +178,23 @@ func (s *Service) deductions(ctx context.Context, split appowners.YearSplit, out
 }
 
 // sharesOf is each partner's share (deelgerechtigdheid) of the year's
-// split, in the partners' order; a sole owner has it all.
+// split, in the partners' order; a sole owner has it all. While the split
+// gives no shares (not set yet), equal parts, so the KIA is not lost: the
+// page shows the split's problem meanwhile.
 func sharesOf(split appowners.YearSplit) []int {
 	out := make([]int, len(split.Partners))
-	if len(split.Partners) == 1 {
-		out[0] = 10000
-		return out
-	}
+	total := 0
 	for i, p := range split.Partners {
 		for _, sh := range split.Split.Shares {
 			if sh.PartnerID == p.ID {
 				out[i] = sh.ShareBasisPoints
+				total += sh.ShareBasisPoints
 			}
+		}
+	}
+	if total == 0 {
+		for i := range out {
+			out[i] = 1
 		}
 	}
 	return out

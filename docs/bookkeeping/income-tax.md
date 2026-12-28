@@ -67,7 +67,7 @@ away from zero), as the form takes them.
 
 The page works them out in the return's order:
 
-1. **KIA** (kleinschaligheidsinvesteringsaftrek). The year's investments are the assets bought in it, each costing at least the minimum (€450). The owners can leave out an asset that does not count: a passenger car, land, a dwelling, an asset mostly let out. The KIA is taken from the table on the business's **total**, then split over the partners by their share of the rest in the profit split. A sole owner takes all of it.
+1. **KIA** (kleinschaligheidsinvesteringsaftrek). The year's investments are the assets bought in it, each costing at least the minimum (€450). The owners can leave out an asset that does not count: a passenger car, land, a dwelling, an asset mostly let out. The KIA is taken from the table on the business's **total**, then split over the partners by their share of the rest in the profit split. A sole owner takes all of it. While a VOF's split is not set yet, the partners get equal parts (the page says the split is missing).
 2. **Zelfstandigenaftrek**, only with the hours criterion ticked. It is at most the profit, unless the partner is a starter; the page says so when it stops at the profit. Carrying the rest to the next nine years is not worked out.
 3. **Startersaftrek**, with the hours criterion and starter both ticked.
 4. **MKB-winstvrijstelling**: its percentage of the profit less the two deductions above. It needs no hours criterion. On a loss it lowers the loss.

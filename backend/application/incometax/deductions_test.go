@@ -111,3 +111,17 @@ func TestSetFacts(t *testing.T) {
 	assert.ErrorContains(t, err, "db down")
 	assert.Empty(t, w.out.subjects)
 }
+
+// A VOF whose split is not set yet: the page says so (split_problem), and
+// the KIA is not lost meanwhile -- equal parts until the shares are set.
+func TestIncomeTax_KIAInEqualPartsWhileTheSplitIsNotSet(t *testing.T) {
+	w := newWorld(t)
+	w.splits.split.Split = owners.Split{}
+	w.splits.split.Problem = owners.ErrSplitMissing
+	w.assets.list = []assets.Asset{{ID: "laptop", PurchaseDate: date("2025-03-01"), Cost: 500001}}
+	r, err := w.svc.IncomeTax(ctx(), "y25")
+	require.NoError(t, err)
+	assert.Equal(t, int64(140000), r.KIA.DeductionMinor)
+	assert.Equal(t, int64(70000), r.Partners[0].Deductions.KIAMinor)
+	assert.Equal(t, int64(70000), r.Partners[1].Deductions.KIAMinor)
+}
