@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-506 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+511 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -141,10 +141,15 @@ Payload (`events.EntityAction`):
 | `bookkeeping.ledger_account.restored` | action | A shop took a ledger account out of the archive; entity_id is the account. | envelope |
 | `bookkeeping.ledger_account.updated` | action | A shop changed a ledger account's number, name or type (the type only while it has no entries); entity_id is the account (data: fields changed). | envelope |
 | `bookkeeping.ledger_role.assigned` | action | A shop gave one of the uses the books rely on (debtors, VAT to pay, stock, ...) to another ledger account; entity_id is the account (data: role, previous_account_id when it moved). | envelope |
+| `bookkeeping.legal_form.changed` | action | A shop set the legal form of its business (vof, eenmanszaak, bv or none), which decides whether its year result is split over partners; entity_id is the tenant (data: legal_form, previous). | envelope |
 | `bookkeeping.oss.settings_changed` | action | A shop turned its one-stop-shop registration on or off, or changed an EU country's VAT rate; entity_id is the tenant (data: registered; or country, rate_basis_points). | envelope |
 | `bookkeeping.oss_return.filed` | action | A shop marked a quarter's OSS return filed; entity_id is the tenant (data: start_date, end_date, countries, vat_minor_units). | envelope |
+| `bookkeeping.partner.archived` | action | A shop archived a partner: kept with their accounts and past years, no longer in new profit splits; entity_id is the partner. | envelope |
+| `bookkeeping.partner.created` | action | A shop added a partner (owner) of its business, with their capital and private deposit and withdrawal accounts; entity_id is the partner (data: number, accounts_created). | envelope |
+| `bookkeeping.partner.updated` | action | A shop changed a partner's name or the days they joined or left; entity_id is the partner (changes: name, joined_on, left_on). | envelope |
 | `bookkeeping.posting.catch_up_requested` | action | The shop asked for the documents not posted yet, or changed since they were last looked at, to be posted -- every document when full; entity_id is the tenant (data: full). | envelope |
 | `bookkeeping.posting.failed` | action | A document could not be posted to the journal and waits in the shop's list of posting problems; entity_id is the document (data: source_type, code, attempts). | envelope |
+| `bookkeeping.profit_split.set` | action | A shop set how a financial year's result is split over its partners (labour fee, interest on capital, share of the rest); entity_id is the year (data: partners, share_basis_points per partner id). | envelope |
 | `bookkeeping.stock_books.changed` | action | A shop started or stopped keeping its stock value in the books; its stock days are posted again; entity_id is the tenant (data: enabled, from, accounts_created). | envelope |
 | `bookkeeping.stock_opening.posted` | action | A shop posted the value of its stock on hand when it started keeping stock in the books; entity_id is the journal entry (data: date, value_minor_units, skus). | envelope |
 | `bookkeeping.vat_code.created` | action | A shop added a sales VAT code of its own; entity_id is the code (data: rate_basis_points). | envelope |

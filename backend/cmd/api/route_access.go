@@ -66,6 +66,8 @@ var routeAccess = middleware.RouteAccess{
 		"bank-rules":               {Name: "finance"},
 		"bank-transactions":        {Name: "finance"},
 		"suspense-account":         {Name: "finance"},
+		"legal-form":               {Name: "finance"},
+		"partners":                 {Name: "finance"},
 		"waiting-payments":         {Name: "finance"},
 		"automation-rules":         {Name: "finance"},
 		"payment-batches":          {Name: "finance"},
@@ -313,8 +315,10 @@ var routeAccess = middleware.RouteAccess{
 		"/api/v1/settings",
 		"/api/v1/sender-identities",
 		"/api/v1/payment-methods",
-		// The books: ledger, journal, VAT, assets, years (handlers
-		// bookkeeping, journal, vatreturn; router.go ledger group).
+		// The books: ledger, journal, VAT, assets, years, owners (handlers
+		// bookkeeping, journal, vatreturn, owners; router.go ledger group).
+		"/api/v1/legal-form",
+		"/api/v1/partners",
 		"/api/v1/chart",
 		"/api/v1/ledger-accounts",
 		"/api/v1/ledger-roles",

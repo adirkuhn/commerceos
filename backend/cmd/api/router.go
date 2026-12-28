@@ -41,6 +41,7 @@ import (
 	gennotifications "github.com/adirkuhn/commerceos/api/notifications"
 	genoms "github.com/adirkuhn/commerceos/api/oms"
 	genorderpayments "github.com/adirkuhn/commerceos/api/orderpayments"
+	genowners "github.com/adirkuhn/commerceos/api/owners"
 	genpaymentmethods "github.com/adirkuhn/commerceos/api/paymentmethods"
 	genpms "github.com/adirkuhn/commerceos/api/pms"
 	genpos "github.com/adirkuhn/commerceos/api/pos"
@@ -112,6 +113,7 @@ import (
 	notificationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/notifications"
 	omshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/oms"
 	orderpaymentshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/orderpayments"
+	ownershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/owners"
 	paymentmethodshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/paymentmethods"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
 	poshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pos"
@@ -676,6 +678,16 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	suspenseGroup.Use(middleware.OpenAPIValidator(suspenseSpec))
 	suspenseGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	suspensehandler.Register(suspenseGroup, db, outboxRepo)
+
+	// Who owns the business: legal form, partners, profit split; Financial.
+	ownersSpec, err := genowners.GetSpec()
+	if err != nil {
+		log.Fatalf("owners: load openapi spec: %v", err)
+	}
+	ownersGroup := v1.Group("")
+	ownersGroup.Use(middleware.OpenAPIValidator(ownersSpec))
+	ownersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	ownershandler.Register(ownersGroup, db, outboxRepo)
 
 	// The one-off import from Moneybird books into the shop's own books,
 	// so it comes with Financial too.

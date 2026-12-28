@@ -24,6 +24,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/periods"
 	"github.com/adirkuhn/commerceos/domain/stockbooks"
+	ownershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/owners"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -68,7 +69,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	ledgerRepo := repositories.NewLedgerRepo(db)
 	poster := appjournal.NewPoster(repo, ledgerRepo, periodsRepo, outbox)
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Books: repositories.NewBooksStartRepo(db), Poster: poster, Entries: repo, Chart: ledgerRepo,
-		Outbox: outbox, Reopened: repositories.NewInvoiceRepo(db)})
+		Outbox: outbox, Reopened: repositories.NewInvoiceRepo(db), Distribution: ownershandler.NewService(db, outbox)})
 	Mount(rg, NewHandler(NewService(db, outbox), NewPostingService(db, outbox), periodsSvc).
 		WithStock(NewStockBooksService(db, outbox)).
 		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox).WithRebooker(repositories.NewPostingRepo(db))))
