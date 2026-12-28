@@ -302,7 +302,7 @@ func TestGetInvoice_ShowsLinesTotalsAndOverdue(t *testing.T) {
 	assert.Equal(t, []geninvoices.RateTotal{{RateBasisPoints: 900, NetMinor: 2500, VatMinor: 225}}, got.Totals.ByRate)
 }
 
-func TestGetInvoice_ACopiedLineShowsItsAmountsAndAFourDecimalUnitPrice(t *testing.T) {
+func TestGetInvoice_ACopiedLineShowsItsAmountsAndAUnitPriceToTheCent(t *testing.T) {
 	inv := issued()
 	l := invoices.Line{ID: "line-1", Description: "Product E", QuantityMilli: 5000, VATRateBasisPoints: 900}
 	l.SetCopied(913, 82, false)
@@ -313,7 +313,7 @@ func TestGetInvoice_ACopiedLineShowsItsAmountsAndAFourDecimalUnitPrice(t *testin
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	got := decode(t, w)
 	require.Len(t, got.Lines, 1)
-	assert.Equal(t, "1.826", got.Lines[0].UnitPrice)
+	assert.Equal(t, "1.83", got.Lines[0].UnitPrice, "to the cent (#338); the line keeps its 9.13")
 	assert.Equal(t, int64(183), got.Lines[0].UnitPriceMinor)
 	assert.Equal(t, int64(913), got.Lines[0].AmountMinor)
 	assert.Equal(t, int64(913), *got.Lines[0].NetMinor)

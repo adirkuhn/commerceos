@@ -356,5 +356,5 @@ func TestRecordExternal_KeepsTheAmountsALineWasCharged(t *testing.T) {
 	assert.True(t, inv.Lines[0].Copied())
 	assert.Equal(t, int64(545), inv.Totals().Gross, "not 4 x 1.36 = 5.44")
 	assert.Equal(t, int64(500), inv.Totals().Net)
-	assert.Equal(t, int64(13625), inv.Lines[0].UnitPriceE4(inv.PricesIncludeTax))
+	assert.Equal(t, int64(13600), inv.Lines[0].UnitPriceE4(inv.PricesIncludeTax), "shown to the cent (#338), the total stays 5.45")
 }

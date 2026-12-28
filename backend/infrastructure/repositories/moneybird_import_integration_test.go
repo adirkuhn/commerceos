@@ -334,7 +334,7 @@ func TestMoneybirdImport_KeepsTheAmountsMoneybirdCharged(t *testing.T) {
 	assert.Equal(t, int64(545), totals.Gross)
 	assert.Equal(t, int64(450), totals.Net)
 	assert.Equal(t, int64(95), totals.VAT)
-	assert.Equal(t, "1.3625", invoices.DecimalE4(inv.Lines[0].UnitPriceE4(inv.PricesIncludeTax)), "the unit price with its decimals")
+	assert.Equal(t, "1.36", invoices.DecimalE4(inv.Lines[0].UnitPriceE4(inv.PricesIncludeTax)), "the unit price shown to the cent (#338); the totals stay as charged")
 	settled := inv.Settlement(now)
 	assert.Equal(t, invoices.StatePaid, settled.State)
 	assert.Zero(t, settled.Balance)

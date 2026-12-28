@@ -25,7 +25,7 @@ func TestLine_SetCopiedKeepsTheAmountsAndAUnitPriceToShow(t *testing.T) {
 	assert.Equal(t, int64(82), *l.VATMinor)
 	assert.Equal(t, int64(5000), l.QuantityMilli, "the quantity as ordered")
 	assert.Equal(t, int64(183), l.UnitPriceMinor, "9.13 / 5 = 1.826, kept rounded for a by-hand edit")
-	assert.Equal(t, int64(18260), l.UnitPriceE4(false), "1.8260 shown")
+	assert.Equal(t, int64(18300), l.UnitPriceE4(false), "1.83 shown: to the cent (#338)")
 	assert.Equal(t, int64(913), l.AmountAt(false), "the amount is the one charged, not 5 x 1.83")
 	assert.Equal(t, int64(995), l.AmountAt(true))
 	assert.Equal(t, int64(19900), l.UnitPriceE4(true), "9.95 / 5")
@@ -196,4 +196,31 @@ func sign(n int64) int64 {
 		return -1
 	}
 	return 1
+}
+
+// #338: a sales invoice shows its unit prices to the cent. The line keeps
+// the amount charged; 3 x 3.18 still totals 9.55.
+func TestLine_ACopiedLineShowsItsUnitPriceToTheCent(t *testing.T) {
+	a := copied("Product A", 3, 955, 86, 900, false)
+	assert.Equal(t, int64(31800), a.UnitPriceE4(false), "9.55 / 3 = 3.1833 shows 3.18")
+	assert.Equal(t, "3.18", invoices.DecimalE4(a.UnitPriceE4(false)))
+	assert.Equal(t, int64(955), a.AmountAt(false), "the total is the amount charged")
+	assert.Equal(t, int64(318), a.UnitPriceMinor)
+
+	b := copied("Product B", 3, 377, 34, 900, false)
+	assert.Equal(t, "1.26", invoices.DecimalE4(b.UnitPriceE4(false)), "3.77 / 3 = 1.2567")
+	assert.Equal(t, int64(377), b.AmountAt(false))
+
+	// A credit note: negative quantity, same rule.
+	c := invoices.Line{Description: "Product A", QuantityMilli: -3000, VATCodeID: ptr("vat"), VATRateBasisPoints: 900}
+	c.SetCopied(-955, -86, false)
+	assert.Equal(t, "3.18", invoices.DecimalE4(c.UnitPriceE4(false)), "-9.55 / -3")
+	assert.Equal(t, int64(-955), c.AmountAt(false))
+
+	// Saving it unchanged, with the price shown, keeps the amounts.
+	next := invoices.Line{Description: "Product A", QuantityMilli: 3000, UnitPriceMinor: 318, VATCodeID: ptr("vat"), VATRateBasisPoints: 900}
+	kept := invoices.KeepCopied(a, next)
+	require.True(t, kept.Copied())
+	assert.Equal(t, int64(955), *kept.NetMinor)
+	assert.Equal(t, int64(86), *kept.VATMinor)
 }

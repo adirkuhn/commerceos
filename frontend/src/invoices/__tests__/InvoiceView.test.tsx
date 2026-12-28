@@ -484,3 +484,18 @@ describe('InvoiceView documents', () => {
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
   })
 })
+
+// #338: a line copied from an order shows its unit price to the cent; its
+// total stays the amount charged.
+describe('InvoiceView unit prices', () => {
+  it('shows 3 for €9.55 at €3.18 a piece and €9.55 in all', async () => {
+    const inv: Invoice = { ...issued(), lines: [{ id: 'l1', description: 'Product A', quantity_milli: 3000, unit_price_minor: 318, unit_price: '3.18',
+      vat_code_id: 'v9', vat_rate_basis_points: 900, product_id: null, sku_id: null, ledger_account_id: null, amount_minor: 955, net_minor: 955, vat_minor: 86 }] }
+    renderAt(<InvoiceView {...props()} invoice={inv} />, '/invoices/inv-1')
+
+    const row = (await screen.findByText('Product A')).closest('li, tr, div[role="row"]') ?? (await screen.findByText('Product A')).parentElement!.parentElement!
+    expect(within(row as HTMLElement).getByText('€3.18')).toBeInTheDocument()
+    expect(within(row as HTMLElement).getByText('€9.55')).toBeInTheDocument()
+    expect(screen.queryByText('€3.1833')).toBeNull()
+  })
+})

@@ -142,13 +142,15 @@ func (l Line) AmountAt(pricesIncludeTax bool) int64 {
 func (i Invoice) LineAmount(l Line) int64 { return l.AmountAt(i.PricesIncludeTax) }
 
 // UnitPriceE4 is the unit price shown, in ten-thousandths of the currency
-// (1.826 is 18260): a copied line's amount over its quantity, which need
-// not be whole cents; any other line's unit price.
+// (1.83 is 18300), always to the cent (#338): a copied line's amount over
+// its quantity, rounded (9.55 / 3 shows 3.18, the line still totals the
+// 9.55 charged); any other line's unit price. Ten-thousandths keep the
+// shape documents share with incoming ones, which do show 3 or 4 decimals.
 func (l Line) UnitPriceE4(pricesIncludeTax bool) int64 {
 	if !l.Copied() || l.QuantityMilli == 0 {
 		return l.UnitPriceMinor * 100
 	}
-	return roundDiv(l.AmountAt(pricesIncludeTax)*100*1000, l.QuantityMilli)
+	return l.copiedUnitPrice(pricesIncludeTax) * 100
 }
 
 // DecimalE4 writes an amount in ten-thousandths of the currency as a

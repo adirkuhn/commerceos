@@ -9,7 +9,7 @@ function copiedDraft(): Invoice {
   return {
     ...invoice(), status: 'draft', number: '',
     lines: [
-      { id: 'l1', description: 'Product E', quantity_milli: 5000, unit_price_minor: 183, unit_price: '1.826', vat_code_id: 'v9', vat_rate_basis_points: 900,
+      { id: 'l1', description: 'Product E', quantity_milli: 5000, unit_price_minor: 183, unit_price: '1.83', vat_code_id: 'v9', vat_rate_basis_points: 900,
         product_id: null, sku_id: null, ledger_account_id: null, amount_minor: 913, net_minor: 913, vat_minor: 82 },
       { id: 'l2', description: 'Typed', quantity_milli: 1000, unit_price_minor: 250, unit_price: '2.50', vat_code_id: 'v9', vat_rate_basis_points: 900,
         product_id: null, sku_id: null, ledger_account_id: null, amount_minor: 250, net_minor: null, vat_minor: null },
@@ -18,9 +18,9 @@ function copiedDraft(): Invoice {
 }
 
 describe('a draft with lines copied from an order', () => {
-  it('shows the unit price with its decimals and sends the line back unchanged', () => {
+  it('shows the unit price to the cent and sends the line back unchanged', () => {
     const d = draftFrom(copiedDraft(), 'en')
-    expect(d.lines[0].unitPrice).toBe('1.826')
+    expect(d.lines[0].unitPrice).toBe('1.83')
     expect(isCopied(d.lines[0])).toBe(true)
     expect(isCopied(d.lines[1])).toBe(false)
     const { input, errors } = toInput(d)
@@ -55,10 +55,22 @@ describe('switching prices including VAT', () => {
     expect(on.lines[1].unitPrice).toBe('2.50')
 
     const off = withPricesIncludingVAT(on, false)
-    expect(off.lines[0].unitPrice).toBe('1.826')
+    expect(off.lines[0].unitPrice).toBe('1.83')
     expect(isCopied(off.lines[0])).toBe(true)
     expect(toInput(off).input?.lines?.[0]).toMatchObject({ unit_price_minor: 183 })
     expect(off.lines[0].copied).toMatchObject({ net: 913, vat: 82 })
+  })
+
+  // #338: to the cent either way: 9.55 for 3 shows 3.18, 10.41 incl. VAT 3.47.
+  it('shows the price the other way to the cent, the line keeping its amounts', () => {
+    const inv = copiedDraft()
+    inv.lines[0] = { ...inv.lines[0], quantity_milli: 3000, unit_price_minor: 318, unit_price: '3.18', amount_minor: 955, net_minor: 955, vat_minor: 86 }
+    const on = withPricesIncludingVAT(draftFrom(inv, 'en'), true)
+    expect(on.lines[0].unitPrice).toBe('3.47')
+    expect(toInput(on).input?.lines?.[0]).toMatchObject({ unit_price_minor: 347 })
+    const off = withPricesIncludingVAT(on, false)
+    expect(off.lines[0].unitPrice).toBe('3.18')
+    expect(off.lines[0].copied).toMatchObject({ net: 955, vat: 86 })
   })
 
   it('leaves a copied line edited by hand as typed', () => {
