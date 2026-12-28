@@ -93,7 +93,7 @@ func (s *Service) Summary(ctx context.Context) (suspense.Summary, error) {
 		if err != nil {
 			return err
 		}
-		balance, err := s.balance(ctx)
+		account, balance, err := s.balance(ctx)
 		if err != nil {
 			return err
 		}
@@ -106,6 +106,7 @@ func (s *Service) Summary(ctx context.Context) (suspense.Summary, error) {
 			return err
 		}
 		out = suspense.NewSummary(balance, bank, pay)
+		out.AccountID = account
 		return nil
 	})
 	return out, err
@@ -192,25 +193,25 @@ func (s *Service) since(ctx context.Context) (*time.Time, error) {
 	return l.BooksFrom, nil
 }
 
-// balance is the suspense account's balance, debit positive; 0 when the
-// chart has none.
-func (s *Service) balance(ctx context.Context) (int64, error) {
+// balance is the suspense account and its balance, debit positive; ""
+// and 0 when the chart has none.
+func (s *Service) balance(ctx context.Context) (string, int64, error) {
 	accounts, err := s.d.Chart.List(ctx)
 	if err != nil {
-		return 0, err
+		return "", 0, err
 	}
 	holder := ledger.Holder(accounts, ledger.RoleSuspense)
 	if holder == nil {
-		return 0, nil
+		return "", 0, nil
 	}
 	tb, err := s.d.Balances.TrialBalance(ctx, nil, nil, nil)
 	if err != nil {
-		return 0, err
+		return "", 0, err
 	}
 	for _, b := range tb {
 		if b.AccountID == holder.ID {
-			return b.OpeningMinor + b.DebitMinor - b.CreditMinor, nil
+			return holder.ID, b.OpeningMinor + b.DebitMinor - b.CreditMinor, nil
 		}
 	}
-	return 0, nil
+	return holder.ID, 0, nil
 }

@@ -65,6 +65,8 @@ var routeAccess = middleware.RouteAccess{
 		"bank-payment-duplicates":  {Name: "finance"},
 		"bank-rules":               {Name: "finance"},
 		"bank-transactions":        {Name: "finance"},
+		"suspense-account":         {Name: "finance"},
+		"waiting-payments":         {Name: "finance"},
 		"automation-rules":         {Name: "finance"},
 		"payment-batches":          {Name: "finance"},
 		"books-start":              {Name: "finance"},

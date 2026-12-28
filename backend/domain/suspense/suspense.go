@@ -72,6 +72,8 @@ type Totals struct {
 // journal) and what explains it: open bank transactions, waiting
 // payments, and the rest.
 type Summary struct {
+	// AccountID is the suspense account, "" when the chart has none.
+	AccountID    string
 	BalanceMinor int64
 	Bank         Totals
 	Payments     Totals

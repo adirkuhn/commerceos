@@ -156,7 +156,9 @@ func TestSummary_splits_the_suspense_balance_from_the_books_start(t *testing.T) 
 	s, err := f.svc.Summary(ctx())
 
 	require.NoError(t, err)
-	assert.Equal(t, suspense.NewSummary(650, f.reader.bank, f.reader.pay), s)
+	want := suspense.NewSummary(650, f.reader.bank, f.reader.pay)
+	want.AccountID = "susp"
+	assert.Equal(t, want, s)
 	assert.Equal(t, []*time.Time{&booksFrom, &booksFrom}, f.reader.sinceAsk, "what is before the books start is not on the account")
 }
 

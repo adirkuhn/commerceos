@@ -66,6 +66,7 @@ import (
 	genstorefront "github.com/adirkuhn/commerceos/api/storefront"
 	gensupplierissues "github.com/adirkuhn/commerceos/api/supplierissues"
 	gensuppliers "github.com/adirkuhn/commerceos/api/suppliers"
+	gensuspense "github.com/adirkuhn/commerceos/api/suspense"
 	gentax "github.com/adirkuhn/commerceos/api/tax"
 	gentheme "github.com/adirkuhn/commerceos/api/theme"
 	genvatreturn "github.com/adirkuhn/commerceos/api/vatreturn"
@@ -136,6 +137,7 @@ import (
 	storefronthandler "github.com/adirkuhn/commerceos/infrastructure/handlers/storefront"
 	supplierissueshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/supplierissues"
 	supplierhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suppliers"
+	suspensehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/suspense"
 	taxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/tax"
 	themehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/theme"
 	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
@@ -664,6 +666,16 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	assetsGroup.Use(middleware.OpenAPIValidator(assetsSpec))
 	assetsGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	assetshandler.Register(assetsGroup, db, outboxRepo)
+
+	// What waits on the suspense account to be classified, with Financial.
+	suspenseSpec, err := gensuspense.GetSpec()
+	if err != nil {
+		log.Fatalf("suspense: load openapi spec: %v", err)
+	}
+	suspenseGroup := v1.Group("")
+	suspenseGroup.Use(middleware.OpenAPIValidator(suspenseSpec))
+	suspenseGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	suspensehandler.Register(suspenseGroup, db, outboxRepo)
 
 	// The one-off import from Moneybird books into the shop's own books,
 	// so it comes with Financial too.
