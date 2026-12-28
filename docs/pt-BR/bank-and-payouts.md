@@ -1,0 +1,135 @@
+<!-- source: a2b31e1667fe -->
+# Banco, repasses e saldos
+
+Como configurar as contas do banco e dos provedores de pagamento, importar os repasses do Stripe e do Revolut e descobrir por que um saldo está errado. Configuração geral: [configuration.md](configuration.md).
+
+Um **repasse** (*payout*) é o dinheiro que o provedor de pagamento transfere para o seu banco.
+
+## O que os saldos significam
+
+| Conta | Saldo mostrado |
+|---|---|
+| Banco | O que a contabilidade diz, desde o dia em que ela começa. **Pelo extrato** é a soma das transações importadas. Nenhum dos dois é lido do banco em tempo real. |
+| Stripe, Revolut Merchant | Vendas lançadas no provedor, menos tarifas e repasses. É o dinheiro que o provedor ainda deve a você, normalmente alguns dias de vendas. |
+| Caixa | O que a contabilidade diz sobre o caixa. |
+
+O **Total** soma todas elas, então um saldo errado em um provedor deixa o total errado.
+
+Uma venda passa pelas contas assim:
+
+```
+pedido pago ─► fatura + pagamento ─► Stripe / Revolut Merchant ─► repasse ─► banco
+                                                └─► tarifas
+```
+
+Se faltar uma dessas etapas, um saldo fica errado.
+
+## 1. Adicionar as contas
+
+Vá em **Banco ▸ Nova conta**:
+
+- sua conta bancária, tipo **Conta bancária**, com o IBAN
+- **Stripe**, tipo **Provedor de pagamento**, provedor Stripe
+- **Revolut Merchant**, tipo **Provedor de pagamento**, provedor Revolut
+- o caixa da loja, tipo **Caixa**
+
+A conta bancária do Revolut Business e o Revolut Merchant são duas contas diferentes. As vendas com cartão vão primeiro para o Revolut Merchant, e depois o Revolut faz o repasse para a conta bancária.
+
+Configure antes o plano de contas, para que cada conta receba uma conta contábil.
+
+## 2. Trazer as transações do banco
+
+**Conexão automática**
+
+1. Ligue **Configurações ▸ Financeiro ▸ Conexões bancárias ▸ Buscar transações nos bancos**.
+2. Conecte de uma destas formas:
+   - **Enable Banking**, para a maioria dos bancos europeus. Crie um aplicativo em enablebanking.com, adicione a URL de redirecionamento que o CommerceOS mostra, depois digite o ID do aplicativo e envie a chave privada.
+   - **Revolut Business**, com uma chave de API que tenha *Accounts: Read* e *Transactions: Read*. Cole a chave em **Banco ▸ Conexões bancárias**.
+3. As transações são buscadas uma vez por dia. O acesso pelo Enable Banking expira, muitas vezes depois de 90 ou 180 dias. Você é avisado uma semana antes.
+
+Pelo Enable Banking só entram transações concluídas. Pagamentos com cartão pendentes chegam depois, então o saldo pode ser diferente do que o aplicativo do banco mostra por alguns dias.
+
+**Arquivos de extrato**
+
+Use **Banco ▸ Importar extrato**. Arquivos CAMT, MT940 e CSV do Revolut são reconhecidos. Para qualquer outro CSV, escolha as colunas uma vez.
+
+## 3. Importar relatórios de repasses
+
+Um relatório de repasses lista as vendas, os reembolsos e as tarifas de cada repasse. Ao importá-lo, o CommerceOS:
+
+- concilia cada repasse com a transação bancária que o recebeu
+- lança as tarifas do provedor
+- liga as vendas do relatório aos pagamentos no CommerceOS
+
+Um extrato bancário não serve para isso, porque só mostra o valor líquido. Envie os relatórios com regularidade, por exemplo uma vez por mês. Ainda não há importação automática ([#329](https://github.com/adirkuhn/commerceos/issues/329)).
+
+**Stripe**
+
+1. Abra o [relatório Payout reconciliation](https://dashboard.stripe.com/reports/reconciliation). Ele exige que os repasses automáticos estejam ligados no Stripe.
+2. Escolha o período. Comece cerca de uma semana antes do primeiro repasse de que você precisa, para incluir as vendas dele.
+3. Clique em **Download** e escolha **Itemized** e CSV. Não escolha Summary.
+4. No CommerceOS, abra **Banco ▸ Stripe ▸ Importar repasses** e escolha o arquivo.
+
+O arquivo precisa ter as colunas `automatic_payout_id`, `automatic_payout_effective_at`, `balance_transaction_id`, `created`, `currency`, `gross`, `fee` e `reporting_category`. Se puder escolher colunas, inclua `payment_intent_id` e `charge_id`: com elas, a ligação com os pedidos é mais confiável.
+
+**Revolut e outros provedores**
+
+1. Exporte do provedor um CSV das transações de vendas (*merchant*). O menu e os nomes das colunas dependem do provedor.
+2. Confira se cada linha tem **data, valor, ID do repasse (*payout ID*) e tarifa**. Sem o ID do repasse, o arquivo não pode ser usado.
+3. Abra **Banco ▸ Revolut Merchant ▸ Importar repasses** e escolha o arquivo.
+4. Na primeira vez, escolha o que cada coluna contém. O valor é o da venda antes das tarifas. Se houver uma coluna de tipo, marque-a também, para que reembolsos, chargebacks e tarifas sejam reconhecidos.
+
+**Bom saber**
+
+- Importar o mesmo relatório duas vezes não acrescenta nada.
+- Repasses em um exercício fechado ou em um período de IVA já enviado ficam guardados, mas não são lançados. O resultado mostra quais são.
+- "Não tem pagamento correspondente" significa que a venda não está lançada na conta desse provedor. Normalmente o pedido não tem fatura, ou o pagamento está em outra conta.
+
+## 4. Criar regras para os repasses
+
+As regras lançam os novos repasses na conta do provedor mesmo antes de você enviar o relatório. Um relatório importado depois aproveita essa conciliação e acrescenta as tarifas.
+
+Vá em **Banco ▸ Regras ▸ Nova regra**. Crie uma regra por provedor:
+
+| Campo | Stripe | Revolut Merchant |
+|---|---|---|
+| Direção | entrada | entrada |
+| Condição | Contraparte contém `STRIPE` | Descrição contém `Merchant payout` |
+| Então lance em | a conta Stripe | a conta Revolut Merchant |
+| Lançar sozinha na importação | ligado | ligado |
+
+Antes, confira o texto em um repasse real no seu banco: cada banco escreve de um jeito.
+
+As regras só lançam transações importadas depois que a regra foi criada. Para as mais antigas, importe o relatório de repasses ou abra cada transação e concilie à mão.
+
+## 5. Quando um saldo está errado
+
+Compare sempre o mesmo dia e comece pela conta bancária.
+
+| O que você vê | Causa provável | O que fazer |
+|---|---|---|
+| O banco mostra "ainda não lançado", mas todas as transações desde o início da contabilidade estão lançadas | Falta o saldo de abertura. O texto engana ([#327](https://github.com/adirkuhn/commerceos/issues/327)) | Digite o [saldo de abertura](configuration.md#7-saldo-de-abertura) |
+| **Pelo extrato** é diferente do aplicativo do banco | Pagamentos pendentes ou muito recentes, ou uma transação que falta ou está repetida | Espere a próxima busca. Se continuar, compare os saldos de fim de mês com o banco para achar o mês |
+| O saldo de um provedor só cresce | Os repasses não estão ligados ao provedor, ou as tarifas não foram lançadas | Importe os relatórios de repasses e crie as regras |
+| O saldo de um provedor está negativo | Os repasses foram lançados, mas as vendas não | Procure pedidos sem fatura e vendas lançadas em outro provedor |
+| Um provedor está alto demais e outro baixo demais | Vendas lançadas no provedor errado, muitas vezes depois de trocar de maquininha | Veja abaixo |
+| A conta transitória (*Tussenrekeningen*) tem um saldo grande | Há transações bancárias sem conciliação | Concilie-as em **Banco** |
+
+### Descobrir quando você trocou de provedor
+
+Se você não sabe em que dia trocou de maquininha, os repasses mostram. Compare, semana a semana, as vendas do caixa com o que cada provedor repassou. Na semana da troca, os repasses de um provedor caem e os do outro sobem mais ou menos o valor das vendas do caixa.
+
+Lembre que um repasse semanal cobre os dias anteriores a ele e que as tarifas deixam os repasses um pouco menores que as vendas.
+
+### Saldo de abertura depois de enviar o IVA
+
+O CommerceOS recusa um saldo de abertura com data anterior ao início da contabilidade, em um exercício fechado ou em um período de IVA já enviado. Se você já enviou, a primeira data possível é o dia seguinte ao último período enviado. Isso corrige o saldo de hoje, mas os meses anteriores continuam errados. Fale com seu contador antes de fazer isso.
+
+## Rotina mensal
+
+1. Confira se a conexão com o banco continua funcionando.
+2. Importe os relatórios de repasses do Stripe e do Revolut.
+3. Concilie o que ainda está aberto em **Banco**.
+4. Compare cada saldo bancário com o do banco.
+5. Confira se os saldos dos provedores equivalem a alguns dias de vendas.
+6. Só então envie a declaração de IVA.
