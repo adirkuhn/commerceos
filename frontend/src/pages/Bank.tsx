@@ -10,11 +10,13 @@ import { BankAccounts } from '../bank/BankAccounts'
 import { BankRules } from '../bank/BankRules'
 import { SupplierPayments } from '../bank/SupplierPayments'
 import { ProviderPayoutPage } from '../bank/ProviderPayoutPage'
-import { bankAccountPath } from '../bank/bankPaths'
+import { bankAccountPath, TO_CLASSIFY_PATH } from '../bank/bankPaths'
+import { ToClassifyPage } from '../bank/toClassify/ToClassifyPage'
 
 // Bank: the accounts at /bank, one account at /bank/<id> (?tx=<id> opens
 // a transaction to match), the matching rules at /bank/rules, supplier
 // payments at /bank/payments (?pay=<ids> opens a batch of those documents),
+// what waits on the suspense account at /bank/to-classify (?tab=bank|payments),
 // a payment provider's payout at /bank/payouts/<id>, live bank connections
 // at /bank/connections (the bank sends the user back to
 // /bank/connections/callback).
@@ -30,6 +32,9 @@ export default function Bank() {
     const pay = new URLSearchParams(location.search).get('pay')
     const pick = pay ? pay.split(',').filter(Boolean) : undefined
     return <SupplierPayments token={token ?? ''} pick={pick} onBack={() => navigate('/bank')} />
+  }
+  if (id && `/bank/${id}` === TO_CLASSIFY_PATH) {
+    return <ToClassifyPage token={token ?? ''} onBack={() => navigate('/bank')} />
   }
   if (id?.startsWith('payouts/')) {
     const payoutId = id.slice('payouts/'.length)
@@ -52,5 +57,6 @@ export default function Bank() {
   }
   return <BankAccounts token={token ?? ''} onOpen={accountId => navigate(`/bank/${encodeURIComponent(accountId)}`)}
     onRules={() => navigate('/bank/rules')} onPayments={() => navigate('/bank/payments')}
+    onToClassify={() => navigate(TO_CLASSIFY_PATH)}
     onConnections={() => navigate('/bank/connections')} canAdd={canAdd} canImport={canImport} />
 }

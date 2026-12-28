@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PaymentDuplicates } from './PaymentDuplicates'
 import clsx from 'clsx'
-import { Banknote, CreditCard, Landmark, Link2, ListChecks, Plus, Send, Upload, Wallet } from 'lucide-react'
+import { Banknote, CreditCard, Inbox, Landmark, Link2, ListChecks, Plus, Send, Upload, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -28,13 +28,14 @@ function totals(accounts: BankAccount[]): [string, number][] {
 // IBAN in it.
 // canAdd / canImport: whether the user may add an account or import a
 // statement; without them the buttons are left out.
-export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections, canAdd = true, canImport = true }: {
+export function BankAccounts({ token, onOpen, onRules, onPayments, onToClassify, onConnections, canAdd = true, canImport = true }: {
   token: string
   onOpen: (id: string) => void
   canAdd?: boolean
   canImport?: boolean
   onRules?: () => void
   onPayments?: () => void
+  onToClassify?: () => void
   onConnections?: () => void
 }) {
   const { t } = useTranslation('bank')
@@ -70,6 +71,9 @@ export function BankAccounts({ token, onOpen, onRules, onPayments, onConnections
           <p className="text-xs text-ink-4">{t('accounts.intro')}</p>
         </div>
         <div className="ml-auto flex items-center gap-2">
+          {onToClassify && (
+            <button type="button" onClick={onToClassify} className={secondary}><Inbox size={13} /> {t('toClassify.heading')}</button>
+          )}
           {onPayments && (
             <button type="button" onClick={onPayments} className={secondary}><Send size={13} /> {t('payments.heading')}</button>
           )}

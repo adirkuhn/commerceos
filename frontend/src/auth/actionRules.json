@@ -177,6 +177,16 @@
     "rules": ["finance.bank_transaction_matches.create"],
     "routes": ["POST /api/v1/bank-transactions/:id/matches"]
   },
+  "bank.toClassify.match": {
+    "button": "To classify: Match / Find transaction (link a waiting payment to its bank transaction)",
+    "rules": ["finance.bank_transaction_matches.create"],
+    "routes": ["POST /api/v1/bank-transactions/:id/matches"]
+  },
+  "bank.toClassify.bookElsewhere": {
+    "button": "To classify: Book elsewhere (a waiting payment on another account)",
+    "rules": ["finance.waiting_payment_account.update"],
+    "routes": ["PUT /api/v1/waiting-payments/:kind/:payment_id/account"]
+  },
   "incoming.linkPayment": {
     "button": "Incoming document: Link payment (a bank transaction, as matching it from Banking)",
     "rules": ["finance.bank_transaction_matches.create"],

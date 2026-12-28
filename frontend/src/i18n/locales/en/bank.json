@@ -663,5 +663,64 @@
   },
   "bookedOn": {
     "note": "This date is in a closed year or a filed VAT period. The payment is linked now and booked on {{date}}."
+  },
+  "toClassify": {
+    "heading": "To classify",
+    "intro": "What waits on the suspense account: bank transactions nothing explains yet, and payments typed in that wait for their bank transaction.",
+    "back": "Back to bank accounts",
+    "summary": "Suspense account",
+    "balance": "Suspense balance",
+    "bankTotal_one": "{{count}} open bank transaction",
+    "bankTotal_other": "{{count}} open bank transactions",
+    "paymentsTotal_one": "{{count}} waiting payment",
+    "paymentsTotal_other": "{{count}} waiting payments",
+    "other": "Other lines (journal)",
+    "clear": "Nothing waits: the suspense account is clear.",
+    "failed": "Something went wrong. Try again.",
+    "cancel": "Cancel",
+    "search": "Search document, party or note",
+    "tab": {
+      "bank": "Bank transactions",
+      "payments": "Waiting payments"
+    },
+    "direction": {
+      "label": "Direction",
+      "all": "In and out",
+      "in": "Money in",
+      "out": "Money out"
+    },
+    "kind": {
+      "invoice": "Invoice",
+      "incoming": "Incoming document"
+    },
+    "bank": {
+      "empty": "No open bank transactions.",
+      "date": "Date",
+      "account": "Account",
+      "counterparty": "Counterparty",
+      "amount": "Amount",
+      "open": "Open"
+    },
+    "payments": {
+      "empty": "No payments wait for their bank transaction.",
+      "paidOn": "Paid on",
+      "document": "Document",
+      "party": "Party",
+      "amount": "Amount",
+      "match": "Likely bank transaction",
+      "noMatch": "none found",
+      "actions": "Actions",
+      "matchAction": "Match",
+      "matchOne": "Match {{document}} with this bank transaction",
+      "find": "Find transaction",
+      "elsewhere": "Book elsewhere"
+    },
+    "elsewhere": {
+      "title": "Book elsewhere",
+      "intro": "{{document}} · {{party}}: this payment came in no bank account of the shop. Book it on:",
+      "account": "Account",
+      "hint": "For example a partner's private account when it was paid privately, a loan, or a cost. Bank, cash, debtors, creditors, VAT and suspense accounts are not offered.",
+      "book": "Book"
+    }
   }
 }
