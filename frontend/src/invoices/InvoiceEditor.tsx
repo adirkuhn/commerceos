@@ -20,7 +20,7 @@ import { LayoutPicker } from '../layouts/LayoutPicker'
 import { SenderPicker } from '../senders/SenderPicker'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { setInvoiceSender } from '../senders/api'
-import { draftFrom, isCopied, toInput, type DraftErrors, type DraftState } from './draft'
+import { draftFrom, isCopied, toInput, withPricesIncludingVAT, type DraftErrors, type DraftState } from './draft'
 import { InvoiceLinesEditor } from './InvoiceLinesEditor'
 import { AddressBlock, SenderBlock, SummaryBlock } from '../documents/DocumentBlocks'
 import { billingLines, useCustomerBilling } from '../documents/useCustomerBilling'
@@ -310,7 +310,7 @@ export function InvoiceEditor({ token, invoice, onSaved, onIssued, onDeleted, on
               />
               <InvoiceLinesEditor lines={draft.lines} onChange={l => set('lines', l)} vatCodes={vatCodes} accounts={revenue.on ? revenue.accounts : []} currency={currency} errors={errors.lines} pricesIncludeTax={draft.pricesIncludeTax} />
               <SummaryBlock currency={currency} net={live.net_minor} byRate={live.by_rate} gross={live.gross_minor}
-                inclusive={draft.pricesIncludeTax} onInclusive={on => set('pricesIncludeTax', on)} />
+                inclusive={draft.pricesIncludeTax} onInclusive={on => setDraft(d => withPricesIncludingVAT(d, on))} />
               <div>
                 <label htmlFor="invoice-notes" className="sr-only">{t('editor.notes')}</label>
                 <textarea id="invoice-notes" rows={3} value={draft.notes} onChange={e => set('notes', e.target.value)} placeholder={t('editor.notes')}

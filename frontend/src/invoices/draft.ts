@@ -149,3 +149,36 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
   }
   return { input, errors }
 }
+
+// withPricesIncludingVAT switches the draft's prices to with or without
+// VAT (#340). A copied line still as copied keeps its amounts; only the
+// unit price it shows -- and sends, so the server keeps it copied -- is
+// worked out the other way: its amount over its quantity, to 4 decimals.
+export function withPricesIncludingVAT(d: DraftState, on: boolean): DraftState {
+  const lines = d.lines.map(l => {
+    if (!isCopied(l)) return l
+    const qty = parseQuantity(l.copied.quantity)
+    if (!qty) return l
+    const amount = copiedAmount(l.copied, on)
+    const unitPrice = decimalE4(roundDiv(amount * 100 * 1000, qty))
+    const copied = { ...l.copied, unitPrice, unitPriceMinor: roundDiv(amount * 1000, qty) }
+    return { ...l, unitPrice, copied }
+  })
+  return { ...d, pricesIncludeTax: on, lines }
+}
+
+// roundDiv rounds a / b half away from zero, as the server does.
+function roundDiv(a: number, b: number): number {
+  const q = Math.round(Math.abs(a) / Math.abs(b))
+  return Math.sign(a) * Math.sign(b) < 0 ? -q : q
+}
+
+// decimalE4 writes ten-thousandths of the currency with 2 to 4 decimals,
+// as the server's unit_price does (18260 is "1.826").
+function decimalE4(e4: number): string {
+  const sign = e4 < 0 ? '-' : ''
+  const abs = Math.abs(e4)
+  let frac = String(abs % 10000).padStart(4, '0').replace(/0+$/, '')
+  while (frac.length < 2) frac += '0'
+  return `${sign}${Math.floor(abs / 10000)}.${frac}`
+}

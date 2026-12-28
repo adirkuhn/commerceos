@@ -171,3 +171,29 @@ func TestDecimalE4(t *testing.T) {
 	assert.Equal(t, "0.1234", invoices.DecimalE4(1234))
 	assert.Equal(t, "-0.05", invoices.DecimalE4(-500))
 }
+
+// #340: the editor may send the unit price it loaded, from before
+// "prices include VAT" was switched: the line is not edited by that.
+func TestKeepCopied_APriceFromEitherSideOfTheVATSwitchKeepsTheAmounts(t *testing.T) {
+	for _, qty := range []int64{3, -3} {
+		prev := copied("Product A", qty, 955*sign(qty), 86*sign(qty), 900, true) // stored at the incl. VAT price
+		for name, price := range map[string]int64{"excl. VAT": 318, "incl. VAT": 347} {
+			next := prev
+			next.NetMinor, next.VATMinor = nil, nil
+			next.UnitPriceMinor = price
+
+			got := invoices.KeepCopied(prev, next)
+
+			require.True(t, got.Copied(), "qty %d, %s", qty, name)
+			assert.Equal(t, 955*sign(qty), *got.NetMinor)
+			assert.Equal(t, 86*sign(qty), *got.VATMinor)
+		}
+	}
+}
+
+func sign(n int64) int64 {
+	if n < 0 {
+		return -1
+	}
+	return 1
+}
