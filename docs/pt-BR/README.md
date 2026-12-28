@@ -1,4 +1,4 @@
-<!-- source: b8ea22742bc8 -->
+<!-- source: f00cbea8edb5 -->
 # Documentação do CommerceOS
 
 O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, envio, faturas e contabilidade em um só lugar.
@@ -8,6 +8,7 @@ O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, 
 - [Configuração](configuration.md): configurar uma loja, passo a passo
 - [Banco, repasses e saldos](bank-and-payouts.md): contas bancárias, repasses do Stripe e do Revolut e saldos errados
 - [Alterações na embalagem](packing-changes.md): reembolsos, itens adicionados, a fatura e a mensagem ao cliente
+- [Faturar pedidos antigos](past-order-invoices.md): faturar de uma vez os pedidos pagos de antes de uma regra de pedidos, com o pagamento
 - [Alertas de estoque](stock-alerts.md): um e-mail à equipe quando um produto fica com estoque baixo ou sem estoque, uma vez por queda
 - [Mensagens de reembolso](refund-messages.md): um e-mail por reembolso, total ou parcial, com a nota de crédito quando emitida
 - [Mensagens do pacote](parcel-messages.md): um e-mail ou WhatsApp por pacote e etapa, da etiqueta à entrega

@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { fetchPdf, fileNameOf } from '../documents/pdf'
 import { appEnv } from '../config/appEnv'
 import { CodedApiError } from '../api/codedApiError'
-import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, OrderTotalRepair, PaymentInput, Reminder, ReopenCheck, SendRequest } from './types'
+import type { BulkAction, BulkInput, BulkOutcome, DraftInput, ExternalInput, Invoice, InvoiceDuplicateSummary, InvoiceEmail, InvoiceListFilter, InvoicePage, InvoicePayment, InvoiceSend, OrderPayment, OrderTotalRepair, PastOrderOutcome, PastOrdersFilter, PastOrdersPreview, PaymentInput, Reminder, ReopenCheck, SendRequest } from './types'
 import type { DuplicatePair } from '../dedupe/types'
 import { saved } from '../entities/entityCache'
 import { newSendKey, sentOrThrow } from '../documents/sendOnce'
@@ -59,6 +59,17 @@ export function invoiceSalesOrder(token: string, salesOrderId: string): Promise<
 }
 
 // Records money received (negative: paid back); returns the invoice.
+/** Which past orders without an invoice can be invoiced; writes nothing (#326). */
+export function previewPastOrders(token: string, filter: PastOrdersFilter): Promise<PastOrdersPreview> {
+  return codedRequest<PastOrdersPreview>('POST', `${base()}/from-orders/preview`, token, filter)
+}
+
+/** Invoices the orders, issued with their checkout payment; never emailed. */
+export function invoicePastOrders(token: string, salesOrderIds: string[], includeFiledPeriods: boolean): Promise<PastOrderOutcome[]> {
+  return codedRequest<PastOrderOutcome[]>('POST', `${base()}/from-orders`, token,
+    { sales_order_ids: salesOrderIds, include_filed_periods: includeFiledPeriods })
+}
+
 export function recordPayment(token: string, id: string, input: PaymentInput): Promise<Invoice> {
   return saved('invoice', id)(codedRequest<Invoice>('POST', `${base()}/${encodeURIComponent(id)}/payments`, token, input))
 }

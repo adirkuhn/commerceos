@@ -283,6 +283,8 @@ POST /api/v1/invoices/bulk/pdf -> read
 POST /api/v1/invoices/bulk/send -> oms.invoices.send
 POST /api/v1/invoices/external -> oms.invoices.external
 POST /api/v1/invoices/from-order -> oms.invoices.from_order
+POST /api/v1/invoices/from-orders -> oms.invoices.from_orders
+POST /api/v1/invoices/from-orders/preview -> read
 POST /api/v1/invoices/order-total-repair -> oms.invoices.order_total_repair
 POST /api/v1/invoices/payment-preview -> oms.invoices.payment_preview
 POST /api/v1/journal-entries -> finance.journal_entries.create

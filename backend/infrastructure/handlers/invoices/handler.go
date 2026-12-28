@@ -93,6 +93,8 @@ type Handler struct {
 	removal paymentRemoval
 	// refundCredits makes a refund's credit note; nil when svc does not.
 	refundCredits refundCreditMaker
+	// pastOrders invoices past orders in bulk; nil when svc does not.
+	pastOrders pastOrderInvoicer
 }
 
 func NewHandler(svc service, docs documentsUC) *Handler {
@@ -102,6 +104,9 @@ func NewHandler(svc service, docs documentsUC) *Handler {
 	}
 	if r, ok := svc.(refundCreditMaker); ok {
 		h.refundCredits = r
+	}
+	if p, ok := svc.(pastOrderInvoicer); ok {
+		h.pastOrders = p
 	}
 	return h
 }
@@ -147,6 +152,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 		WithOrderRefunds(repositories.NewSalesOrderRefundRepo(db)).
 		WithRefundCredits(repositories.NewSalesOrderRefundRepo(db)).
 		WithAddedLines(repositories.NewInvoiceAddedLineRepo()).
+		WithPastOrders(repositories.NewPastOrdersRepo()).
 		WithOrderPayments(appinvoices.OrderPayments{Bookings: repositories.NewPaymentMethodRepo(db),
 			Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Locks: repositories.NewPeriodsRepo(db)})
 }
@@ -621,7 +627,7 @@ func fail(c *gin.Context, err error) {
 		errors.Is(err, invoices.ErrSendMethod), errors.Is(err, invoices.ErrSendNoRecipient), errors.Is(err, invoices.ErrSendInvalidRecipient),
 		errors.Is(err, invoices.ErrSendTooManyRecipients), errors.Is(err, invoices.ErrSendSubject), errors.Is(err, invoices.ErrSendMessageTooLong),
 		errors.Is(err, invoices.ErrSendTime), errors.Is(err, invoices.ErrSendKey), errors.Is(err, invoices.ErrBulkEmpty), errors.Is(err, invoices.ErrBulkTooMany),
-		errors.Is(err, invoices.ErrBulkNoPDF), errors.Is(err, fx.ErrExchangeRateNotFound), errors.Is(err, fx.ErrInvalidRate):
+		errors.Is(err, invoices.ErrBulkNoPDF), errors.Is(err, invoices.ErrPastOrdersRange), errors.Is(err, fx.ErrExchangeRateNotFound), errors.Is(err, fx.ErrInvalidRate):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 	default:
 		log.Printf("invoices: %v", err)

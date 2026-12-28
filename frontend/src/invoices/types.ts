@@ -396,3 +396,38 @@ export interface OrderTotalRepair {
   checked: number
   cases: OrderTotalRepairCase[]
 }
+
+/** Past orders to invoice in bulk (#326): placed from..to, both included. */
+export interface PastOrdersFilter {
+  from: string
+  to: string
+  sources?: string[]
+  payment_methods?: string[]
+}
+
+/** One order as the preview sees it: ready, or error_code says why not. */
+export interface PastOrderCheck {
+  sales_order_id: string
+  number: string
+  source: string
+  payment_method: string
+  currency: string
+  occurred_at: string
+  total_minor_units: number
+  ready: boolean
+  error_code?: string
+}
+
+export interface PastOrdersPreview {
+  orders: PastOrderCheck[]
+  /** The range holds more orders than one run takes (200). */
+  more: boolean
+}
+
+/** One order's run: its invoice, or why none. */
+export interface PastOrderOutcome {
+  sales_order_id: string
+  ok: boolean
+  invoice_id?: string
+  error_code?: string
+}

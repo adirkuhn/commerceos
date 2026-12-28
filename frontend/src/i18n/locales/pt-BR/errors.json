@@ -595,6 +595,8 @@
   "INVOICE_TOO_MANY_LINES": "Uma fatura tem no máximo 500 linhas.",
   "INVOICE_ORDER_ALREADY_INVOICED": "Este pedido já tem uma fatura.",
   "INVOICE_ORDER_FULLY_REFUNDED": "Todos os itens deste pedido foram reembolsados: não há nada a faturar.",
+  "INVOICE_ORDER_IN_FILED_PERIOD": "Este pedido é de um período de IVA já declarado ou de um ano fechado: o IVA entraria no período atual.",
+  "INVOICE_PAST_ORDERS_INVALID_RANGE": "Escolha um período: o início no mesmo dia ou antes do fim.",
   "INVOICE_UNKNOWN_VAT_CODE": "Escolha um dos seus códigos de IVA de venda.",
   "INVOICE_INVALID_LANGUAGE": "Escolha inglês, holandês ou português para a fatura.",
   "INVOICE_NOT_ISSUED": "Isso só é possível numa fatura emitida.",

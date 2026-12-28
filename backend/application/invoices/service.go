@@ -100,6 +100,8 @@ type Service struct {
 	// added is nil when items added to an order after its invoice was
 	// issued are left alone (WithAddedLines).
 	added invoices.AddedLineRepository
+	// pastOrders lists past orders to invoice in bulk (#326).
+	pastOrders invoices.PastOrderLister
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -867,6 +869,42 @@ type OrderTerms struct {
 func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms OrderTerms) (*invoices.Invoice, error) {
 	var out invoices.Invoice
 	err := tenant.WithTenant(ctx, s.db, func(ctx context.Context) error {
+		var err error
+		out, err = s.draftFromOrder(ctx, salesOrderID, terms)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("invoiceOrder: %w", err)
+	}
+	return &out, nil
+}
+
+// draftFromOrder is FromOrderUnder in the caller's tenant transaction.
+func (s *Service) draftFromOrder(ctx context.Context, salesOrderID string, terms OrderTerms) (invoices.Invoice, error) {
+	inv, err := s.buildFromOrder(ctx, salesOrderID, terms)
+	if err != nil {
+		return invoices.Invoice{}, err
+	}
+	return inv, s.saveOrderDraft(ctx, &inv)
+}
+
+// saveOrderDraft stores a draft buildFromOrder made.
+func (s *Service) saveOrderDraft(ctx context.Context, inv *invoices.Invoice) error {
+	if err := s.repo.Create(ctx, inv); err != nil {
+		return err
+	}
+	if err := s.recordCreated(ctx, *inv); err != nil {
+		return err
+	}
+	// Made net of the order's refunds: they are recorded on it.
+	return s.linkOrderRefunds(ctx, *inv.SalesOrderID, inv.ID)
+}
+
+// buildFromOrder is the order's draft, not stored yet; an order with an
+// invoice already has none (ErrOrderAlreadyInvoiced).
+func (s *Service) buildFromOrder(ctx context.Context, salesOrderID string, terms OrderTerms) (invoices.Invoice, error) {
+	var out invoices.Invoice
+	err := func() error {
 		if _, err := s.invoiceOfOrder(ctx, salesOrderID); err == nil {
 			return invoices.ErrOrderAlreadyInvoiced
 		} else if !errors.Is(err, invoices.ErrNotFound) {
@@ -908,20 +946,10 @@ func (s *Service) FromOrderUnder(ctx context.Context, salesOrderID string, terms
 		if walkIn {
 			inv.BillTo.Name = firstOf(strings.TrimSpace(terms.WalkInName), walkInLabel.in(inv.Language))
 		}
-		if err := s.repo.Create(ctx, &inv); err != nil {
-			return err
-		}
 		out = inv
-		if err := s.recordCreated(ctx, inv); err != nil {
-			return err
-		}
-		// Made net of the order's refunds: they are recorded on it.
-		return s.linkOrderRefunds(ctx, order.ID, inv.ID)
-	})
-	if err != nil {
-		return nil, fmt.Errorf("invoiceOrder: %w", err)
-	}
-	return &out, nil
+		return nil
+	}()
+	return out, err
 }
 
 // extraLabel words an order's shipping or fee line in the invoice's
