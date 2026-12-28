@@ -739,7 +739,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	customersGroup := v1.Group("")
 	customersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
 	customersGroup.Use(middleware.OpenAPIValidator(customersSpec))
-	customershandler.Register(customersGroup, db)
+	customershandler.Register(customersGroup, db, cfg.IntegrationsEncryptionSecret)
 
 	dashboardSpec, err := gendashboard.GetSpec()
 	if err != nil {

@@ -13,8 +13,10 @@ import (
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	appparties "github.com/adirkuhn/commerceos/application/parties"
+	appwhatsapp "github.com/adirkuhn/commerceos/application/whatsapp"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
+	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/patch"
@@ -48,6 +50,7 @@ type Handler struct {
 	companyNames                 companyNames
 	languages                    customerLanguages
 	contact                      contactPreferences
+	phones                       phoneUseCases
 	listCustomers                listCustomersUC
 	createCustomer               createCustomerUC
 	updateCustomer               updateCustomerUC
@@ -73,7 +76,9 @@ var _ gencustomers.ServerInterface = (*Handler)(nil)
 
 // Register is the production wiring: creates the repo + use cases, then
 // mounts the generated routes (matching the OpenAPI spec exactly).
-func Register(rg gin.IRouter, db *gorm.DB) {
+// Register serves the customer routes; encryptionSecret opens the shop's
+// WhatsApp connection to send one-time codes.
+func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 	customerRepo := repositories.NewCustomerRepo(db)
 	personRepo := repositories.NewCustomerContactPersonRepo(db)
 	addressRepo := repositories.NewCustomerShippingAddressRepo(db)
@@ -106,6 +111,10 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 	contactChanges := repositories.NewCustomerContactChangeRepo()
 	h.WithContactPreferences(appcustomers.NewSetContactPreferenceUseCase(db, customerRepo, contactChanges, outboxRepo),
 		appcustomers.NewListContactChangesUseCase(db, customerRepo, contactChanges))
+	phones := appcustomers.PhoneDeps{DB: db, Customers: customerRepo, Verifications: repositories.NewCustomerPhoneVerificationRepo(),
+		Changes: contactChanges, Outbox: outboxRepo,
+		WhatsApp: appwhatsapp.NewTextSender(db, repositories.NewConnectionRepo(db), evolutionapi.NewClientFactory(), encryptionSecret)}
+	h.WithPhones(appcustomers.NewSendPhoneCodeUseCase(phones), appcustomers.NewConfirmPhoneUseCase(phones), appcustomers.NewStopWhatsAppUseCase(phones))
 	gencustomers.RegisterHandlers(rg, h)
 }
 

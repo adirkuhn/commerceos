@@ -10,6 +10,15 @@ const (
 	ContactFieldTrackingChannel = "tracking_channel"
 	ContactFieldPhone           = "phone_e164"
 	ContactFieldEmail           = "email"
+	// ContactFieldWhatsApp is whether WhatsApp is used: WhatsAppConfirmed
+	// or WhatsAppStopped.
+	ContactFieldWhatsApp = "whatsapp"
+)
+
+// The values of a ContactFieldWhatsApp change.
+const (
+	WhatsAppConfirmed = "confirmed"
+	WhatsAppStopped   = "stopped"
 )
 
 // ContactChange is one change of a customer's contact details or

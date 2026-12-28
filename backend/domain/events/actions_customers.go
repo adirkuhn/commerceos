@@ -11,6 +11,12 @@ var (
 		"A customer changed (changes: woo_customer_id, role, ship_to_billing, customer_type, company_name, client_number, kvk_number, vat_number, payment_term_days, document_language). data.changed_fields: personal fields that changed (email, first_name, last_name, username, billing, shipping, avatar_url, customer_note), names only. data.reason from_order (with data.sales_order_id): a webshop order's VAT number was copied onto a customer that had none (changes: vat_number). data.reason from_billing_company (with data.source: customers or orders, the webshop import, or repair, the shop's company-name repair): a customer without a company name took its billing company as one; its type is not changed (changes: company_name). data.reason language_set: staff set the customer's language (documents and messages), for one or many customers at once; data.reason language_from_order (with data.sales_order_id): an order placed in a language filled in a customer that had none; data.reason language_from_message (with data.sales_order_id): staff chose a language for a message about the order and asked to remember it (changes: document_language).")
 	CustomerContactPreferenceChanged = defineAction("customers.customer.contact_preference_changed",
 		"How a customer wants to be told about their shipments changed (#344): email, whatsapp or both (changes: tracking_channel). The change is in the customer's contact history too.")
+	CustomerPhoneCodeSent = defineAction("customers.customer.phone_code_sent",
+		"A one-time code was sent by WhatsApp to a number the customer gave, to confirm it is theirs (#344). data: verification_id. The number is not in the event.")
+	CustomerPhoneConfirmed = defineAction("customers.customer.phone_confirmed",
+		"The customer confirmed a WhatsApp number with its one-time code; it is now their number and WhatsApp may reach them (#344). data: verification_id. The number is in the customer's contact history, not in the event.")
+	CustomerWhatsAppStopped = defineAction("customers.customer.whatsapp_stopped",
+		"The customer asked for no more WhatsApp messages: their number is no longer used until confirmed again, and shipment updates go by email (#344; changes: tracking_channel).")
 	CustomerDeleted = defineAction("customers.customer.deleted",
 		"A customer was deleted. data: woo_customer_id; merged_into when it was merged into another (customers.customer.merged).")
 	CustomerMerged = defineAction("customers.customer.merged",
