@@ -14,7 +14,9 @@ var (
 	CustomerPhoneCodeSent = defineAction("customers.customer.phone_code_sent",
 		"A one-time code was sent by WhatsApp to a number the customer gave, to confirm it is theirs (#344). data: verification_id. The number is not in the event.")
 	CustomerPhoneConfirmed = defineAction("customers.customer.phone_confirmed",
-		"The customer confirmed a WhatsApp number with its one-time code; it is now their number and WhatsApp may reach them (#344). data: verification_id. The number is in the customer's contact history, not in the event.")
+		"The customer confirmed a WhatsApp number, with its one-time code or by sending the shop a confirmation link from it; it is now their number and WhatsApp may reach them (#344). data: verification_id, method (code, link). The number is in the customer's contact history, not in the event.")
+	CustomerPhoneLinkCreated = defineAction("customers.customer.phone_link_created",
+		"A WhatsApp confirmation link was made for the customer: they confirm their number by sending the shop the message it opens (#344). data: verification_id.")
 	CustomerWhatsAppStopped = defineAction("customers.customer.whatsapp_stopped",
 		"The customer asked for no more WhatsApp messages: their number is no longer used until confirmed again, and shipment updates go by email (#344; changes: tracking_channel).")
 	CustomerDeleted = defineAction("customers.customer.deleted",

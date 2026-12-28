@@ -2,6 +2,8 @@ package integrations
 
 import (
 	"github.com/adirkuhn/commerceos/infrastructure/httperrs"
+	"context"
+	"errors"
 	"log"
 	"net/http"
 
@@ -10,6 +12,7 @@ import (
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	gencallback "github.com/adirkuhn/commerceos/api/integrationscallback"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
+	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
@@ -134,6 +137,34 @@ func (h *Handler) SetWhatsAppTestMode(c *gin.Context, id genintegrations.Id) {
 		testPhone = *req.TestPhoneE164
 	}
 	conn, err := h.setWhatsAppTestMode.Execute(c.Request.Context(), id, req.Enabled, testPhone)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	middleware.OK(c, toGenConnection(*conn))
+}
+
+// setWhatsAppShopNumberUC sets the shop's own WhatsApp number (#344).
+type setWhatsAppShopNumberUC interface {
+	Execute(ctx context.Context, connectionID, phone string) (*integrationsDomain.Connection, error)
+}
+
+// WithWhatsAppShopNumber serves setting the shop's own WhatsApp number.
+func (h *Handler) WithWhatsAppShopNumber(uc setWhatsAppShopNumberUC) *Handler {
+	h.setWhatsAppShopNumber = uc
+	return h
+}
+
+func (h *Handler) SetWhatsAppShopNumber(c *gin.Context, id genintegrations.Id) {
+	var req genintegrations.SetWhatsAppShopNumberRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	conn, err := h.setWhatsAppShopNumber.Execute(c.Request.Context(), id, req.Phone)
+	if errors.Is(err, customersDomain.ErrInvalidPhone) {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
 	if err := mapError(c, err); err != nil {
 		return
 	}
@@ -311,6 +342,7 @@ func toGenConnection(c integrationsDomain.Connection) genintegrations.Connection
 		BolShippingCostMinorUnits: c.BolShippingCostMinorUnits,
 		WhatsappTestModeEnabled:   &c.WhatsAppTestModeEnabled,
 		WhatsappTestPhoneE164:     c.WhatsAppTestPhoneE164,
+		WhatsappShopPhoneE164:     c.WhatsAppShopPhoneE164,
 		WhatsappAiParsingEnabled:  &c.WhatsAppAIParsingEnabled,
 		WhatsappInstanceName:      whatsappInstanceName,
 		WooVatNumberMetaKeys:      wooVATNumberMetaKeys,

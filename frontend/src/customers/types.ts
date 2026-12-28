@@ -25,7 +25,7 @@ export type TrackingChannel = 'email' | 'whatsapp' | 'both'
 // ContactChange is one change in a customer's contact history.
 export interface ContactChange {
   id: string
-  field: 'tracking_channel' | 'phone_e164' | 'email'
+  field: 'tracking_channel' | 'phone_e164' | 'email' | 'whatsapp'
   old_value: string
   new_value: string
   actor: string

@@ -20,7 +20,27 @@
     "fields": {
       "tracking_channel": "Verzendupdates",
       "phone_e164": "WhatsApp-nummer",
-      "email": "E-mail"
+      "email": "E-mail",
+      "whatsapp": "WhatsApp"
+    },
+    "whatsappStates": {
+      "confirmed": "bevestigd",
+      "stopped": "gestopt"
+    },
+    "confirm": {
+      "byLink": "Bevestigen met WhatsApp-link",
+      "byCode": "Code sturen",
+      "linkHint": "Stuur deze link naar de klant. Die opent hem op de telefoon en verstuurt het bericht: het nummer is bevestigd. Geldig tot {{date}}, één keer.",
+      "copy": "Link kopiëren",
+      "copied": "Gekopieerd",
+      "open": "Openen",
+      "phone": "Nummer met landcode",
+      "send": "Code sturen",
+      "code": "Code gestuurd naar {{phone}}",
+      "submit": "Bevestigen",
+      "again": "Ander nummer",
+      "stop": "WhatsApp stoppen",
+      "stopHint": "Geen WhatsApp-berichten meer naar deze klant; updates over de zending gaan per e-mail. De klant kan ook STOP antwoorden."
     }
   },
   "detail": {

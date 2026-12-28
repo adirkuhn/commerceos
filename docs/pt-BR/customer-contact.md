@@ -1,4 +1,4 @@
-<!-- source: 7f0d59cb4aaf -->
+<!-- source: 67d176bc46cf -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -29,6 +29,25 @@ Um número não confirmado nunca é usado, em nenhuma mensagem.
 
 - O cliente que escreveu para a loja pelo WhatsApp tem esse número confirmado. Ele recebe as atualizações de envio por e-mail e WhatsApp até escolher outra coisa. Isso vale também para clientes que já tinham número antes deste recurso: nada muda para eles.
 - Um número de um pedido da loja virtual ou do endereço de cobrança não é um número de WhatsApp e não é usado.
+- Um número que a equipe confirma com o cliente, por link ou por código (abaixo).
+
+## Confirmar um número de WhatsApp
+
+Abra o cliente: **Preferências de contato** oferece dois jeitos. Donos e administradores podem usar os dois; outro usuário precisa de `contacts.customer_whatsapp_verifications.create` (e `.confirm` para o código).
+
+**Por link do WhatsApp** (o jeito fácil). O CommerceOS cria um link; envie ao cliente por e-mail ou chat, ou abra no celular dele. Ele abre o WhatsApp com uma mensagem curta para a loja, como `CONFIRM-K7QM2XPA`. Quando o cliente envia, o número de onde ela vem passa a ser o número confirmado dele, e ele recebe uma resposta de agradecimento. Ninguém digita nada. Um link vale uma vez, por 24 horas.
+
+**Por código** (ao telefone com o cliente). Informe o número com o código do país (`+31 6 12345678`) e escolha **Enviar código**. O cliente recebe um código de seis dígitos no WhatsApp e lê para você. O código vale 10 minutos e aceita 5 tentativas. No máximo 3 códigos por hora vão para um número, e 5 para um cliente.
+
+Nos dois casos, um número que já pertence a outro cliente é recusado: se forem a mesma pessoa, junte os dois clientes. Cada confirmação fica no histórico de contato.
+
+### Configuração: o número de WhatsApp da loja
+
+Os links precisam do número de WhatsApp da própria loja, para o qual os clientes escrevem. Defina em **Integrações ▸ WhatsApp ▸ Número do WhatsApp** (`integrations.connections.whatsapp_number`). Os códigos precisam só de uma conexão de WhatsApp funcionando.
+
+## Parar o WhatsApp
+
+O cliente que responde **STOP** (ou PARAR, STOPPEN) do número confirmado não recebe mais mensagens por WhatsApp; a equipe pode fazer o mesmo com **Parar WhatsApp** (`contacts.customer_whatsapp.stop`). As atualizações de envio passam a ir por e-mail. O número é mantido, então as mensagens que o cliente ainda escrever continuam sendo dele, mas nada é enviado para ele até ser confirmado de novo.
 
 ## Definir a escolha
 
@@ -42,6 +61,5 @@ Abra o cliente e use **Preferências de contato ▸ Atualizações de envio**. D
 
 A issue [#344](https://github.com/adirkuhn/commerceos/issues/344) acrescenta, em etapas seguintes:
 
-- confirmar um número de WhatsApp com um código de uso único, e parar as mensagens por WhatsApp
 - trocar o e-mail como um pedido que o cliente confirma e a equipe aprova
 - uma API para o servidor de uma loja virtual ler e alterar isso

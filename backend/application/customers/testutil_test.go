@@ -29,6 +29,22 @@ func newMockGormDB(t *testing.T) *gorm.DB {
 	return gormDB
 }
 
+// newMockGormDBTxs is newMockGormDB for a use case that opens n transactions.
+func newMockGormDBTxs(t *testing.T, n int) *gorm.DB {
+	t.Helper()
+	mockDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	t.Cleanup(func() { mockDB.Close() })
+	gormDB, err := gorm.Open(postgres.New(postgres.Config{Conn: mockDB}), &gorm.Config{})
+	require.NoError(t, err)
+	for range n {
+		mock.ExpectBegin()
+		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
+		mock.ExpectCommit()
+	}
+	return gormDB
+}
+
 // ── Stub repo ────────────────────────────────────────────────────────────────
 
 type stubCustomerRepo struct {

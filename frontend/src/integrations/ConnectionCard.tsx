@@ -24,6 +24,7 @@ export const PROVIDER_CARD_ACTIONS: Record<string, CardAction[]> = {
   openrouteservice: [{ kind: 'test' }],
   [SHIPPING_PROVIDERS.postnl]: [panel(configure, 'settings')],
   whatsapp: [
+    panel(() => i18next.t('integrations:card.shopNumber'), 'shop-number'),
     panel(() => i18next.t('integrations:card.testMode'), 'test-mode'),
     panel(() => i18next.t('integrations:card.aiParsing'), 'ai-parsing'),
     panel(() => i18next.t('integrations:card.editCredentials'), 'credentials'),

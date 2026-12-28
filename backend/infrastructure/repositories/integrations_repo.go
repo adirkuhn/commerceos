@@ -37,6 +37,7 @@ type integrationConnectionModel struct {
 	// ("column \"whats_app_test_mode_enabled\" ... does not exist").
 	WhatsAppTestModeEnabled  bool    `gorm:"column:whatsapp_test_mode_enabled;not null;default:false"`
 	WhatsAppTestPhoneE164    *string `gorm:"column:whatsapp_test_phone_e164"`
+	WhatsAppShopPhoneE164    *string `gorm:"column:whatsapp_shop_phone_e164"`
 	WhatsAppAIParsingEnabled bool    `gorm:"column:whatsapp_ai_parsing_enabled;not null;default:false"`
 	// Explicit column names for the same reason as WhatsApp above: the
 	// default namer would split "PostNL" into "post_nl".
@@ -85,6 +86,7 @@ func (r *ConnectionRepo) Create(ctx context.Context, c *integrationsDomain.Conne
 		EmailFrom:                 c.EmailFrom,
 		WhatsAppTestModeEnabled:   c.WhatsAppTestModeEnabled,
 		WhatsAppTestPhoneE164:     c.WhatsAppTestPhoneE164,
+		WhatsAppShopPhoneE164:     c.WhatsAppShopPhoneE164,
 		WhatsAppAIParsingEnabled:  c.WhatsAppAIParsingEnabled,
 		PostNLCustomerCode:        c.PostNLCustomerCode,
 		PostNLCustomerNumber:      c.PostNLCustomerNumber,
@@ -150,6 +152,7 @@ func (r *ConnectionRepo) Update(ctx context.Context, c *integrationsDomain.Conne
 			"bol_shipping_cost_minor_units": c.BolShippingCostMinorUnits,
 			"whatsapp_test_mode_enabled":    c.WhatsAppTestModeEnabled,
 			"whatsapp_test_phone_e164":      c.WhatsAppTestPhoneE164,
+			"whatsapp_shop_phone_e164":      c.WhatsAppShopPhoneE164,
 			"whatsapp_ai_parsing_enabled":   c.WhatsAppAIParsingEnabled,
 			"postnl_customer_code":          c.PostNLCustomerCode,
 			"postnl_customer_number":        c.PostNLCustomerNumber,
@@ -209,6 +212,7 @@ func toConnectionDomain(m integrationConnectionModel) *integrationsDomain.Connec
 		EmailFrom:                 m.EmailFrom,
 		WhatsAppTestModeEnabled:   m.WhatsAppTestModeEnabled,
 		WhatsAppTestPhoneE164:     m.WhatsAppTestPhoneE164,
+		WhatsAppShopPhoneE164:     m.WhatsAppShopPhoneE164,
 		WhatsAppAIParsingEnabled:  m.WhatsAppAIParsingEnabled,
 		PostNLCustomerCode:        m.PostNLCustomerCode,
 		PostNLCustomerNumber:      m.PostNLCustomerNumber,

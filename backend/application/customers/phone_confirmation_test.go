@@ -3,6 +3,7 @@ package customers_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -10,8 +11,8 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 )
 
@@ -26,6 +27,7 @@ type phoneWorld struct {
 	sendErr   error
 	now       time.Time
 	recent    [2]int
+	shop      string
 }
 
 func newPhoneWorld() *phoneWorld {
@@ -60,12 +62,11 @@ func (w *phoneWorld) Update(_ context.Context, c *customersDomain.Customer) erro
 }
 
 func (w *phoneWorld) Create(_ context.Context, v *customersDomain.PhoneVerification) error {
-	v.ID = "v-1"
+	v.ID = fmt.Sprintf("v-%d", len(w.codes)+1)
 	cp := *v
 	w.codes[v.ID] = &cp
 	return nil
 }
-
 
 func (w *phoneWorld) Save(_ context.Context, v *customersDomain.PhoneVerification) error {
 	cp := *v
@@ -111,7 +112,7 @@ func (v verifications) CountSince(ctx context.Context, phone, customerID string,
 
 func (w *phoneWorld) deps(t *testing.T) appcustomers.PhoneDeps {
 	return appcustomers.PhoneDeps{DB: newMockGormDB(t), Customers: w, Verifications: verifications{w}, Changes: w.changes,
-		WhatsApp: w, Outbox: w.outbox, Now: func() time.Time { return w.now }}
+		WhatsApp: w, Shop: w, Outbox: w.outbox, Now: func() time.Time { return w.now }}
 }
 
 // sentCode is the code in the last WhatsApp text.
@@ -259,4 +260,112 @@ func TestStopWhatsApp(t *testing.T) {
 	_, err = appcustomers.NewStopWhatsAppUseCase(w.deps(t)).Execute(context.Background(), "c-1", "user-1")
 	require.NoError(t, err)
 	assert.Len(t, w.changes.added, 2)
+}
+
+func (w *phoneWorld) ShopNumber(context.Context) (string, error) {
+	if w.shop == "" {
+		return "", customersDomain.ErrWhatsAppShopNumberMissing
+	}
+	return w.shop, nil
+}
+
+func (v verifications) FindLink(_ context.Context, hash []byte) (*customersDomain.PhoneVerification, error) {
+	for _, p := range v.w.codes {
+		if p.Method == customersDomain.MethodLink && string(p.CodeHash) == string(hash) {
+			cp := *p
+			return &cp, nil
+		}
+	}
+	return nil, customersDomain.ErrPhoneVerificationNotFound
+}
+
+// #344: the customer opens the link and sends the message: the number it
+// comes from is theirs, nobody types a code.
+func TestPhoneLink_confirmsTheSendersNumber(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	w.shop = "31201234567"
+	link, err := appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)).Execute(ctx, "c-1")
+	require.NoError(t, err)
+	assert.Contains(t, link.URL, "https://wa.me/31201234567?text=CONFIRM-")
+	assert.Equal(t, w.now.Add(customersDomain.PhoneLinkTTL), link.ExpiresAt)
+
+	reply, handled, err := appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", "Oi! "+link.Text)
+	require.NoError(t, err)
+	assert.True(t, handled)
+	assert.Contains(t, reply, "Dit nummer is bevestigd", "in the customer's language")
+	assert.True(t, w.customers["c-1"].PhoneConfirmed())
+	assert.Equal(t, "31612345678", w.customers["c-1"].PhoneE164)
+	require.Len(t, w.changes.added, 1)
+	assert.Equal(t, appcustomers.LinkActor, w.changes.added[0].Actor)
+	assert.Equal(t, []string{"customers.customer.phone_link_created", "customers.customer.phone_confirmed"}, w.outbox.Subjects())
+
+	reply, handled, err = appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", link.Text)
+	require.NoError(t, err)
+	assert.True(t, handled)
+	assert.Contains(t, reply, "niet meer geldig", "a used link")
+}
+
+func TestPhoneLink_refusals(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	_, err := appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)).Execute(ctx, "c-1")
+	assert.ErrorIs(t, err, customersDomain.ErrWhatsAppShopNumberMissing)
+
+	_, handled, err := appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", "Tem polvilho?")
+	require.NoError(t, err)
+	assert.False(t, handled, "not a confirmation: the bot answers it")
+
+	reply, handled, err := appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", "CONFIRM-ABCDEFGH")
+	require.NoError(t, err)
+	assert.True(t, handled)
+	assert.Contains(t, reply, "no longer valid", "an unknown token")
+
+	w.shop = "31201234567"
+	link, err := appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)).Execute(ctx, "c-1")
+	require.NoError(t, err)
+	w.customers["c-2"] = &customersDomain.Customer{ID: "c-2", PhoneE164: "31612345678"}
+	reply, _, err = appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", link.Text)
+	require.NoError(t, err)
+	assert.Contains(t, reply, "ander account", "another customer's number")
+	assert.Nil(t, w.customers["c-1"].PhoneConfirmedAt)
+
+	w.now = w.now.Add(customersDomain.PhoneLinkTTL)
+	delete(w.customers, "c-2")
+	reply, _, err = appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", link.Text)
+	require.NoError(t, err)
+	assert.Contains(t, reply, "niet meer geldig", "expired")
+	assert.Nil(t, w.customers["c-1"].PhoneConfirmedAt)
+}
+
+// #344: STOP from the customer's confirmed number stops WhatsApp.
+func TestStopWhatsAppByMessage(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	at := w.now
+	w.customers["c-1"] = &customersDomain.Customer{ID: "c-1", PhoneE164: "31612345678", PhoneConfirmedAt: &at,
+		TrackingChannel: customersDomain.TrackingWhatsApp, Invoicing: customersDomain.Invoicing{Language: "pt-BR"}}
+
+	_, handled, err := appcustomers.NewStopWhatsAppByMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", "Tem polvilho?")
+	require.NoError(t, err)
+	assert.False(t, handled)
+
+	_, handled, err = appcustomers.NewStopWhatsAppByMessageUseCase(w.deps(t)).Execute(ctx, "31699999999", "STOP")
+	require.NoError(t, err)
+	assert.False(t, handled, "no customer's number")
+
+	reply, handled, err := appcustomers.NewStopWhatsAppByMessageUseCase(newStopDeps(t, w)).Execute(ctx, "31612345678", "stop")
+	require.NoError(t, err)
+	assert.True(t, handled)
+	assert.Contains(t, reply, "e-mail")
+	assert.False(t, w.customers["c-1"].PhoneConfirmed())
+	assert.Equal(t, customersDomain.TrackingEmail, w.customers["c-1"].TrackingChannel)
+	assert.Equal(t, appcustomers.LinkActor, w.changes.added[0].Actor)
+}
+
+// newStopDeps: finding the customer and stopping are two transactions.
+func newStopDeps(t *testing.T, w *phoneWorld) appcustomers.PhoneDeps {
+	d := w.deps(t)
+	d.DB = newMockGormDBTxs(t, 2)
+	return d
 }

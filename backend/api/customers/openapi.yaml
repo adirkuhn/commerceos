@@ -336,6 +336,30 @@ paths:
         '429':
           $ref: '#/components/responses/Error'
 
+  /customers/{id}/whatsapp-links:
+    post:
+      operationId: createCustomerPhoneLink
+      summary: Make a WhatsApp confirmation link for the customer (#344)
+      description: >
+        Opened on the customer's phone (link or QR code), WhatsApp writes a
+        short message to the shop's number; when the customer sends it, the
+        number it comes from becomes their confirmed WhatsApp number and
+        they get a thank-you reply. Nobody types a code. Valid 24 hours,
+        once. Needs the shop's WhatsApp number on the WhatsApp connection.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '201':
+          description: the link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneLinkResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
   /customers/{id}/whatsapp-verifications/{verificationId}/confirm:
     post:
       operationId: confirmCustomerPhone
@@ -861,6 +885,22 @@ components:
         id: { type: string }
         phone: { type: string, description: The number the code went to, E.164 without the plus. }
         expires_at: { type: string, format: date-time }
+
+    PhoneLink:
+      type: object
+      required: [id, url, text, expires_at]
+      properties:
+        id: { type: string }
+        url: { type: string, description: 'https://wa.me/<shop number>?text=<text>' }
+        text: { type: string, description: The message the customer sends. }
+        expires_at: { type: string, format: date-time }
+
+    PhoneLinkResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PhoneLink' }
+        error: { nullable: true }
 
     PhoneVerificationResponse:
       type: object

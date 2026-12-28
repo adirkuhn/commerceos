@@ -53,7 +53,8 @@
     "testing": "Testando…",
     "testMode": "Modo de teste",
     "testModeOn": "Modo de teste ativo — todas as mensagens vão para {{phone}}",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "shopNumber": "Número do WhatsApp"
   },
   "connect": {
     "connecting": "Conectando…",
@@ -361,5 +362,11 @@
     "hint": "Planeja a rota mais curta para as suas entregas, dentro dos horários marcados, e os km de cada trecho. Crie uma chave grátis em openrouteservice.org; os endereços são localizados pelo cadastro de endereços holandês (PDOK). A chave é verificada antes de ser salva.",
     "apiKey": "Chave de API",
     "cardHint": "Planejador de rotas dos dias de entrega"
+  },
+  "shopNumber": {
+    "title": "Número de WhatsApp da loja",
+    "intro": "O número da conta de WhatsApp em que esta conexão funciona, para o qual os clientes escrevem. Os clientes confirmam o próprio número enviando uma mensagem a partir de um link de confirmação.",
+    "phone": "Número com código do país",
+    "hint": "Por exemplo +31 20 1234567. Deixe vazio para apagar."
   }
 }

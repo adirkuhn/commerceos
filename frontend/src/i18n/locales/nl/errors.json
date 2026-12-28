@@ -484,6 +484,7 @@
   "CUSTOMER_PHONE_CODE_TOO_MANY_ATTEMPTS": "Te vaak een verkeerde code. Stuur een nieuwe.",
   "CUSTOMER_PHONE_CODE_RATE_LIMITED": "Er zijn te veel codes verstuurd. Probeer het over een uur opnieuw.",
   "CUSTOMER_WHATSAPP_NOT_CONNECTED": "WhatsApp is niet gekoppeld voor deze winkel.",
+  "CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING": "Vul eerst het WhatsApp-nummer van de winkel in bij de WhatsApp-koppeling.",
   "CUSTOMER_DUPLICATE_CLIENT_NUMBER": "Een andere klant heeft dit klantnummer al.",
   "CONTACT_PERSON_NOT_FOUND": "Contactpersoon niet gevonden.",
   "CONTACT_PERSON_NAME_REQUIRED": "Geef de contactpersoon een voor- of achternaam.",

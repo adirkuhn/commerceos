@@ -368,6 +368,35 @@ paths:
           description: enabled=true with no test_phone_e164, or the connection isn't a WhatsApp connection.
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/whatsapp-number:
+    post:
+      operationId: setWhatsAppShopNumber
+      summary: Set the shop's own WhatsApp number (#344)
+      description: >
+        The number of the WhatsApp account this connection runs on, the one
+        customers write to. Customers confirm their own number by sending it
+        a message from a confirmation link. An empty phone clears it.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetWhatsAppShopNumberRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          description: the number has no country code, or the connection isn't a WhatsApp connection.
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/whatsapp-credentials:
     post:
       operationId: updateWhatsAppCredentials
@@ -1863,6 +1892,10 @@ components:
           type: string
           nullable: true
           description: The redirect number while test mode is enabled. Only meaningful for WhatsApp connections.
+        whatsapp_shop_phone_e164:
+          type: string
+          nullable: true
+          description: The shop's own WhatsApp number (E.164, no '+'), the one customers write to and confirm their number with (#344). Only meaningful for WhatsApp connections.
         whatsapp_ai_parsing_enabled:
           type: boolean
           description: When true, a message that doesn't match the rigid "COMMAND CODE" format is classified by the tenant's connected AI provider instead of falling straight to help text. Only meaningful for WhatsApp connections.
@@ -3183,6 +3216,13 @@ components:
         test_phone_e164:
           type: string
           description: Required when enabled is true. E.164, no leading '+' (same convention as EvolutionAPIClient.SendText).
+
+    SetWhatsAppShopNumberRequest:
+      type: object
+      required: [phone]
+      additionalProperties: false
+      properties:
+        phone: { type: string, maxLength: 32, description: 'With its country code, as typed: "+31 20 1234567". Empty clears it.' }
 
     SetWebhookSecretRequest:
       type: object

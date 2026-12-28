@@ -19,6 +19,12 @@ type whatsAppTexts interface {
 	SendText(ctx context.Context, phone, body string) error
 }
 
+// whatsAppShop is the shop's own WhatsApp number, the one customers
+// write to (application/whatsapp.TextSender).
+type whatsAppShop interface {
+	ShopNumber(ctx context.Context) (string, error)
+}
+
 // phoneCustomers is the customer repository narrowed to point of use.
 type phoneCustomers interface {
 	FindByID(ctx context.Context, id string) (*customersDomain.Customer, error)
@@ -33,6 +39,7 @@ type PhoneDeps struct {
 	Verifications customersDomain.PhoneVerificationRepository
 	Changes       customersDomain.ContactChangeRepository
 	WhatsApp      whatsAppTexts
+	Shop          whatsAppShop
 	Outbox        eventrecord.Enqueuer
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
@@ -162,7 +169,7 @@ func (uc *ConfirmPhoneUseCase) Execute(ctx context.Context, customerID, verifica
 			return err
 		}
 		out = *c
-		return eventrecord.Record(ctx, uc.d.Outbox, events.CustomerPhoneConfirmed, c.ID, eventrecord.Data{"verification_id": v.ID})
+		return eventrecord.Record(ctx, uc.d.Outbox, events.CustomerPhoneConfirmed, c.ID, eventrecord.Data{"verification_id": v.ID, "method": v.Method})
 	})
 	if err == nil {
 		err = refused

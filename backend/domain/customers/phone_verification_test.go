@@ -1,6 +1,7 @@
 package customers_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -91,4 +92,55 @@ func TestPhoneCodeText(t *testing.T) {
 	assert.Contains(t, customers.PhoneCodeText("123456", "pt-BR"), "123456")
 	assert.Contains(t, customers.PhoneCodeText("123456", "nl"), "code")
 	assert.Contains(t, customers.PhoneCodeText("123456", "xx"), "Your code")
+}
+
+func TestIsStopText(t *testing.T) {
+	for _, s := range []string{"STOP", " stop ", "Stop!", "parar", "Stoppen."} {
+		assert.True(t, customers.IsStopText(s), s)
+	}
+	for _, s := range []string{"stop sending me cheese", "", "CONFIRM-ABCDEFGH"} {
+		assert.False(t, customers.IsStopText(s), s)
+	}
+	assert.Contains(t, customers.WhatsAppStoppedText("pt-BR"), "e-mail")
+}
+
+func TestPhoneLinkReply(t *testing.T) {
+	assert.Contains(t, customers.PhoneLinkConfirmed.Text("pt-BR"), "Obrigado")
+	assert.Contains(t, customers.PhoneLinkInvalid.Text("nl"), "niet meer geldig")
+	assert.Contains(t, customers.PhoneLinkNumberInUse.Text(""), "another account")
+}
+
+// #344: the customer confirms their number by sending the shop a token
+// from it (a wa.me link): no code to type.
+func TestPhoneLink(t *testing.T) {
+	v, token, err := customers.NewPhoneLink("c-1", t0)
+	require.NoError(t, err)
+	assert.Equal(t, customers.MethodLink, v.Method)
+	assert.Len(t, token, 8)
+	assert.Empty(t, v.PhoneE164, "the number is the one it comes from")
+	assert.Equal(t, t0.Add(customers.PhoneLinkTTL), v.ExpiresAt)
+
+	text := customers.PhoneLinkText(token)
+	got, ok := customers.ParsePhoneLinkText("hi! " + text + " thanks")
+	require.True(t, ok)
+	assert.Equal(t, token, got)
+	got, ok = customers.ParsePhoneLinkText("confirm-" + token)
+	require.True(t, ok, "any case")
+	assert.Equal(t, token, got)
+	_, ok = customers.ParsePhoneLinkText("Tem polvilho?")
+	assert.False(t, ok)
+
+	assert.Equal(t, "https://wa.me/31201234567?text="+strings.ReplaceAll(text, " ", "%20"), customers.PhoneLinkURL("31201234567", token))
+
+	require.NoError(t, v.ConfirmFrom("31612345678", t0.Add(time.Hour)))
+	assert.Equal(t, "31612345678", v.PhoneE164)
+	assert.ErrorIs(t, v.ConfirmFrom("31612345678", t0.Add(time.Hour)), customers.ErrPhoneCodeUsed)
+
+	late, _, err := customers.NewPhoneLink("c-1", t0)
+	require.NoError(t, err)
+	assert.ErrorIs(t, late.ConfirmFrom("31612345678", t0.Add(customers.PhoneLinkTTL)), customers.ErrPhoneCodeExpired)
+
+	code, _, err := customers.NewPhoneVerification("c-1", "31612345678", t0)
+	require.NoError(t, err)
+	assert.ErrorIs(t, code.ConfirmFrom("31612345678", t0), customers.ErrPhoneVerificationNotFound, "a code is not confirmed by a message")
 }

@@ -484,6 +484,7 @@
   "CUSTOMER_PHONE_CODE_TOO_MANY_ATTEMPTS": "Too many wrong codes. Send a new one.",
   "CUSTOMER_PHONE_CODE_RATE_LIMITED": "Too many codes were sent. Try again in an hour.",
   "CUSTOMER_WHATSAPP_NOT_CONNECTED": "WhatsApp is not connected for this shop.",
+  "CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING": "Enter the shop's WhatsApp number in the WhatsApp connection first.",
   "CUSTOMER_DUPLICATE_CLIENT_NUMBER": "Another customer already has this client number.",
   "CONTACT_PERSON_NOT_FOUND": "Contact person not found.",
   "CONTACT_PERSON_NAME_REQUIRED": "Give the contact person a first or last name.",

@@ -20,7 +20,27 @@
     "fields": {
       "tracking_channel": "Atualizações de envio",
       "phone_e164": "Número de WhatsApp",
-      "email": "E-mail"
+      "email": "E-mail",
+      "whatsapp": "WhatsApp"
+    },
+    "whatsappStates": {
+      "confirmed": "confirmado",
+      "stopped": "parado"
+    },
+    "confirm": {
+      "byLink": "Confirmar por link do WhatsApp",
+      "byCode": "Enviar um código",
+      "linkHint": "Envie este link ao cliente. Ele abre no celular e envia a mensagem: o número fica confirmado. Vale até {{date}}, uma vez.",
+      "copy": "Copiar link",
+      "copied": "Copiado",
+      "open": "Abrir",
+      "phone": "Número com código do país",
+      "send": "Enviar código",
+      "code": "Código enviado para {{phone}}",
+      "submit": "Confirmar",
+      "again": "Outro número",
+      "stop": "Parar WhatsApp",
+      "stopHint": "Nada mais de mensagens de WhatsApp para este cliente; as atualizações do envio vão por e-mail. O cliente também pode responder STOP."
     }
   },
   "detail": {

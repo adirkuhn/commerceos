@@ -24,6 +24,7 @@ var (
 	ErrPhoneCodeTooManyAttempts  = errs.New("CUSTOMER_PHONE_CODE_TOO_MANY_ATTEMPTS", "too many wrong codes; send a new one")
 	ErrPhoneCodeRateLimited      = errs.New("CUSTOMER_PHONE_CODE_RATE_LIMITED", "too many codes sent; try again in an hour")
 	ErrWhatsAppNotConnected      = errs.New("CUSTOMER_WHATSAPP_NOT_CONNECTED", "WhatsApp is not connected for this shop")
+	ErrWhatsAppShopNumberMissing = errs.New("CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING", "enter the shop's WhatsApp number in the WhatsApp connection first")
 	// ErrDuplicateClientNumber: client numbers are unique per tenant.
 	ErrDuplicateClientNumber       = errs.New("CUSTOMER_DUPLICATE_CLIENT_NUMBER", "another customer already has this client number")
 	ErrContactPersonNotFound       = errs.New("CONTACT_PERSON_NOT_FOUND", "contact person not found")

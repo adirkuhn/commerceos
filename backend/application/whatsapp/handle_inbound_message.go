@@ -88,6 +88,23 @@ type HandleInboundMessageUseCase struct {
 	outbox           eventrecord.Enqueuer
 	// history saves each reply before it goes; nil saves nothing.
 	history sentMessageKeeper
+	// contact answers messages about the customer's own number (a
+	// confirmation link, STOP) before the bot does.
+	contact []ContactMessageHandler
+}
+
+// ContactMessageHandler answers a message about the sender's own contact
+// details (#344: a confirmation link's token, STOP); handled false leaves
+// it to the shop's bot.
+type ContactMessageHandler interface {
+	Execute(ctx context.Context, phone, text string) (reply string, handled bool, err error)
+}
+
+// WithContactMessages answers messages about the sender's own number with
+// handlers, in order, before the bot.
+func (uc *HandleInboundMessageUseCase) WithContactMessages(handlers ...ContactMessageHandler) *HandleInboundMessageUseCase {
+	uc.contact = handlers
+	return uc
 }
 
 // WithHistory saves every reply in the shop's sent-message history before
@@ -237,6 +254,15 @@ const helpText = "Commands:\nSTOCK <code> - check stock\nPRICE <code> - check pr
 // reach the customer as a normal message, not trigger the webhook
 // consumer's nack/retry loop.
 func (uc *HandleInboundMessageUseCase) buildReply(ctx context.Context, conn *integrationsDomain.Connection, customer *customersDomain.Customer, phone, text string) (string, error) {
+	for _, h := range uc.contact {
+		reply, handled, err := h.Execute(ctx, phone, text)
+		if err != nil {
+			return "", err
+		}
+		if handled {
+			return reply, nil
+		}
+	}
 	if uc.orderFlow != nil {
 		reply, handled, err := uc.orderFlow.Execute(ctx, phone, customer, text)
 		if err != nil {

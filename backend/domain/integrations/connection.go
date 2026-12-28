@@ -170,6 +170,11 @@ type Connection struct {
 	// integration without risking a message reaching a real customer.
 	WhatsAppTestModeEnabled bool
 	WhatsAppTestPhoneE164   *string
+	// WhatsAppShopPhoneE164 is ProviderWhatsApp-only: the shop's own
+	// WhatsApp number (E.164, no '+'), the one customers write to. A
+	// customer confirms their number by sending the shop a message from
+	// it (#344); nil until the shop enters it.
+	WhatsAppShopPhoneE164 *string
 	// WhatsAppAIParsingEnabled is ProviderWhatsApp-only (false for every
 	// other provider). When true, a message that doesn't match the rigid
 	// "COMMAND CODE" format is classified by the tenant's AI connection

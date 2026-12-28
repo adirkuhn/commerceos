@@ -208,6 +208,9 @@ var routeAccess = middleware.RouteAccess{
 	// Rules the path does not tell right (#208: one kind of change on one
 	// kind of record per rule).
 	Named: map[string]iamDomain.Rule{
+		// A WhatsApp confirmation link is a verification of the customer's
+		// number, as a code sent to it (#344).
+		"POST /api/v1/customers/:id/whatsapp-links": "contacts.customer_whatsapp_verifications.create",
 		// A partner's fiscal corrections for their income-tax return: the
 		// path would call them financial_year_income_tax_partner_corrections.
 		"PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/corrections": "finance.income_tax_corrections.update",

@@ -6,6 +6,7 @@ import { useWebhookFallbackEvents } from '../integrations/hooks/useWebhookFallba
 import { useTestConnection } from '../integrations/hooks/useTestConnection'
 import { WebhookFallbackEventsTable } from '../integrations/WebhookFallbackEventsTable'
 import { WhatsAppTestModeModal } from '../integrations/WhatsAppTestModeModal'
+import { WhatsAppShopNumberModal } from '../integrations/WhatsAppShopNumberModal'
 import { WhatsAppAIParsingModal } from '../integrations/WhatsAppAIParsingModal'
 import { WhatsAppCredentialsModal } from '../integrations/WhatsAppCredentialsModal'
 import { WhatsAppWebhookModal } from '../integrations/WhatsAppWebhookModal'
@@ -53,6 +54,7 @@ export default function Integrations() {
 
   const configuringConnection = panelFor('settings', ['woocommerce'])
   const configuringWhatsAppTestMode = panelFor('test-mode')
+  const configuringWhatsAppShopNumber = panelFor('shop-number')
   const configuringWhatsAppAIParsing = panelFor('ai-parsing')
   const configuringWhatsAppCredentials = panelFor('credentials')
   const configuringWhatsAppWebhook = panelFor('whatsapp-webhook')
@@ -127,6 +129,14 @@ export default function Integrations() {
 
         {showWebhookAdmin && <WebhookFallbackEventsTable {...fallbackEvents} />}
       </div>
+
+      {configuringWhatsAppShopNumber && (
+        <WhatsAppShopNumberModal
+          connection={configuringWhatsAppShopNumber}
+          onClose={route.close}
+          onSaved={() => refresh()}
+        />
+      )}
 
       {configuringWhatsAppTestMode && (
         <WhatsAppTestModeModal

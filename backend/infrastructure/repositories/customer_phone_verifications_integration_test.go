@@ -54,6 +54,23 @@ func TestCustomerPhoneVerifications_Integration(t *testing.T) {
 		assert.Equal(t, 2, got.Attempts)
 		assert.NotNil(t, got.ConfirmedAt)
 
+		link, token, err := customersDomain.NewPhoneLink(a.ID, now)
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, &link))
+		toNumber, forCustomer, err = repo.CountSince(ctx, "31612345678", a.ID, now.Add(-time.Hour))
+		require.NoError(t, err)
+		assert.Equal(t, [2]int{2, 2}, [2]int{toNumber, forCustomer}, "links are not codes sent")
+		found, err := repo.FindLink(ctx, customersDomain.HashPhoneLinkToken(token))
+		require.NoError(t, err)
+		assert.Equal(t, link.ID, found.ID)
+		require.NoError(t, found.ConfirmFrom("31677777777", now))
+		require.NoError(t, repo.Save(ctx, found))
+		found, err = repo.FindByID(ctx, link.ID)
+		require.NoError(t, err)
+		assert.Equal(t, "31677777777", found.PhoneE164, "the sender's number is kept")
+		_, err = repo.FindLink(ctx, customersDomain.HashPhoneLinkToken("ZZZZZZZZ"))
+		assert.ErrorIs(t, err, customersDomain.ErrPhoneVerificationNotFound)
+
 		_, err = repo.FindByID(ctx, "00000000-0000-0000-0000-000000000000")
 		assert.ErrorIs(t, err, customersDomain.ErrPhoneVerificationNotFound)
 		return nil

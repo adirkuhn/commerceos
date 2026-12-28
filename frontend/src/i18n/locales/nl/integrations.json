@@ -53,7 +53,8 @@
     "testing": "Testen…",
     "testMode": "Testmodus",
     "testModeOn": "Testmodus aan — alle berichten gaan naar {{phone}}",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "shopNumber": "WhatsApp-nummer"
   },
   "connect": {
     "connecting": "Verbinden…",
@@ -353,5 +354,11 @@
     "hint": "Plant de kortste route voor je eigen bezorgingen, binnen de geboekte tijden, en de km per rit. Maak een gratis sleutel op openrouteservice.org; adressen worden geplaatst met de Nederlandse adresregistratie (PDOK). De sleutel wordt gecontroleerd voordat hij wordt opgeslagen.",
     "apiKey": "API-sleutel",
     "cardHint": "Routeplanner voor bezorgdagen"
+  },
+  "shopNumber": {
+    "title": "WhatsApp-nummer van de winkel",
+    "intro": "Het nummer van het WhatsApp-account waarop deze koppeling draait, waar klanten naar schrijven. Klanten bevestigen hun eigen nummer door het een bericht te sturen vanuit een bevestigingslink.",
+    "phone": "Nummer met landcode",
+    "hint": "Bijvoorbeeld +31 20 1234567. Laat leeg om het te wissen."
   }
 }

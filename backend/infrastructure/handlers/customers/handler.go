@@ -113,8 +113,11 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 		appcustomers.NewListContactChangesUseCase(db, customerRepo, contactChanges))
 	phones := appcustomers.PhoneDeps{DB: db, Customers: customerRepo, Verifications: repositories.NewCustomerPhoneVerificationRepo(),
 		Changes: contactChanges, Outbox: outboxRepo,
-		WhatsApp: appwhatsapp.NewTextSender(db, repositories.NewConnectionRepo(db), evolutionapi.NewClientFactory(), encryptionSecret)}
-	h.WithPhones(appcustomers.NewSendPhoneCodeUseCase(phones), appcustomers.NewConfirmPhoneUseCase(phones), appcustomers.NewStopWhatsAppUseCase(phones))
+	}
+	texts := appwhatsapp.NewTextSender(db, repositories.NewConnectionRepo(db), evolutionapi.NewClientFactory(), encryptionSecret)
+	phones.WhatsApp, phones.Shop = texts, texts
+	h.WithPhones(appcustomers.NewSendPhoneCodeUseCase(phones), appcustomers.NewConfirmPhoneUseCase(phones),
+		appcustomers.NewStopWhatsAppUseCase(phones), appcustomers.NewCreatePhoneLinkUseCase(phones))
 	gencustomers.RegisterHandlers(rg, h)
 }
 

@@ -7,6 +7,8 @@ import (
 	"crypto/subtle"
 	"fmt"
 	"math/big"
+	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -48,12 +50,27 @@ func NormalizePhoneE164(s string) (string, error) {
 	return s, nil
 }
 
-// PhoneVerification is one code sent to a number to prove it is the
-// customer's. Only the code's hash is kept.
+// How a number is confirmed.
+const (
+	// MethodCode: a code sent by WhatsApp to the number, typed back.
+	MethodCode = "code"
+	// MethodLink: the customer sends the shop a token from their own
+	// WhatsApp (a wa.me link); the number is the one it comes from.
+	MethodLink = "link"
+	// PhoneLinkTTL is how long a link works.
+	PhoneLinkTTL = 24 * time.Hour
+)
+
+// PhoneVerification is one try to prove a number is the customer's: a
+// code sent to it, or a link they send from it. Only the code's or
+// token's hash is kept.
 type PhoneVerification struct {
-	ID          string
-	TenantID    string
-	CustomerID  string
+	ID         string
+	TenantID   string
+	CustomerID string
+	Method     string
+	// PhoneE164 is the number: given for a code, the sender's once a link
+	// was used.
 	PhoneE164   string
 	CodeHash    []byte
 	ExpiresAt   time.Time
@@ -70,13 +87,71 @@ func NewPhoneVerification(customerID, phone string, now time.Time) (PhoneVerific
 		return PhoneVerification{}, "", fmt.Errorf("newPhoneVerification: %w", err)
 	}
 	code := fmt.Sprintf("%06d", n.Int64())
-	return PhoneVerification{CustomerID: customerID, PhoneE164: phone, CodeHash: hashPhoneCode(code),
+	return PhoneVerification{CustomerID: customerID, Method: MethodCode, PhoneE164: phone, CodeHash: hashPhoneCode(code),
 		ExpiresAt: now.Add(PhoneCodeTTL), CreatedAt: now}, code, nil
 }
 
 func hashPhoneCode(code string) []byte {
-	h := sha256.Sum256([]byte(strings.TrimSpace(code)))
+	h := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(code))))
 	return h[:]
+}
+
+// HashPhoneLinkToken is how a link's token is kept and found.
+func HashPhoneLinkToken(token string) []byte { return hashPhoneCode(token) }
+
+// linkAlphabet leaves out 0/O and 1/I, which read alike.
+const linkAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+// NewPhoneLink makes a link for customerID at now; it returns the token
+// the customer sends (8 characters, about 40 bits).
+func NewPhoneLink(customerID string, now time.Time) (PhoneVerification, string, error) {
+	b := make([]byte, 8)
+	for i := range b {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(linkAlphabet))))
+		if err != nil {
+			return PhoneVerification{}, "", fmt.Errorf("newPhoneLink: %w", err)
+		}
+		b[i] = linkAlphabet[n.Int64()]
+	}
+	token := string(b)
+	return PhoneVerification{CustomerID: customerID, Method: MethodLink, CodeHash: hashPhoneCode(token),
+		ExpiresAt: now.Add(PhoneLinkTTL), CreatedAt: now}, token, nil
+}
+
+// PhoneLinkText is the message the customer sends: "CONFIRM-<token>".
+func PhoneLinkText(token string) string { return "CONFIRM-" + token }
+
+var phoneLinkPattern = regexp.MustCompile(`(?i)\bCONFIRM-([A-Z0-9]{8})\b`)
+
+// ParsePhoneLinkText finds a link's token in a message, whatever else the
+// customer wrote around it.
+func ParsePhoneLinkText(text string) (string, bool) {
+	m := phoneLinkPattern.FindStringSubmatch(text)
+	if m == nil {
+		return "", false
+	}
+	return strings.ToUpper(m[1]), true
+}
+
+// PhoneLinkURL opens WhatsApp on the customer's phone with the message to
+// the shop's number written out.
+func PhoneLinkURL(shopPhone, token string) string {
+	return "https://wa.me/" + shopPhone + "?text=" + url.PathEscape(PhoneLinkText(token))
+}
+
+// ConfirmFrom uses a link at now: the message came from phone.
+func (v *PhoneVerification) ConfirmFrom(phone string, now time.Time) error {
+	switch {
+	case v.Method != MethodLink:
+		return ErrPhoneVerificationNotFound
+	case v.ConfirmedAt != nil:
+		return ErrPhoneCodeUsed
+	case !now.Before(v.ExpiresAt):
+		return ErrPhoneCodeExpired
+	}
+	at := now
+	v.PhoneE164, v.ConfirmedAt = phone, &at
+	return nil
 }
 
 // Confirm tries code at now. A wrong code uses up a try; once the tries
@@ -137,13 +212,69 @@ func PhoneCodeText(code, language string) string {
 	return fmt.Sprintf("Your code is %s. It is valid for 10 minutes. If you did not ask for it, ignore this message.", code)
 }
 
+// PhoneLinkReply is what the shop answers a customer who sent a link's
+// token: their number is confirmed, the link is no longer valid, or the
+// number is another customer's (staff must merge them).
+type PhoneLinkReply int
+
+const (
+	PhoneLinkConfirmed PhoneLinkReply = iota
+	PhoneLinkInvalid
+	PhoneLinkNumberInUse
+)
+
+// Text is the reply in language.
+func (r PhoneLinkReply) Text(language string) string {
+	texts := map[PhoneLinkReply][3]string{ // en, pt, nl
+		PhoneLinkConfirmed: {"Thank you! This number is confirmed: shipment updates can come here now. Reply STOP to stop them.",
+			"Obrigado! Este número está confirmado: as atualizações do envio podem chegar aqui agora. Responda STOP para pará-las.",
+			"Dank je! Dit nummer is bevestigd: updates over je zending kunnen nu hier komen. Antwoord STOP om ze te stoppen."},
+		PhoneLinkInvalid: {"This confirmation link is no longer valid. Ask the shop for a new one.",
+			"Este link de confirmação não vale mais. Peça um novo à loja.",
+			"Deze bevestigingslink is niet meer geldig. Vraag de winkel om een nieuwe."},
+		PhoneLinkNumberInUse: {"This number is already linked to another account. The shop will contact you.",
+			"Este número já está ligado a outra conta. A loja vai entrar em contato.",
+			"Dit nummer is al aan een ander account gekoppeld. De winkel neemt contact met je op."},
+	}[r]
+	switch {
+	case strings.HasPrefix(language, "pt"):
+		return texts[1]
+	case strings.HasPrefix(language, "nl"):
+		return texts[2]
+	}
+	return texts[0]
+}
+
+// IsStopText says a customer's message asks for no more WhatsApp
+// messages: STOP (or PARAR, STOPPEN), alone.
+func IsStopText(text string) bool {
+	switch strings.ToUpper(strings.Trim(strings.TrimSpace(text), ".!")) {
+	case "STOP", "PARAR", "STOPPEN":
+		return true
+	}
+	return false
+}
+
+// WhatsAppStoppedText answers a customer who sent STOP, in language.
+func WhatsAppStoppedText(language string) string {
+	switch {
+	case strings.HasPrefix(language, "pt"):
+		return "Pronto: você não vai mais receber mensagens nossas pelo WhatsApp. As atualizações do envio vão por e-mail."
+	case strings.HasPrefix(language, "nl"):
+		return "Gelukt: je krijgt geen WhatsApp-berichten meer van ons. Updates over je zending komen per e-mail."
+	}
+	return "Done: you will get no more WhatsApp messages from us. Shipment updates go by email."
+}
+
 // PhoneVerificationRepository keeps the codes sent.
 type PhoneVerificationRepository interface {
 	Create(ctx context.Context, v *PhoneVerification) error
 	FindByID(ctx context.Context, id string) (*PhoneVerification, error)
+	// FindLink is the link whose token hashes to tokenHash.
+	FindLink(ctx context.Context, tokenHash []byte) (*PhoneVerification, error)
 	// Save writes Attempts and ConfirmedAt.
 	Save(ctx context.Context, v *PhoneVerification) error
-	// CountSince is how many codes went to phone, and for customerID,
+	// CountSince is how many codes (not links) went to phone, and for customerID,
 	// since since.
 	CountSince(ctx context.Context, phone, customerID string, since time.Time) (toNumber, forCustomer int, err error)
 }

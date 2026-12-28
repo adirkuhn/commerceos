@@ -69,3 +69,20 @@ func (s *TextSender) SendText(ctx context.Context, phone, body string) error {
 	}
 	return nil
 }
+
+// ShopNumber is the shop's own WhatsApp number, the one customers write
+// to; customers.ErrWhatsAppShopNumberMissing until it is set on the
+// connection (customers.ErrWhatsAppNotConnected without one).
+func (s *TextSender) ShopNumber(ctx context.Context) (string, error) {
+	conn, err := s.connection(ctx)
+	if err != nil {
+		return "", fmt.Errorf("whatsappTextSender: %w", err)
+	}
+	if conn == nil {
+		return "", customersDomain.ErrWhatsAppNotConnected
+	}
+	if conn.WhatsAppShopPhoneE164 == nil || *conn.WhatsAppShopPhoneE164 == "" {
+		return "", customersDomain.ErrWhatsAppShopNumberMissing
+	}
+	return *conn.WhatsAppShopPhoneE164, nil
+}

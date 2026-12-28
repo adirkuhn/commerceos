@@ -32,3 +32,17 @@ func TestTextSender_notConnected(t *testing.T) {
 	assert.False(t, ok)
 	assert.ErrorIs(t, s.SendText(context.Background(), "31612345678", "x"), customersDomain.ErrWhatsAppNotConnected)
 }
+
+func TestTextSender_shopNumber(t *testing.T) {
+	conn := whatsappConnection(t)
+	s := appwhatsapp.NewTextSender(newMockGormDB(t, 1), &fakeConnectionRepo{conns: []integrationsDomain.Connection{conn}}, &fakeEvolutionAPIClientFactory{}, testEncryptionSecret)
+	_, err := s.ShopNumber(context.Background())
+	assert.ErrorIs(t, err, customersDomain.ErrWhatsAppShopNumberMissing)
+
+	n := "31201234567"
+	conn.WhatsAppShopPhoneE164 = &n
+	s = appwhatsapp.NewTextSender(newMockGormDB(t, 1), &fakeConnectionRepo{conns: []integrationsDomain.Connection{conn}}, &fakeEvolutionAPIClientFactory{}, testEncryptionSecret)
+	got, err := s.ShopNumber(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, n, got)
+}

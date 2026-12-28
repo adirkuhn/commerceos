@@ -20,7 +20,27 @@
     "fields": {
       "tracking_channel": "Shipment updates",
       "phone_e164": "WhatsApp number",
-      "email": "Email"
+      "email": "Email",
+      "whatsapp": "WhatsApp"
+    },
+    "whatsappStates": {
+      "confirmed": "confirmed",
+      "stopped": "stopped"
+    },
+    "confirm": {
+      "byLink": "Confirm by WhatsApp link",
+      "byCode": "Send a code",
+      "linkHint": "Send this link to the customer. They open it on their phone and send the message: their number is confirmed. Valid until {{date}}, once.",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "open": "Open",
+      "phone": "Number with country code",
+      "send": "Send code",
+      "code": "Code sent to {{phone}}",
+      "submit": "Confirm",
+      "again": "Other number",
+      "stop": "Stop WhatsApp",
+      "stopHint": "No more WhatsApp messages to this customer; shipment updates go by email. The customer can also reply STOP."
     }
   },
   "detail": {

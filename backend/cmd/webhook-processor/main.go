@@ -150,6 +150,11 @@ func main() {
 		ai.NewWhatsAppIntentParserResolver(db, repositories.NewAIConnectionRepo(db), cfg.IntegrationsEncryptionSecret),
 		appwhatsapp.NewResolveSKUFromQueryUseCase(db, repositories.NewSKURepo(db), repositories.NewProductRepo(db), repositories.NewVariantRepo(db)), outboxRepo,
 	).WithHistory(appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo))
+	// #344: a confirmation link's message and STOP are about the sender's
+	// own number, answered before the bot.
+	phones := appcustomers.PhoneDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Verifications: repositories.NewCustomerPhoneVerificationRepo(),
+		Changes: repositories.NewCustomerContactChangeRepo(), Outbox: outboxRepo}
+	whatsappHandler.WithContactMessages(appcustomers.NewConfirmPhoneFromMessageUseCase(phones), appcustomers.NewStopWhatsAppByMessageUseCase(phones))
 
 	stripePaymentHandler := apppayments.NewWebhookDispatchHandler(db, salesOrderRepo, apppayments.NewStripeEventParser(), updateSalesOrder, "stripe")
 	revolutPaymentHandler := apppayments.NewWebhookDispatchHandler(db, salesOrderRepo, apppayments.NewRevolutEventParser(), updateSalesOrder, "revolut")
