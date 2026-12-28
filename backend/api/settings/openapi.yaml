@@ -659,9 +659,16 @@ components:
 
     ApiKey:
       type: object
-      required: [id, name, description, created_at, revoked_at, sales_channel_id]
+      required: [id, name, description, created_at, revoked_at, sales_channel_id, kind]
       properties:
         id: { type: string }
+        kind:
+          type: string
+          enum: [storefront, server]
+          description: >
+            storefront: the storefront API, the key may be seen in a shopper's
+            browser. server: a secret for the shop's own server, never a
+            browser; the only kind the channel contact API accepts (#344).
         name: { type: string }
         description: { type: string }
         created_at: { type: string, format: date-time }
@@ -688,6 +695,10 @@ components:
           type: string
           nullable: true
           description: Scopes the key to one sales channel -- see ApiKey.sales_channel_id.
+        kind:
+          type: string
+          enum: [storefront, server]
+          description: Defaults to storefront -- see ApiKey.kind.
 
     ApiKeyCreated:
       allOf:

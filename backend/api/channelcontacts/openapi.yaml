@@ -1,0 +1,204 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Channel Contact API
+  version: "1.0"
+  description: >
+    Called by a shop's own server for the customer signed in there (#344).
+    Authorization: Bearer <server API key> (Settings ▸ API keys, kind
+    server). A storefront key is refused (403 API_KEY_SERVER_ONLY): it may
+    sit in a shopper's browser. The customer is named by the email they
+    sign in with, in the body, never in the URL. No answer says whether the
+    shop knows that email: an unknown one reads as a customer who never
+    chose, and a change for it is accepted (202) and does nothing. Changes
+    are 202: an email change waits for the customer to confirm the link
+    sent to the new address and for staff to approve; a WhatsApp link goes
+    by email to the customer's own address. Rate limited per shop (429
+    RATE_LIMITED).
+servers:
+  - url: /api/v1
+
+paths:
+  /channel/v1/contacts/lookup:
+    post:
+      operationId: readContact
+      summary: Read a customer's contact choices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRef' }
+      responses:
+        '200':
+          description: the customer's choices (or the defaults)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /channel/v1/contacts/tracking:
+    post:
+      operationId: setTracking
+      summary: Choose how the customer hears about a shipment
+      description: >
+        whatsapp or both take effect once the customer's WhatsApp number is
+        confirmed; until then they hear by email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrackingInput' }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /channel/v1/contacts/email-changes:
+    post:
+      operationId: requestEmailChange
+      summary: Ask for a new email address
+      description: >
+        A link goes to new_email; once the customer confirms it, staff
+        approve or refuse. Until then the current address stays.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmailChangeInput' }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /channel/v1/contacts/whatsapp-links:
+    post:
+      operationId: sendWhatsAppLink
+      summary: Email the customer a link that confirms their WhatsApp number
+      description: >
+        The link (valid 24 hours) opens WhatsApp with a message to the shop;
+        sending it confirms the number it is sent from. 422
+        CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING when the shop has no WhatsApp
+        number set.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRef' }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+  /channel/v1/contacts/whatsapp-stop:
+    post:
+      operationId: stopWhatsApp
+      summary: Stop WhatsApp messages to the customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CustomerRef' }
+      responses:
+        '202': { $ref: '#/components/responses/Accepted' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+components:
+  responses:
+    Accepted:
+      description: accepted
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AcceptedAnswerResponse' }
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Email:
+      type: string
+      minLength: 3
+      maxLength: 254
+
+    CustomerRef:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+
+    TrackingChannel:
+      type: string
+      enum: [email, whatsapp, both]
+
+    TrackingInput:
+      type: object
+      required: [email, tracking_channel]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        tracking_channel: { $ref: '#/components/schemas/TrackingChannel' }
+
+    EmailChangeInput:
+      type: object
+      required: [email, new_email]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        new_email: { $ref: '#/components/schemas/Email' }
+
+    Contact:
+      type: object
+      required: [tracking_channel, whatsapp_confirmed]
+      properties:
+        tracking_channel: { $ref: '#/components/schemas/TrackingChannel' }
+        whatsapp_confirmed:
+          type: boolean
+          description: The customer's WhatsApp number is confirmed.
+
+    ContactResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Contact' }
+        error: { nullable: true }
+
+    AcceptedAnswer:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean }
+
+    AcceptedAnswerResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/AcceptedAnswer' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

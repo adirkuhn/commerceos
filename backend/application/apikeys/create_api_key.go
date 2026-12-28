@@ -25,6 +25,7 @@ type CreateAPIKeyResult struct {
 	Name           string
 	Description    string
 	SalesChannelID *string
+	Kind           apikeysDomain.Kind
 	CreatedAt      time.Time
 	PlaintextKey   string
 }
@@ -43,6 +44,15 @@ func NewCreateAPIKeyUseCase(db *gorm.DB, repo apikeysDomain.Repository, outbox e
 // (the historical/default case, e.g. the WooCommerce plugin's) -- see
 // apikeysDomain.APIKey.SalesChannelID.
 func (uc *CreateAPIKeyUseCase) Execute(ctx context.Context, name, description string, salesChannelID *string) (*CreateAPIKeyResult, error) {
+	return uc.ExecuteKind(ctx, name, description, salesChannelID, apikeysDomain.KindStorefront)
+}
+
+// ExecuteKind mints a key of kind: a storefront key, or a server key for a
+// shop's own server (#344).
+func (uc *CreateAPIKeyUseCase) ExecuteKind(ctx context.Context, name, description string, salesChannelID *string, kind apikeysDomain.Kind) (*CreateAPIKeyResult, error) {
+	if _, err := apikeysDomain.ParseKind(string(kind)); err != nil {
+		return nil, fmt.Errorf("createApiKey: %w", err)
+	}
 	if name == "" {
 		return nil, fmt.Errorf("createApiKey: %w", apikeysDomain.ErrNameRequired)
 	}
@@ -52,14 +62,14 @@ func (uc *CreateAPIKeyUseCase) Execute(ctx context.Context, name, description st
 		return nil, fmt.Errorf("createApiKey: generate: %w", err)
 	}
 
-	k := &apikeysDomain.APIKey{Name: name, Description: description, KeyHash: hashKey(plaintext), SalesChannelID: salesChannelID}
+	k := &apikeysDomain.APIKey{Name: name, Description: description, KeyHash: hashKey(plaintext), SalesChannelID: salesChannelID, Kind: kind}
 	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		k.TenantID = tenant.IDFromContext(ctx)
 		if err := uc.repo.Create(ctx, k); err != nil {
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.APIKeyCreated, k.ID, eventrecord.Data{
-			"name": k.Name, "sales_channel_id": k.SalesChannelID,
+			"name": k.Name, "sales_channel_id": k.SalesChannelID, "kind": k.Kind,
 		})
 	})
 	if err != nil {
@@ -67,7 +77,7 @@ func (uc *CreateAPIKeyUseCase) Execute(ctx context.Context, name, description st
 	}
 
 	return &CreateAPIKeyResult{
-		ID: k.ID, Name: k.Name, Description: k.Description, SalesChannelID: k.SalesChannelID,
+		ID: k.ID, Name: k.Name, Description: k.Description, SalesChannelID: k.SalesChannelID, Kind: k.Kind,
 		CreatedAt: k.CreatedAt, PlaintextKey: plaintext,
 	}, nil
 }

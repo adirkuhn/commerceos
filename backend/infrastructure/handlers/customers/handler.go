@@ -124,16 +124,38 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, emailChanges
 	contactChanges := repositories.NewCustomerContactChangeRepo()
 	h.WithContactPreferences(appcustomers.NewSetContactPreferenceUseCase(db, customerRepo, contactChanges, outboxRepo),
 		appcustomers.NewListContactChangesUseCase(db, customerRepo, contactChanges))
-	phones := appcustomers.PhoneDeps{DB: db, Customers: customerRepo, Verifications: repositories.NewCustomerPhoneVerificationRepo(),
-		Changes: contactChanges, Outbox: outboxRepo,
-	}
-	texts := appwhatsapp.NewTextSender(db, repositories.NewConnectionRepo(db), evolutionapi.NewClientFactory(), encryptionSecret)
-	phones.WhatsApp, phones.Shop = texts, texts
+	phones := phoneDeps(db, encryptionSecret)
 	h.WithPhones(appcustomers.NewSendPhoneCodeUseCase(phones), appcustomers.NewConfirmPhoneUseCase(phones),
 		appcustomers.NewStopWhatsAppUseCase(phones), appcustomers.NewCreatePhoneLinkUseCase(phones))
 	h.WithEmailChanges(appcustomers.NewRequestEmailChangeUseCase(emailChanges), appcustomers.NewDecideEmailChangeUseCase(emailChanges),
 		appcustomers.NewEmailChangesQuery(emailChanges))
 	gencustomers.RegisterHandlers(rg, h)
+}
+
+// phoneDeps is what confirming a WhatsApp number needs; encryptionSecret
+// opens the shop's WhatsApp connection.
+func phoneDeps(db *gorm.DB, encryptionSecret string) appcustomers.PhoneDeps {
+	phones := appcustomers.PhoneDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Verifications: repositories.NewCustomerPhoneVerificationRepo(),
+		Changes: repositories.NewCustomerContactChangeRepo(), Outbox: repositories.NewOutboxRepository(db),
+	}
+	texts := appwhatsapp.NewTextSender(db, repositories.NewConnectionRepo(db), evolutionapi.NewClientFactory(), encryptionSecret)
+	phones.WhatsApp, phones.Shop = texts, texts
+	return phones
+}
+
+// ChannelContacts is the production wiring of the contact API for a
+// shop's own server (#344); emailChanges.Mail also sends WhatsApp links.
+func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcustomers.EmailChangeDeps) *appcustomers.ChannelContacts {
+	customers := repositories.NewCustomerRepo(db)
+	phones := phoneDeps(db, encryptionSecret)
+	return appcustomers.NewChannelContacts(appcustomers.ChannelContactDeps{
+		DB: db, Customers: customers,
+		Preference:  appcustomers.NewSetContactPreferenceUseCase(db, customers, repositories.NewCustomerContactChangeRepo(), repositories.NewOutboxRepository(db)),
+		EmailChange: appcustomers.NewRequestEmailChangeUseCase(emailChanges),
+		PhoneLink:   appcustomers.NewCreatePhoneLinkUseCase(phones),
+		Stop:        appcustomers.NewStopWhatsAppUseCase(phones),
+		Shop:        phones.Shop, Mail: emailChanges.Mail,
+	})
 }
 
 // newPartyService lists and merges customers and suppliers stored twice.

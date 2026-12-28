@@ -19,6 +19,7 @@ type apiKeyModel struct {
 	Description    string  `gorm:"not null;default:''"`
 	KeyHash        string  `gorm:"column:key_hash;not null"`
 	SalesChannelID *string `gorm:"column:sales_channel_id;type:uuid"`
+	Kind           string  `gorm:"column:kind"`
 	CreatedAt      time.Time
 	RevokedAt      *time.Time
 }
@@ -44,7 +45,7 @@ func (r *APIKeyRepo) Create(ctx context.Context, k *apikeysDomain.APIKey) error 
 	}
 	m := apiKeyModel{
 		TenantID: k.TenantID, Name: k.Name, Description: k.Description, KeyHash: k.KeyHash,
-		SalesChannelID: k.SalesChannelID,
+		SalesChannelID: k.SalesChannelID, Kind: kindOrStorefront(k.Kind),
 	}
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("apiKeyRepo.Create: %w", err)
@@ -96,12 +97,20 @@ func (r *APIKeyRepo) FindActiveTenantIDByHash(ctx context.Context, hash string) 
 		}
 		return apikeysDomain.ResolvedAPIKey{}, fmt.Errorf("apiKeyRepo.FindActiveTenantIDByHash: %w", err)
 	}
-	return apikeysDomain.ResolvedAPIKey{TenantID: m.TenantID, SalesChannelID: m.SalesChannelID}, nil
+	return apikeysDomain.ResolvedAPIKey{TenantID: m.TenantID, SalesChannelID: m.SalesChannelID, Kind: apikeysDomain.Kind(m.Kind)}, nil
 }
 
 func toAPIKeyDomain(m apiKeyModel) apikeysDomain.APIKey {
 	return apikeysDomain.APIKey{
 		ID: m.ID, TenantID: m.TenantID, Name: m.Name, Description: m.Description,
-		KeyHash: m.KeyHash, SalesChannelID: m.SalesChannelID, CreatedAt: m.CreatedAt, RevokedAt: m.RevokedAt,
+		KeyHash: m.KeyHash, SalesChannelID: m.SalesChannelID, Kind: apikeysDomain.Kind(m.Kind), CreatedAt: m.CreatedAt, RevokedAt: m.RevokedAt,
 	}
+}
+
+// kindOrStorefront stores "" as a storefront key.
+func kindOrStorefront(k apikeysDomain.Kind) string {
+	if k == "" {
+		return string(apikeysDomain.KindStorefront)
+	}
+	return string(k)
 }

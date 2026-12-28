@@ -6,6 +6,8 @@
   "AI_CONNECTION_NOT_FOUND": "AI-koppeling niet gevonden.",
   "AI_PARSING_NOT_CONFIGURED": "AI-documentverwerking is niet ingesteld.",
   "API_KEY_NAME_REQUIRED": "Geef de API-sleutel een naam.",
+  "API_KEY_INVALID_KIND": "Een API-sleutel is een winkelsleutel of een serversleutel.",
+  "API_KEY_SERVER_ONLY": "Hiervoor is een server-API-sleutel nodig, geen winkelsleutel.",
   "API_KEY_NOT_FOUND": "API-sleutel niet gevonden.",
   "ASSISTANT_INVALID_STATUS_FILTER": "Onbekende status.",
   "ASSISTANT_INVALID_TRANSITION": "Dat kan nu niet met deze vraag. Vernieuw om de huidige status te zien.",

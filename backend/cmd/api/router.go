@@ -13,6 +13,7 @@ import (
 	genbank "github.com/adirkuhn/commerceos/api/bank"
 	genbolconfirmations "github.com/adirkuhn/commerceos/api/bolconfirmations"
 	genbookkeeping "github.com/adirkuhn/commerceos/api/bookkeeping"
+	genchannelcontacts "github.com/adirkuhn/commerceos/api/channelcontacts"
 	gencollections "github.com/adirkuhn/commerceos/api/collections"
 	gencoupons "github.com/adirkuhn/commerceos/api/coupons"
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
@@ -76,6 +77,7 @@ import (
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
+	appapikeys "github.com/adirkuhn/commerceos/application/apikeys"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -87,6 +89,7 @@ import (
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
 	bolconfirmationshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bolconfirmations"
 	bookkeepinghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bookkeeping"
+	channelcontactshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/channelcontacts"
 	collectionshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/collections"
 	couponshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/coupons"
 	customershandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
@@ -973,6 +976,18 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	emailchangeGroup := r.Group("/api/v1")
 	emailchangeGroup.Use(middleware.OpenAPIValidator(emailchangeSpec))
 	emailchangeonlinehandler.Register(emailchangeGroup, appcustomers.NewConfirmEmailChangeUseCase(emailChanges), middleware.NewIPRateLimiter(quoteAnswerRequests, time.Minute))
+
+	// The contact API a shop's own server calls for its signed-in customer
+	// (#344): server API key only, outside the JWT, limited per shop.
+	channelContactsSpec, err := genchannelcontacts.GetSpec()
+	if err != nil {
+		log.Fatalf("channelcontacts: load openapi spec: %v", err)
+	}
+	channelContactsGroup := r.Group("/api/v1")
+	channelContactsGroup.Use(middleware.OpenAPIValidator(channelContactsSpec))
+	channelcontactshandler.Register(channelContactsGroup, customershandler.ChannelContacts(db, cfg.IntegrationsEncryptionSecret, emailChanges),
+		appapikeys.NewResolveAPIKeyUseCase(db, repositories.NewAPIKeyRepo(db), repositories.NewSalesChannelRepo(db)),
+		middleware.NewIPRateLimiter(channelContactRequests, time.Minute))
 
 	themeSpec, err := gentheme.GetSpec()
 	if err != nil {

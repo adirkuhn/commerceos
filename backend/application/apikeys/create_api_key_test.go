@@ -113,3 +113,22 @@ func TestCreateAPIKey_propagatesRepoError(t *testing.T) {
 
 	require.Error(t, err)
 }
+
+// #344: a server key is a secret for the shop's own server; every other
+// key is a storefront key.
+func TestCreateAPIKey_kinds(t *testing.T) {
+	repo := &stubAPIKeyRepo{}
+	result, err := appapikeys.NewCreateAPIKeyUseCase(newMockGormDB(t), repo, &eventrecordtest.Outbox{}).
+		ExecuteKind(context.Background(), "Shop server", "", nil, apikeysDomain.KindServer)
+	require.NoError(t, err)
+	require.Equal(t, apikeysDomain.KindServer, result.Kind)
+	require.Equal(t, apikeysDomain.KindServer, repo.createdKey.Kind)
+
+	result, err = appapikeys.NewCreateAPIKeyUseCase(newMockGormDB(t), &stubAPIKeyRepo{}, &eventrecordtest.Outbox{}).Execute(context.Background(), "Woo", "", nil)
+	require.NoError(t, err)
+	require.Equal(t, apikeysDomain.KindStorefront, result.Kind)
+
+	_, err = appapikeys.NewCreateAPIKeyUseCase(newMockGormDB(t), &stubAPIKeyRepo{}, &eventrecordtest.Outbox{}).
+		ExecuteKind(context.Background(), "x", "", nil, apikeysDomain.Kind("admin"))
+	require.ErrorIs(t, err, apikeysDomain.ErrInvalidKind)
+}

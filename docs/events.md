@@ -56,7 +56,7 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `apikeys.api_key.created` | action | An API key was created (e.g. for the WooCommerce plugin). data: name, sales_channel_id. | envelope |
+| `apikeys.api_key.created` | action | An API key was created (e.g. for the WooCommerce plugin): a storefront key, or a server key for a shop's own server (#344). data: name, sales_channel_id, kind. | envelope |
 | `apikeys.api_key.revoked` | action | An API key was revoked and stops working. | envelope |
 
 ### assistant
