@@ -43,7 +43,7 @@ A refund keeps two amounts: the value of its items, which the invoice or credit 
 
 The packing message lists the added items with their price. It shows the deduction and what is paid back, or what is still to pay. It never promises a refund of €0.00.
 
-If you never edited the packing message templates, they get these new texts once. Templates you edited keep your words. In those, `{{refund_total}}` is now the amount paid back.
+If you never edited the packing message templates, they get these new texts once. Templates you edited keep your words. In those, the `refund_total` variable is now the amount paid back.
 
 The new template variables are:
 
@@ -57,4 +57,8 @@ The new template variables are:
 | `still_to_pay` | What the customer still owes; empty when nothing |
 | `extra_items[].price` | An added item's price; empty when it is free |
 
-Use the empty ones in a block, for example `{{#still_to_pay}}Still to pay: {{still_to_pay}}{{/still_to_pay}}`.
+Use the empty ones in a block, so the text shows only when there is a value:
+
+```text
+{{#still_to_pay}}Still to pay: {{still_to_pay}}{{/still_to_pay}}
+```

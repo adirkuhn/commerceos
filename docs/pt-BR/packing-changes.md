@@ -1,4 +1,4 @@
-<!-- source: cb6cde677377 -->
+<!-- source: a18aa2dcb4cc -->
 # Alterações na embalagem
 
 Ao separar ou embalar um pedido, a equipe pode reembolsar um item que falta, substituí-lo ou adicionar um item que não foi pedido. Esta página explica o que cada alteração faz com o dinheiro, a fatura e a mensagem ao cliente.
@@ -44,7 +44,7 @@ Um reembolso guarda dois valores: o valor dos itens, que a fatura ou a nota de c
 
 A mensagem da embalagem lista os itens adicionados com o preço. Ela mostra o desconto e o valor devolvido, ou o que ainda falta pagar. Nunca promete um reembolso de €0,00.
 
-Se você nunca editou os modelos de mensagem da embalagem, eles recebem os novos textos uma vez. Os modelos que você editou mantêm suas palavras. Neles, `{{refund_total}}` passa a ser o valor devolvido.
+Se você nunca editou os modelos de mensagem da embalagem, eles recebem os novos textos uma vez. Os modelos que você editou mantêm suas palavras. Neles, a variável `refund_total` passa a ser o valor devolvido.
 
 As novas variáveis dos modelos são:
 
@@ -58,4 +58,8 @@ As novas variáveis dos modelos são:
 | `still_to_pay` | O que o cliente ainda deve; vazio quando nada |
 | `extra_items[].price` | O preço de um item adicionado; vazio quando é grátis |
 
-Use as vazias em um bloco, por exemplo `{{#still_to_pay}}Ainda falta pagar: {{still_to_pay}}{{/still_to_pay}}`.
+Use as vazias em um bloco, para o texto aparecer só quando houver valor:
+
+```text
+{{#still_to_pay}}Ainda falta pagar: {{still_to_pay}}{{/still_to_pay}}
+```
