@@ -1,0 +1,31 @@
+<!-- source: 61dd0a460eb8 -->
+# Documentação do CommerceOS
+
+O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, envio, faturas e contabilidade em um só lugar.
+
+## Usar o CommerceOS
+
+- [Configuração](configuration.md): configurar uma loja, passo a passo
+- [Banco, repasses e saldos](bank-and-payouts.md): contas bancárias, repasses do Stripe e do Revolut e saldos errados
+
+## Manter o servidor
+
+- [Implantação](deploy.md): instalar, publicar versões e voltar atrás
+
+## Desenvolvimento
+
+- [Visão geral do projeto](PROJECT_OVERVIEW.md): o que existe e como se encaixa (um retrato com data)
+- [Arquitetura da loja virtual](storefront-architecture.md)
+- [Eventos](events.md): todos os eventos que o CommerceOS publica
+- [Traduções](i18n.md): como os textos são traduzidos
+- [Roteiro de inteligência](intelligence-roadmap.md)
+
+Os guias das outras partes estão planejados na [#331](https://github.com/adirkuhn/commerceos/issues/331).
+
+## Escrever documentação
+
+As páginas são arquivos Markdown em `docs/`. A versão em português do Brasil tem o mesmo nome em `docs/pt-BR/`; uma página sem tradução aparece em inglês no site.
+
+A primeira linha de uma tradução registra a versão em inglês de que ela foi feita: `<!-- source: … -->`. Depois de atualizar uma tradução, rode `npm run check` em `docs-site/` e coloque ali o valor mostrado.
+
+Para ver o site no seu computador, rode `npm ci && npm run dev` em `docs-site/`.
