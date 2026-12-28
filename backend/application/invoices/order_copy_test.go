@@ -70,7 +70,7 @@ func TestFromOrder_CopiesTheWebshopOrderAsCharged(t *testing.T) {
 	e := inv.Lines[4]
 	assert.Equal(t, "Product E", e.Description)
 	assert.Equal(t, int64(5000), e.QuantityMilli)
-	assert.Equal(t, int64(18260), e.UnitPriceE4(inv.PricesIncludeTax), "1.826 shown")
+	assert.Equal(t, int64(18300), e.UnitPriceE4(inv.PricesIncludeTax), "1.83 shown, to the cent (#338)")
 	assert.Equal(t, int64(913), inv.LineAmount(e))
 	assert.Equal(t, int64(40), *inv.Lines[5].VATMinor, "Product F: 0.40 as charged, not 0.41")
 	assert.False(t, inv.PricesIncludeTax, "the webshop's prices are without VAT")

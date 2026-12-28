@@ -85,7 +85,7 @@ func TestFromInvoice_copiedFromAnOrder(t *testing.T) {
 	d := documents.FromInvoice(inv, documents.SenderFrom(profile()))
 
 	assert.Equal(t, int64(5000), d.Lines[0].QuantityMilli)
-	assert.Equal(t, int64(18260), d.Lines[0].UnitPriceE4, "1.826 per unit")
+	assert.Equal(t, int64(18300), d.Lines[0].UnitPriceE4, "1.83 per unit, to the cent (#338)")
 	assert.Equal(t, int64(913), d.Lines[0].AmountMinor)
 	assert.Equal(t, int64(913+450+733), d.Net)
 	assert.Equal(t, int64(82+40+66), d.VAT, "as charged, not 20.96 x 9% = 1.89")

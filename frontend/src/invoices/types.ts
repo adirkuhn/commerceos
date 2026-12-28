@@ -23,9 +23,9 @@ export interface InvoiceLine {
   quantity_milli: number
   // Including VAT when the invoice's prices do.
   unit_price_minor: number
-  // The unit price as shown, 2 to 4 decimals ("1.826"): a line copied from
-  // an order shows its amount over its quantity, which need not be whole
-  // cents.
+  // The unit price as shown, to the cent ("1.83", #338): a line copied
+  // from an order shows its amount over its quantity, rounded; its total
+  // stays the amount charged.
   unit_price?: string
   vat_code_id: string | null
   vat_rate_basis_points: number

@@ -1366,13 +1366,14 @@ components:
           description: The unit price to the cent, as typed; on a line copied from an order its amount over its quantity, rounded (see unit_price).
         unit_price:
           type: string
-          pattern: '^-?\d+\.\d{2,4}$'
-          example: '1.826'
+          pattern: '^-?\d+\.\d{2}$'
+          example: '1.83'
           description: >
-            The unit price as shown, in the currency with 2 to 4 decimals: on a
-            line copied from an order its amount over its quantity (9.13 for 5
-            is 1.826), which need not be whole cents. Display only; the line's
-            amounts are net_minor and vat_minor.
+            The unit price as shown, in the currency with 2 decimals (#338): on
+            a line copied from an order its amount over its quantity, rounded
+            to the cent (9.13 for 5 is 1.83). Display only: the line's amounts
+            stay net_minor and vat_minor as charged, so quantity x unit_price
+            may differ from them by a cent.
         vat_code_id: { type: string, nullable: true }
         vat_rate_basis_points: { type: integer, description: The VAT code's rate as kept on the invoice. }
         product_id: { type: string, nullable: true }

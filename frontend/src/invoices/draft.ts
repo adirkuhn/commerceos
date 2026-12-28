@@ -95,7 +95,7 @@ export function draftFrom(inv: Invoice | null, language: string): DraftState {
     lines: inv.lines.length === 0 ? [newLine()] : inv.lines.map(l => {
       const quantity = formatQuantity(l.quantity_milli, language)
       const copied = l.net_minor != null && l.vat_minor != null
-      // A copied line shows its unit price as it comes, up to 4 decimals.
+      // A copied line shows its unit price as it comes (to the cent, #338).
       const unitPrice = copied && l.unit_price ? l.unit_price : amountText(l.unit_price_minor)
       return {
         key: l.id, description: l.description, quantity, unitPrice, vatCodeId: l.vat_code_id, productId: l.product_id, skuId: l.sku_id,
@@ -116,7 +116,7 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
   const lines = d.lines.filter(l => l.description.trim() || l.unitPrice.trim()).map(l => {
     const quantity = parseQuantity(l.quantity)
     // An unchanged copied line sends its price as it came, so it keeps
-    // its amounts (its shown price may have 4 decimals).
+    // its amounts.
     const price = isCopied(l) ? l.copied.unitPriceMinor : l.unitPrice.trim() === '' ? 0 : parseMinor(l.unitPrice)
     const bad: LineField[] = []
     if (quantity === null || quantity === 0) bad.push('quantity')
@@ -153,15 +153,17 @@ export function toInput(d: DraftState): { input: DraftInput | null; errors: Draf
 // withPricesIncludingVAT switches the draft's prices to with or without
 // VAT (#340). A copied line still as copied keeps its amounts; only the
 // unit price it shows -- and sends, so the server keeps it copied -- is
-// worked out the other way: its amount over its quantity, to 4 decimals.
+// worked out the other way: its amount over its quantity, to the cent
+// (#338), as the server shows it.
 export function withPricesIncludingVAT(d: DraftState, on: boolean): DraftState {
   const lines = d.lines.map(l => {
     if (!isCopied(l)) return l
     const qty = parseQuantity(l.copied.quantity)
     if (!qty) return l
     const amount = copiedAmount(l.copied, on)
-    const unitPrice = decimalE4(roundDiv(amount * 100 * 1000, qty))
-    const copied = { ...l.copied, unitPrice, unitPriceMinor: roundDiv(amount * 1000, qty) }
+    const unitPriceMinor = roundDiv(amount * 1000, qty)
+    const unitPrice = amountText(unitPriceMinor)
+    const copied = { ...l.copied, unitPrice, unitPriceMinor }
     return { ...l, unitPrice, copied }
   })
   return { ...d, pricesIncludeTax: on, lines }
@@ -171,14 +173,4 @@ export function withPricesIncludingVAT(d: DraftState, on: boolean): DraftState {
 function roundDiv(a: number, b: number): number {
   const q = Math.round(Math.abs(a) / Math.abs(b))
   return Math.sign(a) * Math.sign(b) < 0 ? -q : q
-}
-
-// decimalE4 writes ten-thousandths of the currency with 2 to 4 decimals,
-// as the server's unit_price does (18260 is "1.826").
-function decimalE4(e4: number): string {
-  const sign = e4 < 0 ? '-' : ''
-  const abs = Math.abs(e4)
-  let frac = String(abs % 10000).padStart(4, '0').replace(/0+$/, '')
-  while (frac.length < 2) frac += '0'
-  return `${sign}${Math.floor(abs / 10000)}.${frac}`
 }

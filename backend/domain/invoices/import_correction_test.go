@@ -31,7 +31,7 @@ func TestInvoice_ChargedAsTakesTheAmountsChargedOnACopy(t *testing.T) {
 	assert.Equal(t, int64(545), got.Totals().Gross)
 	assert.Equal(t, int64(500), got.Totals().Net)
 	assert.Equal(t, int64(45), got.Totals().VAT)
-	assert.Equal(t, "1.3625", invoices.DecimalE4(got.Lines[0].UnitPriceE4(true)), "the unit price shown with its decimals")
+	assert.Equal(t, "1.36", invoices.DecimalE4(got.Lines[0].UnitPriceE4(true)), "the unit price shown to the cent (#338)")
 	assert.Equal(t, "l1", got.Lines[0].ID, "the same line")
 	assert.Equal(t, "Coffee", got.Lines[0].Description)
 	assert.Equal(t, int64(4000), got.Lines[0].QuantityMilli)
