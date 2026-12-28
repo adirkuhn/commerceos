@@ -7,6 +7,7 @@
     "groups": {
       "vat": "IVA",
       "reports": "Relatórios",
+      "owners": "Proprietários",
       "advanced": "Avançado"
     },
     "advancedHint": "Para o seu contador",
@@ -22,7 +23,8 @@
       "journal": "Diário",
       "trialBalance": "Balancete",
       "opening": "Saldo de abertura",
-      "periods": "Exercícios e períodos"
+      "periods": "Exercícios e períodos",
+      "partners": "Sócios"
     },
     "hints": {
       "journal": "Cada lançamento, linha por linha",
@@ -247,7 +249,8 @@
     "saveFailed": "Não foi possível salvar a frequência da declaração de IVA",
     "filedLater": "As declarações de IVA são feitas na etapa de declaração de IVA.",
     "cancel": "Cancelar",
-    "settingsLink": "Quando o exercício começa e com que frequência o IVA é declarado ficam nas configurações de Contabilidade."
+    "settingsLink": "Quando o exercício começa e com que frequência o IVA é declarado ficam nas configurações de Contabilidade.",
+    "toProfitSplit": "Definir a divisão do lucro"
   },
   "vat": {
     "intro": "A declaração de cada período de IVA, calculada a partir do diário. Envie-a você mesmo à Receita e marque-a aqui como enviada: o período fica bloqueado a partir daí.",

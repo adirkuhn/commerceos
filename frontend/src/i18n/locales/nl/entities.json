@@ -24,7 +24,8 @@
     "bank-account": "Bankrekening",
     "provider-payout": "Uitbetaling provider",
     "user": "Teamlid",
-    "refund": "Terugbetaling"
+    "refund": "Terugbetaling",
+    "partner": "Vennoot"
   },
   "facts": {
     "clientNumber": "Klantnr.",

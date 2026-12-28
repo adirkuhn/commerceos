@@ -24,7 +24,8 @@
     "bank-account": "Bank account",
     "provider-payout": "Provider payout",
     "user": "Team member",
-    "refund": "Refund"
+    "refund": "Refund",
+    "partner": "Partner"
   },
   "facts": {
     "clientNumber": "Client no.",

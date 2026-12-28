@@ -15,6 +15,7 @@ import { getCollection } from '../collections/api'
 import { getRecurring } from '../invoices/recurring/api'
 import type { RecurringUnit } from '../invoices/recurring/types'
 import { getAsset } from '../fixedassets/api'
+import { getPartner } from '../owners/api'
 import { getTenantSettings } from '../settings/api'
 import { FALLBACK_CURRENCY } from '../journal/useBooks'
 import { getEntry } from '../journal/api'
@@ -217,6 +218,13 @@ const loaders: Record<EntityType, Loader> = {
       title: r.reference, status: r.ended ? 'ended' : r.active ? 'active' : 'paused',
       facts: [...text('customer', r.customer_name), { label: 'every', kind: 'every', count: r.every, unit: r.unit },
         ...(r.ended ? [] : date('next', r.next_date)), ...date('ends', r.end_date)],
+    }
+  },
+  async partner(token, id) {
+    const p = await getPartner(token, id)
+    return {
+      title: p.name, status: p.archived_at ? 'archived' : 'active',
+      facts: [...date('starts', p.joined_on), ...date('ends', p.left_on)],
     }
   },
   async 'fixed-asset'(token, id) {

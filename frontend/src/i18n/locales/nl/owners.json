@@ -1,0 +1,79 @@
+{
+  "intro": "Wie de eigenaren van de onderneming zijn, en hoe het resultaat van elk jaar van hen wordt. Vennoten van een vof en een eenmanszaak betalen inkomstenbelasting over hun deel van de winst; een bv houdt de winst zelf.",
+  "legalForm": {
+    "label": "Rechtsvorm",
+    "none": "Niet ingesteld",
+    "vof": "Vof (vennootschap onder firma)",
+    "eenmanszaak": "Eenmanszaak",
+    "bv": "Bv (besloten vennootschap)",
+    "splits": "Het resultaat van het jaar gaat aan het eind van het jaar naar de vennoten, volgens de winstverdeling van dat jaar.",
+    "keeps": "De onderneming houdt het resultaat zelf: er wordt niets verdeeld.",
+    "saved": "Rechtsvorm opgeslagen."
+  },
+  "partners": {
+    "heading": "Vennoten",
+    "empty": "Nog geen vennoten.",
+    "add": "Vennoot toevoegen",
+    "number": "Nr.",
+    "name": "Naam",
+    "joined": "Toegetreden",
+    "left": "Uitgetreden",
+    "status": "Status",
+    "active": "Actief",
+    "archived": "Gearchiveerd",
+    "full": "De rechtsvorm staat geen vennoten meer toe."
+  },
+  "form": {
+    "newTitle": "Nieuwe vennoot",
+    "editTitle": "Vennoot wijzigen",
+    "name": "Naam",
+    "joined": "Toegetreden op",
+    "left": "Uitgetreden op",
+    "save": "Opslaan",
+    "create": "Vennoot toevoegen",
+    "cancel": "Annuleren",
+    "accountsNote": "Rekeningen voor kapitaal, privéstortingen en privéopnamen worden aan het rekeningschema toegevoegd (of de bestaande van hun RGS-rubriek worden gebruikt)."
+  },
+  "partner": {
+    "back": "Terug naar vennoten",
+    "edit": "Wijzigen",
+    "archive": "Archiveren",
+    "archiveTitle": "{{name}} archiveren?",
+    "archiveMessage": "De vennoot blijft in de afgelopen jaren staan en houdt de rekeningen, maar doet niet meer mee in nieuwe winstverdelingen.",
+    "accounts": "Rekeningen",
+    "capital": "Kapitaal",
+    "deposits": "Privéstortingen",
+    "withdrawals": "Privéopnamen",
+    "archivedOn": "Gearchiveerd op {{date}}",
+    "notFound": "Deze vennoot bestaat niet."
+  },
+  "years": {
+    "heading": "Winstverdeling per jaar",
+    "intro": "Hoe het resultaat van elk boekjaar over de vennoten wordt verdeeld. Het wordt geboekt bij het afsluiten van het jaar.",
+    "open": "Open",
+    "closed": "Afgesloten",
+    "edit": "Winstverdeling"
+  },
+  "split": {
+    "title": "Winstverdeling {{period}}",
+    "back": "Terug naar vennoten",
+    "intro": "Elke vennoot krijgt, in deze volgorde, een arbeidsvergoeding, rente over het kapitaal aan het begin van het jaar, en daarna een aandeel in wat overblijft -- winst of verlies. Geboekt op het kapitaal bij het afsluiten van het jaar.",
+    "result": "Resultaat tot nu toe",
+    "profit": "Winst",
+    "loss": "Verlies",
+    "partner": "Vennoot",
+    "capital": "Kapitaal begin",
+    "fee": "Arbeidsvergoeding",
+    "interest": "Rente %",
+    "share": "Aandeel %",
+    "allocation": "Krijgt",
+    "total": "Totaal",
+    "save": "Verdeling opslaan",
+    "saved": "Winstverdeling opgeslagen.",
+    "closed": "Het jaar is afgesloten: de verdeling is geboekt. Heropen het jaar om haar te wijzigen.",
+    "oneTakesAll": "Eén vennoot in dit jaar: die krijgt het hele resultaat. Geen verdeling nodig.",
+    "sharesSum": "De aandelen zijn samen {{sum}}%; dat moet 100% zijn."
+  },
+  "failed": "Er ging iets mis. Probeer het opnieuw.",
+  "readOnly": "Alleen eigenaren en beheerders kunnen dit wijzigen."
+}

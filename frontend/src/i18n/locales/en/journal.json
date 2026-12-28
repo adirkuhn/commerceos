@@ -7,6 +7,7 @@
     "groups": {
       "vat": "VAT",
       "reports": "Reports",
+      "owners": "Owners",
       "advanced": "Advanced"
     },
     "advancedHint": "For your accountant",
@@ -22,7 +23,8 @@
       "journal": "Journal",
       "trialBalance": "Trial balance",
       "opening": "Opening balance",
-      "periods": "Years & periods"
+      "periods": "Years & periods",
+      "partners": "Partners"
     },
     "hints": {
       "journal": "Every booking, line by line",
@@ -247,7 +249,8 @@
     "saveFailed": "Could not save the VAT return frequency",
     "filedLater": "VAT returns are filed in the VAT return step.",
     "cancel": "Cancel",
-    "settingsLink": "Change when the year starts and how often VAT is filed in Bookkeeping settings."
+    "settingsLink": "Change when the year starts and how often VAT is filed in Bookkeeping settings.",
+    "toProfitSplit": "Set the profit split"
   },
   "vat": {
     "intro": "Each VAT period's return, worked out from the journal. File it yourself with the tax office, then mark it filed here: the period is locked from then on.",

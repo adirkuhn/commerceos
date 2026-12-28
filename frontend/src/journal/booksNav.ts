@@ -9,9 +9,10 @@ import { carryPeriod } from './reports/reportFilter'
 export type BooksPage =
   | 'vatReturns' | 'oss'
   | 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
+  | 'partners'
   | 'journal' | 'trialBalance' | 'opening' | 'periods'
 
-export type BooksGroupId = 'vat' | 'reports' | 'advanced'
+export type BooksGroupId = 'vat' | 'reports' | 'owners' | 'advanced'
 
 export interface BooksGroup {
   id: BooksGroupId
@@ -21,6 +22,8 @@ export interface BooksGroup {
 export const BOOKS_GROUPS: BooksGroup[] = [
   { id: 'vat', pages: ['vatReturns', 'oss'] },
   { id: 'reports', pages: ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile'] },
+  // Who owns the business: partners and how each year's profit is theirs.
+  { id: 'owners', pages: ['partners'] },
   { id: 'advanced', pages: ['journal', 'trialBalance', 'opening', 'periods'] },
 ]
 
@@ -33,6 +36,7 @@ const PATHS: Record<BooksPage, string> = {
   creditors: '/bookkeeping/reports/creditors',
   stock: '/bookkeeping/reports/stock',
   auditfile: '/bookkeeping/reports/auditfile',
+  partners: '/bookkeeping/partners',
   journal: '/bookkeeping/journal',
   trialBalance: '/bookkeeping/trial-balance',
   opening: '/bookkeeping/opening-balance',
@@ -68,5 +72,7 @@ export function pageOf(sub: string): BooksPage {
   if (sub === 'trial-balance' || sub.startsWith('accounts/')) return 'trialBalance'
   if (sub === 'opening-balance') return 'opening'
   if (sub === 'periods') return 'periods'
+  // A partner's page and a year's profit split belong to the partners.
+  if (sub === 'partners' || sub.startsWith('partners/') || sub.startsWith('profit-split/')) return 'partners'
   return 'vatReturns'
 }

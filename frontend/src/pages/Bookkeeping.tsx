@@ -11,6 +11,9 @@ import { EntryPage } from '../journal/EntryPage'
 import { JournalList } from '../journal/JournalList'
 import { OpeningBalanceView } from '../journal/OpeningBalanceView'
 import { PeriodsView } from '../journal/PeriodsView'
+import { PartnersPage } from '../owners/PartnersPage'
+import { PartnerPage } from '../owners/PartnerPage'
+import { ProfitSplitPage } from '../owners/ProfitSplitPage'
 import { TrialBalanceView } from '../journal/TrialBalanceView'
 import { today, yearOf } from '../journal/lines'
 import { useBooks } from '../journal/useBooks'
@@ -18,7 +21,7 @@ import { ReportsView } from '../journal/reports/ReportsView'
 import { VatView } from '../journal/vat/VatView'
 import { entityPath } from '../entities/entityTypes'
 
-// Bookkeeping, with a side navigation in three groups:
+// Bookkeeping, with a side navigation in four groups:
 //   VAT: the returns at /bookkeeping (one period's at /bookkeeping/vat/<id>;
 //     /bookkeeping/vat still opens the list) and OSS at /bookkeeping/vat/oss;
 //   Reports: the balance sheet at /bookkeeping/reports, the others at
@@ -27,7 +30,10 @@ import { entityPath } from '../entities/entityTypes'
 //     /bookkeeping/entries/<id>), the trial balance at
 //     /bookkeeping/trial-balance (an account at /bookkeeping/accounts/<id>
 //     ?from=&to=), the opening balance at /bookkeeping/opening-balance and
-//     the years and VAT periods at /bookkeeping/periods.
+//     the years and VAT periods at /bookkeeping/periods;
+//   Owners: the legal form and partners at /bookkeeping/partners (a
+//     partner at /bookkeeping/partners/<id>, edited at .../edit), a year's
+//     profit split at /bookkeeping/profit-split/<yearId>.
 // Owners and admins post and close years; only the owner reopens one or
 // marks returns filed elsewhere; everyone reads.
 export default function Bookkeeping() {
@@ -69,7 +75,16 @@ export default function Bookkeeping() {
       return <AccountPage key={id} {...shared} id={id} initial={{ from: q.get('from') ?? year.from, to: q.get('to') ?? year.to }}
         onBack={() => navigate(booksPath('trialBalance'))} onEntry={openEntry} />
     }
+    if (sub.startsWith('profit-split/')) {
+      const yearId = sub.slice('profit-split/'.length)
+      return <ProfitSplitPage key={yearId} token={shared.token} yearId={yearId} currency={shared.currency} canPost={canPost} />
+    }
+    if (sub.startsWith('partners/')) {
+      const [id, mode] = sub.slice('partners/'.length).split('/')
+      return <PartnerPage key={id} token={shared.token} id={id} editing={mode === 'edit'} accounts={shared.accounts} canPost={canPost} />
+    }
     switch (page) {
+      case 'partners': return <PartnersPage token={shared.token} canPost={canPost} />
       case 'journal': return <JournalList {...shared} canPost={canPost} onOpen={openEntry} />
       case 'trialBalance': return <TrialBalanceView token={shared.token} currency={shared.currency} onAccount={openAccount} />
       case 'opening': return <OpeningBalanceView {...shared} canPost={canPost} />

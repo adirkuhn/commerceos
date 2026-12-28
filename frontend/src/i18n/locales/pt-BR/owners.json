@@ -1,0 +1,79 @@
+{
+  "intro": "Quem são os donos da empresa, e como o resultado de cada ano passa a ser deles. Os sócios de uma VOF e o empresário individual pagam imposto de renda sobre sua parte do lucro; uma BV fica com o lucro.",
+  "legalForm": {
+    "label": "Forma jurídica",
+    "none": "Não definida",
+    "vof": "VOF (sociedade em nome coletivo)",
+    "eenmanszaak": "Eenmanszaak (empresário individual)",
+    "bv": "BV (sociedade limitada)",
+    "splits": "O resultado do ano vai para os sócios no fim do ano, pela divisão de lucro daquele ano.",
+    "keeps": "A empresa fica com o resultado: nada é dividido.",
+    "saved": "Forma jurídica salva."
+  },
+  "partners": {
+    "heading": "Sócios",
+    "empty": "Nenhum sócio ainda.",
+    "add": "Adicionar sócio",
+    "number": "Nº",
+    "name": "Nome",
+    "joined": "Entrada",
+    "left": "Saída",
+    "status": "Situação",
+    "active": "Ativo",
+    "archived": "Arquivado",
+    "full": "A forma jurídica não permite mais sócios."
+  },
+  "form": {
+    "newTitle": "Novo sócio",
+    "editTitle": "Editar sócio",
+    "name": "Nome",
+    "joined": "Entrou em",
+    "left": "Saiu em",
+    "save": "Salvar",
+    "create": "Adicionar sócio",
+    "cancel": "Cancelar",
+    "accountsNote": "As contas de capital, aportes particulares e retiradas particulares são adicionadas ao plano de contas (ou as existentes da sua rubrica RGS são usadas)."
+  },
+  "partner": {
+    "back": "Voltar aos sócios",
+    "edit": "Editar",
+    "archive": "Arquivar",
+    "archiveTitle": "Arquivar {{name}}?",
+    "archiveMessage": "O sócio continua nos anos anteriores e mantém suas contas, mas fica fora das novas divisões de lucro.",
+    "accounts": "Contas",
+    "capital": "Capital",
+    "deposits": "Aportes particulares",
+    "withdrawals": "Retiradas particulares",
+    "archivedOn": "Arquivado em {{date}}",
+    "notFound": "Este sócio não existe."
+  },
+  "years": {
+    "heading": "Divisão do lucro por ano",
+    "intro": "Como o resultado de cada exercício é dividido entre os sócios. É lançado quando o ano é fechado.",
+    "open": "Aberto",
+    "closed": "Fechado",
+    "edit": "Divisão do lucro"
+  },
+  "split": {
+    "title": "Divisão do lucro {{period}}",
+    "back": "Voltar aos sócios",
+    "intro": "Cada sócio recebe, nesta ordem, uma remuneração pelo trabalho, juros sobre seu capital no início do ano, e depois uma parte do que sobra -- lucro ou prejuízo. Lançado no capital ao fechar o ano.",
+    "result": "Resultado até agora",
+    "profit": "Lucro",
+    "loss": "Prejuízo",
+    "partner": "Sócio",
+    "capital": "Capital no início",
+    "fee": "Remuneração",
+    "interest": "Juros %",
+    "share": "Parte %",
+    "allocation": "Recebe",
+    "total": "Total",
+    "save": "Salvar divisão",
+    "saved": "Divisão do lucro salva.",
+    "closed": "O ano está fechado: a divisão está lançada. Reabra o ano para mudá-la.",
+    "oneTakesAll": "Um sócio neste ano: ele recebe todo o resultado. Nenhuma divisão necessária.",
+    "sharesSum": "As partes somam {{sum}}%; devem somar 100%."
+  },
+  "failed": "Algo deu errado. Tente novamente.",
+  "readOnly": "Só proprietários e administradores podem mudar isto."
+}

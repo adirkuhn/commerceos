@@ -12,6 +12,7 @@ import { backdrop, overlay, panel, primary, secondary } from '../bank/ui'
 import { closeYear, closingPreview, getPeriods, reopenYear } from './api'
 import { BooksHeader } from './BooksHeader'
 import type { ClosingPreview, FinancialYear, Periods } from './types'
+import { profitSplitPath } from '../owners/ownersPaths'
 
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label text-left'
 
@@ -212,6 +213,9 @@ function CloseDialog({ token, currency, year, title, onClose, onDone }: {
           </table>
         )}
         {blocked && <p role="alert" className="text-xs text-warning">{i18next.t(`errors:${blocked}` as 'errors:INTERNAL')}</p>}
+        {blocked?.startsWith('OWNERS_') && (
+          <Link to={profitSplitPath(year.id)} className="inline-block text-xs text-accent hover:underline">{t('periods.toProfitSplit')}</Link>
+        )}
         {error && <p role="alert" className="text-xs text-danger">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className={secondary}>{t('periods.cancel')}</button>

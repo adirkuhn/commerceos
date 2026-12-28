@@ -1,0 +1,79 @@
+{
+  "intro": "Who owns the business, and how each year's result becomes theirs. A VOF's partners and a sole trader pay income tax on their share of the profit; a BV keeps its profit.",
+  "legalForm": {
+    "label": "Legal form",
+    "none": "Not set",
+    "vof": "VOF (partnership)",
+    "eenmanszaak": "Eenmanszaak (sole trader)",
+    "bv": "BV (private limited company)",
+    "splits": "The year's result goes to the partners at the year end, by the year's profit split.",
+    "keeps": "The business keeps its result: nothing is split.",
+    "saved": "Legal form saved."
+  },
+  "partners": {
+    "heading": "Partners",
+    "empty": "No partners yet.",
+    "add": "Add partner",
+    "number": "No.",
+    "name": "Name",
+    "joined": "Joined",
+    "left": "Left",
+    "status": "Status",
+    "active": "Active",
+    "archived": "Archived",
+    "full": "The legal form allows no more partners."
+  },
+  "form": {
+    "newTitle": "New partner",
+    "editTitle": "Edit partner",
+    "name": "Name",
+    "joined": "Joined on",
+    "left": "Left on",
+    "save": "Save",
+    "create": "Add partner",
+    "cancel": "Cancel",
+    "accountsNote": "Their capital, private deposits and private withdrawals accounts are added to the chart (or the chart's own of their RGS heading are used)."
+  },
+  "partner": {
+    "back": "Back to partners",
+    "edit": "Edit",
+    "archive": "Archive",
+    "archiveTitle": "Archive {{name}}?",
+    "archiveMessage": "They stay on their past years and keep their accounts, but are left out of new profit splits.",
+    "accounts": "Accounts",
+    "capital": "Capital",
+    "deposits": "Private deposits",
+    "withdrawals": "Private withdrawals",
+    "archivedOn": "Archived on {{date}}",
+    "notFound": "This partner does not exist."
+  },
+  "years": {
+    "heading": "Profit split per year",
+    "intro": "How each financial year's result is split over the partners. It is booked when the year is closed.",
+    "open": "Open",
+    "closed": "Closed",
+    "edit": "Profit split"
+  },
+  "split": {
+    "title": "Profit split {{period}}",
+    "back": "Back to partners",
+    "intro": "Each partner gets, in this order, a labour fee, interest on their capital at the start of the year, then a share of what is left -- profit or loss. Booked on their capital when the year is closed.",
+    "result": "Result so far",
+    "profit": "Profit",
+    "loss": "Loss",
+    "partner": "Partner",
+    "capital": "Capital at start",
+    "fee": "Labour fee",
+    "interest": "Interest %",
+    "share": "Share %",
+    "allocation": "Gets",
+    "total": "Total",
+    "save": "Save split",
+    "saved": "Profit split saved.",
+    "closed": "The year is closed: its split is booked. Reopen the year to change it.",
+    "oneTakesAll": "One partner in this year: they get the whole result. No split needed.",
+    "sharesSum": "Shares add up to {{sum}}%; they must add up to 100%."
+  },
+  "failed": "Something went wrong. Try again.",
+  "readOnly": "Only owners and admins change this."
+}
