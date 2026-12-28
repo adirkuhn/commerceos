@@ -49,7 +49,7 @@ func orderStatusUC(t *testing.T, txs int, client *fakeEvolutionAPIClient, histor
 		&fakeSalesOrderRepo{byID: map[string]omsDomain.SalesOrder{
 			"order-1": {ID: "order-1", Number: "1001", Status: omsDomain.SalesOrderStatusShipped, CustomerID: strPtr("cust-1")},
 		}},
-		&fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678"}}},
+		&fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone}}},
 		&fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
 		&fakeEvolutionAPIClientFactory{client: client},
 		testEncryptionSecret,

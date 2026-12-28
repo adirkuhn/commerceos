@@ -39,6 +39,10 @@ type Trigger struct {
 	// twice -- send one message, where events are otherwise told apart by
 	// their id. A "send again" gives a new key.
 	MessageKeyField string
+	// Tracking marks a message about the customer's shipment: it goes the
+	// way the customer chose (customers.Customer.TrackingRoute, #344).
+	// Order, invoice and refund messages are not tracking messages.
+	Tracking bool
 }
 
 // Variables lists everything this trigger's templates can use.
@@ -163,7 +167,7 @@ var Triggers = []Trigger{
 	{Subject: "oms.sales_order.created", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "entity_id",
 		EventVariables: []Variable{text("source", "woocommerce")}},
 	{Subject: "oms.sales_order.status_changed", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id"},
-	{Subject: "shipping.shipment.fulfillment_signal", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",
+	{Subject: "shipping.shipment.fulfillment_signal", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id", Tracking: true,
 		EventVariables: []Variable{text("kind", "shipment_status"), text("status_code", 8), text("status_main", "delivered")}},
 	{Subject: "payments.refund.issued", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",
 		EventVariables: []Variable{text("quantity", 1), text("refund_amount", "€ 4,99")}},

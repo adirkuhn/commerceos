@@ -37,6 +37,8 @@ vi.mock('../../customers/api', () => ({
   deleteCustomer: vi.fn(),
   listCustomerWhatsAppMessages: vi.fn(),
   listContactPersons: vi.fn(),
+  listContactChanges: vi.fn().mockResolvedValue([]),
+  setContactPreference: vi.fn(),
   addContactPerson: vi.fn(),
   updateContactPerson: vi.fn(),
   removeContactPerson: vi.fn(),

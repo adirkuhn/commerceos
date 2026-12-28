@@ -19,10 +19,27 @@ export interface Address {
 // customer by the person.
 export type CustomerType = 'private' | 'company'
 
+// TrackingChannel is how a customer is told about their shipments (#344).
+export type TrackingChannel = 'email' | 'whatsapp' | 'both'
+
+// ContactChange is one change in a customer's contact history.
+export interface ContactChange {
+  id: string
+  field: 'tracking_channel' | 'phone_e164' | 'email'
+  old_value: string
+  new_value: string
+  actor: string
+  created_at: string
+}
+
 export interface Customer {
   id: string
   tenant_id: string
   woo_customer_id?: number | null
+  // #344. Optional: older fixtures omit them.
+  tracking_channel?: TrackingChannel
+  whatsapp_number?: string
+  whatsapp_confirmed?: boolean
   // Optional: older responses and fixtures omit them.
   customer_type?: CustomerType
   // The company name for a company; else the person, billing company or email.

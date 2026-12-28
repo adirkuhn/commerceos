@@ -11,6 +11,9 @@ var (
 	ErrCustomerUnidentified = errs.New("CUSTOMER_UNIDENTIFIED", "a customer needs a name, a company, an email or a phone number")
 	ErrCompanyNameRequired  = errs.New("CUSTOMER_COMPANY_NAME_REQUIRED", "a company customer needs a company name")
 	ErrInvalidCustomerType  = errs.New("CUSTOMER_INVALID_TYPE", "a customer is a company or private")
+	// ErrInvalidTrackingChannel: tracking messages go by email, WhatsApp
+	// or both (#344).
+	ErrInvalidTrackingChannel = errs.New("CUSTOMER_INVALID_TRACKING_CHANNEL", "tracking messages go by email, WhatsApp or both")
 	// ErrDuplicateClientNumber: client numbers are unique per tenant.
 	ErrDuplicateClientNumber       = errs.New("CUSTOMER_DUPLICATE_CLIENT_NUMBER", "another customer already has this client number")
 	ErrContactPersonNotFound       = errs.New("CONTACT_PERSON_NOT_FOUND", "contact person not found")

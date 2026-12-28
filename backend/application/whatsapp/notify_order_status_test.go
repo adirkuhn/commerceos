@@ -23,7 +23,7 @@ func TestNotifyOrderStatusUseCase_knownCustomerWithPhone_sendsMessage(t *testing
 			"order-1": {ID: "order-1", Number: "1001", Status: omsDomain.SalesOrderStatusShipped, CustomerID: strPtr("cust-1")},
 		}},
 		&fakeCustomerRepo{byID: map[string]customersDomain.Customer{
-			"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678"},
+			"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone, TrackingChannel: customersDomain.TrackingBoth},
 		}},
 		&fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
 		&fakeEvolutionAPIClientFactory{client: client},
@@ -87,7 +87,7 @@ func TestNotifyOrderStatusUseCase_noWhatsAppChannelConfigured_sendsNothing(t *te
 			"order-1": {ID: "order-1", Number: "1001", Status: omsDomain.SalesOrderStatusShipped, CustomerID: strPtr("cust-1")},
 		}},
 		&fakeCustomerRepo{byID: map[string]customersDomain.Customer{
-			"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678"},
+			"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone, TrackingChannel: customersDomain.TrackingBoth},
 		}},
 		&fakeConnectionRepo{conns: nil},
 		&fakeEvolutionAPIClientFactory{client: client},

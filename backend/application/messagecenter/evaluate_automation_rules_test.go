@@ -1,6 +1,8 @@
 package messagecenter_test
 
 import (
+	"time"
+
 	"context"
 	"testing"
 
@@ -181,7 +183,7 @@ func TestEvaluateAutomationRules_userExample_collectPointShipment(t *testing.T) 
 		ruleRepo:     &stubAutomationRuleRepo{bySubject: []mcDomain.AutomationRule{rule}},
 		templateRepo: &stubMessageTemplateRepo{byID: map[string]mcDomain.MessageTemplate{"template-1": template}},
 		salesOrders:  &fakeSalesOrderRepo{byID: map[string]omsDomain.SalesOrder{"order-1": {ID: "order-1", CustomerID: strPtr("cust-1")}}},
-		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678"}}},
+		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone, TrackingChannel: customersDomain.TrackingBoth}}},
 		conns:        &fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
 		evoClient:    evo,
 	})
@@ -206,7 +208,7 @@ func TestEvaluateAutomationRules_conditionDoesNotMatch_sendsNothing(t *testing.T
 		ruleRepo:     &stubAutomationRuleRepo{bySubject: []mcDomain.AutomationRule{rule}},
 		templateRepo: &stubMessageTemplateRepo{byID: map[string]mcDomain.MessageTemplate{"template-1": template}},
 		salesOrders:  &fakeSalesOrderRepo{byID: map[string]omsDomain.SalesOrder{"order-1": {ID: "order-1", CustomerID: strPtr("cust-1")}}},
-		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", PhoneE164: "31612345678"}}},
+		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone}}},
 		conns:        &fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
 		evoClient:    evo,
 	})
@@ -293,7 +295,7 @@ func TestEvaluateAutomationRules_channelOverride_usesOverrideNotTemplateChannels
 		ruleRepo:     &stubAutomationRuleRepo{bySubject: []mcDomain.AutomationRule{rule}},
 		templateRepo: &stubMessageTemplateRepo{byID: map[string]mcDomain.MessageTemplate{"template-1": template}},
 		salesOrders:  &fakeSalesOrderRepo{byID: map[string]omsDomain.SalesOrder{"order-1": {ID: "order-1", CustomerID: strPtr("cust-1")}}},
-		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", Email: "jane@example.com", PhoneE164: "31612345678"}}},
+		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", Email: "jane@example.com", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone}}},
 		conns:        &fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
 		emailClient:  email,
 		evoClient:    evo,
@@ -399,3 +401,6 @@ func (f fixedOrigins) Of(_ context.Context, salesOrderID string) (*integrationsD
 	}
 	return &integrationsDomain.SalesOrderOrigin{SalesOrderID: salesOrderID, Origin: origin}, nil
 }
+
+// confirmedPhone is when the test customers confirmed their number (#344).
+var confirmedPhone = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

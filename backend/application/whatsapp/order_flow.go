@@ -218,7 +218,7 @@ func (uc *OrderFlowUseCase) placeOrder(ctx context.Context, conv *whatsappDomain
 	} else {
 		firstName, lastName := splitName(conv.PendingCustomerName)
 		newCustomer, err := uc.createCustomer.Execute(ctx, appcustomers.CreateCustomerInput{
-			FirstName: firstName, LastName: lastName, Email: conv.PendingCustomerEmail, PhoneE164: phone,
+			FirstName: firstName, LastName: lastName, Email: conv.PendingCustomerEmail, PhoneE164: phone, PhoneConfirmed: true,
 			Billing:  customersDomain.Address{FirstName: firstName, LastName: lastName, Email: conv.PendingCustomerEmail, Address1: conv.PendingCustomerAddress, Phone: phone},
 			Shipping: customersDomain.Address{FirstName: firstName, LastName: lastName, Address1: conv.PendingCustomerAddress, Phone: phone},
 		})

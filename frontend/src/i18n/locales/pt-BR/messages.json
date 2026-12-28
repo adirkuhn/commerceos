@@ -174,7 +174,8 @@
       "noRecipient": "Ninguém para enviar (sem e-mail do cliente e sem destinatários extras)",
       "templateDisabled": "O modelo está desativado",
       "unknown": "Pode ou não ter sido enviado. Verifique antes de enviar de novo.",
-      "toldAlready": "O cliente já foi avisado na mensagem sobre as mudanças na embalagem"
+      "toldAlready": "O cliente já foi avisado na mensagem sobre as mudanças na embalagem",
+      "choseWhatsApp": "O cliente escolheu WhatsApp para atualizações de envio; a mensagem foi por lá"
     },
     "invoiceNumber": "Fatura {{number}}",
     "creditNoteNumber": "Nota de crédito {{number}}",

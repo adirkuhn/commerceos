@@ -173,7 +173,8 @@
       "noRecipient": "Niemand om naar te sturen (geen e-mail van de klant en geen extra ontvangers)",
       "templateDisabled": "Het sjabloon staat uit",
       "unknown": "Misschien is hij verstuurd, misschien niet. Controleer dit voor je opnieuw verstuurt.",
-      "toldAlready": "De klant is al ingelicht in het bericht over de wijzigingen bij het inpakken"
+      "toldAlready": "De klant is al ingelicht in het bericht over de wijzigingen bij het inpakken",
+      "choseWhatsApp": "De klant koos WhatsApp voor verzendupdates; het bericht ging daarheen"
     },
     "invoiceNumber": "Factuur {{number}}",
     "creditNoteNumber": "Creditnota {{number}}",

@@ -1,4 +1,4 @@
-import type { CompanyNameCandidate, ContactPerson, ContactPersonInput, Customer, CustomerInput, DocumentLanguage, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse } from './types'
+import type { CompanyNameCandidate, ContactChange, ContactPerson, ContactPersonInput, Customer, CustomerInput, DocumentLanguage, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse, TrackingChannel } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
@@ -118,4 +118,14 @@ export function setDefaultShippingAddress(token: string, customerId: string, id:
 export function setCustomerLanguages(token: string, ids: string[], language: DocumentLanguage): Promise<{ customer_ids: string[] }> {
   return request<{ customer_ids: string[] }>(`${base()}/bulk/language`,
     { method: 'POST', body: JSON.stringify({ customer_ids: ids, language }) }, token)
+}
+
+// setContactPreference sets how the customer is told about shipments (#344).
+export function setContactPreference(token: string, id: string, trackingChannel: TrackingChannel): Promise<Customer> {
+  return request<Customer>(`${base()}/${id}/contact-preference`, { method: 'PUT', body: JSON.stringify({ tracking_channel: trackingChannel }) }, token)
+}
+
+// listContactChanges is the customer's contact history, newest first.
+export function listContactChanges(token: string, id: string): Promise<ContactChange[]> {
+  return request<ContactChange[]>(`${base()}/${id}/contact-changes`, { method: 'GET' }, token)
 }

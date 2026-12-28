@@ -30,7 +30,7 @@ func portugueseShop(t *testing.T, key string) (*stubAutomationRuleRepo, *stubMes
 }
 
 func customerIn(lang string) customersDomain.Customer {
-	return customersDomain.Customer{ID: "cust-1", FirstName: "Ana", Email: "ana@example.com", PhoneE164: "+31600000001",
+	return customersDomain.Customer{ID: "cust-1", FirstName: "Ana", Email: "ana@example.com", PhoneE164: "+31600000001", PhoneConfirmedAt: &confirmedPhone,
 		Invoicing: customersDomain.Invoicing{Language: lang}}
 }
 

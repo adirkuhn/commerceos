@@ -124,3 +124,20 @@ func TestCreateCustomer_keepsAnEarlierCreationDate(t *testing.T) {
 	require.NoError(t, err)
 	assert.WithinDuration(t, time.Now(), now.DateCreated, time.Minute)
 }
+
+// #344: a customer who wrote from their number on WhatsApp has it
+// confirmed and gets tracking messages there and by email; one typed in
+// by staff is not confirmed.
+func TestCreateCustomer_aNumberTheyWroteFromIsConfirmed(t *testing.T) {
+	uc := appcustomers.NewCreateCustomerUseCase(newMockGormDB(t), &stubCustomerRepo{}, &eventrecordtest.Outbox{})
+	c, err := uc.Execute(context.Background(), appcustomers.CreateCustomerInput{FirstName: "Ana", PhoneE164: "31612345678", PhoneConfirmed: true})
+	require.NoError(t, err)
+	require.NotNil(t, c.PhoneConfirmedAt)
+	assert.Equal(t, customersDomain.TrackingBoth, c.TrackingChannel)
+
+	uc = appcustomers.NewCreateCustomerUseCase(newMockGormDB(t), &stubCustomerRepo{}, &eventrecordtest.Outbox{})
+	c, err = uc.Execute(context.Background(), appcustomers.CreateCustomerInput{FirstName: "Bo", PhoneE164: "31612345679"})
+	require.NoError(t, err)
+	assert.Nil(t, c.PhoneConfirmedAt)
+	assert.Equal(t, customersDomain.TrackingEmail, c.Tracking())
+}

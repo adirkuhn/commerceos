@@ -1,4 +1,28 @@
 {
+  "contactPreference": {
+    "title": "Preferências de contato",
+    "tracking": "Atualizações de envio",
+    "channels": {
+      "email": "E-mail",
+      "whatsapp": "WhatsApp",
+      "both": "E-mail e WhatsApp"
+    },
+    "hint": "Mensagens de pedido, fatura e reembolso sempre vão por e-mail.",
+    "whatsapp": "Número de WhatsApp",
+    "noNumber": "Sem número de WhatsApp",
+    "confirmed": "confirmado",
+    "notConfirmed": "não confirmado",
+    "fallback": "O WhatsApp só é usado depois que o número for confirmado: até lá, as atualizações vão por e-mail.",
+    "history": "Histórico de contato",
+    "noHistory": "Nenhuma alteração ainda",
+    "none": "nenhum",
+    "byCustomer": "o cliente",
+    "fields": {
+      "tracking_channel": "Atualizações de envio",
+      "phone_e164": "Número de WhatsApp",
+      "email": "E-mail"
+    }
+  },
   "detail": {
     "clientNumber": "Número do cliente: {{number}}",
     "amountSpent": "Valor gasto",

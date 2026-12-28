@@ -95,6 +95,9 @@ const (
 	// SkipToldAlready: another message told the customer already (a
 	// refund in the packing changes message is not "under review" too).
 	SkipToldAlready = "told_already"
+	// SkipChoseWhatsApp: the customer wants tracking messages on WhatsApp
+	// only, and it went there (#344).
+	SkipChoseWhatsApp = "chose_whatsapp"
 )
 
 // SentEmail is one message of the shop's sent-message history (email or
