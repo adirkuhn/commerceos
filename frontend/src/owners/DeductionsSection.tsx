@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { CopyAmount } from './CopyAmount'
@@ -25,13 +25,20 @@ export function DeductionsSection({ p, params, currency, canEdit, onFacts }: {
   const { t } = useTranslation('owners')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // The ticks show at once; the saved ones come back with the page, and
+  // a failed save puts them back.
+  const [facts, setFacts] = useState(p.facts)
+  useEffect(() => { setFacts(p.facts) }, [p.facts])
   const d = p.deductions
   const set = async (f: PartnerFacts) => {
+    const before = facts
+    setFacts(f)
     setBusy(true)
     setError('')
     try {
       await onFacts(f)
     } catch (e) {
+      setFacts(before)
       setError(apiErrorText(e) ?? t('failed'))
     } finally {
       setBusy(false)
@@ -42,13 +49,13 @@ export function DeductionsSection({ p, params, currency, canEdit, onFacts }: {
       <h2 id="tax-deductions" className="text-xs font-semibold text-ink mb-1">{t('incomeTax.deductions')}</h2>
       <div className="flex flex-wrap gap-4 pb-2">
         <label className="flex items-center gap-2 text-ink-2">
-          <input type="checkbox" checked={p.facts.meets_hours} disabled={!canEdit || busy}
-            onChange={e => set({ ...p.facts, meets_hours: e.target.checked })} />
+          <input type="checkbox" checked={facts.meets_hours} disabled={!canEdit || busy}
+            onChange={e => set({ ...facts, meets_hours: e.target.checked })} />
           {t('incomeTax.meetsHours', { hours: params.hours_criterion })}
         </label>
         <label className="flex items-center gap-2 text-ink-2">
-          <input type="checkbox" checked={p.facts.starter} disabled={!canEdit || busy}
-            onChange={e => set({ ...p.facts, starter: e.target.checked })} />
+          <input type="checkbox" checked={facts.starter} disabled={!canEdit || busy}
+            onChange={e => set({ ...facts, starter: e.target.checked })} />
           {t('incomeTax.starter')}
         </label>
       </div>

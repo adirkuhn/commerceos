@@ -167,3 +167,24 @@ describe('Income tax deductions', () => {
     expect(put.body).toEqual({ excluded_asset_ids: ['car'] })
   })
 })
+
+describe('Income tax ticks', () => {
+  it('show at once, and go back when the save fails', async () => {
+    let fail = false
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = new URL(String(input), 'http://localhost').pathname
+      if ((init?.method ?? 'GET') === 'PUT' && fail) {
+        const envelope = { data: null, error: { code: 'INTERNAL_ERROR', message: 'down' } }
+        return { ok: false, status: 500, json: () => Promise.resolve(envelope), text: () => Promise.resolve(JSON.stringify(envelope)) }
+      }
+      const envelope = { data: path.endsWith('/periods') ? years : tax(), error: null }
+      return { ok: true, status: 200, json: () => Promise.resolve(envelope), text: () => Promise.resolve(JSON.stringify(envelope)) }
+    }))
+    fail = true
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    const box = await screen.findByRole('checkbox', { name: /Worked at least/ })
+    await userEvent.click(box)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(box).not.toBeChecked()
+  })
+})

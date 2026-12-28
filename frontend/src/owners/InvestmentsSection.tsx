@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { apiErrorText } from '../api/apiErrorText'
@@ -19,13 +19,22 @@ export function InvestmentsSection({ tax, currency, canEdit, onExclude }: {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const p = tax.params
-  const excluded = tax.kia.assets.filter(a => a.not_counted === 'excluded').map(a => a.asset_id)
+  // The ticks show at once; the saved ones come back with the page, and
+  // a failed save puts them back.
+  const saved = tax.kia.assets.filter(a => a.not_counted === 'excluded').map(a => a.asset_id)
+  const savedKey = saved.join(',')
+  const [excluded, setExcluded] = useState(saved)
+  useEffect(() => { setExcluded(savedKey ? savedKey.split(',') : []) }, [savedKey])
   const toggle = async (id: string, out: boolean) => {
+    const before = excluded
+    const next = out ? [...excluded, id] : excluded.filter(x => x !== id)
+    setExcluded(next)
     setBusy(true)
     setError('')
     try {
-      await onExclude(out ? [...excluded, id] : excluded.filter(x => x !== id))
+      await onExclude(next)
     } catch (e) {
+      setExcluded(before)
       setError(apiErrorText(e) ?? t('failed'))
     } finally {
       setBusy(false)
@@ -51,7 +60,7 @@ export function InvestmentsSection({ tax, currency, canEdit, onExclude }: {
                 <span className="ml-auto tabular-nums"><Money minor={a.cost_minor} currency={currency} /></span>
                 {a.not_counted !== 'below_minimum' && (
                   <label className="flex items-center gap-1.5 text-2xs text-ink-3">
-                    <input type="checkbox" checked={a.not_counted === 'excluded'} disabled={!canEdit || busy}
+                    <input type="checkbox" checked={excluded.includes(a.asset_id)} disabled={!canEdit || busy}
                       onChange={e => toggle(a.asset_id, e.target.checked)} aria-label={t('incomeTax.leaveOut', { name: a.name })} />
                     {t('incomeTax.leftOut')}
                   </label>
