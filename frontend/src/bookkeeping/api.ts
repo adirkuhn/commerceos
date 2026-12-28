@@ -78,7 +78,7 @@ export type LedgerAccountMergeRef =
   | 'recurring_invoice_lines' | 'incoming_lines' | 'incoming_payments' | 'supplier_memories'
   | 'bank_accounts' | 'bank_rules' | 'bank_allocations' | 'supplier_defaults' | 'asset_accounts'
   | 'asset_depreciation_accounts' | 'asset_expense_accounts' | 'asset_proceeds_accounts'
-  | 'vat_codes' | 'import_links'
+  | 'vat_codes' | 'partner_capital_accounts' | 'partner_deposits_accounts' | 'partner_withdrawals_accounts' | 'import_links'
 
 export interface LedgerAccountMergeCount {
   ref: LedgerAccountMergeRef
