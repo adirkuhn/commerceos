@@ -12,6 +12,8 @@ import { SupplierPayments } from '../bank/SupplierPayments'
 import { ProviderPayoutPage } from '../bank/ProviderPayoutPage'
 import { bankAccountPath, TO_CLASSIFY_PATH } from '../bank/bankPaths'
 import { ToClassifyPage } from '../bank/toClassify/ToClassifyPage'
+import { PaymentMovesPage } from '../bank/paymentMoves/PaymentMovesPage'
+import { isTenantAdmin } from '../auth/roles'
 
 // Bank: the accounts at /bank, one account at /bank/<id> (?tx=<id> opens
 // a transaction to match), the matching rules at /bank/rules, supplier
@@ -19,9 +21,11 @@ import { ToClassifyPage } from '../bank/toClassify/ToClassifyPage'
 // what waits on the suspense account at /bank/to-classify (?tab=bank|payments),
 // a payment provider's payout at /bank/payouts/<id>, live bank connections
 // at /bank/connections (the bank sends the user back to
-// /bank/connections/callback).
+// /bank/connections/callback), moving booked payments to another account
+// at /bank/payment-moves (owners and admins, #325).
 export default function Bank() {
-  const { token } = useAuth()
+  const { token, user } = useAuth()
+  const canMove = isTenantAdmin(user?.role)
   // The role guard's rules for adding an account and importing a statement.
   const canAdd = useCanWrite(actionRules('bank.accounts.create'))
   const canImport = useCanWrite(actionRules('bank.import'))
@@ -49,6 +53,9 @@ export default function Bank() {
     const notice = (location.state as { notice?: string } | null)?.notice
     return <BankConnections token={token ?? ''} notice={notice} onBack={() => navigate('/bank')} />
   }
+  if (id === 'payment-moves' && canMove) {
+    return <PaymentMovesPage token={token ?? ''} onBack={() => navigate('/bank')} />
+  }
   if (id === 'rules') {
     return <BankRules token={token ?? ''} onBack={() => navigate('/bank')} />
   }
@@ -58,5 +65,6 @@ export default function Bank() {
   return <BankAccounts token={token ?? ''} onOpen={accountId => navigate(`/bank/${encodeURIComponent(accountId)}`)}
     onRules={() => navigate('/bank/rules')} onPayments={() => navigate('/bank/payments')}
     onToClassify={() => navigate(TO_CLASSIFY_PATH)}
-    onConnections={() => navigate('/bank/connections')} canAdd={canAdd} canImport={canImport} />
+    onConnections={() => navigate('/bank/connections')} canAdd={canAdd} canImport={canImport}
+    onMovePayments={canMove ? () => navigate('/bank/payment-moves') : undefined} />
 }

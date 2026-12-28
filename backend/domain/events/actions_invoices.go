@@ -33,6 +33,8 @@ var (
 		"A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank.")
 	InvoicePaymentBooked = defineAction("invoices.payment.booked",
 		"A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a loan, a write-off); entity_id is the payment. data: invoice_id; bank_transaction_id or ledger_account_id.")
+	InvoicePaymentAccountChanged = defineAction("invoices.payment.account_changed",
+		"A booked payment was moved to another money account (#325, in bulk, owners and admins): its journal entry is reversed and posted again on the new account, on the first open day when its date is in a filed VAT period or closed year. Amount, invoice, revenue and VAT do not change. entity_id is the payment. data: invoice_id, from_account_id, to_account_id (financial accounts) (changes: ledger_account_id).")
 	InvoiceSent = defineAction("invoices.invoice.sent",
 		"An issued invoice or credit note was sent: emailed with its PDF (to whom is not recorded), or marked as sent by the shop. data: number, method (email, manual), attach_ubl, planned (it waited for its time).")
 	InvoiceSendScheduled = defineAction("invoices.invoice.send_scheduled",

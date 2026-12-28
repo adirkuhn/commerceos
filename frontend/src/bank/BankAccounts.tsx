@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PaymentDuplicates } from './PaymentDuplicates'
 import clsx from 'clsx'
-import { Banknote, CreditCard, Inbox, Landmark, Link2, ListChecks, Plus, Send, Upload, Wallet } from 'lucide-react'
+import { ArrowLeftRight, Banknote, CreditCard, Inbox, Landmark, Link2, ListChecks, Plus, Send, Upload, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../api/apiErrorText'
 import { Money } from '../format/amountVisibility'
@@ -28,7 +28,7 @@ function totals(accounts: BankAccount[]): [string, number][] {
 // IBAN in it.
 // canAdd / canImport: whether the user may add an account or import a
 // statement; without them the buttons are left out.
-export function BankAccounts({ token, onOpen, onRules, onPayments, onToClassify, onConnections, canAdd = true, canImport = true }: {
+export function BankAccounts({ token, onOpen, onRules, onPayments, onToClassify, onConnections, onMovePayments, canAdd = true, canImport = true }: {
   token: string
   onOpen: (id: string) => void
   canAdd?: boolean
@@ -37,6 +37,8 @@ export function BankAccounts({ token, onOpen, onRules, onPayments, onToClassify,
   onPayments?: () => void
   onToClassify?: () => void
   onConnections?: () => void
+  // Moving booked payments to another account; owners and admins only.
+  onMovePayments?: () => void
 }) {
   const { t } = useTranslation('bank')
   const { formatDateTime } = useDateFormat()
@@ -82,6 +84,9 @@ export function BankAccounts({ token, onOpen, onRules, onPayments, onToClassify,
           )}
           {onRules && (
             <button type="button" onClick={onRules} className={secondary}><ListChecks size={13} /> {t('rules.heading')}</button>
+          )}
+          {onMovePayments && (
+            <button type="button" onClick={onMovePayments} className={secondary}><ArrowLeftRight size={13} /> {t('moves.open')}</button>
           )}
           {canImport && (
             <button type="button" onClick={() => setImporting(true)} disabled={list.length === 0} className={secondary}>

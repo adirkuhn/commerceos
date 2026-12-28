@@ -24,6 +24,7 @@ import (
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	"github.com/adirkuhn/commerceos/application/invoicebulk"
 	appinvoices "github.com/adirkuhn/commerceos/application/invoices"
+	apppaymentmoves "github.com/adirkuhn/commerceos/application/paymentmoves"
 	appsenders "github.com/adirkuhn/commerceos/application/senders"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/invoices"
@@ -95,6 +96,8 @@ type Handler struct {
 	refundCredits refundCreditMaker
 	// pastOrders invoices past orders in bulk; nil when svc does not.
 	pastOrders pastOrderInvoicer
+	// moves moves booked payments between money accounts; nil: not wired.
+	moves paymentMover
 }
 
 func NewHandler(svc service, docs documentsUC) *Handler {
@@ -162,7 +165,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 // shop's required custom fields; automations do not.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, docs documentsUC, files pms.FileStorage) {
 	svc := NewService(db, outbox).WithFiles(files).WithCustomFields(appcustomfields.NewRequired(repositories.NewCustomFieldRepo(db)))
-	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs).WithPaymentRemoval(PaymentRemoval(db, outbox, svc)))
+	moves := apppaymentmoves.NewService(db, repositories.NewBankingRepo(db), repositories.NewPaymentMovesRepo(), repositories.NewPeriodsRepo(db), outbox)
+	geninvoices.RegisterHandlers(rg, NewHandler(svc, docs).WithPaymentRemoval(PaymentRemoval(db, outbox, svc)).WithPaymentMoves(moves))
 }
 
 func (h *Handler) ListInvoices(c *gin.Context, p geninvoices.ListInvoicesParams) {

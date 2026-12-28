@@ -121,6 +121,20 @@ If you don't know the date you changed card terminal, the payouts show it. Compa
 
 Remember that a weekly payout covers the days before it, and that fees make payouts slightly lower than sales.
 
+### Moving payments to the right provider
+
+Once you know when you changed provider, move the payments booked on the wrong one. Owners and admins open **Bank ▸ Move payments**.
+
+1. Pick the account the payments are on now and the account they belong on. Both must be in the bookkeeping and in the same currency.
+2. Pick the payment dates. You can narrow to one channel and one payment method code, to invoices without an order (an import), or to invoice numbers that start with some text, such as an imported series.
+3. Click **Check**. Nothing is written yet. You see each payment, both balances now and after the move, and the day each change goes in the books.
+4. Click **Move**. Each payment's journal entry is reversed and posted again on the other account. Amounts, invoices, revenue and VAT do not change.
+
+- A payment dated in a filed VAT period or closed year is moved on the first open day, as any correction. The check says so.
+- A payment that is part of a provider payout on its account stays, and is reported.
+- Payments matched to a bank transaction are not booked on a provider account, so they are not listed.
+- Running it again moves nothing twice.
+
 ### Opening balance after VAT was filed
 
 CommerceOS refuses an opening balance dated before the books start, in a closed year or in a filed VAT period. If you already filed, the first date you can use is the day after the last filed period. That corrects today's balance, but earlier months stay wrong. Ask your accountant before you do this.

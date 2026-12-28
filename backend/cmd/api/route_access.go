@@ -358,6 +358,9 @@ var routeAccess = middleware.RouteAccess{
 		// (handlers/invoices): checked in the handler.
 		"/api/v1/iam/groups",
 		"POST /api/v1/invoices/order-total-repair",
+		// Moving booked payments between money accounts (#325,
+		// handlers/invoices): checked in the handler.
+		"/api/v1/invoices/payment-moves",
 		// The import from the old bookkeeping app, the assistant, the
 		// newsletter list, the storefront's themes.
 		"/api/v1/moneybird-import",
