@@ -211,3 +211,50 @@ func TestStartOrResumePacking_rejectsPOSOrder(t *testing.T) {
 	assert.ErrorIs(t, err, omsDomain.ErrPOSOrderNotFulfillable)
 	assert.Empty(t, sessionRepo.created)
 }
+
+// #337: the carrier scanned the order while its packing was still open
+// with a refund waiting -- the session opens again to be finished.
+func TestStartOrResumePacking_resumesAShippedOrdersSessionWithChangesWaiting(t *testing.T) {
+	db := newMockGormDB(t)
+	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", Status: omsDomain.SalesOrderStatusShipped}}
+	sessionRepo := &stubPackingSessionRepo{activeResult: &omsDomain.PackingSession{ID: "session-1", SalesOrderID: "order-1", Status: omsDomain.PackingSessionStatusInProgress}}
+	scans := &stubPackScanRepo{listBySession: []omsDomain.PackScan{{ActionType: omsDomain.PackScanActionPack}, {ActionType: omsDomain.PackScanActionRefund}}}
+	uc := appoms.NewStartOrResumePackingUseCase(db, salesOrderRepo, &stubOrigins{}, sessionRepo, &stubPickingSessionRepo{}, &stubPickScanRepo{}, &eventrecordtest.Outbox{}).WithPackScans(scans)
+
+	session, err := uc.Execute(context.Background(), "order-1", omsDomain.LockActor{UserID: "user-1"})
+
+	require.NoError(t, err)
+	assert.Equal(t, "session-1", session.ID)
+	assert.Empty(t, sessionRepo.created)
+}
+
+func TestStartOrResumePacking_refusesAShippedOrderWithoutChangesWaiting(t *testing.T) {
+	for name, sessionRepo := range map[string]*stubPackingSessionRepo{
+		"no open session":          {},
+		"open session, packs only": {activeResult: &omsDomain.PackingSession{ID: "session-1", Status: omsDomain.PackingSessionStatusInProgress}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := newMockGormDB(t)
+			salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", Status: omsDomain.SalesOrderStatusShipped}}
+			scans := &stubPackScanRepo{listBySession: []omsDomain.PackScan{{ActionType: omsDomain.PackScanActionPack}}}
+			uc := appoms.NewStartOrResumePackingUseCase(db, salesOrderRepo, &stubOrigins{}, sessionRepo, &stubPickingSessionRepo{}, &stubPickScanRepo{}, &eventrecordtest.Outbox{}).WithPackScans(scans)
+
+			_, err := uc.Execute(context.Background(), "order-1", omsDomain.LockActor{UserID: "user-1"})
+
+			assert.ErrorIs(t, err, omsDomain.ErrOrderNotPackable, "a new packing on a shipped order is still refused")
+			assert.Empty(t, sessionRepo.created)
+		})
+	}
+}
+
+func TestStartOrResumePacking_aShippedOrdersScanLookupFails(t *testing.T) {
+	db := newMockGormDB(t)
+	salesOrderRepo := &stubSalesOrderRepo{findByIDResult: &omsDomain.SalesOrder{ID: "order-1", Status: omsDomain.SalesOrderStatusShipped}}
+	sessionRepo := &stubPackingSessionRepo{activeResult: &omsDomain.PackingSession{ID: "session-1", Status: omsDomain.PackingSessionStatusInProgress}}
+	uc := appoms.NewStartOrResumePackingUseCase(db, salesOrderRepo, &stubOrigins{}, sessionRepo, &stubPickingSessionRepo{}, &stubPickScanRepo{}, &eventrecordtest.Outbox{}).
+		WithPackScans(&stubPackScanRepo{listErr: errors.New("db down")})
+
+	_, err := uc.Execute(context.Background(), "order-1", omsDomain.LockActor{UserID: "user-1"})
+
+	assert.ErrorContains(t, err, "db down")
+}
