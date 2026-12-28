@@ -6,6 +6,7 @@ package periods
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -42,6 +43,14 @@ type Chart interface {
 	List(ctx context.Context) ([]ledger.Account, error)
 }
 
+// Distribution adds to a year's closing entry the lines that move its
+// result on from the result account -- a partnership's result to the
+// partners' capital (application/owners). A coded error (errs.Coded)
+// says why the year cannot be closed yet.
+type Distribution interface {
+	ClosingLines(ctx context.Context, y periods.Year, resultAccountID string, resultMinor int64) ([]journal.Line, error)
+}
+
 // Deps are what the service needs.
 type Deps struct {
 	DB      *gorm.DB
@@ -55,6 +64,9 @@ type Deps struct {
 	// Reopened finds invoices reopened from issued, which hold a year
 	// open until issued again; nil checks none.
 	Reopened periods.ReopenedInvoices
+	// Distribution moves the result on at the close; nil keeps it on the
+	// result account.
+	Distribution Distribution
 }
 
 type Service struct{ d Deps }
@@ -87,6 +99,9 @@ type Preview struct {
 	// ResultMinor is the year's result, profit positive.
 	ResultMinor   int64
 	ResultAccount *ledger.Account
+	// Distribution are the lines that move the result on, after the
+	// profit-and-loss lines in the same closing entry.
+	Distribution []journal.Line
 	// Blocked says why the year cannot be closed now, or nil.
 	Blocked error
 }
@@ -341,6 +356,19 @@ func (s *Service) preview(ctx context.Context, ov Overview, id string) (Preview,
 		return out, err
 	}
 	_, out.ResultMinor = periods.ClosingLines(out.Balances, acc.ID)
+	if s.d.Distribution != nil {
+		lines, err := s.d.Distribution.ClosingLines(ctx, out.Year, acc.ID, out.ResultMinor)
+		var coded *errs.Coded
+		switch {
+		case errors.As(err, &coded):
+			if out.Blocked == nil {
+				out.Blocked = err
+			}
+		case err != nil:
+			return out, err
+		}
+		out.Distribution = lines
+	}
 	return out, nil
 }
 
@@ -386,6 +414,7 @@ func (s *Service) Close(ctx context.Context, id string) (periods.Year, error) {
 			return p.Blocked
 		}
 		lines, result := periods.ClosingLines(p.Balances, p.ResultAccount.ID)
+		lines = append(lines, p.Distribution...)
 		var entryID string
 		if len(lines) > 0 {
 			e, err := s.d.Poster.Post(ctx, journal.Draft{Kind: journal.KindClosing, Date: p.Year.End, Lines: lines})
