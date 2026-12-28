@@ -527,7 +527,8 @@
       "recheckDue": "{{route}} wordt op {{date}} opnieuw gecontroleerd: een betaalprovider kan de terugbetaling nog weigeren.",
       "rechecked": "Op {{date}} opnieuw gecontroleerd in {{route}}: de terugbetaling staat er nog.",
       "disappeared": "De terugbetaling is weg in {{route}}: de betaalprovider heeft haar mogelijk geweigerd. Controleer de provider en betaal de klant daarna handmatig terug of verstuur haar opnieuw.",
-      "disappearedOn": "Op {{date}} opnieuw gecontroleerd: de terugbetaling is weg in {{route}}. De betaalprovider heeft haar mogelijk geweigerd. Controleer de provider en betaal de klant daarna handmatig terug of verstuur haar opnieuw."
+      "disappearedOn": "Op {{date}} opnieuw gecontroleerd: de terugbetaling is weg in {{route}}. De betaalprovider heeft haar mogelijk geweigerd. Controleer de provider en betaal de klant daarna handmatig terug of verstuur haar opnieuw.",
+      "settled": "Betaald met de toegevoegde artikelen"
     },
     "route": {
       "woocommerce": "WooCommerce",
@@ -589,7 +590,8 @@
       "dismissConfirm": "Niet nodig",
       "reasonLabel": "Reden",
       "failed": "Dat lukte niet. Probeer het opnieuw."
-    }
+    },
+    "lessAdded": "aan artikelen, min de artikelen die bij het inpakken zijn toegevoegd"
   },
   "refundsToPay": {
     "loadFailed": "De terug te betalen terugbetalingen konden niet worden geladen.",

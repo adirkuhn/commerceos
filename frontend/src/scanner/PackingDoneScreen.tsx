@@ -9,6 +9,8 @@ import { SCANNER_CHANGES } from './PackLineChanges'
 import { SCANNER_CHANGE_CARD } from './PackingReviewScreen'
 
 interface PackingDoneScreenProps {
+  // The order's currency, for the price of an item added with one.
+  currency?: string
   token: string
   missingItems?: MissingPackItem[]
   // Refunded, replaced and added items, as the session applied them.
@@ -21,7 +23,7 @@ interface PackingDoneScreenProps {
 
 // "Order packed": what wasn't fully packed, every change to the order, the
 // label, and Done.
-export function PackingDoneScreen({ token, missingItems, changes, labelButton, onDone, children }: PackingDoneScreenProps) {
+export function PackingDoneScreen({ token, missingItems, changes, labelButton, onDone, children, currency }: PackingDoneScreenProps) {
   const { t } = useTranslation('scanner')
   return (
     <div className="fixed inset-0 flex flex-col bg-night-950 text-gray-100">
@@ -42,7 +44,7 @@ export function PackingDoneScreen({ token, missingItems, changes, labelButton, o
               ))}
             </>
           )}
-          <PackingChangesList token={token} changes={changes} appearance={SCANNER_CHANGES} cardClassName={SCANNER_CHANGE_CARD} titleClassName="text-sm text-gray-300 pt-2" />
+          <PackingChangesList token={token} changes={changes} appearance={SCANNER_CHANGES} cardClassName={SCANNER_CHANGE_CARD} titleClassName="text-sm text-gray-300 pt-2" currency={currency} />
         </div>
       )}
       <div className="p-6 shrink-0 space-y-2">

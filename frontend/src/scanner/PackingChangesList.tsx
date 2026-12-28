@@ -1,6 +1,7 @@
 import clsx from 'clsx'
 import { ArrowLeftRight, Ban, Gift, Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Money } from '../format/amountVisibility'
 import type { PackingChanges } from './packLineBreakdown'
 import { ReplacementRow, type ChangeAppearance } from './PackLineChanges'
 
@@ -11,12 +12,14 @@ interface PackingChangesListProps {
   // The card each change sits in.
   cardClassName: string
   titleClassName: string
+  // The order's currency: an item added with a price shows it (#335).
+  currency?: string
 }
 
 // Every change a packing session makes to the order -- refunded lines,
 // replaced lines, added items -- on the review and done screens. Renders
 // nothing without changes.
-export function PackingChangesList({ token, changes, appearance, cardClassName, titleClassName }: PackingChangesListProps) {
+export function PackingChangesList({ token, changes, appearance, cardClassName, titleClassName, currency }: PackingChangesListProps) {
   const { t } = useTranslation('packing')
   if (changes.count === 0) return null
   return (
@@ -56,6 +59,11 @@ export function PackingChangesList({ token, changes, appearance, cardClassName, 
                 {c.kind === 'freebie' ? t('changes.addedFree', { quantity: c.quantity, name }) : t('changes.addedCharged', { quantity: c.quantity, name })}
               </p>
               {c.skuCode && c.skuCode !== name && <p className={clsx(appearance.muted, 'font-mono')}>{c.skuCode}</p>}
+              {c.kind === 'new_item' && c.unitPriceMinor > 0 && currency && (
+                <p className={appearance.muted} data-testid="added-price">
+                  <Money minor={c.unitPriceMinor} currency={currency} /> {t('changes.perUnit')}
+                </p>
+              )}
             </li>
           )
         })}

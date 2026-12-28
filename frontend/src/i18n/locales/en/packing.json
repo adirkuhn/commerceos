@@ -63,7 +63,8 @@
     "title": "Changes to this order",
     "addedFree": "Added free: {{quantity}} × {{name}}",
     "addedCharged": "Added: {{quantity}} × {{name}}",
-    "extraItem": "Extra item"
+    "extraItem": "Extra item",
+    "perUnit": "each"
   },
   "dialogs": {
     "ok": "OK",
@@ -242,5 +243,19 @@
       "nl": "Dutch",
       "ptBR": "Portuguese"
     }
+  },
+  "settlement": {
+    "title": "Money",
+    "refunded": "Refunded items",
+    "added": "Items added with a price",
+    "toPayBack": "To pay back",
+    "stillToPay": "Still to pay",
+    "nothingBack": "The added items cost as much as the refunded ones or more: nothing is paid back.",
+    "stillToPayHint": "Nothing is charged automatically: the invoice stays open for this amount."
+  },
+  "added": {
+    "title": "Added to the box",
+    "free": "Free",
+    "remove": "Remove {{name}}"
   }
 }

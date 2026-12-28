@@ -8,6 +8,7 @@ import { packingChanges } from '../scanner/packLineBreakdown'
 import { PackingChangesList } from '../scanner/PackingChangesList'
 import { ADMIN_CHANGES } from '../scanner/PackLineChanges'
 import { ADMIN_MESSAGE_BLOCK, PackingCustomerMessageBlock } from './customerMessage/PackingCustomerMessageBlock'
+import { PackingSettlementBlock } from './customerMessage/PackingSettlementBlock'
 import type { PackingCustomerMessage } from './customerMessage/usePackingCustomerMessage'
 
 export const ADMIN_CHANGE_CARD = 'rounded-lg bg-raised border border-line px-3 py-2'
@@ -64,7 +65,8 @@ export function PackingReviewView({ token, order, session, error, completing, la
             ))}
           </>
         )}
-        <PackingChangesList token={token} changes={changes} appearance={ADMIN_CHANGES} cardClassName={ADMIN_CHANGE_CARD} titleClassName="text-sm text-ink-2 pt-2" />
+        <PackingChangesList token={token} changes={changes} appearance={ADMIN_CHANGES} cardClassName={ADMIN_CHANGE_CARD} titleClassName="text-sm text-ink-2 pt-2" currency={order.currency_code} />
+        <PackingSettlementBlock money={customerMessage?.preview?.money} appearance={ADMIN_MESSAGE_BLOCK} />
         {customerMessage && <PackingCustomerMessageBlock message={customerMessage} appearance={ADMIN_MESSAGE_BLOCK} />}
       </div>
       <div className="p-6 border-t border-line shrink-0 space-y-2">

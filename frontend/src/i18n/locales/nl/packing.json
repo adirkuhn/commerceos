@@ -63,7 +63,8 @@
     "title": "Wijzigingen in deze bestelling",
     "addedFree": "Gratis toegevoegd: {{quantity}} × {{name}}",
     "addedCharged": "Toegevoegd: {{quantity}} × {{name}}",
-    "extraItem": "Extra artikel"
+    "extraItem": "Extra artikel",
+    "perUnit": "per stuk"
   },
   "dialogs": {
     "ok": "OK",
@@ -242,5 +243,19 @@
       "nl": "Nederlands",
       "ptBR": "Portugees"
     }
+  },
+  "settlement": {
+    "title": "Geld",
+    "refunded": "Terugbetaalde artikelen",
+    "added": "Toegevoegde artikelen met prijs",
+    "toPayBack": "Terug te betalen",
+    "stillToPay": "Nog te betalen",
+    "nothingBack": "De toegevoegde artikelen kosten evenveel als de terugbetaalde of meer: er wordt niets terugbetaald.",
+    "stillToPayHint": "Er wordt niets automatisch afgeschreven: de factuur blijft voor dit bedrag open."
+  },
+  "added": {
+    "title": "Toegevoegd aan het pakket",
+    "free": "Gratis",
+    "remove": "{{name}} verwijderen"
   }
 }
