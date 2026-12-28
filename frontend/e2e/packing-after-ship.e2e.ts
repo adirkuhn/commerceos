@@ -38,7 +38,7 @@ test('packing: an order shipped mid-packing stays in the queue to be finished', 
     const row = page.getByRole('button', { name: new RegExp(`#${number}`) })
     await expect(row).toContainText('Shipped – finish packing')
     await row.click()
-    await expect(page.getByTestId('pack-line').filter({ hasText: 'E2E shipped line' })).toContainText('Refunded × 1')
+    await expect(page.getByTestId('pack-line').filter({ hasText: 'E2E shipped line' })).toContainText('1 refunded')
   } finally {
     if (sessionId) await api(request, token, `/packing-sessions/${sessionId}/reset`, { method: 'POST' }).catch(() => undefined)
     await api(request, token, `/sales-orders/${order.sales_order.id}`, { method: 'DELETE' }).catch(() => undefined)
