@@ -94,13 +94,13 @@ type Partner struct {
 	ID       string
 	TenantID string
 	// Number is the partner's place, 1 to 5: it picks their RGS heading.
-	Number             int
-	Name               string
-	JoinedOn, LeftOn   *time.Time
-	CapitalAccountID   string
-	DepositsAccountID  string
+	Number               int
+	Name                 string
+	JoinedOn, LeftOn     *time.Time
+	CapitalAccountID     string
+	DepositsAccountID    string
 	WithdrawalsAccountID string
-	ArchivedAt         *time.Time
+	ArchivedAt           *time.Time
 }
 
 // Draft is a new partner.
