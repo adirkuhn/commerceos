@@ -50,6 +50,7 @@ type service interface {
 	Duplicates(ctx context.Context, accountID string) ([]banking.DuplicatePair, error)
 	Merge(ctx context.Context, keepID, duplicateID string) (*banking.Transaction, error)
 	BalanceCheck(ctx context.Context, accountID string) (*banking.BalanceCheck, error)
+	UnusableBalanceTypes(ctx context.Context, accountID string) ([]string, error)
 }
 
 // maxForm bounds one upload: the file and a little more.
@@ -372,12 +373,17 @@ func (h *Handler) GetBankBalanceCheck(c *gin.Context, id string) {
 		fail(c, err)
 		return
 	}
-	var out genbank.BankBalanceCheckResponse
+	types, err := h.svc.UnusableBalanceTypes(c.Request.Context(), id)
+	if err != nil {
+		fail(c, err)
+		return
+	}
+	res := genbank.BankBalanceCheckResult{UnusableBalanceTypes: append([]string{}, types...)}
 	if chk != nil {
-		out.Data = &genbank.BankBalanceCheck{ReportedMinor: chk.Reported.AmountMinor, ReportedOn: openapi_types.Date{Time: chk.Reported.On},
+		res.Check = &genbank.BankBalanceCheck{ReportedMinor: chk.Reported.AmountMinor, ReportedOn: openapi_types.Date{Time: chk.Reported.On},
 			OwnMinor: chk.OwnMinor, DifferenceMinor: chk.Difference}
 	}
-	c.JSON(http.StatusOK, out)
+	c.JSON(http.StatusOK, genbank.BankBalanceCheckResponse{Data: res})
 }
 
 // ImportBankStatement imports a statement file; a CSV's column mapping

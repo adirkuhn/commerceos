@@ -328,8 +328,9 @@ paths:
       description: >
         The booked balance the bank last reported through a live
         connection (Enable Banking), and the account's opening balance
-        plus its transactions booked up to the same day. data is null when
-        no bank reported a balance.
+        plus its transactions booked up to the same day. check is null when
+        no bank reported a booked balance; unusable_balance_types then says
+        which balances the bank gave instead.
       responses:
         '200':
           description: ok
@@ -1517,13 +1518,28 @@ components:
         reported_on: { type: string, format: date, description: the day that balance is for }
         own_minor: { type: integer, format: int64, description: opening balance plus the transactions booked up to reported_on }
         difference_minor: { type: integer, format: int64, description: own_minor minus reported_minor }
+    BankBalanceCheckResult:
+      type: object
+      required: [check, unusable_balance_types]
+      properties:
+        check:
+          nullable: true
+          description: null when no bank reported a booked balance
+          allOf: [{ $ref: '#/components/schemas/BankBalanceCheck' }]
+        unusable_balance_types:
+          type: array
+          items: { type: string }
+          description: >-
+            When the bank last gave no booked balance, the balance types it
+            did give (ISO 20022 codes such as ITAV or XPCD: available and
+            expected balances hold pending items, so they are not compared
+            with booked transactions, #328); check is then null. Empty
+            otherwise.
     BankBalanceCheckResponse:
       type: object
       required: [data]
       properties:
-        data:
-          nullable: true
-          allOf: [{ $ref: '#/components/schemas/BankBalanceCheck' }]
+        data: { $ref: '#/components/schemas/BankBalanceCheckResult' }
     BankTransactionResponse:
       type: object
       required: [data]

@@ -35,7 +35,7 @@ func mockDB(t *testing.T) *gorm.DB {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
 	mock.MatchExpectationsInOrder(false)
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 40; i++ {
 		mock.ExpectBegin()
 		mock.ExpectExec(`SELECT set_config`).WillReturnResult(sqlmock.NewResult(0, 0))
 		mock.ExpectCommit()
@@ -57,13 +57,14 @@ type memRepo struct {
 	sources  map[string]memSource
 	merged   [][2]string
 	reported map[string]banking.ReportedBalance
+	unusable map[string][]string
 	// booked: accounts whose own ledger account has journal lines.
 	booked map[string]bool
 }
 
 func newMemRepo() *memRepo {
 	return &memRepo{accounts: map[string]banking.Account{}, txs: map[string]banking.Transaction{}, mappings: map[string]bankfile.CSVMapping{},
-		sources: map[string]memSource{}, reported: map[string]banking.ReportedBalance{}, booked: map[string]bool{}}
+		sources: map[string]memSource{}, reported: map[string]banking.ReportedBalance{}, unusable: map[string][]string{}, booked: map[string]bool{}}
 }
 
 func (m *memRepo) next(p string) string { m.seq++; return fmt.Sprintf("%s-%d", p, m.seq) }
@@ -278,7 +279,18 @@ func (m *memRepo) Span(_ context.Context, accountID string) (banking.Span, error
 
 func (m *memRepo) SaveReportedBalance(_ context.Context, accountID string, b banking.ReportedBalance) error {
 	m.reported[accountID] = b
+	delete(m.unusable, accountID)
 	return nil
+}
+
+func (m *memRepo) SaveUnusableBalance(_ context.Context, accountID string, types []string) error {
+	delete(m.reported, accountID)
+	m.unusable[accountID] = types
+	return nil
+}
+
+func (m *memRepo) UnusableBalanceTypes(_ context.Context, accountID string) ([]string, error) {
+	return m.unusable[accountID], nil
 }
 
 func (m *memRepo) ReportedBalance(_ context.Context, accountID string) (*banking.ReportedBalance, error) {

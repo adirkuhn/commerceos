@@ -540,6 +540,7 @@
     "own": "here:",
     "difference": "difference:",
     "hint": "A duplicate, a missing transaction or an opening balance not set can cause this.",
+    "unusable": "No balance check: the bank gives no booked balance, only {{types}} (these include pending items).",
     "failed": "The balance check could not be loaded."
   },
   "paymentDuplicates": {

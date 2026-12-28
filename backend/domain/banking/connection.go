@@ -444,6 +444,13 @@ type BalanceRepository interface {
 	SaveReportedBalance(ctx context.Context, accountID string, b ReportedBalance) error
 	// ReportedBalance is nil when no connection reported one.
 	ReportedBalance(ctx context.Context, accountID string) (*ReportedBalance, error)
+	// SaveUnusableBalance records that the bank last gave no booked
+	// balance, only these types (#328); the balance it reported before is
+	// dropped. SaveReportedBalance clears them.
+	SaveUnusableBalance(ctx context.Context, accountID string, types []string) error
+	// UnusableBalanceTypes are the types of the bank's last balances when
+	// none was booked; empty otherwise.
+	UnusableBalanceTypes(ctx context.Context, accountID string) ([]string, error)
 	// StatementBalance is the opening balance plus the transactions booked
 	// up to and including on.
 	StatementBalance(ctx context.Context, accountID string, on time.Time) (int64, error)

@@ -231,6 +231,25 @@ func (s *Service) BalanceCheck(ctx context.Context, accountID string) (*banking.
 	return out, err
 }
 
+// UnusableBalanceTypes are the balance types the account's bank last gave
+// when none was booked (#328), for the shop to see why there is no
+// balance check; empty when it gave a booked one or no bank reports.
+func (s *Service) UnusableBalanceTypes(ctx context.Context, accountID string) ([]string, error) {
+	if s.balances == nil {
+		return nil, nil
+	}
+	var out []string
+	err := s.run(ctx, "bankUnusableBalance", func(ctx context.Context) error {
+		if _, err := s.repo.GetAccount(ctx, accountID); err != nil {
+			return err
+		}
+		var err error
+		out, err = s.balances.UnusableBalanceTypes(ctx, accountID)
+		return err
+	})
+	return out, err
+}
+
 // existingFor describes the shop's account an offered bank account would
 // be read into, when it already holds transactions.
 func (s *Service) existingFor(ctx context.Context, o banking.OfferedAccount, now time.Time) (*banking.ExistingAccount, error) {

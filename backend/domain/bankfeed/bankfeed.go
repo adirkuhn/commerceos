@@ -119,6 +119,10 @@ type Balance struct {
 	// On is the day the balance is for: the transactions booked up to
 	// and including it.
 	On time.Time
+	// Types are, when ok is false, the balance types the bank gave, none
+	// of them booked (#328): available or expected balances hold pending
+	// items, so they are never compared with booked transactions.
+	Types []string
 }
 
 // BalanceFeed is a feed that also reports an account's booked balance;

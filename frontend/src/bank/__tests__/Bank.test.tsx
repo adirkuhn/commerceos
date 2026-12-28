@@ -26,7 +26,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listProposals).mockResolvedValue(noProposals)
   vi.mocked(api.listDuplicates).mockResolvedValue([])
-  vi.mocked(api.getBalanceCheck).mockResolvedValue(null)
+  vi.mocked(api.getBalanceCheck).mockResolvedValue({ check: null, unusable_balance_types: [] })
 })
 
 describe('BankAccounts', () => {
@@ -264,7 +264,7 @@ describe('BankAccountPage duplicates and balance check', () => {
   })
 
   it('shows the difference with the balance the bank reported', async () => {
-    vi.mocked(api.getBalanceCheck).mockResolvedValue({ reported_minor: 100000, reported_on: '2026-11-30', own_minor: 125000, difference_minor: 25000 })
+    vi.mocked(api.getBalanceCheck).mockResolvedValue({ check: { reported_minor: 100000, reported_on: '2026-11-30', own_minor: 125000, difference_minor: 25000 }, unusable_balance_types: [] })
     renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
 
     const note = (await screen.findByText('Balance differs from the bank.')).closest('p')!
@@ -281,10 +281,17 @@ describe('BankAccountPage duplicates and balance check', () => {
   })
 
   it('says nothing when the balances agree', async () => {
-    vi.mocked(api.getBalanceCheck).mockResolvedValue({ reported_minor: 125000, reported_on: '2026-11-30', own_minor: 125000, difference_minor: 0 })
+    vi.mocked(api.getBalanceCheck).mockResolvedValue({ check: { reported_minor: 125000, reported_on: '2026-11-30', own_minor: 125000, difference_minor: 0 }, unusable_balance_types: [] })
     renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
     await screen.findByText(/No transactions yet/)
     expect(screen.queryByText('Balance differs from the bank.')).not.toBeInTheDocument()
+  })
+
+  it('says when the bank gives no booked balance, with its types (#328)', async () => {
+    vi.mocked(api.getBalanceCheck).mockResolvedValue({ check: null, unusable_balance_types: ['ITAV', 'XPCD'] })
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    expect(await screen.findByText(/the bank gives no booked balance, only ITAV, XPCD/)).toBeInTheDocument()
   })
 })
 

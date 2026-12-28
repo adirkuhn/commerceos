@@ -239,7 +239,7 @@ func (r *BankingRepo) SaveReportedBalance(ctx context.Context, accountID string,
 	if err != nil {
 		return err
 	}
-	if err := tx.Exec(`UPDATE bank_connection_accounts SET reported_balance_minor = ?, reported_balance_on = ? WHERE account_id = ?`,
+	if err := tx.Exec(`UPDATE bank_connection_accounts SET reported_balance_minor = ?, reported_balance_on = ?, reported_balance_types = NULL WHERE account_id = ?`,
 		b.AmountMinor, b.On.Format(time.DateOnly), accountID).Error; err != nil {
 		return fmt.Errorf("bankingRepo.SaveReportedBalance: %w", err)
 	}
@@ -263,6 +263,34 @@ func (r *BankingRepo) ReportedBalance(ctx context.Context, accountID string) (*b
 		return nil, nil
 	}
 	return &banking.ReportedBalance{AmountMinor: rows[0].ReportedBalanceMinor, On: *datePtr(&rows[0].ReportedBalanceOn)}, nil
+}
+
+func (r *BankingRepo) SaveUnusableBalance(ctx context.Context, accountID string, types []string) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Exec(`UPDATE bank_connection_accounts SET reported_balance_minor = NULL, reported_balance_on = NULL, reported_balance_types = ?
+		WHERE account_id = ?`, strings.Join(types, ","), accountID).Error; err != nil {
+		return fmt.Errorf("bankingRepo.SaveUnusableBalance: %w", err)
+	}
+	return nil
+}
+
+func (r *BankingRepo) UnusableBalanceTypes(ctx context.Context, accountID string) ([]string, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var rows []string
+	if err := tx.Raw(`SELECT reported_balance_types FROM bank_connection_accounts
+		WHERE account_id = ? AND reported_balance_types IS NOT NULL AND reported_balance_types <> ''`, accountID).Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("bankingRepo.UnusableBalanceTypes: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return strings.Split(rows[0], ","), nil
 }
 
 func (r *BankingRepo) StatementBalance(ctx context.Context, accountID string, on time.Time) (int64, error) {

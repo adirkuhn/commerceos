@@ -540,6 +540,7 @@
     "own": "aqui:",
     "difference": "diferença:",
     "hint": "Uma duplicata, uma transação faltando ou um saldo inicial não informado pode causar isso.",
+    "unusable": "Sem verificação de saldo: o banco não informa um saldo contabilizado, só {{types}} (que incluem itens pendentes).",
     "failed": "Não foi possível carregar a verificação de saldo."
   },
   "paymentDuplicates": {
