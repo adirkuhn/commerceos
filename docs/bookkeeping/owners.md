@@ -3,8 +3,8 @@
 Who owns the business, and how each year's result becomes theirs. In a
 **VOF** (partnership) and an **eenmanszaak** (sole trader) the profit is
 the owners' own: each partner pays income tax on their share. A **BV**
-keeps its profit. This is the basis for the owners' income-tax page (next
-phase).
+keeps its profit. The figures for each partner's income-tax return are on the
+[income-tax page](income-tax.md).
 
 ## Configure
 
@@ -63,6 +63,10 @@ also:
 - moves the result from 0900 to each partner's capital, by the split;
 - closes each partner's private deposits and withdrawals into their capital.
 
+A closed year keeps the partners its split was booked for, even when
+one is archived later. Its split reads the result without the closing
+entry, so it shows the shares as they were booked.
+
 The year cannot be closed until the split can be booked. The close dialog
 says why and links to the split (`OWNERS_SPLIT_MISSING`,
 `OWNERS_SPLIT_NOT_WHOLE`, `OWNERS_SPLIT_PARTNERS`, `OWNERS_NO_PARTNERS`).
@@ -76,6 +80,9 @@ can only be changed after reopening (`OWNERS_YEAR_CLOSED`, 409).
 `bookkeeping.partner.updated`, `bookkeeping.partner.archived`,
 `bookkeeping.profit_split.set`. The close raises
 `bookkeeping.financial_year.closed` as before. See `docs/events.md`.
+
+Merging a partner's equity account into another account is refused
+(merging another account into it is fine).
 
 ### API
 
