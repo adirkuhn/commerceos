@@ -469,6 +469,13 @@ export interface BankBalanceCheck {
   difference_minor: number
 }
 
+export interface BankBalanceCheckResult {
+  /** Null when no bank reported a booked balance. */
+  check: BankBalanceCheck | null
+  /** The balance types the bank gave when none was booked (#328); empty otherwise. */
+  unusable_balance_types: string[]
+}
+
 export interface BankConnection {
   id: string
   provider: BankConnectionProvider

@@ -228,10 +228,15 @@ func (c *Client) Transactions(ctx context.Context, uid string, from time.Time) (
 }
 
 // bookedBalances are the balance types that count booked transactions
-// only, best first: the closing balance of a day, then the one during it.
+// only, best first: the closing balance of a day, the one during it, the
+// closing balance of the period before, the opening balance of a day.
 // Available and expected balances hold credit lines or pending items, so
 // they are not compared with booked transactions.
-var bookedBalances = []string{"CLBD", "ITBD"}
+var bookedBalances = []string{"CLBD", "ITBD", "PRCD", "OPBD"}
+
+// openingBalance is booked at the start of its day: what was booked up to
+// the end of the day before.
+const openingBalance = "OPBD"
 
 // Balance returns the account's booked balance; ok is false when the bank
 // reports none of the booked kinds.
@@ -260,10 +265,17 @@ func (c *Client) Balance(ctx context.Context, uid string) (bankfeed.Balance, boo
 				y, m, d := c.Now().UTC().Date()
 				on = time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
 			}
+			if kind == openingBalance {
+				on = on.AddDate(0, 0, -1)
+			}
 			return bankfeed.Balance{AmountMinor: minor, Currency: b.Amount.Currency, On: on}, true, nil
 		}
 	}
-	return bankfeed.Balance{}, false, nil
+	types := make([]string, 0, len(out.Balances))
+	for _, b := range out.Balances {
+		types = append(types, b.Type)
+	}
+	return bankfeed.Balance{Types: types}, false, nil
 }
 
 func day(s string) (time.Time, bool) {

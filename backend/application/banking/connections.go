@@ -923,6 +923,17 @@ func (s *Service) keepBalance(ctx context.Context, feed bankfeed.Feed, link bank
 		return
 	}
 	if !ok {
+		// Only available or expected balances (pending items): nothing to
+		// compare booked transactions with. Said on the account (#328).
+		if len(b.Types) == 0 {
+			return
+		}
+		log.Printf("bank account %s: no booked balance among the types %v", link.AccountID, b.Types)
+		if err := s.run(ctx, "keepUnusableBalance", func(ctx context.Context) error {
+			return s.balances.SaveUnusableBalance(ctx, link.AccountID, b.Types)
+		}); err != nil {
+			log.Printf("bank account %s: keep the unusable balance types: %v", link.AccountID, err)
+		}
 		return
 	}
 	err = s.run(ctx, "keepReportedBalance", func(ctx context.Context) error {

@@ -202,10 +202,49 @@ func TestMerge_RefusesBothMatched(t *testing.T) {
 type balanceBank struct {
 	*fakeBank
 	balance bankfeed.Balance
+	// none: the bank gives no booked balance, only balance.Types.
+	none *bool
 }
 
 func (b balanceBank) Balance(context.Context, string) (bankfeed.Balance, bool, error) {
+	if b.none != nil && *b.none {
+		return bankfeed.Balance{Types: b.balance.Types}, false, nil
+	}
 	return b.balance, true, nil
+}
+
+// #328: a bank that gives no booked balance is said so, with the types it
+// gave; once it gives one, the check is back and the types are gone.
+func TestSync_ABankWithoutABookedBalanceIsSaidSo(t *testing.T) {
+	svc, fd := setupFeeds(t, true)
+	none := true
+	bank := balanceBank{fakeBank: fd.bank, none: &none,
+		balance: bankfeed.Balance{AmountMinor: 2000, Currency: "EUR", On: now, Types: []string{"ITAV", "XPCD"}}}
+	svc.WithFeeds(bankingapp.Feeds{
+		Consent: func(context.Context, bankingapp.EnableBankingApp) (bankfeed.ConsentLink, error) { return bank, nil },
+		Secret:  secret, RedirectURL: "https://shop.example.com/cb",
+	}, fd.conns, fd.settings, fd.notifier)
+	c := connect(t, svc, fd)
+	acc := linkedMain(t, fd)
+
+	_, err := svc.SyncNow(adminCtx(), c.ID)
+	require.NoError(t, err)
+	chk, err := svc.BalanceCheck(shopCtx(), acc.ID)
+	require.NoError(t, err)
+	assert.Nil(t, chk, "nothing to compare")
+	types, err := svc.UnusableBalanceTypes(shopCtx(), acc.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"ITAV", "XPCD"}, types)
+
+	none = false
+	_, err = svc.SyncNow(adminCtx(), c.ID)
+	require.NoError(t, err)
+	chk, err = svc.BalanceCheck(shopCtx(), acc.ID)
+	require.NoError(t, err)
+	require.NotNil(t, chk)
+	types, err = svc.UnusableBalanceTypes(shopCtx(), acc.ID)
+	require.NoError(t, err)
+	assert.Empty(t, types)
 }
 
 func TestSync_KeepsTheReportedBalanceForTheCheck(t *testing.T) {

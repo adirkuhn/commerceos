@@ -285,7 +285,50 @@ func TestBalanceWithoutBookedKind(t *testing.T) {
 			_, _ = w.Write([]byte(`{"balances":[{"balance_amount":{"amount":"5.00","currency":"EUR"},"balance_type":"CLAV"}]}`))
 		},
 	})
-	if _, ok, err := c.Balance(context.Background(), "u-1"); err != nil || ok {
+	b, ok, err := c.Balance(context.Background(), "u-1")
+	if err != nil || ok {
 		t.Fatalf("want none, got %v %v", ok, err)
+	}
+	if strings.Join(b.Types, ",") != "CLAV" {
+		t.Fatalf("types = %v, want the types the bank gave (#328)", b.Types)
+	}
+}
+
+// #328: banks that give only other booked balances. The previous day's
+// closing balance counts as is; the opening balance of a day is the
+// close of the day before.
+func TestBalanceOtherBookedKinds(t *testing.T) {
+	cases := map[string]struct {
+		body, on string
+	}{
+		"previously closed booked": {`{"balance_amount":{"amount":"10.00","currency":"EUR"},"balance_type":"PRCD","reference_date":"2026-11-16"}`, "2026-11-16"},
+		"opening booked":           {`{"balance_amount":{"amount":"10.00","currency":"EUR"},"balance_type":"OPBD","reference_date":"2026-11-17"}`, "2026-11-16"},
+		"opening booked, no date":  {`{"balance_amount":{"amount":"10.00","currency":"EUR"},"balance_type":"OPBD"}`, "2026-11-16"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := fakeAPI(t, map[string]http.HandlerFunc{
+				"GET /accounts/u-1/balances": func(w http.ResponseWriter, _ *http.Request) {
+					_, _ = w.Write([]byte(`{"balances":[{"balance_amount":{"amount":"99.00","currency":"EUR"},"balance_type":"XPCD"},` + tc.body + `]}`))
+				},
+			})
+			b, ok, err := c.Balance(context.Background(), "u-1")
+			if err != nil || !ok || b.AmountMinor != 1000 || b.On.Format(time.DateOnly) != tc.on {
+				t.Fatalf("balance = %+v %v %v, want 10.00 on %s", b, ok, err, tc.on)
+			}
+		})
+	}
+}
+
+func TestBalanceClosingBookedBeatsTheOthers(t *testing.T) {
+	c := fakeAPI(t, map[string]http.HandlerFunc{
+		"GET /accounts/u-1/balances": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"balances":[
+				{"balance_amount":{"amount":"1.00","currency":"EUR"},"balance_type":"OPBD","reference_date":"2026-11-16"},
+				{"balance_amount":{"amount":"2.00","currency":"EUR"},"balance_type":"CLBD","reference_date":"2026-11-16"}]}`))
+		},
+	})
+	if b, ok, err := c.Balance(context.Background(), "u-1"); err != nil || !ok || b.AmountMinor != 200 {
+		t.Fatalf("balance = %+v %v %v", b, ok, err)
 	}
 }

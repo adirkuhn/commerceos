@@ -328,6 +328,19 @@ func TestBankSources_StartFromAndReportedBalance(t *testing.T) {
 		own, err := accounts.StatementBalance(ctx, a.ID, rep.On)
 		require.NoError(t, err)
 		assert.Equal(t, int64(1500), own, "the row booked after the reported day does not count")
+
+		// #328: a bank that gives no booked balance.
+		require.NoError(t, accounts.SaveUnusableBalance(ctx, a.ID, []string{"ITAV", "XPCD"}))
+		types, err := accounts.UnusableBalanceTypes(ctx, a.ID)
+		require.NoError(t, err)
+		assert.Equal(t, []string{"ITAV", "XPCD"}, types)
+		rep, err = accounts.ReportedBalance(ctx, a.ID)
+		require.NoError(t, err)
+		assert.Nil(t, rep, "the old balance is not compared any more")
+		require.NoError(t, accounts.SaveReportedBalance(ctx, a.ID, banking.ReportedBalance{AmountMinor: 1400, On: day(5)}))
+		types, err = accounts.UnusableBalanceTypes(ctx, a.ID)
+		require.NoError(t, err)
+		assert.Empty(t, types)
 		return nil
 	}))
 }

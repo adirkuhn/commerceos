@@ -47,6 +47,13 @@ func (f *fakeSvc) BalanceCheck(_ context.Context, accountID string) (*banking.Ba
 	return &c, nil
 }
 
+func (f *fakeSvc) UnusableBalanceTypes(_ context.Context, accountID string) ([]string, error) {
+	if accountID == "acc-3" {
+		return []string{"ITAV", "XPCD"}, nil
+	}
+	return nil, nil
+}
+
 func TestDuplicates(t *testing.T) {
 	r := router(newFake())
 	w := do(t, r, http.MethodGet, "/api/v1/bank-accounts/acc-1/duplicates", "")
@@ -85,9 +92,13 @@ func TestBalanceCheck(t *testing.T) {
 	r := router(f)
 	w := do(t, r, http.MethodGet, "/api/v1/bank-accounts/acc-1/balance-check", "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.JSONEq(t, `{"data":{"reported_minor":1000,"reported_on":"2026-11-30","own_minor":1250,"difference_minor":250}}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"check":{"reported_minor":1000,"reported_on":"2026-11-30","own_minor":1250,"difference_minor":250},"unusable_balance_types":[]}}`, w.Body.String())
 	w = do(t, r, http.MethodGet, "/api/v1/bank-accounts/acc-2/balance-check", "")
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.JSONEq(t, `{"data":null}`, w.Body.String())
+	assert.JSONEq(t, `{"data":{"check":null,"unusable_balance_types":[]}}`, w.Body.String())
+	// #328: the bank gave no booked balance.
+	w = do(t, r, http.MethodGet, "/api/v1/bank-accounts/acc-3/balance-check", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.JSONEq(t, `{"data":{"check":null,"unusable_balance_types":["ITAV","XPCD"]}}`, w.Body.String())
 	assert.Equal(t, http.StatusNotFound, do(t, r, http.MethodGet, "/api/v1/bank-accounts/nope/balance-check", "").Code)
 }

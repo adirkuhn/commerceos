@@ -540,6 +540,7 @@
     "own": "hier:",
     "difference": "verschil:",
     "hint": "Een dubbele of ontbrekende transactie of een niet ingevuld beginsaldo kan de oorzaak zijn.",
+    "unusable": "Geen saldocontrole: de bank geeft geen geboekt saldo, alleen {{types}} (daarin zitten nog niet verwerkte posten).",
     "failed": "De saldocontrole kon niet worden geladen."
   },
   "paymentDuplicates": {

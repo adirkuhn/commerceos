@@ -1,4 +1,4 @@
-<!-- source: ee253a43a0c1 -->
+<!-- source: 1114ff196ace -->
 # Banco, repasses e saldos
 
 Como configurar as contas do banco e dos provedores de pagamento, importar os repasses do Stripe e do Revolut e descobrir por que um saldo está errado. Configuração geral: [configuration.md](configuration.md).
@@ -48,6 +48,8 @@ Configure antes o plano de contas, para que cada conta receba uma conta contábi
 3. As transações são buscadas uma vez por dia. O acesso pelo Enable Banking expira, muitas vezes depois de 90 ou 180 dias. Você é avisado uma semana antes.
 
 Pelo Enable Banking só entram transações concluídas. Pagamentos com cartão pendentes chegam depois, então o saldo pode ser diferente do que o aplicativo do banco mostra por alguns dias.
+
+A página da conta compara o saldo contabilizado do banco com o seu e mostra a diferença quando eles não batem. Alguns bancos não informam saldo contabilizado, só um saldo disponível ou previsto, que inclui itens pendentes. A página então avisa e mostra os tipos de saldo que o banco informou. Nada é comparado, então uma transação faltando ou duplicada não é apontada para essa conta.
 
 **Arquivos de extrato**
 

@@ -2,7 +2,7 @@ import { codedRequest } from '../settings/codedRequest'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import type {
-  BankAccount, BankAccountInput, BankBalanceCheck, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
+  BankAccount, BankAccountInput, BankBalanceCheckResult, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   PaymentDuplicateKind, PaymentDuplicatePair, PaymentSearchFilter, PaymentSearchPage, TransactionFilter, TransactionPage,
   PayoutImportResult, PayoutPage, ProviderPayoutDetail,
@@ -92,8 +92,8 @@ export function mergeTransactions(token: string, keepId: string, duplicateId: st
 }
 
 /** The bank's last reported balance against the account's own; null when no bank reported one. */
-export function getBalanceCheck(token: string, accountId: string): Promise<BankBalanceCheck | null> {
-  return codedRequest<BankBalanceCheck | null>('GET', `${account(accountId)}/balance-check`, token)
+export function getBalanceCheck(token: string, accountId: string): Promise<BankBalanceCheckResult> {
+  return codedRequest<BankBalanceCheckResult>('GET', `${account(accountId)}/balance-check`, token)
 }
 
 export function createTransaction(token: string, accountId: string, input: BankTransactionInput): Promise<BankTransaction> {

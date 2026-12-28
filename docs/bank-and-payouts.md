@@ -46,6 +46,8 @@ Set up the chart of accounts first, so each account gets a ledger account.
 
 Through Enable Banking only completed transactions are imported. Pending card payments follow later, so your balance can differ from the bank's app for a few days.
 
+The account page compares the bank's booked balance with your own and shows the difference when they disagree. Some banks give no booked balance, only an available or expected one, which includes pending items. The page then says so and names the balance types the bank gave. Nothing is compared, so a missing or duplicate transaction is not flagged for that account.
+
 **Statement files**
 
 Use **Bank ▸ Import statement**. CAMT, MT940 and Revolut CSV files are recognised. For any other CSV, choose the columns once.
