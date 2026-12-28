@@ -19,12 +19,12 @@ func TestKIA_theOfficialTables(t *testing.T) {
 		want  int64
 	}{
 		{"2026 at the floor", y26.KIA, 2900 * eur, 0},
-		{"2026 just above", y26.KIA, 2901 * eur, 81228},       // 28% of 2,901 = 812.28
-		{"2026 top of 28%", y26.KIA, 71683 * eur, 2007124},    // 28% of 71,683 = 20,071.24
-		{"2026 fixed", y26.KIA, 100000 * eur, 20072 * eur},    // fixed 20,072
-		{"2026 fixed to", y26.KIA, 132746 * eur, 20072 * eur}, //
+		{"2026 just above", y26.KIA, 2901 * eur, 81228},                 // 28% of 2,901 = 812.28
+		{"2026 top of 28%", y26.KIA, 71683 * eur, 2007124},              // 28% of 71,683 = 20,071.24
+		{"2026 fixed", y26.KIA, 100000 * eur, 20072 * eur},              // fixed 20,072
+		{"2026 fixed to", y26.KIA, 132746 * eur, 20072 * eur},           //
 		{"2026 phasing out", y26.KIA, 200000 * eur, 20072*eur - 508440}, // 7.56% of 67,254 = 5,084.40
-		{"2026 phase-out ends", y26.KIA, 398236 * eur, 96}, // 20,072 less 7.56% of 265,490 = 0.96
+		{"2026 phase-out ends", y26.KIA, 398236 * eur, 96},              // 20,072 less 7.56% of 265,490 = 0.96
 		{"2026 above", y26.KIA, 398237 * eur, 0},
 		{"2025 fixed", y25.KIA, 100000 * eur, 19769 * eur},
 		{"2025 phasing out", y25.KIA, 200000 * eur, 19769*eur - 523575}, // 7.56% of 69,256 = 5,235.75 (rounded)
@@ -95,11 +95,11 @@ func TestDeductions_theChain(t *testing.T) {
 	p, _ := BuiltIn(2026)
 	t.Run("hours met, not a starter", func(t *testing.T) {
 		d := NewDeductions(p, 50000*eur, 1000*eur, Facts{MeetsHours: true})
-		assert.Equal(t, int64(49000*eur), d.ProfitMinor)       // 50,000 less KIA 1,000
-		assert.Equal(t, int64(1200*eur), d.SelfEmployedMinor)  //
-		assert.Equal(t, int64(0), d.StarterMinor)              //
-		assert.Equal(t, int64(1200*eur), d.EntrepreneurMinor)  //
-		assert.Equal(t, int64(607060), d.SMEExemptionMinor) // 12.70% of 47,800 = 6,070.60
+		assert.Equal(t, int64(49000*eur), d.ProfitMinor)      // 50,000 less KIA 1,000
+		assert.Equal(t, int64(1200*eur), d.SelfEmployedMinor) //
+		assert.Equal(t, int64(0), d.StarterMinor)             //
+		assert.Equal(t, int64(1200*eur), d.EntrepreneurMinor) //
+		assert.Equal(t, int64(607060), d.SMEExemptionMinor)   // 12.70% of 47,800 = 6,070.60
 		assert.Equal(t, d.ProfitMinor-d.EntrepreneurMinor-d.SMEExemptionMinor, d.TaxableMinor)
 	})
 	t.Run("a starter also takes the starter's deduction", func(t *testing.T) {
