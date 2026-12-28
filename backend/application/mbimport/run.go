@@ -216,6 +216,8 @@ func (r *run) step(ctx context.Context) error {
 			mark: markMutation, again: r.matchAgain, allYears: true})
 	case mbimport.StepAssets:
 		return r.listed(ctx, "assets", linkAsset, stepOne{one: r.asset, mark: markAsset, again: r.assetAgain})
+	case mbimport.StepJournalDocuments:
+		return r.synced(ctx, "documents/general_journal_documents", linkJournalDocument, stepOne{one: r.journalDocument})
 	case mbimport.StepOriginals:
 		return r.originals(ctx)
 	}

@@ -57,6 +57,7 @@
     "financial_accounts": "Contas bancárias",
     "financial_mutations": "Transações bancárias",
     "assets": "Ativos fixos",
+    "journal_documents": "Lançamentos manuais",
     "originals": "PDFs das faturas"
   },
   "loadFailed": "Não foi possível carregar a importação.",

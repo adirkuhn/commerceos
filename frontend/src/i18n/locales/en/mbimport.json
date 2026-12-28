@@ -57,6 +57,7 @@
     "financial_accounts": "Bank accounts",
     "financial_mutations": "Bank transactions",
     "assets": "Fixed assets",
+    "journal_documents": "Journal entries",
     "originals": "Invoice PDFs"
   },
   "loadFailed": "Couldn't load the import.",

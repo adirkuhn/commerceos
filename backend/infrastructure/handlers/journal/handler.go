@@ -52,6 +52,15 @@ func NewHandler(svc Service, posting Posting, periods Periods) *Handler {
 	return &Handler{svc: svc, posting: posting, periods: periods}
 }
 
+// NewService wires the journal's use cases: posting by hand, the opening
+// balance and reading the books.
+func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appjournal.Service {
+	repo := repositories.NewJournalRepo(db)
+	periodsRepo := repositories.NewPeriodsRepo(db)
+	poster := appjournal.NewPoster(repo, repositories.NewLedgerRepo(db), periodsRepo, outbox)
+	return appjournal.NewService(db, poster, repo, repo, periodsRepo).WithNames(repositories.NewFinancialReportsRepo(db))
+}
+
 // Register mounts the journal API on rg.
 func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	repo := repositories.NewJournalRepo(db)
@@ -60,7 +69,7 @@ func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer) {
 	poster := appjournal.NewPoster(repo, ledgerRepo, periodsRepo, outbox)
 	periodsSvc := appperiods.NewService(appperiods.Deps{DB: db, Store: periodsRepo, Books: repositories.NewBooksStartRepo(db), Poster: poster, Entries: repo, Chart: ledgerRepo,
 		Outbox: outbox, Reopened: repositories.NewInvoiceRepo(db)})
-	Mount(rg, NewHandler(appjournal.NewService(db, poster, repo, repo, periodsRepo).WithNames(repositories.NewFinancialReportsRepo(db)), NewPostingService(db, outbox), periodsSvc).
+	Mount(rg, NewHandler(NewService(db, outbox), NewPostingService(db, outbox), periodsSvc).
 		WithStock(NewStockBooksService(db, outbox)).
 		WithRoles(appbookkeeping.NewLedgerRolesUseCase(db, ledgerRepo, outbox).WithRebooker(repositories.NewPostingRepo(db))))
 }

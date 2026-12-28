@@ -1,7 +1,7 @@
 export type ImportState = 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
 
 export type StepKind = 'ledger_accounts' | 'tax_rates' | 'sales_invoices' | 'external_sales_invoices' | 'purchase_invoices' | 'receipts' | 'contacts'
-  | 'financial_accounts' | 'financial_mutations' | 'assets' | 'originals'
+  | 'financial_accounts' | 'financial_mutations' | 'assets' | 'journal_documents' | 'originals'
 
 /** What an import starts from. */
 export interface ImportSetup {

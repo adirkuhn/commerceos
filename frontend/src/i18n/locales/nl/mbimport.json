@@ -57,6 +57,7 @@
     "financial_accounts": "Bankrekeningen",
     "financial_mutations": "Banktransacties",
     "assets": "Vaste activa",
+    "journal_documents": "Memoriaalboekingen",
     "originals": "Factuur-pdf's"
   },
   "loadFailed": "De import kon niet worden geladen.",
