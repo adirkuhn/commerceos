@@ -53,7 +53,7 @@ test.describe('owners', () => {
       await dialog.getByLabel('Name').fill(name)
       await dialog.getByRole('button', { name: 'Add partner' }).click()
       await expect(page).toHaveURL(/\/bookkeeping\/partners\/[0-9a-f-]{36}$/)
-      await expect(page.getByRole('heading', { name })).toBeVisible()
+      await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
       // Capital, deposits, withdrawals: the chart's own RGS account when it has
       // a free one (the full chart does for partner 1), else a new one named
       // after the partner. Either way each shows by code and name, not by id.
@@ -61,7 +61,7 @@ test.describe('owners', () => {
       await expect(page.locator('dd').getByRole('link')).toHaveText([named, named, named])
       await page.getByRole('button', { name: 'Back to partners' }).click()
     }
-    await expect(page.getByRole('link', { name: 'Bo' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Bo', exact: true })).toBeVisible()
 
     await page.getByRole('link', { name: /^Profit split/ }).first().click()
     await expect(page).toHaveURL(/\/bookkeeping\/profit-split\//)
