@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	appoms "github.com/adirkuhn/commerceos/application/oms"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
@@ -80,6 +81,7 @@ func applyStatusUpdate(
 	source shippingDomain.StatusEventSource,
 	barcode string,
 	outboxRepo outbox.Repository,
+	stages shippingDomain.MessageStageRepository,
 ) (shippingDomain.ShipmentStatusEvent, error) {
 	event := shippingDomain.ShipmentStatusEvent{
 		ShipmentID: shipmentID, Status: tt.StatusCode, StatusMain: tt.StatusMain, Source: source, OccurredAt: time.Now(),
@@ -95,10 +97,43 @@ func applyStatusUpdate(
 		if outboxRepo == nil {
 			return nil
 		}
-		return enqueueShipmentFulfillmentSignal(ctx, outboxRepo, salesOrderID,
-			events.ShipmentFulfillmentSignalKindShipmentStatus, tt.StatusMain, tt.StatusCode)
+		if err := enqueueShipmentFulfillmentSignal(ctx, outboxRepo, salesOrderID,
+			events.ShipmentFulfillmentSignalKindShipmentStatus, tt.StatusMain, tt.StatusCode); err != nil {
+			return err
+		}
+		return tellStage(ctx, stages, outboxRepo, shipmentID, salesOrderID, tt)
 	})
 	return event, err
+}
+
+// tellStage raises ShipmentStageReached when tt brings the shipment to a
+// stage its customer was not told about yet (#343), in the caller's
+// transaction: a repeated or late status, or one a poll finds again, tells
+// nothing. stages nil: the caller tells no stages.
+func tellStage(ctx context.Context, stages shippingDomain.MessageStageRepository, outboxRepo outbox.Repository,
+	shipmentID, salesOrderID string, tt integrationsDomain.TrackTraceResult) error {
+	if stages == nil {
+		return nil
+	}
+	stage, ok := shippingDomain.MessageStageOf(tt.StatusCode)
+	if !ok {
+		return nil
+	}
+	told, err := stages.Told(ctx, shipmentID)
+	if err != nil {
+		return err
+	}
+	if !shippingDomain.ShouldMessage(stage, told) {
+		return nil
+	}
+	added, err := stages.Add(ctx, shipmentID, stage)
+	if err != nil || !added {
+		return err
+	}
+	return eventrecord.Record(ctx, outboxRepo, events.ShipmentStageReached, shipmentID, eventrecord.Data{
+		"sales_order_id": salesOrderID, "stage": string(stage), "status_code": tt.StatusCode, "status_main": tt.StatusMain,
+		"message_key": shipmentID + ":" + string(stage),
+	})
 }
 
 // enqueueShipmentFulfillmentSignal writes a ShipmentFulfillmentSignal

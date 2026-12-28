@@ -4,6 +4,11 @@ package events
 var (
 	ShipmentCreated = defineAction("shipping.shipment.created",
 		"A shipping label was created with the carrier (MyParcel). data: sales_order_id, connection_id, carrier, external_shipment_id, barcode, package_type, insured.")
+	// ShipmentStageReached: the parcel reached a point of its journey the
+	// customer is told about, once per shipment and stage (#343). data:
+	// sales_order_id, stage, status_code, status_main, message_key.
+	ShipmentStageReached = defineAction("shipping.shipment.stage_reached",
+		"A shipment reached a stage the customer is told about (label created, with the carrier, out for delivery, at a pickup point, delivered, problem), once per shipment and stage, never after a later stage. data: sales_order_id, stage, status_code, status_main, message_key.")
 	ShipmentCancelled = defineAction("shipping.shipment.cancelled",
 		"A shipment was cancelled in CommerceOS so a corrected one can be made. data: sales_order_id, deleted_on_carrier (false when the carrier refused, so its label may still exist), note.")
 	FulfilmentOrderExported = defineAction("shipping.fulfilment_order.exported",

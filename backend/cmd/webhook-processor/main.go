@@ -117,7 +117,7 @@ func main() {
 		db, repositories.NewShipmentRepo(db), repositories.NewShipmentStatusEventRepo(db),
 		repositories.NewConnectionRepo(db), salesOrderRepo,
 		carriers.NewDefaultRegistry(), cfg.IntegrationsEncryptionSecret, outboxRepo,
-	)
+	).WithMessageStages(repositories.NewShipmentMessageStageRepo())
 	orderStatusHandler := appshipping.NewHandleOrderStatusWebhookUseCase(
 		db, repositories.NewMyParcelFulfilmentOrderRepo(db), outboxRepo,
 	)
