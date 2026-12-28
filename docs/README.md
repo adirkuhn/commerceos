@@ -6,6 +6,7 @@ CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shi
 
 - [Configuration](configuration.md): set up a shop, step by step
 - [Bank, payouts and balances](bank-and-payouts.md): bank accounts, Stripe and Revolut payouts, and wrong balances
+- [Changes while packing](packing-changes.md): refunds, added items, the invoice and the customer message
 
 ## Running a server
 
