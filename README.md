@@ -47,6 +47,8 @@ An optional demo storefront theme can be created with `npm run seed:demo` in `st
 
 Environment variables hold infrastructure only: the database, NATS, storage, base URLs, the JWT secret and the encryption secret for stored credentials. Everything else is configured per shop in the admin UI: modules, integrations, email, bank connections, lookups (VIES, KVK), AI, document layouts and workflows. Optional external services are off until a shop switches them on, and their keys are stored encrypted and never returned by the API.
 
+Setting up a shop, step by step: [docs/configuration.md](docs/configuration.md). Bank accounts, payouts and balances: [docs/bank-and-payouts.md](docs/bank-and-payouts.md).
+
 Production deployment: [docs/deploy.md](docs/deploy.md).
 
 ## Tests
