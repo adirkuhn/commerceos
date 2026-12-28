@@ -106,8 +106,10 @@ func (uc *SalesOrderRefundsUseCase) OpenMinorUnits(ctx context.Context, salesOrd
 }
 
 // MarkPaid records the refund paid back, logs it to the order's activity
-// and raises oms.sales_order_refund.paid. Once no refund of the order is
-// open, its needs_manual_refund_review flag is cleared. A refund paid
+// and raises oms.sales_order_refund.paid and payments.refund.issued, so
+// the customer hears of a refund paid by hand as of one its route paid
+// (#342). Once no refund of the order is open, its
+// needs_manual_refund_review flag is cleared. A refund paid
 // already is returned as it is: marking it twice records one payment.
 func (uc *SalesOrderRefundsUseCase) MarkPaid(ctx context.Context, in MarkRefundPaidInput) (*omsDomain.SalesOrderRefund, error) {
 	if err := in.Payment.Validate(uc.Now()); err != nil {
@@ -145,6 +147,9 @@ func (uc *SalesOrderRefundsUseCase) MarkPaid(ctx context.Context, in MarkRefundP
 			return err
 		}
 		if err := uc.logPaid(ctx, order.ID, in.UserID, *refund); err != nil {
+			return err
+		}
+		if err := tellRefundIssued(ctx, uc.refunds, uc.outbox, order, *refund, ""); err != nil {
 			return err
 		}
 		return uc.clearReviewFlag(ctx, order)

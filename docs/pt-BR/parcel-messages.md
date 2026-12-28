@@ -1,4 +1,4 @@
-<!-- source: 4773e23cc3c5 -->
+<!-- source: e0634b8f45de -->
 # Mensagens do pacote
 
 O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio.
@@ -33,7 +33,7 @@ Os textos vêm em inglês, holandês e português (Brasil); o cliente recebe no 
 Um canal de vendas que avisa os próprios clientes sobre o pacote fica de fora, para ninguém receber duas vezes:
 
 - Pedidos do **Bol** nunca recebem estas mensagens: o Bol avisa os clientes dele.
-- Pedidos do **WooCommerce** só recebem quando você liga Central de mensagens ▸ Automações ▸ *Mensagens do pacote para pedidos WooCommerce*. Começa desligado, então a loja mantém o comportamento de hoje até escolher.
+- Pedidos do **WooCommerce** só recebem quando você liga Central de mensagens ▸ Automações ▸ *Mensagens para pedidos WooCommerce* ▸ *Enviar as mensagens do pacote também para pedidos WooCommerce*. Começa desligado, então a loja mantém o comportamento de hoje até escolher.
 
 As regras mostram isso como a condição *channel_tells_customer = false*.
 

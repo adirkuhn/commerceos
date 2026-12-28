@@ -541,7 +541,7 @@
     ]
   },
   "messageCenter.trackingSetting": {
-    "button": "Message Center, Automations: Parcel messages for WooCommerce orders (on or off)",
+    "button": "Message Center, Automations: Messages for WooCommerce orders (parcel and refund messages on or off)",
     "rules": [
       "messages.tracking_settings.update"
     ],

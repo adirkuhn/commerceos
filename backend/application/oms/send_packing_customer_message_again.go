@@ -92,10 +92,12 @@ type refundToldFinder interface {
 }
 
 // RefundsToldInPacking tells the Message Center a refund's customer was
-// told already: payments.refund.manual_review_required for a line that a
-// packing session with the customer message on refunded. The customer got
-// "we will refund" from packing and does not get "Refund under review" for
-// the same refund too. Runs in the caller's transaction.
+// told already: payments.refund.manual_review_required or
+// payments.refund.issued for a line that a packing session with the
+// customer message on refunded. The customer got "we will refund" from
+// packing and does not get "Refund under review" or "Refund issued" for
+// the same refund too: one refund, one message (#342). Runs in the
+// caller's transaction.
 type RefundsToldInPacking struct {
 	Packing refundToldFinder
 }

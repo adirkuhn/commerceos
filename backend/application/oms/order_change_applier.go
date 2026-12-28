@@ -376,7 +376,7 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 	applied := false
 	err := tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
-		created, state, err := a.recordRefund(ctx, order, li, s, share, route)
+		created, refund, err := a.recordRefund(ctx, order, li, s, share, route)
 		if err != nil || !created {
 			return err
 		}
@@ -392,10 +392,10 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 				Set("refunded_amount_minor_units", total.AmountMinorUnits-amount, total.AmountMinorUnits)); err != nil {
 			return err
 		}
-		if state != omsDomain.DispatchByHand {
+		if refund.DispatchState != omsDomain.DispatchByHand {
 			return nil
 		}
-		return flagOrderForRefundReview(ctx, a.salesOrderRepo, a.outboxRepo, order, li.ID, s.SKUID, s.Quantity, share.PayMinor)
+		return flagOrderForRefundReview(ctx, a.salesOrderRepo, a.outboxRepo, order, refund, s.SKUID)
 	})
 	if err != nil {
 		return err
@@ -408,10 +408,10 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 // recordRefund stores the change's SalesOrderRefund and raises
 // oms.sales_order_refund.created -- created is false when the change has
-// one already. Where it starts (pending or by hand, and why by hand) is
+// one already; refund is the one stored. Where it starts (pending or by hand, and why by hand) is
 // read in this transaction (RefundRouting.StartDispatch: the shop's
 // switch for its route, or the route's own policy per order).
-func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, share omsDomain.RefundShare, route string) (bool, omsDomain.DispatchState, error) {
+func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, share omsDomain.RefundShare, route string) (bool, omsDomain.SalesOrderRefund, error) {
 	lineItemID, changeID := li.ID, s.ID
 	refund := omsDomain.SalesOrderRefund{
 		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, LineItemID: &lineItemID, ItemName: li.Name,
@@ -425,16 +425,16 @@ func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.
 	} else {
 		start, err := a.refundRoutes.StartDispatch(ctx, *order, route)
 		if err != nil {
-			return false, "", fmt.Errorf("recordRefund: %w", err)
+			return false, refund, fmt.Errorf("recordRefund: %w", err)
 		}
 		refund.DispatchState = start.State
 		refund.SetLastError(start.Note)
 	}
 	created, err := a.refundRepo.Create(ctx, &refund)
 	if err != nil || !created {
-		return created, refund.DispatchState, err
+		return created, refund, err
 	}
-	return true, refund.DispatchState, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
+	return true, refund, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
 		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": share.PayMinor, "goods_minor_units": share.GoodsMinor,
 		"currency_code": order.CurrencyCode, "state": string(refund.State), "dispatch_state": string(refund.DispatchState),
 		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference, "by_hand_reason": refund.LastError,

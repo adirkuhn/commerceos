@@ -77,14 +77,14 @@ func TestSalesOrderRefunds_MarkPaidLastOpenRefundClearsTheFlag(t *testing.T) {
 	assert.Equal(t, map[string]any{"refund_id": "r-1", "item_name": "Product B", "amount_minor_units": float64(545),
 		"currency_code": "EUR", "paid_on": "2026-12-23", "reference": "re_9"}, meta)
 
-	assert.Equal(t, []string{"oms.sales_order_refund.paid", "oms.sales_order_activity.recorded", "oms.sales_order.updated"}, f.outbox.Subjects())
+	assert.Equal(t, []string{"oms.sales_order_refund.paid", "oms.sales_order_activity.recorded", "payments.refund.issued", "oms.sales_order.updated"}, f.outbox.Subjects())
 	paid := f.outbox.Events[0]
 	assert.Equal(t, "r-1", paid.Payload["entity_id"])
 	assert.Equal(t, map[string][2]any{"state": {"open", "paid"}, "dispatch_state": {"check_by_hand", "paid_by_hand"}, "paid_on": {nil, "2026-12-23"}, "reference": {"", "re_9"}}, paid.Changes())
 	assert.Equal(t, "order-1", paid.Data()["sales_order_id"])
 	assert.Equal(t, "by_hand", paid.Data()["how"])
-	assert.Equal(t, map[string][2]any{"needs_manual_refund_review": {true, false}}, f.outbox.Events[2].Changes())
-	assert.Equal(t, "refund_paid", f.outbox.Events[2].Data()["reason"])
+	assert.Equal(t, map[string][2]any{"needs_manual_refund_review": {true, false}}, f.outbox.Events[3].Changes())
+	assert.Equal(t, "refund_paid", f.outbox.Events[3].Data()["reason"])
 }
 
 func TestSalesOrderRefunds_MarkPaidKeepsTheFlagWhileAnotherIsOpen(t *testing.T) {
@@ -94,7 +94,25 @@ func TestSalesOrderRefunds_MarkPaidKeepsTheFlagWhileAnotherIsOpen(t *testing.T) 
 
 	require.NoError(t, err)
 	assert.Empty(t, f.orders.updateCalls, "r-2 is still to be paid back")
-	assert.Equal(t, []string{"oms.sales_order_refund.paid", "oms.sales_order_activity.recorded"}, f.outbox.Subjects())
+	assert.Equal(t, []string{"oms.sales_order_refund.paid", "oms.sales_order_activity.recorded", "payments.refund.issued"}, f.outbox.Subjects())
+}
+
+// #342: a refund staff pay by hand is told to the customer like one its
+// route paid, with what the order's refunds add up to.
+func TestSalesOrderRefunds_MarkPaidTellsTheCustomer(t *testing.T) {
+	f := newRefundsFixture(openRefund("r-1", 545), openRefund("r-2", 100))
+
+	_, err := f.useCase(t).MarkPaid(context.Background(), markPaidInput("r-1"))
+
+	require.NoError(t, err)
+	issued := f.outbox.Events[2].Payload
+	assert.Equal(t, "payments.refund.issued", f.outbox.Events[2].Subject)
+	assert.Equal(t, "r-1", issued["refund_id"])
+	assert.Equal(t, "order-1", issued["sales_order_id"])
+	assert.Equal(t, "Product B", issued["item_name"])
+	assert.Equal(t, float64(545), issued["amount_minor_units"])
+	assert.Equal(t, float64(545), issued["refunded_total_minor_units"], "r-2 is not paid back yet")
+	assert.Equal(t, "EUR", issued["currency_code"])
 }
 
 func TestSalesOrderRefunds_MarkPaidTwiceChangesNothing(t *testing.T) {

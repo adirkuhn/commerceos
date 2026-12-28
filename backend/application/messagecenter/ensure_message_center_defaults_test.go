@@ -239,7 +239,7 @@ func TestSeedMessageCenterDefaults_alsoTopsUpShopsMissingNewDefaults(t *testing.
 	require.NoError(t, uc.Execute(context.Background()))
 
 	assert.Equal(t, []string{"t-new", "t-old"}, ensurer.tenants)
-	assert.ElementsMatch(t, append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey, mcDomain.SettlementRefreshKey), setup.gotKeys)
+	assert.ElementsMatch(t, append(append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey), mcDomain.TextRefreshKeys...), setup.gotKeys)
 }
 
 // Once, a shop's built-in templates it never edited get the built-in

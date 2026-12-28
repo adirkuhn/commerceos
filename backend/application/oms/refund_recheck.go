@@ -175,7 +175,7 @@ func (d *RefundDispatcher) applyRecheck(ctx context.Context, r *omsDomain.SalesO
 			Set("last_error", before.LastError, r.LastError)); err != nil {
 			return err
 		}
-		return flagOrderForRefundReview(ctx, d.Orders, d.Outbox, order, derefOrEmpty(r.LineItemID), d.skuOf(ctx, *r), r.Quantity, r.AmountMinorUnits)
+		return flagOrderForRefundReview(ctx, d.Orders, d.Outbox, order, *r, d.skuOf(ctx, *r))
 	}
 	return fmt.Errorf("refund recheck %q: unknown", res.kind)
 }

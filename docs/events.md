@@ -517,8 +517,8 @@ Payload (`events.EntityAction`):
 
 | Subject | Kind | Description | Payload |
 |---|---|---|---|
-| `payments.refund.issued` | typed | PaymentRefundIssued is raised whenever CompletePickingUseCase's replay successfully refunds a PickScanActionRefund row through the order's payment provider (Stripe/Revolut) -- see application/oms. | `PaymentRefundIssued`: event_id, occurred_at, tenant_id, sales_order_id, line_item_id, sku_id, quantity, amount_minor_units |
-| `payments.refund.manual_review_required` | typed | PaymentRefundManualReviewRequired is raised whenever CompletePickingUseCase's replay stages a PickScanActionRefund row's line-item bookkeeping (see application/oms.CompletePickingUseCase's doc) but can't call the payment provider's refund API for real -- either the order has no known PaymentProvider/PaymentExternalID (e.g. an imported order), or the API call itself failed. | `PaymentRefundManualReviewRequired`: event_id, occurred_at, tenant_id, sales_order_id, line_item_id, sku_id, quantity, amount_minor_units |
+| `payments.refund.issued` | typed | PaymentRefundIssued is raised once a refund of an order is paid back: by its route (Stripe, Revolut, WooCommerce), matched by staff to one the route made, or marked paid by hand (application/oms). | `PaymentRefundIssued`: event_id, occurred_at, tenant_id, sales_order_id, refund_id, line_item_id, sku_id, item_name, quantity, amount_minor_units, currency_code, refunded_total_minor_units, remaining_minor_units, full |
+| `payments.refund.manual_review_required` | typed | PaymentRefundManualReviewRequired is raised when a refund of an order waits for staff to pay it by hand: its route cannot (no route, the route refused, a recheck found it refused) or the shop chose so. | `PaymentRefundManualReviewRequired`: event_id, occurred_at, tenant_id, sales_order_id, refund_id, line_item_id, sku_id, item_name, quantity, amount_minor_units, currency_code |
 
 ### pms
 

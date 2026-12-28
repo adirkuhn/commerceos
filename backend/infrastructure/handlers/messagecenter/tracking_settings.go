@@ -27,13 +27,14 @@ func (h *Handler) GetTrackingSettings(c *gin.Context) {
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	middleware.OK(c, genmc.TrackingSettings{Woocommerce: s.WooCommerce})
+	middleware.OK(c, genmc.TrackingSettings{Woocommerce: s.WooCommerce, WoocommerceRefunds: s.WooCommerceRefunds})
 }
 
-// trackingSettingsRequest: woocommerce is required, so a body without it
-// never switches the messages off by leaving it out.
+// trackingSettingsRequest: both switches are required, so a body without
+// one never switches its messages off by leaving it out.
 type trackingSettingsRequest struct {
-	WooCommerce *bool `json:"woocommerce" binding:"required"`
+	WooCommerce        *bool `json:"woocommerce" binding:"required"`
+	WooCommerceRefunds *bool `json:"woocommerce_refunds" binding:"required"`
 }
 
 func (h *Handler) UpdateTrackingSettings(c *gin.Context) {
@@ -42,9 +43,9 @@ func (h *Handler) UpdateTrackingSettings(c *gin.Context) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
 		return
 	}
-	s, err := h.trackingSettings.Update(c.Request.Context(), mcDomain.TrackingSettings{WooCommerce: *req.WooCommerce})
+	s, err := h.trackingSettings.Update(c.Request.Context(), mcDomain.TrackingSettings{WooCommerce: *req.WooCommerce, WooCommerceRefunds: *req.WooCommerceRefunds})
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	middleware.OK(c, genmc.TrackingSettings{Woocommerce: s.WooCommerce})
+	middleware.OK(c, genmc.TrackingSettings{Woocommerce: s.WooCommerce, WoocommerceRefunds: s.WooCommerceRefunds})
 }

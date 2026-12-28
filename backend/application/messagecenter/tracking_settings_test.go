@@ -50,6 +50,20 @@ func TestTrackingSettings(t *testing.T) {
 	assert.True(t, got.WooCommerce)
 }
 
+// #342: switching the refund messages on is a change of its own.
+func TestTrackingSettings_refunds(t *testing.T) {
+	repo, outbox := &memTracking{}, &eventrecordtest.Outbox{}
+	ctx := tenant.AsTenant(context.Background(), "tenant-1")
+	uc := appmc.NewTrackingSettingsUseCase(newMockGormDB(t, 2), repo, outbox)
+
+	got, err := uc.Update(ctx, mcDomain.TrackingSettings{WooCommerceRefunds: true})
+	require.NoError(t, err)
+	assert.True(t, got.WooCommerceRefunds)
+	require.Len(t, outbox.Events, 1)
+	assert.Equal(t, [2]any{false, true}, outbox.Events[0].Changes()["woocommerce_refunds"])
+	assert.Equal(t, 1, repo.saves)
+}
+
 func TestTrackingSettings_readFailure(t *testing.T) {
 	uc := appmc.NewTrackingSettingsUseCase(newMockGormDB(t, 1), &memTracking{err: errors.New("db down")}, &eventrecordtest.Outbox{})
 	_, err := uc.Get(tenant.AsTenant(context.Background(), "tenant-1"))

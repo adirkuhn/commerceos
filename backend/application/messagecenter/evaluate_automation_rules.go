@@ -46,6 +46,8 @@ type pendingSend struct {
 	toCustomer bool
 	// language the message is written in.
 	language locale.Locale
+	// attachments go with an email (WithDocuments).
+	attachments []messaging.Attachment
 }
 
 // dedupeKey is one send of one event's rule: the same event redelivered
@@ -115,6 +117,9 @@ type EvaluateAutomationRulesUseCase struct {
 	// tracking says which orders' sales channels tell the customer about
 	// the parcel themselves (#343); nil: Bol and WooCommerce do.
 	tracking trackingSettingsReader
+	// documents give a trigger's messages their documents (#342: a
+	// refund's credit note; see WithDocuments).
+	documents map[string]documentSource
 	// fallbackEmailClient is used when the tenant has no connected
 	// domain/integrations.ProviderEmail integration -- the platform-level
 	// SMTP client (or noop) cmd/scheduler/main.go already builds from
@@ -192,7 +197,11 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 	var conns []integrationsDomain.Connection
 	key := eventID
 
-	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+	docs, payload, err := uc.documentsFor(ctx, subject, payload)
+	if err != nil {
+		return fmt.Errorf("evaluateAutomationRules: documents: %w", err)
+	}
+	err = tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		rules, err := uc.ruleRepo.ListActiveBySubject(ctx, subject)
 		if err != nil {
 			return err
@@ -298,9 +307,13 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				if err != nil {
 					return err
 				}
+				var attachments []messaging.Attachment
+				if ch == messaging.ChannelEmail {
+					attachments = docs.Attachments
+				}
 				for _, to := range addresses {
 					sends = append(sends, pendingSend{channel: ch, to: to, subject: subjectLine, body: body, ruleID: rule.ID, templateID: template.ID,
-						salesOrderID: orderID, customerID: customerID, language: used,
+						salesOrderID: orderID, customerID: customerID, language: used, attachments: attachments,
 						toCustomer: trigger.Audience.Kind == mcDomain.AudienceCustomer && audienceAddress(ch, recipients, to)})
 				}
 			}
@@ -521,7 +534,7 @@ func (c *automationClients) prepare(ctx context.Context, s pendingSend) messagin
 	// smtp.Client.Send only reads HTMLBody, never Body (see
 	// infrastructure/messaging/smtp.Client.Send) -- Body alone here
 	// would silently send an empty message.
-	msg := messaging.Message{Channel: messaging.ChannelEmail, To: s.to, Subject: s.subject, HTMLBody: s.body}
+	msg := messaging.Message{Channel: messaging.ChannelEmail, To: s.to, Subject: s.subject, HTMLBody: s.body, Attachments: s.attachments}
 	client, _ := c.emailClient()
 	return c.uc.receipts.Stamp(ctx, client, mcDomain.SentEmailSourceAutomation, s.toCustomer, msg)
 }

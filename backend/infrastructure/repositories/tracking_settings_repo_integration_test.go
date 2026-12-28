@@ -24,11 +24,13 @@ func TestTrackingSettingsRepo_Integration(t *testing.T) {
 		s, err := repo.Get(ctx)
 		require.NoError(t, err)
 		assert.False(t, s.WooCommerce)
+		assert.False(t, s.WooCommerceRefunds)
 		require.NoError(t, repo.Save(ctx, mcDomain.TrackingSettings{WooCommerce: true}))
-		require.NoError(t, repo.Save(ctx, mcDomain.TrackingSettings{WooCommerce: true}))
+		require.NoError(t, repo.Save(ctx, mcDomain.TrackingSettings{WooCommerce: true, WooCommerceRefunds: true}))
 		s, err = repo.Get(ctx)
 		require.NoError(t, err)
 		assert.True(t, s.WooCommerce)
+		assert.True(t, s.WooCommerceRefunds, "#342")
 		return nil
 	}))
 }

@@ -715,6 +715,12 @@ func main() {
 		// review" for them too.
 		WithSuppressor(events.PaymentRefundManualReviewRequired{}.EventName(),
 			appoms.RefundsToldInPacking{Packing: repositories.NewPackingSessionRepo(db)}).
+		// Nor is it told again once paid back (#342): one refund, one message.
+		WithSuppressor(events.PaymentRefundIssued{}.EventName(),
+			appoms.RefundsToldInPacking{Packing: repositories.NewPackingSessionRepo(db)}).
+		// A refund's issued credit note goes with its email (#342).
+		WithDocuments(events.PaymentRefundIssued{}.EventName(),
+			appdocuments.NewRefundCreditNote(db, repositories.NewSalesOrderRefundRepo(db), documentsUC)).
 		// Whether WooCommerce orders get the parcel messages (#343).
 		WithTrackingSettings(repositories.NewTrackingSettingsRepo())
 	for _, subject := range mcDomain.KnownTriggerSubjects() {
