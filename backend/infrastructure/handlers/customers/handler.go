@@ -47,6 +47,7 @@ type Handler struct {
 	dedupe                       partyDedupe
 	companyNames                 companyNames
 	languages                    customerLanguages
+	contact                      contactPreferences
 	listCustomers                listCustomersUC
 	createCustomer               createCustomerUC
 	updateCustomer               updateCustomerUC
@@ -102,6 +103,9 @@ func Register(rg gin.IRouter, db *gorm.DB) {
 	h.WithDedupe(newPartyService(db, customerRepo, repositories.NewSupplierRepo(db), outboxRepo))
 	h.WithCompanyNames(appcustomers.NewCompanyNamesFromBillingUseCase(db, customerRepo, outboxRepo))
 	h.WithLanguages(appcustomers.NewCustomerLanguageUseCase(db, customerRepo, outboxRepo))
+	contactChanges := repositories.NewCustomerContactChangeRepo()
+	h.WithContactPreferences(appcustomers.NewSetContactPreferenceUseCase(db, customerRepo, contactChanges, outboxRepo),
+		appcustomers.NewListContactChangesUseCase(db, customerRepo, contactChanges))
 	gencustomers.RegisterHandlers(rg, h)
 }
 
@@ -285,7 +289,8 @@ func toGenCustomer(cust customersDomain.Customer) gencustomers.Customer {
 		Email: cust.Email, FirstName: cust.FirstName, LastName: cust.LastName,
 		Username: &cust.Username, Role: &cust.Role, Billing: &billing, Shipping: &shipping,
 		ShipToBilling: cust.ShipToBilling, IsPayingCustomer: cust.IsPayingCustomer, AvatarUrl: &cust.AvatarURL, CustomerNote: &cust.CustomerNote,
-		Invoicing:   toGenInvoicing(cust.Invoicing),
+		Invoicing:       toGenInvoicing(cust.Invoicing),
+		TrackingChannel: gencustomers.TrackingChannel(cust.Tracking()), WhatsappNumber: cust.PhoneE164, WhatsappConfirmed: cust.PhoneConfirmed(),
 		DateCreated: cust.DateCreated, DateModified: cust.DateModified,
 	}
 }
@@ -317,6 +322,7 @@ func mapError(c *gin.Context, err error) error {
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, customersDomain.ErrCustomerUnidentified), errors.Is(err, customersDomain.ErrCompanyNameRequired),
 		errors.Is(err, customersDomain.ErrInvalidCustomerType), errors.Is(err, customersDomain.ErrContactPersonNameRequired),
+		errors.Is(err, customersDomain.ErrInvalidTrackingChannel),
 		errors.Is(err, customersDomain.ErrShippingAddressLineRequired), errors.Is(err, customersDomain.ErrShippingLabelTooLong),
 		errors.Is(err, customersDomain.ErrTooManyShippingAddresses),
 		errors.Is(err, customersDomain.ErrInvalidIBAN), errors.Is(err, customersDomain.ErrInvalidReminderEmail),

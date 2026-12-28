@@ -257,14 +257,22 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				}
 				continue
 			}
+			recipients, choseWhatsApp := aud.recipients, false
+			if trigger.Tracking {
+				recipients, choseWhatsApp = tracked(aud.recipients, whatsappConnected, slices.Contains(channels, messaging.ChannelWhatsApp))
+			}
 			for _, ch := range channels {
 				if ch == messaging.ChannelWhatsApp && !whatsappConnected {
 					continue
 				}
-				addresses := channelAddresses(ch, aud.recipients, rule.ExtraRecipients)
+				addresses := channelAddresses(ch, recipients, rule.ExtraRecipients)
 				if len(addresses) == 0 {
 					if ch == messaging.ChannelEmail {
-						if err := skip(mcDomain.SkipNoRecipient); err != nil {
+						reason := mcDomain.SkipNoRecipient
+						if choseWhatsApp {
+							reason = mcDomain.SkipChoseWhatsApp
+						}
+						if err := skip(reason); err != nil {
 							return err
 						}
 					}
@@ -278,7 +286,7 @@ func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, 
 				for _, to := range addresses {
 					sends = append(sends, pendingSend{channel: ch, to: to, subject: subjectLine, body: body, ruleID: rule.ID, templateID: template.ID,
 						salesOrderID: orderID, customerID: customerID, language: used,
-						toCustomer: trigger.Audience.Kind == mcDomain.AudienceCustomer && audienceAddress(ch, aud.recipients, to)})
+						toCustomer: trigger.Audience.Kind == mcDomain.AudienceCustomer && audienceAddress(ch, recipients, to)})
 				}
 			}
 		}

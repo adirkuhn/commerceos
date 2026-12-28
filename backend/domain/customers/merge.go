@@ -29,7 +29,14 @@ func (c Customer) MergedWith(o Customer) Customer {
 	fillText(&c.Email, o.Email)
 	fillText(&c.FirstName, o.FirstName)
 	fillText(&c.LastName, o.LastName)
-	fillText(&c.PhoneE164, o.PhoneE164)
+	if c.PhoneE164 == "" && o.PhoneE164 != "" {
+		// The number comes with whether it is confirmed and the choice
+		// made with it (#344).
+		c.PhoneE164, c.PhoneConfirmedAt = o.PhoneE164, o.PhoneConfirmedAt
+	}
+	if c.TrackingChannel == "" {
+		c.TrackingChannel = o.TrackingChannel
+	}
 	fillText(&c.Username, o.Username)
 	fillText(&c.Role, o.Role)
 	fillText(&c.AvatarURL, o.AvatarURL)

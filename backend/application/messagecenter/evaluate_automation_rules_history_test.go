@@ -174,7 +174,7 @@ func TestEvaluateAutomationRules_whatsAppIsSavedBeforeItGoes(t *testing.T) {
 	history, evo := &recordedEmails{}, &fakeEvolutionAPIClient{}
 	template := mcDomain.MessageTemplate{ID: "template-1", Channels: []messaging.Channel{messaging.ChannelWhatsApp}, Enabled: true, TextBody: "Hi <{{customer_name}}>"}
 	d := historyDeps(template, "jane@example.com", history, &fakeEmailClient{})
-	d.customers = &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678"}}}
+	d.customers = &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", FirstName: "Jane", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone}}}
 	d.conns = &fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}}
 	d.evoClient = evo
 	uc := newEvalUseCase(t, d)

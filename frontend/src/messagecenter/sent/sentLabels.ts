@@ -62,6 +62,7 @@ export function sentReason(t: TFunction<'messages'>, e: Pick<SentEmailSummary, '
     if (e.reason === 'no_recipient') return t('sent.reason.noRecipient')
     if (e.reason === 'template_disabled') return t('sent.reason.templateDisabled')
     if (e.reason === 'told_already') return t('sent.reason.toldAlready')
+    if (e.reason === 'chose_whatsapp') return t('sent.reason.choseWhatsApp')
   }
   return e.reason
 }

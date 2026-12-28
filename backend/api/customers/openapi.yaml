@@ -273,6 +273,55 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /customers/{id}/contact-preference:
+    put:
+      operationId: setCustomerContactPreference
+      summary: Set how the customer is told about their shipments (#344)
+      description: >
+        Tracking messages (shipment status) go by email, WhatsApp or both.
+        WhatsApp is used only on a number the customer confirmed, and while
+        the shop's WhatsApp is connected; otherwise they are emailed
+        instead. Order, invoice and refund messages are not affected. The
+        change is kept in the customer's contact history.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactPreferenceInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/contact-changes:
+    get:
+      operationId: listCustomerContactChanges
+      summary: The customer's contact history, newest first (#344)
+      description: >
+        Every change of the customer's contact details and preferences:
+        what changed, the value before and after, who and when.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactChangeListResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /customers/{id}/whatsapp-messages:
     get:
       operationId: listCustomerWhatsAppMessages
@@ -461,7 +510,7 @@ components:
 
     Customer:
       type: object
-      required: [id, tenant_id, customer_type, display_name, company_name, client_number, kvk_number, vat_number, email, first_name, last_name, is_paying_customer, ship_to_billing, invoicing, date_created, date_modified]
+      required: [id, tenant_id, customer_type, display_name, company_name, client_number, kvk_number, vat_number, email, first_name, last_name, is_paying_customer, ship_to_billing, invoicing, tracking_channel, whatsapp_number, whatsapp_confirmed, date_created, date_modified]
       properties:
         id: { type: string }
         tenant_id: { type: string }
@@ -494,6 +543,14 @@ components:
         avatar_url: { type: string }
         customer_note: { type: string, description: Freeform staff note, editable from the customer detail page. }
         invoicing: { $ref: '#/components/schemas/CustomerInvoicing' }
+        tracking_channel:
+          $ref: '#/components/schemas/TrackingChannel'
+        whatsapp_number:
+          type: string
+          description: Read-only. The customer's WhatsApp number in E.164 without the plus; empty when none.
+        whatsapp_confirmed:
+          type: boolean
+          description: Read-only. The customer showed the WhatsApp number is theirs; WhatsApp is never used before.
         date_created: { type: string, format: date-time }
         date_modified: { type: string, format: date-time }
 
@@ -683,6 +740,40 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ShippingAddress'
+        error: { nullable: true }
+
+    TrackingChannel:
+      type: string
+      enum: [email, whatsapp, both]
+      description: How the customer is told about their shipments; email when they never chose.
+
+    ContactPreferenceInput:
+      type: object
+      required: [tracking_channel]
+      additionalProperties: false
+      properties:
+        tracking_channel: { $ref: '#/components/schemas/TrackingChannel' }
+
+    ContactChange:
+      type: object
+      required: [id, field, old_value, new_value, actor, created_at]
+      properties:
+        id: { type: string }
+        field:
+          type: string
+          enum: [tracking_channel, phone_e164, email]
+        old_value: { type: string, description: The value before; empty when there was none. }
+        new_value: { type: string }
+        actor: { type: string, description: The user who made the change; "customer" when the customer did. }
+        created_at: { type: string, format: date-time }
+
+    ContactChangeListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ContactChange' }
         error: { nullable: true }
 
     CustomerResponse:

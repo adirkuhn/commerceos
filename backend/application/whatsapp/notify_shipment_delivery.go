@@ -78,7 +78,9 @@ func (uc *NotifyShipmentDeliveryUseCase) Execute(ctx context.Context, salesOrder
 		if err != nil {
 			return err
 		}
-		if c.PhoneE164 == "" {
+		// A tracking message: only to a customer who wants WhatsApp, on a
+		// number they confirmed (#344).
+		if !c.TrackingRoute(true, true).WhatsApp {
 			return nil
 		}
 		customer = c

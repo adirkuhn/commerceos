@@ -1,4 +1,28 @@
 {
+  "contactPreference": {
+    "title": "Contact preferences",
+    "tracking": "Shipment updates",
+    "channels": {
+      "email": "Email",
+      "whatsapp": "WhatsApp",
+      "both": "Email and WhatsApp"
+    },
+    "hint": "Order, invoice and refund messages always go by email.",
+    "whatsapp": "WhatsApp number",
+    "noNumber": "No WhatsApp number",
+    "confirmed": "confirmed",
+    "notConfirmed": "not confirmed",
+    "fallback": "WhatsApp is not used until the number is confirmed: updates go by email.",
+    "history": "Contact history",
+    "noHistory": "No changes yet",
+    "none": "none",
+    "byCustomer": "the customer",
+    "fields": {
+      "tracking_channel": "Shipment updates",
+      "phone_e164": "WhatsApp number",
+      "email": "Email"
+    }
+  },
   "detail": {
     "clientNumber": "Client number: {{number}}",
     "amountSpent": "Amount spent",

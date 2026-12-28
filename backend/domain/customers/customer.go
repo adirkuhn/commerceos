@@ -54,6 +54,13 @@ type Customer struct {
 	// field an inbound WhatsApp message's sender number is matched
 	// against to resolve an existing customer.
 	PhoneE164 string
+	// PhoneConfirmedAt is when the customer showed PhoneE164 is theirs (a
+	// one-time code, or writing from it on WhatsApp); nil while it is not
+	// confirmed, and WhatsApp is then never used to reach them (#344).
+	PhoneConfirmedAt *time.Time
+	// TrackingChannel is how the customer wants to be told about their
+	// shipments; "" means no choice made (email). See TrackingRoute.
+	TrackingChannel TrackingChannel
 	// Username/Role mirror Woo's fields of the same name -- Role is Woo's
 	// WordPress user role (e.g. "customer"), not a CommerceOS RBAC role.
 	Username string

@@ -76,7 +76,8 @@ func (uc *NotifyOrderStatusUseCase) Execute(ctx context.Context, salesOrderID, e
 		if err != nil {
 			return err
 		}
-		if c.PhoneE164 == "" {
+		// WhatsApp only to a number the customer confirmed (#344).
+		if !c.PhoneConfirmed() {
 			return nil
 		}
 		customer = c

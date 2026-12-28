@@ -173,7 +173,8 @@
       "noRecipient": "Nobody to send to (no customer email and no extra recipients)",
       "templateDisabled": "The template is switched off",
       "unknown": "It may or may not have gone out. Check before sending again.",
-      "toldAlready": "The customer was already told in the message about the packing changes"
+      "toldAlready": "The customer was already told in the message about the packing changes",
+      "choseWhatsApp": "The customer chose WhatsApp for shipment updates; it went there"
     },
     "invoiceNumber": "Invoice {{number}}",
     "creditNoteNumber": "Credit note {{number}}",

@@ -74,6 +74,7 @@ PATCH /api/v1/customers/:id -> contacts.customers.update
 POST /api/v1/customers/:id/contact-persons -> contacts.customer_contact_persons.create
 DELETE /api/v1/customers/:id/contact-persons/:personId -> contacts.customer_contact_persons.delete
 PATCH /api/v1/customers/:id/contact-persons/:personId -> contacts.customer_contact_persons.update
+PUT /api/v1/customers/:id/contact-preference -> contacts.customer_contact_preference.update
 POST /api/v1/customers/:id/merge -> contacts.customers.merge
 POST /api/v1/customers/:id/shipping-addresses -> contacts.customer_shipping_addresses.create
 DELETE /api/v1/customers/:id/shipping-addresses/:addressId -> contacts.customer_shipping_addresses.delete

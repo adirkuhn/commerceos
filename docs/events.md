@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-518 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+519 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -225,6 +225,7 @@ Payload (`events.EntityAction`):
 | `customers.contact_person.added` | action | A contact person was added to a company customer. data: customer_id. | envelope |
 | `customers.contact_person.removed` | action | A contact person was removed. data: customer_id. | envelope |
 | `customers.contact_person.updated` | action | A contact person changed. data: customer_id, changed_fields (names only). | envelope |
+| `customers.customer.contact_preference_changed` | action | How a customer wants to be told about their shipments changed (#344): email, whatsapp or both (changes: tracking_channel). The change is in the customer's contact history too. | envelope |
 | `customers.customer.created` | action | A customer was created. data: woo_customer_id, role, customer_type, client_number. | envelope |
 | `customers.customer.deleted` | action | A customer was deleted. data: woo_customer_id; merged_into when it was merged into another (customers.customer.merged). | envelope |
 | `customers.customer.merged` | action | Two customers that were one stored twice were merged by the shop: the other one's orders, quotes, invoices, recurring invoices, contact persons, shipping addresses, WhatsApp messages, custom field values, import links and source ids moved onto this one, its empty fields were filled from the other, and the other was deleted (customers.customer.deleted); the journal entries that named the other are posted again naming this one. entity_id is the customer kept (data: merged_id, repost: the documents posted again as type:id, repost_all when there were too many to list). | envelope |

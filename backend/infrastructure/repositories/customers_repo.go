@@ -35,8 +35,11 @@ type customerModel struct {
 	FirstName string
 	LastName  string
 	PhoneE164 string `gorm:"column:phone_e164"`
-	Username  string
-	Role      string
+	// PhoneConfirmedAt/TrackingChannel: #344.
+	PhoneConfirmedAt *time.Time `gorm:"column:phone_confirmed_at"`
+	TrackingChannel  string     `gorm:"column:tracking_channel"`
+	Username         string
+	Role             string
 
 	BillingFirstName  string
 	BillingLastName   string
@@ -88,6 +91,7 @@ func customerModelFromDomain(c *customersDomain.Customer) customerModel {
 		CustomerType: string(c.TypeOrPrivate()), CompanyName: c.CompanyName, ClientNumber: c.ClientNumber,
 		KVKNumber: c.KVKNumber, VATNumber: c.VATNumber,
 		Email: c.Email, FirstName: c.FirstName, LastName: c.LastName, PhoneE164: c.PhoneE164, Username: c.Username, Role: c.Role,
+		PhoneConfirmedAt: c.PhoneConfirmedAt, TrackingChannel: string(c.TrackingChannel),
 		BillingFirstName: bFirst, BillingLastName: bLast, BillingCompany: bCompany,
 		BillingAddress1: bAddr1, BillingAddress2: bAddr2, BillingCity: bCity, BillingState: bState,
 		BillingPostcode: bPostcode, BillingCountry: bCountry, BillingEmail: bEmail, BillingPhone: bPhone,
@@ -111,6 +115,7 @@ func toCustomerDomain(m customerModel) *customersDomain.Customer {
 		Type: customersDomain.Type(m.CustomerType), CompanyName: m.CompanyName, ClientNumber: m.ClientNumber,
 		KVKNumber: m.KVKNumber, VATNumber: m.VATNumber,
 		Email: m.Email, FirstName: m.FirstName, LastName: m.LastName, PhoneE164: m.PhoneE164, Username: m.Username, Role: m.Role,
+		PhoneConfirmedAt: m.PhoneConfirmedAt, TrackingChannel: customersDomain.TrackingChannel(m.TrackingChannel),
 		Billing: customersDomain.Address{
 			FirstName: m.BillingFirstName, LastName: m.BillingLastName, Company: m.BillingCompany,
 			Address1: m.BillingAddress1, Address2: m.BillingAddress2, City: m.BillingCity, State: m.BillingState,
@@ -386,6 +391,7 @@ func (r *CustomerRepo) Update(ctx context.Context, c *customersDomain.Customer) 
 		"kvk_number": m.KVKNumber, "vat_number": m.VATNumber,
 		"woo_customer_id": m.WooCustomerID, "email": m.Email, "first_name": m.FirstName, "last_name": m.LastName,
 		"phone_e164": m.PhoneE164, "username": m.Username, "role": m.Role,
+		"phone_confirmed_at": m.PhoneConfirmedAt, "tracking_channel": m.TrackingChannel,
 		"billing_first_name": m.BillingFirstName, "billing_last_name": m.BillingLastName, "billing_company": m.BillingCompany,
 		"billing_address_1": m.BillingAddress1, "billing_address_2": m.BillingAddress2, "billing_city": m.BillingCity,
 		"billing_state": m.BillingState, "billing_postcode": m.BillingPostcode, "billing_country": m.BillingCountry,

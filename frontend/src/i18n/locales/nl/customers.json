@@ -1,4 +1,28 @@
 {
+  "contactPreference": {
+    "title": "Contactvoorkeuren",
+    "tracking": "Verzendupdates",
+    "channels": {
+      "email": "E-mail",
+      "whatsapp": "WhatsApp",
+      "both": "E-mail en WhatsApp"
+    },
+    "hint": "Berichten over bestellingen, facturen en terugbetalingen gaan altijd per e-mail.",
+    "whatsapp": "WhatsApp-nummer",
+    "noNumber": "Geen WhatsApp-nummer",
+    "confirmed": "bevestigd",
+    "notConfirmed": "niet bevestigd",
+    "fallback": "WhatsApp wordt pas gebruikt als het nummer bevestigd is: tot dan gaan updates per e-mail.",
+    "history": "Contactgeschiedenis",
+    "noHistory": "Nog geen wijzigingen",
+    "none": "geen",
+    "byCustomer": "de klant",
+    "fields": {
+      "tracking_channel": "Verzendupdates",
+      "phone_e164": "WhatsApp-nummer",
+      "email": "E-mail"
+    }
+  },
   "detail": {
     "clientNumber": "Klantnummer: {{number}}",
     "amountSpent": "Uitgegeven bedrag",

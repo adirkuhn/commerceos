@@ -159,6 +159,11 @@
     "rules": ["contacts.customers.company_names_from_billing"],
     "routes": ["POST /api/v1/customers/company-names-from-billing"]
   },
+  "customers.contactPreference": {
+    "button": "Customer: Shipment updates (email, WhatsApp or both)",
+    "rules": ["contacts.customer_contact_preference.update"],
+    "routes": ["PUT /api/v1/customers/:id/contact-preference"]
+  },
   "customers.setLanguage": {
     "button": "Customers: Set language (selected customers)",
     "rules": ["contacts.customers.language"],

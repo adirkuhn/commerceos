@@ -4,6 +4,10 @@ import { Edit3, ArrowLeft } from 'lucide-react'
 import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { WhatsAppConversationPanel } from './WhatsAppConversationPanel'
+import { ContactPreferenceCard } from './contactPreference/ContactPreferenceCard'
+import { listContactChanges, setContactPreference } from './api'
+import { useCanWrite } from '../auth/useCanWrite'
+import { actionRules } from '../auth/actionRules'
 import type { Customer, Address } from './types'
 import * as omsApi from '../oms/api'
 import type { SalesOrder } from '../oms/types'
@@ -107,6 +111,7 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
   const [ordersError, setOrdersError] = useState('')
   const isCompany = customer?.customer_type === 'company'
   const contactPersons = useContactPersons(token, isCompany ? customer?.id ?? null : null)
+  const canSetContactPreference = useCanWrite(actionRules('customers.contactPreference'))
 
   // Fetched directly (not via useSalesOrders) so this can wait for
   // `customer` to actually be loaded -- a deep link (search/refresh) mounts
@@ -287,6 +292,11 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
                     <p className="text-ink-4">{t('detail.noNotes')}</p>
                   )}
                 </div>
+
+                {token && (
+                  <ContactPreferenceCard customer={customer} canEdit={canSetContactPreference}
+                    set={channel => setContactPreference(token, customer.id, channel)} list={() => listContactChanges(token, customer.id)} />
+                )}
 
                 <div className="rounded-xl border border-line p-4 space-y-3 text-xs">
                   <h3 className="text-xs font-semibold text-ink">{t('detail.contactInfo')}</h3>

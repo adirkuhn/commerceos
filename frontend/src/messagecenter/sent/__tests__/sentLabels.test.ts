@@ -8,6 +8,7 @@ describe('sentReason', () => {
   it('translates skip codes and shows server errors as given', () => {
     expect(sentReason(t, { status: 'skipped', reason: 'no_recipient' })).toBe('t:sent.reason.noRecipient')
     expect(sentReason(t, { status: 'skipped', reason: 'template_disabled' })).toBe('t:sent.reason.templateDisabled')
+    expect(sentReason(t, { status: 'skipped', reason: 'chose_whatsapp' })).toBe('t:sent.reason.choseWhatsApp')
     expect(sentReason(t, { status: 'failed', reason: '550 mailbox unavailable' })).toBe('550 mailbox unavailable')
     expect(sentReason(t, { status: 'sent', reason: '' })).toBe('')
     expect(sentReason(t, { status: 'unknown', reason: '' })).toBe('t:sent.reason.unknown')

@@ -29,6 +29,10 @@ type CreateCustomerInput struct {
 	// PhoneE164 is optional -- set by application/whatsapp's new-customer
 	// capture flow (the inbound sender's own number), blank for every
 	// other caller today.
+	// PhoneConfirmed: the customer showed PhoneE164 is theirs (they wrote
+	// from it on WhatsApp). They then get tracking messages there and by
+	// email (#344).
+	PhoneConfirmed bool
 	PhoneE164 string
 	Username  string
 	Role      string
@@ -87,6 +91,10 @@ func (uc *CreateCustomerUseCase) Execute(ctx context.Context, in CreateCustomerI
 			Username: in.Username, Role: in.Role, Billing: in.Billing, Shipping: in.Shipping, ShipToBilling: in.ShipToBilling,
 			AvatarURL: in.AvatarURL, CustomerNote: in.CustomerNote, Invoicing: probe.Invoicing,
 			DateCreated: now, DateModified: now,
+		}
+		if in.PhoneConfirmed && in.PhoneE164 != "" {
+			at := now
+			customer.PhoneConfirmedAt, customer.TrackingChannel = &at, customersDomain.TrackingBoth
 		}
 		if in.CreatedAt != nil {
 			customer.DateCreated = *in.CreatedAt

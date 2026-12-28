@@ -147,7 +147,7 @@ func TestEvaluateAutomationRules_whatsappGetsTheTextBodyEmailTheHTML(t *testing.
 		ruleRepo:     &stubAutomationRuleRepo{bySubject: []mcDomain.AutomationRule{rule}},
 		templateRepo: &stubMessageTemplateRepo{byID: map[string]mcDomain.MessageTemplate{"template-1": tmpl}},
 		salesOrders:  &fakeSalesOrderRepo{byID: map[string]omsDomain.SalesOrder{"order-1": orderFixture()}},
-		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", Email: "ana@x.nl", PhoneE164: "31612345678"}}},
+		customers:    &fakeCustomerRepo{byID: map[string]customersDomain.Customer{"cust-1": {ID: "cust-1", Email: "ana@x.nl", PhoneE164: "31612345678", PhoneConfirmedAt: &confirmedPhone}}},
 		conns:        &fakeConnectionRepo{conns: []integrationsDomain.Connection{whatsappConnection(t)}},
 		emailClient:  email, evoClient: evo,
 	})
