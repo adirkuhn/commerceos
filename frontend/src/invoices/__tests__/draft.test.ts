@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draftFrom, isCopied, toInput } from '../draft'
+import { draftFrom, isCopied, toInput, withPricesIncludingVAT } from '../draft'
 import type { Invoice } from '../types'
 import { invoice } from './fixtures'
 
@@ -37,5 +37,43 @@ describe('a draft with lines copied from an order', () => {
     expect(isCopied({ ...d.lines[0], description: 'Renamed' })).toBe(true)
     const { input } = toInput({ ...d, lines: [{ ...d.lines[0], unitPrice: '2.00' }] })
     expect(input?.lines?.[0].unit_price_minor).toBe(200)
+  })
+})
+
+// #340: switching "prices include VAT" shows a copied line's unit price the
+// other way and keeps it copied: its amounts stay, and it sends the price
+// the server now holds.
+describe('switching prices including VAT', () => {
+  it('shows and sends the copied line price the other way, the line still copied', () => {
+    const d = draftFrom(copiedDraft(), 'en')
+
+    const on = withPricesIncludingVAT(d, true)
+    expect(on.pricesIncludeTax).toBe(true)
+    expect(on.lines[0].unitPrice).toBe('1.99')
+    expect(isCopied(on.lines[0])).toBe(true)
+    expect(toInput(on).input?.lines?.[0]).toMatchObject({ unit_price_minor: 199 })
+    expect(on.lines[1].unitPrice).toBe('2.50')
+
+    const off = withPricesIncludingVAT(on, false)
+    expect(off.lines[0].unitPrice).toBe('1.826')
+    expect(isCopied(off.lines[0])).toBe(true)
+    expect(toInput(off).input?.lines?.[0]).toMatchObject({ unit_price_minor: 183 })
+    expect(off.lines[0].copied).toMatchObject({ net: 913, vat: 82 })
+  })
+
+  it('leaves a copied line edited by hand as typed', () => {
+    const d = draftFrom(copiedDraft(), 'en')
+    d.lines[0] = { ...d.lines[0], unitPrice: '2.00' }
+
+    expect(withPricesIncludingVAT(d, true).lines[0].unitPrice).toBe('2.00')
+  })
+
+  it('works a credit note line out the same, negative', () => {
+    const inv = copiedDraft()
+    inv.lines[0] = { ...inv.lines[0], quantity_milli: -5000, unit_price_minor: 183, net_minor: -913, vat_minor: -82 }
+    const on = withPricesIncludingVAT(draftFrom(inv, 'en'), true)
+
+    expect(on.lines[0].unitPrice).toBe('1.99')
+    expect(on.lines[0].copied).toMatchObject({ net: -913, vat: -82 })
   })
 })

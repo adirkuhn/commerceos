@@ -168,16 +168,25 @@ func DecimalE4(e4 int64) string {
 // KeepCopied is next, a line as saved again, keeping prev's copied
 // amounts when it is the same line unchanged in what makes its amount:
 // quantity, unit price and VAT code. Edited by hand in any of these, the
-// line is worked out again from quantity x unit price.
+// line is worked out again from quantity x unit price. The unit price is
+// unchanged when it is the copied line's either without or with VAT: the
+// editor may send the one it loaded, from before "prices include VAT" was
+// switched (#340), and switching must never change a copied line's amounts.
 func KeepCopied(prev, next Line) Line {
 	next.NetMinor, next.VATMinor = nil, nil
-	if !prev.Copied() || prev.QuantityMilli != next.QuantityMilli || prev.UnitPriceMinor != next.UnitPriceMinor ||
+	if !prev.Copied() || prev.QuantityMilli != next.QuantityMilli || !prev.copiedPrice(next.UnitPriceMinor) ||
 		!sameID(prev.VATCodeID, next.VATCodeID) {
 		return next
 	}
 	net, vat := *prev.NetMinor, *prev.VATMinor
 	next.NetMinor, next.VATMinor = &net, &vat
 	return next
+}
+
+// copiedPrice: price is this copied line's unit price, as stored or as
+// shown the other way (without or with VAT).
+func (l Line) copiedPrice(price int64) bool {
+	return price == l.UnitPriceMinor || price == l.copiedUnitPrice(false) || price == l.copiedUnitPrice(true)
 }
 
 func sameID(a, b *string) bool {
