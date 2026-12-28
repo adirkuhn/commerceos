@@ -299,6 +299,16 @@
     },
     "loadingLines": "Loading bookings…",
     "noLines": "Nothing booked in this box.",
+    "records": {
+      "back": "VAT return",
+      "record": "Record",
+      "code": "VAT code",
+      "correction": "Changes dated in later, open periods that count for this filed period.",
+      "showCancelled_one": "Show {{count}} cancelled record",
+      "showCancelled_other": "Show {{count}} cancelled records",
+      "cancelledHint": "An entry and its reversal add up to nothing, so they are hidden.",
+      "allCancelled": "All records in this box cancel each other out."
+    },
     "entry": "Journal entry",
     "correctionTitle": "Correction of this filed period",
     "correctionIntro_one": "{{count}} booking dated in a later, open period changes this filed period.",

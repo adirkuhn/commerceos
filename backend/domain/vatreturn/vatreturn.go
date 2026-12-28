@@ -88,6 +88,17 @@ func (b Box) Counts(side Side) bool {
 	return b.HasTurnover()
 }
 
+// Sides are the sides that count in the box.
+func (b Box) Sides() []Side {
+	var out []Side
+	for _, s := range []Side{Base, Payable, Input} {
+		if b.Counts(s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // HasTurnover: every box but 5b.
 func (b Box) HasTurnover() bool { return b != Box5b }
 
@@ -339,6 +350,26 @@ type Line struct {
 	AmountMinor int64
 }
 
+// LineQuery picks a page of the journal lines counted in a box.
+type LineQuery struct {
+	Box Box
+	// Correction: the lines of the period's pending correction instead.
+	Correction bool
+	// IncludeCancelled: also the lines of an entry and its reversal that
+	// are both listed, which add up to nothing.
+	IncludeCancelled bool
+	Page             int
+	PerPage          int
+}
+
+// LinePage is a page of a box's lines. Total counts the lines of every
+// page; Cancelled those that cancel out, shown or not.
+type LinePage struct {
+	Lines     []Line
+	Total     int
+	Cancelled int
+}
+
 // ICPRow is the EU turnover of one sales invoice's VAT code (box 3b),
 // credit positive, with the customer's VAT number as invoiced.
 type ICPRow struct {
@@ -443,9 +474,9 @@ type Store interface {
 	// entries that change them (as CorrectionRows has them): true by
 	// period id. One read, however many periods.
 	ChangedSinceFiled(ctx context.Context, ps []Period) (map[string]bool, error)
-	// Lines lists the lines counted in box b from through to (or, with
-	// correction set, of the correction entries of p).
-	Lines(ctx context.Context, p Period, correction bool, b Box) ([]Line, error)
+	// Lines is a page of the lines counted in a box of period p (or, with
+	// q.Correction, of the correction entries of p), oldest first.
+	Lines(ctx context.Context, p Period, q LineQuery) (LinePage, error)
 	ICPRows(ctx context.Context, from, to time.Time) ([]ICPRow, error)
 	// File marks period id filed with its boxes.
 	File(ctx context.Context, id string, f Filing) error

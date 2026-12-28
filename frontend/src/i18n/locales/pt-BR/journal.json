@@ -299,6 +299,16 @@
     },
     "loadingLines": "Carregando lançamentos…",
     "noLines": "Nada lançado neste quadro.",
+    "records": {
+      "back": "Declaração de IVA",
+      "record": "Registro",
+      "code": "Código de IVA",
+      "correction": "Alterações em períodos posteriores, ainda abertos, que contam para este período já declarado.",
+      "showCancelled_one": "Mostrar {{count}} registro anulado",
+      "showCancelled_other": "Mostrar {{count}} registros anulados",
+      "cancelledHint": "Um lançamento e seu estorno somam zero, por isso ficam ocultos.",
+      "allCancelled": "Todos os registros deste quadro se anulam."
+    },
     "entry": "Lançamento",
     "correctionTitle": "Correção deste período enviado",
     "correctionIntro_one": "{{count}} lançamento num período posterior e aberto altera este período enviado.",

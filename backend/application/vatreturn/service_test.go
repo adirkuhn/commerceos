@@ -103,8 +103,8 @@ func (s *store) ChangedSinceFiled(_ context.Context, ps []vatreturn.Period) (map
 	}
 	return out, nil
 }
-func (s *store) Lines(context.Context, vatreturn.Period, bool, vatreturn.Box) ([]vatreturn.Line, error) {
-	return []vatreturn.Line{{EntryID: "e1"}}, nil
+func (s *store) Lines(context.Context, vatreturn.Period, vatreturn.LineQuery) (vatreturn.LinePage, error) {
+	return vatreturn.LinePage{Lines: []vatreturn.Line{{EntryID: "e1"}}, Total: 1}, nil
 }
 func (s *store) ICPRows(context.Context, time.Time, time.Time) ([]vatreturn.ICPRow, error) {
 	return s.icp, nil

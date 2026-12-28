@@ -119,10 +119,41 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 	assert.Equal(t, int64(42), q1.Boxes.Reclaim())
 	assert.Equal(t, int64(210), q1.Boxes.Payable())
 
-	lines, err := svc.BoxLines(ctx, q1.Period.ID, vatreturn.Box1a, false)
-	require.NoError(t, err)
-	require.Len(t, lines, 2, "turnover and VAT lines")
-	assert.Equal(t, "sales_invoice", lines[0].SourceType)
+	boxLines := func(q vatreturn.LineQuery) vatreturn.LinePage {
+		if q.Page == 0 {
+			q.Page, q.PerPage = 1, 50
+		}
+		p, err := svc.BoxLines(ctx, q1.Period.ID, q)
+		require.NoError(t, err)
+		return p
+	}
+	lines := boxLines(vatreturn.LineQuery{Box: vatreturn.Box1a})
+	require.Len(t, lines.Lines, 2, "turnover and VAT lines")
+	assert.Equal(t, 2, lines.Total)
+	assert.Zero(t, lines.Cancelled)
+	assert.Equal(t, "sales_invoice", lines.Lines[0].SourceType)
+	assert.Len(t, boxLines(vatreturn.LineQuery{Box: vatreturn.Box5b}).Lines, 1, "input VAT only")
+
+	// An entry reversed in the same period cancels out: left out, unless
+	// asked for, and paged in a fixed order.
+	wrong := post(journal.Draft{Kind: journal.KindManual, Date: jday(2, 3), Lines: []journal.Line{
+		{AccountID: debtors, AmountMinor: 1210}, {AccountID: c.sales, AmountMinor: -1000, VATCodeID: code("sales_high")},
+		{AccountID: payable, AmountMinor: -210, VATCodeID: code("sales_high")}}})
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		_, err := poster.Reverse(ctx, wrong.ID, jday(2, 4))
+		return err
+	}))
+	lines = boxLines(vatreturn.LineQuery{Box: vatreturn.Box1a})
+	require.Len(t, lines.Lines, 2)
+	assert.Equal(t, first.ID, lines.Lines[0].EntryID)
+	assert.Equal(t, 2, lines.Total)
+	assert.Equal(t, 4, lines.Cancelled)
+	all := boxLines(vatreturn.LineQuery{Box: vatreturn.Box1a, IncludeCancelled: true})
+	require.Len(t, all.Lines, 6)
+	assert.Equal(t, 6, all.Total)
+	second := boxLines(vatreturn.LineQuery{Box: vatreturn.Box1a, IncludeCancelled: true, Page: 2, PerPage: 4})
+	assert.Equal(t, all.Lines[4:], second.Lines)
+	assert.Equal(t, 6, second.Total)
 
 	icp, err := svc.ICP(ctx, q1.Period.ID)
 	require.NoError(t, err)
@@ -182,6 +213,9 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 		assert.Nil(t, l[1].Correction, "the list leaves the correction to the period's page")
 		return l[1].Changed
 	}
+	lines = boxLines(vatreturn.LineQuery{Box: vatreturn.Box1a, Correction: true})
+	assert.Len(t, lines.Lines, 4, "the reversal shows: its entry is in the filed return, not in the correction")
+	assert.Zero(t, lines.Cancelled)
 	assert.True(t, q1Changed(), "the list flags the changed filed period")
 	r, err := svc.Return(ctx, q1.Period.ID)
 	require.NoError(t, err)
@@ -219,10 +253,9 @@ func TestVATReturn_boxesFilingLockAndCorrection(t *testing.T) {
 	assert.True(t, q1Changed(), "so does a late invoice")
 	assert.Equal(t, 1, r.Correction.Entries)
 	assert.Equal(t, vatreturn.Amounts{Turnover: 100, VAT: 21}, r.Correction.Boxes[vatreturn.Box1a])
-	lines, err = svc.BoxLines(ctx, q1.Period.ID, vatreturn.Box1a, true)
-	require.NoError(t, err)
-	require.Len(t, lines, 2)
-	assert.Equal(t, late.ID, lines[0].EntryID)
+	lines = boxLines(vatreturn.LineQuery{Box: vatreturn.Box1a, Correction: true})
+	require.Len(t, lines.Lines, 2)
+	assert.Equal(t, late.ID, lines.Lines[0].EntryID)
 	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
 		got, err := journalRepo.Get(ctx, late.ID)
 		require.NoError(t, err)

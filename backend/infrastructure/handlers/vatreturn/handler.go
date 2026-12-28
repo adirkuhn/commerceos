@@ -36,7 +36,7 @@ type Service interface {
 	Return(ctx context.Context, id string) (appvat.Detail, error)
 	File(ctx context.Context, id string) (appvat.Detail, error)
 	FileCorrection(ctx context.Context, id string) (appvat.Detail, error)
-	BoxLines(ctx context.Context, id string, b vatreturn.Box, correction bool) ([]vatreturn.Line, error)
+	BoxLines(ctx context.Context, id string, q vatreturn.LineQuery) (vatreturn.LinePage, error)
 	ICP(ctx context.Context, id string) (appvat.ICPListing, error)
 	OSS(ctx context.Context) (appvat.OSSOverview, error)
 	SetOSSRegistered(ctx context.Context, on bool) (appvat.OSSOverview, error)
@@ -223,18 +223,27 @@ func (h *Handler) ListVatBoxLines(c *gin.Context, periodId openapi_types.UUID, b
 		fail(c, err)
 		return
 	}
-	lines, err := h.svc.BoxLines(c.Request.Context(), periodId.String(), b, params.Correction != nil && *params.Correction)
+	q := vatreturn.LineQuery{Box: b, Page: 1, PerPage: 50, Correction: params.Correction != nil && *params.Correction,
+		IncludeCancelled: params.IncludeCancelled != nil && *params.IncludeCancelled}
+	if params.Page != nil {
+		q.Page = *params.Page
+	}
+	if params.PerPage != nil {
+		q.PerPage = *params.PerPage
+	}
+	p, err := h.svc.BoxLines(c.Request.Context(), periodId.String(), q)
 	if err != nil {
 		fail(c, err)
 		return
 	}
-	out := make([]genvat.VatBoxLine, len(lines))
-	for i, l := range lines {
+	out := make([]genvat.VatBoxLine, len(p.Lines))
+	for i, l := range p.Lines {
 		out[i] = genvat.VatBoxLine{EntryId: l.EntryID, EntryDate: date(l.EntryDate), Description: l.Description,
 			SourceType: strRef(l.SourceType), SourceId: strRef(l.SourceID), AccountCode: l.AccountCode, AccountName: l.AccountName,
 			VatCodeName: l.VATCodeName, Side: genvat.VatBoxLineSide(l.Side), AmountMinor: l.AmountMinor}
 	}
-	c.JSON(http.StatusOK, genvat.VatBoxLinesResponse{Data: out})
+	c.JSON(http.StatusOK, genvat.VatBoxLinesResponse{Data: out,
+		Meta: genvat.VatBoxLinesMeta{Total: p.Total, Cancelled: p.Cancelled, Page: q.Page, PerPage: q.PerPage}})
 }
 
 func download(c *gin.Context, name, contentType string, data []byte) {

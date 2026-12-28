@@ -69,8 +69,6 @@ beforeEach(() => {
   vi.mocked(api.exportVatReturn).mockResolvedValue()
   vi.mocked(api.exportIcp).mockResolvedValue()
   vi.mocked(api.exportOss).mockResolvedValue()
-  vi.mocked(api.listBoxLines).mockResolvedValue([{ entry_id: 'e1', entry_date: '2026-02-01', description: '2026-0001', source_type: 'sales_invoice',
-    source_id: 'inv-1', account_code: '8000', account_name: 'Sales', vat_code_name: '21% VAT', side: 'base', amount_minor: -100000 }])
 })
 
 function show(path: string, canPost = true, isOwner = true) {
@@ -152,16 +150,13 @@ describe('VatView', () => {
     expect(navigate).toHaveBeenCalledWith(`/bookkeeping/vat/${ID}`)
   })
 
-  it('shows the boxes, drills into a box and files the return', async () => {
+  it('shows the boxes, each linking to its records without loading them, and files the return', async () => {
     vi.mocked(api.fileVatReturn).mockResolvedValue(ret({ status: 'filed', can_file: false, filed_at: '2026-04-20T10:00:00Z' }))
     show(ID)
     expect(await screen.findByText('Sales taxed at the standard rate')).toBeInTheDocument()
     expect(screen.getByText('Total to pay / to reclaim')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /Sales taxed at the standard rate/ }))
-    expect(api.listBoxLines).toHaveBeenCalledWith('t', ID, '1a', false)
-    await expectHoverCard(await screen.findByRole('button', { name: '2026-0001' }), '/invoices/inv-1')
-    await userEvent.click(screen.getByRole('button', { name: '2026-0001' }))
-    expect(navigate).toHaveBeenCalledWith('/invoices/inv-1')
+    expect(screen.getByRole('link', { name: /Sales taxed at the standard rate/ })).toHaveAttribute('href', `/bookkeeping/vat/${ID}/boxes/1a`)
+    expect(api.listBoxLines).not.toHaveBeenCalled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Mark as filed' }))
     const dialog = await screen.findByRole('dialog')
@@ -198,14 +193,10 @@ describe('VatView', () => {
     lookups.vies = false
   })
 
-  it('shows the card of a booking without a VAT number, and of a box line booked by hand', async () => {
-    vi.mocked(api.listBoxLines).mockResolvedValue([{ entry_id: 'e5', entry_date: '2026-02-01', description: 'Correction', source_type: '',
-      source_id: '', account_code: '8000', account_name: 'Sales', vat_code_name: '21% VAT', side: 'base', amount_minor: -100 }])
+  it('shows the card of a booking without a VAT number', async () => {
     show(ID)
     const icpSection = await screen.findByRole('region', { name: 'EU sales listing (ICP)' })
     await expectHoverCard(within(icpSection).getByRole('button', { name: '2026-0002' }), '/bookkeeping/entries/e2')
-    await userEvent.click(screen.getByRole('button', { name: /Sales taxed at the standard rate/ }))
-    await expectHoverCard(await screen.findByRole('button', { name: 'Correction' }), '/bookkeeping/entries/e5')
   })
 
   it('lists the EU sales and flags sales without a VAT number', async () => {

@@ -299,6 +299,16 @@
     },
     "loadingLines": "Boekingen laden…",
     "noLines": "Niets geboekt in deze rubriek.",
+    "records": {
+      "back": "Btw-aangifte",
+      "record": "Boeking",
+      "code": "Btw-code",
+      "correction": "Wijzigingen in latere, open perioden die voor deze ingediende periode tellen.",
+      "showCancelled_one": "{{count}} vervallen boeking tonen",
+      "showCancelled_other": "{{count}} vervallen boekingen tonen",
+      "cancelledHint": "Een boeking en haar tegenboeking zijn samen nul en staan daarom verborgen.",
+      "allCancelled": "Alle boekingen in deze rubriek heffen elkaar op."
+    },
     "entry": "Journaalpost",
     "correctionTitle": "Correctie van dit ingediende tijdvak",
     "correctionIntro_one": "{{count}} boeking in een later, open tijdvak wijzigt dit ingediende tijdvak.",
