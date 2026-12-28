@@ -260,13 +260,16 @@ func trackingBlock(l layoutTexts) string {
 `
 }
 
-// refundedItemsBlock lists what will be refunded, with the total; the
+// refundedItemsBlock lists what will be refunded, the items added with a
+// price taken off it, the total and what is still to pay (#335); the
 // internal reason is left out.
 func refundedItemsBlock(l layoutTexts) string {
 	return `{{#refunded_item_count}}<p style="` + labelStyle + `">` + l.changes.refunded + `</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">
 <tr data-each="refunded_items"><td style="` + cellStyle + `">{{quantity}} × {{name}}</td><td style="` + cellStyle + `;text-align:right">{{amount}}</td></tr>
+{{#added_due}}<tr><td style="padding:4px 0;text-align:right">` + l.changes.added + `</td><td style="padding:4px 0;text-align:right">-{{added_total}}</td></tr>{{/added_due}}
 <tr><td style="padding:4px 0;text-align:right;font-weight:bold">` + l.changes.refundTotal + `</td><td style="padding:4px 0;text-align:right;font-weight:bold">{{refund_total}}</td></tr>
+{{#still_to_pay}}<tr><td style="padding:4px 0;text-align:right;font-weight:bold">` + l.changes.stillToPay + `</td><td style="padding:4px 0;text-align:right;font-weight:bold">{{still_to_pay}}</td></tr>{{/still_to_pay}}
 </table>{{/refunded_item_count}}
 `
 }
@@ -282,7 +285,7 @@ func replacedItemsBlock(l layoutTexts) string {
 func extraItemsBlock(l layoutTexts) string {
 	return `{{#extra_item_count}}<p style="` + labelStyle + `">` + l.changes.extras + `</p>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">
-<tr data-each="extra_items"><td style="` + cellStyle + `">{{quantity}} × {{name}}</td></tr>
+<tr data-each="extra_items"><td style="` + cellStyle + `">{{quantity}} × {{name}}</td><td style="` + cellStyle + `;text-align:right">{{price}}</td></tr>
 </table>{{/extra_item_count}}
 `
 }

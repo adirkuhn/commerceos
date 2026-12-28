@@ -91,7 +91,7 @@ func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSales
 			// its doc comment for why the two aren't one transaction.
 			PriceMinorUnits: in.PriceMinorUnits, SubtotalMinorUnits: amounts.Subtotal, SubtotalTaxMinorUnits: amounts.SubtotalTax,
 			TotalMinorUnits: amounts.Total, TotalTaxMinorUnits: amounts.TotalTax, TotalIncludesTax: includesTax,
-			CreatedAt: time.Now(),
+			AddedAfterCheckout: true, CreatedAt: time.Now(),
 		}
 		vatCodes, err := uc.vatCodes.ForOrder(ctx, "")
 		if err != nil {
@@ -128,4 +128,21 @@ func (uc *AddSalesOrderLineItemUseCase) Execute(ctx context.Context, in AddSales
 		return nil, fmt.Errorf("addSalesOrderLineItem: %w", err)
 	}
 	return &lineItem, nil
+}
+
+// AmountInclTax is what quantity units of skuID at unitPriceMinorUnits come
+// to as an order line, VAT included -- priced as Execute prices the line
+// (#335: an item added with a price comes off the refund at this amount).
+// Runs in the caller's transaction.
+func (uc *AddSalesOrderLineItemUseCase) AmountInclTax(ctx context.Context, skuID string, quantity, unitPriceMinorUnits int64) (int64, error) {
+	sku, err := uc.skuRepo.FindByID(ctx, skuID)
+	if err != nil {
+		return 0, fmt.Errorf("amountInclTax: %w", err)
+	}
+	amounts, includesTax, err := uc.pricer.PriceLine(ctx, sku.VATCodeID, quantity, unitPriceMinorUnits)
+	if err != nil {
+		return 0, fmt.Errorf("amountInclTax: %w", err)
+	}
+	line := omsDomain.SalesOrderLineItem{TotalMinorUnits: amounts.Total, TotalTaxMinorUnits: amounts.TotalTax, TotalIncludesTax: includesTax}
+	return line.TotalInclTax(), nil
 }

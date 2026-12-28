@@ -16,8 +16,9 @@ import (
 
 type stubAddLineItemForPickCompletion struct {
 	calls  []appoms.AddSalesOrderLineItemInput
-	err    error
-	nextID int
+	err      error
+	priceErr error
+	nextID   int
 }
 
 func (s *stubAddLineItemForPickCompletion) Execute(_ context.Context, in appoms.AddSalesOrderLineItemInput) (*omsDomain.SalesOrderLineItem, error) {
@@ -32,6 +33,11 @@ func (s *stubAddLineItemForPickCompletion) Execute(_ context.Context, in appoms.
 		ID: id, SalesOrderID: in.SalesOrderID, SKUID: &sku, Name: in.Name,
 		Quantity: in.Quantity, PriceMinorUnits: in.PriceMinorUnits,
 	}, nil
+}
+
+// AmountInclTax prices an added item as a shop with prices incl. VAT does.
+func (s *stubAddLineItemForPickCompletion) AmountInclTax(_ context.Context, _ string, quantity, unitPrice int64) (int64, error) {
+	return quantity * unitPrice, s.priceErr
 }
 
 func completablePickingFixtures() (*stubPickingSessionRepo, *stubSalesOrderRepo) {

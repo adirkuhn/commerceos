@@ -35,7 +35,9 @@ import { PackingLockBanner } from '../packing/PackingLockBanner'
 import { PackScanInput } from '../packing/PackScanInput'
 import { PackProgressBar } from '../packing/PackProgressBar'
 import { PackLineItemList } from '../packing/PackLineItemList'
-import { packingChanges } from '../scanner/packLineBreakdown'
+import { packingChanges, settlesMoney } from '../scanner/packLineBreakdown'
+import { PackAddedItemsList } from '../packing/PackAddedItemsList'
+import { searchSKUCandidates } from '../pms/searchCandidates'
 import { PackScanLog } from '../packing/PackScanLog'
 import { ScanErrorDialog, ResetSessionDialog } from '../packing/PackingDialogs'
 
@@ -90,7 +92,7 @@ export default function Packing() {
   const reviewChanges = packingChanges(session?.line_items ?? [], session?.scans ?? [], session?.skus)
   const customerMessage = usePackingCustomerMessage(
     token ?? '', session?.session.id ?? '',
-    !!session && finish.confirmingFinish && !finish.completeResult && reviewChanges.refunded.length + reviewChanges.replaced.length > 0,
+    !!session && finish.confirmingFinish && !finish.completeResult && (reviewChanges.replaced.length > 0 || settlesMoney(reviewChanges)),
   )
   // Before packing is finished, making the label is working the order --
   // take the lock first. Once packing is complete there's no session left
@@ -202,6 +204,10 @@ export default function Packing() {
               token={token ?? ''} sessionId={session.session.id} lineItems={session.line_items} packedByLineItem={progress.packedByLineItem}
               scans={session.scans} skus={session.skus} readOnly={readOnly} onOpenLine={actions.openLine}
             />
+            <PackAddedItemsList
+              token={token ?? ''} scans={session.scans} skus={session.skus ?? []} currency={activeOrder?.currency_code ?? 'EUR'}
+              readOnly={readOnly} onRemove={actions.deleteScan}
+            />
 
             <PackScanLog scans={session.scans} onDelete={actions.deleteScan} />
           </>
@@ -222,6 +228,7 @@ export default function Packing() {
         <AddItemPanel
           busy={actions.busy}
           resolveCode={c => packingApi.resolvePackScanCode(token, session.session.id, c)}
+          search={q => searchSKUCandidates(token ?? '', q)}
           onAdd={actions.confirmAddItem} onClose={actions.closeAddItem}
         />
       )}

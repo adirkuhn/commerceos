@@ -152,6 +152,9 @@ export interface ResolvePickScanCodeResult {
   // deli scale) barcode -- the actual weight of the specific package
   // scanned. Prefill the pick quantity from this (in kg) instead of 1.
   weight_grams?: number | null
+  // What the SKU sells for today, per unit (sale price while it runs):
+  // an item added with a price starts from it (#335).
+  price_minor_units?: number
 }
 
 export interface MissingPickItem {

@@ -22,6 +22,7 @@ type salesOrderRefundModel struct {
 	ItemName           string     `gorm:"column:item_name;not null"`
 	Quantity           int64      `gorm:"column:quantity;not null"`
 	AmountMinorUnits   int64      `gorm:"column:amount_minor_units;not null"`
+	GoodsMinorUnits    *int64     `gorm:"column:goods_minor_units"`
 	CurrencyCode       string     `gorm:"column:currency_code;not null"`
 	State              string     `gorm:"column:state;not null"`
 	Reason             string     `gorm:"column:reason;not null"`
@@ -59,7 +60,7 @@ func (salesOrderRefundModel) TableName() string { return "sales_order_refunds" }
 func toSalesOrderRefundModel(r omsDomain.SalesOrderRefund) salesOrderRefundModel {
 	return salesOrderRefundModel{
 		ID: r.ID, TenantID: r.TenantID, SalesOrderID: r.SalesOrderID, LineItemID: r.LineItemID, ItemName: r.ItemName,
-		Quantity: r.Quantity, AmountMinorUnits: r.AmountMinorUnits, CurrencyCode: r.CurrencyCode, State: string(r.State),
+		Quantity: r.Quantity, AmountMinorUnits: r.AmountMinorUnits, GoodsMinorUnits: goodsColumn(r), CurrencyCode: r.CurrencyCode, State: string(r.State),
 		Reason: r.Reason, PaidOn: r.PaidOn, Reference: r.Reference, SourceChangeID: r.SourceChangeID,
 		InvoiceID: r.InvoiceID, CreditNoteID: r.CreditNoteID, InvoicePaymentID: r.InvoicePaymentID,
 		AfterInvoiceIssued: r.AfterInvoiceIssued, CreatedAt: r.CreatedAt,
@@ -75,7 +76,7 @@ func toSalesOrderRefundModel(r omsDomain.SalesOrderRefund) salesOrderRefundModel
 func (m salesOrderRefundModel) toDomain() omsDomain.SalesOrderRefund {
 	return omsDomain.SalesOrderRefund{
 		ID: m.ID, TenantID: m.TenantID, SalesOrderID: m.SalesOrderID, LineItemID: m.LineItemID, ItemName: m.ItemName,
-		Quantity: m.Quantity, AmountMinorUnits: m.AmountMinorUnits, CurrencyCode: m.CurrencyCode, State: omsDomain.RefundState(m.State),
+		Quantity: m.Quantity, AmountMinorUnits: m.AmountMinorUnits, GoodsMinorUnits: derefInt64(m.GoodsMinorUnits), CurrencyCode: m.CurrencyCode, State: omsDomain.RefundState(m.State),
 		Reason: m.Reason, PaidOn: m.PaidOn, Reference: m.Reference, SourceChangeID: m.SourceChangeID,
 		InvoiceID: m.InvoiceID, CreditNoteID: m.CreditNoteID, InvoicePaymentID: m.InvoicePaymentID,
 		AfterInvoiceIssued: m.AfterInvoiceIssued, CreatedAt: m.CreatedAt,
@@ -305,4 +306,21 @@ func (r *SalesOrderRefundRepo) UnlinkPayment(ctx context.Context, paymentID stri
 		return "", nil
 	}
 	return ids[0], nil
+}
+
+// goodsColumn is the refund's goods value as stored: NULL when it is the
+// amount (every refund before #335 reads back the same way).
+func goodsColumn(r omsDomain.SalesOrderRefund) *int64 {
+	if r.GoodsMinorUnits == 0 || r.GoodsMinorUnits == r.AmountMinorUnits {
+		return nil
+	}
+	g := r.GoodsMinorUnits
+	return &g
+}
+
+func derefInt64(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
 }

@@ -57,7 +57,10 @@ func (h *Handler) PreviewPackingCustomerMessage(c *gin.Context, id genoms.Id, pa
 	if got.ChangeKind == "" {
 		kind = genoms.PackingCustomerMessagePreviewChangeKindNone
 	}
-	out := genoms.PackingCustomerMessagePreview{ChangeKind: kind, DefaultOn: got.DefaultOn}
+	out := genoms.PackingCustomerMessagePreview{ChangeKind: kind, DefaultOn: got.DefaultOn, Money: genoms.PackingSettlement{
+		CurrencyCode: got.Currency, RefundedMinorUnits: got.Money.RefundedMinor, AddedMinorUnits: got.Money.AddedMinor,
+		ToPayBackMinorUnits: got.Money.ToPayBackMinor, StillToPayMinorUnits: got.Money.OwedMinor,
+	}}
 	if m := got.Message; m != nil {
 		out.Message = &genoms.PackingCustomerMessage{
 			State: genoms.PackingCustomerMessageState(m.State), TemplateName: m.TemplateName, Channel: m.Channel,

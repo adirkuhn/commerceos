@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { packLineBreakdown, packingChanges } from '../packLineBreakdown'
+import { packLineBreakdown, packingChanges, settlesMoney } from '../packLineBreakdown'
 import type { PackScan, PackScanSKU, PickingSessionLineItem } from '../types'
 
 function scan(overrides: Partial<PackScan> = {}): PackScan {
@@ -106,10 +106,21 @@ describe('packingChanges', () => {
     expect(changes.replaced[0]).toMatchObject({ lineItemId: 'li-2', name: 'Product B', covers: 1 })
     expect(changes.replaced[0].replacements.map(r => r.name)).toEqual(['Product C'])
     expect(changes.added).toEqual([
-      { scanId: 's3', kind: 'freebie', name: 'Product D', skuCode: 'D-1', quantity: 1 },
-      { scanId: 's4', kind: 'new_item', name: 'Extra jar', skuCode: 'C-1', quantity: 2 },
+      { scanId: 's3', kind: 'freebie', name: 'Product D', skuCode: 'D-1', quantity: 1, unitPriceMinor: 0 },
+      { scanId: 's4', kind: 'new_item', name: 'Extra jar', skuCode: 'C-1', quantity: 2, unitPriceMinor: 399 },
     ])
     expect(changes.count).toBe(4)
+  })
+
+  // #335: the review shows what is paid back once refunds or priced items
+  // are in the session -- a free item alone settles nothing.
+  it('settlesMoney with a refund or an item added with a price', () => {
+    const free = packingChanges([line()], [scan({ id: 's1', line_item_id: null, sku_id: 'sku-d', action_type: 'freebie', quantity: 1 })], [productD])
+    expect(settlesMoney(free)).toBe(false)
+    const priced = packingChanges([line()], [scan({ id: 's1', line_item_id: null, sku_id: 'sku-c', action_type: 'new_item', quantity: 1, price_minor_units: 799 })], [productC])
+    expect(settlesMoney(priced)).toBe(true)
+    const refunded = packingChanges([line()], [scan({ id: 's1', action_type: 'refund', quantity: 1 })], [])
+    expect(settlesMoney(refunded)).toBe(true)
   })
 
   it('leaves out what was shipped without', () => {

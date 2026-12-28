@@ -230,3 +230,32 @@ func TestDefaultTemplates_packingChangesListEveryChangeEscaped(t *testing.T) {
 	assert.NotContains(t, body, "no stock")
 	assert.Equal(t, 1, strings.Count(body, "Jam &lt;script&gt;"), "each change listed once")
 }
+
+// #335: items added with a price come off the refund; the messages never
+// promise a refund of nothing and say what is still to pay.
+func TestDefaultTemplates_packingChangesSettleTheAddedItems(t *testing.T) {
+	base := func(refund, added, owed string) map[string]any {
+		return map[string]any{"customer_first_name": "Ana", "order_number": "1001", "store_name": "Shop",
+			"refunded_items": []any{map[string]any{"name": "Cheese bread", "quantity": 3, "amount": "€ 10,41"}}, "refunded_item_count": 1,
+			"extra_items": []any{map[string]any{"name": "Guava jam", "quantity": 1, "price": "€ 7,99"}}, "extra_item_count": 1,
+			"refund_total": refund, "refund_due": refund, "refunded_total": "€ 10,41", "added_total": added, "added_due": added, "still_to_pay": owed}
+	}
+	for _, lang := range allLocales {
+		d, _ := mc.DefaultTemplateFor(mc.DefaultItemRefunded, lang)
+		render := func(data map[string]any) string {
+			return mc.Render(d.Template.Body, data, html.EscapeString) + mc.Render(d.Template.TextBody, data, func(s string) string { return s })
+		}
+		partly := render(base("€ 2,42", "€ 7,99", ""))
+		assert.Contains(t, partly, "€ 2,42", lang)
+		assert.Contains(t, partly, "-€ 7,99", lang)
+		assert.NotContains(t, partly, "€ 10,41 ", lang)
+
+		none := base("", "€ 10,41", "")
+		none["refund_total"] = "€ 0,00"
+		text := mc.Render(d.Template.TextBody, none, func(s string) string { return s })
+		assert.NotContains(t, text, "€ 0,00", "%s: no refund of nothing promised", lang)
+
+		owed := render(base("", "€ 12,41", "€ 2,00"))
+		assert.Contains(t, owed, "€ 2,00", lang)
+	}
+}

@@ -119,9 +119,21 @@ export type PackingMessageState = 'ready' | 'no_rule' | 'rule_disabled' | 'templ
 // GET /packing-sessions/{id}/customer-message: which message fits, whether
 // it is on by default (off for Bol orders) and the real text in the
 // shop's template.
+// What a packing session's changes come to in money, VAT included (#335):
+// the refunded items less the items added with a price. Nothing is
+// charged automatically: still_to_pay stays open on the invoice.
+export interface PackingSettlement {
+  currency_code: string
+  refunded_minor_units: number
+  added_minor_units: number
+  to_pay_back_minor_units: number
+  still_to_pay_minor_units: number
+}
+
 export interface PackingCustomerMessagePreview {
   change_kind: PackingMessageKind
   default_on: boolean
+  money?: PackingSettlement
   message?: {
     state: PackingMessageState
     template_name: string

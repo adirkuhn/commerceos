@@ -190,7 +190,7 @@ func (s *Service) creditRefund(ctx context.Context, inv *invoices.Invoice, r oms
 	if err != nil {
 		return nil, err
 	}
-	in := orderLine(li.CreditedPart(r.Quantity, r.AmountMinorUnits))
+	in := orderLine(li.CreditedPart(r.Quantity, r.Goods()))
 	in.QuantityMilli = -in.QuantityMilli
 	in.charged = &charged{net: -in.charged.net, vat: -in.charged.vat}
 	lines, err := s.lines(ctx, []LineInput{in}, note.PricesIncludeTax)

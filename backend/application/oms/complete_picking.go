@@ -85,6 +85,7 @@ type CompletePickingInput struct {
 // to point of use (ISP).
 type addLineItemForPickCompletionUC interface {
 	Execute(ctx context.Context, in AddSalesOrderLineItemInput) (*omsDomain.SalesOrderLineItem, error)
+	addedItemPricer
 }
 
 // stockAvailabilityChecker is *inventory.AllocateSaleStockUseCase narrowed

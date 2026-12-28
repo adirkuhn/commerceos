@@ -37,6 +37,7 @@ type salesOrderLineItemModel struct {
 	LedgerAccountID       *string `gorm:"column:ledger_account_id;type:uuid"`
 	Kind                  string  `gorm:"column:kind;not null;default:product"`
 	TotalIncludesTax      bool    `gorm:"column:total_includes_tax;not null;default:false"`
+	AddedAfterCheckout    bool    `gorm:"column:added_after_checkout;not null;default:false"`
 
 	RefundedQuantity         int64 `gorm:"column:refunded_quantity;not null;default:0"`
 	RefundedAmountMinorUnits int64 `gorm:"column:refunded_amount_minor_units;not null;default:0"`
@@ -83,7 +84,7 @@ func (r *SalesOrderLineItemRepo) Create(ctx context.Context, li *omsDomain.Sales
 		StockStatus:     string(stockStatus),
 		PriceMinorUnits: li.PriceMinorUnits, SubtotalMinorUnits: li.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: li.SubtotalTaxMinorUnits, TotalMinorUnits: li.TotalMinorUnits,
-		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, Kind: string(li.KindOrProduct()), TotalIncludesTax: li.TotalIncludesTax, CreatedAt: li.CreatedAt,
+		TotalTaxMinorUnits: li.TotalTaxMinorUnits, VATCodeID: li.VATCodeID, LedgerAccountID: li.LedgerAccountID, Kind: string(li.KindOrProduct()), TotalIncludesTax: li.TotalIncludesTax, AddedAfterCheckout: li.AddedAfterCheckout, CreatedAt: li.CreatedAt,
 		RefundedQuantity: li.RefundedQuantity, RefundedAmountMinorUnits: li.RefundedAmountMinorUnits,
 		SoldExpiryDate: li.SoldExpiryDate,
 	}
@@ -132,7 +133,7 @@ func toSalesOrderLineItemDomain(m salesOrderLineItemModel) *omsDomain.SalesOrder
 		StockStatus:     omsDomain.StockStatus(m.StockStatus),
 		PriceMinorUnits: m.PriceMinorUnits, SubtotalMinorUnits: m.SubtotalMinorUnits,
 		SubtotalTaxMinorUnits: m.SubtotalTaxMinorUnits, TotalMinorUnits: m.TotalMinorUnits,
-		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, Kind: omsDomain.LineKind(m.Kind), TotalIncludesTax: m.TotalIncludesTax, CreatedAt: m.CreatedAt,
+		TotalTaxMinorUnits: m.TotalTaxMinorUnits, VATCodeID: m.VATCodeID, LedgerAccountID: m.LedgerAccountID, Kind: omsDomain.LineKind(m.Kind), TotalIncludesTax: m.TotalIncludesTax, AddedAfterCheckout: m.AddedAfterCheckout, CreatedAt: m.CreatedAt,
 		RefundedQuantity: m.RefundedQuantity, RefundedAmountMinorUnits: m.RefundedAmountMinorUnits,
 		SoldExpiryDate:       m.SoldExpiryDate,
 		CostAtSaleMinorUnits: m.CostAtSaleMinorUnits, CogsMinorUnits: m.CogsMinorUnits,

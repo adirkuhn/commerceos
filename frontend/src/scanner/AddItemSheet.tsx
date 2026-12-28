@@ -5,6 +5,7 @@ import { searchSKUCandidates, type SKUCandidate } from '../pms/searchCandidates'
 import { QuantityStepper } from './QuantityStepper'
 import { ProductCandidateRow } from './ProductCandidateRow'
 import { Dialog } from '../components/common/Dialog'
+import { addedAs, exactCandidate, priceMinorOf, priceText, sellingPrice } from '../packing/addItemPrice'
 
 export type ExtraItemAction = 'freebie' | 'new_item'
 
@@ -28,14 +29,28 @@ export function AddItemSheet({ token, onCancel, onAdd }: {
   const [price, setPrice] = useState('')
   const [reason, setReason] = useState('')
   const n = Number(qty) || 0
-  const priceMinorUnits = Math.round((Number(price) || 0) * 100)
+  const priceMinorUnits = priceMinorOf(price)
+  // A new item at 0 goes in as a freebie: nothing is charged (#335).
+  const asFree = !isFreebie && priceMinorUnits === 0
+
+  // Picks a product, its price starting from what it sells for today.
+  function select(c: SKUCandidate) {
+    setSelected(c)
+    setReason(c.productName)
+    const sells = sellingPrice(c.sku)
+    setPrice(sells ? priceText(sells) : '')
+  }
 
   async function handleSearch(e: React.FormEvent) {
     e.preventDefault()
     if (!query.trim()) return
     setSearching(true)
     try {
-      setCandidates(await searchSKUCandidates(token, query.trim()))
+      const found = await searchSKUCandidates(token, query.trim())
+      // A scanned code that names one product exactly picks it.
+      const exact = exactCandidate(query, found)
+      if (exact) select(exact)
+      else setCandidates(found)
     } finally {
       setSearching(false)
     }
@@ -43,13 +58,8 @@ export function AddItemSheet({ token, onCancel, onAdd }: {
 
   function handleConfirm() {
     if (!selected) return
-    onAdd(
-      selected.sku.id,
-      isFreebie ? 'freebie' : 'new_item',
-      n,
-      isFreebie ? undefined : priceMinorUnits,
-      reason || selected.productName,
-    )
+    const as = addedAs(isFreebie, priceMinorUnits)
+    onAdd(selected.sku.id, as.freebie ? 'freebie' : 'new_item', n, as.priceMinorUnits, reason || selected.productName)
   }
 
   return (
@@ -82,7 +92,7 @@ export function AddItemSheet({ token, onCancel, onAdd }: {
               </form>
               <div className="space-y-1.5">
                 {candidates.map(c => (
-                  <ProductCandidateRow key={c.sku.id} token={token} candidate={c} onClick={() => { setSelected(c); setReason(c.productName) }} />
+                  <ProductCandidateRow key={c.sku.id} token={token} candidate={c} onClick={() => select(c)} />
                 ))}
               </div>
             </>
@@ -126,6 +136,7 @@ export function AddItemSheet({ token, onCancel, onAdd }: {
                     placeholder="0.00"
                     className="w-full px-3 py-2.5 rounded-xl bg-night-800 border border-night-700 text-gray-100 outline-none focus:ring-2 focus:ring-focus"
                   />
+                  {asFree && <p className="mt-1.5 text-xs text-gray-400">{t('addItem.zeroIsFree')}</p>}
                 </div>
               )}
 
@@ -141,10 +152,10 @@ export function AddItemSheet({ token, onCancel, onAdd }: {
 
               <button
                 onClick={handleConfirm}
-                disabled={n <= 0 || (!isFreebie && priceMinorUnits < 0)}
-                className={`w-full py-3 rounded-xl text-white font-semibold disabled:opacity-50 ${isFreebie ? 'bg-purple-600' : 'bg-accent-solid'}`}
+                disabled={n <= 0 || (!isFreebie && (Number.isNaN(priceMinorUnits) || priceMinorUnits < 0))}
+                className={`w-full py-3 rounded-xl text-white font-semibold disabled:opacity-50 ${isFreebie || asFree ? 'bg-purple-600' : 'bg-accent-solid'}`}
               >
-                {t('addItem.submit')}
+                {asFree ? t('addItem.submitFree') : t('addItem.submit')}
               </button>
             </>
           )}

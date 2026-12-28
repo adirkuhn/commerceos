@@ -162,6 +162,8 @@ export type SalesOrderRefundState = 'open' | 'paid' | 'dismissed'
 // with), or paid by hand.
 export type SalesOrderRefundDispatchState =
   | 'pending' | 'paid_automatically' | 'by_hand' | 'failed' | 'check_by_hand' | 'paid_by_hand' | 'not_needed'
+  // The items added with a price while packing paid it (#335): nothing sent.
+  | 'settled'
 
 // For check_by_hand: what the last read of the route found. disappeared:
 // paid automatically, but read again later the route had it no more (the
@@ -179,7 +181,12 @@ export interface SalesOrderRefund {
   line_item_id?: string | null
   item_name: string
   quantity: number
+  // What is paid back, VAT included: goods_minor_units less the items
+  // added with a price while packing (#335).
   amount_minor_units: number
+  // The refunded items' value, what the invoice credits. Optional: older
+  // fixtures omit it (then the same as amount_minor_units).
+  goods_minor_units?: number
   currency_code: string
   state: SalesOrderRefundState
   reason: string

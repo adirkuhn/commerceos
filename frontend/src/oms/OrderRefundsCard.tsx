@@ -89,6 +89,11 @@ export function OrderRefundsCard({ order, refunds, onMarkPaid, onChanged = () =>
               </div>
               <div className="text-right shrink-0">
                 <Money minor={-r.amount_minor_units} currency={r.currency_code} className="font-medium text-ink" />
+                {(r.goods_minor_units ?? r.amount_minor_units) > r.amount_minor_units && (
+                  <p className="text-2xs text-ink-4" data-testid="refund-goods">
+                    <Money minor={r.goods_minor_units ?? 0} currency={r.currency_code} /> {t('refunds.lessAdded')}
+                  </p>
+                )}
                 <p><RefundStateBadge refund={r} /></p>
               </div>
             </div>

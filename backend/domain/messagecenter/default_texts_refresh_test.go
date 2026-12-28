@@ -1,0 +1,57 @@
+package messagecenter
+
+import (
+	"encoding/json"
+	"os"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/adirkuhn/commerceos/domain/locale"
+)
+
+// beforeSettlement is the built-in words a shop got before #335, as the
+// release before it made them (testdata).
+func beforeSettlement(t *testing.T) map[string]map[locale.Locale]TemplateText {
+	t.Helper()
+	b, err := os.ReadFile("testdata/items_changed_before_335.json")
+	require.NoError(t, err)
+	var out map[string]map[locale.Locale]TemplateText
+	require.NoError(t, json.Unmarshal(b, &out))
+	return out
+}
+
+func TestRefreshedDefaultText_givesUntouchedCopiesTheNewWords(t *testing.T) {
+	before := beforeSettlement(t)
+	require.Len(t, before, 3)
+	for key, texts := range before {
+		require.Len(t, texts, 3, key)
+		for lang, text := range texts {
+			got, ok := RefreshedDefaultText(key, text)
+			require.True(t, ok, "%s %s", key, lang)
+			assert.Equal(t, DefaultTexts(key)[lang], got, "%s %s: in its own language", key, lang)
+			assert.NotEqual(t, text, got, "%s %s", key, lang)
+		}
+	}
+	assert.Len(t, previousDefaultTexts, 3)
+}
+
+func TestRefreshedDefaultText_keepsEditedWords(t *testing.T) {
+	_, ok := RefreshedDefaultText(DefaultItemRefunded, DefaultTexts(DefaultItemRefunded)[locale.Dutch])
+	assert.False(t, ok, "the current words need no refresh")
+
+	old := beforeSettlement(t)[DefaultItemRefunded][locale.Dutch]
+	edited := old
+	edited.Subject += "!"
+	_, ok = RefreshedDefaultText(DefaultItemRefunded, edited)
+	assert.False(t, ok, "edited words are kept")
+
+	designed := old
+	designed.Design = []byte(`{}`)
+	_, ok = RefreshedDefaultText(DefaultItemRefunded, designed)
+	assert.False(t, ok, "a visual design of its own is kept")
+
+	_, ok = RefreshedDefaultText(DefaultOrderStatus, old)
+	assert.False(t, ok, "only for the default it was")
+}

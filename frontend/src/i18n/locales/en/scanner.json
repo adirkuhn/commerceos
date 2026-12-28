@@ -5,7 +5,9 @@
     "newItem": "New item",
     "priceEach": "Price (each)",
     "submit": "Add to order",
-    "title": "Add freebie or new item"
+    "title": "Add freebie or new item",
+    "zeroIsFree": "At 0 it goes in as a freebie: nothing is charged.",
+    "submitFree": "Add as free"
   },
   "apps": {
     "comingSoon": "Coming soon",

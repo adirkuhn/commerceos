@@ -9,12 +9,16 @@
   "add": {
     "freebie": "Freebie",
     "newItem": "New item",
-    "placeholder": "Scan or type SKU/barcode",
+    "placeholder": "Scan or type SKU, barcode or name",
     "price": "Price",
     "quantity": "Quantity",
-    "scanHelp": "Scan or type the product's SKU/barcode.",
+    "scanHelp": "Scan the product, or type its SKU, barcode or name.",
     "submit": "Add to order",
-    "title": "Add item not on order"
+    "title": "Add item not on order",
+    "finding": "Looking for it…",
+    "results": "Matching products",
+    "zeroIsFree": "At 0 it goes in as a freebie: nothing is charged.",
+    "submitFree": "Add as free"
   },
   "change": {
     "addReplacement": "+ Add another replacement",
@@ -63,7 +67,8 @@
     "title": "Changes to this order",
     "addedFree": "Added free: {{quantity}} × {{name}}",
     "addedCharged": "Added: {{quantity}} × {{name}}",
-    "extraItem": "Extra item"
+    "extraItem": "Extra item",
+    "perUnit": "each"
   },
   "dialogs": {
     "ok": "OK",
@@ -242,5 +247,19 @@
       "nl": "Dutch",
       "ptBR": "Portuguese"
     }
+  },
+  "settlement": {
+    "title": "Money",
+    "refunded": "Refunded items",
+    "added": "Items added with a price",
+    "toPayBack": "To pay back",
+    "stillToPay": "Still to pay",
+    "nothingBack": "The added items cost as much as the refunded ones or more: nothing is paid back.",
+    "stillToPayHint": "Nothing is charged automatically: the invoice stays open for this amount."
+  },
+  "added": {
+    "title": "Added to the box",
+    "free": "Free",
+    "remove": "Remove {{name}}"
   }
 }

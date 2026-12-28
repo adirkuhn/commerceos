@@ -126,13 +126,34 @@ func changeVars(data map[string]any, lo *loadedOrder, lang locale.Locale) map[st
 	}
 	out["refunded_items"], out["refunded_item_count"] = refunded, len(refunded)
 	replaced, extras := listOf(data["replaced_items"]), listOf(data["extra_items"])
+	for i, e := range extras {
+		row := copyRow(e)
+		row["price"] = moneyIfAny(row["amount_minor_units"], money)
+		extras[i] = row
+	}
 	out["replaced_items"], out["replaced_item_count"] = replaced, len(replaced)
 	out["extra_items"], out["extra_item_count"] = extras, len(extras)
+	// What is paid back is the refunded items less the items added with
+	// a price (#335); the *_due values and still_to_pay are empty when
+	// there is none, for a template's {{#…}} block.
 	out["refund_total"] = money(data["refund_total_minor_units"])
+	out["refund_due"] = moneyIfAny(data["refund_total_minor_units"], money)
+	out["refunded_total"] = money(data["refunded_total_minor_units"])
+	out["added_total"] = money(data["added_total_minor_units"])
+	out["added_due"] = moneyIfAny(data["added_total_minor_units"], money)
+	out["still_to_pay"] = moneyIfAny(data["still_to_pay_minor_units"], money)
 	if _, ok := data["staff_note"]; !ok {
 		out["staff_note"] = ""
 	}
 	return out
+}
+
+// moneyIfAny is v as money, or "" when it is not above 0.
+func moneyIfAny(v any, money func(any) string) string {
+	if intOf(v) <= 0 {
+		return ""
+	}
+	return money(v)
 }
 
 // listOf is a payload list ([]any after JSON, or rows built in Go).

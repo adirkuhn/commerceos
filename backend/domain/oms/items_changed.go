@@ -35,11 +35,15 @@ type ReplacedItem struct {
 	NewQuantity      int64
 }
 
-// ExtraItem is an item added to the order, free or charged.
+// ExtraItem is an item added to the order, free or charged. A charged
+// one has its unit price and its amount, VAT included (#335): the
+// customer sees what it cost, and that it came off the refund.
 type ExtraItem struct {
-	Name     string
-	Quantity int64
-	Free     bool
+	Name           string
+	Quantity       int64
+	Free           bool
+	UnitPriceMinor int64
+	AmountMinor    int64
 }
 
 // ItemsChanged is what a fulfilment step really changed in an order, as
@@ -48,6 +52,9 @@ type ItemsChanged struct {
 	Refunded []RefundedItem
 	Replaced []ReplacedItem
 	Extras   []ExtraItem
+	// Money is the refunds less the items added with a price (Settle):
+	// what is paid back, or still owed.
+	Money Settlement
 }
 
 // Kind is the message that fits: none without refunds or replacements.
@@ -63,14 +70,9 @@ func (c ItemsChanged) Kind() ItemsChangeKind {
 	return ItemsChangeNone
 }
 
-// RefundTotal is the money every refunded item gives back, VAT included.
-func (c ItemsChanged) RefundTotal() int64 {
-	var total int64
-	for _, r := range c.Refunded {
-		total += r.AmountMinorUnits
-	}
-	return total
-}
+// RefundTotal is the money paid back, VAT included: the refunded items
+// less the items added with a price (#335), never below 0.
+func (c ItemsChanged) RefundTotal() int64 { return c.Money.ToPayBackMinor }
 
 // SKUNamer names a SKU for the customer ("" when it is unknown).
 type SKUNamer func(skuID string) string
@@ -80,8 +82,13 @@ type SKUNamer func(skuID string) string
 // A substitute or extra item shipped without (ShippedWithout, or
 // shippedWithout says so -- staff's decision for this finish) changed
 // nothing and is left out: a replacement that never went in the box is no
-// replacement. Changes on a line not on the order are skipped.
-func SummarizeItemsChanged(changes []StagedChange, lines []SalesOrderLineItem, shippedWithout func(changeID string) bool, name SKUNamer) ItemsChanged {
+// replacement. Changes on a line not on the order are skipped. added
+// prices an item added with a price as its order line is (nil: unit
+// price × quantity).
+func SummarizeItemsChanged(changes []StagedChange, lines []SalesOrderLineItem, shippedWithout func(changeID string) bool, name SKUNamer, added AddedAmount) ItemsChanged {
+	if added == nil {
+		added = UnitPriceTimesQuantity
+	}
 	byID := make(map[string]SalesOrderLineItem, len(lines))
 	for _, l := range lines {
 		byID[l.ID] = l
@@ -141,10 +148,27 @@ func SummarizeItemsChanged(changes []StagedChange, lines []SalesOrderLineItem, s
 			if n == "" {
 				n = skuName(c.SKUID)
 			}
-			out.Extras = append(out.Extras, ExtraItem{Name: n, Quantity: c.Quantity, Free: c.Action == ChangeFreebie})
+			extra := ExtraItem{Name: n, Quantity: c.Quantity, Free: c.Action == ChangeFreebie}
+			if !extra.Free {
+				if c.PriceMinorUnits != nil {
+					extra.UnitPriceMinor = *c.PriceMinorUnits
+				}
+				extra.AmountMinor = added(c)
+			}
+			out.Extras = append(out.Extras, extra)
 		}
 	}
+	out.Money = Settle(changes, lines, shippedWithout, added)
 	return out
+}
+
+// UnitPriceTimesQuantity prices an added item at its unit price times its
+// quantity: right where prices include VAT.
+func UnitPriceTimesQuantity(c StagedChange) int64 {
+	if c.PriceMinorUnits == nil {
+		return 0
+	}
+	return *c.PriceMinorUnits * c.Quantity
 }
 
 func lineOf(c StagedChange, byID map[string]SalesOrderLineItem) (SalesOrderLineItem, bool) {

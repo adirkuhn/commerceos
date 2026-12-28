@@ -2408,14 +2408,15 @@ components:
 
     SalesOrderRefund:
       type: object
-      required: [id, sales_order_id, item_name, quantity, amount_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at, dispatch_state, route, attempts, last_error, check_outcome, channel_refund_reference, dispatch_note, can_try_again, being_sent, send_modes]
+      required: [id, sales_order_id, item_name, quantity, amount_minor_units, goods_minor_units, currency_code, state, reason, reference, after_invoice_issued, credit_note_due, created_at, dispatch_state, route, attempts, last_error, check_outcome, channel_refund_reference, dispatch_note, can_try_again, being_sent, send_modes]
       properties:
         id: { type: string }
         sales_order_id: { type: string }
         line_item_id: { type: string, nullable: true, description: "The refunded line; null once that line was removed from the order." }
         item_name: { type: string, description: "The refunded line's name when it was refunded." }
         quantity: { type: integer, format: int64, description: "How many of the line's units were refunded." }
-        amount_minor_units: { type: integer, format: int64, description: "What the customer is owed back for them, VAT included." }
+        amount_minor_units: { type: integer, format: int64, description: "What the customer is paid back for them, VAT included: goods_minor_units less this refund's share of the items added with a price while packing (#335); 0 when those cost as much or more (dispatch_state settled)." }
+        goods_minor_units: { type: integer, format: int64, description: "The value of the refunded items, VAT included: what the invoice or credit note credits. The same as amount_minor_units unless items added with a price came off it." }
         currency_code: { type: string }
         state:
           type: string
@@ -2439,13 +2440,14 @@ components:
         created_at: { type: string, format: date-time }
         dispatch_state:
           type: string
-          enum: [pending, paid_automatically, by_hand, failed, check_by_hand, paid_by_hand, not_needed]
+          enum: [pending, paid_automatically, by_hand, failed, check_by_hand, paid_by_hand, not_needed, settled]
           description: >-
             Where paying it back stands. pending: waiting to be sent through its route, or being sent.
             paid_automatically: the route confirmed it (channel_refund_reference). by_hand: the order has no
             automatic route. failed: the route refused (last_error). check_by_hand: unclear whether the route
             paid, look there before paying (check_outcome). paid_by_hand: staff marked it paid. not_needed:
-            dismissed (dispatch_note).
+            dismissed (dispatch_note). settled: the items added with a price while packing cost as much or
+            more, so nothing is paid back or sent.
         route: { type: string, description: "The route that pays it back (stripe, revolut: CommerceOS's own payment connection; woocommerce: the shop's refund API, for an order paid online there); empty when the order has none." }
         attempts: { type: integer, description: "How many times it was sent to its route." }
         last_attempt_at: { type: string, format: date-time, nullable: true }
@@ -3750,10 +3752,17 @@ components:
 
     ResolvePickScanCodeResult:
       type: object
-      required: [sku_id, product_name]
+      required: [sku_id, product_name, price_minor_units]
       properties:
         sku_id: { type: string }
         product_name: { type: string }
+        price_minor_units:
+          type: integer
+          format: int64
+          description: >-
+            What the SKU sells for today, per unit: its sale price while a
+            sale runs, else its price -- what an item added with a price
+            starts from (#335).
         weight_grams:
           type: integer
           format: int64
@@ -4029,10 +4038,25 @@ components:
       enum: [en, nl, pt-BR]
       description: A language a message can be written in.
 
+    PackingSettlement:
+      type: object
+      required: [currency_code, refunded_minor_units, added_minor_units, to_pay_back_minor_units, still_to_pay_minor_units]
+      description: >-
+        What the session's changes come to in money, VAT included (#335): the refunded items less the
+        items added with a price (free items and items shipped without count nothing). Finishing records
+        each refund at its share of to_pay_back_minor_units; nothing is charged automatically.
+      properties:
+        currency_code: { type: string }
+        refunded_minor_units: { type: integer, format: int64, description: "The value of the refunded items." }
+        added_minor_units: { type: integer, format: int64, description: "The items added with a price, priced as the order lines they become." }
+        to_pay_back_minor_units: { type: integer, format: int64, description: "What the customer is paid back: refunded less added, never below 0." }
+        still_to_pay_minor_units: { type: integer, format: int64, description: "What the customer still owes when the added items cost more than the refunded ones; 0 otherwise. The invoice stays open for it." }
+
     PackingCustomerMessagePreview:
       type: object
-      required: [change_kind, default_on]
+      required: [change_kind, default_on, money]
       properties:
+        money: { $ref: '#/components/schemas/PackingSettlement' }
         change_kind:
           type: string
           enum: [none, refund, replacement, both]

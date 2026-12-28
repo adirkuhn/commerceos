@@ -66,6 +66,33 @@ describe('PackingReviewView', () => {
     expect(block).toHaveTextContent("This customer has no email address or WhatsApp number, so they can't be told.")
     expect(screen.getByRole('button', { name: 'Confirm & complete' })).toBeEnabled()
   })
+
+  // #335: the added item comes off the refund; the review shows what goes
+  // back -- the same figures finishing records.
+  const withMoney = (money: NonNullable<PackingCustomerMessage['preview']>['money']): PackingCustomerMessage => ({
+    preview: { change_kind: 'refund', default_on: true, money },
+    loading: false, error: '', ready: false, send: false, setSend: vi.fn(), note: '', setNote: vi.fn(),
+    language: '', languageChosen: false, setLanguage: vi.fn(), remember: false, setRemember: vi.fn(), choice: () => undefined,
+  })
+
+  it('shows the refund less the items added with a price', () => {
+    renderReview(refunded, withMoney({ currency_code: 'EUR', refunded_minor_units: 1041, added_minor_units: 799, to_pay_back_minor_units: 242, still_to_pay_minor_units: 0 }))
+    const money = screen.getByRole('region', { name: 'Money' })
+    expect(money).toHaveTextContent('Refunded items')
+    expect(money).toHaveTextContent('10.41')
+    expect(money).toHaveTextContent('7.99')
+    expect(screen.getByTestId('settlement-pay-back')).toHaveTextContent('2.42')
+    expect(screen.queryByTestId('settlement-still-to-pay')).not.toBeInTheDocument()
+    expect(screen.getByTestId('added-price')).toHaveTextContent('2.50')
+  })
+
+  it('says nothing goes back and what is still to pay when the added items cost more', () => {
+    renderReview(refunded, withMoney({ currency_code: 'EUR', refunded_minor_units: 500, added_minor_units: 700, to_pay_back_minor_units: 0, still_to_pay_minor_units: 200 }))
+    expect(screen.getByTestId('settlement-pay-back')).toHaveTextContent('0.00')
+    expect(screen.getByTestId('settlement-still-to-pay')).toHaveTextContent('2.00')
+    expect(screen.getByText('The added items cost as much as the refunded ones or more: nothing is paid back.')).toBeInTheDocument()
+    expect(screen.getByText('Nothing is charged automatically: the invoice stays open for this amount.')).toBeInTheDocument()
+  })
 })
 
 describe('PackingDoneView', () => {

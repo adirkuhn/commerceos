@@ -5,7 +5,9 @@
     "newItem": "Nieuw artikel",
     "priceEach": "Prijs (per stuk)",
     "submit": "Aan order toevoegen",
-    "title": "Gratis of nieuw artikel toevoegen"
+    "title": "Gratis of nieuw artikel toevoegen",
+    "zeroIsFree": "Voor 0 gaat het erin als gratis artikel: er wordt niets in rekening gebracht.",
+    "submitFree": "Gratis toevoegen"
   },
   "apps": {
     "comingSoon": "Binnenkort",

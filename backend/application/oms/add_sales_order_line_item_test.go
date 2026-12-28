@@ -113,6 +113,7 @@ func TestAddSalesOrderLineItem_splitsTheVATOutOfATaxInclusivePrice(t *testing.T)
 
 	require.NoError(t, err)
 	assert.True(t, li.TotalIncludesTax)
+	assert.True(t, li.AddedAfterCheckout, "not in what was paid at checkout (#335)")
 	assert.Equal(t, int64(398), li.TotalMinorUnits)
 	assert.Equal(t, int64(33), li.TotalTaxMinorUnits)
 	assert.Equal(t, int64(1398), salesOrderRepo.updateCalls[0].Fields["total_minor_units"])

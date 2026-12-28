@@ -41,7 +41,7 @@ export function PackingDoneView({ token, order, missingItems, changes, labelActi
       )}
       {changes.count > 0 && (
         <div className="mt-4 w-full max-w-sm">
-          <PackingChangesList token={token} changes={changes} appearance={ADMIN_CHANGES} cardClassName={ADMIN_CHANGE_CARD} titleClassName="text-2xs font-medium text-ink-2" />
+          <PackingChangesList token={token} changes={changes} appearance={ADMIN_CHANGES} cardClassName={ADMIN_CHANGE_CARD} titleClassName="text-2xs font-medium text-ink-2" currency={order.currency_code} />
         </div>
       )}
 

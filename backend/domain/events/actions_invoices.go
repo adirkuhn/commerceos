@@ -9,6 +9,8 @@ var (
 		"A draft sales invoice was saved (changes: customer_id, reference, currency, prices_include_tax, language, layout_id, payment_term_days, line_count, sender_identity_id).")
 	InvoiceRefundApplied = defineAction("invoices.invoice.refund_applied",
 		"A refund of a sales order was recorded while the order's invoice was a draft not edited by hand: its lines were made from the order again, net of the order's refunds (#295). data: sales_order_id, refund_id (changes: line_count, gross_minor_units).")
+	InvoiceOrderLinesApplied = defineAction("invoices.invoice.order_lines_applied",
+		"A line was added to a sales order while its invoice was a draft not edited by hand (an item added while picking or packing, #335): its lines were made from the order again, net of the order's refunds. data: sales_order_id, line_item_id (changes: line_count, gross_minor_units).")
 	InvoiceRefundReviewFlagged = defineAction("invoices.invoice.refund_review_flagged",
 		"A refund of a sales order was recorded while the order's invoice was a draft edited by hand (or reopened): its lines stay as typed and it is marked for the shop to check them (changes: refund_review). data: sales_order_id, refund_id.")
 	InvoiceRefundCredited = defineAction("invoices.invoice.refund_credited",
