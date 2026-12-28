@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-530 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+532 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -364,6 +364,8 @@ Payload (`events.EntityAction`):
 | `inventory.batch_expiry.acknowledged` | action | A batch close to expiry was marked as seen for one close-to-expiry window: that window's list and email report skip it until it reaches the next window. data: window_days, sku_id, warehouse_id, lot_number. | envelope |
 | `inventory.batch_expiry.unacknowledged` | action | A batch's close-to-expiry acknowledgement was undone; it shows in that window's list and report again. data: window_days, sku_id, warehouse_id, lot_number. | envelope |
 | `inventory.discard_record.photo_made_private` | action | A discard's photo, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. entity_id is the discard record. | envelope |
+| `inventory.product_stock.low_reached` | action | A product's total stock (every SKU, every warehouse) fell to its low stock line or below, still above 0; told once until it is back above the line. entity_id is the product. data: product_name, sku (the SKU whose stock changed), image_url, quantity, threshold, product_url. | envelope |
+| `inventory.product_stock.out_reached` | action | A product's total stock fell to 0 or less; told once until it is back above 0 (a drop straight from normal is this one only). entity_id is the product. data: product_name, sku, image_url, quantity, threshold, product_url. | envelope |
 | `inventory.stock.changed` | typed | InventoryStockChanged is raised whenever a SKU's stock ledger changes — a movement recorded via adjust/recount/transfer/mark-damaged-lost. | `InventoryStockChanged`: event_id, occurred_at, tenant_id, sku_id |
 | `inventory.stock.close_to_expiry_reported` | typed | StockCloseToExpiryReported is one report of the daily stock-close-to- expiry job: the stock with MinDaysLeft..WindowDays days left before it expires, for one of the tenant's chosen windows (see domain/settings.ExpiryAlert). | `StockCloseToExpiryReported`: event_id, occurred_at, tenant_id, window_days, min_days_left, item_count, items |
 | `inventory.warehouse.created` | action | A warehouse was created. data: name, country, active. | envelope |

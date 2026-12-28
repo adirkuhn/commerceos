@@ -319,6 +319,8 @@
     "shipmentStage": "Parcel reached a stage (once per parcel)",
     "stockChanged": "Stock changed",
     "stockCloseToExpiry": "Stock close to expiry report",
+    "productStockLow": "Product low in stock (staff)",
+    "productStockOut": "Product out of stock (staff)",
     "storefrontOrderPlaced": "Storefront order placed",
     "itemsChanged": "Packing refunded or replaced items"
   },

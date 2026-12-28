@@ -78,6 +78,8 @@ export type TriggerSubject =
   | 'shipping.shipment.fulfillment_signal'
   | 'shipping.shipment.stage_reached'
   | 'inventory.stock.close_to_expiry_reported'
+  | 'inventory.product_stock.low_reached'
+  | 'inventory.product_stock.out_reached'
   | 'oms.sales_order.created'
   | 'oms.sales_order.items_changed'
 
