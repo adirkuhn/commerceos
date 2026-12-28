@@ -1,295 +1,552 @@
 {
   "products.create": {
     "button": "Products: New product (a simple one, with its SKU, in one call)",
-    "rules": ["pms.products.create"],
-    "routes": ["POST /api/v1/pms/products/simple"]
+    "rules": [
+      "pms.products.create"
+    ],
+    "routes": [
+      "POST /api/v1/pms/products/simple"
+    ]
   },
   "products.createWithVariants": {
     "button": "New product: Add variants (the product, then its variants and their SKUs)",
-    "rules": ["pms.products.create", "pms.product_variants.create", "pms.variant_skus.create"],
-    "routes": ["POST /api/v1/pms/products", "POST /api/v1/pms/products/:id/variants", "POST /api/v1/pms/variants/:id/skus"]
+    "rules": [
+      "pms.products.create",
+      "pms.product_variants.create",
+      "pms.variant_skus.create"
+    ],
+    "routes": [
+      "POST /api/v1/pms/products",
+      "POST /api/v1/pms/products/:id/variants",
+      "POST /api/v1/pms/variants/:id/skus"
+    ]
   },
   "products.duplicate": {
     "button": "Products: Duplicate (row)",
-    "rules": ["pms.products.duplicate"],
-    "routes": ["POST /api/v1/pms/products/:id/duplicate"]
+    "rules": [
+      "pms.products.duplicate"
+    ],
+    "routes": [
+      "POST /api/v1/pms/products/:id/duplicate"
+    ]
   },
   "products.delete": {
     "button": "Products: Delete (row)",
-    "rules": ["pms.products.delete"],
-    "routes": ["DELETE /api/v1/pms/products/:id"]
+    "rules": [
+      "pms.products.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/pms/products/:id"
+    ]
   },
   "products.archive": {
     "button": "Products: Archive, offered when a product with history can't be deleted",
-    "rules": ["pms.products.update"],
-    "routes": ["PATCH /api/v1/pms/products/:id"]
+    "rules": [
+      "pms.products.update"
+    ],
+    "routes": [
+      "PATCH /api/v1/pms/products/:id"
+    ]
   },
   "categories.create": {
     "button": "Product editor: add a category",
-    "rules": ["pms.categories.create"],
-    "routes": ["POST /api/v1/pms/categories"]
+    "rules": [
+      "pms.categories.create"
+    ],
+    "routes": [
+      "POST /api/v1/pms/categories"
+    ]
   },
   "categories.update": {
     "button": "Product editor: a category's target margin",
-    "rules": ["pms.categories.update"],
-    "routes": ["PATCH /api/v1/pms/categories/:id"]
+    "rules": [
+      "pms.categories.update"
+    ],
+    "routes": [
+      "PATCH /api/v1/pms/categories/:id"
+    ]
   },
   "collections.create": {
     "button": "Collections: Add collection (a manual one with its products, in one call)",
-    "rules": ["pms.collections.create"],
-    "routes": ["POST /api/v1/collections"]
+    "rules": [
+      "pms.collections.create"
+    ],
+    "routes": [
+      "POST /api/v1/collections"
+    ]
   },
   "collections.update": {
     "button": "Collection editor: Save (an existing collection, a manual one with its products, in one call)",
-    "rules": ["pms.collections.update"],
-    "routes": ["PUT /api/v1/collections/:collectionId"]
+    "rules": [
+      "pms.collections.update"
+    ],
+    "routes": [
+      "PUT /api/v1/collections/:collectionId"
+    ]
   },
   "collections.delete": {
     "button": "Collections: Delete (row)",
-    "rules": ["pms.collections.delete"],
-    "routes": ["DELETE /api/v1/collections/:collectionId"]
+    "rules": [
+      "pms.collections.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/collections/:collectionId"
+    ]
   },
   "suppliers.create": {
     "button": "Suppliers: Add supplier",
-    "rules": ["contacts.suppliers.create"],
-    "routes": ["POST /api/v1/suppliers"]
+    "rules": [
+      "contacts.suppliers.create"
+    ],
+    "routes": [
+      "POST /api/v1/suppliers"
+    ]
   },
   "suppliers.delete": {
     "button": "Suppliers: Delete (row)",
-    "rules": ["contacts.suppliers.delete"],
-    "routes": ["DELETE /api/v1/suppliers/:id"]
+    "rules": [
+      "contacts.suppliers.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/suppliers/:id"
+    ]
   },
   "warehouses.create": {
     "button": "Warehouses: New warehouse",
-    "rules": ["wms.warehouses.create"],
-    "routes": ["POST /api/v1/inventory/warehouses"]
+    "rules": [
+      "wms.warehouses.create"
+    ],
+    "routes": [
+      "POST /api/v1/inventory/warehouses"
+    ]
   },
   "warehouses.delete": {
     "button": "Warehouses: Delete (row)",
-    "rules": ["wms.warehouses.delete"],
-    "routes": ["DELETE /api/v1/inventory/warehouses/:id"]
+    "rules": [
+      "wms.warehouses.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/inventory/warehouses/:id"
+    ]
   },
   "purchaseOrders.create": {
     "button": "Purchase orders: Add purchase order",
-    "rules": ["buying.purchase_orders.create"],
-    "routes": ["POST /api/v1/procurement/purchase-orders"]
+    "rules": [
+      "buying.purchase_orders.create"
+    ],
+    "routes": [
+      "POST /api/v1/procurement/purchase-orders"
+    ]
   },
   "purchaseOrders.createFromDocument": {
     "button": "Purchase orders: Upload document",
-    "rules": ["buying.purchase_orders.create_from_document"],
-    "routes": ["POST /api/v1/procurement/purchase-orders/documents"]
+    "rules": [
+      "buying.purchase_orders.create_from_document"
+    ],
+    "routes": [
+      "POST /api/v1/procurement/purchase-orders/documents"
+    ]
   },
   "purchaseOrders.delete": {
     "button": "Purchase orders: Delete (row)",
-    "rules": ["buying.purchase_orders.delete"],
-    "routes": ["DELETE /api/v1/procurement/purchase-orders/:id"]
+    "rules": [
+      "buying.purchase_orders.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/procurement/purchase-orders/:id"
+    ]
   },
   "coupons.create": {
     "button": "Coupons: Add coupon",
-    "rules": ["marketing.coupons.create"],
-    "routes": ["POST /api/v1/coupons"]
+    "rules": [
+      "marketing.coupons.create"
+    ],
+    "routes": [
+      "POST /api/v1/coupons"
+    ]
   },
   "coupons.delete": {
     "button": "Coupons: Delete (row)",
-    "rules": ["marketing.coupons.delete"],
-    "routes": ["DELETE /api/v1/coupons/:id"]
+    "rules": [
+      "marketing.coupons.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/coupons/:id"
+    ]
   },
   "promotions.create": {
     "button": "Promotions: Add promotion",
-    "rules": ["marketing.promotions.create"],
-    "routes": ["POST /api/v1/promotions"]
+    "rules": [
+      "marketing.promotions.create"
+    ],
+    "routes": [
+      "POST /api/v1/promotions"
+    ]
   },
   "promotions.delete": {
     "button": "Promotions: Delete (row)",
-    "rules": ["marketing.promotions.delete"],
-    "routes": ["DELETE /api/v1/promotions/:id"]
+    "rules": [
+      "marketing.promotions.delete"
+    ],
+    "routes": [
+      "DELETE /api/v1/promotions/:id"
+    ]
   },
   "invoices.create": {
     "button": "Invoices: New invoice (a draft that saves itself as it is typed)",
-    "rules": ["oms.invoices.create", "oms.invoices.update"],
-    "routes": ["POST /api/v1/invoices", "PUT /api/v1/invoices/:id"]
+    "rules": [
+      "oms.invoices.create",
+      "oms.invoices.update"
+    ],
+    "routes": [
+      "POST /api/v1/invoices",
+      "PUT /api/v1/invoices/:id"
+    ]
   },
   "invoices.reopen": {
     "button": "Sales invoice: Edit (takes an issued invoice nobody has seen yet back to a draft that keeps its number)",
-    "rules": ["oms.invoices.reopen"],
-    "routes": ["POST /api/v1/invoices/:id/reopen"]
+    "rules": [
+      "oms.invoices.reopen"
+    ],
+    "routes": [
+      "POST /api/v1/invoices/:id/reopen"
+    ]
   },
   "invoices.external": {
     "button": "Invoices: Record external invoice",
-    "rules": ["oms.invoices.external"],
-    "routes": ["POST /api/v1/invoices/external"]
+    "rules": [
+      "oms.invoices.external"
+    ],
+    "routes": [
+      "POST /api/v1/invoices/external"
+    ]
   },
   "incoming.upload": {
     "button": "Incoming: Choose files, the kind picker and drag-and-drop upload",
-    "rules": ["finance.incoming_documents.create"],
-    "routes": ["POST /api/v1/incoming-documents"]
+    "rules": [
+      "finance.incoming_documents.create"
+    ],
+    "routes": [
+      "POST /api/v1/incoming-documents"
+    ]
   },
   "incoming.new": {
     "button": "Incoming: New (an empty draft that saves itself as it is typed)",
-    "rules": ["finance.incoming_documents.create", "finance.incoming_documents.update"],
-    "routes": ["POST /api/v1/incoming-documents", "PUT /api/v1/incoming-documents/:id"]
+    "rules": [
+      "finance.incoming_documents.create",
+      "finance.incoming_documents.update"
+    ],
+    "routes": [
+      "POST /api/v1/incoming-documents",
+      "PUT /api/v1/incoming-documents/:id"
+    ]
   },
   "incoming.ignoreSender": {
     "button": "Incoming document: Ignore mails from this sender (on a mailed draft; deletes the draft)",
-    "rules": ["finance.incoming_documents.ignore_sender"],
-    "routes": ["POST /api/v1/incoming-documents/:id/ignore-sender"]
+    "rules": [
+      "finance.incoming_documents.ignore_sender"
+    ],
+    "routes": [
+      "POST /api/v1/incoming-documents/:id/ignore-sender"
+    ]
   },
   "bank.accounts.create": {
     "button": "Bank: New account",
-    "rules": ["finance.bank_accounts.create"],
-    "routes": ["POST /api/v1/bank-accounts"]
+    "rules": [
+      "finance.bank_accounts.create"
+    ],
+    "routes": [
+      "POST /api/v1/bank-accounts"
+    ]
   },
   "bank.import": {
     "button": "Bank: Import statement (read, then import with a CSV's column mapping)",
-    "rules": ["finance.bank_imports.create"],
-    "routes": ["POST /api/v1/bank-imports/preview", "POST /api/v1/bank-imports"]
+    "rules": [
+      "finance.bank_imports.create"
+    ],
+    "routes": [
+      "POST /api/v1/bank-imports/preview",
+      "POST /api/v1/bank-imports"
+    ]
   },
   "customers.create": {
     "button": "Customers: Add customer; New customer in the order form",
-    "rules": ["contacts.customers.create"],
-    "routes": ["POST /api/v1/customers"]
+    "rules": [
+      "contacts.customers.create"
+    ],
+    "routes": [
+      "POST /api/v1/customers"
+    ]
   },
   "customers.merge": {
     "button": "Customers: Merge duplicates",
-    "rules": ["contacts.customers.merge"],
-    "routes": ["POST /api/v1/customers/:id/merge"]
+    "rules": [
+      "contacts.customers.merge"
+    ],
+    "routes": [
+      "POST /api/v1/customers/:id/merge"
+    ]
   },
   "customers.companyNamesFromBilling": {
     "button": "Customers: Fill company names from billing",
-    "rules": ["contacts.customers.company_names_from_billing"],
-    "routes": ["POST /api/v1/customers/company-names-from-billing"]
+    "rules": [
+      "contacts.customers.company_names_from_billing"
+    ],
+    "routes": [
+      "POST /api/v1/customers/company-names-from-billing"
+    ]
   },
   "customers.contactPreference": {
     "button": "Customer: Shipment updates (email, WhatsApp or both)",
-    "rules": ["contacts.customer_contact_preference.update"],
-    "routes": ["PUT /api/v1/customers/:id/contact-preference"]
+    "rules": [
+      "contacts.customer_contact_preference.update"
+    ],
+    "routes": [
+      "PUT /api/v1/customers/:id/contact-preference"
+    ]
   },
   "customers.whatsappConfirm": {
     "button": "Customer: Confirm WhatsApp number (link or code)",
-    "rules": ["contacts.customer_whatsapp_verifications.create", "contacts.customer_whatsapp_verifications.confirm"],
-    "routes": ["POST /api/v1/customers/:id/whatsapp-links", "POST /api/v1/customers/:id/whatsapp-verifications", "POST /api/v1/customers/:id/whatsapp-verifications/:verificationId/confirm"]
+    "rules": [
+      "contacts.customer_whatsapp_verifications.create",
+      "contacts.customer_whatsapp_verifications.confirm"
+    ],
+    "routes": [
+      "POST /api/v1/customers/:id/whatsapp-links",
+      "POST /api/v1/customers/:id/whatsapp-verifications",
+      "POST /api/v1/customers/:id/whatsapp-verifications/:verificationId/confirm"
+    ]
   },
   "integrations.whatsappShopNumber": {
     "button": "Integrations: WhatsApp shop number",
-    "rules": ["integrations.connections.whatsapp_number"],
-    "routes": ["POST /api/v1/integrations/connections/:id/whatsapp-number"]
+    "rules": [
+      "integrations.connections.whatsapp_number"
+    ],
+    "routes": [
+      "POST /api/v1/integrations/connections/:id/whatsapp-number"
+    ]
   },
   "customers.emailChangeRequest": {
     "button": "Customer: Change email (sends a confirmation link)",
-    "rules": ["contacts.customer_email_changes.create"],
-    "routes": ["POST /api/v1/customers/:id/email-changes"]
+    "rules": [
+      "contacts.customer_email_changes.create"
+    ],
+    "routes": [
+      "POST /api/v1/customers/:id/email-changes"
+    ]
   },
   "customers.emailChangeDecide": {
     "button": "Email change: Approve or Refuse",
-    "rules": ["contacts.customer_email_changes.approve", "contacts.customer_email_changes.refuse"],
-    "routes": ["POST /api/v1/customers/:id/email-changes/:changeId/approve", "POST /api/v1/customers/:id/email-changes/:changeId/refuse"]
+    "rules": [
+      "contacts.customer_email_changes.approve",
+      "contacts.customer_email_changes.refuse"
+    ],
+    "routes": [
+      "POST /api/v1/customers/:id/email-changes/:changeId/approve",
+      "POST /api/v1/customers/:id/email-changes/:changeId/refuse"
+    ]
   },
   "customers.whatsappStop": {
     "button": "Customer: Stop WhatsApp",
-    "rules": ["contacts.customer_whatsapp.stop"],
-    "routes": ["POST /api/v1/customers/:id/whatsapp/stop"]
+    "rules": [
+      "contacts.customer_whatsapp.stop"
+    ],
+    "routes": [
+      "POST /api/v1/customers/:id/whatsapp/stop"
+    ]
   },
   "customers.setLanguage": {
     "button": "Customers: Set language (selected customers)",
-    "rules": ["contacts.customers.language"],
-    "routes": ["POST /api/v1/customers/bulk/language"]
+    "rules": [
+      "contacts.customers.language"
+    ],
+    "routes": [
+      "POST /api/v1/customers/bulk/language"
+    ]
   },
   "salesOrders.create": {
     "button": "Sales orders: New order (its draft saves itself until it is created or discarded)",
-    "rules": ["oms.sales_orders.create"],
+    "rules": [
+      "oms.sales_orders.create"
+    ],
     "routes": [
-      "POST /api/v1/sales-order-drafts", "PUT /api/v1/sales-order-drafts/:id", "DELETE /api/v1/sales-order-drafts/:id",
+      "POST /api/v1/sales-order-drafts",
+      "PUT /api/v1/sales-order-drafts/:id",
+      "DELETE /api/v1/sales-order-drafts/:id",
       "POST /api/v1/sales-orders"
     ]
   },
   "invoices.linkPayment": {
     "button": "Sales invoice: Link payment (a bank transaction, as matching it from Banking)",
-    "rules": ["finance.bank_transaction_matches.create"],
-    "routes": ["POST /api/v1/bank-transactions/:id/matches"]
+    "rules": [
+      "finance.bank_transaction_matches.create"
+    ],
+    "routes": [
+      "POST /api/v1/bank-transactions/:id/matches"
+    ]
   },
   "bank.toClassify.match": {
     "button": "To classify: Match / Find transaction (link a waiting payment to its bank transaction)",
-    "rules": ["finance.bank_transaction_matches.create"],
-    "routes": ["POST /api/v1/bank-transactions/:id/matches"]
+    "rules": [
+      "finance.bank_transaction_matches.create"
+    ],
+    "routes": [
+      "POST /api/v1/bank-transactions/:id/matches"
+    ]
   },
   "bank.toClassify.bookElsewhere": {
     "button": "To classify: Book elsewhere (a waiting payment on another account)",
-    "rules": ["finance.waiting_payment_account.update"],
-    "routes": ["PUT /api/v1/waiting-payments/:kind/:payment_id/account"]
+    "rules": [
+      "finance.waiting_payment_account.update"
+    ],
+    "routes": [
+      "PUT /api/v1/waiting-payments/:kind/:payment_id/account"
+    ]
   },
   "incoming.linkPayment": {
     "button": "Incoming document: Link payment (a bank transaction, as matching it from Banking)",
-    "rules": ["finance.bank_transaction_matches.create"],
-    "routes": ["POST /api/v1/bank-transactions/:id/matches"]
+    "rules": [
+      "finance.bank_transaction_matches.create"
+    ],
+    "routes": [
+      "POST /api/v1/bank-transactions/:id/matches"
+    ]
   },
   "salesOrders.resendPackingMessage": {
     "button": "Sales order: Messages, Send again (the message about what packing refunded or replaced)",
-    "rules": ["oms.sales_orders.resend_packing_message"],
-    "routes": ["POST /api/v1/sales-orders/:id/resend-packing-message"]
+    "rules": [
+      "oms.sales_orders.resend_packing_message"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/resend-packing-message"
+    ]
   },
   "salesOrders.markRefundPaid": {
     "button": "Sales order: Refunds, Mark as paid (a refund paid back to the customer)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/mark-paid"
+    ]
   },
   "salesOrders.makeRefundCreditNote": {
     "button": "Sales order: Refunds, Make credit note (a refund recorded after the invoice was issued that no credit note credits)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-order-refunds/:refundId/credit-note"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-order-refunds/:refundId/credit-note"
+    ]
   },
   "salesOrders.tryAgainRefund": {
     "button": "Sales order / Refunds to pay: Try again (a failed refund, or one its channel confirmed it has no refund for, is sent again)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"
+    ]
   },
   "salesOrders.sendRefund": {
     "button": "Sales order / Refunds to pay: Send through gateway / Record in WooCommerce (a WooCommerce refund waiting by hand is sent to the shop, as staff chose)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/send"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/send"
+    ]
   },
   "salesOrders.checkRefund": {
     "button": "Sales order / Refunds to pay: Check again (reads the refund's channel, sending nothing)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/check"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/check"
+    ]
   },
   "salesOrders.matchRefund": {
     "button": "Sales order / Refunds to pay: Match (reads the channel, links the refund to one made there, or sends it again when none is)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/check", "POST /api/v1/sales-orders/:id/refunds/:refundId/match", "POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/check",
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/match",
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/try-again"
+    ]
   },
   "salesOrders.undoRefundPaid": {
     "button": "Sales order: Refunds, Undo (a refund marked as paid by hand by mistake, with a reason)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/undo-paid"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/undo-paid"
+    ]
   },
   "salesOrders.dismissRefund": {
     "button": "Sales order / Refunds to pay: Refund not needed (with a reason)",
-    "rules": ["oms.line_item.refund"],
-    "routes": ["POST /api/v1/sales-orders/:id/refunds/:refundId/dismiss"]
+    "rules": [
+      "oms.line_item.refund"
+    ],
+    "routes": [
+      "POST /api/v1/sales-orders/:id/refunds/:refundId/dismiss"
+    ]
   },
   "refunds.automaticSetting": {
     "button": "Settings, Payment methods: Send refunds automatically (per refund route)",
-    "rules": ["oms.sales_order_refund_settings.update"],
-    "routes": ["PUT /api/v1/sales-order-refund-settings"]
+    "rules": [
+      "oms.sales_order_refund_settings.update"
+    ],
+    "routes": [
+      "PUT /api/v1/sales-order-refund-settings"
+    ]
   },
   "refunds.wooCommerceMethods": {
     "button": "Settings, Payment methods: WooCommerce refunds, Save (how refunds of one payment method are paid back)",
-    "rules": ["oms.woocommerce_refund_methods.update"],
-    "routes": ["PUT /api/v1/woocommerce-refund-methods"]
+    "rules": [
+      "oms.woocommerce_refund_methods.update"
+    ],
+    "routes": [
+      "PUT /api/v1/woocommerce-refund-methods"
+    ]
   },
   "sentEmails.erase": {
     "button": "Customer: Erase messages (the customer's saved emails and WhatsApp messages, for erasing their personal data)",
-    "rules": ["oms.sent_emails.erase"],
-    "routes": ["POST /api/v1/sent-emails/erase"]
+    "rules": [
+      "oms.sent_emails.erase"
+    ],
+    "routes": [
+      "POST /api/v1/sent-emails/erase"
+    ]
   },
   "sentEmails.keepSetting": {
     "button": "Message Center, Sent: Keep sent messages (forever or for a number of days)",
-    "rules": ["oms.sent_email_settings.update"],
-    "routes": ["PUT /api/v1/sent-email-settings"]
+    "rules": [
+      "oms.sent_email_settings.update"
+    ],
+    "routes": [
+      "PUT /api/v1/sent-email-settings"
+    ]
   },
   "sentEmails.readReceiptSetting": {
     "button": "Message Center, Sent: Read receipts (ask customers' mail apps for them, and where they go)",
-    "rules": ["oms.read_receipt_settings.update"],
-    "routes": ["PUT /api/v1/read-receipt-settings"]
+    "rules": [
+      "oms.read_receipt_settings.update"
+    ],
+    "routes": [
+      "PUT /api/v1/read-receipt-settings"
+    ]
+  },
+  "messageCenter.trackingSetting": {
+    "button": "Message Center, Automations: Parcel messages for WooCommerce orders (on or off)",
+    "rules": [
+      "messages.tracking_settings.update"
+    ],
+    "routes": [
+      "PUT /api/v1/tracking-settings"
+    ]
   }
 }

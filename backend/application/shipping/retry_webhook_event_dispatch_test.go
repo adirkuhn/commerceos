@@ -42,7 +42,7 @@ func TestRetryWebhookEventDispatch_reprocessesAFailedEventAndReturnsItsUpdatedRo
 	updater := &fakeSalesOrderStatusUpdater{}
 
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, shipmentRepo, statusEventRepo, connRepo, salesOrderRepo,
-		&fakeCarrierClientFactory{client: client}, testEncSecret, nil, updater, nil, &stubOutboxRepo{}, nil)
+		&fakeCarrierClientFactory{client: client}, testEncSecret, nil, updater, &stubOutboxRepo{}, nil)
 
 	updated, err := uc.Execute(context.Background(), "evt-row-1")
 
@@ -68,7 +68,7 @@ func TestRetryWebhookEventDispatch_stillFailingReturnsTheFailedRowNotAnError(t *
 	}}
 
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, shipmentRepo, &fakeShipmentStatusEventRepo{},
-		connRepo, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{client: client}, testEncSecret, nil, nil, nil, &stubOutboxRepo{}, nil)
+		connRepo, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{client: client}, testEncSecret, nil, nil, &stubOutboxRepo{}, nil)
 
 	updated, err := uc.Execute(context.Background(), "evt-row-1")
 
@@ -80,7 +80,7 @@ func TestRetryWebhookEventDispatch_stillFailingReturnsTheFailedRowNotAnError(t *
 func TestRetryWebhookEventDispatch_unknownID_returnsNotFound(t *testing.T) {
 	eventRepo := &fakeWebhookEventRepoForBackfill{}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 1), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, nil, &stubOutboxRepo{}, nil)
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, &stubOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "missing")
 
@@ -93,7 +93,7 @@ func TestRetryWebhookEventDispatch_nonDispatchableTopic_returnsTypedError(t *tes
 		{ID: "evt-row-1", Provider: "woocommerce", Topic: "order.updated", EventID: "evt-1", Payload: []byte(`{}`), Status: webhooksDomain.WebhookEventStatusReceived},
 	}}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 1), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, nil, &stubOutboxRepo{}, nil)
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, &stubOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "evt-row-1")
 
@@ -112,7 +112,7 @@ func TestRetryWebhookEventDispatch_orderStatusChangeTopic_reprocessesAndMarksPro
 	outboxRepo := &stubOutboxRepo{}
 
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, fulfilmentRepo, &fakeSalesOrderStatusUpdater{}, nil, outboxRepo, nil)
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, fulfilmentRepo, &fakeSalesOrderStatusUpdater{}, outboxRepo, nil)
 
 	updated, err := uc.Execute(context.Background(), "evt-row-1")
 
@@ -135,7 +135,7 @@ func TestRetryWebhookEventDispatch_orderStatusChangeTopic_unrecognizedStatus_mar
 	fulfilmentRepo := &fakeMyParcelFulfilmentOrderRepo{findByMyParcelUUIDFn: func(context.Context, string) (*shippingDomain.MyParcelFulfilmentOrder, error) { return fulfilment, nil }}
 
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, fulfilmentRepo, &fakeSalesOrderStatusUpdater{}, nil, &stubOutboxRepo{}, nil)
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, fulfilmentRepo, &fakeSalesOrderStatusUpdater{}, &stubOutboxRepo{}, nil)
 
 	updated, err := uc.Execute(context.Background(), "evt-row-1")
 
@@ -161,7 +161,7 @@ func TestRetryWebhookEventDispatch_genericProvider_reprocessesAndMarksProcessed(
 	}}
 	handler := &fakeRetryableWebhookHandler{}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, nil, &stubOutboxRepo{},
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, &stubOutboxRepo{},
 		map[string]appshipping.RetryableWebhookHandler{"stripe": handler})
 
 	updated, err := uc.Execute(context.Background(), "evt-row-1")
@@ -179,7 +179,7 @@ func TestRetryWebhookEventDispatch_genericProvider_stillFailingReturnsTheFailedR
 	}}
 	handler := &fakeRetryableWebhookHandler{err: errors.New("still down")}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, nil, &stubOutboxRepo{},
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, &stubOutboxRepo{},
 		map[string]appshipping.RetryableWebhookHandler{"revolut": handler})
 
 	updated, err := uc.Execute(context.Background(), "evt-row-1")
@@ -194,7 +194,7 @@ func TestRetryWebhookEventDispatch_unregisteredGenericProvider_returnsNotDispatc
 		{ID: "evt-row-1", Provider: "stripe", Topic: "checkout.session.completed", EventID: "evt-1", Payload: []byte(`{}`), Status: webhooksDomain.WebhookEventStatusFailed},
 	}}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 1), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, nil, &stubOutboxRepo{}, nil)
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, &stubOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "evt-row-1")
 
@@ -207,7 +207,7 @@ func TestRetryWebhookEventDispatch_orderStatusChangeTopic_noFulfilmentOrderRepoW
 		{ID: "evt-row-1", Provider: "myparcel", Topic: "order_status_change", EventID: "evt-1", Payload: []byte(`{}`), Status: webhooksDomain.WebhookEventStatusReceived},
 	}}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 1), eventRepo, &fakeShipmentRepo{}, &fakeShipmentStatusEventRepo{},
-		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, nil, &stubOutboxRepo{}, nil)
+		&mocks.ConnectionRepo{}, &fakeSalesOrderRepo{}, &fakeCarrierClientFactory{}, testEncSecret, nil, nil, &stubOutboxRepo{}, nil)
 
 	_, err := uc.Execute(context.Background(), "evt-row-1")
 

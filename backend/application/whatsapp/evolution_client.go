@@ -23,8 +23,7 @@ func findWhatsAppConnection(conns []integrationsDomain.Connection) *integrations
 
 // buildEvolutionClient decrypts conn's stored API key and builds a client
 // scoped to it -- shared by every use case that sends an outbound WhatsApp
-// message (HandleInboundMessageUseCase's replies, NotifyOrderStatusUseCase,
-// NotifyShipmentDeliveryUseCase).
+// message (HandleInboundMessageUseCase's replies, TextSender).
 func buildEvolutionClient(factory integrationsDomain.EvolutionAPIClientFactory, encryptionSecret string, conn integrationsDomain.Connection) (integrationsDomain.EvolutionAPIClient, error) {
 	apiKey, err := crypto.Decrypt(encryptionSecret, conn.ConsumerSecretEncrypted)
 	if err != nil {

@@ -91,9 +91,6 @@ type shipmentWebhookDispatcher struct {
 	// "optional dependency" convention as ProcessWebhookEventUseCase's
 	// shipmentHandler.
 	updateSalesOrder SalesOrderStatusUpdater
-	// whatsappNotifier may be nil, same optional convention as
-	// updateSalesOrder -- see notifyWhatsAppOnDelivery.
-	whatsappNotifier ShipmentDeliveryNotifier
 }
 
 // processEvent parses one webhook_events row's payload and resolves each
@@ -210,9 +207,6 @@ func (d *shipmentWebhookDispatcher) resolveShipment(ctx context.Context, myParce
 	if err := completeOrderOnDelivery(ctx, d.updateSalesOrder, tt.StatusMain, shipment.SalesOrderID); err != nil {
 		return &shipmentDispatchOutcome{err: err}
 	}
-	if err := notifyWhatsAppOnDelivery(ctx, d.whatsappNotifier, tt.StatusMain, tt.StatusCode, shipment.SalesOrderID); err != nil {
-		return &shipmentDispatchOutcome{err: err}
-	}
 	return &shipmentDispatchOutcome{applied: true}
 }
 
@@ -249,12 +243,11 @@ func NewBackfillShipmentWebhookDispatchUseCase(
 	carrierFactory integrationsDomain.CarrierClientFactory,
 	encryptionSecret string,
 	updateSalesOrder SalesOrderStatusUpdater,
-	whatsappNotifier ShipmentDeliveryNotifier,
 ) *BackfillShipmentWebhookDispatchUseCase {
 	return &BackfillShipmentWebhookDispatchUseCase{dispatcher: &shipmentWebhookDispatcher{
 		db: db, webhookEventRepo: webhookEventRepo, shipmentRepo: shipmentRepo, statusEventRepo: statusEventRepo,
 		connRepo: connRepo, salesOrderRepo: salesOrderRepo, carrierFactory: carrierFactory, encSecret: encryptionSecret,
-		updateSalesOrder: updateSalesOrder, whatsappNotifier: whatsappNotifier,
+		updateSalesOrder: updateSalesOrder,
 	}}
 }
 

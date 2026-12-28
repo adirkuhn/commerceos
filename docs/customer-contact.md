@@ -6,7 +6,7 @@ A customer chooses how they are told about their shipments: by email, by WhatsAp
 
 | Message | Follows the choice |
 |---|---|
-| Shipment status (Message Center trigger *Shipment status*, and the delivery text on WhatsApp) | Yes |
+| [Parcel messages](parcel-messages.md) (Message Center triggers *Parcel reached a stage* and *Shipment status update*) | Yes |
 | Order placed, order status, invoice, refund and packing changes | No. They go as their template and rule say, with email always included |
 
 A customer who never chose gets shipment updates by email.

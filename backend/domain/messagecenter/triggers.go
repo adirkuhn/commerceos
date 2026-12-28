@@ -39,6 +39,10 @@ type Trigger struct {
 	// twice -- send one message, where events are otherwise told apart by
 	// their id. A "send again" gives a new key.
 	MessageKeyField string
+	// ShipmentIDField names the payload field holding the shipment the
+	// message is about, "" for the order's newest active one: an order
+	// with two parcels tells each its own barcode and link (#343).
+	ShipmentIDField string
 	// Tracking marks a message about the customer's shipment: it goes the
 	// way the customer chose (customers.Customer.TrackingRoute, #344).
 	// Order, invoice and refund messages are not tracking messages.
@@ -74,6 +78,10 @@ func sampleValue(v Variable) any {
 	}
 	return []any{row, row}
 }
+
+// TriggerShipmentStage is a parcel reaching a stage of its journey, once
+// per shipment and stage (#343) -- see domain/events.ShipmentStageReached.
+const TriggerShipmentStage = "shipping.shipment.stage_reached"
 
 // TriggerItemsChanged is an order's refunded and replaced items, told to
 // the customer once packing finished (#297) -- see
@@ -169,6 +177,12 @@ var Triggers = []Trigger{
 	{Subject: "oms.sales_order.status_changed", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id"},
 	{Subject: "shipping.shipment.fulfillment_signal", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id", Tracking: true,
 		EventVariables: []Variable{text("kind", "shipment_status"), text("status_code", 8), text("status_main", "delivered")}},
+	{Subject: TriggerShipmentStage, Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id", ShipmentIDField: "entity_id",
+		MessageKeyField: "message_key", Tracking: true,
+		EventVariables: []Variable{text("stage", "delivered"), text("status_code", 7), text("status_main", "delivered"),
+			// channel_tells_customer: the order's sales channel tells the
+			// customer about the parcel itself (TrackingSettings).
+			text("channel_tells_customer", false)}},
 	{Subject: "payments.refund.issued", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",
 		EventVariables: []Variable{text("quantity", 1), text("refund_amount", "€ 4,99")}},
 	{Subject: "payments.refund.manual_review_required", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",

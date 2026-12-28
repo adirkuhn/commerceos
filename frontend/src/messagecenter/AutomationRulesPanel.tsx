@@ -15,6 +15,7 @@ import { triggerLabels } from './triggerLabels'
 import { ExtraRecipientsField } from './ExtraRecipientsField'
 import { parseEmailList } from './emailList'
 import { apiErrorText } from '../api/apiErrorText'
+import { TrackingSetting } from './TrackingSetting'
 
 type T = TFunction<'messages'>
 
@@ -168,11 +169,12 @@ export default function AutomationRulesPanel() {
         <p className="text-xs text-ink-4">
           {t('rules.intro')}
         </p>
+        <div className="ml-auto"><TrackingSetting /></div>
         <button
           onClick={openCreate}
           disabled={templates.length === 0}
           title={templates.length === 0 ? t('rules.needTemplate') : undefined}
-          className="ml-auto flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-accent-solid text-white hover:bg-accent-solid-hover disabled:opacity-50 transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-accent-solid text-white hover:bg-accent-solid-hover disabled:opacity-50 transition-colors"
         >
           <Plus size={13} /> {t('rules.new')}
         </button>

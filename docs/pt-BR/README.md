@@ -8,6 +8,7 @@ O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, 
 - [Configuração](configuration.md): configurar uma loja, passo a passo
 - [Banco, repasses e saldos](bank-and-payouts.md): contas bancárias, repasses do Stripe e do Revolut e saldos errados
 - [Alterações na embalagem](packing-changes.md): reembolsos, itens adicionados, a fatura e a mensagem ao cliente
+- [Mensagens do pacote](parcel-messages.md): um e-mail ou WhatsApp por pacote e etapa, da etiqueta à entrega
 - [Preferências de contato do cliente](customer-contact.md): atualizações de envio por e-mail ou WhatsApp, números confirmados, histórico de contato
 
 ## Manter o servidor

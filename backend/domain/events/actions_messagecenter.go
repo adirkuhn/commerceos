@@ -35,4 +35,6 @@ var (
 		"A read receipt said the recipient's mail app showed an email (disposition displayed); entity is the saved message or the document's send. data: source.")
 	ReadReceiptSettingsUpdated = defineAction("messagecenter.read_receipt_settings.updated",
 		"Whether the shop asks for read receipts, or where they go, changed (changes: ask, address).")
+	TrackingSettingsUpdated = defineAction("messagecenter.tracking_settings.updated",
+		"Whether the shop's WooCommerce orders get the parcel messages changed (#343; changes: woocommerce).")
 )

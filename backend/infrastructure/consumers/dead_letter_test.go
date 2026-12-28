@@ -99,13 +99,13 @@ func TestOnlyRetriesFor(t *testing.T) {
 		wantCalled bool
 	}{
 		{"normal delivery", &nats.Msg{Subject: "s", Data: []byte(`{}`)}, true},
-		{"retry for this consumer", retryFor("whatsapp-order-status-scheduler"), true},
+		{"retry for this consumer", retryFor("order-invoice-rules-sales-order-status-changed"), true},
 		{"retry for another consumer -- acked and skipped", retryFor("sales-order-status-changed-scheduler"), false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			called := false
-			h := OnlyRetriesFor("whatsapp-order-status-scheduler", func(*nats.Msg) { called = true })
+			h := OnlyRetriesFor("order-invoice-rules-sales-order-status-changed", func(*nats.Msg) { called = true })
 
 			h(tc.msg)
 

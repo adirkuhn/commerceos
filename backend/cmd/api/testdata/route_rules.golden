@@ -561,6 +561,7 @@ PATCH /api/v1/theme/themes/:themeId -> storefront.themes.update
 POST /api/v1/theme/themes/:themeId/publish -> storefront.themes.publish
 POST /api/v1/theme/themes/:themeId/rollback -> storefront.themes.rollback
 POST /api/v1/theme/themes/:themeId/sessions -> storefront.theme_sessions.create
+PUT /api/v1/tracking-settings -> messages.tracking_settings.update
 POST /api/v1/vat-checks -> finance.vat_checks.create
 POST /api/v1/vat-codes -> finance.vat_codes.create
 PUT /api/v1/vat-codes/:id/revenue-account -> finance.vat_code_revenue_account.update

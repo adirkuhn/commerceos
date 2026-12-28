@@ -34,10 +34,10 @@ func TestSubscribeConsumer_skipsRetriesForOtherConsumers(t *testing.T) {
 	js := &stubJetStreamSubscriber{sub: &nats.Subscription{}}
 	calls := 0
 
-	subscribeConsumer(js, "oms.sales_order.status_changed", "whatsapp-order-status-scheduler", 5, []time.Duration{time.Second},
+	subscribeConsumer(js, "oms.sales_order.status_changed", "order-invoice-rules-sales-order-status-changed", 5, []time.Duration{time.Second},
 		func(*nats.Msg) { calls++ })
 	js.handler(retryFor("sales-order-status-changed-scheduler"))
-	js.handler(retryFor("whatsapp-order-status-scheduler"))
+	js.handler(retryFor("order-invoice-rules-sales-order-status-changed"))
 	js.handler(&nats.Msg{Subject: "oms.sales_order.status_changed", Data: []byte(`{}`)})
 
 	assert.Equal(t, 2, calls, "only the retry for this durable and the normal delivery reach the handler")

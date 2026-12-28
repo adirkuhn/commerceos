@@ -74,6 +74,7 @@ type Handler struct {
 	updateSentEmailSettings updateSentEmailSettingsUC
 
 	getReadReceiptSettings    getReadReceiptSettingsUC
+	trackingSettings          trackingSettingsUC
 	updateReadReceiptSettings updateReadReceiptSettingsUC
 	listTemplates             listMessageTemplatesUC
 	createTemplate            createMessageTemplateUC
@@ -190,6 +191,7 @@ func Register(rg gin.IRouter, db *gorm.DB, storage pmsDomain.FileStorage, mailer
 		appmc.NewGetReadReceiptSettingsUseCase(db, receiptSettings, mailer, mailbox),
 		appmc.NewUpdateReadReceiptSettingsUseCase(db, receiptSettings, outboxRepo, mailer, mailbox),
 	)
+	h.WithTrackingSettings(appmc.NewTrackingSettingsUseCase(db, repositories.NewTrackingSettingsRepo(), outboxRepo))
 	genmc.RegisterHandlers(rg, h)
 }
 

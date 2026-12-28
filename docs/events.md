@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-528 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+530 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -435,6 +435,7 @@ Payload (`events.EntityAction`):
 | `messagecenter.sent_email.sent` | action | A saved message was accepted by the mail server or WhatsApp connection. data: source, channel. | envelope |
 | `messagecenter.sent_email_history.purged` | action | Saved messages older than the shop keeps them were deleted. data: deleted, keep_days. | envelope |
 | `messagecenter.sent_email_settings.updated` | action | How long the shop keeps its sent messages changed (changes: keep_days). | envelope |
+| `messagecenter.tracking_settings.updated` | action | Whether the shop's WooCommerce orders get the parcel messages changed (#343; changes: woocommerce). | envelope |
 
 ### newsletter
 
@@ -681,6 +682,7 @@ Payload (`events.EntityAction`):
 | `shipping.shipment.cancelled` | action | A shipment was cancelled in CommerceOS so a corrected one can be made. data: sales_order_id, deleted_on_carrier (false when the carrier refused, so its label may still exist), note. | envelope |
 | `shipping.shipment.created` | action | A shipping label was created with the carrier (MyParcel). data: sales_order_id, connection_id, carrier, external_shipment_id, barcode, package_type, insured. | envelope |
 | `shipping.shipment.fulfillment_signal` | typed | ShipmentFulfillmentSignal is raised whenever inbound MyParcel activity implies a SalesOrder might need to advance -- both its Shipments API (shipment_status_change webhook, and ReconcileShipmentsUseCase's poll of the same API) and its separate Orders/Fulfilment API (order_status_change webhook's "processed" status) raise this same event instead of each deciding inline what it means for the order (see application/shipping.ApplyShipmentFulfillmentSignalUseCase, the one place that decision is made, consumed via infrastructure/consumers.ShipmentFulfillmentSignalConsumer). | `ShipmentFulfillmentSignal`: event_id, occurred_at, tenant_id, sales_order_id, kind, status_main, status_code |
+| `shipping.shipment.stage_reached` | action | A shipment reached a stage the customer is told about (label created, with the carrier, out for delivery, at a pickup point, delivered, problem), once per shipment and stage, never after a later stage. data: sales_order_id, stage, status_code, status_main, message_key. | envelope |
 | `shipping.webhook_event.redispatched` | action | Someone retried dispatching a stored carrier/channel webhook. data: provider, topic, status (processed or failed), error. What the webhook itself changed raises its own events. | envelope |
 
 ### storefront

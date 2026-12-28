@@ -103,6 +103,7 @@ var routeAccess = middleware.RouteAccess{
 
 		// Messages.
 		"message-templates": {Name: "messages"},
+		"tracking-settings": {Name: "messages"},
 		"notifications":     {Name: "messages"},
 		"whatsapp":          {Name: "messages", Namespace: true},
 

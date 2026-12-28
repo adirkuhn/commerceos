@@ -21,6 +21,8 @@ vi.mock('../../messagecenter/api', () => ({
   listMessageTemplateDefaults: vi.fn().mockResolvedValue([]),
   listSentEmails: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, per_page: 50 }),
   listAutomationRules: vi.fn().mockResolvedValue([]),
+  getTrackingSettings: vi.fn().mockResolvedValue({ woocommerce: false }),
+  updateTrackingSettings: vi.fn(),
   createAutomationRule: vi.fn(),
   updateAutomationRule: vi.fn(),
   deleteAutomationRule: vi.fn(),
