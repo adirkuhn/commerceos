@@ -53,7 +53,8 @@
     "testing": "Testing…",
     "testMode": "Test mode",
     "testModeOn": "Test mode on — all messages go to {{phone}}",
-    "webhook": "Webhook"
+    "webhook": "Webhook",
+    "shopNumber": "WhatsApp number"
   },
   "connect": {
     "connecting": "Connecting…",
@@ -353,5 +354,11 @@
     "hint": "Plans the shortest route for your own deliveries, within the booked times, and the km of each drive. Make a free key at openrouteservice.org; addresses are placed with the Dutch address register (PDOK). The key is checked before it is saved.",
     "apiKey": "API key",
     "cardHint": "Route planner for delivery days"
+  },
+  "shopNumber": {
+    "title": "Shop's WhatsApp number",
+    "intro": "The number of the WhatsApp account this connection runs on, the one customers write to. Customers confirm their own number by sending it a message from a confirmation link.",
+    "phone": "Number with country code",
+    "hint": "For example +31 20 1234567. Leave empty to clear it."
   }
 }

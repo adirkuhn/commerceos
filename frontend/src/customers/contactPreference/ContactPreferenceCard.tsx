@@ -3,18 +3,22 @@ import { useTranslation } from 'react-i18next'
 import { apiErrorText } from '../../api/apiErrorText'
 import { useDateFormat } from '../../format/DateFormatProvider'
 import type { ContactChange, Customer, TrackingChannel } from '../types'
+import { WhatsAppConfirm, type WhatsAppCalls } from './WhatsAppConfirm'
 
 const CHANNELS: TrackingChannel[] = ['email', 'whatsapp', 'both']
 
 // ContactPreferenceCard shows and sets how a customer is told about their
 // shipments (#344), their WhatsApp number and whether it is confirmed, and
 // their contact history. set and list are the API calls; canEdit hides the
-// choice from a user who may not change it.
-export function ContactPreferenceCard({ customer, canEdit, set, list }: {
+// choice from a user who may not change it. whatsapp confirms or stops the
+// number (left out: not offered); onChanged gets the customer it changed.
+export function ContactPreferenceCard({ customer, canEdit, set, list, whatsapp, onChanged }: {
   customer: Customer
   canEdit: boolean
   set: (channel: TrackingChannel) => Promise<Customer>
   list: () => Promise<ContactChange[]>
+  whatsapp?: { calls: WhatsAppCalls; canConfirm: boolean; canStop: boolean }
+  onChanged?: (customer: Customer) => void
 }) {
   const { t } = useTranslation('customers')
   const { formatDateTime } = useDateFormat()
@@ -41,6 +45,7 @@ export function ContactPreferenceCard({ customer, canEdit, set, list }: {
       const saved = await set(next)
       setChannel(saved.tracking_channel ?? next)
       setReload(r => r + 1)
+      onChanged?.(saved)
     } catch (e) {
       setChannel(before)
       setError(apiErrorText(e) ?? String(e))
@@ -51,7 +56,9 @@ export function ContactPreferenceCard({ customer, canEdit, set, list }: {
 
   const value = (field: ContactChange['field'], v: string) => {
     if (!v) return t('contactPreference.none')
-    return field === 'tracking_channel' ? t(`contactPreference.channels.${v as TrackingChannel}`) : v
+    if (field === 'tracking_channel') return t(`contactPreference.channels.${v as TrackingChannel}`)
+    if (field === 'whatsapp') return t(`contactPreference.whatsappStates.${v as 'confirmed' | 'stopped'}`)
+    return v
   }
   const wantsWhatsApp = channel !== 'email'
 
@@ -77,6 +84,10 @@ export function ContactPreferenceCard({ customer, canEdit, set, list }: {
           : <span className="text-ink-4">{t('contactPreference.noNumber')}</span>}
       </p>
       {wantsWhatsApp && !customer.whatsapp_confirmed && <p role="status" className="text-warning">{t('contactPreference.fallback')}</p>}
+      {whatsapp && (
+        <WhatsAppConfirm customer={customer} calls={whatsapp.calls} canConfirm={whatsapp.canConfirm} canStop={whatsapp.canStop}
+          onChanged={c => { setReload(r => r + 1); onChanged?.(c) }} />
+      )}
       {error && <p role="alert" className="text-danger">{error}</p>}
       <div>
         <h4 className="text-2xs font-semibold caps-label text-ink-4 mb-1">{t('contactPreference.history')}</h4>
@@ -88,7 +99,7 @@ export function ContactPreferenceCard({ customer, canEdit, set, list }: {
               <li key={c.id} className="flex justify-between gap-3 text-ink-3">
                 <span className="text-ink">
                   {t(`contactPreference.fields.${c.field}`)}: {value(c.field, c.old_value)} → {value(c.field, c.new_value)}
-                  {c.actor === 'customer' && <span className="text-ink-4"> · {t('contactPreference.byCustomer')}</span>}
+                  {c.actor.startsWith('customer') && <span className="text-ink-4"> · {t('contactPreference.byCustomer')}</span>}
                 </span>
                 <span className="shrink-0">{formatDateTime(c.created_at)}</span>
               </li>

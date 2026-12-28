@@ -51,7 +51,7 @@ export default function Customers() {
   const canMerge = useCanWrite(actionRules('customers.merge'))
   const canFillNames = useCanWrite(actionRules('customers.companyNamesFromBilling'))
   const canSetLanguage = useCanWrite(actionRules('customers.setLanguage'))
-  const { customers, loading, error, create, update, remove, refresh } = useCustomers(token ?? '')
+  const { customers, loading, error, create, update, remove, refresh, replace } = useCustomers(token ?? '')
   const loadDuplicates = useCallback(() => listCustomerDuplicates(token ?? ''), [token])
   const mergeDuplicate = useCallback((keepId: string, dropId: string) => mergeCustomers(token ?? '', keepId, dropId), [token])
   const loadCompanyNames = useCallback(() => listCompanyNamesFromBilling(token ?? ''), [token])
@@ -131,6 +131,7 @@ export default function Customers() {
         onClose={closeEditor}
         onSaveNote={note => update(openId, { ...customerToInput(existing!), customer_note: note })}
         onMakeCompany={fields => update(openId, { customer_type: 'company', ...fields })}
+        onCustomerChanged={replace}
       />
     )
   }

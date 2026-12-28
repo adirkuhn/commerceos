@@ -125,6 +125,30 @@ export function setContactPreference(token: string, id: string, trackingChannel:
   return request<Customer>(`${base()}/${id}/contact-preference`, { method: 'PUT', body: JSON.stringify({ tracking_channel: trackingChannel }) }, token)
 }
 
+// A confirmation of the customer's WhatsApp number (#344).
+export interface PhoneVerification { id: string; phone: string; expires_at: string }
+export interface PhoneLink { id: string; url: string; text: string; expires_at: string }
+
+// createPhoneLink makes a link the customer opens on their phone and sends.
+export function createPhoneLink(token: string, id: string): Promise<PhoneLink> {
+  return request<PhoneLink>(`${base()}/${id}/whatsapp-links`, { method: 'POST' }, token)
+}
+
+// sendPhoneCode sends a one-time code by WhatsApp to phone.
+export function sendPhoneCode(token: string, id: string, phone: string): Promise<PhoneVerification> {
+  return request<PhoneVerification>(`${base()}/${id}/whatsapp-verifications`, { method: 'POST', body: JSON.stringify({ phone }) }, token)
+}
+
+// confirmPhone confirms the number with the code the customer got.
+export function confirmPhone(token: string, id: string, verificationId: string, code: string): Promise<Customer> {
+  return request<Customer>(`${base()}/${id}/whatsapp-verifications/${verificationId}/confirm`, { method: 'POST', body: JSON.stringify({ code }) }, token)
+}
+
+// stopWhatsApp stops WhatsApp messages to the customer.
+export function stopWhatsApp(token: string, id: string): Promise<Customer> {
+  return request<Customer>(`${base()}/${id}/whatsapp/stop`, { method: 'POST' }, token)
+}
+
 // listContactChanges is the customer's contact history, newest first.
 export function listContactChanges(token: string, id: string): Promise<ContactChange[]> {
   return request<ContactChange[]>(`${base()}/${id}/contact-changes`, { method: 'GET' }, token)

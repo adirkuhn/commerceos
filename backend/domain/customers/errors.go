@@ -14,6 +14,17 @@ var (
 	// ErrInvalidTrackingChannel: tracking messages go by email, WhatsApp
 	// or both (#344).
 	ErrInvalidTrackingChannel = errs.New("CUSTOMER_INVALID_TRACKING_CHANNEL", "tracking messages go by email, WhatsApp or both")
+	// A WhatsApp number and its one-time codes (#344).
+	ErrInvalidPhone              = errs.New("CUSTOMER_INVALID_PHONE", "enter the number with its country code, for example +31 6 12345678")
+	ErrPhoneInUse                = errs.New("CUSTOMER_PHONE_IN_USE", "this number belongs to another customer")
+	ErrPhoneVerificationNotFound = errs.New("CUSTOMER_PHONE_VERIFICATION_NOT_FOUND", "code not found")
+	ErrPhoneCodeWrong            = errs.New("CUSTOMER_PHONE_CODE_WRONG", "the code is not right")
+	ErrPhoneCodeExpired          = errs.New("CUSTOMER_PHONE_CODE_EXPIRED", "the code expired; send a new one")
+	ErrPhoneCodeUsed             = errs.New("CUSTOMER_PHONE_CODE_USED", "the code was used already")
+	ErrPhoneCodeTooManyAttempts  = errs.New("CUSTOMER_PHONE_CODE_TOO_MANY_ATTEMPTS", "too many wrong codes; send a new one")
+	ErrPhoneCodeRateLimited      = errs.New("CUSTOMER_PHONE_CODE_RATE_LIMITED", "too many codes sent; try again in an hour")
+	ErrWhatsAppNotConnected      = errs.New("CUSTOMER_WHATSAPP_NOT_CONNECTED", "WhatsApp is not connected for this shop")
+	ErrWhatsAppShopNumberMissing = errs.New("CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING", "enter the shop's WhatsApp number in the WhatsApp connection first")
 	// ErrDuplicateClientNumber: client numbers are unique per tenant.
 	ErrDuplicateClientNumber       = errs.New("CUSTOMER_DUPLICATE_CLIENT_NUMBER", "another customer already has this client number")
 	ErrContactPersonNotFound       = errs.New("CONTACT_PERSON_NOT_FOUND", "contact person not found")

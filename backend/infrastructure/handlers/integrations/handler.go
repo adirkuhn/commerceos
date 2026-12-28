@@ -100,6 +100,7 @@ type Handler struct {
 	linkExistingWooProduct          linkExistingWooProductUC
 	abandonAllWebhookFallbackEvents abandonAllWebhookFallbackEventsUC
 	setWhatsAppTestMode             setWhatsAppTestModeUC
+	setWhatsAppShopNumber           setWhatsAppShopNumberUC
 	updateWhatsAppCredentials       updateWhatsAppCredentialsUC
 	previewBolPricing               previewBolPricingUC
 	setWhatsAppAIParsing            setWhatsAppAIParsingUC
@@ -479,6 +480,7 @@ func Register(
 		appchannels.NewPreviewBolPricingUseCase(db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, skuRepo, bolOverrideRepo,
 			apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))),
 	)
+	h.WithWhatsAppShopNumber(appintegrations.NewSetWhatsAppShopNumberUseCase(db, connRepo, outboxRepo))
 	h.WithBolVariantOverrides(appchannels.NewBolVariantOverrides(db, repositories.NewBolVariantOverrideRepo(db), variantRepo, outboxRepo))
 	h.WithBolOfferLinks(appchannels.NewBolOfferLinks(db, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo,
 		repositories.NewBolVariantOverrideRepo(db), syncLogRepo, skuRepo))

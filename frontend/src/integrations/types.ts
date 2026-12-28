@@ -33,6 +33,8 @@ export interface Connection {
   bol_shipping_cost_minor_units?: number
   whatsapp_test_mode_enabled?: boolean
   whatsapp_test_phone_e164?: string | null
+  // The shop's own WhatsApp number, for customers' confirmation links (#344).
+  whatsapp_shop_phone_e164?: string | null
   whatsapp_ai_parsing_enabled?: boolean
   whatsapp_instance_name?: string | null
   // The order meta keys the WooCommerce order sync reads the buyer's VAT

@@ -62,6 +62,16 @@ export function setWebhookSecret(token: string, connectionId: string, secret?: s
   )
 }
 
+// setWhatsAppShopNumber sets the shop's own WhatsApp number (#344); an
+// empty phone clears it.
+export function setWhatsAppShopNumber(token: string, connectionId: string, phone: string): Promise<Connection> {
+  return request<Connection>(
+    `${base()}/connections/${connectionId}/whatsapp-number`,
+    { method: 'POST', body: JSON.stringify({ phone }) },
+    token,
+  )
+}
+
 // enabled:true with an empty testPhoneE164 is rejected by the backend
 // (422) -- pass a non-empty number whenever enabling.
 export function setWhatsAppTestMode(token: string, connectionId: string, enabled: boolean, testPhoneE164: string): Promise<Connection> {

@@ -15,6 +15,8 @@ interface UseCustomersActions {
   create: (input: CustomerInput) => Promise<Customer>
   update: (id: string, input: CustomerInput) => Promise<Customer>
   remove: (id: string) => Promise<void>
+  // replace puts a customer another call returned in the list.
+  replace: (customer: Customer) => void
 }
 
 export function useCustomers(token: string): UseCustomersState & UseCustomersActions {
@@ -56,5 +58,9 @@ export function useCustomers(token: string): UseCustomersState & UseCustomersAct
     setCustomers(prev => prev.filter(c => c.id !== id))
   }, [token])
 
-  return { customers, loading, error, refresh: load, create, update, remove }
+  const replace = useCallback((customer: Customer) => {
+    setCustomers(prev => prev.map(c => (c.id === customer.id ? customer : c)))
+  }, [])
+
+  return { customers, loading, error, refresh: load, create, update, remove, replace }
 }

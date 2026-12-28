@@ -80,6 +80,10 @@ POST /api/v1/customers/:id/shipping-addresses -> contacts.customer_shipping_addr
 DELETE /api/v1/customers/:id/shipping-addresses/:addressId -> contacts.customer_shipping_addresses.delete
 PATCH /api/v1/customers/:id/shipping-addresses/:addressId -> contacts.customer_shipping_addresses.update
 PUT /api/v1/customers/:id/shipping-addresses/:addressId/default -> contacts.customer_shipping_address_default.update
+POST /api/v1/customers/:id/whatsapp-links -> contacts.customer_whatsapp_verifications.create
+POST /api/v1/customers/:id/whatsapp-verifications -> contacts.customer_whatsapp_verifications.create
+POST /api/v1/customers/:id/whatsapp-verifications/:verificationId/confirm -> contacts.customer_whatsapp_verifications.confirm
+POST /api/v1/customers/:id/whatsapp/stop -> contacts.customer_whatsapp.stop
 POST /api/v1/customers/bulk/language -> contacts.customers.language
 POST /api/v1/customers/company-names-from-billing -> contacts.customers.company_names_from_billing
 POST /api/v1/deliveries/assignments -> deliveries.assignments.create
@@ -192,6 +196,7 @@ POST /api/v1/integrations/connections/:id/test -> integrations.connections.test
 POST /api/v1/integrations/connections/:id/webhook-secret -> integrations.connections.webhook_secret
 POST /api/v1/integrations/connections/:id/whatsapp-ai-parsing -> integrations.connections.whatsapp_ai_parsing
 POST /api/v1/integrations/connections/:id/whatsapp-credentials -> integrations.connections.whatsapp_credentials
+POST /api/v1/integrations/connections/:id/whatsapp-number -> integrations.connections.whatsapp_number
 POST /api/v1/integrations/connections/:id/whatsapp-test-mode -> integrations.connections.whatsapp_test_mode
 POST /api/v1/integrations/email/connect -> integrations.email.connect
 POST /api/v1/integrations/openrouteservice/connect -> integrations.openrouteservice.connect

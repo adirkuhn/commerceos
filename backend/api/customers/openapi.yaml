@@ -303,6 +303,116 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /customers/{id}/whatsapp-verifications:
+    post:
+      operationId: sendCustomerPhoneCode
+      summary: Send a one-time code by WhatsApp to confirm the customer's number (#344)
+      description: >
+        The number needs its country code. A code is valid 10 minutes and
+        takes 5 tries; at most 3 codes an hour go to one number and 5 for
+        one customer. A number of another customer is refused (merge the
+        two if they are one person). WhatsApp must be connected.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneCodeInput'
+      responses:
+        '201':
+          description: the code was sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneVerificationResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+        '429':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/whatsapp-links:
+    post:
+      operationId: createCustomerPhoneLink
+      summary: Make a WhatsApp confirmation link for the customer (#344)
+      description: >
+        Opened on the customer's phone (link or QR code), WhatsApp writes a
+        short message to the shop's number; when the customer sends it, the
+        number it comes from becomes their confirmed WhatsApp number and
+        they get a thank-you reply. Nobody types a code. Valid 24 hours,
+        once. Needs the shop's WhatsApp number on the WhatsApp connection.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '201':
+          description: the link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhoneLinkResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/whatsapp-verifications/{verificationId}/confirm:
+    post:
+      operationId: confirmCustomerPhone
+      summary: Confirm the number with the code the customer got (#344)
+      description: >
+        The number becomes the customer's confirmed WhatsApp number and is
+        in their contact history. A wrong code counts as a try.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - name: verificationId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneConfirmInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/whatsapp/stop:
+    post:
+      operationId: stopCustomerWhatsApp
+      summary: Stop WhatsApp messages to the customer (#344)
+      description: >
+        The number is no longer used until it is confirmed again, and
+        shipment updates go by email. The number is kept, so messages the
+        customer writes stay theirs.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
   /customers/{id}/contact-changes:
     get:
       operationId: listCustomerContactChanges
@@ -754,6 +864,51 @@ components:
       properties:
         tracking_channel: { $ref: '#/components/schemas/TrackingChannel' }
 
+    PhoneCodeInput:
+      type: object
+      required: [phone]
+      additionalProperties: false
+      properties:
+        phone: { type: string, minLength: 1, maxLength: 32, description: 'The number with its country code, as typed: "+31 6 12345678".' }
+
+    PhoneConfirmInput:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code: { type: string, pattern: '^\s*\d{6}\s*$' }
+
+    PhoneVerification:
+      type: object
+      required: [id, phone, expires_at]
+      properties:
+        id: { type: string }
+        phone: { type: string, description: The number the code went to, E.164 without the plus. }
+        expires_at: { type: string, format: date-time }
+
+    PhoneLink:
+      type: object
+      required: [id, url, text, expires_at]
+      properties:
+        id: { type: string }
+        url: { type: string, description: 'https://wa.me/<shop number>?text=<text>' }
+        text: { type: string, description: The message the customer sends. }
+        expires_at: { type: string, format: date-time }
+
+    PhoneLinkResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PhoneLink' }
+        error: { nullable: true }
+
+    PhoneVerificationResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PhoneVerification' }
+        error: { nullable: true }
+
     ContactChange:
       type: object
       required: [id, field, old_value, new_value, actor, created_at]
@@ -761,7 +916,7 @@ components:
         id: { type: string }
         field:
           type: string
-          enum: [tracking_channel, phone_e164, email]
+          enum: [tracking_channel, phone_e164, email, whatsapp]
         old_value: { type: string, description: The value before; empty when there was none. }
         new_value: { type: string }
         actor: { type: string, description: The user who made the change; "customer" when the customer did. }

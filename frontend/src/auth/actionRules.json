@@ -164,6 +164,21 @@
     "rules": ["contacts.customer_contact_preference.update"],
     "routes": ["PUT /api/v1/customers/:id/contact-preference"]
   },
+  "customers.whatsappConfirm": {
+    "button": "Customer: Confirm WhatsApp number (link or code)",
+    "rules": ["contacts.customer_whatsapp_verifications.create", "contacts.customer_whatsapp_verifications.confirm"],
+    "routes": ["POST /api/v1/customers/:id/whatsapp-links", "POST /api/v1/customers/:id/whatsapp-verifications", "POST /api/v1/customers/:id/whatsapp-verifications/:verificationId/confirm"]
+  },
+  "integrations.whatsappShopNumber": {
+    "button": "Integrations: WhatsApp shop number",
+    "rules": ["integrations.connections.whatsapp_number"],
+    "routes": ["POST /api/v1/integrations/connections/:id/whatsapp-number"]
+  },
+  "customers.whatsappStop": {
+    "button": "Customer: Stop WhatsApp",
+    "rules": ["contacts.customer_whatsapp.stop"],
+    "routes": ["POST /api/v1/customers/:id/whatsapp/stop"]
+  },
   "customers.setLanguage": {
     "button": "Customers: Set language (selected customers)",
     "rules": ["contacts.customers.language"],

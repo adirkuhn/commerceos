@@ -5,7 +5,7 @@ import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { WhatsAppConversationPanel } from './WhatsAppConversationPanel'
 import { ContactPreferenceCard } from './contactPreference/ContactPreferenceCard'
-import { listContactChanges, setContactPreference } from './api'
+import { confirmPhone, createPhoneLink, listContactChanges, sendPhoneCode, setContactPreference, stopWhatsApp } from './api'
 import { useCanWrite } from '../auth/useCanWrite'
 import { actionRules } from '../auth/actionRules'
 import type { Customer, Address } from './types'
@@ -92,7 +92,7 @@ function buildCustomerTimeline(customer: Customer, orders: SalesOrder[], formatM
 
 // ── Customer Detail Page ─────────────────────────────────────────────────────
 
-export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, onSaveNote, onMakeCompany }: {
+export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, onSaveNote, onMakeCompany, onCustomerChanged }: {
   customer: Customer | null
   loading: boolean
   token: string
@@ -102,6 +102,8 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
   // Makes a private customer a company (MaybeCompanyHint), with the fields
   // an order suggested; without it the hint is not shown.
   onMakeCompany?: (fields: CompanyFields) => Promise<Customer>
+  // onCustomerChanged gets the customer a contact change returned.
+  onCustomerChanged?: (customer: Customer) => void
 }) {
   const { formatDateTime } = useDateFormat()
   const { t } = useTranslation(['customers', 'common'])
@@ -112,6 +114,8 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
   const isCompany = customer?.customer_type === 'company'
   const contactPersons = useContactPersons(token, isCompany ? customer?.id ?? null : null)
   const canSetContactPreference = useCanWrite(actionRules('customers.contactPreference'))
+  const canConfirmWhatsApp = useCanWrite(actionRules('customers.whatsappConfirm'))
+  const canStopWhatsApp = useCanWrite(actionRules('customers.whatsappStop'))
 
   // Fetched directly (not via useSalesOrders) so this can wait for
   // `customer` to actually be loaded -- a deep link (search/refresh) mounts
@@ -295,7 +299,17 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
 
                 {token && (
                   <ContactPreferenceCard customer={customer} canEdit={canSetContactPreference}
-                    set={channel => setContactPreference(token, customer.id, channel)} list={() => listContactChanges(token, customer.id)} />
+                    set={channel => setContactPreference(token, customer.id, channel)} list={() => listContactChanges(token, customer.id)}
+                    onChanged={onCustomerChanged}
+                    whatsapp={{
+                      canConfirm: canConfirmWhatsApp, canStop: canStopWhatsApp,
+                      calls: {
+                        link: () => createPhoneLink(token, customer.id),
+                        sendCode: phone => sendPhoneCode(token, customer.id, phone),
+                        confirm: (verificationId, code) => confirmPhone(token, customer.id, verificationId, code),
+                        stop: () => stopWhatsApp(token, customer.id),
+                      },
+                    }} />
                 )}
 
                 <div className="rounded-xl border border-line p-4 space-y-3 text-xs">
