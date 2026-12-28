@@ -5,7 +5,9 @@
     "newItem": "Item novo",
     "priceEach": "Preço (unidade)",
     "submit": "Adicionar ao pedido",
-    "title": "Adicionar brinde ou item novo"
+    "title": "Adicionar brinde ou item novo",
+    "zeroIsFree": "Por 0 entra como brinde: nada é cobrado.",
+    "submitFree": "Adicionar grátis"
   },
   "apps": {
     "comingSoon": "Em breve",

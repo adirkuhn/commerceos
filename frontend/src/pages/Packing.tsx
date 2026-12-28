@@ -37,6 +37,7 @@ import { PackProgressBar } from '../packing/PackProgressBar'
 import { PackLineItemList } from '../packing/PackLineItemList'
 import { packingChanges, settlesMoney } from '../scanner/packLineBreakdown'
 import { PackAddedItemsList } from '../packing/PackAddedItemsList'
+import { searchSKUCandidates } from '../pms/searchCandidates'
 import { PackScanLog } from '../packing/PackScanLog'
 import { ScanErrorDialog, ResetSessionDialog } from '../packing/PackingDialogs'
 
@@ -227,6 +228,7 @@ export default function Packing() {
         <AddItemPanel
           busy={actions.busy}
           resolveCode={c => packingApi.resolvePackScanCode(token, session.session.id, c)}
+          search={q => searchSKUCandidates(token ?? '', q)}
           onAdd={actions.confirmAddItem} onClose={actions.closeAddItem}
         />
       )}

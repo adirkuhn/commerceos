@@ -9,12 +9,16 @@
   "add": {
     "freebie": "Brinde",
     "newItem": "Item novo",
-    "placeholder": "Escaneie ou digite o SKU/código de barras",
+    "placeholder": "Escaneie ou digite SKU, código ou nome",
     "price": "Preço",
     "quantity": "Quantidade",
-    "scanHelp": "Escaneie ou digite o SKU/código de barras do produto.",
+    "scanHelp": "Escaneie o produto ou digite o SKU, código de barras ou nome.",
     "submit": "Adicionar ao pedido",
-    "title": "Adicionar item fora do pedido"
+    "title": "Adicionar item fora do pedido",
+    "finding": "Procurando…",
+    "results": "Produtos encontrados",
+    "zeroIsFree": "Por 0 entra como brinde: nada é cobrado.",
+    "submitFree": "Adicionar grátis"
   },
   "change": {
     "addReplacement": "+ Adicionar outro substituto",

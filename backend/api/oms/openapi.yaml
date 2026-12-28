@@ -3752,10 +3752,17 @@ components:
 
     ResolvePickScanCodeResult:
       type: object
-      required: [sku_id, product_name]
+      required: [sku_id, product_name, price_minor_units]
       properties:
         sku_id: { type: string }
         product_name: { type: string }
+        price_minor_units:
+          type: integer
+          format: int64
+          description: >-
+            What the SKU sells for today, per unit: its sale price while a
+            sale runs, else its price -- what an item added with a price
+            starts from (#335).
         weight_grams:
           type: integer
           format: int64
