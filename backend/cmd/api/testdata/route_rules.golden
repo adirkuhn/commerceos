@@ -75,6 +75,9 @@ POST /api/v1/customers/:id/contact-persons -> contacts.customer_contact_persons.
 DELETE /api/v1/customers/:id/contact-persons/:personId -> contacts.customer_contact_persons.delete
 PATCH /api/v1/customers/:id/contact-persons/:personId -> contacts.customer_contact_persons.update
 PUT /api/v1/customers/:id/contact-preference -> contacts.customer_contact_preference.update
+POST /api/v1/customers/:id/email-changes -> contacts.customer_email_changes.create
+POST /api/v1/customers/:id/email-changes/:changeId/approve -> contacts.customer_email_changes.approve
+POST /api/v1/customers/:id/email-changes/:changeId/refuse -> contacts.customer_email_changes.refuse
 POST /api/v1/customers/:id/merge -> contacts.customers.merge
 POST /api/v1/customers/:id/shipping-addresses -> contacts.customer_shipping_addresses.create
 DELETE /api/v1/customers/:id/shipping-addresses/:addressId -> contacts.customer_shipping_addresses.delete
@@ -412,6 +415,7 @@ POST /api/v1/procurement/recommendations/purchase-orders -> buying.recommendatio
 POST /api/v1/promotions -> marketing.promotions.create
 DELETE /api/v1/promotions/:id -> marketing.promotions.delete
 PATCH /api/v1/promotions/:id -> marketing.promotions.update
+POST /api/v1/public/email-changes/:token/confirm -> public
 POST /api/v1/public/quotes/:token/accept -> public
 POST /api/v1/public/quotes/:token/reject -> public
 POST /api/v1/quotes -> staff

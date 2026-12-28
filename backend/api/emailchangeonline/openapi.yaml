@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Email Change Confirmation API
+  version: "1.0"
+  description: >
+    Public, unauthenticated: the page a customer opens from the email sent
+    to their new address, to confirm it is theirs (#344). The link's token
+    is the only credential. The answer says nothing about the customer or
+    the addresses. A wrong token is 404, a link used, replaced or refused
+    409, an expired one 409 CUSTOMER_EMAIL_CHANGE_EXPIRED. Rate limited per
+    IP (429 RATE_LIMITED).
+servers:
+  - url: /api/v1
+
+paths:
+  /public/email-changes/{token}/confirm:
+    post:
+      operationId: confirmEmailChange
+      summary: Confirm the new address; staff then approve the change
+      parameters:
+        - $ref: '#/components/parameters/token'
+      responses:
+        '200':
+          description: confirmed
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ConfirmedResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '409': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/Error' }
+
+components:
+  parameters:
+    token:
+      name: token
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[A-Za-z0-9_-]{20,100}$' }
+
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    Confirmed:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [confirmed] }
+
+    ConfirmedResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Confirmed' }
+        error: { nullable: true }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }

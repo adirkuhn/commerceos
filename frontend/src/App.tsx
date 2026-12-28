@@ -26,6 +26,8 @@ import { appEnv } from './config/appEnv'
 import { LineChoicesProvider } from './documents/lines/LineChoices'
 import { isTenantAdmin } from './auth/roles'
 import { QuoteAnswerPage, quoteToken } from './quoteonline/QuoteAnswerPage'
+import { EmailChangeConfirmPage } from './customers/emailChanges/EmailChangeConfirmPage'
+import { emailChangeToken } from './customers/emailChanges/emailChangeOnline'
 import { TimezoneBanner } from './setup/TimezoneBanner'
 import { ErrorToasts } from './components/common/errorToast'
 import { MobileLoginPage } from './devices/MobileLoginPage'
@@ -116,6 +118,9 @@ export function AppShell() {
   // A customer answering a quote has no account: the link is the key.
   const answering = quoteToken(location.pathname)
   if (answering) return <QuoteAnswerPage token={answering} />
+  // A customer confirming a new email address, the same way (#344).
+  const confirmingEmail = emailChangeToken(location.pathname)
+  if (confirmingEmail) return <EmailChangeConfirmPage token={confirmingEmail} />
   if (!isAuthenticated) return <LoginPage />
 
   return (

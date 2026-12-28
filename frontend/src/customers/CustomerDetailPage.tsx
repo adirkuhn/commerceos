@@ -5,7 +5,8 @@ import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { WhatsAppConversationPanel } from './WhatsAppConversationPanel'
 import { ContactPreferenceCard } from './contactPreference/ContactPreferenceCard'
-import { confirmPhone, createPhoneLink, listContactChanges, sendPhoneCode, setContactPreference, stopWhatsApp } from './api'
+import { confirmPhone, createPhoneLink, listContactChanges, listEmailChanges, requestEmailChange, sendPhoneCode, setContactPreference, stopWhatsApp } from './api'
+import { EmailChangesCard } from './emailChanges/EmailChangesCard'
 import { useCanWrite } from '../auth/useCanWrite'
 import { actionRules } from '../auth/actionRules'
 import type { Customer, Address } from './types'
@@ -116,6 +117,7 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
   const canSetContactPreference = useCanWrite(actionRules('customers.contactPreference'))
   const canConfirmWhatsApp = useCanWrite(actionRules('customers.whatsappConfirm'))
   const canStopWhatsApp = useCanWrite(actionRules('customers.whatsappStop'))
+  const canRequestEmailChange = useCanWrite(actionRules('customers.emailChangeRequest'))
 
   // Fetched directly (not via useSalesOrders) so this can wait for
   // `customer` to actually be loaded -- a deep link (search/refresh) mounts
@@ -310,6 +312,10 @@ export function CustomerDetailPage({ customer, loading, token, onEdit, onClose, 
                         stop: () => stopWhatsApp(token, customer.id),
                       },
                     }} />
+                )}
+                {token && (
+                  <EmailChangesCard customerId={customer.id} canRequest={canRequestEmailChange}
+                    request={email => requestEmailChange(token, customer.id, email)} list={() => listEmailChanges(token, customer.id)} />
                 )}
 
                 <div className="rounded-xl border border-line p-4 space-y-3 text-xs">

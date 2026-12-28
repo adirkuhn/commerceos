@@ -77,7 +77,7 @@ vi.mock('../../shipping/api', () => ({
 }))
 
 vi.mock('../../pricelist/api', () => ({ listPriceList: vi.fn(async () => ({ rows: [], total: 0, pricesIncludeTax: true })), setAutomaticCostPrice: vi.fn() }))
-vi.mock('../../customers/api', () => ({ createCustomer: vi.fn(), getCustomer: vi.fn(), listContactPersons: vi.fn().mockResolvedValue([]), listContactChanges: vi.fn().mockResolvedValue([]), setContactPreference: vi.fn() }))
+vi.mock('../../customers/api', () => ({ createCustomer: vi.fn(), getCustomer: vi.fn(), listContactPersons: vi.fn().mockResolvedValue([]), listContactChanges: vi.fn().mockResolvedValue([]), listEmailChanges: vi.fn().mockResolvedValue([]), getEmailChange: vi.fn(), setContactPreference: vi.fn() }))
 vi.mock('../../bookkeeping/api', () => ({ listVatCodes: vi.fn() }))
 vi.mock('../../search/api', () => ({ globalSearch: vi.fn(async () => ({
   products: [], suppliers: [], sales_orders: [], customers: [{ id: 'cust-2', display_name: 'Example Shop B.V.', first_name: '', last_name: '', email: 'shop@example.com' }],

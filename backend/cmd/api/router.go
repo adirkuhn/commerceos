@@ -20,6 +20,7 @@ import (
 	gendashboard "github.com/adirkuhn/commerceos/api/dashboard"
 	gendeliveries "github.com/adirkuhn/commerceos/api/deliveries"
 	gendevices "github.com/adirkuhn/commerceos/api/devices"
+	genemailchangeonline "github.com/adirkuhn/commerceos/api/emailchangeonline"
 	genemailin "github.com/adirkuhn/commerceos/api/emailin"
 	genemailintegration "github.com/adirkuhn/commerceos/api/emailintegration"
 	genfilelinks "github.com/adirkuhn/commerceos/api/filelinks"
@@ -75,6 +76,7 @@ import (
 	genweightportions "github.com/adirkuhn/commerceos/api/weightportions"
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
+	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -94,6 +96,7 @@ import (
 	deliverieshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/deliveries"
 	deviceshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/devices"
 	dochttp "github.com/adirkuhn/commerceos/infrastructure/handlers/documents"
+	emailchangeonlinehandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailchangeonline"
 	emailinhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailin"
 	emailintegrationhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/emailintegration"
 	filelinkshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/filelinks"
@@ -739,7 +742,8 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	customersGroup := v1.Group("")
 	customersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleContacts))
 	customersGroup.Use(middleware.OpenAPIValidator(customersSpec))
-	customershandler.Register(customersGroup, db, cfg.IntegrationsEncryptionSecret)
+	emailChanges := customershandler.EmailChanges(db, dochttp.NewMailer(db, cfg.IntegrationsEncryptionSecret, documentsPlatformEmail), cfg.FrontendBaseURL)
+	customershandler.Register(customersGroup, db, cfg.IntegrationsEncryptionSecret, emailChanges)
 
 	dashboardSpec, err := gendashboard.GetSpec()
 	if err != nil {
@@ -960,6 +964,15 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	quoteonlineGroup := r.Group("/api/v1")
 	quoteonlineGroup.Use(middleware.OpenAPIValidator(quoteonlineSpec))
 	quoteonlinehandler.Register(quoteonlineGroup, documentsService, middleware.NewIPRateLimiter(quoteAnswerRequests, time.Minute))
+
+	// Confirming a new email address (#344) is public the same way.
+	emailchangeSpec, err := genemailchangeonline.GetSpec()
+	if err != nil {
+		log.Fatalf("emailchangeonline: load openapi spec: %v", err)
+	}
+	emailchangeGroup := r.Group("/api/v1")
+	emailchangeGroup.Use(middleware.OpenAPIValidator(emailchangeSpec))
+	emailchangeonlinehandler.Register(emailchangeGroup, appcustomers.NewConfirmEmailChangeUseCase(emailChanges), middleware.NewIPRateLimiter(quoteAnswerRequests, time.Minute))
 
 	themeSpec, err := gentheme.GetSpec()
 	if err != nil {

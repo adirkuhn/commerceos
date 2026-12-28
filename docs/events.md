@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-523 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+528 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -234,6 +234,11 @@ Payload (`events.EntityAction`):
 | `customers.customer.phone_link_created` | action | A WhatsApp confirmation link was made for the customer: they confirm their number by sending the shop the message it opens (#344). data: verification_id. | envelope |
 | `customers.customer.updated` | action | A customer changed (changes: woo_customer_id, role, ship_to_billing, customer_type, company_name, client_number, kvk_number, vat_number, payment_term_days, document_language). data.changed_fields: personal fields that changed (email, first_name, last_name, username, billing, shipping, avatar_url, customer_note), names only. data.reason from_order (with data.sales_order_id): a webshop order's VAT number was copied onto a customer that had none (changes: vat_number). data.reason from_billing_company (with data.source: customers or orders, the webshop import, or repair, the shop's company-name repair): a customer without a company name took its billing company as one; its type is not changed (changes: company_name). data.reason language_set: staff set the customer's language (documents and messages), for one or many customers at once; data.reason language_from_order (with data.sales_order_id): an order placed in a language filled in a customer that had none; data.reason language_from_message (with data.sales_order_id): staff chose a language for a message about the order and asked to remember it (changes: document_language). | envelope |
 | `customers.customer.whatsapp_stopped` | action | The customer asked for no more WhatsApp messages: their number is no longer used until confirmed again, and shipment updates go by email (#344; changes: tracking_channel). | envelope |
+| `customers.email_change.approved` | action | Staff approved an email change: the customer's email is now the new address, and the old address was told (#344). data: customer_id. | envelope |
+| `customers.email_change.cancelled` | action | An open email change was replaced by a newer one for the same customer (#344). data: customer_id. | envelope |
+| `customers.email_change.confirmed` | action | The customer opened the confirmation link: the new address is theirs, and staff are asked to approve or refuse the change (#344). data: customer_id. | envelope |
+| `customers.email_change.refused` | action | Staff refused an email change; the customer keeps the old address (#344). data: customer_id. | envelope |
+| `customers.email_change.requested` | action | A change of a customer's email address was asked; a confirmation link went to the new address, and the old one stays in use until staff approve (#344). data: customer_id. Addresses are in the request, not in the event. | envelope |
 | `customers.shipping_address.added` | action | A shipping address was added to a customer. data: customer_id, default (whether it is the default now). | envelope |
 | `customers.shipping_address.default_changed` | action | Another of a customer's shipping addresses became the default (entity_id). data: customer_id. | envelope |
 | `customers.shipping_address.removed` | action | A shipping address was removed. data: customer_id. | envelope |

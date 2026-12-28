@@ -256,5 +256,46 @@
     "set_one": "Set language for {{count}} customer",
     "set_other": "Set language for {{count}} customers",
     "failed": "The language could not be set"
+  },
+  "emailChanges": {
+    "title": "Email address changes",
+    "change": "Change email",
+    "newEmail": "New email",
+    "send": "Send confirmation link",
+    "cancel": "Cancel",
+    "hint": "The customer gets a link at the new address. When they confirm, you approve the change here. Until then the old address stays.",
+    "none": "No changes asked",
+    "pageTitle": "New email: {{email}}",
+    "customer": "Customer",
+    "openCustomer": "Open customer",
+    "oldEmail": "Old email",
+    "requested": "Asked",
+    "linkUntil": "Link valid until",
+    "confirmedAt": "Confirmed by the customer",
+    "decidedAt": "Decided",
+    "reason": "Reason",
+    "reasonLabel": "Reason for refusing (optional)",
+    "approve": "Approve",
+    "refuse": "Refuse",
+    "status": {
+      "pending": "Waiting for the customer",
+      "confirmed": "Waiting for approval",
+      "approved": "Approved",
+      "refused": "Refused",
+      "cancelled": "Replaced"
+    },
+    "explain": {
+      "pending": "A confirmation link went to the new address. Nothing changes until the customer confirms it and you approve.",
+      "confirmed": "The customer confirmed the new address. Approve to make it their email; the old address is told. Open orders keep the address they were placed with.",
+      "approved": "The customer's email is the new address. The old address was told.",
+      "refused": "The customer kept the old address.",
+      "cancelled": "A newer request replaced this one."
+    }
+  },
+  "emailChangeOnline": {
+    "title": "Confirm your new email address",
+    "text": "Confirm that this is your new email address. The shop then approves the change.",
+    "confirm": "Confirm",
+    "done": "Thank you: your new email address is confirmed. The shop will approve the change."
   }
 }

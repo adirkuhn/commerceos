@@ -161,6 +161,14 @@
           "message": "O acesso dado por {{bank}} termina em {{date}}. Conecte novamente antes disso para continuar buscando transações."
         }
       }
+    },
+    "customers": {
+      "email_change": {
+        "confirmed": {
+          "title": "{{name}} quer um novo e-mail",
+          "message": "De {{old}} para {{new}}. O cliente confirmou; aprove ou recuse a troca."
+        }
+      }
     }
   }
 }

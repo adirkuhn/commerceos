@@ -161,6 +161,14 @@
           "message": "The access {{bank}} gave ends on {{date}}. Connect again before then to keep fetching transactions."
         }
       }
+    },
+    "customers": {
+      "email_change": {
+        "confirmed": {
+          "title": "{{name}} wants a new email address",
+          "message": "From {{old}} to {{new}}. The customer confirmed it; approve or refuse the change."
+        }
+      }
     }
   }
 }

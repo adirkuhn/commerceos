@@ -86,6 +86,9 @@ func (uc *UpdateCustomerUseCase) Execute(ctx context.Context, in UpdateCustomerI
 		if err := existing.Validate(); err != nil {
 			return err
 		}
+		if err := customersDomain.EmailRemovable(before.Email, existing.Email); err != nil {
+			return err
+		}
 		if err := uc.applyShipping(ctx, existing, in.Shipping); err != nil {
 			return err
 		}

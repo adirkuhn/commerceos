@@ -12,9 +12,11 @@ import (
 
 	gencustomers "github.com/adirkuhn/commerceos/api/customers"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	appparties "github.com/adirkuhn/commerceos/application/parties"
 	appwhatsapp "github.com/adirkuhn/commerceos/application/whatsapp"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/messaging"
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -51,6 +53,7 @@ type Handler struct {
 	languages                    customerLanguages
 	contact                      contactPreferences
 	phones                       phoneUseCases
+	emailChanges                 emailChangeUseCases
 	listCustomers                listCustomersUC
 	createCustomer               createCustomerUC
 	updateCustomer               updateCustomerUC
@@ -76,9 +79,19 @@ var _ gencustomers.ServerInterface = (*Handler)(nil)
 
 // Register is the production wiring: creates the repo + use cases, then
 // mounts the generated routes (matching the OpenAPI spec exactly).
+// EmailChanges is what email change requests need (#344): mail sends the
+// confirmation link and the notice to the old address through the shop's
+// own email connection; frontendBaseURL is where the link opens.
+func EmailChanges(db *gorm.DB, mail messaging.Client, frontendBaseURL string) appcustomers.EmailChangeDeps {
+	return appcustomers.EmailChangeDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Requests: repositories.NewCustomerEmailChangeRepo(),
+		History: repositories.NewCustomerContactChangeRepo(), Mail: mail, Outbox: repositories.NewOutboxRepository(db), LinkBase: frontendBaseURL,
+		Notifier: appnotifications.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db), repositories.NewNotificationPreferencesRepo(db),
+			repositories.NewOutboxRepository(db))}
+}
+
 // Register serves the customer routes; encryptionSecret opens the shop's
 // WhatsApp connection to send one-time codes.
-func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
+func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, emailChanges appcustomers.EmailChangeDeps) {
 	customerRepo := repositories.NewCustomerRepo(db)
 	personRepo := repositories.NewCustomerContactPersonRepo(db)
 	addressRepo := repositories.NewCustomerShippingAddressRepo(db)
@@ -118,6 +131,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string) {
 	phones.WhatsApp, phones.Shop = texts, texts
 	h.WithPhones(appcustomers.NewSendPhoneCodeUseCase(phones), appcustomers.NewConfirmPhoneUseCase(phones),
 		appcustomers.NewStopWhatsAppUseCase(phones), appcustomers.NewCreatePhoneLinkUseCase(phones))
+	h.WithEmailChanges(appcustomers.NewRequestEmailChangeUseCase(emailChanges), appcustomers.NewDecideEmailChangeUseCase(emailChanges),
+		appcustomers.NewEmailChangesQuery(emailChanges))
 	gencustomers.RegisterHandlers(rg, h)
 }
 
@@ -330,7 +345,7 @@ func mapError(c *gin.Context, err error) error {
 	}
 	switch {
 	case errors.Is(err, customersDomain.ErrCustomerNotFound), errors.Is(err, customersDomain.ErrContactPersonNotFound),
-		errors.Is(err, customersDomain.ErrShippingAddressNotFound):
+		errors.Is(err, customersDomain.ErrShippingAddressNotFound), errors.Is(err, customersDomain.ErrEmailChangeNotFound):
 		middleware.FailErr(c, http.StatusNotFound, "NOT_FOUND", err)
 	case errors.Is(err, customersDomain.ErrCustomerUnidentified), errors.Is(err, customersDomain.ErrCompanyNameRequired),
 		errors.Is(err, customersDomain.ErrInvalidCustomerType), errors.Is(err, customersDomain.ErrContactPersonNameRequired),
@@ -339,9 +354,12 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, customersDomain.ErrTooManyShippingAddresses),
 		errors.Is(err, customersDomain.ErrInvalidIBAN), errors.Is(err, customersDomain.ErrInvalidReminderEmail),
 		errors.Is(err, customersDomain.ErrInvalidPaymentTerm), errors.Is(err, customersDomain.ErrInvalidDocumentLanguage),
-		errors.Is(err, customersDomain.ErrUnknownWorkflow):
+		errors.Is(err, customersDomain.ErrUnknownWorkflow),
+		errors.Is(err, customersDomain.ErrInvalidEmail), errors.Is(err, customersDomain.ErrEmailRequired), errors.Is(err, customersDomain.ErrEmailUnchanged):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
-	case errors.Is(err, customersDomain.ErrDuplicateWooCustomerID), errors.Is(err, customersDomain.ErrDuplicateClientNumber):
+	case errors.Is(err, customersDomain.ErrDuplicateWooCustomerID), errors.Is(err, customersDomain.ErrDuplicateClientNumber),
+		errors.Is(err, customersDomain.ErrEmailChangeNotPending), errors.Is(err, customersDomain.ErrEmailChangeNotConfirmed),
+		errors.Is(err, customersDomain.ErrEmailChangeClosed), errors.Is(err, customersDomain.ErrEmailChangeExpired):
 		middleware.FailErr(c, http.StatusConflict, "CONFLICT", err)
 	default:
 		log.Printf("customers: unhandled error: %v", err)

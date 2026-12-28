@@ -1,4 +1,4 @@
-import type { CompanyNameCandidate, ContactChange, ContactPerson, ContactPersonInput, Customer, CustomerInput, DocumentLanguage, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse, TrackingChannel } from './types'
+import type { CompanyNameCandidate, ContactChange, ContactPerson, ContactPersonInput, Customer, CustomerInput, DocumentLanguage, ShippingAddress, ShippingAddressInput, WhatsAppMessage, APIResponse, TrackingChannel, EmailChange } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
 import { saved } from '../entities/entityCache'
@@ -147,6 +147,30 @@ export function confirmPhone(token: string, id: string, verificationId: string, 
 // stopWhatsApp stops WhatsApp messages to the customer.
 export function stopWhatsApp(token: string, id: string): Promise<Customer> {
   return request<Customer>(`${base()}/${id}/whatsapp/stop`, { method: 'POST' }, token)
+}
+
+// requestEmailChange asks for the customer's email to change: a
+// confirmation link goes to the new address (#344).
+export function requestEmailChange(token: string, id: string, email: string): Promise<EmailChange> {
+  return request<EmailChange>(`${base()}/${id}/email-changes`, { method: 'POST', body: JSON.stringify({ email }) }, token)
+}
+
+// listEmailChanges is the customer's email change requests, newest first.
+export function listEmailChanges(token: string, id: string): Promise<EmailChange[]> {
+  return request<EmailChange[]>(`${base()}/${id}/email-changes`, { method: 'GET' }, token)
+}
+
+// getEmailChange is one request, by its own id (its page and hover card).
+export function getEmailChange(token: string, changeId: string): Promise<EmailChange> {
+  return request<EmailChange>(`${appEnv().VITE_API_BASE_URL}/email-changes/${changeId}`, { method: 'GET' }, token)
+}
+
+export function approveEmailChange(token: string, customerId: string, changeId: string): Promise<EmailChange> {
+  return request<EmailChange>(`${base()}/${customerId}/email-changes/${changeId}/approve`, { method: 'POST' }, token)
+}
+
+export function refuseEmailChange(token: string, customerId: string, changeId: string, reason: string): Promise<EmailChange> {
+  return request<EmailChange>(`${base()}/${customerId}/email-changes/${changeId}/refuse`, { method: 'POST', body: JSON.stringify({ reason }) }, token)
 }
 
 // listContactChanges is the customer's contact history, newest first.

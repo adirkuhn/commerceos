@@ -460,6 +460,9 @@ var publicWrites = []string{
 	// credential (rate limited per IP).
 	"POST /api/v1/public/quotes/:token/accept",
 	"POST /api/v1/public/quotes/:token/reject",
+	// A customer confirming a new email address (#344): the link's token
+	// is the credential (rate limited per IP).
+	"POST /api/v1/public/email-changes/:token/confirm",
 	// The storefront API, called by the shopper's browser with the
 	// channel's storefront key (and the cart / account / wishlist token).
 	"POST /api/v1/storefront/v1/carts",

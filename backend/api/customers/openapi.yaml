@@ -413,6 +413,130 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /customers/{id}/email-changes:
+    get:
+      operationId: listCustomerEmailChanges
+      summary: The customer's email change requests, newest first (#344)
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeListResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: requestCustomerEmailChange
+      summary: Ask for the customer's email to change (#344)
+      description: >
+        A confirmation link (48 hours) goes to the new address. When the
+        customer opens it, staff are notified and approve or refuse the
+        change. Until approved, the old address stays in use. An open
+        request of the customer is cancelled. An email cannot be removed.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeInput'
+      responses:
+        '201':
+          description: requested; the link was sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /email-changes/{changeId}:
+    get:
+      operationId: getEmailChange
+      summary: One email change request, by its own id (its page and hover card, #344)
+      parameters:
+        - $ref: '#/components/parameters/changeId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/email-changes/{changeId}:
+    get:
+      operationId: getCustomerEmailChange
+      summary: One email change request (#344)
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/changeId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/email-changes/{changeId}/approve:
+    post:
+      operationId: approveCustomerEmailChange
+      summary: Approve a confirmed email change (#344)
+      description: >
+        The customer's email becomes the new address, the change is in their
+        contact history and the old address is told. Open orders keep the
+        address they were placed with.
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/changeId'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
+  /customers/{id}/email-changes/{changeId}/refuse:
+    post:
+      operationId: refuseCustomerEmailChange
+      summary: Refuse an open email change; the old address stays (#344)
+      parameters:
+        - $ref: '#/components/parameters/id'
+        - $ref: '#/components/parameters/changeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailChangeRefuseInput'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailChangeResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '409':
+          $ref: '#/components/responses/Error'
+
   /customers/{id}/contact-changes:
     get:
       operationId: listCustomerContactChanges
@@ -572,6 +696,12 @@ components:
   parameters:
     id:
       name: id
+      in: path
+      required: true
+      schema:
+        type: string
+    changeId:
+      name: changeId
       in: path
       required: true
       schema:
@@ -863,6 +993,52 @@ components:
       additionalProperties: false
       properties:
         tracking_channel: { $ref: '#/components/schemas/TrackingChannel' }
+
+    EmailChangeInput:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { type: string, minLength: 3, maxLength: 254 }
+
+    EmailChangeRefuseInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 500 }
+
+    EmailChange:
+      type: object
+      required: [id, customer_id, old_email, new_email, status, expires_at, requested_by, decided_by, reason, created_at]
+      properties:
+        id: { type: string }
+        customer_id: { type: string }
+        old_email: { type: string }
+        new_email: { type: string }
+        status: { type: string, enum: [pending, confirmed, approved, refused, cancelled] }
+        expires_at: { type: string, format: date-time, description: Until when the confirmation link works. }
+        requested_by: { type: string }
+        confirmed_at: { type: string, format: date-time, nullable: true }
+        decided_at: { type: string, format: date-time, nullable: true }
+        decided_by: { type: string }
+        reason: { type: string }
+        created_at: { type: string, format: date-time }
+
+    EmailChangeResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/EmailChange' }
+        error: { nullable: true }
+
+    EmailChangeListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/EmailChange' }
+        error: { nullable: true }
 
     PhoneCodeInput:
       type: object

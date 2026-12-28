@@ -256,5 +256,46 @@
     "set_one": "Taal instellen voor {{count}} klant",
     "set_other": "Taal instellen voor {{count}} klanten",
     "failed": "De taal kon niet worden ingesteld"
+  },
+  "emailChanges": {
+    "title": "Wijzigingen van e-mailadres",
+    "change": "E-mail wijzigen",
+    "newEmail": "Nieuw e-mailadres",
+    "send": "Bevestigingslink sturen",
+    "cancel": "Annuleren",
+    "hint": "De klant krijgt een link op het nieuwe adres. Na de bevestiging keur je de wijziging hier goed. Tot dan blijft het oude adres.",
+    "none": "Geen wijzigingen gevraagd",
+    "pageTitle": "Nieuw e-mailadres: {{email}}",
+    "customer": "Klant",
+    "openCustomer": "Klant openen",
+    "oldEmail": "Oud e-mailadres",
+    "requested": "Gevraagd",
+    "linkUntil": "Link geldig tot",
+    "confirmedAt": "Bevestigd door de klant",
+    "decidedAt": "Besloten",
+    "reason": "Reden",
+    "reasonLabel": "Reden van afwijzen (optioneel)",
+    "approve": "Goedkeuren",
+    "refuse": "Afwijzen",
+    "status": {
+      "pending": "Wacht op de klant",
+      "confirmed": "Wacht op goedkeuring",
+      "approved": "Goedgekeurd",
+      "refused": "Afgewezen",
+      "cancelled": "Vervangen"
+    },
+    "explain": {
+      "pending": "Er ging een bevestigingslink naar het nieuwe adres. Er verandert niets tot de klant bevestigt en jij goedkeurt.",
+      "confirmed": "De klant heeft het nieuwe adres bevestigd. Keur goed om het hun e-mailadres te maken; het oude adres krijgt bericht. Openstaande orders houden het adres waarmee ze zijn geplaatst.",
+      "approved": "Het e-mailadres van de klant is het nieuwe adres. Het oude adres kreeg bericht.",
+      "refused": "De klant houdt het oude adres.",
+      "cancelled": "Een nieuwer verzoek heeft dit vervangen."
+    }
+  },
+  "emailChangeOnline": {
+    "title": "Bevestig je nieuwe e-mailadres",
+    "text": "Bevestig dat dit je nieuwe e-mailadres is. Daarna keurt de winkel de wijziging goed.",
+    "confirm": "Bevestigen",
+    "done": "Dank je: je nieuwe e-mailadres is bevestigd. De winkel keurt de wijziging goed."
   }
 }

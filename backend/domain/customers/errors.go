@@ -25,6 +25,15 @@ var (
 	ErrPhoneCodeRateLimited      = errs.New("CUSTOMER_PHONE_CODE_RATE_LIMITED", "too many codes sent; try again in an hour")
 	ErrWhatsAppNotConnected      = errs.New("CUSTOMER_WHATSAPP_NOT_CONNECTED", "WhatsApp is not connected for this shop")
 	ErrWhatsAppShopNumberMissing = errs.New("CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING", "enter the shop's WhatsApp number in the WhatsApp connection first")
+	// An email address and requests to change it (#344).
+	ErrInvalidEmail            = errs.New("CUSTOMER_INVALID_EMAIL", "enter a valid email address")
+	ErrEmailRequired           = errs.New("CUSTOMER_EMAIL_REQUIRED", "a customer's email cannot be removed: carriers need it")
+	ErrEmailUnchanged          = errs.New("CUSTOMER_EMAIL_UNCHANGED", "this is already the customer's email")
+	ErrEmailChangeNotFound     = errs.New("CUSTOMER_EMAIL_CHANGE_NOT_FOUND", "email change not found")
+	ErrEmailChangeNotPending   = errs.New("CUSTOMER_EMAIL_CHANGE_NOT_PENDING", "this email change was confirmed or closed already")
+	ErrEmailChangeExpired      = errs.New("CUSTOMER_EMAIL_CHANGE_EXPIRED", "the confirmation link expired; ask for a new one")
+	ErrEmailChangeNotConfirmed = errs.New("CUSTOMER_EMAIL_CHANGE_NOT_CONFIRMED", "the customer has not confirmed the new address yet")
+	ErrEmailChangeClosed       = errs.New("CUSTOMER_EMAIL_CHANGE_CLOSED", "this email change is closed")
 	// ErrDuplicateClientNumber: client numbers are unique per tenant.
 	ErrDuplicateClientNumber       = errs.New("CUSTOMER_DUPLICATE_CLIENT_NUMBER", "another customer already has this client number")
 	ErrContactPersonNotFound       = errs.New("CONTACT_PERSON_NOT_FOUND", "contact person not found")

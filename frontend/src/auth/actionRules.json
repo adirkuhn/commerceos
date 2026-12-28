@@ -174,6 +174,16 @@
     "rules": ["integrations.connections.whatsapp_number"],
     "routes": ["POST /api/v1/integrations/connections/:id/whatsapp-number"]
   },
+  "customers.emailChangeRequest": {
+    "button": "Customer: Change email (sends a confirmation link)",
+    "rules": ["contacts.customer_email_changes.create"],
+    "routes": ["POST /api/v1/customers/:id/email-changes"]
+  },
+  "customers.emailChangeDecide": {
+    "button": "Email change: Approve or Refuse",
+    "rules": ["contacts.customer_email_changes.approve", "contacts.customer_email_changes.refuse"],
+    "routes": ["POST /api/v1/customers/:id/email-changes/:changeId/approve", "POST /api/v1/customers/:id/email-changes/:changeId/refuse"]
+  },
   "customers.whatsappStop": {
     "button": "Customer: Stop WhatsApp",
     "rules": ["contacts.customer_whatsapp.stop"],

@@ -25,7 +25,8 @@
     "provider-payout": "Uitbetaling provider",
     "user": "Teamlid",
     "refund": "Terugbetaling",
-    "partner": "Vennoot"
+    "partner": "Vennoot",
+    "email-change": "E-mailwijziging"
   },
   "facts": {
     "clientNumber": "Klantnr.",
@@ -88,7 +89,8 @@
     "role": "Rol",
     "lastLogin": "Laatst ingelogd",
     "balance": "Saldo",
-    "statementBalance": "Volgens bankafschrift"
+    "statementBalance": "Volgens bankafschrift",
+    "oldEmail": "Oud e-mailadres"
   },
   "status": {
     "draft": "Concept",
@@ -125,7 +127,10 @@
     "reversed": "Tegengeboekt",
     "unmatched": "Te koppelen",
     "partly": "Deels gekoppeld",
-    "matched": "Gekoppeld"
+    "matched": "Gekoppeld",
+    "confirmed": "Bevestigd",
+    "approved": "Goedgekeurd",
+    "refused": "Afgewezen"
   },
   "terms": {
     "person": "Persoon",

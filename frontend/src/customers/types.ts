@@ -209,3 +209,22 @@ export interface APIResponse<T> {
   data: T | null
   error: APIError | null
 }
+
+// A request to change a customer's email address (#344): the customer
+// confirms the new address by a link, then staff approve or refuse it.
+export type EmailChangeStatus = 'pending' | 'confirmed' | 'approved' | 'refused' | 'cancelled'
+
+export interface EmailChange {
+  id: string
+  customer_id: string
+  old_email: string
+  new_email: string
+  status: EmailChangeStatus
+  expires_at: string
+  requested_by: string
+  confirmed_at?: string | null
+  decided_at?: string | null
+  decided_by: string
+  reason: string
+  created_at: string
+}

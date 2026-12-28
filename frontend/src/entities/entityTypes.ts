@@ -9,7 +9,7 @@ import { partnerPath } from '../owners/ownersPaths'
 // The kinds of record a hover card can describe.
 export type EntityType = 'customer' | 'supplier' | 'product' | 'order' | 'quote' | 'invoice' | 'purchase-order' | 'company' | 'courier' | 'payout' | 'incoming' | 'sku'
   | 'promotion' | 'collection' | 'recurring-invoice' | 'fixed-asset' | 'journal-entry' | 'bank-transaction' | 'warehouse' | 'lot' | 'shipment' | 'bank-account' | 'user'
-  | 'provider-payout' | 'refund' | 'partner'
+  | 'provider-payout' | 'refund' | 'partner' | 'email-change'
 
 // A SKU's short link (see pages/SkuRedirect.tsx).
 export const SKU_PATH = '/skus'
@@ -21,6 +21,8 @@ export const LOT_PATH = '/lots'
 export const SHIPMENT_PATH = '/shipments'
 // An order refund's short link (see pages/RefundRedirect.tsx).
 export const REFUND_PATH = '/refunds'
+// A request to change a customer's email address (#344).
+export const EMAIL_CHANGE_PATH = '/email-changes'
 
 // Where a record's own page is.
 export function entityPath(type: EntityType, id: string): string {
@@ -66,6 +68,7 @@ export function entityPath(type: EntityType, id: string): string {
     case 'user': return `${USERS_PATH}/${e}`
     // An owner of the business (VOF partner, sole trader), under the books.
     case 'partner': return partnerPath(id)
+    case 'email-change': return `${EMAIL_CHANGE_PATH}/${e}`
   }
 }
 
@@ -110,6 +113,7 @@ export const ENTITY_MODULE: Partial<Record<EntityType, ModuleId>> = {
   'bank-account': 'financial',
   'provider-payout': 'financial',
   partner: 'financial',
+  'email-change': 'contacts',
 }
 
 // The records whose cards add stock levels while the warehouse is on.
