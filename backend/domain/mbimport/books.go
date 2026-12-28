@@ -26,36 +26,19 @@ func SyncPeriods(thisYear int) []string {
 	return out
 }
 
-// Liquid funds (RGS "BLim": bank, cash, money on its way) and the accounts
-// the books post themselves.
-const liquidTaxonomy = "blim"
-
-func booksOwn(a ledger.Account) bool {
-	switch a.Role {
-	case ledger.RoleDebtors, ledger.RoleCreditors, ledger.RoleVATPayable, ledger.RoleInputVAT,
-		ledger.RoleSuspense, ledger.RoleBank, ledger.RoleCash:
-		return true
-	}
-	return false
-}
-
-func liquid(a ledger.Account) bool {
-	return a.Type == ledger.LiquidAssets || strings.HasPrefix(strings.ToLower(a.Taxonomy), liquidTaxonomy)
-}
-
 // PaidElsewhere says a payment Moneybird booked on a without a bank
 // transaction is booked on that account here too: money paid from a
 // lease or a loan, or a difference written off. Money on its way (a bank,
 // cash, "to be classified") waits on the suspense account instead, until
 // its bank transaction is matched.
-func PaidElsewhere(a ledger.Account) bool { return !liquid(a) && !booksOwn(a) }
+func PaidElsewhere(a ledger.Account) bool { return !ledger.Liquid(a) && !ledger.PostedByTheBooks(a) }
 
 // PurchaseLineAccount says a purchase line booked on a in Moneybird is
 // booked on it here too: a cost, an asset, a prepayment or a debt. Money
 // and the accounts the books post themselves are not a line's to take,
 // nor is turnover.
 func PurchaseLineAccount(a ledger.Account) bool {
-	return !liquid(a) && !booksOwn(a) && a.Type != ledger.Revenue
+	return !ledger.Liquid(a) && !ledger.PostedByTheBooks(a) && a.Type != ledger.Revenue
 }
 
 func taxonomy(a LedgerAccount) string {
