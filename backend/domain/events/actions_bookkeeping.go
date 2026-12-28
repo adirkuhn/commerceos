@@ -32,6 +32,8 @@ var (
 		"A shop archived a partner: kept with their accounts and past years, no longer in new profit splits; entity_id is the partner.")
 	ProfitSplitSet = defineAction("bookkeeping.profit_split.set",
 		"A shop set how a financial year's result is split over its partners (labour fee, interest on capital, share of the rest); entity_id is the year (data: partners, share_basis_points per partner id).")
+	IncomeTaxCorrectionsSet = defineAction("bookkeeping.income_tax_corrections.set",
+		"A shop set a partner's fiscal corrections on their share of a financial year's profit, for their income-tax return; entity_id is the year (data: partner_id, corrections, total_minor).")
 	FinancialYearReopened = defineAction("bookkeeping.financial_year.reopened",
 		"A shop's owner reopened its last closed financial year and its closing entry was reversed; entity_id is the year (data: start_date, end_date, reversed_entries).")
 	VATFrequencyChanged = defineAction("bookkeeping.vat_frequency.changed",

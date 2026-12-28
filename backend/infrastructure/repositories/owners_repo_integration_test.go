@@ -10,9 +10,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	incometaxapp "github.com/adirkuhn/commerceos/application/incometax"
 	journalapp "github.com/adirkuhn/commerceos/application/journal"
 	ownersapp "github.com/adirkuhn/commerceos/application/owners"
 	periodsapp "github.com/adirkuhn/commerceos/application/periods"
+	"github.com/adirkuhn/commerceos/domain/incometax"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
 	"github.com/adirkuhn/commerceos/domain/owners"
@@ -105,6 +107,22 @@ func TestOwners_Integration_close_a_partnerships_year(t *testing.T) {
 	_, err = svc.SetSplit(s.ctx, y25.ID, split.Split.Shares)
 	assert.ErrorIs(t, err, owners.ErrYearClosed)
 
+	// The income-tax page of the closed year: the closing entry is left
+	// out of the results, Anna's capital ties to her account.
+	tax := incometaxapp.NewService(incometaxapp.Deps{DB: s.db, Splits: svc, Store: repositories.NewIncomeTaxRepo(s.db),
+		Chart: ledgerRepo, Books: journalRepo, Outbox: s.outbox})
+	r, err := tax.SetCorrections(s.ctx, y25.ID, anna.ID, []incometax.Correction{{Description: "Fines", AmountMinor: 500}})
+	require.NoError(t, err)
+	assert.Equal(t, int64(100_000), r.Results.ResultMinor)
+	assert.Equal(t, r.Balance.AssetsEndMinor, r.Balance.LiabilitiesEndMinor)
+	require.Len(t, r.Partners, 2)
+	assert.Equal(t, int64(60_500), r.Partners[0].ProfitMinor)
+	assert.Equal(t, int64(53_000), r.Partners[0].Capital.EndMinor)
+	assert.Equal(t, int64(7_000), r.Partners[0].Capital.WithdrawalsMinor)
+	r, err = tax.IncomeTax(s.ctx, y25.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []incometax.Correction{{Description: "Fines", AmountMinor: 500}}, r.Partners[0].Corrections)
+
 	// The partners read back.
 	list, err := svc.Partners(s.ctx)
 	require.NoError(t, err)
@@ -118,6 +136,10 @@ func TestOwners_Integration_close_a_partnerships_year(t *testing.T) {
 	got, err = svc.Partner(s.ctx, bo.ID)
 	require.NoError(t, err)
 	assert.NotNil(t, got.ArchivedAt)
+	past, err := svc.Split(s.ctx, y25.ID)
+	require.NoError(t, err)
+	assert.NoError(t, past.Problem)
+	assert.Len(t, past.Partners, 2, "the closed year keeps Bo")
 	_, err = svc.Partner(s.ctx, "00000000-0000-0000-0000-000000000000")
 	assert.ErrorIs(t, err, owners.ErrPartnerNotFound)
 }
