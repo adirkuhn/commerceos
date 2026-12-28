@@ -1,4 +1,4 @@
-<!-- source: a2b31e1667fe -->
+<!-- source: ee253a43a0c1 -->
 # Banco, repasses e saldos
 
 Como configurar as contas do banco e dos provedores de pagamento, importar os repasses do Stripe e do Revolut e descobrir por que um saldo está errado. Configuração geral: [configuration.md](configuration.md).
@@ -108,7 +108,8 @@ Compare sempre o mesmo dia e comece pela conta bancária.
 
 | O que você vê | Causa provável | O que fazer |
 |---|---|---|
-| O banco mostra "ainda não lançado", mas todas as transações desde o início da contabilidade estão lançadas | Falta o saldo de abertura. O texto engana ([#327](https://github.com/adirkuhn/commerceos/issues/327)) | Digite o [saldo de abertura](configuration.md#7-saldo-de-abertura) |
+| O banco mostra "sem saldo de abertura: de antes do início da contabilidade" | O extrato tem transações de antes do início da contabilidade que nenhum saldo de abertura cobre | Digite o [saldo de abertura](configuration.md#7-saldo-de-abertura). A página da conta tem um link para ele |
+| O banco mostra "ainda não lançado" | Há transações desde o início da contabilidade que não foram lançadas | Concilie-as em **Banco** |
 | **Pelo extrato** é diferente do aplicativo do banco | Pagamentos pendentes ou muito recentes, ou uma transação que falta ou está repetida | Espere a próxima busca. Se continuar, compare os saldos de fim de mês com o banco para achar o mês |
 | O saldo de um provedor só cresce | Os repasses não estão ligados ao provedor, ou as tarifas não foram lançadas | Importe os relatórios de repasses e crie as regras |
 | O saldo de um provedor está negativo | Os repasses foram lançados, mas as vendas não | Procure pedidos sem fatura e vendas lançadas em outro provedor |

@@ -121,6 +121,12 @@ type Summary struct {
 	// has transactions; nil otherwise. Where it differs from BalanceMinor
 	// part of the statement is not booked (yet).
 	StatementBalanceMinor *int64
+	// MissingOpeningMinor and UnbookedMinor split what the statement says
+	// more than the books (#327): the part from before the books start
+	// that no opening balance entry covers, and the rest -- transactions
+	// since the start not booked (yet). Zero without a statement balance.
+	MissingOpeningMinor int64
+	UnbookedMinor       int64
 	// Transactions counts the account's own transactions, the payments
 	// booked straight on its ledger account and the transfers to it from
 	// other accounts (a provider's payouts).
@@ -136,6 +142,11 @@ type Figures struct {
 	LedgerMinor *int64
 	// StatementMinor sums its transactions from its opening date on.
 	StatementMinor int64
+	// BeforeStartMinor is the part of StatementMinor dated before the
+	// books start; OpeningEntryMinor what the books' opening balance
+	// entries put on its ledger account (#327).
+	BeforeStartMinor  int64
+	OpeningEntryMinor int64
 	// SinceStartMinor sums its transactions less the transfers out of it
 	// to other accounts, both from the day its opening balance is dated:
 	// its opening date, else the books' start.
@@ -156,6 +167,8 @@ func NewSummary(a Account, f Figures, lastImportAt *time.Time) Summary {
 	if f.Statements > 0 {
 		st := a.OpeningBalanceMinor + f.StatementMinor
 		s.StatementBalanceMinor = &st
+		s.MissingOpeningMinor = a.OpeningBalanceMinor + f.BeforeStartMinor - f.OpeningEntryMinor
+		s.UnbookedMinor = st - s.BalanceMinor - s.MissingOpeningMinor
 	}
 	return s
 }
