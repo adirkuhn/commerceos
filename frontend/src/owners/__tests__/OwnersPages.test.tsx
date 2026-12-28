@@ -100,6 +100,17 @@ describe('Partner page', () => {
     expect(writes(calls)).toEqual(['POST /api/v1/partners/p-a/archive'])
   })
 
+  // A partner just added: their accounts were made after the chart was
+  // read, so it is read again (once) to show them by name.
+  it('reads the chart again when it lacks the partner\'s accounts', async () => {
+    stub(() => anna)
+    const onAccountsStale = vi.fn()
+    renderAt(<PartnerPage token="t" id="p-a" editing={false} accounts={[]} canPost onAccountsStale={onAccountsStale} />, '/bookkeeping/partners/p-a')
+    await waitFor(() => expect(onAccountsStale).toHaveBeenCalledTimes(1))
+    await screen.findByRole('heading', { name: 'Anna' })
+    expect(onAccountsStale).toHaveBeenCalledTimes(1)
+  })
+
   it('edits at its own URL and goes back to the page', async () => {
     const calls = stub((method, _p, body) => (method === 'PUT' ? { ...anna, ...(body as object) } : anna))
     const { router } = renderAt(<PartnerPage token="t" id="p-a" editing accounts={accounts} canPost />, '/bookkeeping/partners', '/bookkeeping/partners/p-a/edit')

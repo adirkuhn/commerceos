@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
 import { Archive, ArrowLeft, Pencil } from 'lucide-react'
@@ -14,12 +14,15 @@ import type { Partner } from './types'
 
 // PartnerPage (/bookkeeping/partners/<id>, editing at .../edit): one
 // partner, their days and their equity accounts.
-export function PartnerPage({ token, id, editing, accounts, canPost }: {
+export function PartnerPage({ token, id, editing, accounts, canPost, onAccountsStale }: {
   token: string
   id: string
   editing: boolean
   accounts: LedgerAccount[]
   canPost: boolean
+  // The chart was read before this partner's accounts were made: read it
+  // again so they show by name.
+  onAccountsStale?: () => void
 }) {
   const { t } = useTranslation('owners')
   const { formatDate } = useDateFormat()
@@ -45,6 +48,16 @@ export function PartnerPage({ token, id, editing, accounts, canPost }: {
       setError(apiErrorText(e) ?? t('failed'))
     }
   }
+
+  const stale = !!partner && [partner.capital_account_id, partner.deposits_account_id, partner.withdrawals_account_id]
+    .some(a => !accounts.some(x => x.id === a))
+  const asked = useRef(false)
+  useEffect(() => {
+    if (stale && !asked.current && onAccountsStale) {
+      asked.current = true
+      onAccountsStale()
+    }
+  }, [stale, onAccountsStale])
 
   const account = (accountId: string) => {
     const a = accounts.find(x => x.id === accountId)

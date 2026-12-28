@@ -84,7 +84,7 @@ export default function Bookkeeping() {
     }
     if (sub.startsWith('partners/')) {
       const [id, mode] = sub.slice('partners/'.length).split('/')
-      return <PartnerPage key={id} token={shared.token} id={id} editing={mode === 'edit'} accounts={shared.accounts} canPost={canPost} />
+      return <PartnerPage key={id} token={shared.token} id={id} editing={mode === 'edit'} accounts={shared.accounts} canPost={canPost} onAccountsStale={books.reload} />
     }
     switch (page) {
       case 'partners': return <PartnersPage token={shared.token} canPost={canPost} />
