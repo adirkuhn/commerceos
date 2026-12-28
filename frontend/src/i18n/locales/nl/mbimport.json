@@ -1,6 +1,6 @@
 {
   "title": "Importeren uit Moneybird",
-  "intro": "Haal een Moneybird-administratie één keer naar je boekhouding: categorieën, btw-tarieven, verstuurde facturen met hun betalingen, inkoopfacturen en bonnetjes met hun bestanden, contacten, banktransacties en vaste activa; de pdf's van de facturen komen als laatste. Het loopt op de achtergrond; je kunt deze pagina verlaten.",
+  "intro": "Haal een Moneybird-administratie één keer naar je boekhouding: categorieën, btw-tarieven, verstuurde facturen met hun betalingen, inkoopfacturen en bonnetjes met hun bestanden, contacten, banktransacties, vaste activa en de memoriaalboekingen; de pdf's van de facturen komen als laatste. Het loopt op de achtergrond; je kunt deze pagina verlaten.",
   "token": "API-token van Moneybird",
   "tokenHelp": "Maak een persoonlijk API-token in Moneybird (je gebruikersinstellingen, Ontwikkelaars). Zodra Moneybird het accepteert, wordt het hier versleuteld bewaard tot je het verwijdert, en nooit meer getoond.",
   "startTitle": "Een import starten",

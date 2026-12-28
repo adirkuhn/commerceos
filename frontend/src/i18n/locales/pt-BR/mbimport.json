@@ -1,6 +1,6 @@
 {
   "title": "Importar do Moneybird",
-  "intro": "Traga uma administração do Moneybird para a sua contabilidade uma vez: categorias, alíquotas de IVA, faturas enviadas com seus pagamentos, faturas de compra e recibos com seus arquivos, contatos, transações bancárias e ativos fixos; os PDFs das faturas vêm por último. Roda em segundo plano; você pode sair desta página.",
+  "intro": "Traga uma administração do Moneybird para a sua contabilidade uma vez: categorias, alíquotas de IVA, faturas enviadas com seus pagamentos, faturas de compra e recibos com seus arquivos, contatos, transações bancárias, ativos fixos e os lançamentos manuais; os PDFs das faturas vêm por último. Roda em segundo plano; você pode sair desta página.",
   "token": "Token de API do Moneybird",
   "tokenHelp": "Crie um token de API pessoal no Moneybird (configurações do usuário, Desenvolvedores). Quando o Moneybird o aceita, ele fica salvo aqui criptografado até você removê-lo, e nunca é mostrado de novo.",
   "startTitle": "Iniciar uma importação",

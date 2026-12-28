@@ -1,6 +1,6 @@
 {
   "title": "Import from Moneybird",
-  "intro": "Bring a Moneybird administration into your books once: categories, VAT rates, sent invoices with their payments, purchase invoices and receipts with their files, contacts, bank transactions and fixed assets; the invoices' PDFs come in last. It runs in the background; you can leave this page.",
+  "intro": "Bring a Moneybird administration into your books once: categories, VAT rates, sent invoices with their payments, purchase invoices and receipts with their files, contacts, bank transactions, fixed assets and the journal entries booked by hand; the invoices' PDFs come in last. It runs in the background; you can leave this page.",
   "token": "Moneybird API token",
   "tokenHelp": "Make a personal API token in Moneybird (your user settings, Developers). Once Moneybird accepts it, it is saved encrypted here until you remove it, and never shown again.",
   "startTitle": "Start an import",
