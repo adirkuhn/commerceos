@@ -15,6 +15,10 @@ var (
 		"A refund of a sales order was recorded while the order's invoice was a draft edited by hand (or reopened): its lines stay as typed and it is marked for the shop to check them (changes: refund_review). data: sales_order_id, refund_id.")
 	InvoiceRefundCredited = defineAction("invoices.invoice.refund_credited",
 		"A refund of a sales order recorded after the order's invoice was issued was put on a draft credit note of that invoice, for the shop to check and issue (#295): a credit note made for it (created true; invoices.invoice.created too), or the lines of the refund added to the draft credit note made for an earlier refund of the same invoice. entity_id is the credit note. data: refund_id, sales_order_id, invoice_id, created, by_hand (changes: line_count, gross_minor_units).")
+	InvoiceAddedLinesCredited = defineAction("invoices.invoice.added_lines_credited",
+		"Items added to a sales order after its invoice was issued (packing finished after the carrier scan, #337) were put as positive lines on the draft credit note made for the order's refunds, which stays a credit with them: they came off the refund. entity_id is the credit note. data: sales_order_id, invoice_id, line_item_ids (changes: line_count, gross_minor_units).")
+	InvoiceLinesNotInvoiced = defineAction("invoices.invoice.lines_not_invoiced",
+		"Items added to a sales order after its invoice was issued (#337) could not go on a document by themselves -- no draft credit note of the order's refunds, one typed by hand, or one they would bring to zero or more -- and are to be invoiced by the shop, who is notified. entity_id is the issued invoice. data: sales_order_id, order_number, line_item_ids, items (their names), gross_minor_units, currency, reason (no_credit_note, credit_note_edited, exceeds_credit, credit_note_deleted).")
 	InvoiceIssued = defineAction("invoices.invoice.issued",
 		"A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency.")
 	InvoiceReopened = defineAction("invoices.invoice.reopened",

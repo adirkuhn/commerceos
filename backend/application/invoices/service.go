@@ -97,6 +97,9 @@ type Service struct {
 	// credits is nil when a refund recorded after its invoice was issued
 	// gets no credit note (WithRefundCredits).
 	credits oms.SalesOrderRefundCredits
+	// added is nil when items added to an order after its invoice was
+	// issued are left alone (WithAddedLines).
+	added invoices.AddedLineRepository
 }
 
 // ossPolicy says, in the caller's transaction, the shop's own country and
@@ -254,7 +257,7 @@ func (s *Service) UpdateDraft(ctx context.Context, id string, in DraftInput) (*i
 			return err
 		}
 		keepCopied(before.Lines, in.Lines, inv)
-		if inv.SalesOrderID != nil && invoices.LinesChanged(before.Lines, inv.Lines) {
+		if (inv.SalesOrderID != nil || inv.IsCreditNote()) && invoices.LinesChanged(before.Lines, inv.Lines) {
 			// Typed by hand now: the order's refunds no longer remake
 			// them, and the shop has seen any refund it was told of.
 			inv.LinesEdited, inv.RefundReview = true, false

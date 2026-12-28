@@ -72,6 +72,10 @@ func (s *Service) RefundChanged(ctx context.Context, refundID string) error {
 		if err := s.creditAfterIssue(ctx, inv, *refund); err != nil {
 			return err
 		}
+		// Items added for the refund go on its credit note (#337).
+		if err := s.settleAddedLines(ctx, inv); err != nil {
+			return err
+		}
 		return s.recordRefundPayments(ctx, inv.ID, refund.ID)
 	})
 	if err != nil {
