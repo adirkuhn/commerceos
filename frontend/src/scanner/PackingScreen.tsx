@@ -7,7 +7,7 @@ import { usePackingCustomerMessage } from '../packing/customerMessage/usePacking
 import * as api from './api'
 import { CameraScanner } from './CameraScanner'
 import { computeMissingPackItems, packedQuantityByLineItem } from './packingProgress'
-import { packingChanges } from './packLineBreakdown'
+import { packingChanges, settlesMoney } from './packLineBreakdown'
 import type { PackingSessionDetail, PickingSessionLineItem } from './types'
 import { LineChangeSheet } from './LineChangeSheet'
 import { AddItemSheet } from './AddItemSheet'
@@ -61,7 +61,7 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
   )
   const reviewChanges = packingChanges(detail?.line_items ?? [], detail?.scans ?? [], detail?.skus)
   const customerMessage = usePackingCustomerMessage(
-    token, sessionId, completion.confirmingFinish && reviewChanges.refunded.length + reviewChanges.replaced.length > 0,
+    token, sessionId, completion.confirmingFinish && (reviewChanges.replaced.length > 0 || settlesMoney(reviewChanges)),
   )
   // Reload once finished: the done screen lists the changes as applied --
   // a replacement shipped without is not one.
@@ -125,7 +125,7 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
   if (completion.result) {
     return (
       <PackingDoneScreen
-        token={token} missingItems={completion.result.missing_items} labelButton={labelButton} onDone={onExit}
+        token={token} missingItems={completion.result.missing_items} labelButton={labelButton} onDone={onExit} currency={order.currency_code}
         changes={packingChanges(detail?.line_items ?? [], detail?.scans ?? [], detail?.skus)}
       >
         {labelModals}
@@ -186,7 +186,7 @@ export function PackingScreen({ token, sessionId, order, onExit, onAuthError }: 
           />
         )}
 
-        <PackingExtraItems extras={extras} onRemove={session.deleteScan} />
+        <PackingExtraItems extras={extras} onRemove={session.deleteScan} currency={order.currency_code} />
 
         <button
           type="button"

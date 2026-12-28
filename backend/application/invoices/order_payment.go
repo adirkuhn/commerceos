@@ -164,11 +164,14 @@ func (s *Service) orderPayment(ctx context.Context, inv invoices.Invoice) (Order
 	items = oms.WithoutRefunds(items, after)
 	// What the invoice is to come to: the order net of what was refunded
 	// before it (#295). The customer paid the whole order: that is what is
-	// recorded, the refund a payment of its own once paid back.
+	// recorded, the refund a payment of its own once paid back. Items
+	// added while picking or packing were not paid at checkout (#335):
+	// they are paid with the refund they came off, or still owed.
 	owed, _ := invoices.OrderBasis(inv, order.TotalMinorUnits, items)
 	gross := inv.Totals().Gross
+	added := oms.AddedAfterCheckoutMinorUnits(items)
 	out := OrderPayment{Method: strings.TrimSpace(order.PaymentMethod), OrderNumber: order.Number,
-		AmountMinor: gross + order.TotalMinorUnits - owed, OrderTotalMinor: order.TotalMinorUnits}
+		AmountMinor: gross + order.TotalMinorUnits - owed - added, OrderTotalMinor: order.TotalMinorUnits - added}
 	if s.orderPayments.Origins != nil {
 		origin, err := s.orderPayments.Origins.Of(ctx, order.ID)
 		switch {

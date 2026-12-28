@@ -1,6 +1,8 @@
 package oms
 
 import (
+	"time"
+
 	"context"
 	"errors"
 	"fmt"
@@ -21,6 +23,10 @@ type ResolvedScanCode struct {
 	// scanner app to prefill the pick quantity with (in kg) instead of
 	// defaulting to 1.
 	WeightGrams *int64
+	// PriceMinorUnits is what the SKU sells for today -- the sale price
+	// while a sale runs, else its price -- for an item added with a price
+	// to start from (#335).
+	PriceMinorUnits int64
 }
 
 // variantFinderForPickScanResolve/productFinderForPickScanResolve mirror
@@ -247,5 +253,9 @@ func (uc scanCodeResolver) fillResult(ctx context.Context, result *ResolvedScanC
 	result.SKUID = sku.ID
 	result.ProductName = product.Name
 	result.WeightGrams = weightGrams
+	result.PriceMinorUnits = sku.PriceMinorUnits
+	if sale := sku.ActiveSalePrice(time.Now()); sale != nil {
+		result.PriceMinorUnits = *sale
+	}
 	return nil
 }

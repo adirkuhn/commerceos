@@ -2,7 +2,9 @@ package messagecenter_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 	"testing"
 	"time"
 
@@ -237,7 +239,7 @@ func TestSeedMessageCenterDefaults_alsoTopsUpShopsMissingNewDefaults(t *testing.
 	require.NoError(t, uc.Execute(context.Background()))
 
 	assert.Equal(t, []string{"t-new", "t-old"}, ensurer.tenants)
-	assert.ElementsMatch(t, append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey), setup.gotKeys)
+	assert.ElementsMatch(t, append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey, mcDomain.SettlementRefreshKey), setup.gotKeys)
 }
 
 // Once, a shop's built-in templates it never edited get the built-in
@@ -285,6 +287,53 @@ func TestEnsureMessageCenterDefaults_fillsTheOtherLanguagesOfUneditedBuiltIns(t 
 	assert.Contains(t, again.Translations, locale.Dutch)
 
 	assert.Equal(t, []locale.Locale{locale.English, locale.Portuguese}, edited.Missing(locale.Dutch), "the edited one has the others missing")
+	require.Len(t, outbox.Events, 2)
+	assert.Equal(t, "messagecenter.message_template.updated", outbox.Events[0].Subject)
+
+	templates.updated = nil
+	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
+	assert.Empty(t, templates.updated, "once per shop")
+}
+
+// #335: once, a shop's packing changes templates it never edited get the
+// words that take the items added with a price off the refund -- in
+// every language; edited words are kept.
+func TestEnsureMessageCenterDefaults_refreshesUneditedPackingChangesWords(t *testing.T) {
+	b, err := os.ReadFile("../../domain/messagecenter/testdata/items_changed_before_335.json")
+	require.NoError(t, err)
+	var before map[string]map[locale.Locale]mcDomain.TemplateText
+	require.NoError(t, json.Unmarshal(b, &before))
+	old := func(id, key string, lang locale.Locale) mcDomain.MessageTemplate {
+		tmpl := mcDomain.MessageTemplate{ID: id, DefaultKey: key, TextLanguage: lang, Translations: map[locale.Locale]mcDomain.TemplateText{}}
+		tmpl.SetText(before[key][lang])
+		for l, text := range before[key] {
+			if l != lang {
+				tmpl.Translations[l] = text
+			}
+		}
+		return tmpl
+	}
+	untouched := old("t-refunded", mcDomain.DefaultItemRefunded, locale.Dutch)
+	partly := old("t-both", mcDomain.DefaultItemsRefundedReplaced, locale.Dutch)
+	partly.Subject = "Mijn eigen onderwerp"
+	templates := &stubMessageTemplateRepo{all: []mcDomain.MessageTemplate{untouched, partly}}
+	setup := &stubSetupRepo{seeded: true, given: append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey)}
+	outbox := &eventrecordtest.Outbox{}
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 2), templates, &stubAutomationRuleRepo{}, setup, outbox, dutchSettings())
+
+	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
+
+	require.Len(t, templates.updated, 2)
+	now := mcDomain.DefaultTexts(mcDomain.DefaultItemRefunded)
+	assert.Equal(t, now[locale.Dutch], templates.updated[0].Text())
+	assert.Equal(t, now[locale.English], templates.updated[0].Translations[locale.English])
+	assert.Equal(t, now[locale.Portuguese], templates.updated[0].Translations[locale.Portuguese])
+
+	kept := templates.updated[1]
+	assert.Equal(t, "Mijn eigen onderwerp", kept.Subject, "its own edited words are kept")
+	assert.Equal(t, partly.Body, kept.Body)
+	assert.Equal(t, mcDomain.DefaultTexts(mcDomain.DefaultItemsRefundedReplaced)[locale.English], kept.Translations[locale.English], "the untouched languages still get the new words")
+	assert.Equal(t, before[mcDomain.DefaultItemsRefundedReplaced][locale.English], partly.Translations[locale.English], "the template read is not changed in place")
 	require.Len(t, outbox.Events, 2)
 	assert.Equal(t, "messagecenter.message_template.updated", outbox.Events[0].Subject)
 

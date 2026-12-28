@@ -154,7 +154,7 @@ func (h *Handler) ResolvePickScanCode(c *gin.Context, id genoms.Id) {
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	resp := genoms.ResolvePickScanCodeResult{SkuId: result.SKUID, ProductName: result.ProductName, WeightGrams: result.WeightGrams}
+	resp := genoms.ResolvePickScanCodeResult{SkuId: result.SKUID, ProductName: result.ProductName, WeightGrams: result.WeightGrams, PriceMinorUnits: result.PriceMinorUnits}
 	c.JSON(http.StatusOK, genoms.ResolvePickScanCodeResultResponse{Data: &resp})
 }
 

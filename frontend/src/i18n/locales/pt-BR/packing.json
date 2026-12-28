@@ -9,12 +9,16 @@
   "add": {
     "freebie": "Brinde",
     "newItem": "Item novo",
-    "placeholder": "Escaneie ou digite o SKU/código de barras",
+    "placeholder": "Escaneie ou digite SKU, código ou nome",
     "price": "Preço",
     "quantity": "Quantidade",
-    "scanHelp": "Escaneie ou digite o SKU/código de barras do produto.",
+    "scanHelp": "Escaneie o produto ou digite o SKU, código de barras ou nome.",
     "submit": "Adicionar ao pedido",
-    "title": "Adicionar item fora do pedido"
+    "title": "Adicionar item fora do pedido",
+    "finding": "Procurando…",
+    "results": "Produtos encontrados",
+    "zeroIsFree": "Por 0 entra como brinde: nada é cobrado.",
+    "submitFree": "Adicionar grátis"
   },
   "change": {
     "addReplacement": "+ Adicionar outro substituto",
@@ -63,7 +67,8 @@
     "title": "Alterações neste pedido",
     "addedFree": "Adicionado grátis: {{quantity}} × {{name}}",
     "addedCharged": "Adicionado: {{quantity}} × {{name}}",
-    "extraItem": "Item extra"
+    "extraItem": "Item extra",
+    "perUnit": "cada"
   },
   "dialogs": {
     "ok": "OK",
@@ -242,5 +247,19 @@
       "nl": "Holandês",
       "ptBR": "Português"
     }
+  },
+  "settlement": {
+    "title": "Valores",
+    "refunded": "Itens reembolsados",
+    "added": "Itens adicionados com preço",
+    "toPayBack": "A devolver",
+    "stillToPay": "Ainda falta pagar",
+    "nothingBack": "Os itens adicionados custam o mesmo que os reembolsados ou mais: nada é devolvido.",
+    "stillToPayHint": "Nada é cobrado automaticamente: a fatura fica aberta por este valor."
+  },
+  "added": {
+    "title": "Adicionado à caixa",
+    "free": "Grátis",
+    "remove": "Remover {{name}}"
   }
 }

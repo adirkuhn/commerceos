@@ -9,6 +9,7 @@ import type { PackingChanges } from './packLineBreakdown'
 import { PackingChangesList } from './PackingChangesList'
 import { SCANNER_CHANGES } from './PackLineChanges'
 import { PackingCustomerMessageBlock, SCANNER_MESSAGE_BLOCK } from '../packing/customerMessage/PackingCustomerMessageBlock'
+import { PackingSettlementBlock } from '../packing/customerMessage/PackingSettlementBlock'
 import type { PackingCustomerMessage } from '../packing/customerMessage/usePackingCustomerMessage'
 
 export const SCANNER_CHANGE_CARD = 'rounded-lg bg-night-800 border border-night-700 px-3 py-2'
@@ -55,7 +56,8 @@ export function PackingReviewScreen({ token, order, missing, changes, error, fin
             ))}
           </>
         )}
-        <PackingChangesList token={token} changes={changes} appearance={SCANNER_CHANGES} cardClassName={SCANNER_CHANGE_CARD} titleClassName="text-sm text-gray-300 pt-2" />
+        <PackingChangesList token={token} changes={changes} appearance={SCANNER_CHANGES} cardClassName={SCANNER_CHANGE_CARD} titleClassName="text-sm text-gray-300 pt-2" currency={order.currency_code} />
+        <PackingSettlementBlock money={customerMessage?.preview?.money} appearance={SCANNER_MESSAGE_BLOCK} />
         {customerMessage && <PackingCustomerMessageBlock message={customerMessage} appearance={SCANNER_MESSAGE_BLOCK} />}
       </div>
       <div className="p-4 border-t border-night-700 shrink-0 space-y-2">

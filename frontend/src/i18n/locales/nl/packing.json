@@ -9,12 +9,16 @@
   "add": {
     "freebie": "Gratis artikel",
     "newItem": "Nieuw artikel",
-    "placeholder": "Scan of typ SKU/barcode",
+    "placeholder": "Scan of typ SKU, barcode of naam",
     "price": "Prijs",
     "quantity": "Aantal",
-    "scanHelp": "Scan of typ de SKU/barcode van het product.",
+    "scanHelp": "Scan het product, of typ de SKU, barcode of naam.",
     "submit": "Aan order toevoegen",
-    "title": "Artikel toevoegen dat niet op de order staat"
+    "title": "Artikel toevoegen dat niet op de order staat",
+    "finding": "Zoeken…",
+    "results": "Gevonden producten",
+    "zeroIsFree": "Voor 0 gaat het erin als gratis artikel: er wordt niets in rekening gebracht.",
+    "submitFree": "Gratis toevoegen"
   },
   "change": {
     "addReplacement": "+ Nog een vervanging toevoegen",
@@ -63,7 +67,8 @@
     "title": "Wijzigingen in deze bestelling",
     "addedFree": "Gratis toegevoegd: {{quantity}} × {{name}}",
     "addedCharged": "Toegevoegd: {{quantity}} × {{name}}",
-    "extraItem": "Extra artikel"
+    "extraItem": "Extra artikel",
+    "perUnit": "per stuk"
   },
   "dialogs": {
     "ok": "OK",
@@ -242,5 +247,19 @@
       "nl": "Nederlands",
       "ptBR": "Portugees"
     }
+  },
+  "settlement": {
+    "title": "Geld",
+    "refunded": "Terugbetaalde artikelen",
+    "added": "Toegevoegde artikelen met prijs",
+    "toPayBack": "Terug te betalen",
+    "stillToPay": "Nog te betalen",
+    "nothingBack": "De toegevoegde artikelen kosten evenveel als de terugbetaalde of meer: er wordt niets terugbetaald.",
+    "stillToPayHint": "Er wordt niets automatisch afgeschreven: de factuur blijft voor dit bedrag open."
+  },
+  "added": {
+    "title": "Toegevoegd aan het pakket",
+    "free": "Gratis",
+    "remove": "{{name}} verwijderen"
   }
 }

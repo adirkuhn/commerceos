@@ -180,9 +180,18 @@ var Triggers = []Trigger{
 				text("original_name", "Goiabada 300g"), text("original_quantity", 1), text("new_name", "Goiabada 500g"), text("new_quantity", 1),
 			}},
 			text("replaced_item_count", 1),
-			{Name: "extra_items", Type: VariableList, Fields: []Variable{text("name", "Brigadeiro"), text("quantity", 1)}},
+			{Name: "extra_items", Type: VariableList, Fields: []Variable{text("name", "Brigadeiro"), text("quantity", 1), text("price", "€ 2,50")}},
 			text("extra_item_count", 1),
-			text("refund_total", "€ 4,99"),
+			// #335: refund_total is what is paid back -- the refunded
+			// items (refunded_total) less the items added with a price
+			// (added_total). refund_due, added_due and still_to_pay are
+			// empty when there is none.
+			text("refund_total", "€ 2,49"),
+			text("refund_due", "€ 2,49"),
+			text("refunded_total", "€ 4,99"),
+			text("added_total", "€ 2,50"),
+			text("added_due", "€ 2,50"),
+			text("still_to_pay", ""),
 			text("staff_note", "Sorry, we ran out this morning."),
 		}},
 	{Subject: TriggerStockCloseToExpiry, Audience: Audience{Kind: AudienceStaff, StaffCategory: string(notifications.CategoryStock)},

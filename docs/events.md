@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-512 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+513 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -373,6 +373,7 @@ Payload (`events.EntityAction`):
 | `invoices.invoice.issued` | action | A draft was issued: numbered, dated and fixed. data: number, gross_minor_units, currency. | envelope |
 | `invoices.invoice.layout_changed` | action | The layout an invoice or credit note prints in was changed (changes: layout_id). | envelope |
 | `invoices.invoice.merged` | action | Two invoices that were one stored twice were merged by the shop: the other one (a draft, or an invoice recorded from elsewhere; one issued here is never removed) had its payments, bank match proposals, order and recurring invoice links, import links, source ids, custom field values and original moved onto this one, a draft kept filled its empty fields from it, and it was deleted (invoices.invoice.deleted or invoices.external_invoice.deleted); the entries of both, of the payments moved and of their bank transactions are posted again. entity_id is the invoice kept (data: merged_id, payments, repost: the documents posted again as type:id). | envelope |
+| `invoices.invoice.order_lines_applied` | action | A line was added to a sales order while its invoice was a draft not edited by hand (an item added while picking or packing, #335): its lines were made from the order again, net of the order's refunds. data: sales_order_id, line_item_id (changes: line_count, gross_minor_units). | envelope |
 | `invoices.invoice.original_made_private` | action | An external invoice's original file, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. | envelope |
 | `invoices.invoice.payment_text_changed` | action | An issued invoice's payment text was switched: deleting the payment of an invoice issued with the paid text gives it the text asking to be paid again, so its PDF no longer says it was paid; a payment that settles it in full gives it the paid text (changes: says_paid). | envelope |
 | `invoices.invoice.refund_applied` | action | A refund of a sales order was recorded while the order's invoice was a draft not edited by hand: its lines were made from the order again, net of the order's refunds (#295). data: sales_order_id, refund_id (changes: line_count, gross_minor_units). | envelope |

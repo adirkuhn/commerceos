@@ -314,7 +314,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 
 	skuNames := appoms.SKUNames{SKUs: skuRepo, Variants: variantRepo, Products: productRepo}
 	packingMessage := appoms.CustomerMessageDeps{
-		Sessions: packingSessionRepo, Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Names: skuNames,
+		Sessions: packingSessionRepo, Origins: appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), Names: skuNames, Prices: addLineItem,
 	}
 
 	h := NewHandler(
@@ -387,7 +387,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, documents or
 		WithPackingMessage(PackingMessageUCs{
 			Preview: appoms.NewPreviewPackingCustomerMessageUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo,
 				packingMessage, newMessageCenterPreviewer(db)),
-			Resend: appoms.NewSendPackingCustomerMessageAgainUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo, skuNames, outboxRepo),
+			Resend: appoms.NewSendPackingCustomerMessageAgainUseCase(db, packingSessionRepo, salesOrderRepo, lineItemRepo, packScanRepo, skuNames, outboxRepo).WithPrices(addLineItem),
 		})
 	genoms.RegisterHandlers(rg, h)
 }

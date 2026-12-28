@@ -52,3 +52,9 @@ deploy/prod/.deploy-history
 .impeccable/
 *.tsbuildinfo
 __pycache__/
+
+# --- Documentation website ---
+docs-site/node_modules/
+docs-site/pages/
+docs-site/.vitepress/cache/
+docs-site/.vitepress/dist/

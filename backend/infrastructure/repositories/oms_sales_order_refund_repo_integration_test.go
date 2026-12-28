@@ -15,6 +15,7 @@ import (
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/internal/tenant"
+	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
 // seedRefundOrder is an order with one 3-unit line, for refunds.
@@ -262,4 +263,59 @@ func TestSalesOrderRepo_Integration_ListFiltersByOpenRefund(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1), total)
 	assert.Equal(t, owing, got[0].ID, "only the order still owing a refund")
+}
+
+// #335: a refund keeps the value of its items apart from the money paid
+// back, and one the added items paid entirely is settled.
+func TestSalesOrderRefundRepo_Integration_GoodsAndSettled(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	orderID, lineID := seedRefundOrder(t, db, ctx)
+	paidOn := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+
+	createRefund(t, db, ctx, omsDomain.SalesOrderRefund{
+		SalesOrderID: orderID, LineItemID: &lineID, ItemName: "Product B", Quantity: 1, AmountMinorUnits: 242, GoodsMinorUnits: 1041,
+		CurrencyCode: "EUR", State: omsDomain.RefundStateOpen, DispatchState: omsDomain.DispatchPending, SourceChangeID: refundChangeID(),
+	})
+	createRefund(t, db, ctx, omsDomain.SalesOrderRefund{
+		SalesOrderID: orderID, LineItemID: &lineID, ItemName: "Product B", Quantity: 1, AmountMinorUnits: 0, GoodsMinorUnits: 500,
+		CurrencyCode: "EUR", State: omsDomain.RefundStatePaid, PaidOn: &paidOn, DispatchState: omsDomain.DispatchSettled, SourceChangeID: refundChangeID(),
+	})
+	createRefund(t, db, ctx, omsDomain.SalesOrderRefund{
+		SalesOrderID: orderID, LineItemID: &lineID, ItemName: "Product B", Quantity: 1, AmountMinorUnits: 500,
+		CurrencyCode: "EUR", State: omsDomain.RefundStateOpen, DispatchState: omsDomain.DispatchByHand, SourceChangeID: refundChangeID(),
+	})
+
+	got := listRefunds(t, db, ctx, orderID)
+	require.Len(t, got, 3)
+	byAmount := map[int64]omsDomain.SalesOrderRefund{}
+	for _, r := range got {
+		byAmount[r.AmountMinorUnits] = r
+	}
+	assert.Equal(t, int64(1041), byAmount[242].Goods())
+	assert.Equal(t, omsDomain.DispatchSettled, byAmount[0].Dispatch())
+	assert.Equal(t, int64(500), byAmount[0].Goods())
+	assert.Equal(t, int64(500), byAmount[500].Goods(), "the same when nothing came off it")
+	assert.Equal(t, int64(742), got.OpenMinorUnits(), "only money still owed")
+
+	var stored *int64
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		tx, _ := txctx.FromContext(ctx)
+		return tx.Raw(`SELECT goods_minor_units FROM sales_order_refunds WHERE id = ?`, byAmount[500].ID).Scan(&stored).Error
+	}))
+	assert.Nil(t, stored, "NULL when the same: the previous release reads it back alike")
+
+	err := tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		r := omsDomain.SalesOrderRefund{TenantID: tenant.IDFromContext(ctx), SalesOrderID: orderID, LineItemID: &lineID, ItemName: "x", Quantity: 1,
+			AmountMinorUnits: 900, GoodsMinorUnits: 800, CurrencyCode: "EUR", State: omsDomain.RefundStateOpen, DispatchState: omsDomain.DispatchByHand}
+		_, err := repositories.NewSalesOrderRefundRepo(db).Create(ctx, &r)
+		return err
+	})
+	assert.Error(t, err, "never pays back more than the items are worth")
+}
+
+func refundChangeID() *string {
+	id := uuid.NewString()
+	return &id
 }

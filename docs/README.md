@@ -1,0 +1,31 @@
+# CommerceOS documentation
+
+CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shipping, invoices and bookkeeping in one place.
+
+## Using CommerceOS
+
+- [Configuration](configuration.md): set up a shop, step by step
+- [Bank, payouts and balances](bank-and-payouts.md): bank accounts, Stripe and Revolut payouts, and wrong balances
+- [Changes while packing](packing-changes.md): refunds, added items, the invoice and the customer message
+
+## Running a server
+
+- [Deployment](deploy.md): install, release and roll back
+
+## Development
+
+- [Project overview](PROJECT_OVERVIEW.md): what exists and how it fits together (a dated snapshot)
+- [Storefront architecture](storefront-architecture.md)
+- [Events](events.md): every event CommerceOS publishes
+- [Translations](i18n.md): how texts are translated
+- [Intelligence roadmap](intelligence-roadmap.md)
+
+Guides for the other parts are planned in [#331](https://github.com/adirkuhn/commerceos/issues/331).
+
+## Writing documentation
+
+Pages are Markdown files in `docs/`. The Brazilian Portuguese version of a page has the same name in `docs/pt-BR/`; a page without one shows in English on the website.
+
+The first line of a translation notes the English version it was made from: `<!-- source: … -->`. After updating a translation, run `npm run check` in `docs-site/` and put the value it shows there.
+
+To see the website on your computer, run `npm ci && npm run dev` in `docs-site/`.

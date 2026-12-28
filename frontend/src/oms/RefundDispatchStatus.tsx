@@ -12,6 +12,7 @@ const TONE: Record<SalesOrderRefundDispatchState, string> = {
   check_by_hand: 'bg-warning/10 text-warning',
   failed: 'bg-danger/10 text-danger',
   not_needed: 'bg-ink/5 text-ink-3',
+  settled: 'bg-success/10 text-success',
 }
 
 /**

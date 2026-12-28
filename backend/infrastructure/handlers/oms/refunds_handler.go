@@ -144,7 +144,7 @@ func (h *Handler) toGenRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRef
 func toGenSalesOrderRefund(r omsDomain.SalesOrderRefund) genoms.SalesOrderRefund {
 	out := genoms.SalesOrderRefund{
 		Id: r.ID, SalesOrderId: r.SalesOrderID, LineItemId: r.LineItemID, ItemName: r.ItemName,
-		Quantity: r.Quantity, AmountMinorUnits: r.AmountMinorUnits, CurrencyCode: r.CurrencyCode,
+		Quantity: r.Quantity, AmountMinorUnits: r.AmountMinorUnits, GoodsMinorUnits: r.Goods(), CurrencyCode: r.CurrencyCode,
 		State: genoms.SalesOrderRefundState(r.State), Reason: r.Reason, Reference: r.Reference,
 		InvoiceId: r.InvoiceID, CreditNoteId: r.CreditNoteID, InvoicePaymentId: r.InvoicePaymentID, CreatedAt: r.CreatedAt,
 		AfterInvoiceIssued: r.AfterInvoiceIssued, CreditNoteDue: r.CreditNoteDue(),

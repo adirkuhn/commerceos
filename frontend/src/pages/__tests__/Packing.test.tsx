@@ -379,7 +379,7 @@ describe('Packing page', () => {
     await user.click(await screen.findByText('#1001'))
     await screen.findByText('Widget')
     await user.click(screen.getByRole('button', { name: 'Add item' }))
-    await user.type(screen.getByPlaceholderText('Scan or type SKU/barcode'), 'JAM-1{Enter}')
+    await user.type(screen.getByPlaceholderText('Scan or type SKU, barcode or name'), 'JAM-1{Enter}')
     await screen.findByText('Jam jar')
     await user.click(screen.getByRole('button', { name: 'Add to order' }))
 

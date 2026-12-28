@@ -114,6 +114,8 @@ export interface AddedItemChange {
   name: string
   skuCode: string
   quantity: number
+  // Per unit, VAT included as the shop prices it; 0 for a free item.
+  unitPriceMinor: number
 }
 
 export interface PackingChanges {
@@ -127,6 +129,12 @@ export interface PackingChanges {
 // packingChanges is every change to the order a packing session makes:
 // refunded lines, replaced lines and added items. What staff shipped
 // without is not a change -- the line is missing, nothing was added.
+// settlesMoney: the changes refund or charge something -- the review shows
+// what is paid back or still to pay (#335).
+export function settlesMoney(changes: PackingChanges): boolean {
+  return changes.refunded.length > 0 || changes.added.some(a => a.unitPriceMinor > 0)
+}
+
 export function packingChanges(lineItems: PickingSessionLineItem[], scans: PackScan[], skus: PackScanSKU[] = []): PackingChanges {
   const bySKU = skuIndex(skus)
   const refunded: RefundedLineChange[] = []
@@ -143,7 +151,7 @@ export function packingChanges(lineItems: PickingSessionLineItem[], scans: PackS
   for (const s of scans) {
     if ((s.action_type !== 'freebie' && s.action_type !== 'new_item') || s.shipped_without) continue
     const sku = bySKU.get(s.sku_id)
-    added.push({ scanId: s.id, kind: s.action_type, name: s.reason || sku?.product_name || '', skuCode: sku?.sku_code ?? '', quantity: s.quantity })
+    added.push({ scanId: s.id, kind: s.action_type, name: s.reason || sku?.product_name || '', skuCode: sku?.sku_code ?? '', quantity: s.quantity, unitPriceMinor: s.action_type === 'new_item' ? (s.price_minor_units ?? 0) : 0 })
   }
   return { refunded, replaced, added, count: refunded.length + replaced.length + added.length }
 }

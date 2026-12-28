@@ -40,12 +40,15 @@ const (
 	DispatchPaidByHand DispatchState = "paid_by_hand"
 	// DispatchNotNeeded: staff dismissed it, with a reason.
 	DispatchNotNeeded DispatchState = "not_needed"
+	// DispatchSettled: the items added with a price while packing cost
+	// as much as it, or more (#335): nothing is paid back or sent.
+	DispatchSettled DispatchState = "settled"
 )
 
 // DispatchStates lists every DispatchState.
 func DispatchStates() []DispatchState {
 	return []DispatchState{DispatchPending, DispatchPaidAutomatically, DispatchByHand, DispatchFailed,
-		DispatchCheckByHand, DispatchPaidByHand, DispatchNotNeeded}
+		DispatchCheckByHand, DispatchPaidByHand, DispatchNotNeeded, DispatchSettled}
 }
 
 // IsPaid: one of the two states that record the refund's negative payment.
@@ -256,6 +259,8 @@ func (r SalesOrderRefund) IdempotencyKey() string {
 // refund a release without dispatch states marked paid is paid by hand.
 func (r SalesOrderRefund) Dispatch() DispatchState {
 	switch {
+	case r.State == RefundStatePaid && r.DispatchState == DispatchSettled:
+		return DispatchSettled
 	case r.State == RefundStatePaid && !r.DispatchState.IsPaid():
 		return DispatchPaidByHand
 	case r.State == RefundStateDismissed:

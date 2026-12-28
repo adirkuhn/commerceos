@@ -47,7 +47,14 @@ type SalesOrderRefund struct {
 	LineItemID         *string
 	ItemName           string
 	Quantity           int64
+	// AmountMinorUnits is the money paid back, VAT included: what its
+	// route sends and the invoice's negative payment records.
+	// GoodsMinorUnits is the value of the items it gives back, what an
+	// invoice or credit note credits; it is more than AmountMinorUnits
+	// when items added with a price came off the refund (#335), else the
+	// same.
 	AmountMinorUnits   int64
+	GoodsMinorUnits    int64
 	CurrencyCode       string
 	State              RefundState
 	Reason             string
@@ -92,6 +99,16 @@ type SalesOrderRefund struct {
 	SendMode                RefundSendMode
 	RecheckDueAt            *time.Time
 	RecheckedAt             *time.Time
+}
+
+// Goods is the value of the items the refund gives back: GoodsMinorUnits,
+// or AmountMinorUnits for one recorded before the two were kept apart
+// (#335), when they were always the same.
+func (r SalesOrderRefund) Goods() int64 {
+	if r.GoodsMinorUnits == 0 {
+		return r.AmountMinorUnits
+	}
+	return r.GoodsMinorUnits
 }
 
 // IsOpen reports whether the customer is still owed this refund.

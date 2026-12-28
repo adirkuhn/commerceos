@@ -538,3 +538,19 @@ func TestMerge_aRefundCreditNoteIntoAnotherInvoicesLetsGoOfItsRefunds(t *testing
 	assert.Len(t, eventsOf(s.d.outbox, events.SalesOrderRefundUnlinked.Subject), 1)
 	assert.True(t, s.refundByID("r-1").CreditNoteDue())
 }
+
+// #335: items added with a price came off the refund, so less is paid
+// back -- the credit note still credits every refunded item.
+func TestRefundChanged_aRefundLessTheAddedItemsCreditsAllItsItems(t *testing.T) {
+	s := exampleOrder()
+	_, inv := s.issuedByHandWith(t)
+	r := s.afterIssue("r-1", "li-b", 1)
+	last := len(s.refunds.list) - 1
+	s.refunds.list[last].GoodsMinorUnits, s.refunds.list[last].AmountMinorUnits = r.AmountMinorUnits, 100
+
+	require.NoError(t, s.service(t).RefundChanged(shopCtx(), "r-1"))
+
+	notes := s.creditNotesOf(inv.ID)
+	require.Len(t, notes, 1)
+	assert.Equal(t, int64(-545), notes[0].Totals().Gross, "the item's whole value, not the 1.00 paid back")
+}
