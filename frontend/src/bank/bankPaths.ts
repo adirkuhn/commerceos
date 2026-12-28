@@ -3,6 +3,9 @@
 export const BANK_PATH = '/bank'
 export const MATCH_PARAM = 'tx'
 
+// What waits on the suspense account to be classified.
+export const TO_CLASSIFY_PATH = `${BANK_PATH}/to-classify`
+
 export function bankAccountPath(accountId: string): string {
   return `${BANK_PATH}/${encodeURIComponent(accountId)}`
 }

@@ -663,5 +663,64 @@
   },
   "bookedOn": {
     "note": "Deze datum valt in een afgesloten boekjaar of een ingediende btw-periode. De betaling wordt nu gekoppeld en geboekt op {{date}}."
+  },
+  "toClassify": {
+    "heading": "Te classificeren",
+    "intro": "Wat op de tussenrekening wacht: banktransacties die nog niets verklaart, en ingevoerde betalingen die op hun banktransactie wachten.",
+    "back": "Terug naar bankrekeningen",
+    "summary": "Tussenrekening",
+    "balance": "Saldo tussenrekening",
+    "bankTotal_one": "{{count}} open banktransactie",
+    "bankTotal_other": "{{count}} open banktransacties",
+    "paymentsTotal_one": "{{count}} wachtende betaling",
+    "paymentsTotal_other": "{{count}} wachtende betalingen",
+    "other": "Overige regels (journaal)",
+    "clear": "Niets wacht: de tussenrekening is leeg.",
+    "failed": "Er ging iets mis. Probeer het opnieuw.",
+    "cancel": "Annuleren",
+    "search": "Zoek document, relatie of notitie",
+    "tab": {
+      "bank": "Banktransacties",
+      "payments": "Wachtende betalingen"
+    },
+    "direction": {
+      "label": "Richting",
+      "all": "In en uit",
+      "in": "Geld in",
+      "out": "Geld uit"
+    },
+    "kind": {
+      "invoice": "Factuur",
+      "incoming": "Inkomend document"
+    },
+    "bank": {
+      "empty": "Geen open banktransacties.",
+      "date": "Datum",
+      "account": "Rekening",
+      "counterparty": "Tegenpartij",
+      "amount": "Bedrag",
+      "open": "Open"
+    },
+    "payments": {
+      "empty": "Geen betalingen wachten op hun banktransactie.",
+      "paidOn": "Betaald op",
+      "document": "Document",
+      "party": "Relatie",
+      "amount": "Bedrag",
+      "match": "Waarschijnlijke banktransactie",
+      "noMatch": "geen gevonden",
+      "actions": "Acties",
+      "matchAction": "Koppelen",
+      "matchOne": "Koppel {{document}} aan deze banktransactie",
+      "find": "Transactie zoeken",
+      "elsewhere": "Elders boeken"
+    },
+    "elsewhere": {
+      "title": "Elders boeken",
+      "intro": "{{document}} · {{party}}: deze betaling kwam op geen bankrekening van de winkel binnen. Boek haar op:",
+      "account": "Rekening",
+      "hint": "Bijvoorbeeld de privérekening van een vennoot als het privé is betaald, een lening of een kostenpost. Bank-, kas-, debiteuren-, crediteuren-, btw- en tussenrekeningen worden niet aangeboden.",
+      "book": "Boeken"
+    }
   }
 }

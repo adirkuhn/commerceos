@@ -545,6 +545,7 @@ PUT /api/v1/vat-frequency -> finance.vat_frequency.update
 POST /api/v1/vat-returns/:periodId/correction -> finance.vat_returns.correction
 POST /api/v1/vat-returns/:periodId/file -> finance.vat_returns.file
 POST /api/v1/vat-returns/filed-elsewhere -> finance.vat_returns.filed_elsewhere
+PUT /api/v1/waiting-payments/:kind/:payment_id/account -> finance.waiting_payment_account.update
 POST /api/v1/webhooks/v1/:tenant_id/:provider -> public
 POST /api/v1/webhooks/v1/:tenant_id/:provider/:token -> public
 DELETE /api/v1/whatsapp/conversations/:phone/messages -> messages.conversation_messages.delete

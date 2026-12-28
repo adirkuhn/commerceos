@@ -666,5 +666,64 @@
   },
   "bookedOn": {
     "note": "Esta data está em um exercício encerrado ou em um período de IVA já declarado. O pagamento é vinculado agora e lançado em {{date}}."
+  },
+  "toClassify": {
+    "heading": "A classificar",
+    "intro": "O que aguarda na conta transitória: transações bancárias que nada explica ainda, e pagamentos lançados que aguardam sua transação bancária.",
+    "back": "Voltar às contas bancárias",
+    "summary": "Conta transitória",
+    "balance": "Saldo da conta transitória",
+    "bankTotal_one": "{{count}} transação bancária em aberto",
+    "bankTotal_other": "{{count}} transações bancárias em aberto",
+    "paymentsTotal_one": "{{count}} pagamento aguardando",
+    "paymentsTotal_other": "{{count}} pagamentos aguardando",
+    "other": "Outros lançamentos (diário)",
+    "clear": "Nada aguarda: a conta transitória está zerada.",
+    "failed": "Algo deu errado. Tente novamente.",
+    "cancel": "Cancelar",
+    "search": "Buscar documento, parte ou nota",
+    "tab": {
+      "bank": "Transações bancárias",
+      "payments": "Pagamentos aguardando"
+    },
+    "direction": {
+      "label": "Direção",
+      "all": "Entradas e saídas",
+      "in": "Entradas",
+      "out": "Saídas"
+    },
+    "kind": {
+      "invoice": "Fatura",
+      "incoming": "Documento recebido"
+    },
+    "bank": {
+      "empty": "Nenhuma transação bancária em aberto.",
+      "date": "Data",
+      "account": "Conta",
+      "counterparty": "Contraparte",
+      "amount": "Valor",
+      "open": "Em aberto"
+    },
+    "payments": {
+      "empty": "Nenhum pagamento aguarda sua transação bancária.",
+      "paidOn": "Pago em",
+      "document": "Documento",
+      "party": "Parte",
+      "amount": "Valor",
+      "match": "Transação bancária provável",
+      "noMatch": "nenhuma encontrada",
+      "actions": "Ações",
+      "matchAction": "Conciliar",
+      "matchOne": "Conciliar {{document}} com esta transação bancária",
+      "find": "Buscar transação",
+      "elsewhere": "Lançar em outra conta"
+    },
+    "elsewhere": {
+      "title": "Lançar em outra conta",
+      "intro": "{{document}} · {{party}}: este pagamento não entrou em nenhuma conta bancária da loja. Lançar em:",
+      "account": "Conta",
+      "hint": "Por exemplo a conta particular de um sócio quando foi pago em particular, um empréstimo ou uma despesa. Contas de banco, caixa, clientes, fornecedores, IVA e transitória não são oferecidas.",
+      "book": "Lançar"
+    }
   }
 }

@@ -1,0 +1,193 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS To classify API
+  version: "1.0"
+  description: >
+    Admin-only (JWT). What waits on the suspense account to be classified:
+    bank transactions nothing is (fully) matched with, and payments
+    recorded on a sales invoice or an incoming document that no bank
+    transaction carries yet. Every role reads; owners and admins book a
+    waiting payment on another account, and so does a user whose group
+    holds the route's rule (finance.waiting_payment_account.update), else
+    403 READ_ONLY_ROLE. Needs the Financial module, else 404 MODULE_OFF. Amounts are
+    minor units; money in is positive, money out negative, unless a field
+    says otherwise. Only what is dated on or after the day the books start
+    is counted: the rest is not on the suspense account. The open bank
+    transactions themselves are listed by GET /bank-transactions?state=open;
+    a waiting payment is matched with one by POST
+    /bank-transactions/{id}/matches with payment_id.
+servers:
+  - url: /api/v1
+
+paths:
+  /suspense-account:
+    get:
+      operationId: getSuspenseAccount
+      summary: The suspense account's balance and what explains it
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SuspenseSummaryResponse' }
+
+  /waiting-payments:
+    get:
+      operationId: listWaitingPayments
+      summary: The payments that wait for their bank transaction, newest first
+      description: >
+        Each comes with the bank transaction that clearly pays it, when one
+        stands out (scored as GET /bank-transactions/search scores them);
+        match it with POST /bank-transactions/{id}/matches
+        (invoice_id or incoming_document_id, and payment_id).
+      parameters:
+        - { name: direction, in: query, schema: { type: string, enum: [in, out] } }
+        - { name: q, in: query, description: "text in the invoice's number or the document's reference, the party's name or the payment's note", schema: { type: string, maxLength: 200 } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WaitingPaymentListResponse' }
+
+  /waiting-payments/{kind}/{payment_id}/account:
+    parameters:
+      - { name: kind, in: path, required: true, schema: { $ref: '#/components/schemas/WaitingPaymentKind' } }
+      - { name: payment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: bookWaitingPaymentElsewhere
+      summary: Book a waiting payment on another account; no bank transaction will come
+      description: >
+        For a payment made privately, from a loan or lease, or written off.
+        The account must not hold money (bank, cash, money on its way) nor
+        be one the books post themselves (debtors, creditors, VAT,
+        suspense), nor archived: else 422 SUSPENSE_ACCOUNT_NOT_FOR_PAYMENT.
+        The payment then posts from the suspense account to that account
+        (invoices.payment.booked or incoming.payment.booked). 404
+        SUSPENSE_PAYMENT_NOT_FOUND when no payment of the kind waits with
+        that id; 409 PERIOD_LOCKED when its date is in a closed period.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BookElsewhereInput' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '204': { description: booked }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Totals:
+      type: object
+      required: [count, money_in_minor]
+      properties:
+        count: { type: integer }
+        money_in_minor: { type: integer, format: int64, description: money in positive, out negative }
+
+    SuspenseSummary:
+      type: object
+      required: [balance_minor, bank, payments, other_minor, clear]
+      properties:
+        account_id: { type: string, format: uuid, nullable: true, description: "the suspense account, for its lines in the journal; null without a chart" }
+        balance_minor: { type: integer, format: int64, description: "the account's balance, debit positive, as the journal shows it" }
+        bank: { $ref: '#/components/schemas/Totals' }
+        payments: { $ref: '#/components/schemas/Totals' }
+        other_minor: { type: integer, format: int64, description: "what neither list explains, debit positive: read the account's lines" }
+        clear: { type: boolean, description: nothing waits }
+
+    SuspenseSummaryResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SuspenseSummary' }
+
+    WaitingPaymentKind:
+      type: string
+      description: invoice -- on a sales invoice; incoming -- on an incoming document
+      enum: [invoice, incoming]
+
+    MatchReason:
+      type: string
+      enum: [rf, number, amount, iban, name, date, batch]
+
+    SuggestedTransaction:
+      type: object
+      required: [id, account_id, account_name, booking_date, amount_minor, open_minor, counterparty_name, description, reasons]
+      properties:
+        id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        account_name: { type: string }
+        booking_date: { type: string, format: date }
+        amount_minor: { type: integer, format: int64, description: with the transaction's sign }
+        open_minor: { type: integer, format: int64, description: what is still to be matched, with the transaction's sign }
+        counterparty_name: { type: string }
+        description: { type: string }
+        reasons:
+          type: array
+          items: { $ref: '#/components/schemas/MatchReason' }
+        booked_on: { type: string, format: date, nullable: true, description: "the first open day, when the transaction's date is in a closed period" }
+
+    WaitingPayment:
+      type: object
+      required: [kind, id, document_id, document_label, party_name, paid_on, amount_minor, money_in_minor, currency, note]
+      properties:
+        kind: { $ref: '#/components/schemas/WaitingPaymentKind' }
+        id: { type: string, format: uuid }
+        document_id: { type: string, format: uuid, description: the sales invoice or incoming document }
+        document_label: { type: string, description: "the invoice's number, the document's reference" }
+        party_id: { type: string, format: uuid, nullable: true, description: "the invoice's customer or the document's supplier" }
+        party_name: { type: string }
+        paid_on: { type: string, format: date }
+        amount_minor: { type: integer, format: int64, description: "as recorded on the document: positive a payment, negative paid back" }
+        money_in_minor: { type: integer, format: int64, description: the way the money went, in positive }
+        currency: { type: string }
+        note: { type: string }
+        match:
+          allOf: [{ $ref: '#/components/schemas/SuggestedTransaction' }]
+          nullable: true
+          description: the bank transaction that clearly pays it, if one stands out
+
+    WaitingPaymentListResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/WaitingPayment' }
+        meta:
+          type: object
+          required: [page, per_page, total]
+          properties:
+            page: { type: integer }
+            per_page: { type: integer }
+            total: { type: integer }
+
+    BookElsewhereInput:
+      type: object
+      required: [ledger_account_id]
+      additionalProperties: false
+      properties:
+        ledger_account_id: { type: string, format: uuid }
+
+    ErrorResponse:
+      type: object
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
