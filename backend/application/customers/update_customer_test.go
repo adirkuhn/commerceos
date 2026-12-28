@@ -218,3 +218,12 @@ func TestUpdateCustomer_shipToBillingOffGoesBackToTheDefault(t *testing.T) {
 	assert.False(t, c.ShipToBilling)
 	assert.Equal(t, "Main 1", c.Shipping.Address1)
 }
+
+// #344: carriers need an email, so a customer's cannot be emptied.
+func TestUpdateCustomer_emailCannotBeRemoved(t *testing.T) {
+	repo := &stubCustomerRepo{findResult: &customersDomain.Customer{ID: "c1", FirstName: "Ana", Email: "old@example.com"}}
+	uc := appcustomers.NewUpdateCustomerUseCase(newMockGormDB(t), repo, &memShippingRepo{}, &eventrecordtest.Outbox{})
+	_, err := uc.Execute(context.Background(), appcustomers.UpdateCustomerInput{ID: "c1", Email: patch.Of("")})
+	require.ErrorIs(t, err, customersDomain.ErrEmailRequired)
+	require.Empty(t, repo.updated)
+}

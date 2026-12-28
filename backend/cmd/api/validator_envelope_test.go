@@ -36,7 +36,7 @@ var groupsNotTried = map[string]string{
 // Their groups are built with middleware.OpenAPIValidator like the rest
 // (TestNoValidatorBypassesTheEnvelope). A route added there that can be
 // broken takes the spec off this list.
-var groupsWithNothingToBreak = []string{"bolconfirmations", "notifications", "reviews", "scanning", "setup", "whatsapp"}
+var groupsWithNothingToBreak = []string{"bolconfirmations", "emailchangeonline", "notifications", "reviews", "scanning", "setup", "whatsapp"}
 
 // superAdminAcrossTenants passes every role gate and, with no tenant, every
 // module gate (RequireModule), so a request reaches the contract check.

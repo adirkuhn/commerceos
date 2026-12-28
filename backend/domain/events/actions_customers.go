@@ -17,6 +17,16 @@ var (
 		"The customer confirmed a WhatsApp number, with its one-time code or by sending the shop a confirmation link from it; it is now their number and WhatsApp may reach them (#344). data: verification_id, method (code, link). The number is in the customer's contact history, not in the event.")
 	CustomerPhoneLinkCreated = defineAction("customers.customer.phone_link_created",
 		"A WhatsApp confirmation link was made for the customer: they confirm their number by sending the shop the message it opens (#344). data: verification_id.")
+	EmailChangeRequested = defineAction("customers.email_change.requested",
+		"A change of a customer's email address was asked; a confirmation link went to the new address, and the old one stays in use until staff approve (#344). data: customer_id. Addresses are in the request, not in the event.")
+	EmailChangeConfirmed = defineAction("customers.email_change.confirmed",
+		"The customer opened the confirmation link: the new address is theirs, and staff are asked to approve or refuse the change (#344). data: customer_id.")
+	EmailChangeApproved = defineAction("customers.email_change.approved",
+		"Staff approved an email change: the customer's email is now the new address, and the old address was told (#344). data: customer_id.")
+	EmailChangeRefused = defineAction("customers.email_change.refused",
+		"Staff refused an email change; the customer keeps the old address (#344). data: customer_id.")
+	EmailChangeCancelled = defineAction("customers.email_change.cancelled",
+		"An open email change was replaced by a newer one for the same customer (#344). data: customer_id.")
 	CustomerWhatsAppStopped = defineAction("customers.customer.whatsapp_stopped",
 		"The customer asked for no more WhatsApp messages: their number is no longer used until confirmed again, and shipment updates go by email (#344; changes: tracking_channel).")
 	CustomerDeleted = defineAction("customers.customer.deleted",

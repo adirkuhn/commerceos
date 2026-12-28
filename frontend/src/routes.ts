@@ -1,6 +1,6 @@
 import { createElement, type ComponentType } from 'react'
 import type { NavItem } from './types'
-import { BANK_TRANSACTION_PATH, LOT_PATH, REFUND_PATH, SHIPMENT_PATH, SKU_PATH } from './entities/entityTypes'
+import { BANK_TRANSACTION_PATH, EMAIL_CHANGE_PATH, LOT_PATH, REFUND_PATH, SHIPMENT_PATH, SKU_PATH } from './entities/entityTypes'
 
 import Home from './pages/Home'
 import Assistant from './pages/Assistant'
@@ -49,6 +49,7 @@ import BankTransactionRedirect from './pages/BankTransactionRedirect'
 import LotRedirect from './pages/LotRedirect'
 import ShipmentRedirect from './pages/ShipmentRedirect'
 import RefundRedirect from './pages/RefundRedirect'
+import EmailChangePage from './customers/emailChanges/EmailChangePage'
 import OverviewPage from './pages/reports/OverviewPage'
 import ProductPerformancePage from './pages/reports/ProductPerformancePage'
 import ProductPerformanceMatrixPage from './pages/reports/ProductPerformanceMatrixPage'
@@ -157,6 +158,9 @@ export const REDIRECT_ROUTES: PageRoute[] = [
   { nav: 'inventory', path: `${LOT_PATH}/*`, Component: LotRedirect },
   { nav: 'sales-orders', path: `${SHIPMENT_PATH}/*`, Component: ShipmentRedirect },
   { nav: 'sales-orders', path: `${REFUND_PATH}/*`, Component: RefundRedirect },
+  // Not a short link: a customer's email change request has its own page
+  // here, but no nav item of its own (#344).
+  { nav: 'customers', path: `${EMAIL_CHANGE_PATH}/*`, Component: EmailChangePage },
   { nav: 'sales-orders', path: `${OLD_ORDERS_PATH}/*`, Component: OldOrdersRedirect },
 ]
 

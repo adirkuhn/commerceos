@@ -25,7 +25,8 @@
     "provider-payout": "Repasse do provedor",
     "user": "Membro da equipe",
     "refund": "Reembolso",
-    "partner": "Sócio"
+    "partner": "Sócio",
+    "email-change": "Troca de e-mail"
   },
   "facts": {
     "clientNumber": "Nº do cliente",
@@ -88,7 +89,8 @@
     "role": "Função",
     "lastLogin": "Último acesso",
     "balance": "Saldo",
-    "statementBalance": "Segundo o extrato"
+    "statementBalance": "Segundo o extrato",
+    "oldEmail": "E-mail antigo"
   },
   "status": {
     "draft": "Rascunho",
@@ -125,7 +127,10 @@
     "reversed": "Estornado",
     "unmatched": "A conciliar",
     "partly": "Parcialmente conciliada",
-    "matched": "Conciliada"
+    "matched": "Conciliada",
+    "confirmed": "Confirmado",
+    "approved": "Aprovado",
+    "refused": "Recusado"
   },
   "terms": {
     "person": "Pessoa",

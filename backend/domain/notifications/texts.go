@@ -14,6 +14,7 @@ var Types = []Type{
 	TypeChannelSyncFailing, TypeChannelSyncRecovered,
 	TypeDeadLettersWaiting, TypeDeadLettersStale,
 	TypeQuoteAccepted, TypeQuoteRejected, TypeQuoteOrderFailed,
+	TypeEmailChangeConfirmed,
 	TypeOrderRuleFailed, TypeOrderRuleHeld, TypeOrderRuleHeldUnsettled,
 	TypeIncomingEmailFailing,
 	TypeBankConnectionFailing, TypeBankConsentExpiring,
@@ -226,6 +227,11 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.Dutch: {Title: "Mislukte automatische acties wachten nog steeds",
 			Message:    "{{count}} events zijn al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren.",
 			MessageOne: "1 event is al {{hours}} uur niet verwerkt. Neem contact op met support als dit blijft gebeuren."},
+	},
+	TypeEmailChangeConfirmed: {
+		locale.English:    {Title: "{{name}} wants a new email address", Message: "From {{old}} to {{new}}. The customer confirmed it; approve or refuse the change."},
+		locale.Portuguese: {Title: "{{name}} quer um novo e-mail", Message: "De {{old}} para {{new}}. O cliente confirmou; aprove ou recuse a troca."},
+		locale.Dutch:      {Title: "{{name}} wil een nieuw e-mailadres", Message: "Van {{old}} naar {{new}}. De klant heeft het bevestigd; keur de wijziging goed of af."},
 	},
 	TypeQuoteAccepted: {
 		locale.English:    {Title: "Quote {{number}} accepted", Message: "The customer accepted the quote online and signed it."},

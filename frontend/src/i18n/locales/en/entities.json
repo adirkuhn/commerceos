@@ -25,7 +25,8 @@
     "provider-payout": "Provider payout",
     "user": "Team member",
     "refund": "Refund",
-    "partner": "Partner"
+    "partner": "Partner",
+    "email-change": "Email change"
   },
   "facts": {
     "clientNumber": "Client no.",
@@ -88,7 +89,8 @@
     "role": "Role",
     "lastLogin": "Last login",
     "balance": "Balance",
-    "statementBalance": "Per bank statement"
+    "statementBalance": "Per bank statement",
+    "oldEmail": "Old email"
   },
   "status": {
     "draft": "Draft",
@@ -125,7 +127,10 @@
     "reversed": "Reversed",
     "unmatched": "To match",
     "partly": "Partly matched",
-    "matched": "Matched"
+    "matched": "Matched",
+    "confirmed": "Confirmed",
+    "approved": "Approved",
+    "refused": "Refused"
   },
   "terms": {
     "person": "Person",

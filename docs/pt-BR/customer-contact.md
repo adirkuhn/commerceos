@@ -1,4 +1,4 @@
-<!-- source: 67d176bc46cf -->
+<!-- source: bfc8ab103ce0 -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -57,9 +57,23 @@ Abra o cliente e use **Preferências de contato ▸ Atualizações de envio**. D
 
 **Preferências de contato ▸ Histórico de contato** lista cada alteração nas preferências de contato do cliente: o que mudou, o valor antes e depois, e quando. Os valores ficam no CommerceOS; o evento `customers.customer.contact_preference_changed` leva só a escolha.
 
+## Trocar o e-mail
+
+O e-mail do cliente é trocado por um pedido, para que ninguém leve as mensagens de outra pessoa para a própria caixa:
+
+1. Abra o cliente e escolha **Trocas de e-mail ▸ Trocar e-mail** (`contacts.customer_email_changes.create`). Informe o novo endereço.
+2. O novo endereço recebe um e-mail com um link (vale 48 horas). O cliente abre e escolhe **Confirmar**. Só abrir o link não faz nada, então um verificador de e-mail que abre links não confirma nada.
+3. A equipe recebe a notificação *… quer um novo e-mail*. Ela abre a página do próprio pedido, com o endereço antigo e o novo. Escolha **Aprovar** ou **Recusar**, com um motivo se quiser (`contacts.customer_email_changes.approve` / `.refuse`).
+4. Aprovado, o novo endereço passa a ser o e-mail do cliente, a troca fica no histórico de contato e o endereço antigo recebe um e-mail avisando.
+
+Até o pedido ser aprovado, o endereço antigo continua em uso. Um novo pedido substitui um que está aberto. Um link recusado, substituído ou vencido não confirma mais nada.
+
+**Pedidos em aberto mantêm o endereço com que foram feitos**, inclusive as etiquetas de envio: o pedido é o registro daquela venda. Pedidos novos e mensagens ao cliente usam o novo endereço.
+
+**O e-mail não pode ser removido.** As transportadoras precisam dele para avisar o cliente sobre o pacote, então salvar um cliente sem o e-mail que ele tinha é recusado. A equipe continua podendo editar o e-mail no formulário do cliente, porque conhece o cliente; o pedido é para trocas que o cliente pede.
+
 ## Próximos passos
 
 A issue [#344](https://github.com/adirkuhn/commerceos/issues/344) acrescenta, em etapas seguintes:
 
-- trocar o e-mail como um pedido que o cliente confirma e a equipe aprova
 - uma API para o servidor de uma loja virtual ler e alterar isso

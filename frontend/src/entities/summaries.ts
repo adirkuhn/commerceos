@@ -1,4 +1,4 @@
-import { getCustomer } from '../customers/api'
+import { getCustomer, getEmailChange } from '../customers/api'
 import { getSupplier } from '../suppliers/api'
 import { getProduct, getSKUSummary } from '../pms/api'
 import { getSalesOrder, getSalesOrderRefund } from '../oms/api'
@@ -35,7 +35,7 @@ import type { EntityType } from './entityTypes'
 // A fact on a card: its label (a key under entities:facts), and its value,
 // formatted by the card (money in minor units, a date, or plain text).
 export type FactLabel =
-  | 'clientNumber' | 'email' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
+  | 'clientNumber' | 'email' | 'oldEmail' | 'phone' | 'city' | 'country' | 'vatNumber' | 'sku' | 'variant' | 'price' | 'salePrice' | 'priceFrom' | 'variants'
   | 'customer' | 'subject' | 'date' | 'due' | 'validUntil' | 'expected' | 'total' | 'legalName' | 'chamberOfCommerce'
   | 'supplier' | 'inStock' | 'available' | 'kind' | 'rate' | 'courier' | 'period' | 'shipments' | 'invoice' | 'paidOn'
   | 'starts' | 'ends' | 'skus' | 'slug' | 'products' | 'conditions' | 'every' | 'next'
@@ -98,6 +98,16 @@ const loaders: Record<EntityType, Loader> = {
       title: c.display_name || joined(c.first_name, c.last_name) || c.email,
       facts: [...text('clientNumber', c.client_number), ...text('email', c.email), ...text('phone', c.billing?.phone), ...text('city', city),
         ...text('vatNumber', c.vat_number)],
+    }
+  },
+  async 'email-change'(token, id) {
+    // The new address, where the request stands, the address it replaces
+    // and whose it is; the customer's name is a nicety.
+    const e = await getEmailChange(token, id)
+    const name = await getCustomer(token, e.customer_id).then(c => c.display_name || joined(c.first_name, c.last_name), () => '')
+    return {
+      title: e.new_email, status: e.status,
+      facts: [...text('oldEmail', e.old_email), ...text('customer', name), ...date('date', e.created_at)],
     }
   },
   async supplier(token, id) {

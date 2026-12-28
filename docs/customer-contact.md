@@ -56,9 +56,23 @@ Open the customer and use **Contact preferences ▸ Shipment updates**. Owners a
 
 **Contact preferences ▸ Contact history** lists every change of a customer's contact preferences: what changed, the value before and after, and when. The values stay in CommerceOS; the event `customers.customer.contact_preference_changed` carries only the choice.
 
+## Changing an email address
+
+A customer's email is changed by a request, so nobody can move someone else's messages to their own inbox:
+
+1. Open the customer and choose **Email address changes ▸ Change email** (`contacts.customer_email_changes.create`). Enter the new address.
+2. The new address gets an email with a link (valid 48 hours). The customer opens it and chooses **Confirm**. Opening the link alone does nothing, so a mail scanner that opens links confirms nothing.
+3. Staff get a notification *… wants a new email address*. It opens the request's own page, with the old and new address. Choose **Approve** or **Refuse**, with a reason if you like (`contacts.customer_email_changes.approve` / `.refuse`).
+4. Approved, the new address becomes the customer's email, the change is in the contact history, and the old address gets an email saying so.
+
+Until a request is approved, the old address stays in use. A new request replaces an open one. A refused, replaced or expired link no longer confirms anything.
+
+**Open orders keep the address they were placed with**, including their shipping labels: the order is the record of that sale. New orders and messages to the customer use the new address.
+
+**An email cannot be removed.** Carriers need it to tell the customer about the parcel, so saving a customer without the email they had is refused. Editing the email in the customer form stays possible for staff, who know the customer; the request is for changes the customer asks for.
+
 ## Still to come
 
 Issue [#344](https://github.com/adirkuhn/commerceos/issues/344) adds, in later steps:
 
-- changing an email address as a request that the customer confirms and staff approve
 - an API for a webshop's server to read and change these

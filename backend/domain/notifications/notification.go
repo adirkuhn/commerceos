@@ -72,6 +72,10 @@ const (
 	TypeQuoteRejected    Type = "quotes.quote.rejected"
 	TypeQuoteOrderFailed Type = "quotes.quote.order_failed"
 
+	// TypeEmailChangeConfirmed: a customer confirmed a new email address;
+	// staff approve or refuse the change (#344).
+	TypeEmailChangeConfirmed Type = "customers.email_change.confirmed"
+
 	// TypeOrderRuleFailed: an order -> invoice rule could not make, issue
 	// or email an order's invoice (see application/orderrules).
 	TypeOrderRuleFailed Type = "invoices.order_rule.failed"

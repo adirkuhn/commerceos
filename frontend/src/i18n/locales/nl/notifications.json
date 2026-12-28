@@ -161,6 +161,14 @@
           "message": "De toegang die {{bank}} gaf, loopt af op {{date}}. Koppel opnieuw voor die datum om transacties te blijven ophalen."
         }
       }
+    },
+    "customers": {
+      "email_change": {
+        "confirmed": {
+          "title": "{{name}} wil een nieuw e-mailadres",
+          "message": "Van {{old}} naar {{new}}. De klant heeft het bevestigd; keur de wijziging goed of af."
+        }
+      }
     }
   }
 }

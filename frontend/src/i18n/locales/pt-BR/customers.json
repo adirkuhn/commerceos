@@ -264,5 +264,46 @@
     "set_one": "Definir idioma de {{count}} cliente",
     "set_other": "Definir idioma de {{count}} clientes",
     "failed": "Não foi possível definir o idioma"
+  },
+  "emailChanges": {
+    "title": "Trocas de e-mail",
+    "change": "Trocar e-mail",
+    "newEmail": "Novo e-mail",
+    "send": "Enviar link de confirmação",
+    "cancel": "Cancelar",
+    "hint": "O cliente recebe um link no novo endereço. Quando ele confirmar, você aprova a troca aqui. Até lá o endereço antigo continua.",
+    "none": "Nenhuma troca pedida",
+    "pageTitle": "Novo e-mail: {{email}}",
+    "customer": "Cliente",
+    "openCustomer": "Abrir cliente",
+    "oldEmail": "E-mail antigo",
+    "requested": "Pedido em",
+    "linkUntil": "Link vale até",
+    "confirmedAt": "Confirmado pelo cliente",
+    "decidedAt": "Decidido",
+    "reason": "Motivo",
+    "reasonLabel": "Motivo da recusa (opcional)",
+    "approve": "Aprovar",
+    "refuse": "Recusar",
+    "status": {
+      "pending": "Esperando o cliente",
+      "confirmed": "Esperando aprovação",
+      "approved": "Aprovado",
+      "refused": "Recusado",
+      "cancelled": "Substituído"
+    },
+    "explain": {
+      "pending": "Um link de confirmação foi para o novo endereço. Nada muda até o cliente confirmar e você aprovar.",
+      "confirmed": "O cliente confirmou o novo endereço. Aprove para torná-lo o e-mail dele; o endereço antigo é avisado. Pedidos em aberto mantêm o endereço com que foram feitos.",
+      "approved": "O e-mail do cliente é o novo endereço. O endereço antigo foi avisado.",
+      "refused": "O cliente manteve o endereço antigo.",
+      "cancelled": "Um pedido mais novo substituiu este."
+    }
+  },
+  "emailChangeOnline": {
+    "title": "Confirme seu novo e-mail",
+    "text": "Confirme que este é o seu novo e-mail. Depois a loja aprova a troca.",
+    "confirm": "Confirmar",
+    "done": "Obrigado: seu novo e-mail está confirmado. A loja vai aprovar a troca."
   }
 }
