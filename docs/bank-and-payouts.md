@@ -60,9 +60,18 @@ A payout report lists the sales, refunds and fees in each payout. Importing it:
 - books the provider's fees
 - links the sales in it to payments in CommerceOS
 
-A bank statement cannot do this, because it only shows the net amount. Upload reports regularly, for example once a month. There is no automatic import yet ([#329](https://github.com/adirkuhn/commerceos/issues/329)).
+A bank statement cannot do this, because it only shows the net amount. Stripe reports can be read automatically. Other providers' reports are uploaded by hand, for example once a month.
 
-**Stripe**
+**Stripe, automatically**
+
+1. Connect Stripe under **Integrations**, if it is not connected yet. CommerceOS reads the reports with that connection's key.
+2. Open **Bank ▸ Stripe**. Under **Payout reports**, pick the day to read payouts from, and click **Read automatically**.
+
+CommerceOS then asks Stripe for the report and reads it as an uploaded one. After that it reads the new days once a day. Each report starts a week before the last one ended, so a payout that settles late is still found. A long first period is read in parts of a month. **Sync now** takes the next step at once. **Stop reading** stops it; the payouts already read stay.
+
+If the section shows that the key may not read reports, give the key read access to reports and files in Stripe. This is needed for a restricted key. Stripe only makes these reports with live data.
+
+**Stripe, by hand**
 
 1. Open the [Payout reconciliation report](https://dashboard.stripe.com/reports/reconciliation). It needs automatic payouts to be on in Stripe.
 2. Choose the period. Start about a week before the first payout you need, so its sales are included.
@@ -71,11 +80,22 @@ A bank statement cannot do this, because it only shows the net amount. Upload re
 
 The file must have the columns `automatic_payout_id`, `automatic_payout_effective_at`, `balance_transaction_id`, `created`, `currency`, `gross`, `fee` and `reporting_category`. If you can choose columns, add `payment_intent_id` and `charge_id`: they make matching with orders more reliable.
 
-**Revolut and other providers**
+**Revolut**
+
+1. In Revolut Business, export the **Merchant reconciliation statement** of the merchant account as CSV. Start it before the first payout you need.
+2. Open **Bank ▸ Revolut Merchant ▸ Import payouts** and choose the file. No column mapping is needed.
+
+Revolut's rows name no payout. Each transfer out of the merchant balance ("Merchant payout to an internal account") is a payout. It pays out every sale and refund since the transfer before it. So:
+
+- A payout that started before the statement's first day is only partly in the file. It is skipped, and the result names it. Export a statement that starts earlier to read it.
+- Sales after the last transfer are not paid out yet. The next statement reads them.
+- Card payments at the till (POS) have no order in CommerceOS. They show as "No matching payment".
+
+**Other providers**
 
 1. Export a CSV of merchant transactions from the provider. The menu and column names depend on the provider.
 2. Check that each row has a **date, amount, payout ID and fee**. Without a payout ID the file cannot be used.
-3. Open **Bank ▸ Revolut Merchant ▸ Import payouts** and choose the file.
+3. Open the provider's account under **Bank ▸ Import payouts** and choose the file.
 4. The first time, choose which column holds what. The amount is the sale before fees. Also set the type column if there is one, so refunds, chargebacks and fees are recognised.
 
 **Good to know**
@@ -142,7 +162,7 @@ CommerceOS refuses an opening balance dated before the books start, in a closed 
 ## Monthly routine
 
 1. Check that the bank connection still works.
-2. Import the Stripe and Revolut payout reports.
+2. Import the Revolut merchant reconciliation statement. Check that the Stripe account shows no error under **Payout reports**.
 3. Match what is still open under **Bank**.
 4. Compare each bank balance with the bank.
 5. Check that provider balances are about a few days of sales.

@@ -16,6 +16,7 @@ import { BalanceCheckNote } from './BalanceCheckNote'
 import { DuplicatesPanel } from './DuplicatesPanel'
 import { ImportDialog } from './ImportDialog'
 import { PayoutsSection } from './PayoutsSection'
+import { PayoutSyncSection } from './PayoutSyncSection'
 import { MatchPanel, StateBadge } from './MatchPanel'
 import { ReviewList } from './ReviewList'
 import { TransactionForm } from './TransactionForm'
@@ -232,6 +233,7 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
       {account && !account.ledger_account_id && <p className="px-5 py-1.5 text-2xs text-ink-4 border-b border-line">{t('accounts.notBooked')}</p>}
       {account && <BalanceCheckNote token={token} accountId={id} currency={account.currency} reload={reload} onError={setError} />}
       <DuplicatesPanel token={token} accountId={id} reload={reload} onChanged={refresh} />
+      {account?.kind === 'payment_provider' && account.provider && <PayoutSyncSection token={token} accountId={id} provider={account.provider} onSynced={refresh} />}
       {account?.kind === 'payment_provider' && <PayoutsSection token={token} accountId={id} currency={account.currency} reload={reload} />}
       <div className="flex flex-wrap items-end gap-3 px-5 py-2.5 border-b border-line">
         <div role="group" aria-label={t('account.filter.label')} className="flex rounded-lg border border-line bg-raised p-0.5">

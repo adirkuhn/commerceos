@@ -24,6 +24,7 @@
     "csv": "CSV",
     "api": "Live connection",
     "stripe_payouts": "Stripe payout report",
+    "revolut_payouts": "Revolut merchant statement",
     "payouts_csv": "Payout CSV"
   },
   "accounts": {
@@ -574,6 +575,25 @@
       "two_sources": "Two sources"
     }
   },
+  "payoutSync": {
+    "heading": "Payout reports",
+    "loadFailed": "Could not load how payout reports are read.",
+    "failed": "Could not change how payout reports are read.",
+    "hint": "Read this account's payout reports automatically every day, from the day you pick. Payouts already here are not added again.",
+    "connection": "Connection",
+    "from": "Read payouts from",
+    "start": "Read automatically",
+    "on": "Read automatically through {{connection}} from {{from}}.",
+    "pending": "The provider is making the next report.",
+    "last": "Last read {{at}}, up to {{to}}.",
+    "never": "Not read yet.",
+    "behind": "Earlier days are still being read.",
+    "retry": "Tried again {{at}}.",
+    "run": "Sync now",
+    "stop": "Stop reading",
+    "noConnection": "Connect {{provider}} under Integrations to read its payout reports automatically.",
+    "off": "Payout reports are not read automatically."
+  },
   "payouts": {
     "heading": "Payouts",
     "loadFailed": "Could not load the payouts.",
@@ -618,7 +638,8 @@
     "rowsAdded_one": "{{count}} chargeback or other movement added to the account to match.",
     "rowsAdded_other": "{{count}} chargebacks or other movements added to the account to match.",
     "locked": "In a closed year or filed VAT period, kept but not booked: {{payouts}}.",
-    "skippedCurrency": "In another currency than the account's, not read: {{payouts}}."
+    "skippedCurrency": "In another currency than the account's, not read: {{payouts}}.",
+    "skippedIncomplete": "Only partly in this statement, not read: {{payouts}}. Export a statement starting before them to read them."
   },
   "linkPayment": {
     "action": "Link payment",

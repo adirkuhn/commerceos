@@ -101,9 +101,31 @@ func TestPayoutsFromFile_SkipsPayoutsInOtherCurrencies(t *testing.T) {
 	if len(got) != 1 || got[0].ExternalID != "po_eur" {
 		t.Fatalf("payouts = %+v", got)
 	}
-	want := []SkippedPayout{{ExternalID: "po_usd", Currency: "USD"}, {ExternalID: "po_mixed", Currency: "GBP"}}
+	want := []SkippedPayout{{ExternalID: "po_usd", Currency: "USD", Reason: SkipOtherCurrency}, {ExternalID: "po_mixed", Currency: "GBP", Reason: SkipOtherCurrency}}
 	if len(skipped) != 2 || skipped[0] != want[0] || skipped[1] != want[1] {
 		t.Errorf("skipped = %+v, want %+v", skipped, want)
+	}
+}
+
+// #329: a Revolut statement starting in the middle of a payout holds only
+// part of it: left out, not booked short.
+func TestPayoutsFromFile_SkipsIncompletePayouts(t *testing.T) {
+	d := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	line := bankfile.PayoutLine{ID: "a", Kind: bankfile.PayoutCharge, Date: d, Gross: 1000, Currency: "EUR"}
+	part := bankfile.Payout{ID: "po_part", Date: d, Currency: "EUR", Lines: []bankfile.PayoutLine{line}, Incomplete: true}
+	whole := bankfile.Payout{ID: "po_whole", Date: d, Currency: "EUR", Lines: []bankfile.PayoutLine{line}}
+	got, skipped, err := PayoutsFromFile(provider, []bankfile.Payout{part, whole}, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].ExternalID != "po_whole" {
+		t.Fatalf("payouts = %+v", got)
+	}
+	if len(skipped) != 1 || skipped[0] != (SkippedPayout{ExternalID: "po_part", Currency: "EUR", Reason: SkipIncomplete}) {
+		t.Errorf("skipped = %+v", skipped)
+	}
+	if _, _, err := PayoutsFromFile(provider, []bankfile.Payout{part}, d); !errors.Is(err, ErrPayoutsIncomplete) {
+		t.Errorf("only a part: err = %v, want ErrPayoutsIncomplete", err)
 	}
 }
 
@@ -123,8 +145,10 @@ func (knownPayouts) ListPayouts(context.Context, string, int, int) ([]PayoutSumm
 	return nil, 0, nil
 }
 func (knownPayouts) GetPayout(context.Context, string) (*ProviderPayout, error) { return nil, nil }
-func (knownPayouts) PayoutsByIDs(context.Context, []string) ([]ProviderPayout, error) { return nil, nil }
-func (knownPayouts) ImportPayouts(context.Context, string) ([]string, error)    { return nil, nil }
+func (knownPayouts) PayoutsByIDs(context.Context, []string) ([]ProviderPayout, error) {
+	return nil, nil
+}
+func (knownPayouts) ImportPayouts(context.Context, string) ([]string, error) { return nil, nil }
 
 func TestPayoutFinder(t *testing.T) {
 	f := PayoutFinder{Repo: knownPayouts{"po_2": "id-2"}}

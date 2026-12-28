@@ -354,8 +354,8 @@ func (s *Service) Preview(ctx context.Context, data []byte, accountID string) (*
 	if err := checkFile(data); err != nil {
 		return nil, err
 	}
-	if bankfile.IsPayoutReport(data) {
-		return &Preview{Format: string(bankfile.StripePayouts)}, nil
+	if f, ok := bankfile.PayoutFormat(data); ok {
+		return &Preview{Format: string(f)}, nil
 	}
 	_, format, err := bankfile.Parse(data)
 	switch {

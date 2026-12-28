@@ -5,7 +5,7 @@ import type {
   BankAccount, BankAccountInput, BankBalanceCheckResult, BankConnection, BankDuplicatePair, BankSyncResult, BankConnectionSettings, ConnectableBank, ConnectionAvailability, BankImport, BankRule, BankRuleInput, BankTransaction, BankTransactionInput, CsvMapping,
   BatchProblem, ConfirmResult, ProposalPage, ProposalRun, RevolutPayOptions, ImportPreview, LinkInput, Matches, PaidLink, Payee, PaymentBatch, PaymentBatchInput, Payout, PayoutBooking, PayoutBookingInput, Suggestions,
   PaymentDuplicateKind, PaymentDuplicatePair, PaymentSearchFilter, PaymentSearchPage, TransactionFilter, TransactionPage,
-  PayoutImportResult, PayoutPage, ProviderPayoutDetail,
+  PayoutImportResult, PayoutPage, PayoutSync, ProviderPayoutDetail,
 } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
@@ -153,6 +153,31 @@ export function importStatement(token: string, file: File, accountId: string, ma
 /** Reads a payment provider's payout report into its account, booking what it can. */
 export function importPayouts(token: string, file: File, accountId: string): Promise<PayoutImportResult> {
   return formRequest<PayoutImportResult>(`${account(accountId)}/payouts`, token, file, '')
+}
+
+/** How the provider account reads its payout reports automatically; null when it does not. */
+export async function getPayoutSync(token: string, accountId: string): Promise<PayoutSync | null> {
+  try {
+    return await codedRequest<PayoutSync>('GET', `${account(accountId)}/payout-sync`, token)
+  } catch (e) {
+    if (e instanceof CodedApiError && e.code === 'PAYOUT_SYNC_NOT_FOUND') return null
+    throw e
+  }
+}
+
+/** Reads the account's payout reports through the connection, from syncFrom (YYYY-MM-DD) on. */
+export function setPayoutSync(token: string, accountId: string, connectionId: string, syncFrom: string): Promise<PayoutSync> {
+  return codedRequest<PayoutSync>('PUT', `${account(accountId)}/payout-sync`, token, { connection_id: connectionId, sync_from: syncFrom })
+}
+
+/** Stops reading the account's payout reports automatically. */
+export function deletePayoutSync(token: string, accountId: string): Promise<void> {
+  return codedRequest<void>('DELETE', `${account(accountId)}/payout-sync`, token)
+}
+
+/** Takes the next step now: asks for a report, or reads the one being made. */
+export function runPayoutSync(token: string, accountId: string): Promise<PayoutSync> {
+  return codedRequest<PayoutSync>('POST', `${account(accountId)}/payout-sync/run`, token)
 }
 
 /** A page of a provider account's payouts, latest first. */

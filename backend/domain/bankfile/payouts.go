@@ -42,6 +42,9 @@ type Payout struct {
 	Date     time.Time
 	Currency string
 	Lines    []PayoutLine
+	// Incomplete: the report holds only part of the movements the payout
+	// paid out (a Revolut statement starting in the middle of one).
+	Incomplete bool
 }
 
 // PayoutLine is one movement a payout settles. Gross is what it did to
@@ -83,7 +86,8 @@ var stripeCategories = map[string]PayoutKind{
 }
 
 // ParsePayouts reads a payout report, recognising its format from the
-// content: today Stripe's itemized payout reconciliation report.
+// content: Stripe's itemized payout reconciliation report or Revolut's
+// merchant reconciliation statement.
 // Movements not paid out yet (no payout) are left out. Payouts come in the
 // order the file first names them, their movements in file order.
 func ParsePayouts(data []byte) ([]Payout, Format, error) {
@@ -91,11 +95,15 @@ func ParsePayouts(data []byte) ([]Payout, Format, error) {
 		return nil, "", ErrInvalid
 	}
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
-	if !isStripePayouts(trimmed) {
-		return nil, "", ErrUnknownFormat
+	switch {
+	case isStripePayouts(trimmed):
+		out, err := parseStripePayouts(trimmed)
+		return out, StripePayouts, err
+	case isRevolutPayouts(trimmed):
+		out, err := parseRevolutPayouts(trimmed)
+		return out, RevolutPayouts, err
 	}
-	out, err := parseStripePayouts(trimmed)
-	return out, StripePayouts, err
+	return nil, "", ErrUnknownFormat
 }
 
 func parseStripePayouts(data []byte) ([]Payout, error) {
@@ -313,8 +321,22 @@ func (g *payoutGroups) list() []Payout {
 	return out
 }
 
+// PayoutFormat is the format of a payout report ParsePayouts recognises;
+// ok false for any other file.
+func PayoutFormat(data []byte) (Format, bool) {
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
+	switch {
+	case isStripePayouts(trimmed):
+		return StripePayouts, true
+	case isRevolutPayouts(trimmed):
+		return RevolutPayouts, true
+	}
+	return "", false
+}
+
 // IsPayoutReport says whether data is a payout report ParsePayouts
 // recognises.
 func IsPayoutReport(data []byte) bool {
-	return isStripePayouts(bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))))
+	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
+	return isStripePayouts(trimmed) || isRevolutPayouts(trimmed)
 }

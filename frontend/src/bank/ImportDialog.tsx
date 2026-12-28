@@ -243,9 +243,14 @@ function PayoutImportSummary({ result }: { result: PayoutImportResult }) {
       {b && b.unlinked > 0 && <li className="text-warning">{t('payouts.unlinkedCount', { count: b.unlinked })}</li>}
       {b && b.rows_added > 0 && <li>{t('payouts.rowsAdded', { count: b.rows_added })}</li>}
       {b && b.locked.length > 0 && <li className="text-warning">{t('payouts.locked', { payouts: b.locked.join(', ') })}</li>}
-      {result.skipped.length > 0 && (
+      {result.skipped.some(s => s.reason !== 'incomplete') && (
         <li className="text-warning">
-          {t('payouts.skippedCurrency', { payouts: result.skipped.map(s => `${s.external_id} (${s.currency})`).join(', ') })}
+          {t('payouts.skippedCurrency', { payouts: result.skipped.filter(s => s.reason !== 'incomplete').map(s => `${s.external_id} (${s.currency})`).join(', ') })}
+        </li>
+      )}
+      {result.skipped.some(s => s.reason === 'incomplete') && (
+        <li className="text-warning">
+          {t('payouts.skippedIncomplete', { payouts: result.skipped.filter(s => s.reason === 'incomplete').map(s => s.external_id).join(', ') })}
         </li>
       )}
     </ul>

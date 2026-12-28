@@ -368,7 +368,7 @@ export interface TransactionPage {
   meta: { total: number; page: number; per_page: number }
 }
 
-export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv' | 'api' | 'stripe_payouts' | 'payouts_csv'
+export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv' | 'api' | 'stripe_payouts' | 'payouts_csv' | 'revolut_payouts'
 
 export interface BankImport {
   id: string
@@ -635,5 +635,22 @@ export interface PayoutImportResult {
   payouts: ProviderPayout[]
   booking: PayoutBookingResult | null
   /** Payouts in another currency than the account's: not read. */
-  skipped: { external_id: string; currency: string }[]
+  /** currency: in another currency than the account's; incomplete: the report holds only part of the payout. */
+  skipped: { external_id: string; currency: string; reason: 'currency' | 'incomplete' }[]
+}
+
+/** A provider account reading its payout reports automatically (#329). */
+export interface PayoutSync {
+  account_id: string
+  connection_id: string
+  sync_from: string
+  synced_to?: string
+  /** The last report stopped before the provider's latest data: more follows. */
+  behind: boolean
+  /** The provider is making a report. */
+  pending: boolean
+  last_synced_at?: string
+  last_error_code?: string
+  failures: number
+  next_attempt_at?: string
 }

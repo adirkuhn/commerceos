@@ -427,7 +427,7 @@ func TestImportPayouts_PayoutsInAnotherCurrencyAreSkippedAndNamed(t *testing.T) 
 	got, err := svc.ImportPayouts(shopCtx(), d.stripe.ID, bankingapp.Upload{Data: []byte(report)})
 	require.NoError(t, err)
 	assert.Equal(t, 1, got.Added)
-	assert.Equal(t, []banking.SkippedPayout{{ExternalID: "po_USD", Currency: "USD"}}, got.Skipped)
+	assert.Equal(t, []banking.SkippedPayout{{ExternalID: "po_USD", Currency: "USD", Reason: banking.SkipOtherCurrency}}, got.Skipped)
 	assert.Len(t, d.payouts.all, 1)
 }
 

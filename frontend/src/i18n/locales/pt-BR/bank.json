@@ -24,6 +24,7 @@
     "csv": "CSV",
     "api": "Conexão direta",
     "stripe_payouts": "Relatório de repasses da Stripe",
+    "revolut_payouts": "Extrato de conciliação do Revolut Merchant",
     "payouts_csv": "CSV de repasses"
   },
   "accounts": {
@@ -574,6 +575,25 @@
       "two_sources": "Duas fontes"
     }
   },
+  "payoutSync": {
+    "heading": "Relatórios de repasse",
+    "loadFailed": "Não foi possível carregar como os relatórios de repasse são lidos.",
+    "failed": "Não foi possível mudar como os relatórios de repasse são lidos.",
+    "hint": "Leia os relatórios de repasse desta conta automaticamente todo dia, a partir do dia que você escolher. Repasses que já estão aqui não são adicionados de novo.",
+    "connection": "Conexão",
+    "from": "Ler repasses a partir de",
+    "start": "Ler automaticamente",
+    "on": "Lidos automaticamente pela conexão {{connection}} desde {{from}}.",
+    "pending": "O provedor está gerando o próximo relatório.",
+    "last": "Última leitura {{at}}, até {{to}}.",
+    "never": "Ainda não lido.",
+    "behind": "Os dias anteriores ainda estão sendo lidos.",
+    "retry": "Nova tentativa {{at}}.",
+    "run": "Sincronizar agora",
+    "stop": "Parar de ler",
+    "noConnection": "Conecte {{provider}} em Integrações para ler seus relatórios de repasse automaticamente.",
+    "off": "Os relatórios de repasse não são lidos automaticamente."
+  },
   "payouts": {
     "heading": "Repasses",
     "loadFailed": "Não foi possível carregar os repasses.",
@@ -620,7 +640,8 @@
     "rowsAdded_many": "{{count}} estornos ou outros movimentos adicionados à conta para conciliar.",
     "rowsAdded_other": "{{count}} estornos ou outros movimentos adicionados à conta para conciliar.",
     "locked": "Em um ano fechado ou período de IVA declarado, mantidos mas não lançados: {{payouts}}.",
-    "skippedCurrency": "Em outra moeda que a da conta, não lidos: {{payouts}}."
+    "skippedCurrency": "Em outra moeda que a da conta, não lidos: {{payouts}}.",
+    "skippedIncomplete": "Só em parte neste extrato, não lidos: {{payouts}}. Exporte um extrato que comece antes deles para lê-los."
   },
   "linkPayment": {
     "action": "Vincular pagamento",
