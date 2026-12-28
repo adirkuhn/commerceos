@@ -17,6 +17,11 @@ export interface BankAccount {
   ledger_account_id: string | null
   balance_minor: number
   statement_balance_minor: number | null
+  /** Of what the statement says more than the books: the part from before
+   *  the books start that no opening balance covers (#327). */
+  missing_opening_minor: number
+  /** The rest: transactions since the books start not booked (yet). */
+  unbooked_minor: number
   transactions: number
   last_import_at: string | null
   created_at: string

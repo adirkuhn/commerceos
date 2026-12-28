@@ -44,6 +44,8 @@
     "balanceHint": "Its ledger account's balance in the books, from the day the books start.",
     "perStatement": "Per statement",
     "unbooked": "not booked yet",
+    "missingOpening": "no opening balance: from before the books start",
+    "setOpening": "Set the opening balance",
     "inBooks": "In the books",
     "inBooksHint": "Every payment and payout booked on this account"
   },

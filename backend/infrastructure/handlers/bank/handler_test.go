@@ -47,7 +47,7 @@ type fakeSvc struct {
 func newFake() *fakeSvc {
 	return &fakeSvc{
 		cleanup:  30,
-		accounts: map[string]banking.Summary{"acc-1": {Account: banking.Account{ID: "acc-1", Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true}, BalanceMinor: 1250, StatementBalanceMinor: ptrInt64(1700), Transactions: 2}},
+		accounts: map[string]banking.Summary{"acc-1": {Account: banking.Account{ID: "acc-1", Name: "Main", Kind: banking.KindBank, IBAN: "NL91ABNA0417164300", Currency: "EUR", Active: true}, BalanceMinor: 1250, StatementBalanceMinor: ptrInt64(1700), MissingOpeningMinor: 300, UnbookedMinor: 150, Transactions: 2}},
 		txs: map[string]banking.Transaction{
 			"tx-1": {ID: "tx-1", AccountID: "acc-1", BookingDate: day, AmountMinor: -450, Description: "coffee", Source: banking.SourceManual},
 			"tx-2": {ID: "tx-2", AccountID: "acc-1", BookingDate: day, AmountMinor: 1700, Source: banking.SourceFile},
@@ -305,3 +305,16 @@ func TestUndoImport(t *testing.T) {
 }
 
 func ptrInt64(v int64) *int64 { return &v }
+
+// #327: the account says how much of its statement is a missing opening
+// balance and how much is not booked yet.
+func TestGetAccount_SplitsTheStatementDifference(t *testing.T) {
+	w := do(t, router(newFake()), http.MethodGet, "/api/v1/bank-accounts/acc-1", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	var body struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+	assert.EqualValues(t, 300, body.Data["missing_opening_minor"])
+	assert.EqualValues(t, 150, body.Data["unbooked_minor"])
+}

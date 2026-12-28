@@ -101,6 +101,8 @@ func TestBankingRepo_BalanceIsTheLedgerBalance(t *testing.T) {
 		require.NotNil(t, s.StatementBalanceMinor)
 		assert.Equal(t, int64(100000+9700-450-2000), *s.StatementBalanceMinor, "the opening balance and the statement since the opening date")
 		assert.Equal(t, 5, s.Transactions)
+		assert.Zero(t, s.MissingOpeningMinor, "the opening balance entry covers it (#327)")
+		assert.Equal(t, int64(-450-2000), s.UnbookedMinor, "the bank cost and the money to the till")
 
 		s, err = repo.GetAccount(ctx, till.ID)
 		require.NoError(t, err)
@@ -174,6 +176,58 @@ func TestBankingRepo_BalanceWithoutLedgerCountsFromTheOpeningDate(t *testing.T) 
 		s, err = repo.GetAccount(ctx, undated.ID)
 		require.NoError(t, err)
 		assert.Equal(t, int64(700+5), s.BalanceMinor, "no opening date: from the books' start")
+		return nil
+	}))
+}
+
+// #327: every transaction since the books start is booked, but no opening
+// balance was entered: what the statement says more is the part from
+// before the start, not anything left to book.
+func TestBankingRepo_AMissingOpeningBalanceIsNotUnbooked(t *testing.T) {
+	t.Parallel()
+	gdb := newIntegrationDB(t)
+	repo := repositories.NewBankingRepo(gdb)
+	tid, ctx := newTestTenant()
+
+	require.NoError(t, tenant.WithTenant(ctx, gdb, func(ctx context.Context) error {
+		raw := func(q string, out any, args ...any) { require.NoError(t, tx(ctx).Raw(q, args...).Scan(out).Error) }
+		exec := func(q string, args ...any) { require.NoError(t, tx(ctx).Exec(q, args...).Error) }
+		var bankLA, sales string
+		raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '1100', 'Bank', 'liquid_assets') RETURNING id`, &bankLA, tid)
+		raw(`INSERT INTO ledger_accounts (tenant_id, code, name, type) VALUES (?, '8000', 'Sales', 'revenue') RETURNING id`, &sales, tid)
+		main := bankAccount(t, ctx, repo, tid, banking.AccountInput{Name: "Main", Kind: banking.KindBank, Currency: "EUR", Active: true})
+		exec(`UPDATE financial_accounts SET ledger_account_id = ? WHERE id = ?`, bankLA, main.ID)
+		exec(`INSERT INTO bookkeeping_settings (tenant_id, books_from) VALUES (?, '2026-01-01')`, tid)
+		txn := func(date string, amount int64) {
+			d, err := time.Parse(time.DateOnly, date)
+			require.NoError(t, err)
+			require.NoError(t, repo.CreateTransaction(ctx, &banking.Transaction{TenantID: tid, AccountID: main.ID, BookingDate: d, AmountMinor: amount, Source: banking.SourceManual}))
+		}
+		book := func(date string, amount int64) {
+			var id string
+			raw(`INSERT INTO journal_entries (tenant_id, kind, entry_date) VALUES (?, 'manual', ?) RETURNING id`, &id, tid, date)
+			exec(`INSERT INTO journal_lines (tenant_id, entry_id, position, ledger_account_id, amount_minor) VALUES (?, ?, 0, ?, ?), (?, ?, 1, ?, ?)`,
+				tid, id, bankLA, amount, tid, id, sales, -amount)
+		}
+		txn("2025-11-03", 30000) // before the books start
+		txn("2025-12-12", 20000)
+		txn("2026-01-10", 1500) // since: booked
+		book("2026-01-10", 1500)
+
+		s, err := repo.GetAccount(ctx, main.ID)
+		require.NoError(t, err)
+		require.NotNil(t, s.StatementBalanceMinor)
+		assert.Equal(t, int64(51500), *s.StatementBalanceMinor)
+		assert.Equal(t, int64(1500), s.BalanceMinor)
+		assert.Equal(t, int64(50000), s.MissingOpeningMinor, "the part from before the books start")
+		assert.Zero(t, s.UnbookedMinor, "nothing since the start is left to book")
+
+		// One since the start not booked yet: both parts.
+		txn("2026-01-20", -700)
+		s, err = repo.GetAccount(ctx, main.ID)
+		require.NoError(t, err)
+		assert.Equal(t, int64(50000), s.MissingOpeningMinor)
+		assert.Equal(t, int64(-700), s.UnbookedMinor)
 		return nil
 	}))
 }

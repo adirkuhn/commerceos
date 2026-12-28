@@ -44,6 +44,8 @@
     "balanceHint": "O saldo da conta contábil nos livros, a partir da data de início da contabilidade.",
     "perStatement": "Pelo extrato",
     "unbooked": "ainda não lançado",
+    "missingOpening": "sem saldo de abertura: de antes do início da contabilidade",
+    "setOpening": "Informar o saldo de abertura",
     "inBooks": "Na contabilidade",
     "inBooksHint": "Todos os pagamentos e repasses lançados nesta conta"
   },

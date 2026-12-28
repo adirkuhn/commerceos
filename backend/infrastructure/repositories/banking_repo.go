@@ -137,8 +137,10 @@ func bankingWriteErr(op string, err error) error {
 type accountSummaryRow struct {
 	Account         financialAccountModel `gorm:"embedded"`
 	LedgerMinor     *int64
-	StatementMinor  int64
-	SinceStartMinor int64
+	StatementMinor    int64
+	BeforeStartMinor  int64
+	OpeningEntryMinor int64
+	SinceStartMinor   int64
 	Statements      int
 	Booked          int
 	LastImportAt    *time.Time
@@ -150,7 +152,10 @@ type accountSummaryRow struct {
 //     dated before the books start other than the opening balance and
 //     its reversal (before_start, read once); null without a ledger
 //     account.
-//   - statement_minor: its transactions from its opening date on.
+//   - statement_minor: its transactions from its opening date on;
+//     before_start_minor the part of them dated before the books start.
+//   - opening_entry_minor: what the opening balance entries (and their
+//     reversals) put on its ledger account (#327).
 //   - since_start_minor: its transactions less the transfers out of it to
 //     other accounts (a provider's payouts), from the day its opening
 //     balance is dated on: its opening date, else the books' start. An
@@ -175,6 +180,13 @@ const summarySQL = `WITH before_start AS MATERIALIZED (
 			- COALESCE((SELECT b.minor FROM before_start b WHERE b.ledger_account_id = fa.ledger_account_id), 0)
 		END AS ledger_minor,
 		COALESCE(st.statement_minor, 0) AS statement_minor,
+		COALESCE(st.before_start_minor, 0) AS before_start_minor,
+		CASE WHEN fa.ledger_account_id IS NULL THEN 0 ELSE
+			COALESCE((SELECT SUM(l.amount_minor) FROM journal_lines l
+				JOIN journal_entries e ON e.id = l.entry_id
+				LEFT JOIN journal_entries o ON o.id = e.reverses_entry_id
+				WHERE l.tenant_id = fa.tenant_id AND l.ledger_account_id = fa.ledger_account_id
+					AND (e.kind = 'opening' OR o.kind = 'opening')), 0) END AS opening_entry_minor,
 		COALESCE(st.since_start_minor, 0) - COALESCE(tr.since_start_minor, 0) AS since_start_minor,
 		st.n AS statements,
 		tr.n + CASE WHEN fa.ledger_account_id IS NULL THEN 0 ELSE
@@ -186,6 +198,8 @@ const summarySQL = `WITH before_start AS MATERIALIZED (
 	CROSS JOIN LATERAL (SELECT COALESCE(fa.opening_date, bs.books_from) AS day) since
 	CROSS JOIN LATERAL (SELECT COUNT(*) AS n,
 			SUM(t.amount_minor) FILTER (WHERE fa.opening_date IS NULL OR t.booking_date >= fa.opening_date) AS statement_minor,
+			SUM(t.amount_minor) FILTER (WHERE (fa.opening_date IS NULL OR t.booking_date >= fa.opening_date)
+				AND t.booking_date < bs.books_from) AS before_start_minor,
 			SUM(t.amount_minor) FILTER (WHERE since.day IS NULL OR t.booking_date >= since.day) AS since_start_minor
 		FROM bank_transactions t WHERE t.tenant_id = fa.tenant_id AND t.account_id = fa.id) st
 	CROSS JOIN LATERAL (SELECT COUNT(*) AS n,
@@ -211,6 +225,7 @@ func (r *BankingRepo) summaries(tx *gorm.DB, where string, args ...any) ([]banki
 	out := make([]banking.Summary, len(rows))
 	for i, row := range rows {
 		out[i] = banking.NewSummary(accountFromModel(row.Account), banking.Figures{LedgerMinor: row.LedgerMinor, StatementMinor: row.StatementMinor,
+			BeforeStartMinor: row.BeforeStartMinor, OpeningEntryMinor: row.OpeningEntryMinor,
 			SinceStartMinor: row.SinceStartMinor, Statements: row.Statements, Booked: row.Booked}, row.LastImportAt)
 	}
 	return out, nil

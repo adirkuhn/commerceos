@@ -62,7 +62,7 @@ describe('BankAccounts', () => {
 
   it('shows the statement beside the books when part of it is not booked', async () => {
     vi.mocked(api.listAccounts).mockResolvedValue([
-      bankAccount({ ledger_account_id: 'la-1', balance_minor: 125000, statement_balance_minor: 124550 }),
+      bankAccount({ ledger_account_id: 'la-1', balance_minor: 125000, statement_balance_minor: 124550, unbooked_minor: -450 }),
       bankAccount({ id: 'acc-2', name: 'Savings', iban: '', ledger_account_id: 'la-2', balance_minor: 5000, statement_balance_minor: 5000 }),
     ])
     renderAt(<BankAccounts token="t" onOpen={vi.fn()} />, '/bank')
@@ -73,6 +73,23 @@ describe('BankAccounts', () => {
     const savings = screen.getByText('Savings').closest('button')!
     expect(within(savings).queryByText(/not booked/)).toBeNull()
     expect(within(savings).queryByText(/Per statement/)).toBeNull()
+  })
+
+  // #327: all since the books start is booked; the gap is from before it.
+  it('says an opening balance is missing, not that something is unbooked', async () => {
+    vi.mocked(api.listAccounts).mockResolvedValue([
+      bankAccount({ ledger_account_id: 'la-1', balance_minor: 1500, statement_balance_minor: 51500, missing_opening_minor: 50000, unbooked_minor: 0 }),
+      bankAccount({ id: 'acc-2', name: 'Savings', iban: '', ledger_account_id: 'la-2', balance_minor: 1500, statement_balance_minor: 50800, missing_opening_minor: 50000, unbooked_minor: -700 }),
+    ])
+    renderAt(<BankAccounts token="t" onOpen={vi.fn()} />, '/bank')
+
+    const main = (await screen.findByText('Main account')).closest('button')!
+    expect(within(main).getByText(/no opening balance/)).toHaveTextContent('€500.00 no opening balance: from before the books start')
+    expect(within(main).queryByText(/not booked/)).toBeNull()
+    expect(within(main).queryByRole('link')).toBeNull()
+    const savings = screen.getByText('Savings').closest('button')!
+    expect(within(savings).getByText(/no opening balance/)).toHaveTextContent('€500.00')
+    expect(within(savings).getByText(/not booked/)).toHaveTextContent('-€7.00 not booked')
   })
 
   it('adds an account', async () => {
@@ -253,6 +270,14 @@ describe('BankAccountPage duplicates and balance check', () => {
     const note = (await screen.findByText('Balance differs from the bank.')).closest('p')!
     expect(within(note).getByText('€250.00')).toBeInTheDocument()
     expect(within(note).getByText('€1,000.00')).toBeInTheDocument()
+  })
+
+  it('links a missing opening balance to the Opening balance page (#327)', async () => {
+    vi.mocked(api.getAccount).mockResolvedValue(bankAccount({ ledger_account_id: 'la-1', balance_minor: 1500, statement_balance_minor: 51500, missing_opening_minor: 50000 }))
+    renderAt(<BankAccountPage token="t" id="acc-1" onBack={vi.fn()} />, '/bank/acc-1')
+
+    const link = await screen.findByRole('link', { name: 'Set the opening balance' })
+    expect(link).toHaveAttribute('href', '/bookkeeping/opening-balance')
   })
 
   it('says nothing when the balances agree', async () => {

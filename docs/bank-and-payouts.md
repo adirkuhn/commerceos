@@ -105,7 +105,8 @@ Compare on the same day, and start with the bank account.
 
 | What you see | Likely cause | What to do |
 |---|---|---|
-| The bank shows "not booked yet", but every transaction since the start of the books is booked | The opening balance is missing. The label is misleading ([#327](https://github.com/adirkuhn/commerceos/issues/327)) | Enter the [opening balance](configuration.md#7-opening-balance) |
+| The bank shows "no opening balance: from before the books start" | The statement has transactions from before the books start that no opening balance covers | Enter the [opening balance](configuration.md#7-opening-balance). The account page links to it |
+| The bank shows "not booked yet" | Transactions since the start of the books are not booked | Match them under **Bank** |
 | **Per statement** differs from the bank's app | Pending or very recent payments, or a missing or double transaction | Wait for the next fetch. If it stays, compare month-end balances with your bank to find the month |
 | A provider balance keeps growing | Payouts are not matched to the provider, or fees are not booked | Import payout reports and add rules |
 | A provider balance is negative | Payouts are booked, but the sales are not | Look for orders without an invoice, and for sales booked on another provider |

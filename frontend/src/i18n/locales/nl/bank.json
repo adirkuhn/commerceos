@@ -44,6 +44,8 @@
     "balanceHint": "Het saldo van de grootboekrekening in de boekhouding, vanaf de startdatum van de boekhouding.",
     "perStatement": "Volgens afschrift",
     "unbooked": "nog niet geboekt",
+    "missingOpening": "geen beginbalans: van voor de start van de boekhouding",
+    "setOpening": "Beginbalans invullen",
     "inBooks": "In de boekhouding",
     "inBooksHint": "Alle betalingen en uitbetalingen die op deze rekening zijn geboekt"
   },

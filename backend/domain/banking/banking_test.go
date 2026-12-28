@@ -162,3 +162,43 @@ func TestNewSummary_WithoutLedgerAccountTheTransactionsGiveIt(t *testing.T) {
 	assert.Nil(t, s.StatementBalanceMinor, "the balance is the statement's already")
 	assert.Equal(t, 5, s.Transactions)
 }
+
+// #327: the statement says more than the books. The part from before the
+// books start that no opening balance covers is a missing opening
+// balance; only the rest is not booked yet.
+func TestNewSummary_SplitsAMissingOpeningBalanceFromWhatIsNotBooked(t *testing.T) {
+	ledger := "la-1"
+	a := banking.Account{ID: "acc", Kind: banking.KindBank, LedgerAccountID: &ledger}
+
+	// Everything since the books start booked (1000), no opening balance:
+	// the 500 from before the start is all that is missing.
+	booked := int64(1000)
+	s := banking.NewSummary(a, banking.Figures{LedgerMinor: &booked, StatementMinor: 1500, BeforeStartMinor: 500, Statements: 4}, nil)
+	assert.Equal(t, int64(500), s.MissingOpeningMinor)
+	assert.Equal(t, int64(0), s.UnbookedMinor)
+
+	// Both: 200 since the start not booked as well.
+	booked = 800
+	s = banking.NewSummary(a, banking.Figures{LedgerMinor: &booked, StatementMinor: 1500, BeforeStartMinor: 500, Statements: 4}, nil)
+	assert.Equal(t, int64(500), s.MissingOpeningMinor)
+	assert.Equal(t, int64(200), s.UnbookedMinor)
+
+	// An opening balance booked for it: nothing missing.
+	booked = 1500
+	s = banking.NewSummary(a, banking.Figures{LedgerMinor: &booked, StatementMinor: 1500, BeforeStartMinor: 500, OpeningEntryMinor: 500, Statements: 4}, nil)
+	assert.Equal(t, int64(0), s.MissingOpeningMinor)
+	assert.Equal(t, int64(0), s.UnbookedMinor)
+
+	// The account's own opening balance counts as from before the start.
+	withOpening := a
+	withOpening.OpeningBalanceMinor = 300
+	booked = 1000
+	s = banking.NewSummary(withOpening, banking.Figures{LedgerMinor: &booked, StatementMinor: 1000, Statements: 2}, nil)
+	assert.Equal(t, int64(300), s.MissingOpeningMinor)
+	assert.Equal(t, int64(0), s.UnbookedMinor)
+
+	// No ledger account or no statement: nothing to split.
+	s = banking.NewSummary(banking.Account{ID: "acc"}, banking.Figures{StatementMinor: 1500, BeforeStartMinor: 500, Statements: 4}, nil)
+	assert.Zero(t, s.MissingOpeningMinor)
+	assert.Zero(t, s.UnbookedMinor)
+}

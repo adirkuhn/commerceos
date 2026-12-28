@@ -204,7 +204,7 @@ export function BankAccountPage({ token, id, onBack }: { token: string; id: stri
         )}
         {account && (
           <div className="ml-4 flex items-end gap-3">
-            <AccountBalance account={account} />
+            <AccountBalance account={account} linkOpening />
             {account.ledger_account_id && (
               <Link to={ledgerAccountPath(account.ledger_account_id)} title={t('accounts.inBooksHint')}
                 className="flex items-center gap-1 text-2xs text-accent hover:underline">
