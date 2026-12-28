@@ -159,6 +159,8 @@
     "shippingMethod": "Forma de envio:",
     "source": "Origem:",
     "stockIssue": "Problema de estoque",
+    "unfinishedPacking": "Enviado enquanto ainda estava sendo embalado: as alterações registradas na embalagem (reembolsos, substituições, itens adicionados) só são aplicadas quando essa embalagem for concluída.",
+    "finishPacking": "Concluir embalagem",
     "tax": "Imposto",
     "timeline": "Histórico",
     "title": "Pedido de venda",

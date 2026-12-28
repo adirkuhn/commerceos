@@ -325,6 +325,10 @@ export interface SalesOrderDetail {
   // Shipping and fees as lines, each with its own VAT code (line_items
   // are the goods). Optional: older fixtures omit it.
   charge_lines?: SalesOrderChargeLine[]
+  // The open packing of an order the carrier scanned while it was still
+  // being packed, with changes waiting (#337); null otherwise. Optional:
+  // older fixtures omit it.
+  unfinished_packing_id?: string | null
 }
 
 export type SalesOrderChargeKind = 'shipping' | 'fee'

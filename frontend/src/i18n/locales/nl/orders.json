@@ -159,6 +159,8 @@
     "shippingMethod": "Verzendmethode:",
     "source": "Bron:",
     "stockIssue": "Voorraadprobleem",
+    "unfinishedPacking": "Verzonden terwijl het nog werd ingepakt: de wijzigingen uit het inpakken (terugbetalingen, vervangingen, toegevoegde artikelen) worden pas verwerkt als dat inpakken is afgerond.",
+    "finishPacking": "Inpakken afronden",
     "tax": "Btw",
     "timeline": "Tijdlijn",
     "title": "Verkooporder",

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { orderNumber } from '../orderDisplay'
+import { orderNumber, shippedMidPacking } from '../orderDisplay'
 import type { SalesOrder } from '../../oms/types'
 import { customerName } from '../../oms/salesOrderDisplay'
 import { formatMoney } from '../../format/money'
@@ -7,6 +7,12 @@ import { formatMoney } from '../../format/money'
 const base = { id: 'so-1', number: '', external_order_id: 'ext-9' } as SalesOrder
 
 describe('orderDisplay', () => {
+  it('shippedMidPacking: the order left while its packing was open', () => {
+    expect(shippedMidPacking({ ...base, status: 'shipped' })).toBe(true)
+    expect(shippedMidPacking({ ...base, status: 'completed' })).toBe(true)
+    expect(shippedMidPacking({ ...base, status: 'processing' })).toBe(false)
+  })
+
   it('orderNumber prefers number, falls back to external id', () => {
     expect(orderNumber({ ...base, number: '1001' })).toBe('1001')
     expect(orderNumber(base)).toBe('ext-9')

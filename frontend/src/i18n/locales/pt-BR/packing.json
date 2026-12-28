@@ -161,6 +161,7 @@
     "empty": "Nenhum pedido para embalar",
     "inProgress": "Em andamento",
     "notPicked": "Não separado",
+    "shippedFinishPacking": "Enviado – concluir embalagem",
     "pickList": "Lista de separação",
     "pickListCount": "Lista de separação ({{n}})",
     "search": "Buscar pedidos...",

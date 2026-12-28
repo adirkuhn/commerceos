@@ -161,6 +161,7 @@
     "empty": "No orders to pack",
     "inProgress": "In progress",
     "notPicked": "Not picked",
+    "shippedFinishPacking": "Shipped – finish packing",
     "pickList": "Pick list",
     "pickListCount": "Pick list ({{n}})",
     "search": "Search orders...",
