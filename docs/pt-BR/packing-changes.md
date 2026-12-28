@@ -1,4 +1,4 @@
-<!-- source: a18aa2dcb4cc -->
+<!-- source: 76751d4cd381 -->
 # Alterações na embalagem
 
 Ao separar ou embalar um pedido, a equipe pode reembolsar um item que falta, substituí-lo ou adicionar um item que não foi pedido. Esta página explica o que cada alteração faz com o dinheiro, a fatura e a mensagem ao cliente.
@@ -36,9 +36,14 @@ A tela de revisão mostra esses valores antes de terminar: itens reembolsados, i
 
 - **A fatura ainda é um rascunho** (o caso normal durante a embalagem): ela é refeita a partir do pedido. Os itens reembolsados saem e os itens adicionados entram. O pagamento do cliente no checkout e o reembolso devolvido a quitam.
 - **O rascunho foi editado à mão**: as linhas ficam como estão. Um reembolso marca a fatura para revisão.
-- **A fatura já foi emitida**: ela nunca muda. Um reembolso recebe uma nota de crédito.
+- **A fatura já foi emitida**: ela nunca muda. Um reembolso recebe uma nota de crédito. Um item adicionado no lugar do reembolso entra nessa nota de crédito como linha positiva, com o próprio IVA, enquanto a nota continuar abaixo de zero. Um reembolso de 10,41 com um item de 7,99 adicionado gera uma nota de crédito de −2,42, que é o dinheiro devolvido.
+- **Os itens adicionados custam o mesmo que o reembolso ou mais**, ou nenhum reembolso tem nota de crédito em rascunho, ou essa nota foi editada à mão: nenhum documento muda. A loja recebe uma notificação, com link para o pedido, para faturar os itens à mão. Excluir a nota de crédito em rascunho faz o mesmo com os itens que estavam nela.
 
 Um reembolso guarda dois valores: o valor dos itens, que a fatura ou a nota de crédito usa, e o dinheiro devolvido, que é o que o meio de pagamento envia.
+
+## Embalagem aberta quando o pedido é enviado
+
+A leitura da transportadora pode marcar um pedido como enviado enquanto a embalagem ainda está aberta. Quando essa embalagem tem alterações pendentes (um reembolso, uma substituição, um item adicionado), o pedido fica na fila de embalagem, marcado **Enviado – concluir embalagem**, e a página do pedido avisa com um link para a embalagem aberta. Abra e conclua: as alterações são aplicadas nesse momento, nunca sozinhas. Um pedido enviado sem alterações pendentes sai da fila, e uma nova embalagem não pode começar num pedido enviado.
 
 ## A mensagem ao cliente
 
