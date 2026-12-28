@@ -35,9 +35,14 @@ The review screen shows these amounts before you finish: refunded items, items a
 
 - **The invoice is still a draft** (the usual case while packing): it is made again from the order. The refunded items come off, and the added items go on. The customer's payment at checkout and the refund paid back settle it.
 - **The draft was edited by hand**: its lines are left as they are. A refund flags it for review.
-- **The invoice was already issued**: it never changes. A refund gets a credit note instead.
+- **The invoice was already issued**: it never changes. A refund gets a credit note instead. An item added for the refund goes on that credit note as a positive line with its own VAT, while the credit note stays below zero. A refund of 10.41 with an item of 7.99 added makes a credit note of −2.42, which is the money paid back.
+- **The added items cost as much as the refund or more**, or no refund has a draft credit note, or that credit note was edited by hand: no document changes. The shop gets a notification, linked to the order, to invoice the items by hand. Deleting the draft credit note does the same for the items that were on it.
 
 A refund keeps two amounts: the value of its items, which the invoice or credit note uses, and the money paid back, which is what the payment method sends.
+
+## Packing left open when the order ships
+
+The carrier scan can mark an order shipped while its packing is still open. When that packing holds changes waiting (a refund, a replacement, an added item), the order stays in the packing queue, marked **Shipped – finish packing**, and the order page warns with a link to the open packing. Open it and finish it: the changes are applied then, never by themselves. A shipped order with no changes waiting leaves the queue, and a new packing cannot start on a shipped order.
 
 ## The message to the customer
 

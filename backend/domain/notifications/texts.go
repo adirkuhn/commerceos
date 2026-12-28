@@ -17,6 +17,7 @@ var Types = []Type{
 	TypeOrderRuleFailed, TypeOrderRuleHeld, TypeOrderRuleHeldUnsettled,
 	TypeIncomingEmailFailing,
 	TypeBankConnectionFailing, TypeBankConsentExpiring,
+	TypeOrderLinesNotInvoiced,
 }
 
 // Text is a notification's title and message in one language.
@@ -265,6 +266,11 @@ var typeTexts = map[Type]map[locale.Locale]TypeText{
 		locale.English:    {Title: "Bank connection with {{bank}} not read", Message: "Transactions could not be fetched from {{bank}}. The connection says why; it is tried again later."},
 		locale.Portuguese: {Title: "Conexão bancária com {{bank}} não lida", Message: "Não foi possível buscar as transações de {{bank}}. A conexão mostra o motivo; uma nova tentativa será feita mais tarde."},
 		locale.Dutch:      {Title: "Bankkoppeling met {{bank}} niet gelezen", Message: "Transacties van {{bank}} konden niet worden opgehaald. De koppeling laat zien waarom; het wordt later opnieuw geprobeerd."},
+	},
+	TypeOrderLinesNotInvoiced: {
+		locale.English:    {Title: "Order {{order}}: items not invoiced", Message: "Added after the invoice was issued, on no invoice or credit note: {{items}}. Invoice them by hand."},
+		locale.Portuguese: {Title: "Pedido {{order}}: itens não faturados", Message: "Adicionados depois que a fatura foi emitida, sem fatura nem nota de crédito: {{items}}. Fature-os manualmente."},
+		locale.Dutch:      {Title: "Bestelling {{order}}: artikelen niet gefactureerd", Message: "Toegevoegd nadat de factuur was uitgegeven, op geen factuur of creditnota: {{items}}. Factureer ze met de hand."},
 	},
 	TypeBankConsentExpiring: {
 		locale.English:    {Title: "Bank connection with {{bank}} ends soon", Message: "The access {{bank}} gave ends on {{date}}. Connect again before then to keep fetching transactions."},

@@ -31,6 +31,7 @@ import (
 	deadlettersapp "github.com/adirkuhn/commerceos/application/deadletters"
 	appdeliveries "github.com/adirkuhn/commerceos/application/deliveries"
 	invapp "github.com/adirkuhn/commerceos/application/inventory"
+	invoicesapp "github.com/adirkuhn/commerceos/application/invoices"
 	messagecenterapp "github.com/adirkuhn/commerceos/application/messagecenter"
 	notificationsapp "github.com/adirkuhn/commerceos/application/notifications"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
@@ -363,6 +364,13 @@ func main() {
 		channelsapp.NewNotifyBolPushRefusedUseCase(notifyUC)), js)
 	if sub := subscribeConsumer(js, events.BolOfferPushRefused.Subject, consumers.BolPushRefusedConsumerName,
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, bolPushRefusedConsumer.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
+
+	// Items added to an order after its invoice was issued that are on no document: the shop is told (#337).
+	linesNotInvoicedConsumer := consumers.NewLinesNotInvoicedConsumer(processedEventRepo, invoicesapp.NewNotifyLinesNotInvoicedUseCase(notifyUC), js)
+	if sub := subscribeConsumer(js, events.InvoiceLinesNotInvoiced.Subject, consumers.LinesNotInvoicedConsumerName,
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, linesNotInvoicedConsumer.Handle); sub != nil {
 		defer sub.Unsubscribe()
 	}
 

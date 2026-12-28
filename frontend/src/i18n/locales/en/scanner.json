@@ -226,6 +226,7 @@
     "noneToPack": "No orders to pack",
     "noneToPick": "No unfulfilled orders ready to pick",
     "notPicked": "Not picked",
+    "shippedFinishPacking": "Shipped – finish packing",
     "packTitle": "Select an order to pack",
     "pickTitle": "Select an order to pick",
     "search": "Search by customer or order number…",

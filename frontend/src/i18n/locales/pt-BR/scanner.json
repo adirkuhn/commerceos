@@ -226,6 +226,7 @@
     "noneToPack": "Nenhum pedido para embalar",
     "noneToPick": "Nenhum pedido pendente pronto para separar",
     "notPicked": "Não separado",
+    "shippedFinishPacking": "Enviado – concluir embalagem",
     "packTitle": "Selecione um pedido para embalar",
     "pickTitle": "Selecione um pedido para separar",
     "search": "Buscar por cliente ou número do pedido…",

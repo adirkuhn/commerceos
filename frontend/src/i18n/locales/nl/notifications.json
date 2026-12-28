@@ -121,6 +121,12 @@
       }
     },
     "invoices": {
+      "order_lines": {
+        "not_invoiced": {
+          "title": "Bestelling {{order}}: artikelen niet gefactureerd",
+          "message": "Toegevoegd nadat de factuur was uitgegeven, op geen factuur of creditnota: {{items}}. Factureer ze met de hand."
+        }
+      },
       "order_rule": {
         "failed": {
           "title": "Factuur voor order {{number}} niet afgerond",

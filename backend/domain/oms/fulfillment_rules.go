@@ -1,5 +1,7 @@
 package oms
 
+import "errors"
+
 // IsPickable reports whether an order in this status may still be
 // physically collected from the shelves -- the statuses the picking queue
 // offers, and the ones packing accepts for an order that skipped the
@@ -103,4 +105,40 @@ func (o SalesOrder) CanMarkPicked(source SalesOrderSource, packingInProgress boo
 		return ErrOrderNotPickable
 	}
 	return nil
+}
+
+// HasLeft reports whether an order in this status has left the warehouse:
+// the carrier scanned it, or the shop completed it.
+func (s SalesOrderStatus) HasLeft() bool {
+	return s == SalesOrderStatusShipped || s == SalesOrderStatusCompleted
+}
+
+// LeftStatuses lists every status HasLeft accepts, for a repository's SQL.
+func LeftStatuses() []SalesOrderStatus {
+	return []SalesOrderStatus{SalesOrderStatusShipped, SalesOrderStatusCompleted}
+}
+
+// CanResumePacking decides whether the order's open packing session may be
+// opened again (#337): whenever a packing could start, and also once the
+// order has left (the carrier scanned it while it was still being packed)
+// as long as the session holds changes waiting to be applied -- a refund,
+// a replacement, an added item. Those are never applied by themselves; a
+// new packing on an order that has left is still refused.
+func (o SalesOrder) CanResumePacking(source SalesOrderSource, changesWaiting bool) error {
+	err := o.CanStartPacking(source)
+	if errors.Is(err, ErrOrderNotPackable) && o.Status.HasLeft() && changesWaiting {
+		return nil
+	}
+	return err
+}
+
+// ChangesWaiting reports whether a packing session's scans hold an order
+// change (anything but a plain pack), to be applied when it is finished.
+func ChangesWaiting(scans []PackScan) bool {
+	for _, s := range scans {
+		if s.ActionType != PackScanActionPack {
+			return true
+		}
+	}
+	return false
 }

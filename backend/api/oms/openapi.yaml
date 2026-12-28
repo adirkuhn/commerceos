@@ -2741,6 +2741,17 @@ components:
           readOnly: true
           description: "The order's refunds, oldest first (see GET /sales-orders/{id}/refunds)."
           items: { $ref: '#/components/schemas/SalesOrderRefund' }
+        unfinished_packing_id:
+          type: string
+          format: uuid
+          nullable: true
+          readOnly: true
+          description: >-
+            The open packing session of an order the carrier scanned while it
+            was still being packed, with changes waiting (a refund, a
+            replacement, an added item) -- they are applied only when that
+            packing is finished (#337). The order stays in the packing queue
+            until then. Null otherwise.
 
     SalesOrderList:
       type: object

@@ -159,6 +159,8 @@
     "shippingMethod": "Shipping method:",
     "source": "Source:",
     "stockIssue": "Stock issue",
+    "unfinishedPacking": "Shipped while still being packed: the changes recorded in packing (refunds, replacements, added items) are not applied until that packing is finished.",
+    "finishPacking": "Finish packing",
     "tax": "Tax",
     "timeline": "Timeline",
     "title": "Sales Order",

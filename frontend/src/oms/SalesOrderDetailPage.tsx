@@ -35,6 +35,7 @@ import { canEditOrder } from './create/editDraft'
 import { OrderPaymentCard } from './OrderPaymentCard'
 import { SalesOrderPaymentsCard } from './SalesOrderPaymentsCard'
 import { OrderRefundsCard } from './OrderRefundsCard'
+import { UnfinishedPackingNotice } from './UnfinishedPackingNotice'
 import { ShipmentTrackingSection } from './ShipmentTrackingSection'
 import { BolConfirmationCard } from './BolConfirmationCard'
 import { OrderInvoiceButton } from '../invoices/OrderInvoiceButton'
@@ -260,6 +261,7 @@ export function SalesOrderDetailPage({ salesOrderId, onClose }: { salesOrderId: 
               )}
             </div>
           )}
+          <UnfinishedPackingNotice sessionId={detail?.unfinished_packing_id} />
         </div>
         {detail && (
           <div className="flex flex-wrap items-center gap-2">

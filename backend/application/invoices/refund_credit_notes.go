@@ -286,8 +286,12 @@ func (s *Service) openCreditNote(ctx context.Context, inv *invoices.Invoice) (*i
 
 // unlinkCreditNote takes a credit note about to be deleted (or merged
 // into one of another invoice) off the refunds it credits, with an event
-// each: the refunds stay, due for a credit note made by hand.
+// each: the refunds stay, due for a credit note made by hand. Items added
+// after the invoice was issued that were on it are to be invoiced (#337).
 func (s *Service) unlinkCreditNote(ctx context.Context, note invoices.Invoice) error {
+	if err := s.releaseAddedLines(ctx, note); err != nil {
+		return err
+	}
 	if s.credits == nil || !note.IsCreditNote() {
 		return nil
 	}

@@ -3,7 +3,7 @@ import { ClipboardList, Lock, Search, Truck } from 'lucide-react'
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
 import type { QueueEntry, SalesOrder } from '../oms/types'
-import { orderNumber } from './orderDisplay'
+import { orderNumber, shippedMidPacking } from './orderDisplay'
 import { lockLabel } from './lockDisplay'
 import { customerName, salesOrderSourceLabel, shippingMethodLabel } from '../oms/salesOrderDisplay'
 import { MiniLegs } from '../oms/FulfilmentLegs'
@@ -146,7 +146,9 @@ export function PackingOrderQueue({
                 <span className="text-xs font-semibold text-ink tabular-nums truncate">#{orderNumber(o)}</span>
                 {active && activeInProgress
                   ? <span className="shrink-0 whitespace-nowrap text-2xs font-semibold text-accent">{t('queue.inProgress')}</span>
-                  : !o.fulfilled && <span className="shrink-0 whitespace-nowrap text-2xs font-semibold text-warning">{t('queue.notPicked')}</span>}
+                  : shippedMidPacking(o)
+                    ? <span className="shrink-0 whitespace-nowrap text-2xs font-semibold text-warning">{t('queue.shippedFinishPacking')}</span>
+                    : !o.fulfilled && <span className="shrink-0 whitespace-nowrap text-2xs font-semibold text-warning">{t('queue.notPicked')}</span>}
               </div>
               <p className="flex items-center justify-between gap-2 text-2xs text-ink-3">
                 <span className="truncate"><OrderCustomerCard order={o} /> · {salesOrderSourceLabel(o.source)}</span>

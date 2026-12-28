@@ -121,6 +121,12 @@
       }
     },
     "invoices": {
+      "order_lines": {
+        "not_invoiced": {
+          "title": "Pedido {{order}}: itens não faturados",
+          "message": "Adicionados depois que a fatura foi emitida, sem fatura nem nota de crédito: {{items}}. Fature-os manualmente."
+        }
+      },
       "order_rule": {
         "failed": {
           "title": "Fatura do pedido {{number}} não concluída",

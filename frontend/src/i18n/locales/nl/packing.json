@@ -161,6 +161,7 @@
     "empty": "Geen orders om in te pakken",
     "inProgress": "Bezig",
     "notPicked": "Niet gepickt",
+    "shippedFinishPacking": "Verzonden – inpakken afronden",
     "pickList": "Picklijst",
     "pickListCount": "Picklijst ({{n}})",
     "search": "Orders zoeken...",

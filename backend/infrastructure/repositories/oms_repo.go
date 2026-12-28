@@ -179,8 +179,12 @@ func salesOrdersMatching(ctx context.Context, tx *gorm.DB, filter omsDomain.List
 			Where(notPOSSaleSQL("sales_orders"))
 	}
 	if filter.AwaitingPacking {
+		// Still to ship, or shipped while its packing was open with
+		// changes waiting (#337): kept until that packing is finished.
 		q = q.Where("packed = false").
-			Where("status IN ?", salesOrderStatusStrings(omsDomain.PickableStatuses())).
+			Where("(status IN ? OR (status IN ? AND "+packingChangesWaitingSQL("sales_orders")+"))",
+				salesOrderStatusStrings(omsDomain.PickableStatuses()), salesOrderStatusStrings(omsDomain.LeftStatuses()),
+				string(omsDomain.PackingSessionStatusInProgress), string(omsDomain.PackScanActionPack)).
 			Where(notPOSSaleSQL("sales_orders"))
 	}
 	if len(filter.Status) > 0 {

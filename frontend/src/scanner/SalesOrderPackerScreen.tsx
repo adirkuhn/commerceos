@@ -11,6 +11,7 @@ import { useDateFormat } from '../format/DateFormatProvider'
 import { customerName } from '../oms/salesOrderDisplay'
 import { unknownCustomerLabel } from './scannerLabels'
 import { apiErrorText } from '../api/apiErrorText'
+import { shippedMidPacking } from '../packing/orderDisplay'
 
 interface SalesOrderPackerScreenProps {
   token: string
@@ -109,6 +110,12 @@ export function SalesOrderPackerScreen({ token, onPackingStarted, onLogout, onBa
                     <>
                       <span>·</span>
                       <span className="text-amber-400">{t('orderPicker.notPicked')}</span>
+                    </>
+                  )}
+                  {shippedMidPacking(o) && (
+                    <>
+                      <span>·</span>
+                      <span className="text-amber-400">{t('orderPicker.shippedFinishPacking')}</span>
                     </>
                   )}
                 </p>

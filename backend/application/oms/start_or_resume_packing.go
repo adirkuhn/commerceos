@@ -2,6 +2,7 @@ package oms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -28,6 +29,21 @@ type StartOrResumePackingUseCase struct {
 	sessionRepo    omsDomain.PackingSessionRepository
 	pickingRepo    pickingSessionTakeover
 	pickScanRepo   pickScanLister
+	// packScans, when set, lets an order that has left (shipped) open its
+	// packing session again while it holds changes waiting (#337).
+	packScans packScanLister
+}
+
+// packScanLister lists a packing session's scans.
+type packScanLister interface {
+	ListBySession(ctx context.Context, sessionID string) ([]omsDomain.PackScan, error)
+}
+
+// WithPackScans lets the packing of an order the carrier scanned before it
+// was finished be resumed (see SalesOrder.CanResumePacking).
+func (uc *StartOrResumePackingUseCase) WithPackScans(scans packScanLister) *StartOrResumePackingUseCase {
+	uc.packScans = scans
+	return uc
 }
 
 func NewStartOrResumePackingUseCase(db *gorm.DB, salesOrderRepo omsDomain.SalesOrderRepository, origins originFinder, sessionRepo omsDomain.PackingSessionRepository, pickingRepo pickingSessionTakeover, pickScanRepo pickScanLister, outbox eventrecord.Enqueuer) *StartOrResumePackingUseCase {
@@ -46,7 +62,12 @@ func (uc *StartOrResumePackingUseCase) Execute(ctx context.Context, salesOrderID
 			return err
 		}
 		if err := order.CanStartPacking(source); err != nil {
-			return err
+			resumed, rerr := uc.resumeAfterLeaving(ctx, *order, source, err)
+			if rerr != nil {
+				return rerr
+			}
+			session = *resumed
+			return nil
 		}
 		now := time.Now()
 		if err := abandonOpenPicking(ctx, uc.pickingRepo, uc.pickScanRepo, uc.outbox, salesOrderID, actor, now); err != nil {
@@ -79,4 +100,28 @@ func (uc *StartOrResumePackingUseCase) Execute(ctx context.Context, salesOrderID
 		return nil, fmt.Errorf("startOrResumePacking: %w", err)
 	}
 	return &session, nil
+}
+
+// resumeAfterLeaving is the open packing session of an order that has left
+// the warehouse, when it holds changes waiting (SalesOrder.CanResumePacking);
+// otherwise refused, the error being why a packing cannot start.
+func (uc *StartOrResumePackingUseCase) resumeAfterLeaving(ctx context.Context, order omsDomain.SalesOrder, source omsDomain.SalesOrderSource, refused error) (*omsDomain.PackingSession, error) {
+	if uc.packScans == nil || !errors.Is(refused, omsDomain.ErrOrderNotPackable) || !order.Status.HasLeft() {
+		return nil, refused
+	}
+	existing, err := uc.sessionRepo.FindActiveBySalesOrder(ctx, order.ID)
+	if err != nil {
+		return nil, err
+	}
+	if existing == nil {
+		return nil, refused
+	}
+	scans, err := uc.packScans.ListBySession(ctx, existing.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := order.CanResumePacking(source, omsDomain.ChangesWaiting(scans)); err != nil {
+		return nil, err
+	}
+	return existing, nil
 }

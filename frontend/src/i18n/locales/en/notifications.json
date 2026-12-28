@@ -121,6 +121,12 @@
       }
     },
     "invoices": {
+      "order_lines": {
+        "not_invoiced": {
+          "title": "Order {{order}}: items not invoiced",
+          "message": "Added after the invoice was issued, on no invoice or credit note: {{items}}. Invoice them by hand."
+        }
+      },
       "order_rule": {
         "failed": {
           "title": "Invoice for order {{number}} not finished",
