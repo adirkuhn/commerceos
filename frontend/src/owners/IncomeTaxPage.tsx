@@ -9,13 +9,15 @@ import { BooksHeader } from '../journal/BooksHeader'
 import { getPeriods } from '../journal/api'
 import type { FinancialYear } from '../journal/types'
 import { useQueryString } from '../routing/useQueryState'
-import { getIncomeTax, setIncomeTaxCorrections } from './api'
+import { getIncomeTax, setIncomeTaxCorrections, setIncomeTaxFacts, setIncomeTaxKIA } from './api'
 import { CompanyFigures } from './CompanyFigures'
 import { CopyAmount } from './CopyAmount'
 import { CorrectionsEditor } from './CorrectionsEditor'
+import { DeductionsSection } from './DeductionsSection'
+import { InvestmentsSection } from './InvestmentsSection'
 import { PARTNERS_PATH, profitSplitPath } from './ownersPaths'
 import { defaultYear } from './taxValues'
-import type { IncomeTax, PartnerTax } from './types'
+import type { IncomeTax, PartnerFacts, PartnerTax } from './types'
 
 // A labelled amount row of the partner's figures.
 function Row({ label: text, minor, currency, strong }: { label: string; minor: number; currency: string; strong?: boolean }) {
@@ -95,6 +97,14 @@ export function IncomeTaxPage({ token, currency, canPost }: { token: string; cur
     if (!tax || !partner) return
     setTax(await setIncomeTaxCorrections(token, tax.year_id, partner.partner_id, cs))
   }
+  const setFacts = async (f: PartnerFacts) => {
+    if (!tax || !partner) return
+    setTax(await setIncomeTaxFacts(token, tax.year_id, partner.partner_id, f))
+  }
+  const exclude = async (ids: string[]) => {
+    if (!tax) return
+    setTax(await setIncomeTaxKIA(token, tax.year_id, ids))
+  }
 
   return (
     <div className="flex flex-col h-full overflow-auto">
@@ -139,6 +149,12 @@ export function IncomeTaxPage({ token, currency, canPost }: { token: string; cur
             <p className="text-ink-3">{t('incomeTax.noPartners')} <Link to={PARTNERS_PATH} className="text-accent hover:underline">{t('partners.heading')}</Link></p>
           )}
           {tax && partner && <PartnerFigures p={partner} currency={currency} canEdit={canPost} onSave={save} />}
+          {tax && partner && (
+            <div className="grid gap-6 lg:grid-cols-2 items-start">
+              <DeductionsSection key={partner.partner_id} p={partner} params={tax.params} currency={currency} canEdit={canPost} onFacts={setFacts} />
+              <InvestmentsSection tax={tax} currency={currency} canEdit={canPost} onExclude={exclude} />
+            </div>
+          )}
           {tax && <CompanyFigures tax={tax} currency={currency} />}
         </div>
       )}

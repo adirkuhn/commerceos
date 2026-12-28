@@ -47,7 +47,26 @@ type fake struct {
 	yearID    string
 	partnerID string
 	set       []incometax.Correction
+	params    *incometax.Params
+	paramsSet bool
+	excluded  []string
+	facts     incometax.Facts
 	err       error
+}
+
+func (f *fake) SetParams(_ context.Context, yearID string, p *incometax.Params) (appincometax.Report, error) {
+	f.yearID, f.params, f.paramsSet = yearID, p, true
+	return f.report, f.err
+}
+
+func (f *fake) SetKIAExcluded(_ context.Context, yearID string, ids []string) (appincometax.Report, error) {
+	f.yearID, f.excluded = yearID, ids
+	return f.report, f.err
+}
+
+func (f *fake) SetFacts(_ context.Context, yearID, partnerID string, x incometax.Facts) (appincometax.Report, error) {
+	f.yearID, f.partnerID, f.facts = yearID, partnerID, x
+	return f.report, f.err
 }
 
 var anna = owners.Partner{ID: annaID, Number: 1, Name: "Anna", CapitalAccountID: capID, DepositsAccountID: depID, WithdrawalsAccountID: wdID}
@@ -116,6 +135,7 @@ func day(s string) *time.Time {
 }
 
 func sample() appincometax.Report {
+	params, _ := incometax.BuiltIn(2025)
 	y := periods.Year{ID: yearID, Start: *day("2025-01-01"), End: *day("2025-12-31")}
 	chart := []ledger.Account{
 		{ID: bankID, Code: "1100", Name: "Bank", Type: ledger.LiquidAssets, Taxonomy: "BLimBanRba"},
@@ -128,7 +148,10 @@ func sample() appincometax.Report {
 		Results: incometax.NewResults(chart, map[string]int64{salesID: -1000, bankID: 1000}),
 		Partners: []appincometax.PartnerTax{{Partner: anna, Allocation: owners.Allocation{PartnerID: annaID, ShareMinor: 1000, TotalMinor: 1000},
 			Corrections: []incometax.Correction{{Description: "Fines", AmountMinor: 50}}, CorrectionsMinor: 50, ProfitMinor: 1050,
-			Capital: incometax.NewCapital(100, 1000, incometax.Movements{})}},
+			Capital: incometax.NewCapital(100, 1000, incometax.Movements{}), Facts: incometax.Facts{MeetsHours: true},
+			Deductions: incometax.NewDeductions(params, 1050, 200, incometax.Facts{MeetsHours: true})}},
+		Params: params, ParamsSource: appincometax.ParamsBuiltIn,
+		KIA: incometax.KIAInvestments(params, []incometax.Investment{{AssetID: capID, Name: "Laptop", CostMinor: 400000}, {AssetID: depID, Name: "Mouse", CostMinor: 10}}, nil),
 	}
 }
 
@@ -139,7 +162,9 @@ func TestGetIncomeTax(t *testing.T) {
 	assert.Equal(t, yearID, f.yearID)
 	body := w.Body.String()
 	for _, want := range []string{`"key":"cash"`, `"key":"turnover"`, `"by_type":true`, `"profit_minor":1050`, `"end_minor":1100`,
-		`"unclosed_result_end_minor":1000`, `"split_problem":null`, `"description":"Fines"`} {
+		`"unclosed_result_end_minor":1000`, `"split_problem":null`, `"description":"Fines"`,
+		`"source":"built_in"`, `"self_employed_minor":247000`, `"not_counted":"below_minimum"`, `"not_counted":null`,
+		`"deduction_minor":112000`, `"meets_hours":true`, `"kia_minor":200`, `"taxable_minor":`} {
 		assert.Contains(t, body, want)
 	}
 }
@@ -184,5 +209,69 @@ func TestSetIncomeTaxCorrections_errors(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Contains(t, w.Body.String(), "INCOMETAX_CORRECTION_AMOUNT")
 	w = do(t, &fake{}, http.MethodPut, path, `{"corrections":[]}`, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+const paramsBody = `{"params":{"self_employed_minor":100,"starter_minor":0,"sme_exemption_basis_points":1270,"hours_criterion":1225,
+"kia_min_asset_minor":45000,"sources":["https://example.org"],"kia":{"floor_minor":290000,"rate_basis_points":2800,"rate_to_minor":7060200,
+"fixed_minor":1976900,"fixed_to_minor":13074400,"phase_out_basis_points":756,"end_minor":39223000}}}`
+
+func TestSetIncomeTaxParams(t *testing.T) {
+	path := "/api/v1/financial-years/" + yearID + "/income-tax/params"
+	f := &fake{report: sample()}
+	w := do(t, f, http.MethodPut, path, paramsBody, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	require.NotNil(t, f.params)
+	assert.Equal(t, int64(100), f.params.SelfEmployedMinor)
+	assert.Equal(t, int64(1976900), f.params.KIA.FixedMinor)
+	assert.Equal(t, []string{"https://example.org"}, f.params.Sources)
+
+	f = &fake{report: sample()}
+	w = do(t, f, http.MethodPut, path, `{"params":null}`, middleware.RoleCustomerAdmin)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.True(t, f.paramsSet)
+	assert.Nil(t, f.params, "null goes back to the app's")
+
+	w = do(t, &fake{err: incometax.ErrParams}, http.MethodPut, path, paramsBody, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "INCOMETAX_PARAMS_INVALID")
+	w = do(t, &fake{}, http.MethodPut, path, `{`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	w = do(t, &fake{err: periods.ErrYearNotFound}, http.MethodPut, path, `{"params":null}`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	w = do(t, &fake{}, http.MethodPut, path, `{"params":null}`, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	w = do(t, &fake{}, http.MethodPut, path, `{"params":null}`, "")
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+func TestSetIncomeTaxKIA(t *testing.T) {
+	path := "/api/v1/financial-years/" + yearID + "/income-tax/kia"
+	f := &fake{report: sample()}
+	w := do(t, f, http.MethodPut, path, `{"excluded_asset_ids":["`+capID+`"]}`, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{capID}, f.excluded)
+
+	w = do(t, &fake{err: incometax.ErrKIAAssetNotOfYear}, http.MethodPut, path, `{"excluded_asset_ids":["`+capID+`"]}`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	w = do(t, &fake{}, http.MethodPut, path, `{`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	w = do(t, &fake{}, http.MethodPut, path, `{"excluded_asset_ids":[]}`, middleware.RoleCustomerUser)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+}
+
+func TestSetIncomeTaxPartnerFacts(t *testing.T) {
+	path := "/api/v1/financial-years/" + yearID + "/income-tax/partners/" + annaID + "/facts"
+	f := &fake{report: sample()}
+	w := do(t, f, http.MethodPut, path, `{"meets_hours":true,"starter":true}`, middleware.RoleCustomerOwner)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, annaID, f.partnerID)
+	assert.Equal(t, incometax.Facts{MeetsHours: true, Starter: true}, f.facts)
+
+	w = do(t, &fake{err: owners.ErrPartnerNotFound}, http.MethodPut, path, `{"meets_hours":true,"starter":false}`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusNotFound, w.Code)
+	w = do(t, &fake{}, http.MethodPut, path, `{`, middleware.RoleCustomerOwner)
+	assert.Equal(t, http.StatusBadRequest, w.Code)
+	w = do(t, &fake{}, http.MethodPut, path, `{"meets_hours":true,"starter":false}`, middleware.RoleCustomerUser)
 	assert.Equal(t, http.StatusForbidden, w.Code)
 }

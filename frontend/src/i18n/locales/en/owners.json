@@ -149,6 +149,67 @@
       "vehicles": "Vehicle costs (Kosten van vervoermiddelen)",
       "selling": "Selling costs (Verkoopkosten)",
       "other_costs": "Other costs (Andere kosten)"
+    },
+    "deductions": "Deductions",
+    "meetsHours": "Worked at least {{hours}} hours on the business (urencriterium)",
+    "starter": "Starter (first five years, starter's deduction taken at most twice before)",
+    "kiaShare": "− Their part of the KIA",
+    "profitAfterKIA": "Profit from the business (winst uit onderneming)",
+    "selfEmployed": "− Zelfstandigenaftrek",
+    "starterDeduction": "− Startersaftrek",
+    "smeExemption": "− MKB-winstvrijstelling ({{percent}}%)",
+    "taxable": "Taxable profit from the business",
+    "hoursNotMet": "Without the hours criterion there is no zelfstandigenaftrek or startersaftrek; the MKB-winstvrijstelling still applies.",
+    "selfEmployedCapped": "The zelfstandigenaftrek was more than the profit, so it stops at the profit. The rest can be carried to the next nine years; that is not worked out here.",
+    "figures": "Tax figures {{year}}",
+    "source": {
+      "built_in": "The app's figures for this year",
+      "estimated": "The app doesn't know this year yet: last known year's figures, check them",
+      "shop": "Your own figures"
+    },
+    "checkFigures": "Check or change the figures",
+    "kia": "Small-scale investment deduction (KIA)",
+    "kiaHint": "The assets bought this year, each at least €{{min}}. Leave out those that don't count: a passenger car, land, a dwelling, an asset mostly let out. The KIA is worked out on the business's total and split by the partners' shares.",
+    "noInvestments": "No assets bought this year. Add them in Fixed assets.",
+    "belowMinimum": "below the minimum",
+    "leftOut": "Leave out",
+    "leaveOut": "Leave {{name}} out of the KIA",
+    "eligible": "Investments that count",
+    "kiaTotal": "KIA of the business",
+    "profitBeforeKIA": "Profit before the KIA"
+  },
+  "taxFigures": {
+    "title": "Tax figures {{year}}",
+    "titleNoYear": "Tax figures",
+    "back": "Back to the income tax",
+    "hint": "The figures the deductions use, from the Belastingdienst's tables. Check them against the sources; set your own if they differ.",
+    "estimated": "The app doesn't know this year's figures yet. These are the last known year's: check them before you use them.",
+    "entrepreneur": "Entrepreneur's deductions",
+    "kia": "Small-scale investment deduction (KIA)",
+    "sources": "Sources (one link a line)",
+    "save": "Save these figures",
+    "useApps": "Use the app's figures",
+    "saved": "Figures saved.",
+    "reset": "Back to the app's figures.",
+    "invalid": "Each field needs a figure: amounts 0 or more, percentages up to 100.",
+    "unit": {
+      "eur": "€",
+      "pct": "%",
+      "hours": "hours"
+    },
+    "field": {
+      "selfEmployed": "Zelfstandigenaftrek",
+      "starter": "Startersaftrek",
+      "hours": "Urencriterium",
+      "smeExemption": "MKB-winstvrijstelling",
+      "kiaMinAsset": "Minimum per asset",
+      "kiaFloor": "No KIA up to",
+      "kiaRate": "Percentage",
+      "kiaRateTo": "Percentage up to",
+      "kiaFixed": "Fixed amount",
+      "kiaFixedTo": "Fixed amount up to",
+      "kiaPhaseOut": "Then less, of the part above",
+      "kiaEnd": "No KIA above"
     }
   }
 }

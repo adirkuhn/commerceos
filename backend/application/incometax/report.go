@@ -67,6 +67,9 @@ func (s *Service) report(ctx context.Context, split appowners.YearSplit) (Report
 			}),
 		})
 	}
+	if err := s.deductions(ctx, split, &out); err != nil {
+		return Report{}, err
+	}
 	return out, nil
 }
 

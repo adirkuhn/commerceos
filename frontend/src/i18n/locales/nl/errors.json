@@ -1016,6 +1016,8 @@
   "SUSPENSE_DIRECTION": "De richting is in of uit.",
   "INCOMETAX_CORRECTION_DESCRIPTION": "Een correctie heeft een omschrijving van hoogstens 200 tekens nodig.",
   "INCOMETAX_CORRECTION_AMOUNT": "Een correctie heeft een bedrag anders dan 0 nodig.",
+  "INCOMETAX_PARAMS_INVALID": "De belastingcijfers zijn bedragen van 0 of meer, percentages van hoogstens 100%, en de investeringsschijven lopen op.",
+  "INCOMETAX_KIA_ASSET_NOT_OF_YEAR": "Alleen een bedrijfsmiddel dat in het jaar is gekocht, kan buiten de KIA van dat jaar blijven.",
   "INCOMETAX_TOO_MANY_CORRECTIONS": "Het jaar van een vennoot heeft hoogstens 20 correcties.",
   "OWNERS_LEGAL_FORM_INVALID": "Kies een rechtsvorm: vof, eenmanszaak, bv of geen.",
   "OWNERS_NO_PARTNERS": "Deze rechtsvorm heeft geen vennoten: de winst wordt niet verdeeld. Kies eerst vof of eenmanszaak als rechtsvorm.",

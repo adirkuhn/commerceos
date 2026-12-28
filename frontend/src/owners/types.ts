@@ -86,6 +86,59 @@ export interface TaxResultLine {
   accounts: { account_id: string; code: string; name: string; by_type: boolean; minor: number }[]
 }
 
+export interface KIATable {
+  floor_minor: number
+  rate_basis_points: number
+  rate_to_minor: number
+  fixed_minor: number
+  fixed_to_minor: number
+  phase_out_basis_points: number
+  end_minor: number
+}
+
+/** A year's own tax figures, as they are sent. */
+export interface TaxParamsInput {
+  self_employed_minor: number
+  starter_minor: number
+  sme_exemption_basis_points: number
+  hours_criterion: number
+  kia_min_asset_minor: number
+  kia: KIATable
+  sources: string[]
+}
+
+export interface TaxParams extends TaxParamsInput {
+  year: number
+  /** built_in: the app's; estimated: the nearest known year's, to check; shop: the shop's own. */
+  source: 'built_in' | 'estimated' | 'shop'
+}
+
+export interface KIAAsset {
+  asset_id: string
+  name: string
+  cost_minor: number
+  counted: boolean
+  not_counted: 'below_minimum' | 'excluded' | null
+}
+
+export interface PartnerFacts {
+  meets_hours: boolean
+  starter: boolean
+}
+
+export interface Deductions {
+  kia_minor: number
+  /** Profit with corrections, less the KIA. */
+  profit_minor: number
+  self_employed_minor: number
+  starter_minor: number
+  entrepreneur_minor: number
+  sme_exemption_minor: number
+  taxable_minor: number
+  hours_not_met: boolean
+  self_employed_capped: boolean
+}
+
 export interface PartnerTax {
   partner_id: string
   number: number
@@ -98,6 +151,8 @@ export interface PartnerTax {
   corrections_minor: number
   profit_minor: number
   capital: { start_minor: number; profit_minor: number; deposits_minor: number; withdrawals_minor: number; other_minor: number; end_minor: number }
+  facts: PartnerFacts
+  deductions: Deductions
 }
 
 export interface IncomeTax {
@@ -119,4 +174,6 @@ export interface IncomeTax {
   }
   results: { income: TaxResultLine[]; costs: TaxResultLine[]; result_minor: number }
   partners: PartnerTax[]
+  params: TaxParams
+  kia: { assets: KIAAsset[]; eligible_minor: number; deduction_minor: number }
 }

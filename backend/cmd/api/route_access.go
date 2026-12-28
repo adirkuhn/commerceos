@@ -211,6 +211,9 @@ var routeAccess = middleware.RouteAccess{
 		// A partner's fiscal corrections for their income-tax return: the
 		// path would call them financial_year_income_tax_partner_corrections.
 		"PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/corrections": "finance.income_tax_corrections.update",
+		"PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/facts":       "finance.income_tax_partner_years.update",
+		"PUT /api/v1/financial-years/:id/income-tax/params":                           "finance.income_tax_params.update",
+		"PUT /api/v1/financial-years/:id/income-tax/kia":                              "finance.income_tax_kia.update",
 		// Attaching a document to a purchase order, and starting a new
 		// purchase order from a document: two different changes, which
 		// the path would both call purchase_orders.documents.

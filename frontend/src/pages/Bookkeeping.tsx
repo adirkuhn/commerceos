@@ -14,6 +14,7 @@ import { PeriodsView } from '../journal/PeriodsView'
 import { PartnersPage } from '../owners/PartnersPage'
 import { PartnerPage } from '../owners/PartnerPage'
 import { IncomeTaxPage } from '../owners/IncomeTaxPage'
+import { TaxFiguresPage } from '../owners/TaxFiguresPage'
 import { ProfitSplitPage } from '../owners/ProfitSplitPage'
 import { TrialBalanceView } from '../journal/TrialBalanceView'
 import { today, yearOf } from '../journal/lines'
@@ -78,6 +79,7 @@ export default function Bookkeeping() {
       return <AccountPage key={id} {...shared} id={id} initial={{ from: q.get('from') ?? year.from, to: q.get('to') ?? year.to }}
         onBack={() => navigate(booksPath('trialBalance'))} onEntry={openEntry} />
     }
+    if (sub === 'income-tax/figures') return <TaxFiguresPage token={shared.token} canPost={canPost} />
     if (sub.startsWith('profit-split/')) {
       const yearId = sub.slice('profit-split/'.length)
       return <ProfitSplitPage key={yearId} token={shared.token} yearId={yearId} currency={shared.currency} canPost={canPost} />

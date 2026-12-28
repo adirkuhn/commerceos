@@ -102,7 +102,10 @@ POST /api/v1/document-layouts/:id/default -> settings.document_layouts.default
 POST /api/v1/document-layouts/preview -> settings.document_layouts.preview
 POST /api/v1/file-links -> read
 POST /api/v1/financial-years/:id/close -> finance.financial_years.close
+PUT /api/v1/financial-years/:id/income-tax/kia -> finance.income_tax_kia.update
+PUT /api/v1/financial-years/:id/income-tax/params -> finance.income_tax_params.update
 PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/corrections -> finance.income_tax_corrections.update
+PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/facts -> finance.income_tax_partner_years.update
 PUT /api/v1/financial-years/:id/profit-split -> finance.financial_year_profit_split.update
 POST /api/v1/financial-years/:id/reopen -> finance.financial_years.reopen
 PUT /api/v1/fiscal-year-start -> finance.fiscal_year_start.update

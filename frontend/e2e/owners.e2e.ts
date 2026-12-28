@@ -86,5 +86,23 @@ test.describe('owners', () => {
     await expect(page.getByText('Corrections saved.')).toBeVisible()
     await page.reload()
     await expect(page.getByLabel('Description of correction 1')).toHaveValue('Fines')
+
+    // Bo's deductions: the hours criterion gives the zelfstandigenaftrek,
+    // kept over a reload.
+    await expect(page.getByText(/Without the hours criterion/)).toBeVisible()
+    await page.getByRole('checkbox', { name: /Worked at least 1225 hours/ }).check()
+    await expect(page.getByText(/Without the hours criterion/)).toBeHidden()
+    await page.reload()
+    await expect(page.getByRole('checkbox', { name: /Worked at least 1225 hours/ })).toBeChecked()
+
+    // The year's tax figures, at their own URL: the shop's own, then the app's again.
+    await page.getByRole('link', { name: 'Check or change the figures' }).click()
+    await expect(page).toHaveURL(/\/bookkeeping\/income-tax\/figures\?year=/)
+    await page.getByLabel('Zelfstandigenaftrek (€)').fill('1000')
+    await page.getByRole('button', { name: 'Save these figures' }).click()
+    await expect(page.getByText('Figures saved.')).toBeVisible()
+    await expect(page.getByText('Your own figures')).toBeVisible()
+    await page.getByRole('button', { name: "Use the app's figures" }).click()
+    await expect(page.getByText("Back to the app's figures.")).toBeVisible()
   })
 })

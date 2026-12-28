@@ -109,8 +109,9 @@ func TestOwners_Integration_close_a_partnerships_year(t *testing.T) {
 
 	// The income-tax page of the closed year: the closing entry is left
 	// out of the results, Anna's capital ties to her account.
-	tax := incometaxapp.NewService(incometaxapp.Deps{DB: s.db, Splits: svc, Store: repositories.NewIncomeTaxRepo(s.db),
-		Chart: ledgerRepo, Books: journalRepo, Outbox: s.outbox})
+	taxRepo := repositories.NewIncomeTaxRepo(s.db)
+	tax := incometaxapp.NewService(incometaxapp.Deps{DB: s.db, Splits: svc, Store: taxRepo, Settings: taxRepo,
+		Assets: repositories.NewFixedAssetRepo(s.db), Chart: ledgerRepo, Books: journalRepo, Outbox: s.outbox})
 	r, err := tax.SetCorrections(s.ctx, y25.ID, anna.ID, []incometax.Correction{{Description: "Fines", AmountMinor: 500}})
 	require.NoError(t, err)
 	assert.Equal(t, int64(100_000), r.Results.ResultMinor)
@@ -122,6 +123,44 @@ func TestOwners_Integration_close_a_partnerships_year(t *testing.T) {
 	r, err = tax.IncomeTax(s.ctx, y25.ID)
 	require.NoError(t, err)
 	assert.Equal(t, []incometax.Correction{{Description: "Fines", AmountMinor: 500}}, r.Partners[0].Corrections)
+
+	// The deductions: the app's 2025 figures until the shop sets its own,
+	// and what Anna says about her year.
+	assert.Equal(t, incometaxapp.ParamsBuiltIn, r.ParamsSource)
+	r, err = tax.SetFacts(s.ctx, y25.ID, anna.ID, incometax.Facts{MeetsHours: true, Starter: true})
+	require.NoError(t, err)
+	assert.Equal(t, int64(212300), r.Partners[0].Deductions.StarterMinor)
+	own, _ := incometax.BuiltIn(2025)
+	own.SelfEmployedMinor = 100
+	own.Sources = []string{"https://example.org/figures"}
+	_, err = tax.SetParams(s.ctx, y25.ID, &own)
+	require.NoError(t, err)
+	_, err = tax.SetKIAExcluded(s.ctx, y25.ID, nil)
+	require.NoError(t, err)
+	r, err = tax.IncomeTax(s.ctx, y25.ID)
+	require.NoError(t, err)
+	assert.Equal(t, incometaxapp.ParamsShop, r.ParamsSource)
+	assert.Equal(t, int64(100), r.Params.SelfEmployedMinor)
+	assert.Equal(t, own.KIA, r.Params.KIA)
+	assert.Equal(t, []string{"https://example.org/figures"}, r.Params.Sources)
+	assert.Equal(t, incometax.Facts{MeetsHours: true, Starter: true}, r.Partners[0].Facts)
+	assert.Equal(t, incometax.Facts{}, r.Partners[1].Facts)
+	_, err = tax.SetParams(s.ctx, y25.ID, nil)
+	require.NoError(t, err)
+	r, err = tax.IncomeTax(s.ctx, y25.ID)
+	require.NoError(t, err)
+	assert.Equal(t, incometaxapp.ParamsBuiltIn, r.ParamsSource)
+	ids := []string{"0b0e7a43-6f43-4d3f-9a43-3f6d1c2b9a01", "0b0e7a43-6f43-4d3f-9a43-3f6d1c2b9a02"}
+	require.NoError(t, tenant.WithTenant(s.ctx, s.db, func(ctx context.Context) error {
+		if err := taxRepo.SetKIAExcluded(ctx, y25.ID, ids); err != nil {
+			return err
+		}
+		got, err := taxRepo.YearSettings(ctx, y25.ID)
+		require.NoError(t, err)
+		assert.Equal(t, ids, got.KIAExcluded)
+		assert.Nil(t, got.Params)
+		return nil
+	}))
 
 	// The partners read back.
 	list, err := svc.Partners(s.ctx)

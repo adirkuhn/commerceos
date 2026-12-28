@@ -14,6 +14,7 @@ import (
 
 	appincometax "github.com/adirkuhn/commerceos/application/incometax"
 	appowners "github.com/adirkuhn/commerceos/application/owners"
+	"github.com/adirkuhn/commerceos/domain/assets"
 	"github.com/adirkuhn/commerceos/domain/incometax"
 	"github.com/adirkuhn/commerceos/domain/journal"
 	"github.com/adirkuhn/commerceos/domain/ledger"
@@ -75,6 +76,40 @@ func (s *store) SetCorrections(_ context.Context, _ string, partnerID string, cs
 	return nil
 }
 
+type settings struct {
+	year  incometax.YearSettings
+	facts map[string]incometax.Facts
+	err   error
+}
+
+func (s *settings) YearSettings(context.Context, string) (incometax.YearSettings, error) {
+	return s.year, s.err
+}
+func (s *settings) SetParams(_ context.Context, _ string, p *incometax.Params) error {
+	s.year.Params = p
+	return s.err
+}
+func (s *settings) SetKIAExcluded(_ context.Context, _ string, ids []string) error {
+	s.year.KIAExcluded = ids
+	return s.err
+}
+func (s *settings) Facts(context.Context, string) (map[string]incometax.Facts, error) {
+	return s.facts, s.err
+}
+func (s *settings) SetFacts(_ context.Context, _, partnerID string, f incometax.Facts) error {
+	s.facts[partnerID] = f
+	return s.err
+}
+
+type investments struct {
+	list []assets.Asset
+	err  error
+}
+
+func (i *investments) List(context.Context, assets.Filter) ([]assets.Asset, error) {
+	return i.list, i.err
+}
+
 type chart struct{ accounts []ledger.Account }
 
 func (c *chart) List(context.Context) ([]ledger.Account, error) { return c.accounts, nil }
@@ -117,6 +152,8 @@ type world struct {
 	store  *store
 	books  *books
 	out    *outbox
+	sets   *settings
+	assets *investments
 }
 
 var anna = owners.Partner{ID: "a", Number: 1, Name: "Anna", CapitalAccountID: "cap-a", DepositsAccountID: "dep-a", WithdrawalsAccountID: "wd-a"}
@@ -125,11 +162,14 @@ var bo = owners.Partner{ID: "b", Number: 2, Name: "Bo", CapitalAccountID: "cap-b
 func newWorld(t *testing.T) *world {
 	w := &world{
 		splits: &splits{split: appowners.YearSplit{Year: y2025, Form: owners.VOF, Partners: []owners.Partner{anna, bo}, Set: true,
+			Split:       owners.Split{YearID: "y25", Shares: []owners.Share{{PartnerID: "a", ShareBasisPoints: 5000}, {PartnerID: "b", ShareBasisPoints: 5000}}},
 			ResultMinor: 100000, CapitalAtStart: map[string]int64{"a": 20000},
 			Allocations: []owners.Allocation{{PartnerID: "a", LabourFeeMinor: 20000, ShareMinor: 40000, TotalMinor: 60000}, {PartnerID: "b", ShareMinor: 40000, TotalMinor: 40000}}}},
-		store: &store{set: map[string][]incometax.Correction{}},
-		books: &books{on: map[string][]journal.Balance{}},
-		out:   &outbox{},
+		store:  &store{set: map[string][]incometax.Correction{}},
+		books:  &books{on: map[string][]journal.Balance{}},
+		out:    &outbox{},
+		sets:   &settings{facts: map[string]incometax.Facts{}},
+		assets: &investments{},
 	}
 	ch := &chart{accounts: []ledger.Account{
 		{ID: "bank", Code: "1100", Type: ledger.LiquidAssets, Taxonomy: "BLimBanRba"},
@@ -139,7 +179,8 @@ func newWorld(t *testing.T) *world {
 		{ID: "cap-b", Code: "0520", Type: ledger.Equity, Taxonomy: "BEivKa2Ond"},
 		{ID: "sales", Code: "8000", Type: ledger.Revenue, Taxonomy: "WOmzNopOlh"},
 	}}
-	w.svc = appincometax.NewService(appincometax.Deps{DB: anyTx(t), Splits: w.splits, Store: w.store, Chart: ch, Books: w.books, Outbox: w.out})
+	w.svc = appincometax.NewService(appincometax.Deps{DB: anyTx(t), Splits: w.splits, Store: w.store, Chart: ch, Books: w.books, Outbox: w.out,
+		Settings: w.sets, Assets: w.assets})
 	return w
 }
 

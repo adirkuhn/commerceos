@@ -56,6 +56,80 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/IncomeTaxResponse' }
 
+  /financial-years/{id}/income-tax/params:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setIncomeTaxParams
+      summary: Set a year's own tax figures, or go back to the app's
+      description: >
+        The figures the partners' deductions use (zelfstandigenaftrek,
+        startersaftrek, MKB-winstvrijstelling, urencriterium, KIA table).
+        params null goes back to the app's figures for the year. Amounts
+        0 or more, basis points 0 to 10000, the KIA brackets going up,
+        else 422 INCOMETAX_PARAMS_INVALID. A closed year too.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ParamsBody' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTaxResponse' }
+
+  /financial-years/{id}/income-tax/kia:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setIncomeTaxKIA
+      summary: Set which assets bought in the year are left out of its KIA
+      description: >
+        Assets that do not count for the small-scale investment deduction
+        (a passenger car, land, a dwelling, an asset mostly let out). Each
+        must be an asset bought in the year, else 422
+        INCOMETAX_KIA_ASSET_NOT_OF_YEAR.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/KIABody' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTaxResponse' }
+
+  /financial-years/{id}/income-tax/partners/{partner_id}/facts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: partner_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setIncomeTaxPartnerFacts
+      summary: Set what a partner says about their year
+      description: >
+        The hours criterion met (urencriterium), and a starter (in the
+        first five years, the starter's deduction taken at most twice
+        before). The partner must be one of the year's (404
+        OWNERS_PARTNER_NOT_FOUND).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Facts' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTaxResponse' }
+
 components:
   responses:
     Error:
@@ -80,6 +154,124 @@ components:
       properties:
         description: { type: string, minLength: 1, maxLength: 200 }
         amount_minor: { type: integer, format: int64, description: 'Positive raises the profit (costs not deductible), negative lowers it.' }
+
+    KIATable:
+      type: object
+      description: >
+        Nothing up to floor_minor; rate_basis_points of the year's total
+        investment up to rate_to_minor; fixed_minor up to fixed_to_minor;
+        fixed_minor less phase_out_basis_points of what is above
+        fixed_to_minor up to end_minor; nothing above.
+      required: [floor_minor, rate_basis_points, rate_to_minor, fixed_minor, fixed_to_minor, phase_out_basis_points, end_minor]
+      additionalProperties: false
+      properties:
+        floor_minor: { type: integer, format: int64, minimum: 0 }
+        rate_basis_points: { type: integer, minimum: 0, maximum: 10000 }
+        rate_to_minor: { type: integer, format: int64, minimum: 0 }
+        fixed_minor: { type: integer, format: int64, minimum: 0 }
+        fixed_to_minor: { type: integer, format: int64, minimum: 0 }
+        phase_out_basis_points: { type: integer, minimum: 0, maximum: 10000 }
+        end_minor: { type: integer, format: int64, minimum: 0 }
+
+    ParamsInput:
+      type: object
+      required: [self_employed_minor, starter_minor, sme_exemption_basis_points, hours_criterion, kia_min_asset_minor, kia, sources]
+      additionalProperties: false
+      properties:
+        self_employed_minor: { type: integer, format: int64, minimum: 0, description: Zelfstandigenaftrek. }
+        starter_minor: { type: integer, format: int64, minimum: 0, description: Startersaftrek. }
+        sme_exemption_basis_points: { type: integer, minimum: 0, maximum: 10000, description: 'MKB-winstvrijstelling (1270 = 12.70%).' }
+        hours_criterion: { type: integer, minimum: 0, description: Urencriterium, hours a year. }
+        kia_min_asset_minor: { type: integer, format: int64, minimum: 0, description: What an asset costs at least to count for the KIA. }
+        kia: { $ref: '#/components/schemas/KIATable' }
+        sources:
+          type: array
+          maxItems: 5
+          items: { type: string, maxLength: 500 }
+          description: Where the figures come from.
+
+    ParamsBody:
+      type: object
+      required: [params]
+      additionalProperties: false
+      properties:
+        params:
+          allOf: [{ $ref: '#/components/schemas/ParamsInput' }]
+          nullable: true
+          description: null goes back to the app's figures.
+
+    Params:
+      type: object
+      required: [year, source, self_employed_minor, starter_minor, sme_exemption_basis_points, hours_criterion, kia_min_asset_minor, kia, sources]
+      properties:
+        year: { type: integer, description: The calendar year taxed (the one the financial year starts in). }
+        source:
+          type: string
+          enum: [built_in, estimated, shop]
+          description: built_in, the app's for the year; estimated, the app does not know the year (the nearest year's, to check); shop, the shop's own.
+        self_employed_minor: { type: integer, format: int64 }
+        starter_minor: { type: integer, format: int64 }
+        sme_exemption_basis_points: { type: integer }
+        hours_criterion: { type: integer }
+        kia_min_asset_minor: { type: integer, format: int64 }
+        kia: { $ref: '#/components/schemas/KIATable' }
+        sources: { type: array, items: { type: string } }
+
+    KIAAsset:
+      type: object
+      required: [asset_id, name, cost_minor, counted, not_counted]
+      properties:
+        asset_id: { type: string, format: uuid }
+        name: { type: string }
+        cost_minor: { type: integer, format: int64 }
+        counted: { type: boolean }
+        not_counted:
+          type: string
+          nullable: true
+          enum: [below_minimum, excluded]
+
+    KIA:
+      type: object
+      description: The year's investments (assets bought in it) and the KIA of the business as a whole.
+      required: [assets, eligible_minor, deduction_minor]
+      properties:
+        assets: { type: array, items: { $ref: '#/components/schemas/KIAAsset' } }
+        eligible_minor: { type: integer, format: int64 }
+        deduction_minor: { type: integer, format: int64 }
+
+    KIABody:
+      type: object
+      required: [excluded_asset_ids]
+      additionalProperties: false
+      properties:
+        excluded_asset_ids:
+          type: array
+          maxItems: 500
+          items: { type: string, format: uuid }
+
+    Facts:
+      type: object
+      required: [meets_hours, starter]
+      additionalProperties: false
+      properties:
+        meets_hours: { type: boolean, description: At least the hours criterion on the business. }
+        starter: { type: boolean }
+
+    Deductions:
+      type: object
+      description: From the partner's profit to their taxable profit from the business.
+      required: [kia_minor, profit_minor, self_employed_minor, starter_minor, entrepreneur_minor, sme_exemption_minor,
+        taxable_minor, hours_not_met, self_employed_capped]
+      properties:
+        kia_minor: { type: integer, format: int64, description: Their part of the KIA, by their share in the split. }
+        profit_minor: { type: integer, format: int64, description: Profit with corrections, less the KIA. }
+        self_employed_minor: { type: integer, format: int64 }
+        starter_minor: { type: integer, format: int64 }
+        entrepreneur_minor: { type: integer, format: int64, description: Ondernemersaftrek. }
+        sme_exemption_minor: { type: integer, format: int64 }
+        taxable_minor: { type: integer, format: int64, description: Belastbare winst uit onderneming. }
+        hours_not_met: { type: boolean }
+        self_employed_capped: { type: boolean, description: The deduction was more than the profit; the rest may be carried to the next nine years. }
 
     CorrectionsBody:
       type: object
@@ -169,7 +361,7 @@ components:
     PartnerTax:
       type: object
       required: [partner_id, number, name, labour_fee_minor, interest_minor, share_minor, profit_share_minor,
-        corrections, corrections_minor, profit_minor, capital]
+        corrections, corrections_minor, profit_minor, capital, facts, deductions]
       properties:
         partner_id: { type: string, format: uuid }
         number: { type: integer }
@@ -182,6 +374,8 @@ components:
         corrections_minor: { type: integer, format: int64 }
         profit_minor: { type: integer, format: int64, description: Profit from the business before the entrepreneur's deductions. }
         capital: { $ref: '#/components/schemas/Capital' }
+        facts: { $ref: '#/components/schemas/Facts' }
+        deductions: { $ref: '#/components/schemas/Deductions' }
 
     Problem:
       type: object
@@ -192,7 +386,7 @@ components:
 
     IncomeTax:
       type: object
-      required: [year_id, start_date, end_date, closed, legal_form, split_problem, balance, results, partners]
+      required: [year_id, start_date, end_date, closed, legal_form, split_problem, balance, results, partners, params, kia]
       properties:
         year_id: { type: string, format: uuid }
         start_date: { type: string, format: date }
@@ -206,6 +400,8 @@ components:
         balance: { $ref: '#/components/schemas/Balance' }
         results: { $ref: '#/components/schemas/Results' }
         partners: { type: array, items: { $ref: '#/components/schemas/PartnerTax' } }
+        params: { $ref: '#/components/schemas/Params' }
+        kia: { $ref: '#/components/schemas/KIA' }
 
     IncomeTaxResponse:
       type: object
