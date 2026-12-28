@@ -26,6 +26,7 @@ import (
 	genfx "github.com/adirkuhn/commerceos/api/fx"
 	genhandover "github.com/adirkuhn/commerceos/api/handover"
 	genia "github.com/adirkuhn/commerceos/api/iam"
+	genincometax "github.com/adirkuhn/commerceos/api/incometax"
 	genincoming "github.com/adirkuhn/commerceos/api/incoming"
 	genintegrations "github.com/adirkuhn/commerceos/api/integrations"
 	geninventory "github.com/adirkuhn/commerceos/api/inventory"
@@ -99,6 +100,7 @@ import (
 	fxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/fx"
 	handoverhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/handover"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/iam"
+	incometaxhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incometax"
 	incominghandler "github.com/adirkuhn/commerceos/infrastructure/handlers/incoming"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/integrations"
 	inventoryhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/inventory"
@@ -688,6 +690,17 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	ownersGroup.Use(middleware.OpenAPIValidator(ownersSpec))
 	ownersGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
 	ownershandler.Register(ownersGroup, db, outboxRepo)
+
+	// What each partner copies into their income-tax return: owners and
+	// admins only, reads included (personal figures).
+	incomeTaxSpec, err := genincometax.GetSpec()
+	if err != nil {
+		log.Fatalf("incometax: load openapi spec: %v", err)
+	}
+	incomeTaxGroup := v1.Group("")
+	incomeTaxGroup.Use(middleware.OpenAPIValidator(incomeTaxSpec))
+	incomeTaxGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
+	incometaxhandler.Register(incomeTaxGroup, db, outboxRepo)
 
 	// The one-off import from Moneybird books into the shop's own books,
 	// so it comes with Financial too.

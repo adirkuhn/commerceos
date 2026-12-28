@@ -208,6 +208,9 @@ var routeAccess = middleware.RouteAccess{
 	// Rules the path does not tell right (#208: one kind of change on one
 	// kind of record per rule).
 	Named: map[string]iamDomain.Rule{
+		// A partner's fiscal corrections for their income-tax return: the
+		// path would call them financial_year_income_tax_partner_corrections.
+		"PUT /api/v1/financial-years/:id/income-tax/partners/:partner_id/corrections": "finance.income_tax_corrections.update",
 		// Attaching a document to a purchase order, and starting a new
 		// purchase order from a document: two different changes, which
 		// the path would both call purchase_orders.documents.

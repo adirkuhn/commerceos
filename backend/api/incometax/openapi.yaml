@@ -1,0 +1,226 @@
+openapi: 3.0.3
+info:
+  title: CommerceOS Income Tax API
+  version: "1.0"
+  description: >
+    Owners and admins only (JWT), reads included: a partner's figures are
+    personal, else 403. What each partner of a VOF or eenmanszaak copies
+    into their income-tax return (aangifte inkomstenbelasting, winst uit
+    onderneming) for a financial year: the business's balance sheet at
+    the start and the end of the year and its profit and loss, in the
+    return's lines (by the accounts' RGS codes, else by account type),
+    and per partner their share of the year's profit split, their fiscal
+    corrections and their capital over the year. Shows values; files
+    nothing. Needs the Financial module, else 404 MODULE_OFF. Amounts are
+    minor units.
+servers:
+  - url: /api/v1
+
+paths:
+  /financial-years/{id}/income-tax:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getIncomeTax
+      summary: A financial year's income-tax figures
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTaxResponse' }
+
+  /financial-years/{id}/income-tax/partners/{partner_id}/corrections:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: partner_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setIncomeTaxCorrections
+      summary: Replace a partner's fiscal corrections of a year
+      description: >
+        A closed year too: the return is filled in after the close. The
+        partner must be one of the year's (404 OWNERS_PARTNER_NOT_FOUND).
+        Each correction has a description and an amount other than 0
+        (positive raises the profit). 422 INCOMETAX_* otherwise.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CorrectionsBody' }
+      responses:
+        default: { $ref: '#/components/responses/Error' }
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IncomeTaxResponse' }
+
+components:
+  responses:
+    Error:
+      description: error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    Line:
+      type: string
+      description: A line of the return's balance sheet or profit and loss.
+      enum: [intangible_fixed_assets, tangible_fixed_assets, financial_fixed_assets, stock, work_in_progress,
+        trade_receivables, other_receivables, securities, cash, equity, provisions, long_term_debt,
+        trade_payables, other_payables, turnover, other_income, financial, cost_of_goods, personnel,
+        depreciation, housing, vehicles, selling, other_costs]
+
+    Correction:
+      type: object
+      required: [description, amount_minor]
+      additionalProperties: false
+      properties:
+        description: { type: string, minLength: 1, maxLength: 200 }
+        amount_minor: { type: integer, format: int64, description: 'Positive raises the profit (costs not deductible), negative lowers it.' }
+
+    CorrectionsBody:
+      type: object
+      required: [corrections]
+      additionalProperties: false
+      properties:
+        corrections:
+          type: array
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Correction' }
+
+    BalanceAccount:
+      type: object
+      required: [account_id, code, name, by_type, start_minor, end_minor]
+      properties:
+        account_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        by_type: { type: boolean, description: Placed by its account type (no RGS code that says). }
+        start_minor: { type: integer, format: int64 }
+        end_minor: { type: integer, format: int64 }
+
+    BalanceLine:
+      type: object
+      required: [key, start_minor, end_minor, accounts]
+      properties:
+        key: { $ref: '#/components/schemas/Line' }
+        start_minor: { type: integer, format: int64, description: The day before the year starts. }
+        end_minor: { type: integer, format: int64, description: The year's last day. }
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/BalanceAccount' }
+
+    Balance:
+      type: object
+      description: Assets debit positive, liabilities and equity credit positive.
+      required: [assets, liabilities, assets_start_minor, assets_end_minor, liabilities_start_minor, liabilities_end_minor,
+        unclosed_result_start_minor, unclosed_result_end_minor]
+      properties:
+        assets: { type: array, items: { $ref: '#/components/schemas/BalanceLine' } }
+        liabilities: { type: array, items: { $ref: '#/components/schemas/BalanceLine' } }
+        assets_start_minor: { type: integer, format: int64 }
+        assets_end_minor: { type: integer, format: int64 }
+        liabilities_start_minor: { type: integer, format: int64 }
+        liabilities_end_minor: { type: integer, format: int64 }
+        unclosed_result_start_minor: { type: integer, format: int64, description: A result not closed yet, in the equity line. }
+        unclosed_result_end_minor: { type: integer, format: int64 }
+
+    ResultAccount:
+      type: object
+      required: [account_id, code, name, by_type, minor]
+      properties:
+        account_id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        by_type: { type: boolean }
+        minor: { type: integer, format: int64 }
+
+    ResultLine:
+      type: object
+      required: [key, minor, accounts]
+      properties:
+        key: { $ref: '#/components/schemas/Line' }
+        minor: { type: integer, format: int64, description: Income credit positive, costs debit positive. }
+        accounts: { type: array, items: { $ref: '#/components/schemas/ResultAccount' } }
+
+    Results:
+      type: object
+      required: [income, costs, result_minor]
+      properties:
+        income: { type: array, items: { $ref: '#/components/schemas/ResultLine' } }
+        costs: { type: array, items: { $ref: '#/components/schemas/ResultLine' } }
+        result_minor: { type: integer, format: int64, description: Profit positive. }
+
+    Capital:
+      type: object
+      description: The partner's capital (ondernemingsvermogen), credit positive.
+      required: [start_minor, profit_minor, deposits_minor, withdrawals_minor, other_minor, end_minor]
+      properties:
+        start_minor: { type: integer, format: int64 }
+        profit_minor: { type: integer, format: int64 }
+        deposits_minor: { type: integer, format: int64 }
+        withdrawals_minor: { type: integer, format: int64 }
+        other_minor: { type: integer, format: int64, description: Booked on the capital account itself. }
+        end_minor: { type: integer, format: int64 }
+
+    PartnerTax:
+      type: object
+      required: [partner_id, number, name, labour_fee_minor, interest_minor, share_minor, profit_share_minor,
+        corrections, corrections_minor, profit_minor, capital]
+      properties:
+        partner_id: { type: string, format: uuid }
+        number: { type: integer }
+        name: { type: string }
+        labour_fee_minor: { type: integer, format: int64 }
+        interest_minor: { type: integer, format: int64 }
+        share_minor: { type: integer, format: int64 }
+        profit_share_minor: { type: integer, format: int64, description: Their part of the year's result by the split (0 while the split has a problem). }
+        corrections: { type: array, items: { $ref: '#/components/schemas/Correction' } }
+        corrections_minor: { type: integer, format: int64 }
+        profit_minor: { type: integer, format: int64, description: Profit from the business before the entrepreneur's deductions. }
+        capital: { $ref: '#/components/schemas/Capital' }
+
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+
+    IncomeTax:
+      type: object
+      required: [year_id, start_date, end_date, closed, legal_form, split_problem, balance, results, partners]
+      properties:
+        year_id: { type: string, format: uuid }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+        closed: { type: boolean }
+        legal_form: { type: string, enum: ['', vof, eenmanszaak, bv] }
+        split_problem:
+          allOf: [{ $ref: '#/components/schemas/Problem' }]
+          nullable: true
+          description: Why the year's profit split gives no shares yet (OWNERS_*), or null.
+        balance: { $ref: '#/components/schemas/Balance' }
+        results: { $ref: '#/components/schemas/Results' }
+        partners: { type: array, items: { $ref: '#/components/schemas/PartnerTax' } }
+
+    IncomeTaxResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/IncomeTax' }
+
+    ErrorResponse:
+      type: object
+      required: [data, error]
+      properties:
+        data: { nullable: true }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
