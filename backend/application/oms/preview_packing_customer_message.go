@@ -41,6 +41,10 @@ type PackingCustomerMessagePreview struct {
 	ChangeKind omsDomain.ItemsChangeKind
 	DefaultOn  bool
 	Message    *CustomerMessageRender
+	// Money is what the refunds come to once the items added with a
+	// price are taken off (#335), as finishing records it.
+	Money    omsDomain.Settlement
+	Currency string
 }
 
 // PreviewPackingCustomerMessageUseCase previews, before finishing, the
@@ -91,11 +95,11 @@ func (uc *PreviewPackingCustomerMessageUseCase) Execute(ctx context.Context, ses
 		if err != nil {
 			return err
 		}
-		summary, err := summarizeForCustomer(ctx, uc.message.Names, packScanChanges(scans), lines, nil)
+		summary, err := summarizeForCustomer(ctx, uc.message.Names, uc.message.Prices, packScanChanges(scans), lines, nil)
 		if err != nil {
 			return err
 		}
-		out.ChangeKind, out.DefaultOn = summary.Kind(), true
+		out.ChangeKind, out.DefaultOn, out.Money, out.Currency = summary.Kind(), true, summary.Money, order.CurrencyCode
 		if uc.message.Origins != nil {
 			origin, err := uc.message.Origins.Of(ctx, order.ID)
 			if err != nil {

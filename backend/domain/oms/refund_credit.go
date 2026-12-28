@@ -54,7 +54,7 @@ func (r SalesOrderRefund) CheckCreditable() error {
 		return ErrRefundCredited
 	case r.InvoiceID != nil && !r.AfterInvoiceIssued:
 		return ErrRefundInInvoice
-	case r.AmountMinorUnits <= 0:
+	case r.Goods() <= 0:
 		return ErrRefundNothingToCredit
 	case r.LineItemID == nil:
 		return ErrRefundLineGone

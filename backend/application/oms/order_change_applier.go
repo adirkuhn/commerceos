@@ -145,6 +145,25 @@ func (a *OrderChangeApplier) Apply(ctx context.Context, step OrderChangeStep, so
 	// same line within this one replay call -- see replayRefund's doc.
 	refundTotals := make(map[string]refundTotal)
 
+	// What the refunds pay back once the items added with a price are
+	// taken off (#335), settled over every change of the session -- the
+	// ones an earlier attempt applied too, so a retry gives each refund
+	// the same share.
+	shippedWithout := func(id string) bool { return resolutions[id] == StockShortfallWithoutItem }
+	money := omsDomain.Settle(changes, lineItems, shippedWithout, omsDomain.UnitPriceTimesQuantity)
+	if refundsAndAddedItems(changes) {
+		if err := tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
+			added, err := addedAmounts(ctx, a.addLineItem, changes)
+			if err != nil {
+				return err
+			}
+			money = omsDomain.Settle(changes, lineItems, shippedWithout, added)
+			return nil
+		}); err != nil {
+			return fmt.Errorf("apply: settle refunds: %w", err)
+		}
+	}
+
 	for _, s := range changes {
 		// Already applied by an earlier Finish attempt on this session, or
 		// by replaySubstituteGroup earlier in this same pass -- skip
@@ -174,7 +193,11 @@ func (a *OrderChangeApplier) Apply(ctx context.Context, step OrderChangeStep, so
 			if !ok {
 				return omsDomain.ErrLineItemNotOnOrder
 			}
-			if err := a.replayRefund(ctx, order, li, s, refundTotals, marker); err != nil {
+			share, ok := money.PerRefund[s.ID]
+			if !ok {
+				share = omsDomain.RefundShare{GoodsMinor: li.RefundAmount(s.Quantity), PayMinor: li.RefundAmount(s.Quantity)}
+			}
+			if err := a.replayRefund(ctx, order, li, s, share, refundTotals, marker); err != nil {
 				return err
 			}
 
@@ -329,8 +352,13 @@ type refundTotal struct {
 // The refund is keyed by the change, so a change already recorded (a
 // retry after its effect committed but before it was marked applied)
 // changes nothing a second time.
-func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, totals map[string]refundTotal, marker changeMarker) error {
-	amount := li.RefundAmount(s.Quantity)
+//
+// share is the change's part of the session's settlement (#335): the
+// line gives back its goods, the customer is paid back what is left once
+// the items added with a price came off -- nothing at all when they cost
+// as much or more, so the refund is settled and never sent.
+func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, share omsDomain.RefundShare, totals map[string]refundTotal, marker changeMarker) error {
+	amount := share.GoodsMinor
 	route := ""
 	if a.refundRoutes != nil {
 		var err error
@@ -348,7 +376,7 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 
 	applied := false
 	err := tenant.WithTenant(ctx, a.db, func(ctx context.Context) error {
-		created, state, err := a.recordRefund(ctx, order, li, s, amount, route)
+		created, state, err := a.recordRefund(ctx, order, li, s, share, route)
 		if err != nil || !created {
 			return err
 		}
@@ -367,7 +395,7 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 		if state != omsDomain.DispatchByHand {
 			return nil
 		}
-		return flagOrderForRefundReview(ctx, a.salesOrderRepo, a.outboxRepo, order, li.ID, s.SKUID, s.Quantity, amount)
+		return flagOrderForRefundReview(ctx, a.salesOrderRepo, a.outboxRepo, order, li.ID, s.SKUID, s.Quantity, share.PayMinor)
 	})
 	if err != nil {
 		return err
@@ -383,27 +411,33 @@ func (a *OrderChangeApplier) replayRefund(ctx context.Context, order *omsDomain.
 // one already. Where it starts (pending or by hand, and why by hand) is
 // read in this transaction (RefundRouting.StartDispatch: the shop's
 // switch for its route, or the route's own policy per order).
-func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, amount int64, route string) (bool, omsDomain.DispatchState, error) {
-	start, err := a.refundRoutes.StartDispatch(ctx, *order, route)
-	if err != nil {
-		return false, "", fmt.Errorf("recordRefund: %w", err)
-	}
+func (a *OrderChangeApplier) recordRefund(ctx context.Context, order *omsDomain.SalesOrder, li omsDomain.SalesOrderLineItem, s omsDomain.StagedChange, share omsDomain.RefundShare, route string) (bool, omsDomain.DispatchState, error) {
 	lineItemID, changeID := li.ID, s.ID
 	refund := omsDomain.SalesOrderRefund{
 		TenantID: tenant.IDFromContext(ctx), SalesOrderID: order.ID, LineItemID: &lineItemID, ItemName: li.Name,
-		Quantity: s.Quantity, AmountMinorUnits: amount, CurrencyCode: order.CurrencyCode,
-		State: omsDomain.RefundStateOpen, Reason: s.Reason, SourceChangeID: &changeID,
-		Route: route, DispatchState: start.State,
+		Quantity: s.Quantity, AmountMinorUnits: share.PayMinor, GoodsMinorUnits: share.GoodsMinor, CurrencyCode: order.CurrencyCode,
+		State: omsDomain.RefundStateOpen, Reason: s.Reason, SourceChangeID: &changeID, Route: route,
 	}
-	refund.SetLastError(start.Note)
+	if share.PayMinor <= 0 && share.GoodsMinor > 0 {
+		// The items added with a price paid it: nothing to send.
+		paidOn := s.ScannedAt
+		refund.State, refund.PaidOn, refund.DispatchState = omsDomain.RefundStatePaid, &paidOn, omsDomain.DispatchSettled
+	} else {
+		start, err := a.refundRoutes.StartDispatch(ctx, *order, route)
+		if err != nil {
+			return false, "", fmt.Errorf("recordRefund: %w", err)
+		}
+		refund.DispatchState = start.State
+		refund.SetLastError(start.Note)
+	}
 	created, err := a.refundRepo.Create(ctx, &refund)
 	if err != nil || !created {
 		return created, refund.DispatchState, err
 	}
 	return true, refund.DispatchState, eventrecord.Record(ctx, a.outboxRepo, events.SalesOrderRefundCreated, refund.ID, eventrecord.Data{
-		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": amount,
+		"sales_order_id": order.ID, "line_item_id": li.ID, "quantity": s.Quantity, "amount_minor_units": share.PayMinor, "goods_minor_units": share.GoodsMinor,
 		"currency_code": order.CurrencyCode, "state": string(refund.State), "dispatch_state": string(refund.DispatchState),
-		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference, "by_hand_reason": start.Note,
+		"route": route, "reason": s.Reason, "source_change_id": s.ID, "reference": refund.Reference, "by_hand_reason": refund.LastError,
 	})
 }
 

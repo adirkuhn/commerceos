@@ -77,6 +77,9 @@ type CustomerMessageDeps struct {
 	Sessions customerMessageStore
 	Origins  originFinder
 	Names    skuNameFinder
+	// Prices prices the items added with a price, which come off the
+	// refund (#335); nil prices them at unit price × quantity.
+	Prices addedItemPricer
 }
 
 // SKUNames names a SKU by its product and variant -- what the customer
@@ -110,8 +113,9 @@ func (n SKUNames) NameOf(ctx context.Context, skuID string) (string, error) {
 }
 
 // summarizeForCustomer is what changes do to the order for the customer,
-// with the products named (in the caller's transaction).
-func summarizeForCustomer(ctx context.Context, names skuNameFinder, changes []omsDomain.StagedChange, lines []omsDomain.SalesOrderLineItem, shippedWithout func(string) bool) (omsDomain.ItemsChanged, error) {
+// with the products named and the items added with a price priced (in the
+// caller's transaction).
+func summarizeForCustomer(ctx context.Context, names skuNameFinder, prices addedItemPricer, changes []omsDomain.StagedChange, lines []omsDomain.SalesOrderLineItem, shippedWithout func(string) bool) (omsDomain.ItemsChanged, error) {
 	named := map[string]string{}
 	if names != nil {
 		for _, c := range changes {
@@ -128,7 +132,11 @@ func summarizeForCustomer(ctx context.Context, names skuNameFinder, changes []om
 			named[c.SKUID] = n
 		}
 	}
-	return omsDomain.SummarizeItemsChanged(changes, lines, shippedWithout, func(id string) string { return named[id] }), nil
+	added, err := addedAmounts(ctx, prices, changes)
+	if err != nil {
+		return omsDomain.ItemsChanged{}, err
+	}
+	return omsDomain.SummarizeItemsChanged(changes, lines, shippedWithout, func(id string) string { return named[id] }, added), nil
 }
 
 // messageLanguage is the language of a packing changes message: the one
@@ -153,13 +161,15 @@ func itemsChangedData(order *omsDomain.SalesOrder, sessionID, messageKey string,
 	}
 	extras := make([]map[string]any, len(c.Extras))
 	for i, e := range c.Extras {
-		extras[i] = map[string]any{"name": e.Name, "quantity": e.Quantity, "free": e.Free}
+		extras[i] = map[string]any{"name": e.Name, "quantity": e.Quantity, "free": e.Free,
+			"unit_price_minor_units": e.UnitPriceMinor, "amount_minor_units": e.AmountMinor}
 	}
 	data := eventrecord.Data{
 		"sales_order_id": order.ID, "packing_session_id": sessionID, "message_key": messageKey, "resend": resend,
 		"change_kind": string(c.Kind()), "currency_code": order.CurrencyCode,
 		"refunded_items": refunded, "replaced_items": replaced, "extra_items": extras,
-		"refund_total_minor_units": c.RefundTotal(), "staff_note": note,
+		"refund_total_minor_units": c.RefundTotal(), "refunded_total_minor_units": c.Money.RefundedMinor,
+		"added_total_minor_units": c.Money.AddedMinor, "still_to_pay_minor_units": c.Money.OwedMinor, "staff_note": note,
 	}
 	if lang.language != "" {
 		data["message_language"] = string(lang.language)

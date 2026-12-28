@@ -133,7 +133,7 @@ func WithoutRefunds(items []SalesOrderLineItem, rs SalesOrderRefunds) []SalesOrd
 				continue
 			}
 			out[i].RefundedQuantity = max(out[i].RefundedQuantity-r.Quantity, 0)
-			out[i].RefundedAmountMinorUnits = max(out[i].RefundedAmountMinorUnits-r.AmountMinorUnits, 0)
+			out[i].RefundedAmountMinorUnits = max(out[i].RefundedAmountMinorUnits-r.Goods(), 0)
 		}
 	}
 	return out

@@ -32,6 +32,7 @@ type SendPackingCustomerMessageAgainUseCase struct {
 	lineItems omsDomain.SalesOrderLineItemRepository
 	scans     omsDomain.PackScanRepository
 	names     skuNameFinder
+	prices    addedItemPricer
 	outbox    eventrecord.Enqueuer
 }
 
@@ -67,7 +68,7 @@ func (uc *SendPackingCustomerMessageAgainUseCase) Execute(ctx context.Context, s
 				applied = append(applied, c)
 			}
 		}
-		summary, err := summarizeForCustomer(ctx, uc.names, applied, lines, nil)
+		summary, err := summarizeForCustomer(ctx, uc.names, uc.prices, applied, lines, nil)
 		if err != nil {
 			return err
 		}
@@ -110,4 +111,12 @@ func (r RefundsToldInPacking) Suppressed(ctx context.Context, payload map[string
 		return false, fmt.Errorf("refundsToldInPacking: %w", err)
 	}
 	return told, nil
+}
+
+// WithPrices prices the items added with a price, which come off the
+// refund in the message (#335); without it they are priced at unit price
+// × quantity.
+func (uc *SendPackingCustomerMessageAgainUseCase) WithPrices(p addedItemPricer) *SendPackingCustomerMessageAgainUseCase {
+	uc.prices = p
+	return uc
 }

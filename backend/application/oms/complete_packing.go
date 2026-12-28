@@ -218,7 +218,7 @@ func (uc *CompletePackingUseCase) keepCustomerMessage(ctx context.Context, sessi
 // it refunded or replaced something; extra items alone tell nobody.
 // Keyed by the session: a finish retried sends one message.
 func (uc *CompletePackingUseCase) raiseItemsChanged(ctx context.Context, order *omsDomain.SalesOrder, sessionID string, lines []omsDomain.SalesOrderLineItem, changes []omsDomain.StagedChange, resolutions map[string]StockShortfallResolution, note string, lang messageLanguage) (bool, error) {
-	summary, err := summarizeForCustomer(ctx, uc.message.Names, changes, lines, func(id string) bool {
+	summary, err := summarizeForCustomer(ctx, uc.message.Names, uc.message.Prices, changes, lines, func(id string) bool {
 		return resolutions[id] == StockShortfallWithoutItem
 	})
 	if err != nil || summary.Kind() == omsDomain.ItemsChangeNone {
