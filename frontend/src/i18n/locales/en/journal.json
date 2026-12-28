@@ -24,7 +24,8 @@
       "trialBalance": "Trial balance",
       "opening": "Opening balance",
       "periods": "Years & periods",
-      "partners": "Partners"
+      "partners": "Partners",
+      "incomeTax": "Income tax"
     },
     "hints": {
       "journal": "Every booking, line by line",

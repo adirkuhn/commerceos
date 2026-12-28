@@ -9,7 +9,7 @@ import { carryPeriod } from './reports/reportFilter'
 export type BooksPage =
   | 'vatReturns' | 'oss'
   | 'balance' | 'profit' | 'debtors' | 'creditors' | 'stock' | 'auditfile'
-  | 'partners'
+  | 'partners' | 'incomeTax'
   | 'journal' | 'trialBalance' | 'opening' | 'periods'
 
 export type BooksGroupId = 'vat' | 'reports' | 'owners' | 'advanced'
@@ -23,7 +23,7 @@ export const BOOKS_GROUPS: BooksGroup[] = [
   { id: 'vat', pages: ['vatReturns', 'oss'] },
   { id: 'reports', pages: ['balance', 'profit', 'debtors', 'creditors', 'stock', 'auditfile'] },
   // Who owns the business: partners and how each year's profit is theirs.
-  { id: 'owners', pages: ['partners'] },
+  { id: 'owners', pages: ['partners', 'incomeTax'] },
   { id: 'advanced', pages: ['journal', 'trialBalance', 'opening', 'periods'] },
 ]
 
@@ -37,6 +37,7 @@ const PATHS: Record<BooksPage, string> = {
   stock: '/bookkeeping/reports/stock',
   auditfile: '/bookkeeping/reports/auditfile',
   partners: '/bookkeeping/partners',
+  incomeTax: '/bookkeeping/income-tax',
   journal: '/bookkeeping/journal',
   trialBalance: '/bookkeeping/trial-balance',
   opening: '/bookkeeping/opening-balance',
@@ -73,6 +74,7 @@ export function pageOf(sub: string): BooksPage {
   if (sub === 'opening-balance') return 'opening'
   if (sub === 'periods') return 'periods'
   // A partner's page and a year's profit split belong to the partners.
+  if (sub === 'income-tax') return 'incomeTax'
   if (sub === 'partners' || sub.startsWith('partners/') || sub.startsWith('profit-split/')) return 'partners'
   return 'vatReturns'
 }

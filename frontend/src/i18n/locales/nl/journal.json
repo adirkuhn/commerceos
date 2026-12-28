@@ -24,7 +24,8 @@
       "trialBalance": "Proefbalans",
       "opening": "Beginbalans",
       "periods": "Boekjaren en perioden",
-      "partners": "Vennoten"
+      "partners": "Vennoten",
+      "incomeTax": "Inkomstenbelasting"
     },
     "hints": {
       "journal": "Elke boeking, regel voor regel",

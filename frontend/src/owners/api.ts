@@ -1,6 +1,6 @@
 import { codedRequest } from '../settings/codedRequest'
 import { appEnv } from '../config/appEnv'
-import type { LegalForm, LegalFormState, Partner, PartnerInput, ProfitSplit, Share } from './types'
+import type { Correction, IncomeTax, LegalForm, LegalFormState, Partner, PartnerInput, ProfitSplit, Share } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
 const partner = (id: string) => `${api()}/partners/${encodeURIComponent(id)}`
@@ -39,4 +39,14 @@ export function getProfitSplit(token: string, yearId: string): Promise<ProfitSpl
 
 export function setProfitSplit(token: string, yearId: string, shares: Share[]): Promise<ProfitSplit> {
   return codedRequest<ProfitSplit>('PUT', `${api()}/financial-years/${encodeURIComponent(yearId)}/profit-split`, token, { shares })
+}
+
+const incomeTax = (yearId: string) => `${api()}/financial-years/${encodeURIComponent(yearId)}/income-tax`
+
+export function getIncomeTax(token: string, yearId: string): Promise<IncomeTax> {
+  return codedRequest<IncomeTax>('GET', incomeTax(yearId), token)
+}
+
+export function setIncomeTaxCorrections(token: string, yearId: string, partnerId: string, corrections: Correction[]): Promise<IncomeTax> {
+  return codedRequest<IncomeTax>('PUT', `${incomeTax(yearId)}/partners/${encodeURIComponent(partnerId)}/corrections`, token, { corrections })
 }

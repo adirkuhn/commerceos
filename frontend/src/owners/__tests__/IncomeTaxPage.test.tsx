@@ -1,0 +1,121 @@
+// @vitest-environment jsdom
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { renderAt } from '../../test/renderAt'
+import { IncomeTaxPage } from '../IncomeTaxPage'
+import { correctionsOf } from '../CorrectionsEditor'
+import type { IncomeTax, PartnerTax } from '../types'
+
+const partner = (id: string, name: string, over: Partial<PartnerTax> = {}): PartnerTax => ({
+  partner_id: id, number: 1, name, labour_fee_minor: 2000000, interest_minor: 0, share_minor: 4000000, profit_share_minor: 6000000,
+  corrections: [], corrections_minor: 0, profit_minor: 6000000,
+  capital: { start_minor: 2000000, profit_minor: 6000000, deposits_minor: 100000, withdrawals_minor: 700000, other_minor: 0, end_minor: 7400000 },
+  ...over,
+})
+
+const tax = (over: Partial<IncomeTax> = {}): IncomeTax => ({
+  year_id: 'y25', start_date: '2025-01-01', end_date: '2025-12-31', closed: true, legal_form: 'vof', split_problem: null,
+  balance: {
+    assets: [{ key: 'cash', start_minor: 2000000, end_minor: 11400000, accounts: [{ account_id: 'bank', code: '1100', name: 'Bank', by_type: false, start_minor: 2000000, end_minor: 11400000 }] }],
+    liabilities: [{ key: 'equity', start_minor: 2000000, end_minor: 11400000, accounts: [] }],
+    assets_start_minor: 2000000, assets_end_minor: 11400000, liabilities_start_minor: 2000000, liabilities_end_minor: 11400000,
+    unclosed_result_start_minor: 0, unclosed_result_end_minor: 0,
+  },
+  results: { income: [{ key: 'turnover', minor: 10000000, accounts: [{ account_id: 's', code: '8000', name: 'Sales', by_type: true, minor: 10000000 }] }], costs: [], result_minor: 10000000 },
+  partners: [partner('p-a', 'Anna'), partner('p-b', 'Bo', { profit_minor: 4000000 })],
+  ...over,
+})
+
+const years = { years: [
+  { id: 'y25', start_date: '2025-01-01', end_date: '2025-12-31', status: 'closed', closable: false, reopenable: true },
+  { id: 'y26', start_date: '2026-01-01', end_date: '2026-12-31', status: 'open', closable: true, reopenable: false },
+] }
+
+type Call = { method: string; path: string; body: unknown }
+
+function stub(answer: (method: string, path: string, body: unknown) => unknown) {
+  const calls: Call[] = []
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost')
+    const method = (init?.method ?? 'GET').toUpperCase()
+    const body = init?.body ? JSON.parse(String(init.body)) : null
+    calls.push({ method, path: url.pathname, body })
+    const envelope = { data: answer(method, url.pathname, body) ?? null, error: null }
+    return { ok: true, status: 200, json: () => Promise.resolve(envelope), text: () => Promise.resolve(JSON.stringify(envelope)) }
+  }))
+  return calls
+}
+
+afterEach(() => { vi.unstubAllGlobals() })
+
+describe('corrections', () => {
+  it('are saved only when each has a description and an amount other than 0', () => {
+    expect(correctionsOf([{ description: ' Fines ', amount: '5,00' }])).toEqual([{ description: 'Fines', amount_minor: 500 }])
+    expect(correctionsOf([{ description: '', amount: '5' }])).toBeNull()
+    expect(correctionsOf([{ description: 'x', amount: '0' }])).toBeNull()
+    expect(correctionsOf([{ description: 'x', amount: 'abc' }])).toBeNull()
+    expect(correctionsOf([])).toEqual([])
+  })
+})
+
+describe('Income tax page', () => {
+  it('opens the latest closed year and the first partner, with the business figures', async () => {
+    const calls = stub((_m, path) => (path.endsWith('/periods') ? years : tax()))
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    expect(await screen.findByRole('heading', { name: 'Profit from the business' })).toBeInTheDocument()
+    expect(calls.some(c => c.path === '/api/v1/financial-years/y25/income-tax')).toBe(true)
+    expect(screen.getByLabelText('Partner')).toHaveValue('p-a')
+    expect(screen.getByRole('link', { name: 'Anna' })).toHaveAttribute('href', '/bookkeeping/partners/p-a')
+    expect(screen.getByText('Cash and bank (Liquide middelen)')).toBeInTheDocument()
+    expect(screen.getByText('Net turnover (Netto-omzet)')).toBeInTheDocument()
+    expect(screen.getByText('by type (no RGS code)')).toBeInTheDocument()
+  })
+
+  it('keeps the year and partner in the URL', async () => {
+    stub((_m, path) => (path.endsWith('/periods') ? years : tax()))
+    const { router } = renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax', '/bookkeeping/income-tax?year=y25&partner=p-b')
+    expect(await screen.findByLabelText('Partner')).toHaveValue('p-b')
+    await userEvent.selectOptions(screen.getByLabelText('Partner'), 'p-a')
+    expect(router.state.location.search).toContain('partner=p-a')
+    await userEvent.selectOptions(screen.getByLabelText('Year'), 'y26')
+    expect(router.state.location.search).toContain('year=y26')
+  })
+
+  it('adds a fiscal correction and saves it', async () => {
+    const saved = tax({ partners: [partner('p-a', 'Anna', { corrections: [{ description: 'Fines', amount_minor: 50000 }], corrections_minor: 50000, profit_minor: 6050000 }), partner('p-b', 'Bo')] })
+    const calls = stub((method, path) => (path.endsWith('/periods') ? years : method === 'PUT' ? saved : tax()))
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add correction' }))
+    expect(screen.getByRole('button', { name: 'Save corrections' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Description of correction 1'), 'Fines')
+    await userEvent.type(screen.getByLabelText('Amount of correction 1'), '500')
+    await userEvent.click(screen.getByRole('button', { name: 'Save corrections' }))
+    await screen.findByText('Corrections saved.')
+    const put = calls.find(c => c.method === 'PUT')!
+    expect(put.path).toBe('/api/v1/financial-years/y25/income-tax/partners/p-a/corrections')
+    expect(put.body).toEqual({ corrections: [{ description: 'Fines', amount_minor: 50000 }] })
+  })
+
+  it('copies an amount in whole euros', async () => {
+    stub((_m, path) => (path.endsWith('/periods') ? years : tax()))
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    await userEvent.click(await screen.findByRole('button', { name: 'Copy Profit from the business (before deductions)' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('60000'))
+  })
+
+  it('says why there is no share yet, with the way to the split', async () => {
+    stub((_m, path) => (path.endsWith('/periods') ? years : tax({ split_problem: { code: 'OWNERS_SPLIT_MISSING', message: 'x' } })))
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost />, '/bookkeeping/income-tax')
+    expect(await screen.findByRole('link', { name: 'Profit split' })).toHaveAttribute('href', '/bookkeeping/profit-split/y25')
+  })
+
+  it('shows a read-only user nothing', async () => {
+    const calls = stub(() => null)
+    renderAt(<IncomeTaxPage token="t" currency="EUR" canPost={false} />, '/bookkeeping/income-tax')
+    expect(screen.getByText("Only owners and admins see the partners' tax figures.")).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+})

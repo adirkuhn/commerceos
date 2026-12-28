@@ -5,7 +5,7 @@ describe('bookkeeping navigation', () => {
   it('puts VAT first, then reports, then the accountant views', () => {
     expect(BOOKS_GROUPS.map(g => g.id)).toEqual(['vat', 'reports', 'owners', 'advanced'])
     expect(BOOKS_GROUPS[0].pages).toEqual(['vatReturns', 'oss'])
-    expect(BOOKS_GROUPS[2].pages).toEqual(['partners'])
+    expect(BOOKS_GROUPS[2].pages).toEqual(['partners', 'incomeTax'])
     expect(BOOKS_GROUPS[3].pages).toEqual(['journal', 'trialBalance', 'opening', 'periods'])
   })
 
@@ -35,6 +35,7 @@ describe('bookkeeping navigation', () => {
     expect(pageOf('partners/p1')).toBe('partners')
     expect(pageOf('partners/p1/edit')).toBe('partners')
     expect(pageOf('profit-split/y1')).toBe('partners')
+    expect(pageOf('income-tax')).toBe('incomeTax')
     expect(pageOf('unknown')).toBe('vatReturns')
   })
 

@@ -2,7 +2,8 @@ import { test as base, expect, api, mintToken, CONFIGURED, NOT_CONFIGURED_REASON
 import { createTestShop, purgeTestShop } from './test-shop'
 
 // Bookkeeping > Owners: a VOF adds its two partners (each gets their
-// equity accounts) and sets the current year's profit split. Adds
+// equity accounts), sets the current year's profit split and keeps a
+// fiscal correction on the income-tax page. Adds
 // accounts to the chart, so this runs on a throwaway test shop
 // (e2e/test-shop.ts), purged afterwards.
 
@@ -30,8 +31,11 @@ test.describe('owners', () => {
 
   test('a VOF adds its partners and splits the year', async ({ page, request, token }) => {
     const call = <T,>(path: string, method = 'GET', body?: unknown) => api<T>(request, token, path, { method, body })
-    const mods = await call<Mod[]>('/settings/modules')
-    if (!mods.find(m => m.id === 'financial')?.enabled) await call('/settings/modules/financial', 'PUT', { enabled: true })
+    // Financial builds on contacts and invoices.
+    for (const id of ['contacts', 'invoices', 'financial']) {
+      const mods = await call<Mod[]>('/settings/modules')
+      if (!mods.find(m => m.id === id)?.enabled) await call(`/settings/modules/${id}`, 'PUT', { enabled: true })
+    }
     await page.goto('/settings/chart')
     await page.getByRole('button', { name: 'Set up chart of accounts' }).click()
     await page.getByRole('button', { name: 'Start bookkeeping' }).click()
@@ -65,5 +69,18 @@ test.describe('owners', () => {
     // Refresh keeps the split.
     await page.reload()
     await expect(page.getByLabel('Share % Anna')).toHaveValue('60')
+
+    // The income-tax page: Anna's figures, with a fiscal correction kept.
+    await page.goto('/bookkeeping/income-tax')
+    await expect(page.getByRole('heading', { name: 'Profit from the business' })).toBeVisible()
+    await page.getByLabel('Partner').selectOption({ label: 'Bo' })
+    await expect(page).toHaveURL(/partner=/)
+    await page.getByRole('button', { name: 'Add correction' }).click()
+    await page.getByLabel('Description of correction 1').fill('Fines')
+    await page.getByLabel('Amount of correction 1').fill('50')
+    await page.getByRole('button', { name: 'Save corrections' }).click()
+    await expect(page.getByText('Corrections saved.')).toBeVisible()
+    await page.reload()
+    await expect(page.getByLabel('Description of correction 1')).toHaveValue('Fines')
   })
 })

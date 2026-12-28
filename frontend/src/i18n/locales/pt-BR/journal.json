@@ -24,7 +24,8 @@
       "trialBalance": "Balancete",
       "opening": "Saldo de abertura",
       "periods": "Exercícios e períodos",
-      "partners": "Sócios"
+      "partners": "Sócios",
+      "incomeTax": "Imposto de renda"
     },
     "hints": {
       "journal": "Cada lançamento, linha por linha",

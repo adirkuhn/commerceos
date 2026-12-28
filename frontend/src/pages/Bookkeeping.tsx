@@ -13,6 +13,7 @@ import { OpeningBalanceView } from '../journal/OpeningBalanceView'
 import { PeriodsView } from '../journal/PeriodsView'
 import { PartnersPage } from '../owners/PartnersPage'
 import { PartnerPage } from '../owners/PartnerPage'
+import { IncomeTaxPage } from '../owners/IncomeTaxPage'
 import { ProfitSplitPage } from '../owners/ProfitSplitPage'
 import { TrialBalanceView } from '../journal/TrialBalanceView'
 import { today, yearOf } from '../journal/lines'
@@ -33,7 +34,9 @@ import { entityPath } from '../entities/entityTypes'
 //     the years and VAT periods at /bookkeeping/periods;
 //   Owners: the legal form and partners at /bookkeeping/partners (a
 //     partner at /bookkeeping/partners/<id>, edited at .../edit), a year's
-//     profit split at /bookkeeping/profit-split/<yearId>.
+//     profit split at /bookkeeping/profit-split/<yearId>, and what each
+//     partner copies into their income-tax return at
+//     /bookkeeping/income-tax?year=&partner= (owners and admins only).
 // Owners and admins post and close years; only the owner reopens one or
 // marks returns filed elsewhere; everyone reads.
 export default function Bookkeeping() {
@@ -85,6 +88,7 @@ export default function Bookkeeping() {
     }
     switch (page) {
       case 'partners': return <PartnersPage token={shared.token} canPost={canPost} />
+      case 'incomeTax': return <IncomeTaxPage token={shared.token} currency={shared.currency} canPost={canPost} />
       case 'journal': return <JournalList {...shared} canPost={canPost} onOpen={openEntry} />
       case 'trialBalance': return <TrialBalanceView token={shared.token} currency={shared.currency} onAccount={openAccount} />
       case 'opening': return <OpeningBalanceView {...shared} canPost={canPost} />
