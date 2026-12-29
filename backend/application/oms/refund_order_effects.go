@@ -27,12 +27,12 @@ type refundLister interface {
 
 // flagOrderForRefundReview flags the order for a refund staff pay by hand
 // (needs_manual_refund_review) and raises
-// payments.refund.manual_review_required for the refund.
-func flagOrderForRefundReview(ctx context.Context, orders orderFieldUpdater, ob outbox.Repository, order *omsDomain.SalesOrder, lineItemID, skuID string, quantity, amount int64) error {
+// payments.refund.manual_review_required for refund r.
+func flagOrderForRefundReview(ctx context.Context, orders orderFieldUpdater, ob outbox.Repository, order *omsDomain.SalesOrder, r omsDomain.SalesOrderRefund, skuID string) error {
 	if err := setRefundReviewFlag(ctx, orders, ob, order, OrderChangeReasonRefundNeedsReview); err != nil {
 		return err
 	}
-	return enqueuePaymentRefundManualReviewRequired(ctx, ob, order.ID, lineItemID, skuID, quantity, amount)
+	return enqueuePaymentRefundManualReviewRequired(ctx, ob, r, skuID)
 }
 
 // setRefundReviewFlag sets needs_manual_refund_review, with an event when
@@ -53,7 +53,7 @@ func setRefundReviewFlag(ctx context.Context, orders orderFieldUpdater, ob event
 // paid a refund back (an order refunded or cancelled already keeps its
 // status), and raises payments.refund.issued -- the customer hears of a
 // refund only once it is confirmed.
-func markOrderRefundIssued(ctx context.Context, orders orderFieldUpdater, ob outbox.Repository, order *omsDomain.SalesOrder, lineItemID, skuID string, quantity, amount int64) error {
+func markOrderRefundIssued(ctx context.Context, orders orderFieldUpdater, refunds refundLister, ob outbox.Repository, order *omsDomain.SalesOrder, r omsDomain.SalesOrderRefund, skuID string) error {
 	before := order.Status
 	switch before {
 	case omsDomain.SalesOrderStatusPartiallyRefunded, omsDomain.SalesOrderStatusRefunded, omsDomain.SalesOrderStatusCancelled:
@@ -66,7 +66,17 @@ func markOrderRefundIssued(ctx context.Context, orders orderFieldUpdater, ob out
 			return err
 		}
 	}
-	return enqueuePaymentRefundIssued(ctx, ob, order.ID, lineItemID, skuID, quantity, amount)
+	return tellRefundIssued(ctx, refunds, ob, order, r, skuID)
+}
+
+// tellRefundIssued raises payments.refund.issued for refund r, paid back,
+// with what the order's refunds add up to now (#342).
+func tellRefundIssued(ctx context.Context, refunds refundLister, ob eventrecord.Enqueuer, order *omsDomain.SalesOrder, r omsDomain.SalesOrderRefund, skuID string) error {
+	all, err := refunds.ListBySalesOrder(ctx, order.ID)
+	if err != nil {
+		return err
+	}
+	return enqueuePaymentRefundIssued(ctx, ob, r, skuID, all.Told(order.TotalMinorUnits))
 }
 
 // clearRefundReviewFlag takes needs_manual_refund_review off the order

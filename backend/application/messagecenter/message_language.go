@@ -65,6 +65,7 @@ func (uc *EvaluateAutomationRulesUseCase) dataIn(ctx context.Context, m *loadedM
 	if m.order != nil {
 		merge(data, orderVars(m.order, lang, m.settings.DateFormat))
 		data["channel_tells_customer"] = m.tracking.ChannelTellsCustomer(m.order.source)
+		data["channel_tells_refund"] = m.tracking.ChannelTellsRefund(m.order.source)
 	}
 	merge(data, eventVars(m.payload, m.order, lang))
 	merge(data, changeVars(data, m.order, lang))
@@ -116,6 +117,11 @@ func (uc *EvaluateAutomationRulesUseCase) translateNames(ctx context.Context, da
 		refunded[i] = row
 	}
 	data["refunded_items"] = refunded
+	// A refund's own item (#342).
+	if _, ok := data["item_name"].(string); ok {
+		id, _ := data["line_item_id"].(string)
+		rename("item_name", data, lineSKU[id])
+	}
 	replaced := listOf(data["replaced_items"])
 	for i, r := range replaced {
 		row := copyRow(r)

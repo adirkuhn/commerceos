@@ -93,11 +93,25 @@ func orderVars(lo *loadedOrder, lang locale.Locale, dateFormat settingsDomain.Da
 }
 
 // eventVars are values derived from an event's own payload, e.g. a
-// refund's amount in the order's currency.
+// refund's amount in the order's currency. A refund paid back (#342) also
+// gives what the order's refunds add up to (refunded_total), what is left
+// of it (remaining_total) and refund_full when that is nothing.
 func eventVars(payload map[string]any, lo *loadedOrder, lang locale.Locale) map[string]any {
 	out := map[string]any{}
-	if amount, ok := payload["amount_minor_units"].(float64); ok && lo != nil {
-		out["refund_amount"] = lang.FormatMoney(int64(amount), lo.order.CurrencyCode)
+	if lo == nil {
+		return out
+	}
+	money := func(field, name string) {
+		if amount, ok := payload[field].(float64); ok {
+			out[name] = lang.FormatMoney(int64(amount), lo.order.CurrencyCode)
+		}
+	}
+	money("amount_minor_units", "refund_amount")
+	if _, ok := payload["refunded_total_minor_units"]; ok {
+		money("refunded_total_minor_units", "refunded_total")
+		money("remaining_minor_units", "remaining_total")
+		full, _ := payload["full"].(bool)
+		out["refund_full"] = full
 	}
 	return out
 }

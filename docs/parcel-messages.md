@@ -32,7 +32,7 @@ The words come in English, Dutch and Portuguese (Brazil); the customer gets thei
 A sales channel that tells its customers about the parcel itself is left out, so nobody hears it twice:
 
 - **Bol** orders never get these messages: Bol tells its customers.
-- **WooCommerce** orders get them only when you switch on Message Center ▸ Automations ▸ *Parcel messages for WooCommerce orders*. It starts off, so a shop keeps today's behaviour until it chooses.
+- **WooCommerce** orders get them only when you switch on Message Center ▸ Automations ▸ *Messages for WooCommerce orders* ▸ *Send the parcel messages for WooCommerce orders too*. It starts off, so a shop keeps today's behaviour until it chooses.
 
 The rules show this as the condition *channel_tells_customer = false*.
 

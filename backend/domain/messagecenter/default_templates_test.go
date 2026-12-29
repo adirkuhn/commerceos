@@ -156,8 +156,8 @@ func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T)
 // their orders so nobody gets two emails.
 func TestDefaultTemplates_customerRulesSkipMarketplaceOrders(t *testing.T) {
 	for _, d := range mc.DefaultTemplates(locale.English) {
-		if d.TriggerSubject == mc.TriggerItemsChanged || d.TriggerSubject == mc.TriggerShipmentStage {
-			continue // see TestDefaultTemplates_packingChangesReachEveryChannel, TestDefaultTemplates_parcelMessages
+		if d.TriggerSubject == mc.TriggerItemsChanged || d.TriggerSubject == mc.TriggerShipmentStage || refundDefaults[d.Key] {
+			continue // see TestDefaultTemplates_packingChangesReachEveryChannel, TestDefaultTemplates_parcelMessages, TestDefaultTemplates_refundMessages
 		}
 		if mc.AudienceFor(d.TriggerSubject).Kind != mc.AudienceCustomer {
 			assert.Empty(t, d.Rule.Conditions, d.Key)
@@ -288,5 +288,51 @@ func TestDefaultTemplates_packingChangesSettleTheAddedItems(t *testing.T) {
 
 		owed := render(base("", "€ 12,41", "€ 2,00"))
 		assert.Contains(t, owed, "€ 2,00", lang)
+	}
+}
+
+var refundDefaults = map[string]bool{mc.DefaultRefundIssued: true, mc.DefaultRefundReview: true}
+
+// #342: the refund messages leave out the orders whose channel tells the
+// customer itself (channel_tells_refund: Bol, and WooCommerce until the
+// shop switches it on), name the item and -- once paid back -- what is
+// left or that the order is refunded in full, and the credit note when
+// one goes with the email.
+func TestDefaultTemplates_refundMessages(t *testing.T) {
+	for _, lang := range allLocales {
+		for _, d := range mc.DefaultTemplates(lang) {
+			if !refundDefaults[d.Key] {
+				continue
+			}
+			trigger, ok := mc.TriggerFor(d.TriggerSubject)
+			require.True(t, ok, d.Key)
+			assert.Equal(t, "refund_id", trigger.MessageKeyField, "%s: once per refund", d.Key)
+			data := trigger.SampleData()
+			data["channel_tells_refund"] = true
+			assert.False(t, d.Rule.Matches(data), "%s %s: the channel tells it", d.Key, lang)
+			data["channel_tells_refund"] = false
+			assert.True(t, d.Rule.Matches(data), "%s %s", d.Key, lang)
+			assert.True(t, d.Rule.Enabled, d.Key)
+			require.NotNil(t, d.Rule.ChannelOverride)
+			assert.Equal(t, messaging.ChannelEmail, *d.Rule.ChannelOverride, d.Key)
+
+			body := mc.Render(d.Template.Body, data, html.EscapeString)
+			text := mc.Render(d.Template.TextBody, data, func(s string) string { return s })
+			for _, out := range []string{body, text} {
+				assert.Contains(t, out, "Pão de queijo 400g", "%s %s: the item", d.Key, lang)
+				assert.NotContains(t, out, "{{", "%s %s", d.Key, lang)
+			}
+			if d.Key == mc.DefaultRefundReview {
+				assert.NotContains(t, body, "€ 27,71", "%s %s: nothing is paid back yet", d.Key, lang)
+				continue
+			}
+			assert.Contains(t, body, "€ 27,71", "%s %s: what is left", lang, d.Key)
+			assert.Contains(t, body, "CN-2026-0007", "%s %s: the credit note", lang, d.Key)
+			data["refund_full"], data["remaining_total"], data["credit_note_number"] = true, "€ 0,00", ""
+			full := mc.Render(d.Template.Body, data, html.EscapeString)
+			assert.NotContains(t, full, "€ 0,00", "%s %s: nothing left is not shown", d.Key, lang)
+			assert.NotContains(t, full, "CN-2026-0007", "%s %s: no credit note, no line", d.Key, lang)
+			assert.NotEqual(t, body, full, "%s %s: a full refund reads differently", d.Key, lang)
+		}
 	}
 }

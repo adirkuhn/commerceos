@@ -866,7 +866,7 @@ components:
 
     TrackingSettings:
       type: object
-      required: [woocommerce]
+      required: [woocommerce, woocommerce_refunds]
       additionalProperties: false
       properties:
         woocommerce:
@@ -874,6 +874,12 @@ components:
           description: >-
             WooCommerce orders get the parcel messages too. Off by default:
             WooCommerce usually emails its own customers.
+        woocommerce_refunds:
+          type: boolean
+          description: >-
+            WooCommerce orders get the refund messages too (#342). Off by
+            default: WooCommerce emails its own refunds. Refunds made in the
+            WooCommerce admin are never reported by CommerceOS.
 
     TrackingSettingsResponse:
       type: object

@@ -199,7 +199,7 @@ func (o refundOutcomes) toStaff(ctx context.Context, before, r omsDomain.SalesOr
 	if before.Dispatch() != omsDomain.DispatchPending {
 		return nil
 	}
-	return flagOrderForRefundReview(ctx, o.Orders, o.Outbox, order, derefOrEmpty(r.LineItemID), o.skuOf(ctx, r), r.Quantity, r.AmountMinorUnits)
+	return flagOrderForRefundReview(ctx, o.Orders, o.Outbox, order, r, o.skuOf(ctx, r))
 }
 
 // applyPaid records the route's refund c as this refund paid back: the
@@ -247,7 +247,7 @@ func (o refundOutcomes) applyPaid(ctx context.Context, before omsDomain.SalesOrd
 		Set("recheck_due_at", timeText(before.RecheckDueAt), timeText(r.RecheckDueAt))); err != nil {
 		return err
 	}
-	if err := markOrderRefundIssued(ctx, o.Orders, o.Outbox, order, derefOrEmpty(r.LineItemID), o.skuOf(ctx, *r), r.Quantity, r.AmountMinorUnits); err != nil {
+	if err := markOrderRefundIssued(ctx, o.Orders, o.Refunds, o.Outbox, order, *r, o.skuOf(ctx, *r)); err != nil {
 		return err
 	}
 	return clearRefundReviewFlag(ctx, o.Orders, o.Refunds, o.Outbox, order)

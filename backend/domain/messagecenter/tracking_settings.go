@@ -2,15 +2,19 @@ package messagecenter
 
 import "context"
 
-// TrackingSettings is which orders a shop's parcel messages (#343) go out
-// for besides its own: a sales channel that tells its customers about the
-// parcel itself is left out, so nobody hears it twice.
+// TrackingSettings is which orders a shop's parcel messages (#343) and
+// refund messages (#342) go out for besides its own: a sales channel that
+// tells its customers itself is left out, so nobody hears it twice.
 type TrackingSettings struct {
 	TenantID string
 	// WooCommerce: the shop's WooCommerce orders get the parcel messages
 	// too. Off until the shop switches it on (WooCommerce usually emails
 	// its own).
 	WooCommerce bool
+	// WooCommerceRefunds: the shop's WooCommerce orders get the refund
+	// messages too. Off until the shop switches it on (WooCommerce emails
+	// its own refunds).
+	WooCommerceRefunds bool
 }
 
 // ChannelTellsCustomer reports whether the sales channel an order came
@@ -22,6 +26,19 @@ func (s TrackingSettings) ChannelTellsCustomer(source string) bool {
 		return true
 	case "woocommerce":
 		return !s.WooCommerce
+	}
+	return false
+}
+
+// ChannelTellsRefund reports whether the sales channel an order came from
+// tells the customer about a refund itself: Bol always, WooCommerce unless
+// the shop switched its refund messages on.
+func (s TrackingSettings) ChannelTellsRefund(source string) bool {
+	switch source {
+	case "bol":
+		return true
+	case "woocommerce":
+		return !s.WooCommerceRefunds
 	}
 	return false
 }

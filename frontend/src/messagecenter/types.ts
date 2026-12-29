@@ -264,10 +264,11 @@ export interface SentEmailSettings {
 
 // Whether customer emails ask for a read receipt and where receipts go
 // (address empty: the address each email goes out from).
-// Which orders get the parcel messages (#343): Bol never, WooCommerce
-// only when switched on.
+// Which orders get the parcel messages (#343) and the refund messages
+// (#342): Bol never, WooCommerce only when switched on.
 export interface TrackingSettings {
   woocommerce: boolean
+  woocommerce_refunds: boolean
 }
 
 export interface ReadReceiptSettingsInput {

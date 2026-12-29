@@ -121,11 +121,14 @@
     "values": "value1, value2",
     "when": "When this happens",
     "tracking": {
-      "title": "Parcel messages for WooCommerce orders",
+      "title": "Messages for WooCommerce orders",
       "on": "On",
       "off": "Off",
-      "hint": "The parcel messages (with the carrier, out for delivery, at a pickup point, delivered, problem) go once per parcel, by email or WhatsApp as each customer chose. WooCommerce usually emails its own customers, so its orders get them only when you switch this on. Bol orders never do: Bol tells its customers.",
+      "current": "parcels {{parcels}}, refunds {{refunds}}",
+      "hint": "The parcel messages (with the carrier, out for delivery, at a pickup point, delivered, problem) go once per parcel, by email or WhatsApp as each customer chose. WooCommerce usually emails its own customers, so its orders get CommerceOS's messages only when you switch them on. Bol orders never do: Bol tells its customers.",
       "woo": "Send the parcel messages for WooCommerce orders too",
+      "wooRefunds": "Send the refund messages for WooCommerce orders too",
+      "refundsHint": "Refunds made in the WooCommerce admin are not reported by CommerceOS: if you switch off WooCommerce's own refund email, those customers get no message.",
       "save": "Save",
       "saved": "Saved"
     }

@@ -54,6 +54,12 @@ func skipMarketplaces(extra ...Condition) []Condition {
 	return append(out, extra...)
 }
 
+// notToldByChannel leaves out a refund of an order whose sales channel
+// tells the customer about it itself (#342).
+func notToldByChannel() []Condition {
+	return []Condition{{Field: "channel_tells_refund", Operator: OperatorEq, Value: false}}
+}
+
 func defaultRule(name, trigger string, conditions []Condition) AutomationRule {
 	email := messaging.ChannelEmail
 	return AutomationRule{
@@ -114,12 +120,15 @@ var defaultSpecs = []defaultSpec{
 		func(d defaultTexts) messageTexts { return d.shipment.delivered }, false),
 	parcelSpec(DefaultShipmentProblem, "problem", trackingBlock,
 		func(d defaultTexts) messageTexts { return d.shipment.problem }, false),
-	{DefaultRefundIssued, "payments.refund.issued", skipMarketplaces(), CategoryPurchase,
-		func(layoutTexts) string { return "" },
-		func(d defaultTexts) messageTexts { return d.refundIssued }, false, false},
-	{DefaultRefundReview, "payments.refund.manual_review_required", skipMarketplaces(), CategoryPurchase,
-		func(layoutTexts) string { return "" },
-		func(d defaultTexts) messageTexts { return d.refundReview }, false, false},
+	// The refund messages (#342) leave out the orders whose channel tells
+	// the customer itself: Bol always, WooCommerce until the shop switches
+	// its refund messages on.
+	{DefaultRefundIssued, "payments.refund.issued", notToldByChannel(), CategoryPurchase,
+		func(l layoutTexts) string { return refundItemBlock() + refundLeftBlock(l) },
+		func(d defaultTexts) messageTexts { return d.refund.issued }, false, false},
+	{DefaultRefundReview, "payments.refund.manual_review_required", notToldByChannel(), CategoryPurchase,
+		func(layoutTexts) string { return refundItemBlock() },
+		func(d defaultTexts) messageTexts { return d.refund.review }, false, false},
 	// The packing changes messages do not skip marketplace orders: the
 	// channel does not know what packing changed, so nobody else tells
 	// the customer. Bol orders have the message off by default when
@@ -217,6 +226,11 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 		shipment = shipmentTextsByLocale[locale.English]
 	}
 	texts.shipment = shipment
+	refund, ok := refundTextsByLocale[lang]
+	if !ok {
+		refund = refundTextsByLocale[locale.English]
+	}
+	texts.refund, texts.layout.refund = refund, refund.labels
 	out := make([]DefaultTemplate, 0, len(defaultSpecs)+1)
 	for _, s := range defaultSpecs {
 		m := s.texts(texts)
@@ -303,6 +317,24 @@ func shippingAddressBlock(l layoutTexts) string {
 func trackingBlock(l layoutTexts) string {
 	return `{{#tracking_url}}<p style="margin:0 0 16px"><a href="{{tracking_url}}" style="display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">` + l.track + `</a></p>{{/tracking_url}}
 {{#tracking_barcode}}<p style="margin:0 0 16px;color:#555555">{{carrier}} · {{tracking_barcode}}</p>{{/tracking_barcode}}
+`
+}
+
+// refundItemBlock is a refund's item and amount, when the item is known
+// (#342).
+func refundItemBlock() string {
+	return `{{#item_name}}<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:0 0 16px">
+<tr><td style="` + cellStyle + `">{{quantity}} × {{item_name}}</td><td style="` + cellStyle + `;text-align:right">{{refund_amount}}</td></tr>
+</table>{{/item_name}}
+`
+}
+
+// refundLeftBlock is what is left of the order after a refund -- nothing
+// when it is refunded in full -- and the credit note's line when one goes
+// with the email (#342).
+func refundLeftBlock(l layoutTexts) string {
+	return `{{^refund_full}}{{#remaining_total}}<p style="margin:0 0 16px">` + l.refund.remaining + `: <strong>{{remaining_total}}</strong></p>{{/remaining_total}}{{/refund_full}}
+{{#credit_note_number}}<p style="margin:0 0 16px;color:#555555">` + l.refund.creditNote + `</p>{{/credit_note_number}}
 `
 }
 

@@ -8,6 +8,9 @@ type layoutTexts struct {
 	// changes are the packing changes messages' labels (filled from
 	// itemsChangedTextsByLocale).
 	changes changesLabels
+	// refund are the refund messages' labels (filled from
+	// refundTextsByLocale).
+	refund refundLabels
 }
 
 // messageTexts are one default's own texts; text is the WhatsApp/SMS body.
@@ -16,9 +19,11 @@ type messageTexts struct {
 }
 
 type defaultTexts struct {
-	stockDescription                                                         string
-	layout                                                                   layoutTexts
-	orderConfirmation, orderStatus, orderShipped, refundIssued, refundReview messageTexts
+	stockDescription                             string
+	layout                                       layoutTexts
+	orderConfirmation, orderStatus, orderShipped messageTexts
+	// refund are the refund messages (filled from refundTextsByLocale).
+	refund refundTexts
 	// changes are the packing changes messages (filled from
 	// itemsChangedTextsByLocale).
 	changes itemsChangedTexts
@@ -53,18 +58,6 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 			text: joinLines("Hi {{customer_first_name}}, your order #{{order_number}} from {{store_name}} is on its way with {{carrier}}.",
 				"Track it here: {{tracking_url}}"),
 		},
-		refundIssued: messageTexts{
-			name: "Refund issued", description: "Sent to the customer when a refund is paid out.", subject: "Refund for order #{{order_number}}",
-			heading: "We refunded {{refund_amount}}",
-			intro:   "We refunded {{refund_amount}} for your order #{{order_number}} using your original payment method ({{payment_method}}). It can take a few days to show up on your account.",
-			text:    "Hi {{customer_first_name}}, we refunded {{refund_amount}} for your order #{{order_number}} at {{store_name}}. It can take a few days to show up.",
-		},
-		refundReview: messageTexts{
-			name: "Refund under review", description: "Sent to the customer when a refund needs a manual check before it is paid.", subject: "We're reviewing the refund for order #{{order_number}}",
-			heading: "Your refund is being reviewed",
-			intro:   "We're checking the refund of {{refund_amount}} for your order #{{order_number}} and will get back to you soon.",
-			text:    "Hi {{customer_first_name}}, we're checking the refund of {{refund_amount}} for your order #{{order_number}} at {{store_name}} and will get back to you soon.",
-		},
 	},
 	locale.Portuguese: {
 		stockDescription: "E-mail diário para sua equipe com os produtos que vencem em breve: foto, quantidade, data e preço.",
@@ -92,18 +85,6 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 			text: joinLines("Olá {{customer_first_name}}, seu pedido #{{order_number}} da {{store_name}} está a caminho com a {{carrier}}.",
 				"Rastreie aqui: {{tracking_url}}"),
 		},
-		refundIssued: messageTexts{
-			name: "Reembolso efetuado", description: "Enviado ao cliente quando um reembolso é pago.", subject: "Reembolso do pedido #{{order_number}}",
-			heading: "Reembolsamos {{refund_amount}}",
-			intro:   "Reembolsamos {{refund_amount}} do seu pedido #{{order_number}} no meio de pagamento original ({{payment_method}}). Pode levar alguns dias para aparecer na sua conta.",
-			text:    "Olá {{customer_first_name}}, reembolsamos {{refund_amount}} do seu pedido #{{order_number}} na {{store_name}}. Pode levar alguns dias para aparecer.",
-		},
-		refundReview: messageTexts{
-			name: "Reembolso em análise", description: "Enviado ao cliente quando um reembolso precisa de verificação manual antes de ser pago.", subject: "Estamos analisando o reembolso do pedido #{{order_number}}",
-			heading: "Seu reembolso está em análise",
-			intro:   "Estamos verificando o reembolso de {{refund_amount}} do seu pedido #{{order_number}} e retornaremos em breve.",
-			text:    "Olá {{customer_first_name}}, estamos verificando o reembolso de {{refund_amount}} do seu pedido #{{order_number}} na {{store_name}} e retornaremos em breve.",
-		},
 	},
 	locale.Dutch: {
 		stockDescription: "Dagelijkse e-mail aan je team met producten die bijna verlopen: foto, aantal, datum en prijs.",
@@ -130,18 +111,6 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 			intro:   "Goed nieuws: je bestelling #{{order_number}} is overgedragen aan {{carrier}}.",
 			text: joinLines("Hoi {{customer_first_name}}, je bestelling #{{order_number}} van {{store_name}} is onderweg met {{carrier}}.",
 				"Volg hem hier: {{tracking_url}}"),
-		},
-		refundIssued: messageTexts{
-			name: "Terugbetaling uitgevoerd", description: "Naar de klant wanneer een terugbetaling is uitgevoerd.", subject: "Terugbetaling voor bestelling #{{order_number}}",
-			heading: "We hebben {{refund_amount}} terugbetaald",
-			intro:   "We hebben {{refund_amount}} voor je bestelling #{{order_number}} terugbetaald via je oorspronkelijke betaalmethode ({{payment_method}}). Het kan een paar dagen duren voordat je het op je rekening ziet.",
-			text:    "Hoi {{customer_first_name}}, we hebben {{refund_amount}} voor je bestelling #{{order_number}} bij {{store_name}} terugbetaald. Het kan een paar dagen duren voordat je het ziet.",
-		},
-		refundReview: messageTexts{
-			name: "Terugbetaling in behandeling", description: "Naar de klant wanneer een terugbetaling eerst handmatig gecontroleerd moet worden.", subject: "We bekijken de terugbetaling voor bestelling #{{order_number}}",
-			heading: "Je terugbetaling wordt bekeken",
-			intro:   "We controleren de terugbetaling van {{refund_amount}} voor je bestelling #{{order_number}} en laten snel van ons horen.",
-			text:    "Hoi {{customer_first_name}}, we controleren de terugbetaling van {{refund_amount}} voor je bestelling #{{order_number}} bij {{store_name}} en laten snel van ons horen.",
 		},
 	},
 }

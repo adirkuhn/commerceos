@@ -16,7 +16,7 @@ vi.mock('../api', () => ({
   updateMessageTemplate: vi.fn(),
   deleteMessageTemplate: vi.fn(),
   listAutomationRules: vi.fn(),
-  getTrackingSettings: vi.fn().mockResolvedValue({ woocommerce: false }),
+  getTrackingSettings: vi.fn().mockResolvedValue({ woocommerce: false, woocommerce_refunds: false }),
   updateTrackingSettings: vi.fn(),
   createAutomationRule: vi.fn(),
   updateAutomationRule: vi.fn(),

@@ -1,21 +1,20 @@
 package events
 
-// PaymentRefundManualReviewRequired is raised whenever CompletePickingUseCase's
-// replay stages a PickScanActionRefund row's line-item bookkeeping (see
-// application/oms.CompletePickingUseCase's doc) but can't call the payment
-// provider's refund API for real -- either the order has no known
-// PaymentProvider/PaymentExternalID (e.g. an imported order), or the API
-// call itself failed. Consumers (e.g. a "needs manual refund" admin
-// notification) act on SalesOrder.NeedsManualRefundReview, which this same
-// replay step sets atomically with this event.
+// PaymentRefundManualReviewRequired is raised when a refund of an order
+// waits for staff to pay it by hand: its route cannot (no route, the
+// route refused, a recheck found it refused) or the shop chose so. The
+// order's NeedsManualRefundReview flag is set in the same transaction.
 type PaymentRefundManualReviewRequired struct {
 	Base
 	TenantID         string `json:"tenant_id"`
 	SalesOrderID     string `json:"sales_order_id"`
+	RefundID         string `json:"refund_id"`
 	LineItemID       string `json:"line_item_id"`
 	SKUID            string `json:"sku_id"`
+	ItemName         string `json:"item_name"`
 	Quantity         int64  `json:"quantity"`
 	AmountMinorUnits int64  `json:"amount_minor_units"`
+	CurrencyCode     string `json:"currency_code"`
 }
 
 func (PaymentRefundManualReviewRequired) EventName() string {

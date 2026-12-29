@@ -61,7 +61,7 @@ func (uc *EnsureMessageCenterDefaultsUseCase) Execute(ctx context.Context) error
 		if err := uc.fillTranslations(ctx, given, now); err != nil {
 			return err
 		}
-		if err := uc.refreshSettlementTexts(ctx, given, now); err != nil {
+		if err := uc.refreshTexts(ctx, given, now); err != nil {
 			return err
 		}
 		todo := missingDefaults(mcDomain.DefaultTemplates(s.Language), given)
@@ -149,17 +149,25 @@ func (uc *EnsureMessageCenterDefaultsUseCase) fillTranslations(ctx context.Conte
 	return nil
 }
 
-// refreshSettlementTexts gives, once per shop, the packing changes
-// templates whose words it never edited -- in any language -- the words
-// that take the items added with a price off the refund (#335). Edited
-// words are kept.
-func (uc *EnsureMessageCenterDefaultsUseCase) refreshSettlementTexts(ctx context.Context, given []string, now time.Time) error {
-	if slices.Contains(given, mcDomain.SettlementRefreshKey) {
-		return nil
+// refreshTexts gives, once per shop and refresh (mcDomain.TextRefreshKeys),
+// the templates whose words it never edited -- in any language -- the
+// current built-in words: the packing changes that take the items added
+// with a price off the refund (#335), the refunds that name the item and
+// what is left (#342). Edited words are kept.
+func (uc *EnsureMessageCenterDefaultsUseCase) refreshTexts(ctx context.Context, given []string, now time.Time) error {
+	claimedAny := false
+	for _, key := range mcDomain.TextRefreshKeys {
+		if slices.Contains(given, key) {
+			continue
+		}
+		claimed, err := uc.setup.ClaimDefault(ctx, key, now)
+		if err != nil {
+			return err
+		}
+		claimedAny = claimedAny || claimed
 	}
-	claimed, err := uc.setup.ClaimDefault(ctx, mcDomain.SettlementRefreshKey, now)
-	if err != nil || !claimed {
-		return err
+	if !claimedAny {
+		return nil
 	}
 	templates, err := uc.templateRepo.ListByTenant(ctx)
 	if err != nil {
@@ -191,7 +199,7 @@ func (uc *EnsureMessageCenterDefaultsUseCase) refreshSettlementTexts(ctx context
 		if err := eventrecord.Record(ctx, uc.outbox, events.MessageTemplateUpdated, t.ID, eventrecord.NewChanges().
 			Set("body", before.Body, t.Body).Set("text_body", before.TextBody, t.TextBody).
 			Set("translations", translationsDigest(before.Translations), translationsDigest(t.Translations)).
-			Set("settlement_texts", "", t.DefaultKey)); err != nil {
+			Set("refreshed_texts", "", t.DefaultKey)); err != nil {
 			return err
 		}
 	}
@@ -258,7 +266,7 @@ func (uc *SeedMessageCenterDefaultsUseCase) Execute(ctx context.Context) error {
 	var tenants []string
 	err := tenant.WithTenant(tenant.WithSuperAdmin(ctx), uc.db, func(ctx context.Context) error {
 		var err error
-		tenants, err = uc.setup.ListTenantsMissingDefaults(ctx, append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey, mcDomain.SettlementRefreshKey))
+		tenants, err = uc.setup.ListTenantsMissingDefaults(ctx, append(append(mcDomain.DefaultKeys(), mcDomain.TranslationsFillKey), mcDomain.TextRefreshKeys...))
 		return err
 	})
 	if err != nil {

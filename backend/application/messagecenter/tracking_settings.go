@@ -44,14 +44,15 @@ func (uc *TrackingSettingsUseCase) Update(ctx context.Context, in mcDomain.Track
 			return err
 		}
 		in.TenantID = tenant.IDFromContext(ctx)
-		if before.WooCommerce == in.WooCommerce {
+		if before.WooCommerce == in.WooCommerce && before.WooCommerceRefunds == in.WooCommerceRefunds {
 			return nil
 		}
 		if err := uc.repo.Save(ctx, in); err != nil {
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.TrackingSettingsUpdated, in.TenantID,
-			eventrecord.NewChanges().Set("woocommerce", before.WooCommerce, in.WooCommerce))
+			eventrecord.NewChanges().Set("woocommerce", before.WooCommerce, in.WooCommerce).
+				Set("woocommerce_refunds", before.WooCommerceRefunds, in.WooCommerceRefunds))
 	})
 	if err != nil {
 		return mcDomain.TrackingSettings{}, fmt.Errorf("updateTrackingSettings: %w", err)

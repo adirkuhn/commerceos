@@ -104,6 +104,23 @@ func TestRefundDispatch_happyFlow(t *testing.T) {
 	f.assertNeverTwice()
 }
 
+// #342: the customer's message names the refund and what is left of the
+// order; paying back the rest makes it a full refund.
+func TestRefundDispatch_tellsWhatIsLeft(t *testing.T) {
+	f := newDispatchFixture(t, dispatchRefund("r1", 545, dispatchStart), dispatchRefund("r2", 2725, dispatchStart))
+
+	f.run()
+
+	assert.Equal(t, 2, f.outbox.count("payments.refund.issued"), "one per refund")
+	last := f.outbox.last("payments.refund.issued")
+	require.NotNil(t, last)
+	assert.Equal(t, float64(3270), last["refunded_total_minor_units"])
+	assert.Equal(t, float64(0), last["remaining_minor_units"])
+	assert.Equal(t, true, last["full"], "the whole order of 32.70 is paid back")
+	assert.Contains(t, []any{"r1", "r2"}, last["refund_id"])
+	assert.Equal(t, "EUR", last["currency_code"])
+}
+
 // Core case 2.
 func TestRefundDispatch_neverMoreThanIsLeft(t *testing.T) {
 	f := newDispatchFixture(t, dispatchRefund("r1", 545, dispatchStart))

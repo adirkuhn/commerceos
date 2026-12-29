@@ -183,10 +183,18 @@ var Triggers = []Trigger{
 			// channel_tells_customer: the order's sales channel tells the
 			// customer about the parcel itself (TrackingSettings).
 			text("channel_tells_customer", false)}},
-	{Subject: "payments.refund.issued", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",
-		EventVariables: []Variable{text("quantity", 1), text("refund_amount", "€ 4,99")}},
-	{Subject: "payments.refund.manual_review_required", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id",
-		EventVariables: []Variable{text("quantity", 1), text("refund_amount", "€ 4,99")}},
+	// The refund messages (#342): one per refund (MessageKeyField), so the
+	// same refund told again -- a retry, an event delivered twice -- sends
+	// nothing. refund_full is true once the whole order is paid back;
+	// credit_note_number is set when the refund's credit note is issued
+	// (its PDF goes with the email).
+	{Subject: "payments.refund.issued", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id", MessageKeyField: "refund_id",
+		EventVariables: []Variable{text("item_name", "Pão de queijo 400g"), text("quantity", 1), text("refund_amount", "€ 4,99"),
+			text("refunded_total", "€ 4,99"), text("remaining_total", "€ 27,71"), text("refund_full", false),
+			text("credit_note_number", "CN-2026-0007"), text("channel_tells_refund", false)}},
+	{Subject: "payments.refund.manual_review_required", Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "sales_order_id", MessageKeyField: "refund_id",
+		EventVariables: []Variable{text("item_name", "Pão de queijo 400g"), text("quantity", 1), text("refund_amount", "€ 4,99"),
+			text("channel_tells_refund", false)}},
 	{Subject: TriggerItemsChanged, Audience: Audience{Kind: AudienceCustomer}, OrderIDField: "entity_id", MessageKeyField: "message_key",
 		EventVariables: []Variable{
 			text("change_kind", ChangeKindBoth),

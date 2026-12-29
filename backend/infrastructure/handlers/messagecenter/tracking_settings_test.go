@@ -26,22 +26,25 @@ func (s *stubTracking) Update(_ context.Context, in mcDomain.TrackingSettings) (
 	return in, nil
 }
 
-// #343: whether WooCommerce orders get the parcel messages.
+// #343/#342: whether WooCommerce orders get the parcel and refund messages.
 func TestTrackingSettingsHandler(t *testing.T) {
 	s := &stubTracking{}
 	r := newTestRouter(sentHandler(nil, nil, nil).WithTrackingSettings(s))
 
 	w := doRequest(r, http.MethodGet, "/api/v1/tracking-settings", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"woocommerce":false}`, dataOf(t, w.Body.Bytes()))
+	assert.JSONEq(t, `{"woocommerce":false,"woocommerce_refunds":false}`, dataOf(t, w.Body.Bytes()))
 
-	w = doRequest(r, http.MethodPut, "/api/v1/tracking-settings", `{"woocommerce":true}`)
+	w = doRequest(r, http.MethodPut, "/api/v1/tracking-settings", `{"woocommerce":true,"woocommerce_refunds":true}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
-	assert.JSONEq(t, `{"woocommerce":true}`, dataOf(t, w.Body.Bytes()))
+	assert.JSONEq(t, `{"woocommerce":true,"woocommerce_refunds":true}`, dataOf(t, w.Body.Bytes()))
 	assert.True(t, s.s.WooCommerce)
+	assert.True(t, s.s.WooCommerceRefunds)
 
 	w = doRequest(r, http.MethodPut, "/api/v1/tracking-settings", `{}`)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "leaving it out never switches it off")
+	w = doRequest(r, http.MethodPut, "/api/v1/tracking-settings", `{"woocommerce":true}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "leaving the refunds out never switches them off")
 
 	s.err = errors.New("db down")
 	w = doRequest(r, http.MethodGet, "/api/v1/tracking-settings", "")
