@@ -38,7 +38,7 @@ const (
 var at = time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
 
 func sample(status assistant.Status) *assistant.Request {
-	return &assistant.Request{ID: reqID, TenantID: "t-1", UserID: "00000000-0000-4000-8000-000000000001", UserRole: "customer_admin", Title: "Status of CO-12?",
+	return &assistant.Request{ID: reqID, TenantID: "00000000-0000-4000-8000-0000000000a1", UserID: "00000000-0000-4000-8000-000000000001", UserRole: "customer_admin", Title: "Status of CO-12?",
 		Status: status, Attempts: 0, NextAttemptAt: at, CreatedAt: at, UpdatedAt: at}
 }
 
@@ -170,7 +170,7 @@ func newRouter(t *testing.T, s stubs) *gin.Engine {
 
 func token(t *testing.T, role middleware.Role) string {
 	t.Helper()
-	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t-1", Role: role,
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(secret))
 	require.NoError(t, err)
 	return tok
@@ -241,7 +241,7 @@ func TestCreate_queuesAsTheCaller(t *testing.T) {
 
 	require.Equal(t, http.StatusCreated, w.Code, w.Body.String())
 	assert.Equal(t, "Status of CO-12?", s.create.gotText)
-	assert.Equal(t, "t-1", tenant.IDFromContext(s.create.gotCtx))
+	assert.Equal(t, "00000000-0000-4000-8000-0000000000a1", tenant.IDFromContext(s.create.gotCtx))
 	assert.Equal(t, "00000000-0000-4000-8000-000000000001", tenant.UserIDFromContext(s.create.gotCtx))
 	assert.Contains(t, w.Body.String(), `"status":"queued"`)
 }

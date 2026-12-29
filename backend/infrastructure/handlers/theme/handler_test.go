@@ -38,7 +38,7 @@ const (
 var testNow = time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)
 
 func sampleTheme() theme.Theme {
-	return theme.Theme{ID: themeID, TenantID: "tenant-1", SalesChannelID: channelID, Name: "Autumn", PresetKey: "default", CreatedAt: testNow, UpdatedAt: testNow}
+	return theme.Theme{ID: themeID, TenantID: "00000000-0000-4000-8000-0000000000a1", SalesChannelID: channelID, Name: "Autumn", PresetKey: "default", CreatedAt: testNow, UpdatedAt: testNow}
 }
 
 func sampleVersion(state theme.VersionState) theme.Version {
@@ -207,7 +207,7 @@ func newRouter(t *testing.T, s *stub) *gin.Engine {
 func jwtFor(t *testing.T, role middleware.Role) string {
 	t.Helper()
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{
-		UserID: "00000000-0000-4000-8000-000000000001", TenantID: "tenant-1", Role: role,
+		UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))},
 	})
 	s, err := tok.SignedString([]byte(jwtSecret))
@@ -251,7 +251,7 @@ func TestAdmin_listThemes(t *testing.T) {
 	body := decode(t, w)
 	assert.EqualValues(t, 7, body["total"])
 	assert.Equal(t, "Autumn", body["data"].([]any)[0].(map[string]any)["name"])
-	assert.Equal(t, "tenant-1", tenant.IDFromContext(s.gotCtx))
+	assert.Equal(t, "00000000-0000-4000-8000-0000000000a1", tenant.IDFromContext(s.gotCtx))
 }
 
 func TestAdmin_readOnlyUserCannotWrite(t *testing.T) {

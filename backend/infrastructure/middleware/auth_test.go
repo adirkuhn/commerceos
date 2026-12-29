@@ -34,7 +34,7 @@ func makeToken(t *testing.T, claims middleware.Claims) string {
 func validClaims() middleware.Claims {
 	return middleware.Claims{
 		UserID:   "4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03",
-		TenantID: "tenant-456",
+		TenantID: "9b2e7c41-3d5a-4f68-b1c9-7e0a2d4f6b85",
 		Role:     middleware.RoleCustomerOwner,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
@@ -170,7 +170,7 @@ func TestJWT_superAdminWithTenantID_stillSetsTenantContext(t *testing.T) {
 	// tenant), alongside the bypass flag (for RLS).
 	claims := validClaims()
 	claims.Role = middleware.RoleSuperAdmin
-	claims.TenantID = "tenant-456"
+	claims.TenantID = "9b2e7c41-3d5a-4f68-b1c9-7e0a2d4f6b85"
 	token := makeToken(t, claims)
 
 	r := gin.New()
@@ -190,7 +190,7 @@ func TestJWT_superAdminWithTenantID_stillSetsTenantContext(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `"tenant_id":"tenant-456"`)
+	assert.Contains(t, w.Body.String(), `"tenant_id":"9b2e7c41-3d5a-4f68-b1c9-7e0a2d4f6b85"`)
 	assert.Contains(t, w.Body.String(), `"is_super_admin":true`)
 }
 
@@ -472,4 +472,58 @@ func TestParseFileLink_refusesWhatIsNotALinksTicket(t *testing.T) {
 		newRouter(testSecret).ServeHTTP(w, req)
 		assert.Equal(t, http.StatusUnauthorized, w.Code, name)
 	}
+}
+
+// A token names the tenant whose rows it reads: without one, tenant.WithTenant
+// would run with no tenant set. Only super_admin works across tenants, and
+// that comes from its role, never from a missing or odd tenant id.
+func TestJWT_refusesATenantRoleWithoutAValidTenantID(t *testing.T) {
+	roles := []middleware.Role{middleware.RoleCustomerOwner, middleware.RoleCustomerAdmin, middleware.RoleCustomerUser}
+	for _, role := range roles {
+		for _, id := range []string{"", "bypass_rls", "tenant-456", "9B2E7C41-3D5A-4F68-B1C9-7E0A2D4F6B8"} {
+			t.Run(string(role)+"/"+id, func(t *testing.T) {
+				claims := validClaims()
+				claims.Role = role
+				claims.TenantID = id
+				w := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, "/test", nil)
+				req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+				newRouter(testSecret).ServeHTTP(w, req)
+
+				assert.Equal(t, http.StatusUnauthorized, w.Code)
+			})
+		}
+	}
+}
+
+func TestJWT_refusesASuperAdminWithAMalformedTenantID(t *testing.T) {
+	claims := validClaims()
+	claims.Role = middleware.RoleSuperAdmin
+	claims.TenantID = "bypass_rls"
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+	newRouter(testSecret).ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnauthorized, w.Code)
+}
+
+func TestJWT_upperCaseTenantIDIsPassedOnLowerCase(t *testing.T) {
+	claims := validClaims()
+	claims.TenantID = "9B2E7C41-3D5A-4F68-B1C9-7E0A2D4F6B85"
+	r := gin.New()
+	r.Use(middleware.JWT([]byte(testSecret)))
+	r.GET("/test", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"tenant_id": tenant.IDFromContext(c.Request.Context())})
+	})
+	w := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req.Header.Set("Authorization", "Bearer "+makeToken(t, claims))
+
+	r.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"tenant_id":"9b2e7c41-3d5a-4f68-b1c9-7e0a2d4f6b85"`)
 }

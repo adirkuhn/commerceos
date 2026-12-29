@@ -64,7 +64,7 @@ func guarded(s invoicehandler.Service, perms rulePerms) *gin.Engine {
 }
 
 func bearer(t *testing.T, role middleware.Role) string {
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "tenant-1", Role: role,
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: role,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(refundSecret))
 	require.NoError(t, err)
 	return s

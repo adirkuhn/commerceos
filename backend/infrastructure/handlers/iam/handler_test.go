@@ -138,7 +138,7 @@ func tokenFor(t *testing.T, userID string, role middleware.Role) string {
 	t.Helper()
 	claims := middleware.Claims{
 		UserID:   userID,
-		TenantID: "tenant-1",
+		TenantID: "00000000-0000-4000-8000-0000000000a1",
 		Role:     role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
@@ -178,7 +178,7 @@ func do(t *testing.T, r *gin.Engine, method, path string, body any) *httptest.Re
 func sampleGroup() *iamDomain.Group {
 	return &iamDomain.Group{
 		ID:          "group-uuid-1",
-		TenantID:    "tenant-1",
+		TenantID:    "00000000-0000-4000-8000-0000000000a1",
 		Name:        "Editors",
 		Description: "Can edit products",
 		CreatedAt:   time.Now(),
@@ -492,7 +492,7 @@ func TestIAM_401_no_token(t *testing.T) {
 func TestIAM_403_insufficient_role(t *testing.T) {
 	claims := middleware.Claims{
 		UserID:   "00000000-0000-4000-8000-000000000001",
-		TenantID: "tenant-1",
+		TenantID: "00000000-0000-4000-8000-0000000000a1",
 		Role:     middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
@@ -567,7 +567,7 @@ func TestListPermissionRules_200(t *testing.T) {
 func TestListPermissionRules_403_forCustomerUser(t *testing.T) {
 	r := newTestRouter(catalogueHandler(&stubAssignPermission{}))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/iam/permission-rules", nil)
-	claims := middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t", Role: middleware.RoleCustomerUser,
+	claims := middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte(testSecret))
 	require.NoError(t, err)
