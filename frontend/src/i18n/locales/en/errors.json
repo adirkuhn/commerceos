@@ -1309,5 +1309,6 @@
   "ORDER_CURSOR_INVALID": "The page cursor isn’t valid. Start again.",
   "OFF_TOTAL_CHECK_INVALID": "Choose whether to compare the totals or the VAT.",
   "MESSAGE_TEMPLATE_LANGUAGE_INVALID": "Template texts can be in English, Dutch or Portuguese.",
-  "PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID": "The message can be in English, Dutch or Portuguese."
+  "PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID": "The message can be in English, Dutch or Portuguese.",
+  "SCANNER_SESSION_REQUIRED": "Only a scanner's own session can be renewed: sign in on the scanner again."
 }

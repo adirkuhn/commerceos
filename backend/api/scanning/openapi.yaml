@@ -49,7 +49,9 @@ paths:
         /iam/scanner-pairing/claim in api/scannerauth, which is public
         since the scanner has no identity yet) -- this is how an
         actively-used pairing-code session avoids hitting its fixed TTL
-        mid-shift.
+        mid-shift. Only a scanner session is renewed: any other token (a
+        person's sign-in, a phone's session) gets 403
+        SCANNER_SESSION_REQUIRED.
       responses:
         '200':
           description: ok
@@ -57,6 +59,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/RefreshScannerSessionResponse'
+        '403':
+          $ref: '#/components/responses/Error'
 
 components:
   parameters:

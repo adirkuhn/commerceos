@@ -14,6 +14,7 @@ import (
 	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 // ── Use-case interfaces (defined at point of use — ISP) ──────────────────────
@@ -25,7 +26,7 @@ type getPairingCodeStatusUC interface {
 	Execute(ctx context.Context, id string) (*iamDomain.ScannerPairingCode, error)
 }
 type refreshScannerSessionUC interface {
-	Execute(userID, tenantID, role string) (string, error)
+	Execute(userID, tenantID, role string, kind tenant.TokenKind) (string, error)
 }
 
 // ── Handler ───────────────────────────────────────────────────────────────────
@@ -89,7 +90,11 @@ func (h *Handler) RefreshScannerSession(c *gin.Context) {
 		middleware.Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "no claims in context")
 		return
 	}
-	token, err := h.refreshScannerSession.Execute(claims.UserID, claims.TenantID, string(claims.Role))
+	token, err := h.refreshScannerSession.Execute(claims.UserID, claims.TenantID, string(claims.Role), claims.Kind)
+	if errors.Is(err, iamDomain.ErrScannerSessionRequired) {
+		middleware.FailErr(c, http.StatusForbidden, "FORBIDDEN", err)
+		return
+	}
 	if err != nil {
 		log.Printf("scanning: refresh scanner session: %v", err)
 		middleware.Fail(c, http.StatusInternalServerError, "INTERNAL", "internal server error")

@@ -84,7 +84,7 @@ func postAuthorization(r *gin.Engine, token string) *httptest.ResponseRecorder {
 
 func TestCreateDeviceAuthorization_onlyAPersonalSignIn(t *testing.T) {
 	scannerTok, err := appiam.NewRefreshScannerSessionUseCase([]byte(gateSecret)).
-		Execute("4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03", "7a1e1c1e-0000-4000-8000-000000000001", "customer_owner")
+		Execute("4f8c2a6e-9b1d-4e3a-8c7f-2d5b6a9e1f03", "7a1e1c1e-0000-4000-8000-000000000001", "customer_owner", tenant.TokenKindScanner)
 	require.NoError(t, err)
 	tenantID := "7a1e1c1e-0000-4000-8000-000000000001"
 	cases := map[string]struct {

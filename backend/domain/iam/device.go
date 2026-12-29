@@ -33,6 +33,9 @@ var (
 	// ErrDeviceSignInRequired: only a person's own sign-in (an lm2 token)
 	// may connect a phone, never a scanner's or a phone's session token.
 	ErrDeviceSignInRequired = errs.New("DEVICE_SIGNIN_REQUIRED", "sign in yourself to connect a phone")
+	// ErrScannerSessionRequired: only a scanner's own session is renewed
+	// as a scanner session, never a person's sign-in or a phone's token.
+	ErrScannerSessionRequired = errs.New("SCANNER_SESSION_REQUIRED", "only a scanner session can be renewed")
 )
 
 // Device is a phone signed in to the shop with the CommerceOS app. The
