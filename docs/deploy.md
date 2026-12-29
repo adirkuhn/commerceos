@@ -45,6 +45,8 @@ A rollback starts from images already on the server if the registry can't be rea
 - add columns or tables; don't drop or rename them in the same release
 - when something has to be dropped or renamed, stop using it in release N and remove it in release N+1
 
+**The images run without root.** The backend programs run as user `10001`, and the admin frontend's nginx as `nginx`. Both still listen on port 80: Docker lets any user in a container bind it. Before the backend and the scheduler start, the one-shot `media-owner` service hands over to `10001` any stored file it does not own yet, such as files written by a release that ran as root. After the first run it finds nothing to change. Rolling back to such a release still works, because root reads every file.
+
 ## One-time setup
 
 ### GitHub

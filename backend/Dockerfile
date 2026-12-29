@@ -39,6 +39,13 @@ FROM alpine:3.25
 # apk upgrade: the base image's packages with every fix published since it
 # was built (the image scan of #348 fails on a fixable High).
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata postgresql-client
+# Every program runs as commerceos (10001), not root (#367). The stored-file
+# folders belong to it, so a new volume mounted there starts owned by it;
+# the compose files' media-owner service hands over files an older,
+# root-run image wrote.
+RUN addgroup -S -g 10001 commerceos \
+ && adduser -S -D -H -h /nonexistent -s /sbin/nologin -u 10001 -G commerceos commerceos \
+ && install -d -o 10001 -g 10001 /data/uploads /data/uploads-private
 COPY --from=builder /api /api
 COPY --from=builder /relay /relay
 COPY --from=builder /scheduler /scheduler
@@ -57,6 +64,7 @@ COPY --from=builder /goose /goose
 # Baked in so a published image migrates by itself (deploy/prod has no
 # source checkout); the dev compose still mounts the live folder over it.
 COPY infrastructure/db/migrations /migrations
+USER 10001
 # No HEALTHCHECK: one image runs every backend program (api, relay,
 # scheduler, workers, the one-off commands), most without an HTTP port.
 # Each service's check is in the compose files. (HEALTHCHECK NONE is no

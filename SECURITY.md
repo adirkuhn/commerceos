@@ -47,6 +47,5 @@ Nothing needed rotating. These are excused by path in the allowlist.
 
 ### Known open items
 
-- The backend and admin frontend images run as root (Trivy DS-0002, allowlisted until 2027-03-31). Running them as another user needs a deploy change of its own: the production volumes' ownership, and nginx on another port.
 - The Ollama advisories have no fixed version (allowlisted until 2027-03-31). CommerceOS only uses Ollama's API client.
 - Trivy does not check Docker Compose files, so the compose files are not scanned.
