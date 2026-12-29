@@ -1,4 +1,4 @@
-<!-- source: 882d563a3f0a -->
+<!-- source: e60471d9d03f -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -44,6 +44,21 @@ Nos dois casos, um número que já pertence a outro cliente é recusado: se fore
 ### Configuração: o número de WhatsApp da loja
 
 Os links precisam do número de WhatsApp da própria loja, para o qual os clientes escrevem. Defina em **Integrações ▸ WhatsApp ▸ Número do WhatsApp** (`integrations.connections.whatsapp_number`). Os códigos precisam só de uma conexão de WhatsApp funcionando.
+
+O cartão do WhatsApp em **Integrações** pergunta ao gateway se o celular da loja está vinculado, cada vez que a página abre:
+
+- **WhatsApp vinculado**: as mensagens saem.
+- **Aguardando a leitura do QR code**: abra o QR code do gateway e leia com o celular da loja.
+- **WhatsApp não vinculado**: o celular foi desvinculado (por exemplo, saiu da conta no celular); o motivo do gateway aparece quando a chave de administrador abaixo está definida. Vincule de novo no gateway.
+- **O gateway recusou a chave da instância**: corrija a chave em **Credenciais**.
+- **O gateway não responde**: o gateway está fora do ar ou inacessível. Nada é alterado; verifique mais tarde.
+
+O número pode ser preenchido para você. O gateway só informa qual número está vinculado para a sua chave de administrador, então adicione a **Chave de administrador do gateway** na janela do número do WhatsApp (`integrations.connections.whatsapp_gateway_key`). Ela é guardada criptografada e nunca é mostrada de novo. Então:
+
+- Um número vazio é preenchido com o vinculado quando alguém que pode definir o número abre a página.
+- Um número já salvo nunca é trocado sozinho. Quando ele é diferente do vinculado, o cartão mostra os dois e oferece **Usar o número vinculado**.
+
+Sem a chave de administrador, o estado continua aparecendo e o número é digitado à mão.
 
 ## Parar o WhatsApp
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	appparties "github.com/adirkuhn/commerceos/application/parties"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
+	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -98,6 +99,8 @@ type Handler struct {
 	abandonAllWebhookFallbackEvents abandonAllWebhookFallbackEventsUC
 	setWhatsAppTestMode             setWhatsAppTestModeUC
 	setWhatsAppShopNumber           setWhatsAppShopNumberUC
+	getWhatsAppLink                 getWhatsAppLinkUC
+	setWhatsAppGatewayKey           setWhatsAppGatewayKeyUC
 	updateWhatsAppCredentials       updateWhatsAppCredentialsUC
 	previewBolPricing               previewBolPricingUC
 	setWhatsAppAIParsing            setWhatsAppAIParsingUC
@@ -476,6 +479,8 @@ func Register(
 			apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))),
 	)
 	h.WithWhatsAppShopNumber(appintegrations.NewSetWhatsAppShopNumberUseCase(db, connRepo, outboxRepo))
+	h.WithWhatsAppLink(appintegrations.NewGetWhatsAppLinkUseCase(db, connRepo, evolutionapi.NewClientFactory(), encryptionSecret),
+		appintegrations.NewSetWhatsAppGatewayKeyUseCase(db, connRepo, encryptionSecret, outboxRepo))
 	h.WithBolVariantOverrides(appchannels.NewBolVariantOverrides(db, repositories.NewBolVariantOverrideRepo(db), variantRepo, outboxRepo))
 	h.WithBolOfferLinks(appchannels.NewBolOfferLinks(db, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo,
 		repositories.NewBolVariantOverrideRepo(db), syncLogRepo, skuRepo))

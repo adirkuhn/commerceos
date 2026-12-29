@@ -6,6 +6,7 @@ import type { ConnectionPanel } from './hooks/useIntegrationsRoute'
 import type { TestResult } from './hooks/useTestConnection'
 import { PROVIDER_COLORS, PROVIDER_NAMES, STATUS_COLOR, STATUS_ICON } from './integrationsPageHelpers'
 import { SHIPPING_PROVIDERS } from '../shipping/shippingProviders'
+import { WhatsAppLinkStatus } from './WhatsAppLinkStatus'
 
 type CardAction =
   | { kind: 'panel'; label: () => string; panel: ConnectionPanel; danger?: boolean }
@@ -40,9 +41,11 @@ interface Props {
   onOpenPanel: (panel: ConnectionPanel) => void
   onTest: () => void
   onDisconnect: () => void
+  // Reload after the card changed the connection (the WhatsApp number).
+  onChanged?: () => void
 }
 
-export function ConnectionCard({ connection: conn, testing, testResult, onOpenPanel, onTest, onDisconnect }: Props) {
+export function ConnectionCard({ connection: conn, testing, testResult, onOpenPanel, onTest, onDisconnect, onChanged }: Props) {
   const { t } = useTranslation('integrations')
   const Icon = STATUS_ICON[conn.status]
   const actions = PROVIDER_CARD_ACTIONS[conn.provider] ?? []
@@ -61,6 +64,7 @@ export function ConnectionCard({ connection: conn, testing, testResult, onOpenPa
       </div>
       <p className={clsx('text-sm font-semibold text-ink', !PROVIDER_NAMES[conn.provider] && 'capitalize')}>{PROVIDER_NAMES[conn.provider] ?? conn.provider}</p>
       <p className="text-2xs text-ink-4 mt-0.5 truncate">{conn.provider === 'openrouteservice' ? t('openrouteservice.cardHint') : conn.store_url}</p>
+      {conn.provider === 'whatsapp' && onChanged && <WhatsAppLinkStatus connection={conn} onNumberSaved={onChanged} />}
       {conn.provider === 'whatsapp' && conn.whatsapp_test_mode_enabled && (
         <p className="mt-2 text-2xs px-2 py-1 rounded-lg text-warning bg-amber-500/10">
           {t('card.testModeOn', { phone: conn.whatsapp_test_phone_e164 })}

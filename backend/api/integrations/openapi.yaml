@@ -397,6 +397,63 @@ paths:
           description: the number has no country code, or the connection isn't a WhatsApp connection.
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/whatsapp-link:
+    get:
+      operationId: getWhatsAppLink
+      summary: Read the WhatsApp connection's real state from its gateway (#368)
+      description: >
+        Asks the gateway (Evolution GO) whether the shop's WhatsApp account
+        is linked: linked, waiting for the QR code, unlinked (with the
+        gateway's reason, when the admin key is set), the instance key
+        refused, or the gateway not answering (it is given about 5 seconds).
+        With the gateway's admin key set, a linked connection also tells the
+        linked number. Only reads: the page fills an empty shop number
+        through setWhatsAppShopNumber. No key, token or QR code is in the
+        answer.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppLinkResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          description: the connection isn't a WhatsApp connection.
+          $ref: '#/components/responses/Error'
+
+  /integrations/connections/{id}/whatsapp-gateway-key:
+    post:
+      operationId: setWhatsAppGatewayKey
+      summary: Set or remove the gateway's optional admin key (#368)
+      description: >
+        The gateway's global key, stored encrypted and used only by the
+        server to ask which number is linked (Evolution GO tells it only on
+        its admin routes). An empty key removes it. Never returned.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetWhatsAppGatewayKeyRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          description: the connection isn't a WhatsApp connection.
+          $ref: '#/components/responses/Error'
+
   /integrations/connections/{id}/whatsapp-credentials:
     post:
       operationId: updateWhatsAppCredentials
@@ -1896,6 +1953,9 @@ components:
           type: string
           nullable: true
           description: The shop's own WhatsApp number (E.164, no '+'), the one customers write to and confirm their number with (#344). Only meaningful for WhatsApp connections.
+        whatsapp_gateway_admin_key_set:
+          type: boolean
+          description: A gateway admin key is stored (#368); the key itself is never returned. Only meaningful for WhatsApp connections.
         whatsapp_ai_parsing_enabled:
           type: boolean
           description: When true, a message that doesn't match the rigid "COMMAND CODE" format is classified by the tenant's connected AI provider instead of falling straight to help text. Only meaningful for WhatsApp connections.
@@ -3223,6 +3283,36 @@ components:
       additionalProperties: false
       properties:
         phone: { type: string, maxLength: 32, description: 'With its country code, as typed: "+31 20 1234567". Empty clears it.' }
+
+    SetWhatsAppGatewayKeyRequest:
+      type: object
+      required: [admin_key]
+      additionalProperties: false
+      properties:
+        admin_key: { type: string, maxLength: 512, description: The gateway's global key. Empty removes it. }
+
+    WhatsAppLinkState:
+      type: string
+      enum: [linked, waiting_qr, unlinked, wrong_key, unreachable]
+
+    WhatsAppLink:
+      type: object
+      required: [state, can_fill, number_differs, admin_key_set, admin_key_refused]
+      properties:
+        state: { $ref: '#/components/schemas/WhatsAppLinkState' }
+        reason: { type: string, description: 'Why it is unlinked, as the gateway says (needs the admin key), e.g. "401: logged out from another device".' }
+        linked_phone_e164: { type: string, nullable: true, description: "The linked account's number (E.164, no '+'), only while linked and with the admin key set." }
+        saved_phone_e164: { type: string, nullable: true, description: The shop's number as saved. }
+        can_fill: { type: boolean, description: Nothing is saved and the linked number is known. }
+        number_differs: { type: boolean, description: A number is saved and the linked one is another. }
+        admin_key_set: { type: boolean }
+        admin_key_refused: { type: boolean, description: The gateway refused the stored admin key. }
+
+    WhatsAppLinkResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/WhatsAppLink' }
+        error: { nullable: true }
 
     SetWebhookSecretRequest:
       type: object

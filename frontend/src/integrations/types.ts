@@ -35,6 +35,8 @@ export interface Connection {
   whatsapp_test_phone_e164?: string | null
   // The shop's own WhatsApp number, for customers' confirmation links (#344).
   whatsapp_shop_phone_e164?: string | null
+  // A gateway admin key is stored; the key itself never comes back (#368).
+  whatsapp_gateway_admin_key_set?: boolean
   whatsapp_ai_parsing_enabled?: boolean
   whatsapp_instance_name?: string | null
   // The order meta keys the WooCommerce order sync reads the buyer's VAT
@@ -537,4 +539,18 @@ export interface BolOfferSearchMatch {
   offer: BolLiveOffer
   // The product the offer is linked to here, if any.
   linked_to?: BolOfferHolder | null
+}
+
+// The WhatsApp connection's real state, read from its gateway (#368).
+export type WhatsAppLinkState = 'linked' | 'waiting_qr' | 'unlinked' | 'wrong_key' | 'unreachable'
+
+export interface WhatsAppLink {
+  state: WhatsAppLinkState
+  reason?: string
+  linked_phone_e164?: string | null
+  saved_phone_e164?: string | null
+  can_fill: boolean
+  number_differs: boolean
+  admin_key_set: boolean
+  admin_key_refused: boolean
 }

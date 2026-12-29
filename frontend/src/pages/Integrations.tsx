@@ -125,6 +125,7 @@ export default function Integrations() {
           onOpenPanel={(conn, panel) => route.openPanel(conn.id, panel)}
           onTest={test}
           onDisconnect={disconnect}
+          onChanged={refresh}
         />
 
         {showWebhookAdmin && <WebhookFallbackEventsTable {...fallbackEvents} />}

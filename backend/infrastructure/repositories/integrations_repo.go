@@ -35,10 +35,11 @@ type integrationConnectionModel struct {
 	// it), which doesn't match what migration 172 actually created --
 	// verified against a real production error before this fix
 	// ("column \"whats_app_test_mode_enabled\" ... does not exist").
-	WhatsAppTestModeEnabled  bool    `gorm:"column:whatsapp_test_mode_enabled;not null;default:false"`
-	WhatsAppTestPhoneE164    *string `gorm:"column:whatsapp_test_phone_e164"`
-	WhatsAppShopPhoneE164    *string `gorm:"column:whatsapp_shop_phone_e164"`
-	WhatsAppAIParsingEnabled bool    `gorm:"column:whatsapp_ai_parsing_enabled;not null;default:false"`
+	WhatsAppTestModeEnabled          bool    `gorm:"column:whatsapp_test_mode_enabled;not null;default:false"`
+	WhatsAppTestPhoneE164            *string `gorm:"column:whatsapp_test_phone_e164"`
+	WhatsAppShopPhoneE164            *string `gorm:"column:whatsapp_shop_phone_e164"`
+	WhatsAppGatewayAdminKeyEncrypted string  `gorm:"column:whatsapp_gateway_admin_key_encrypted"`
+	WhatsAppAIParsingEnabled         bool    `gorm:"column:whatsapp_ai_parsing_enabled;not null;default:false"`
 	// Explicit column names for the same reason as WhatsApp above: the
 	// default namer would split "PostNL" into "post_nl".
 	PostNLCustomerCode   string `gorm:"column:postnl_customer_code;not null;default:''"`
@@ -70,30 +71,31 @@ func (r *ConnectionRepo) Create(ctx context.Context, c *integrationsDomain.Conne
 		return err
 	}
 	m := integrationConnectionModel{
-		TenantID:                  c.TenantID,
-		Provider:                  string(c.Provider),
-		StoreURL:                  c.StoreURL.String(),
-		ConsumerKey:               c.ConsumerKey,
-		ConsumerSecretEncrypted:   c.ConsumerSecretEncrypted,
-		WebhookSecretEncrypted:    c.WebhookSecretEncrypted,
-		Status:                    string(c.Status),
-		DefaultCurrency:           c.DefaultCurrency,
-		DefaultWarehouseID:        c.DefaultWarehouseID,
-		BolEconomicOperatorID:     c.BolEconomicOperatorID,
-		BolDeliveryCode:           c.BolDeliveryCode,
-		BolShippingCostMinorUnits: c.BolShippingCostMinorUnits,
-		SMTPPort:                  c.SMTPPort,
-		EmailFrom:                 c.EmailFrom,
-		WhatsAppTestModeEnabled:   c.WhatsAppTestModeEnabled,
-		WhatsAppTestPhoneE164:     c.WhatsAppTestPhoneE164,
-		WhatsAppShopPhoneE164:     c.WhatsAppShopPhoneE164,
-		WhatsAppAIParsingEnabled:  c.WhatsAppAIParsingEnabled,
-		PostNLCustomerCode:        c.PostNLCustomerCode,
-		PostNLCustomerNumber:      c.PostNLCustomerNumber,
-		PostNLSandbox:             c.PostNLSandbox,
-		WooVATNumberMetaKeys:      textArray(c.WooVATNumberMetaKeys),
-		CreatedAt:                 c.CreatedAt,
-		UpdatedAt:                 c.UpdatedAt,
+		TenantID:                         c.TenantID,
+		Provider:                         string(c.Provider),
+		StoreURL:                         c.StoreURL.String(),
+		ConsumerKey:                      c.ConsumerKey,
+		ConsumerSecretEncrypted:          c.ConsumerSecretEncrypted,
+		WebhookSecretEncrypted:           c.WebhookSecretEncrypted,
+		Status:                           string(c.Status),
+		DefaultCurrency:                  c.DefaultCurrency,
+		DefaultWarehouseID:               c.DefaultWarehouseID,
+		BolEconomicOperatorID:            c.BolEconomicOperatorID,
+		BolDeliveryCode:                  c.BolDeliveryCode,
+		BolShippingCostMinorUnits:        c.BolShippingCostMinorUnits,
+		SMTPPort:                         c.SMTPPort,
+		EmailFrom:                        c.EmailFrom,
+		WhatsAppTestModeEnabled:          c.WhatsAppTestModeEnabled,
+		WhatsAppTestPhoneE164:            c.WhatsAppTestPhoneE164,
+		WhatsAppShopPhoneE164:            c.WhatsAppShopPhoneE164,
+		WhatsAppGatewayAdminKeyEncrypted: c.WhatsAppGatewayAdminKeyEncrypted,
+		WhatsAppAIParsingEnabled:         c.WhatsAppAIParsingEnabled,
+		PostNLCustomerCode:               c.PostNLCustomerCode,
+		PostNLCustomerNumber:             c.PostNLCustomerNumber,
+		PostNLSandbox:                    c.PostNLSandbox,
+		WooVATNumberMetaKeys:             textArray(c.WooVATNumberMetaKeys),
+		CreatedAt:                        c.CreatedAt,
+		UpdatedAt:                        c.UpdatedAt,
 	}
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("connectionRepo.Create: %w", err)
@@ -140,27 +142,28 @@ func (r *ConnectionRepo) Update(ctx context.Context, c *integrationsDomain.Conne
 	}
 	if err := tx.Model(&integrationConnectionModel{}).Where("id = ?", c.ID).
 		Updates(map[string]any{
-			"status":                        string(c.Status),
-			"default_currency":              c.DefaultCurrency,
-			"default_warehouse_id":          c.DefaultWarehouseID,
-			"store_url":                     c.StoreURL.String(),
-			"consumer_key":                  c.ConsumerKey,
-			"consumer_secret_encrypted":     c.ConsumerSecretEncrypted,
-			"webhook_secret_encrypted":      c.WebhookSecretEncrypted,
-			"bol_economic_operator_id":      c.BolEconomicOperatorID,
-			"bol_delivery_code":             c.BolDeliveryCode,
-			"bol_shipping_cost_minor_units": c.BolShippingCostMinorUnits,
-			"whatsapp_test_mode_enabled":    c.WhatsAppTestModeEnabled,
-			"whatsapp_test_phone_e164":      c.WhatsAppTestPhoneE164,
-			"whatsapp_shop_phone_e164":      c.WhatsAppShopPhoneE164,
-			"whatsapp_ai_parsing_enabled":   c.WhatsAppAIParsingEnabled,
-			"postnl_customer_code":          c.PostNLCustomerCode,
-			"postnl_customer_number":        c.PostNLCustomerNumber,
-			"postnl_sandbox":                c.PostNLSandbox,
-			"woo_vat_number_meta_keys":      textArray(c.WooVATNumberMetaKeys),
-			"smtp_port":                     c.SMTPPort,
-			"email_from":                    c.EmailFrom,
-			"updated_at":                    c.UpdatedAt,
+			"status":                               string(c.Status),
+			"default_currency":                     c.DefaultCurrency,
+			"default_warehouse_id":                 c.DefaultWarehouseID,
+			"store_url":                            c.StoreURL.String(),
+			"consumer_key":                         c.ConsumerKey,
+			"consumer_secret_encrypted":            c.ConsumerSecretEncrypted,
+			"webhook_secret_encrypted":             c.WebhookSecretEncrypted,
+			"bol_economic_operator_id":             c.BolEconomicOperatorID,
+			"bol_delivery_code":                    c.BolDeliveryCode,
+			"bol_shipping_cost_minor_units":        c.BolShippingCostMinorUnits,
+			"whatsapp_test_mode_enabled":           c.WhatsAppTestModeEnabled,
+			"whatsapp_test_phone_e164":             c.WhatsAppTestPhoneE164,
+			"whatsapp_shop_phone_e164":             c.WhatsAppShopPhoneE164,
+			"whatsapp_gateway_admin_key_encrypted": c.WhatsAppGatewayAdminKeyEncrypted,
+			"whatsapp_ai_parsing_enabled":          c.WhatsAppAIParsingEnabled,
+			"postnl_customer_code":                 c.PostNLCustomerCode,
+			"postnl_customer_number":               c.PostNLCustomerNumber,
+			"postnl_sandbox":                       c.PostNLSandbox,
+			"woo_vat_number_meta_keys":             textArray(c.WooVATNumberMetaKeys),
+			"smtp_port":                            c.SMTPPort,
+			"email_from":                           c.EmailFrom,
+			"updated_at":                           c.UpdatedAt,
 		}).Error; err != nil {
 		return fmt.Errorf("connectionRepo.Update: %w", err)
 	}
@@ -195,31 +198,32 @@ func sameStoreSQL(expr string) string {
 
 func toConnectionDomain(m integrationConnectionModel) *integrationsDomain.Connection {
 	return &integrationsDomain.Connection{
-		ID:                        m.ID,
-		TenantID:                  m.TenantID,
-		Provider:                  integrationsDomain.Provider(m.Provider),
-		StoreURL:                  integrationsDomain.StoreURL(m.StoreURL),
-		ConsumerKey:               m.ConsumerKey,
-		ConsumerSecretEncrypted:   m.ConsumerSecretEncrypted,
-		WebhookSecretEncrypted:    m.WebhookSecretEncrypted,
-		Status:                    integrationsDomain.Status(m.Status),
-		DefaultCurrency:           m.DefaultCurrency,
-		DefaultWarehouseID:        m.DefaultWarehouseID,
-		BolEconomicOperatorID:     m.BolEconomicOperatorID,
-		BolDeliveryCode:           m.BolDeliveryCode,
-		BolShippingCostMinorUnits: m.BolShippingCostMinorUnits,
-		SMTPPort:                  m.SMTPPort,
-		EmailFrom:                 m.EmailFrom,
-		WhatsAppTestModeEnabled:   m.WhatsAppTestModeEnabled,
-		WhatsAppTestPhoneE164:     m.WhatsAppTestPhoneE164,
-		WhatsAppShopPhoneE164:     m.WhatsAppShopPhoneE164,
-		WhatsAppAIParsingEnabled:  m.WhatsAppAIParsingEnabled,
-		PostNLCustomerCode:        m.PostNLCustomerCode,
-		PostNLCustomerNumber:      m.PostNLCustomerNumber,
-		PostNLSandbox:             m.PostNLSandbox,
-		WooVATNumberMetaKeys:      wooVATNumberMetaKeys(m.WooVATNumberMetaKeys),
-		CreatedAt:                 m.CreatedAt,
-		UpdatedAt:                 m.UpdatedAt,
+		ID:                               m.ID,
+		TenantID:                         m.TenantID,
+		Provider:                         integrationsDomain.Provider(m.Provider),
+		StoreURL:                         integrationsDomain.StoreURL(m.StoreURL),
+		ConsumerKey:                      m.ConsumerKey,
+		ConsumerSecretEncrypted:          m.ConsumerSecretEncrypted,
+		WebhookSecretEncrypted:           m.WebhookSecretEncrypted,
+		Status:                           integrationsDomain.Status(m.Status),
+		DefaultCurrency:                  m.DefaultCurrency,
+		DefaultWarehouseID:               m.DefaultWarehouseID,
+		BolEconomicOperatorID:            m.BolEconomicOperatorID,
+		BolDeliveryCode:                  m.BolDeliveryCode,
+		BolShippingCostMinorUnits:        m.BolShippingCostMinorUnits,
+		SMTPPort:                         m.SMTPPort,
+		EmailFrom:                        m.EmailFrom,
+		WhatsAppTestModeEnabled:          m.WhatsAppTestModeEnabled,
+		WhatsAppTestPhoneE164:            m.WhatsAppTestPhoneE164,
+		WhatsAppShopPhoneE164:            m.WhatsAppShopPhoneE164,
+		WhatsAppGatewayAdminKeyEncrypted: m.WhatsAppGatewayAdminKeyEncrypted,
+		WhatsAppAIParsingEnabled:         m.WhatsAppAIParsingEnabled,
+		PostNLCustomerCode:               m.PostNLCustomerCode,
+		PostNLCustomerNumber:             m.PostNLCustomerNumber,
+		PostNLSandbox:                    m.PostNLSandbox,
+		WooVATNumberMetaKeys:             wooVATNumberMetaKeys(m.WooVATNumberMetaKeys),
+		CreatedAt:                        m.CreatedAt,
+		UpdatedAt:                        m.UpdatedAt,
 	}
 }
 
