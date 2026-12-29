@@ -83,7 +83,25 @@ A webshop can let a signed-in customer make these choices on the shop's own acco
 | `POST /api/v1/channel/v1/contacts/lookup` `{email}` | how they hear about a shipment, and whether their WhatsApp is confirmed |
 | `POST /api/v1/channel/v1/contacts/tracking` `{email, tracking_channel}` | email, whatsapp or both |
 | `POST /api/v1/channel/v1/contacts/email-changes` `{email, new_email}` | asks for a new address: confirm link, then staff approve, as above |
-| `POST /api/v1/channel/v1/contacts/whatsapp-links` `{email}` | emails the customer a WhatsApp confirmation link |
+| `POST /api/v1/channel/v1/contacts/whatsapp-links` `{email}` | emails the customer a WhatsApp confirmation link (or returns it, below) |
 | `POST /api/v1/channel/v1/contacts/whatsapp-stop` `{email}` | stops WhatsApp |
 
-The shop's site must only send the email of the customer signed in there. **No answer says whether CommerceOS knows an email**: an unknown one reads as a customer who never chose (email, not confirmed), and a change for it is accepted (`202`) and does nothing. The WhatsApp link goes by email to the customer's own address, never in the answer. Changes show in the customer's contact history as made by *customer:shop*. A shop makes at most 120 calls a minute (`429 RATE_LIMITED`). The full contract is `backend/api/channelcontacts/openapi.yaml`.
+The shop's site must only send the email of the customer signed in there. **No answer says whether CommerceOS knows an email** (except the returned link below): an unknown one reads as a customer who never chose (email, not confirmed), and a change for it is accepted (`202`) and does nothing. The WhatsApp link goes by email to the customer's own address, never in the answer. Changes show in the customer's contact history as made by *customer:shop*. A shop makes at most 120 calls a minute (`429 RATE_LIMITED`). The full contract is `backend/api/channelcontacts/openapi.yaml`.
+
+### One tap to WhatsApp from the shop's own email
+
+A shop's own order email can carry a button that takes the customer straight to WhatsApp, with no second email from CommerceOS. When the button is tapped, the shop's server asks for the link and redirects the customer to it:
+
+`POST /api/v1/channel/v1/contacts/whatsapp-links` `{email, delivery: "return", order_number?, tracking_channel?}`
+
+- The answer is `200 {"data": {"url": "https://wa.me/…", "expires_at": "…"}}`, with `Cache-Control: no-store`. Nothing is emailed. Opening the link and sending the message confirms the number it is sent from, as above; the link works once, for 24 hours.
+- `order_number`, the shop's order number, picks that order's customer when several customers share the email.
+- `tracking_channel` (`whatsapp` or `both`) switches how the customer hears about shipments, but only once the number is confirmed. The change shows in the contact history as made by *customer:whatsapp*.
+- When no customer matches, `url` and `expires_at` are `null`. This tells the shop's server whether an email is a customer's; only a server key can ask. A storefront key is refused (`403 API_KEY_SERVER_ONLY`).
+- No WhatsApp connection, or no shop WhatsApp number, is `422` (`CUSTOMER_WHATSAPP_NOT_CONNECTED`, `CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING`). At most 5 links an hour are made for one customer (`429 CUSTOMER_PHONE_LINK_RATE_LIMITED`).
+
+Keep it safe:
+
+- **Prove the person controls the email.** Whoever sends the message puts their number on that customer. Put a token the shop signed in the button, valid only for that email (and order), or ask the customer to sign in first. Never take the email from a form field.
+- **The link is a one-time secret.** Do not log it, store it or put it in the email itself: ask for it when the button is tapped and redirect at once.
+- **Retry when the order is not there yet.** An order that has not reached CommerceOS names no one (`url: null`); try again a few seconds later, or show the customer a "try again" page.

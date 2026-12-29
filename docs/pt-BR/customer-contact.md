@@ -1,4 +1,4 @@
-<!-- source: 89f3ac715c3c -->
+<!-- source: 882d563a3f0a -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -84,7 +84,25 @@ Uma loja virtual pode deixar o cliente conectado fazer essas escolhas na página
 | `POST /api/v1/channel/v1/contacts/lookup` `{email}` | como ele recebe avisos do envio e se o WhatsApp está confirmado |
 | `POST /api/v1/channel/v1/contacts/tracking` `{email, tracking_channel}` | email, whatsapp ou both |
 | `POST /api/v1/channel/v1/contacts/email-changes` `{email, new_email}` | pede um novo endereço: link de confirmação e depois aprovação da equipe, como acima |
-| `POST /api/v1/channel/v1/contacts/whatsapp-links` `{email}` | envia ao cliente, por e-mail, um link para confirmar o WhatsApp |
+| `POST /api/v1/channel/v1/contacts/whatsapp-links` `{email}` | envia ao cliente, por e-mail, um link para confirmar o WhatsApp (ou o devolve, abaixo) |
 | `POST /api/v1/channel/v1/contacts/whatsapp-stop` `{email}` | para o WhatsApp |
 
-O site da loja só deve enviar o e-mail do cliente conectado ali. **Nenhuma resposta diz se o CommerceOS conhece um e-mail**: um desconhecido aparece como um cliente que nunca escolheu (e-mail, não confirmado), e uma alteração para ele é aceita (`202`) e não faz nada. O link do WhatsApp vai por e-mail para o próprio endereço do cliente, nunca na resposta. As alterações aparecem no histórico de contato do cliente como feitas por *customer:shop*. Uma loja faz no máximo 120 chamadas por minuto (`429 RATE_LIMITED`). O contrato completo é `backend/api/channelcontacts/openapi.yaml`.
+O site da loja só deve enviar o e-mail do cliente conectado ali. **Nenhuma resposta diz se o CommerceOS conhece um e-mail** (exceto o link devolvido, abaixo): um desconhecido aparece como um cliente que nunca escolheu (e-mail, não confirmado), e uma alteração para ele é aceita (`202`) e não faz nada. O link do WhatsApp vai por e-mail para o próprio endereço do cliente, nunca na resposta. As alterações aparecem no histórico de contato do cliente como feitas por *customer:shop*. Uma loja faz no máximo 120 chamadas por minuto (`429 RATE_LIMITED`). O contrato completo é `backend/api/channelcontacts/openapi.yaml`.
+
+### Um toque até o WhatsApp a partir do e-mail da própria loja
+
+O e-mail de pedido da própria loja pode ter um botão que leva o cliente direto ao WhatsApp, sem um segundo e-mail do CommerceOS. Quando o botão é tocado, o servidor da loja pede o link e redireciona o cliente para ele:
+
+`POST /api/v1/channel/v1/contacts/whatsapp-links` `{email, delivery: "return", order_number?, tracking_channel?}`
+
+- A resposta é `200 {"data": {"url": "https://wa.me/…", "expires_at": "…"}}`, com `Cache-Control: no-store`. Nada é enviado por e-mail. Abrir o link e enviar a mensagem confirma o número de onde ela sai, como acima; o link funciona uma vez, por 24 horas.
+- `order_number`, o número do pedido na loja, escolhe o cliente desse pedido quando vários clientes têm o mesmo e-mail.
+- `tracking_channel` (`whatsapp` ou `both`) muda como o cliente recebe avisos do envio, mas só depois que o número é confirmado. A alteração aparece no histórico de contato como feita por *customer:whatsapp*.
+- Quando nenhum cliente corresponde, `url` e `expires_at` são `null`. Isso diz ao servidor da loja se um e-mail é de um cliente; só uma chave de servidor pode perguntar. Uma chave de loja é recusada (`403 API_KEY_SERVER_ONLY`).
+- Sem conexão de WhatsApp, ou sem número de WhatsApp da loja, a resposta é `422` (`CUSTOMER_WHATSAPP_NOT_CONNECTED`, `CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING`). São feitos no máximo 5 links por hora para um cliente (`429 CUSTOMER_PHONE_LINK_RATE_LIMITED`).
+
+Com segurança:
+
+- **Comprove que a pessoa controla o e-mail.** Quem envia a mensagem coloca o próprio número nesse cliente. Ponha no botão um token assinado pela loja, válido só para esse e-mail (e pedido), ou peça ao cliente que entre na conta antes. Nunca tire o e-mail de um campo de formulário.
+- **O link é um segredo de uso único.** Não o registre em log, não o guarde nem o coloque no próprio e-mail: peça-o quando o botão for tocado e redirecione na hora.
+- **Tente de novo quando o pedido ainda não chegou.** Um pedido que ainda não chegou ao CommerceOS não indica ninguém (`url: null`); tente de novo alguns segundos depois, ou mostre ao cliente uma página de "tentar de novo".
