@@ -359,6 +359,26 @@
     "title": "WhatsApp-nummer van de winkel",
     "intro": "Het nummer van het WhatsApp-account waarop deze koppeling draait, waar klanten naar schrijven. Klanten bevestigen hun eigen nummer door het een bericht te sturen vanuit een bevestigingslink.",
     "phone": "Nummer met landcode",
-    "hint": "Bijvoorbeeld +31 20 1234567. Laat leeg om het te wissen."
+    "hint": "Bijvoorbeeld +31 20 1234567. Laat leeg om het te wissen.",
+    "gatewayKey": "Beheerderssleutel van de gateway (optioneel)",
+    "gatewayKeyIntro": "Met de globale sleutel van de gateway leest CommerceOS welk nummer gekoppeld is en vult het in. Versleuteld bewaard, nooit meer getoond.",
+    "gatewayKeySet": "Er is een gatewaysleutel ingesteld: het gekoppelde nummer wordt van de gateway gelezen.",
+    "saveGatewayKey": "Sleutel opslaan",
+    "removeGatewayKey": "Sleutel verwijderen"
+  },
+  "whatsappLink": {
+    "checking": "WhatsApp controleren…",
+    "state": {
+      "linked": "WhatsApp gekoppeld",
+      "waiting_qr": "Wacht tot de QR-code is gescand",
+      "unlinked": "WhatsApp niet gekoppeld",
+      "wrong_key": "De gateway weigerde de instantiesleutel",
+      "unreachable": "De gateway antwoordt niet"
+    },
+    "reason": "Reden: {{reason}}",
+    "filled": "Winkelnummer ingevuld vanuit WhatsApp: {{phone}}",
+    "differs": "Opgeslagen {{saved}}, maar WhatsApp is gekoppeld aan {{linked}}.",
+    "useLinked": "Het gekoppelde nummer gebruiken",
+    "adminKeyRefused": "De gateway weigerde de beheerderssleutel: het gekoppelde nummer kan niet worden gelezen."
   }
 }

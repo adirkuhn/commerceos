@@ -20,6 +20,27 @@ export function WhatsAppShopNumberModal({ connection, onClose, onSaved }: {
   const [phone, setPhone] = useState(stored ? `+${stored}` : '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [adminKey, setAdminKey] = useState('')
+  const [keySet, setKeySet] = useState(Boolean(connection.whatsapp_gateway_admin_key_set))
+  const [savingKey, setSavingKey] = useState(false)
+  const [keyError, setKeyError] = useState('')
+
+  // The gateway's admin key (#368): Evolution GO tells the linked number
+  // only on its admin routes. Stored encrypted, never shown again.
+  async function saveKey(key: string) {
+    setSavingKey(true)
+    setKeyError('')
+    try {
+      const saved = await api.setWhatsAppGatewayKey(token ?? '', connection.id, key)
+      setKeySet(Boolean(saved.whatsapp_gateway_admin_key_set))
+      setAdminKey('')
+      onSaved(saved)
+    } catch (err) {
+      setKeyError(apiErrorText(err) ?? t('saveFailed'))
+    } finally {
+      setSavingKey(false)
+    }
+  }
 
   async function handleSave() {
     setSaving(true)
@@ -54,6 +75,26 @@ export function WhatsAppShopNumberModal({ connection, onClose, onSaved }: {
           className="w-full py-2 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover disabled:opacity-50 transition-colors">
           {saving ? t('common:actions.saving') : t('common:actions.save')}
         </button>
+
+        <div className="mt-5 pt-4 border-t border-line">
+          <label htmlFor="wa-gateway-key" className="block text-2xs text-ink-4 caps-label mb-1.5">{t('shopNumber.gatewayKey')}</label>
+          <p className="text-2xs text-ink-4 mb-2">{keySet ? t('shopNumber.gatewayKeySet') : t('shopNumber.gatewayKeyIntro')}</p>
+          <input id="wa-gateway-key" type="password" autoComplete="off" value={adminKey} onChange={e => setAdminKey(e.target.value)}
+            className="w-full px-3 py-2 text-xs font-mono rounded-lg bg-surface border border-line text-ink-2 outline-none focus:ring-1 focus:ring-focus" />
+          {keyError && <p role="alert" className="mt-2 text-xs text-danger">{keyError}</p>}
+          <div className="mt-2 flex gap-2">
+            <button onClick={() => void saveKey(adminKey.trim())} disabled={savingKey || adminKey.trim() === ''}
+              className="flex-1 py-1.5 rounded-lg border border-line text-xs text-ink-2 hover:bg-surface disabled:opacity-50">
+              {t('shopNumber.saveGatewayKey')}
+            </button>
+            {keySet && (
+              <button onClick={() => void saveKey('')} disabled={savingKey}
+                className="py-1.5 px-3 rounded-lg text-xs text-danger hover:bg-red-500/10 disabled:opacity-50">
+                {t('shopNumber.removeGatewayKey')}
+              </button>
+            )}
+          </div>
+        </div>
       </div>
     </Dialog>
   )

@@ -349,6 +349,15 @@
       "POST /api/v1/integrations/connections/:id/whatsapp-number"
     ]
   },
+  "integrations.whatsappGatewayKey": {
+    "button": "Integrations: WhatsApp gateway admin key",
+    "rules": [
+      "integrations.connections.whatsapp_gateway_key"
+    ],
+    "routes": [
+      "POST /api/v1/integrations/connections/:id/whatsapp-gateway-key"
+    ]
+  },
   "customers.emailChangeRequest": {
     "button": "Customer: Change email (sends a confirmation link)",
     "rules": [

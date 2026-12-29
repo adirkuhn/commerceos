@@ -44,6 +44,21 @@ Either way, a number that already belongs to another customer is refused: if the
 
 Links need the shop's own WhatsApp number, the one customers write to. Set it in **Integrations ▸ WhatsApp ▸ WhatsApp number** (`integrations.connections.whatsapp_number`). Codes need only a working WhatsApp connection.
 
+The WhatsApp card in **Integrations** asks the gateway whether the shop's phone is linked, each time the page opens:
+
+- **WhatsApp linked**: messages go out.
+- **Waiting for the QR code to be scanned**: open the gateway's QR code and scan it with the shop's phone.
+- **WhatsApp not linked**: the phone was unlinked (for example logged out on the phone); the gateway's reason is shown when the admin key below is set. Link it again in the gateway.
+- **The gateway refused the instance key**: fix the key in **Credentials**.
+- **The gateway does not answer**: the gateway is down or unreachable. Nothing is changed; check again later.
+
+The number can be filled in for you. The gateway tells which number is linked only to its admin key, so add the **Gateway admin key** in the WhatsApp number window (`integrations.connections.whatsapp_gateway_key`). It is stored encrypted and never shown again. Then:
+
+- An empty number is filled with the linked one when someone who may set the number opens the page.
+- A number already saved is never replaced on its own. When it differs from the linked one, the card shows both and offers **Use the linked number**.
+
+Without the admin key, the state is still shown and the number is typed by hand.
+
 ## Stopping WhatsApp
 
 A customer who replies **STOP** (or PARAR, STOPPEN) from their confirmed number gets no more WhatsApp messages; staff can do the same with **Stop WhatsApp** (`contacts.customer_whatsapp.stop`). Shipment updates then go by email. The number is kept, so messages the customer still writes stay theirs, but nothing is sent to it until it is confirmed again.

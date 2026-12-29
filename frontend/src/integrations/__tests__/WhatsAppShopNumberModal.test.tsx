@@ -42,4 +42,32 @@ describe('WhatsAppShopNumberModal', () => {
     await waitFor(() => expect(writes.length).toBeGreaterThan(0))
     expectWritesCoveredBy('integrations.whatsappShopNumber', writes)
   })
+
+  // #368: the gateway's admin key, so the linked number can be read.
+  it('saves the gateway admin key and never shows it again', async () => {
+    const set = vi.spyOn(api, 'setWhatsAppGatewayKey').mockResolvedValue({ ...conn, whatsapp_gateway_admin_key_set: true })
+    render(<WhatsAppShopNumberModal connection={conn} onClose={() => {}} onSaved={() => {}} />)
+    const input = screen.getByLabelText('Gateway admin key (optional)')
+    await userEvent.type(input, 'admin-secret')
+    await userEvent.click(screen.getByText('Save key'))
+    await waitFor(() => expect(set).toHaveBeenCalledWith('t', 'conn-1', 'admin-secret'))
+    expect(await screen.findByText('A gateway key is set: the linked number is read from the gateway.')).toBeInTheDocument()
+    expect(input).toHaveValue('')
+  })
+
+  it('removes the gateway admin key', async () => {
+    const set = vi.spyOn(api, 'setWhatsAppGatewayKey').mockResolvedValue({ ...conn, whatsapp_gateway_admin_key_set: false })
+    render(<WhatsAppShopNumberModal connection={{ ...conn, whatsapp_gateway_admin_key_set: true }} onClose={() => {}} onSaved={() => {}} />)
+    await userEvent.click(screen.getByText('Remove key'))
+    await waitFor(() => expect(set).toHaveBeenCalledWith('t', 'conn-1', ''))
+  })
+
+  it('the key calls only the routes its rules allow', async () => {
+    const writes = recordWrites(() => ({ ...conn, whatsapp_gateway_admin_key_set: true }))
+    render(<WhatsAppShopNumberModal connection={conn} onClose={() => {}} onSaved={() => {}} />)
+    await userEvent.type(screen.getByLabelText('Gateway admin key (optional)'), 'k')
+    await userEvent.click(screen.getByText('Save key'))
+    await waitFor(() => expect(writes.length).toBeGreaterThan(0))
+    expectWritesCoveredBy('integrations.whatsappGatewayKey', writes)
+  })
 })

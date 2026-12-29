@@ -37,10 +37,11 @@ interface Props {
   onOpenPanel: (conn: Connection, panel: ConnectionPanel) => void
   onTest: (id: string, provider: string) => void
   onDisconnect: (id: string) => void
+  onChanged?: () => void
 }
 
 // The connected-integrations grid, or the empty state when there are none.
-export function ConnectionsOverview({ connections, loading, error, testingId, testResult, onBrowse, onOpenPanel, onTest, onDisconnect }: Props) {
+export function ConnectionsOverview({ connections, loading, error, testingId, testResult, onBrowse, onOpenPanel, onTest, onDisconnect, onChanged }: Props) {
   const { t } = useTranslation('integrations')
   if (connections.length === 0 && !loading) {
     return (
@@ -82,6 +83,7 @@ export function ConnectionsOverview({ connections, loading, error, testingId, te
             onOpenPanel={panel => onOpenPanel(conn, panel)}
             onTest={() => onTest(conn.id, conn.provider)}
             onDisconnect={() => onDisconnect(conn.id)}
+            onChanged={onChanged}
           />
         ))}
       </div>

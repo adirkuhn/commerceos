@@ -1,9 +1,9 @@
 package integrations
 
 import (
-	"github.com/adirkuhn/commerceos/infrastructure/httperrs"
 	"context"
 	"errors"
+	"github.com/adirkuhn/commerceos/infrastructure/httperrs"
 	"log"
 	"net/http"
 
@@ -137,6 +137,56 @@ func (h *Handler) SetWhatsAppTestMode(c *gin.Context, id genintegrations.Id) {
 		testPhone = *req.TestPhoneE164
 	}
 	conn, err := h.setWhatsAppTestMode.Execute(c.Request.Context(), id, req.Enabled, testPhone)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	middleware.OK(c, toGenConnection(*conn))
+}
+
+// getWhatsAppLinkUC reads the connection's real state from its gateway
+// (#368); setWhatsAppGatewayKeyUC stores the optional admin key.
+type getWhatsAppLinkUC interface {
+	Execute(ctx context.Context, connectionID string) (*appintegrations.WhatsAppLinkView, error)
+}
+type setWhatsAppGatewayKeyUC interface {
+	Execute(ctx context.Context, connectionID, adminKey string) (*integrationsDomain.Connection, error)
+}
+
+// WithWhatsAppLink serves the live link state and the gateway admin key.
+func (h *Handler) WithWhatsAppLink(get getWhatsAppLinkUC, set setWhatsAppGatewayKeyUC) *Handler {
+	h.getWhatsAppLink, h.setWhatsAppGatewayKey = get, set
+	return h
+}
+
+func (h *Handler) GetWhatsAppLink(c *gin.Context, id genintegrations.Id) {
+	view, err := h.getWhatsAppLink.Execute(c.Request.Context(), id)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	out := genintegrations.WhatsAppLink{
+		State:           genintegrations.WhatsAppLinkState(view.Link.State),
+		SavedPhoneE164:  view.SavedNumber,
+		CanFill:         view.CanFill,
+		NumberDiffers:   view.NumberDiffers,
+		AdminKeySet:     view.AdminKeySet,
+		AdminKeyRefused: view.AdminKeyRefused,
+	}
+	if view.Link.Reason != "" {
+		out.Reason = &view.Link.Reason
+	}
+	if view.Link.LinkedNumber != "" {
+		out.LinkedPhoneE164 = &view.Link.LinkedNumber
+	}
+	middleware.OK(c, out)
+}
+
+func (h *Handler) SetWhatsAppGatewayKey(c *gin.Context, id genintegrations.Id) {
+	var req genintegrations.SetWhatsAppGatewayKeyRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	conn, err := h.setWhatsAppGatewayKey.Execute(c.Request.Context(), id, req.AdminKey)
 	if err := mapError(c, err); err != nil {
 		return
 	}
@@ -331,21 +381,24 @@ func toGenConnection(c integrationsDomain.Connection) genintegrations.Connection
 		wooVATNumberMetaKeys = &keys
 	}
 	return genintegrations.Connection{
-		Id:                        c.ID,
-		Provider:                  string(c.Provider),
-		StoreUrl:                  c.StoreURL.String(),
-		Status:                    genintegrations.ConnectionStatus(c.Status),
-		DefaultCurrency:           &currency,
-		DefaultWarehouseId:        c.DefaultWarehouseID,
-		BolEconomicOperatorId:     c.BolEconomicOperatorID,
-		BolDeliveryCode:           c.BolDeliveryCode,
-		BolShippingCostMinorUnits: c.BolShippingCostMinorUnits,
-		WhatsappTestModeEnabled:   &c.WhatsAppTestModeEnabled,
-		WhatsappTestPhoneE164:     c.WhatsAppTestPhoneE164,
-		WhatsappShopPhoneE164:     c.WhatsAppShopPhoneE164,
-		WhatsappAiParsingEnabled:  &c.WhatsAppAIParsingEnabled,
-		WhatsappInstanceName:      whatsappInstanceName,
-		WooVatNumberMetaKeys:      wooVATNumberMetaKeys,
-		CreatedAt:                 c.CreatedAt,
+		Id:                         c.ID,
+		Provider:                   string(c.Provider),
+		StoreUrl:                   c.StoreURL.String(),
+		Status:                     genintegrations.ConnectionStatus(c.Status),
+		DefaultCurrency:            &currency,
+		DefaultWarehouseId:         c.DefaultWarehouseID,
+		BolEconomicOperatorId:      c.BolEconomicOperatorID,
+		BolDeliveryCode:            c.BolDeliveryCode,
+		BolShippingCostMinorUnits:  c.BolShippingCostMinorUnits,
+		WhatsappTestModeEnabled:    &c.WhatsAppTestModeEnabled,
+		WhatsappTestPhoneE164:      c.WhatsAppTestPhoneE164,
+		WhatsappShopPhoneE164:      c.WhatsAppShopPhoneE164,
+		WhatsappAiParsingEnabled:   &c.WhatsAppAIParsingEnabled,
+		WhatsappGatewayAdminKeySet: ptrBool(c.WhatsAppGatewayAdminKeyEncrypted != ""),
+		WhatsappInstanceName:       whatsappInstanceName,
+		WooVatNumberMetaKeys:       wooVATNumberMetaKeys,
+		CreatedAt:                  c.CreatedAt,
 	}
 }
+
+func ptrBool(b bool) *bool { return &b }

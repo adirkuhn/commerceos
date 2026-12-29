@@ -367,6 +367,26 @@
     "title": "Número de WhatsApp da loja",
     "intro": "O número da conta de WhatsApp em que esta conexão funciona, para o qual os clientes escrevem. Os clientes confirmam o próprio número enviando uma mensagem a partir de um link de confirmação.",
     "phone": "Número com código do país",
-    "hint": "Por exemplo +31 20 1234567. Deixe vazio para apagar."
+    "hint": "Por exemplo +31 20 1234567. Deixe vazio para apagar.",
+    "gatewayKey": "Chave de administrador do gateway (opcional)",
+    "gatewayKeyIntro": "Com a chave global do gateway, o CommerceOS lê qual número está vinculado e o preenche. Guardada criptografada, nunca mostrada de novo.",
+    "gatewayKeySet": "Uma chave do gateway está definida: o número vinculado é lido do gateway.",
+    "saveGatewayKey": "Salvar chave",
+    "removeGatewayKey": "Remover chave"
+  },
+  "whatsappLink": {
+    "checking": "Verificando o WhatsApp…",
+    "state": {
+      "linked": "WhatsApp vinculado",
+      "waiting_qr": "Aguardando a leitura do QR code",
+      "unlinked": "WhatsApp não vinculado",
+      "wrong_key": "O gateway recusou a chave da instância",
+      "unreachable": "O gateway não responde"
+    },
+    "reason": "Motivo: {{reason}}",
+    "filled": "Número da loja preenchido pelo WhatsApp: {{phone}}",
+    "differs": "Salvo {{saved}}, mas o WhatsApp está vinculado a {{linked}}.",
+    "useLinked": "Usar o número vinculado",
+    "adminKeyRefused": "O gateway recusou a chave de administrador: o número vinculado não pode ser lido."
   }
 }

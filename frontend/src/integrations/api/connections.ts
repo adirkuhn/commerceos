@@ -1,4 +1,4 @@
-import type { Connection, CatalogEntry, StartWooConnectResponse, WebhookSecretResult } from '../types'
+import type { Connection, CatalogEntry, StartWooConnectResponse, WebhookSecretResult, WhatsAppLink } from '../types'
 import { base, request } from './client'
 
 export function listCatalog(token: string): Promise<CatalogEntry[]> {
@@ -68,6 +68,23 @@ export function setWhatsAppShopNumber(token: string, connectionId: string, phone
   return request<Connection>(
     `${base()}/connections/${connectionId}/whatsapp-number`,
     { method: 'POST', body: JSON.stringify({ phone }) },
+    token,
+  )
+}
+
+// getWhatsAppLink reads the connection's real state from its gateway
+// (#368): linked, waiting for the QR code, unlinked, wrong key or not
+// answering. Only reads.
+export function getWhatsAppLink(token: string, connectionId: string): Promise<WhatsAppLink> {
+  return request<WhatsAppLink>(`${base()}/connections/${connectionId}/whatsapp-link`, { method: 'GET' }, token)
+}
+
+// setWhatsAppGatewayKey stores the gateway's optional admin key (an empty
+// key removes it), so the linked number can be read (#368).
+export function setWhatsAppGatewayKey(token: string, connectionId: string, adminKey: string): Promise<Connection> {
+  return request<Connection>(
+    `${base()}/connections/${connectionId}/whatsapp-gateway-key`,
+    { method: 'POST', body: JSON.stringify({ admin_key: adminKey }) },
     token,
   )
 }

@@ -207,6 +207,7 @@ POST /api/v1/integrations/connections/:id/test -> integrations.connections.test
 POST /api/v1/integrations/connections/:id/webhook-secret -> integrations.connections.webhook_secret
 POST /api/v1/integrations/connections/:id/whatsapp-ai-parsing -> integrations.connections.whatsapp_ai_parsing
 POST /api/v1/integrations/connections/:id/whatsapp-credentials -> integrations.connections.whatsapp_credentials
+POST /api/v1/integrations/connections/:id/whatsapp-gateway-key -> integrations.connections.whatsapp_gateway_key
 POST /api/v1/integrations/connections/:id/whatsapp-number -> integrations.connections.whatsapp_number
 POST /api/v1/integrations/connections/:id/whatsapp-test-mode -> integrations.connections.whatsapp_test_mode
 POST /api/v1/integrations/email/connect -> integrations.email.connect

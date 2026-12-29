@@ -359,6 +359,26 @@
     "title": "Shop's WhatsApp number",
     "intro": "The number of the WhatsApp account this connection runs on, the one customers write to. Customers confirm their own number by sending it a message from a confirmation link.",
     "phone": "Number with country code",
-    "hint": "For example +31 20 1234567. Leave empty to clear it."
+    "hint": "For example +31 20 1234567. Leave empty to clear it.",
+    "gatewayKey": "Gateway admin key (optional)",
+    "gatewayKeyIntro": "With the gateway's global key, CommerceOS reads which number is linked and fills it in. Stored encrypted, never shown again.",
+    "gatewayKeySet": "A gateway key is set: the linked number is read from the gateway.",
+    "saveGatewayKey": "Save key",
+    "removeGatewayKey": "Remove key"
+  },
+  "whatsappLink": {
+    "checking": "Checking WhatsApp…",
+    "state": {
+      "linked": "WhatsApp linked",
+      "waiting_qr": "Waiting for the QR code to be scanned",
+      "unlinked": "WhatsApp not linked",
+      "wrong_key": "The gateway refused the instance key",
+      "unreachable": "The gateway does not answer"
+    },
+    "reason": "Reason: {{reason}}",
+    "filled": "Shop number filled from WhatsApp: {{phone}}",
+    "differs": "Saved {{saved}}, but WhatsApp is linked to {{linked}}.",
+    "useLinked": "Use the linked number",
+    "adminKeyRefused": "The gateway refused the admin key: the linked number cannot be read."
   }
 }

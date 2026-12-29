@@ -175,6 +175,11 @@ type Connection struct {
 	// customer confirms their number by sending the shop a message from
 	// it (#344); nil until the shop enters it.
 	WhatsAppShopPhoneE164 *string
+	// WhatsAppGatewayAdminKeyEncrypted is ProviderWhatsApp-only and
+	// optional: the gateway's global key, encrypted. Evolution GO tells the
+	// linked number only on its admin routes, so without it the number is
+	// typed by hand (#368). Never returned to a client.
+	WhatsAppGatewayAdminKeyEncrypted string
 	// WhatsAppAIParsingEnabled is ProviderWhatsApp-only (false for every
 	// other provider). When true, a message that doesn't match the rigid
 	// "COMMAND CODE" format is classified by the tenant's AI connection
