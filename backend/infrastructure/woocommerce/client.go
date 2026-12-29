@@ -15,11 +15,18 @@ import (
 	wc "github.com/adirkuhn/go-woocommerce-api"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	"github.com/adirkuhn/commerceos/internal/netguard"
 )
 
-type Factory struct{}
+// Factory builds store clients. The store URL is the tenant's own, so every
+// request it leads to (REST calls, image downloads, redirects) dials only
+// addresses the outbound policy allows.
+type Factory struct{ policy *netguard.Policy }
 
-func NewFactory() *Factory { return &Factory{} }
+// NewFactory uses the process's outbound policy (netguard.Default).
+func NewFactory() *Factory { return NewFactoryWithPolicy(netguard.Default()) }
+
+func NewFactoryWithPolicy(p *netguard.Policy) *Factory { return &Factory{policy: p} }
 
 func (f *Factory) NewClient(storeURL, consumerKey, consumerSecret string) (integrationsDomain.WooClient, error) {
 	// go-woocommerce-api builds its base URL as ShopURL + "/wp-json/wc/v3/"
@@ -29,7 +36,7 @@ func (f *Factory) NewClient(storeURL, consumerKey, consumerSecret string) (integ
 	// this client makes. Trimming it here, once, is cheaper than fixing
 	// the vendored SDK.
 	trimmedStoreURL := strings.TrimRight(storeURL, "/")
-	httpClient := newStoreHTTPClient()
+	httpClient := newStoreHTTPClient(f.policy)
 	client, err := wc.New(wc.Config{
 		ShopURL:        trimmedStoreURL,
 		ConsumerKey:    consumerKey,
@@ -40,7 +47,7 @@ func (f *Factory) NewClient(storeURL, consumerKey, consumerSecret string) (integ
 		return nil, err
 	}
 	return &wooClient{
-		client: client, httpClient: httpClient,
+		client: client, httpClient: httpClient, imageClient: f.policy.Client(imageRequestTimeout),
 		// go-woocommerce-api has no Categories resource and doesn't expose
 		// its internal httpClient/baseURL, so ListCategories builds its own
 		// request against the same REST base the library itself targets —
@@ -54,16 +61,23 @@ type wooClient struct {
 	// httpClient is shared with the SDK, so our own raw requests get the
 	// same 401/403 classification (see authFailureTransport).
 	httpClient                            *http.Client
+	imageClient                           *http.Client
 	storeURL, consumerKey, consumerSecret string
 }
 
 // storeRequestTimeout matches go-woocommerce-api's own default.
 const storeRequestTimeout = 10 * time.Second
 
-func newStoreHTTPClient() *http.Client {
+// imageRequestTimeout and maxImageBytes bound one product image download.
+const (
+	imageRequestTimeout = 60 * time.Second
+	maxImageBytes       = 20 << 20
+)
+
+func newStoreHTTPClient(p *netguard.Policy) *http.Client {
 	return &http.Client{
 		Timeout:   storeRequestTimeout,
-		Transport: newAuthFailureTransport(http.DefaultTransport),
+		Transport: newAuthFailureTransport(p.Transport()),
 	}
 }
 
@@ -87,7 +101,7 @@ func (c *wooClient) DownloadImage(ctx context.Context, url string) (io.ReadClose
 	if err != nil {
 		return nil, "", err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := c.imageClient.Do(req)
 	if err != nil {
 		return nil, "", err
 	}
@@ -95,5 +109,33 @@ func (c *wooClient) DownloadImage(ctx context.Context, url string) (io.ReadClose
 		resp.Body.Close()
 		return nil, "", fmt.Errorf("download image: %s: status %d", url, resp.StatusCode)
 	}
-	return resp.Body, resp.Header.Get("Content-Type"), nil
+	return &cappedBody{body: resp.Body, left: maxImageBytes}, resp.Header.Get("Content-Type"), nil
 }
+
+// errImageTooLarge: the image is over maxImageBytes; reading stops there
+// rather than storing a cut-off file.
+var errImageTooLarge = fmt.Errorf("download image: larger than %d bytes", maxImageBytes)
+
+// cappedBody fails a read past left bytes instead of truncating silently.
+type cappedBody struct {
+	body io.ReadCloser
+	left int64
+}
+
+func (b *cappedBody) Read(p []byte) (int, error) {
+	if b.left <= 0 {
+		var one [1]byte
+		if n, _ := b.body.Read(one[:]); n > 0 {
+			return 0, errImageTooLarge
+		}
+		return 0, io.EOF
+	}
+	if int64(len(p)) > b.left {
+		p = p[:b.left]
+	}
+	n, err := b.body.Read(p)
+	b.left -= int64(n)
+	return n, err
+}
+
+func (b *cappedBody) Close() error { return b.body.Close() }

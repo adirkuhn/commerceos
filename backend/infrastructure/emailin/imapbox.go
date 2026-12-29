@@ -1,6 +1,8 @@
 package emailin
 
 import (
+	"github.com/adirkuhn/commerceos/internal/netguard"
+
 	"context"
 	"crypto/tls"
 	"errors"
@@ -24,6 +26,9 @@ type IMAP struct {
 	// TLSConfig, when set, replaces the default (tests trust their own
 	// server with it).
 	TLSConfig *tls.Config
+	// Outbound decides which addresses the tenant's mail server may be on
+	// (nil: netguard.Default). Never the internal network by default.
+	Outbound *netguard.Policy
 }
 
 var _ emailin.Dialer = IMAP{}
@@ -36,9 +41,13 @@ type box struct {
 // Dial connects, logs in and opens the folder.
 func (d IMAP) Dial(ctx context.Context, c emailin.Connection) (emailin.Box, error) {
 	address := net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
-	conn, err := (&net.Dialer{Timeout: 15 * time.Second}).DialContext(ctx, "tcp", address)
+	outbound := d.Outbound
+	if outbound == nil {
+		outbound = netguard.Default()
+	}
+	conn, err := outbound.Dialer(15*time.Second).DialContext(ctx, "tcp", address)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", emailin.ErrConnectFailed, err)
+		return nil, fmt.Errorf("%w: %w", emailin.ErrConnectFailed, err)
 	}
 	_ = conn.SetDeadline(time.Now().Add(sessionTimeout))
 	cfg := d.TLSConfig

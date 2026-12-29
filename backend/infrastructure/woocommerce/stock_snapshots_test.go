@@ -27,7 +27,7 @@ func TestListProductAndVariationStock_mapStockAndMetaAsStrings(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	client, err := (&Factory{}).NewClient(server.URL, "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient(server.URL, "ck", "cs")
 	require.NoError(t, err)
 
 	products, err := client.ListProductStock(context.Background(), 2, 100)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/url"
 
 	"github.com/ollama/ollama/api"
@@ -36,7 +35,7 @@ func (p *OllamaWhatsAppIntentParser) ParseIntent(ctx context.Context, text strin
 	if err != nil {
 		return whatsappDomain.ParsedIntent{}, fmt.Errorf("ollamaWhatsAppIntentParser: invalid base URL: %w", err)
 	}
-	client := api.NewClient(base, http.DefaultClient)
+	client := api.NewClient(base, outboundHTTPClient())
 
 	schema, err := json.Marshal(whatsappIntentJSONSchema)
 	if err != nil {

@@ -166,7 +166,7 @@ func parseISODate(s string) *time.Time {
 }
 
 func (p *OpenAIDocumentParser) ExtractLineItems(ctx context.Context, doc procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
-	client := openai.NewClient(option.WithAPIKey(p.apiKey), option.WithBaseURL(p.baseURL))
+	client := openai.NewClient(option.WithAPIKey(p.apiKey), option.WithBaseURL(p.baseURL), option.WithHTTPClient(outboundHTTPClient()))
 	ask := askFor(doc)
 
 	resp, err := client.Responses.New(ctx, responses.ResponseNewParams{

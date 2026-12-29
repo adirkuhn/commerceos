@@ -41,7 +41,7 @@ func (p *AnthropicWhatsAppIntentParser) WithModel(model string) *AnthropicWhatsA
 }
 
 func (p *AnthropicWhatsAppIntentParser) ParseIntent(ctx context.Context, text string) (whatsappDomain.ParsedIntent, error) {
-	opts := []option.RequestOption{option.WithAPIKey(p.apiKey)}
+	opts := []option.RequestOption{option.WithAPIKey(p.apiKey), option.WithHTTPClient(outboundHTTPClient())}
 	if p.baseURL != "" {
 		opts = append(opts, option.WithBaseURL(p.baseURL))
 	}

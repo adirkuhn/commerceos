@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"sync"
 	"testing"
 	"time"
@@ -26,6 +27,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/infrastructure/woocommerce"
 	"github.com/adirkuhn/commerceos/internal/crypto"
+	"github.com/adirkuhn/commerceos/internal/netguard"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -117,7 +119,9 @@ func TestWooRefundRoute_Integration_paysOnceThroughTheShop(t *testing.T) {
 			ConnectionID: &connID, ExternalOrderID: "1234", CreatedAt: now,
 		})
 	}))
-	routes := refundroutes.New(db, secret, woocommerce.NewFactory())
+	// The shop answers on loopback: allowed here, as an operator would a
+	// private address.
+	routes := refundroutes.New(db, secret, woocommerce.NewFactoryWithPolicy(netguard.NewPolicy([]netip.Prefix{netip.MustParsePrefix("127.0.0.0/8")})))
 	order := readWooRefundOrder(t, db, ctx, orderID)
 	key, err := routes.RouteKeyFor(ctx, order)
 	require.NoError(t, err)

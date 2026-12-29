@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"net/url"
 
 	"github.com/ollama/ollama/api"
@@ -48,7 +47,7 @@ func (p *OllamaDocumentParser) ExtractLineItems(ctx context.Context, doc procure
 	if err != nil {
 		return procurementDomain.DocumentExtractionResult{}, fmt.Errorf("ollamaDocumentParser: invalid base URL: %w", err)
 	}
-	client := api.NewClient(base, http.DefaultClient)
+	client := api.NewClient(base, outboundHTTPClient())
 
 	ask := askFor(doc)
 	schema, err := json.Marshal(ask.schema)

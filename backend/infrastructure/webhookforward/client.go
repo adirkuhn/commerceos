@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"net/http"
 	"time"
+
+	"github.com/adirkuhn/commerceos/internal/netguard"
 )
 
 // postTimeout bounds one delivery attempt -- a hung third-party endpoint
@@ -25,8 +27,14 @@ type Client struct {
 	httpClient *http.Client
 }
 
+// NewClient posts only to addresses the outbound policy allows: the target
+// is the tenant's own, so it must not reach the internal network.
 func NewClient() *Client {
-	return &Client{httpClient: &http.Client{Timeout: postTimeout}}
+	return NewClientWithPolicy(netguard.Default())
+}
+
+func NewClientWithPolicy(p *netguard.Policy) *Client {
+	return &Client{httpClient: p.Client(postTimeout)}
 }
 
 func (c *Client) Post(ctx context.Context, targetURL string, contentType string, body []byte) (int, error) {
