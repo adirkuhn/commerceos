@@ -1,0 +1,470 @@
+{
+  "_comment": [
+    "Which e2e specs a pull request runs (scripts/e2e/select_specs.py, #382 follow-up of #367).",
+    "groups: each names the modules it covers (backend application/domain/handlers/api folder, frontend/src folder, i18n namespace) and the specs that drive them. A changed file runs the specs of every group its module is in.",
+    "full_modules: modules the shared fixtures (fixtures.ts, test-shop.ts) call, or every page uses: a change there runs the whole suite.",
+    "Repository files (backend/infrastructure/repositories/<word>_\u2026.go) go by their first word: aliases maps those words too.",
+    "smoke: specs run for boot-level changes (API wiring, migrations, route rules, shared error texts): any spec proves the stack still starts; they run with the specs of the changed modules.",
+    "aliases: other backend folders (adapters) and the module they belong to.",
+    "Anything the script cannot place runs the whole suite; nightly, tags and manual runs always run it all."
+  ],
+  "full_modules": [
+    "settings",
+    "setup",
+    "pms",
+    "inventory",
+    "oms",
+    "tax",
+    "eventrecord"
+  ],
+  "aliases": {
+    "woocommerce": "integrations",
+    "bol": "integrations",
+    "evolutionapi": "whatsapp",
+    "webhookforward": "webhooks",
+    "webhookproviders": "webhooks",
+    "moneybirdapi": "mbimport",
+    "mbimporttargets": "mbimport",
+    "carriers": "shipping",
+    "myparcel": "shipping",
+    "postnl": "shipping",
+    "openrouteservice": "deliveries",
+    "pdok": "deliveries",
+    "ocr": "incoming",
+    "einvoice": "invoices",
+    "pdf": "documents",
+    "ecb": "fx",
+    "bankfeeds": "banking",
+    "enablebanking": "banking",
+    "revolut": "banking",
+    "ai": "assistant",
+    "assistanttools": "assistant",
+    "kvk": "lookups",
+    "vies": "lookups",
+    "imap": "emailin",
+    "lm2license": "iam",
+    "dlq": "deadletters",
+    "fixedassets": "assets",
+    "pricelist": "pms",
+    "fulfillment": "packing",
+    "scanner": "scanning",
+    "themes": "theme",
+    "purchaseplanning": "procurement",
+    "supplierissues": "procurement",
+    "quoteonline": "quotes",
+    "shippingsetup": "shipping",
+    "bolconfirmations": "shipping",
+    "routeplanner": "deliveries",
+    "handover": "packing",
+    "picking": "packing",
+    "scannerauth": "scanning",
+    "mobileauth": "scanning",
+    "devices": "scanning",
+    "pos": "packing",
+    "orderpayments": "oms",
+    "orderbulk": "oms",
+    "orderrules": "oms",
+    "weightportions": "inventory",
+    "stockexpiry": "inventory",
+    "invoicebulk": "invoices",
+    "quotebulk": "quotes",
+    "incomingread": "incoming",
+    "docread": "incoming",
+    "emailintegration": "emailin",
+    "emailchangeonline": "customers",
+    "channelcontacts": "customers",
+    "shopperemail": "customers",
+    "parties": "customers",
+    "dedupe": "customers",
+    "paymentmoves": "banking",
+    "paydedupe": "banking",
+    "payments": "banking",
+    "suspense": "banking",
+    "journal": "bookkeeping",
+    "posting": "bookkeeping",
+    "periods": "bookkeeping",
+    "vatreturn": "bookkeeping",
+    "incometax": "bookkeeping",
+    "statements": "bookkeeping",
+    "owners": "bookkeeping",
+    "stockbooks": "bookkeeping",
+    "finoverview": "reports",
+    "insights": "reports",
+    "fxhttp": "fx",
+    "filelinks": "documents",
+    "storedfiles": "documents",
+    "bulkzip": "documents",
+    "layouts": "documents",
+    "tenantemail": "messagecenter",
+    "senders": "messagecenter",
+    "newsletter": "messagecenter",
+    "notifications": "messagecenter",
+    "workflows": "invoices",
+    "team": "iam",
+    "apikeys": "iam",
+    "importguard": "integrations",
+    "shopday": "settings",
+    "modules": "settings",
+    "messaging": "messagecenter",
+    "channels": "integrations",
+    "couriers": "deliveries",
+    "salesorders": "oms",
+    "products": "pms",
+    "purchaseplanner": "procurement",
+    "refundstopay": "oms",
+    "scheduledjobs": "integrations",
+    "scheduler": "integrations",
+    "saleschannels": "integrations",
+    "synclog": "integrations",
+    "unmatchedskus": "integrations",
+    "stockissues": "inventory",
+    "users": "iam",
+    "warehouses": "inventory",
+    "home": "dashboard",
+    "orders": "oms",
+    "messages": "messagecenter",
+    "rgs": "bookkeeping",
+    "print": "documents",
+    "ocrd": "incoming",
+    "api": "iam",
+    "appearance": "settings",
+    "automation": "messagecenter",
+    "barcode": "pms",
+    "booking": "procurement",
+    "books": "bookkeeping",
+    "chart": "bookkeeping",
+    "close": "inventory",
+    "collection": "collections",
+    "company": "settings",
+    "coupon": "promotions",
+    "custom": "customfields",
+    "customer": "customers",
+    "delivery": "deliveries",
+    "device": "scanning",
+    "document": "documents",
+    "expiring": "inventory",
+    "expiry": "inventory",
+    "financial": "reports",
+    "fixed": "assets",
+    "income": "bookkeeping",
+    "invoice": "invoices",
+    "layout": "documents",
+    "ledger": "bookkeeping",
+    "lookup": "lookups",
+    "merge": "pms",
+    "message": "messagecenter",
+    "module": "settings",
+    "moneybird": "mbimport",
+    "not": "customers",
+    "notification": "messagecenter",
+    "order": "oms",
+    "party": "customers",
+    "payment": "banking",
+    "product": "pms",
+    "quote": "quotes",
+    "read": "messagecenter",
+    "receiving": "procurement",
+    "recurring": "invoices",
+    "report": "reports",
+    "review": "reviews",
+    "sales": "oms",
+    "scale": "pms",
+    "sender": "messagecenter",
+    "sent": "messagecenter",
+    "shipment": "shipping",
+    "sku": "pms",
+    "stock": "bookkeeping",
+    "stored": "documents",
+    "supplier": "procurement",
+    "tracking": "shipping",
+    "vat": "tax",
+    "webhook": "webhooks",
+    "workflow": "invoices",
+    "integrationscallback": "integrations",
+    "auditfile": "bookkeeping",
+    "bankfeed": "banking",
+    "bankfile": "banking",
+    "chartscheme": "bookkeeping",
+    "deadletter": "deadletters",
+    "docsend": "documents",
+    "recognize": "incoming",
+    "sepa": "banking",
+    "vatnumber": "lookups",
+    "costhistory": "procurement",
+    "kvkweb": "lookups",
+    "presetimages": "theme",
+    "refundroutes": "oms",
+    "revolutbusiness": "banking",
+    "stripe": "banking",
+    "themecatalog": "theme"
+  },
+  "groups": {
+    "inventory": {
+      "modules": [
+        "inventory"
+      ],
+      "specs": [
+        "adjust-stock",
+        "close-to-expiry",
+        "inventory-lots",
+        "inventory-low-stock",
+        "inventory-split-case",
+        "inventory-split-packages",
+        "stock-reconciliation"
+      ]
+    },
+    "catalog": {
+      "modules": [
+        "pms",
+        "collections",
+        "customfields",
+        "reviews",
+        "lookups",
+        "tax"
+      ],
+      "specs": [
+        "product-merge",
+        "price-list",
+        "supplier-costs",
+        "bol-offers",
+        "bol-pricing",
+        "granted-rules",
+        "custom-fields",
+        "lookups",
+        "line-vat-category",
+        "inventory-split-case",
+        "inventory-split-packages",
+        "shared-data"
+      ]
+    },
+    "sales": {
+      "modules": [
+        "oms",
+        "customers"
+      ],
+      "specs": [
+        "order-documents",
+        "order-invoice-rules",
+        "order-journey",
+        "order-refunds",
+        "sales-order-create",
+        "sales-order-edit",
+        "sales-order-line-vat",
+        "sales-order-missing-vat",
+        "sales-order-remove-payment",
+        "search-groups",
+        "send-once",
+        "appearance",
+        "customer-company",
+        "customer-shipping-addresses",
+        "document-sheet",
+        "packing-after-ship",
+        "own-delivery",
+        "refunds-to-pay",
+        "woocommerce-refund-methods",
+        "refund-credit-note",
+        "custom-fields",
+        "lookups",
+        "shared-data"
+      ]
+    },
+    "fulfillment": {
+      "modules": [
+        "packing",
+        "scanning",
+        "shipping",
+        "deliveries"
+      ],
+      "specs": [
+        "packed-orders",
+        "packing-after-ship",
+        "packing-changes",
+        "packing-line-order",
+        "packing-pick-list",
+        "frozen-queue",
+        "handover",
+        "own-delivery",
+        "courier-routes",
+        "courier-payouts",
+        "integrations-shipping-settings",
+        "visual-tour",
+        "mobile-app",
+        "reports-shipments"
+      ]
+    },
+    "invoicing": {
+      "modules": [
+        "invoices",
+        "documents",
+        "messagecenter"
+      ],
+      "specs": [
+        "invoices",
+        "invoice-bulk",
+        "invoice-net-of-refunds",
+        "invoice-workflow-texts",
+        "hover-cards",
+        "document-layouts",
+        "document-sheet",
+        "workflows",
+        "email-editor",
+        "read-receipts",
+        "sender-identities",
+        "order-invoice-rules",
+        "order-documents",
+        "refund-credit-note",
+        "line-vat-category",
+        "send-once"
+      ]
+    },
+    "quotes": {
+      "modules": [
+        "quotes"
+      ],
+      "specs": [
+        "quote-bulk",
+        "quote-online",
+        "document-sheet",
+        "price-list",
+        "line-vat-category"
+      ]
+    },
+    "bank": {
+      "modules": [
+        "banking",
+        "bank",
+        "paymentmethods"
+      ],
+      "specs": [
+        "bank",
+        "bank-connections",
+        "bank-matching",
+        "bank-payout",
+        "supplier-payments",
+        "to-classify",
+        "payment-methods",
+        "bookkeeping-flow",
+        "granted-rules",
+        "today-money"
+      ]
+    },
+    "bookkeeping": {
+      "modules": [
+        "bookkeeping",
+        "assets",
+        "fx",
+        "reports",
+        "dashboard",
+        "mbimport"
+      ],
+      "specs": [
+        "bookkeeping-flow",
+        "bookkeeping-settings",
+        "journal",
+        "periods",
+        "posting",
+        "vat",
+        "owners",
+        "stock-books",
+        "fx-posting",
+        "exchange-rates",
+        "financial-reports",
+        "fixed-assets",
+        "reports",
+        "reports-shipments",
+        "moneybird-import",
+        "moneybird-invoice-totals",
+        "today-money"
+      ]
+    },
+    "incoming": {
+      "modules": [
+        "incoming",
+        "emailin"
+      ],
+      "specs": [
+        "incoming",
+        "incoming-reading",
+        "email-in",
+        "bookkeeping-flow"
+      ]
+    },
+    "procurement": {
+      "modules": [
+        "procurement",
+        "suppliers"
+      ],
+      "specs": [
+        "supplier-issues",
+        "supplier-costs",
+        "purchase-planner",
+        "shared-data",
+        "dialogs",
+        "supplier-payments"
+      ]
+    },
+    "shell": {
+      "modules": [
+        "settings",
+        "setup",
+        "iam",
+        "search",
+        "theme",
+        "storefront"
+      ],
+      "specs": [
+        "settings",
+        "settings-navigation",
+        "setup-checklist",
+        "shell",
+        "modules",
+        "granted-rules",
+        "search-groups",
+        "financial-reports",
+        "shared-data",
+        "mobile-app"
+      ]
+    },
+    "integrations": {
+      "modules": [
+        "integrations",
+        "whatsapp",
+        "webhooks",
+        "deadletters"
+      ],
+      "specs": [
+        "integrations-shipping-settings",
+        "dialogs",
+        "dead-letters",
+        "woocommerce-refund-methods",
+        "bol-offers",
+        "bol-pricing",
+        "moneybird-import",
+        "moneybird-invoice-totals",
+        "email-in"
+      ]
+    },
+    "assistant": {
+      "modules": [
+        "assistant"
+      ],
+      "specs": [
+        "assistant"
+      ]
+    },
+    "promotions": {
+      "modules": [
+        "promotions",
+        "coupons"
+      ],
+      "specs": [
+        "modules",
+        "close-to-expiry"
+      ]
+    }
+  },
+  "smoke": [
+    "shell",
+    "order-journey"
+  ]
+}

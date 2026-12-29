@@ -19,18 +19,23 @@ RUN go mod init goosebuild && \
       -o /goose github.com/pressly/goose/v3/cmd/goose
 WORKDIR /app
 COPY . .
-RUN go build -o /api ./cmd/api && go build -o /relay ./cmd/relay && go build -o /scheduler ./cmd/scheduler && \
-    go build -o /backfill-woo-sale-prices ./cmd/backfill-woo-sale-prices && \
-    go build -o /backfill-outbox-replay ./cmd/backfill-outbox-replay && \
-    go build -o /backfill-webhook-dispatch ./cmd/backfill-webhook-dispatch && \
-    go build -o /repair-stock-review-flags ./cmd/repair-stock-review-flags && \
-    go build -o /repair-partially-received-pos ./cmd/repair-partially-received-pos && \
-    go build -o /repair-unmanaged-woo-stock ./cmd/repair-unmanaged-woo-stock && \
-    go build -o /move-private-files ./cmd/move-private-files && \
-    go build -o /webhook-processor ./cmd/webhook-processor && \
-    go build -o /webhook-forwarder ./cmd/webhook-forwarder && \
-    go build -o /e2etenant ./cmd/e2etenant && \
-    go build -o /purgetenant ./cmd/purgetenant
+# One go build for every program: it builds and links them in parallel,
+# where a build per program ran one after the other (#367 follow-up).
+RUN mkdir /out && go build -o /out/ \
+      ./cmd/api \
+      ./cmd/relay \
+      ./cmd/scheduler \
+      ./cmd/backfill-woo-sale-prices \
+      ./cmd/backfill-outbox-replay \
+      ./cmd/backfill-webhook-dispatch \
+      ./cmd/repair-stock-review-flags \
+      ./cmd/repair-partially-received-pos \
+      ./cmd/repair-unmanaged-woo-stock \
+      ./cmd/move-private-files \
+      ./cmd/webhook-processor \
+      ./cmd/webhook-forwarder \
+      ./cmd/e2etenant \
+      ./cmd/purgetenant
 
 FROM alpine:3.25
 # postgresql-client (psql) is only used by the migrate service, to rotate
@@ -46,20 +51,20 @@ RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata postgres
 RUN addgroup -S -g 10001 commerceos \
  && adduser -S -D -H -h /nonexistent -s /sbin/nologin -u 10001 -G commerceos commerceos \
  && install -d -o 10001 -g 10001 /data/uploads /data/uploads-private
-COPY --from=builder /api /api
-COPY --from=builder /relay /relay
-COPY --from=builder /scheduler /scheduler
-COPY --from=builder /backfill-woo-sale-prices /backfill-woo-sale-prices
-COPY --from=builder /backfill-outbox-replay /backfill-outbox-replay
-COPY --from=builder /backfill-webhook-dispatch /backfill-webhook-dispatch
-COPY --from=builder /repair-stock-review-flags /repair-stock-review-flags
-COPY --from=builder /repair-partially-received-pos /repair-partially-received-pos
-COPY --from=builder /repair-unmanaged-woo-stock /repair-unmanaged-woo-stock
-COPY --from=builder /move-private-files /move-private-files
-COPY --from=builder /webhook-processor /webhook-processor
-COPY --from=builder /webhook-forwarder /webhook-forwarder
-COPY --from=builder /e2etenant /e2etenant
-COPY --from=builder /purgetenant /purgetenant
+COPY --from=builder /out/api /api
+COPY --from=builder /out/relay /relay
+COPY --from=builder /out/scheduler /scheduler
+COPY --from=builder /out/backfill-woo-sale-prices /backfill-woo-sale-prices
+COPY --from=builder /out/backfill-outbox-replay /backfill-outbox-replay
+COPY --from=builder /out/backfill-webhook-dispatch /backfill-webhook-dispatch
+COPY --from=builder /out/repair-stock-review-flags /repair-stock-review-flags
+COPY --from=builder /out/repair-partially-received-pos /repair-partially-received-pos
+COPY --from=builder /out/repair-unmanaged-woo-stock /repair-unmanaged-woo-stock
+COPY --from=builder /out/move-private-files /move-private-files
+COPY --from=builder /out/webhook-processor /webhook-processor
+COPY --from=builder /out/webhook-forwarder /webhook-forwarder
+COPY --from=builder /out/e2etenant /e2etenant
+COPY --from=builder /out/purgetenant /purgetenant
 COPY --from=builder /goose /goose
 # Baked in so a published image migrates by itself (deploy/prod has no
 # source checkout); the dev compose still mounts the live folder over it.

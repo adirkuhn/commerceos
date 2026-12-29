@@ -2,7 +2,7 @@
 
 Thanks for helping. A few rules keep the code base consistent:
 
-- **Tests first.** New behaviour starts with a failing test. Backend changes need unit tests and, where the database is involved, integration tests (`go test -tags integration`). UI changes need Vitest tests; user flows get a Playwright e2e test.
+- **Tests first.** New behaviour starts with a failing test. Backend changes need unit tests and, where the database is involved, integration tests (`go test -tags integration`). UI changes need Vitest tests; user flows get a Playwright e2e test. A new spec goes into a group in `frontend/e2e/modules.json`, the map a pull request's e2e run picks its specs from (`python3 scripts/e2e/select_specs_test.py` checks it).
 - **Clean architecture.** Domain rules live in `backend/domain`, use cases in `backend/application`, adapters (HTTP, database, external services) in `backend/infrastructure`. The domain imports nothing from the outer layers.
 - **API first.** Every endpoint is described in its OpenAPI contract under `backend/api`; regenerate the code with oapi-codegen and keep it in the same commit.
 - **No duplicated data.** Don't add columns that copy or can be derived from other data.
