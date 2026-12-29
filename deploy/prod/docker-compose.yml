@@ -133,6 +133,22 @@ services:
         /goose up -allow-missing
         psql -v ON_ERROR_STOP=1 -c "ALTER ROLE \"$$APP_DB_USER\" PASSWORD '$$APP_DB_PASSWORD'"
 
+  # Hands the stored files to the backend's user (10001) before the backend
+  # and the scheduler start (#367): an image before v1.0.85 ran as root and
+  # wrote them as root. Only files not owned by 10001 are touched, so after
+  # the first run it has nothing to do.
+  media-owner:
+    image: *backend-image
+    logging: *default-logging
+    user: "0:0"
+    network_mode: none
+    volumes:
+      - media_uploads:/data/uploads
+      - media_private:/data/uploads-private
+    entrypoint: [ "/bin/sh", "-c" ]
+    command:
+      - find /data/uploads /data/uploads-private ! -user 10001 -exec chown 10001:10001 {} +
+
   backend:
     image: *backend-image
     restart: unless-stopped
@@ -152,6 +168,8 @@ services:
       migrate:
         condition: service_completed_successfully
       createbuckets:
+        condition: service_completed_successfully
+      media-owner:
         condition: service_completed_successfully
     environment:
       OCR_URL: ${OCR_URL-http://ocrd:8090}
@@ -287,6 +305,8 @@ services:
       migrate:
         condition: service_completed_successfully
       createbuckets:
+        condition: service_completed_successfully
+      media-owner:
         condition: service_completed_successfully
     environment:
       OCR_URL: ${OCR_URL-http://ocrd:8090}

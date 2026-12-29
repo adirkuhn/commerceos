@@ -20,6 +20,16 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 # /docker-entrypoint.d/*.sh before nginx). The VITE_* build args above are
 # only fallbacks for local builds.
 COPY --chmod=755 docker/write-config.sh /docker-entrypoint.d/40-commerceos-config.sh
+# nginx runs as its own user, not root (#367): the pid file goes to /tmp,
+# and the cache and the config.js written at start belong to nginx. Port 80
+# stays: Docker lets any user of a container bind it
+# (net.ipv4.ip_unprivileged_port_start=0). The user directive goes: it
+# only means something to a root master, and its warning on every nginx -t
+# pushed the result out of the image check's output.
+RUN sed -i -e '/^user /d' -e 's|^pid .*|pid /tmp/nginx.pid;|' /etc/nginx/nginx.conf \
+ && touch /usr/share/nginx/html/config.js \
+ && chown -R nginx:nginx /var/cache/nginx /usr/share/nginx/html/config.js
+USER nginx
 EXPOSE 80
 # 127.0.0.1, not localhost: nginx listens on IPv4 only, and localhost may
 # be ::1. Traefik routes only to a healthy container, so a new one is

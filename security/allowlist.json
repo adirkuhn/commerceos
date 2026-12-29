@@ -98,13 +98,6 @@
     },
     {
       "tool": "trivy",
-      "id": "DS-0002",
-      "path": "^(backend|frontend)/Dockerfile$",
-      "reason": "The backend and admin frontend images run as root. Running as another user needs the production volumes' ownership changed (backend writes /data) and nginx on another port; that is a deploy change of its own, planned after #348.",
-      "expires": "2027-03-31"
-    },
-    {
-      "tool": "trivy",
       "id": "DS-0026",
       "path": "^backend/Dockerfile$",
       "reason": "One image runs every backend program (api, relay, scheduler, workers, one-off commands), most without an HTTP port; each service's check is in the compose files. HEALTHCHECK NONE is no way out: compose up --wait then refuses those containers (#367).",
