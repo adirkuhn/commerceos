@@ -101,6 +101,7 @@ type Handler struct {
 	setWhatsAppShopNumber           setWhatsAppShopNumberUC
 	getWhatsAppLink                 getWhatsAppLinkUC
 	setWhatsAppGatewayKey           setWhatsAppGatewayKeyUC
+	setWhatsAppAssistant            setWhatsAppAssistantUC
 	updateWhatsAppCredentials       updateWhatsAppCredentialsUC
 	previewBolPricing               previewBolPricingUC
 	setWhatsAppAIParsing            setWhatsAppAIParsingUC
@@ -481,6 +482,7 @@ func Register(
 	h.WithWhatsAppShopNumber(appintegrations.NewSetWhatsAppShopNumberUseCase(db, connRepo, outboxRepo))
 	h.WithWhatsAppLink(appintegrations.NewGetWhatsAppLinkUseCase(db, connRepo, evolutionapi.NewClientFactory(), encryptionSecret),
 		appintegrations.NewSetWhatsAppGatewayKeyUseCase(db, connRepo, encryptionSecret, outboxRepo))
+	h.WithWhatsAppAssistant(appintegrations.NewSetWhatsAppAssistantUseCase(db, connRepo, outboxRepo))
 	h.WithBolVariantOverrides(appchannels.NewBolVariantOverrides(db, repositories.NewBolVariantOverrideRepo(db), variantRepo, outboxRepo))
 	h.WithBolOfferLinks(appchannels.NewBolOfferLinks(db, productRepo, variantRepo, skuRepo, listingRepo, bolOverrideRepo,
 		repositories.NewBolVariantOverrideRepo(db), syncLogRepo, skuRepo))

@@ -121,7 +121,7 @@ describe('Connection card actions', () => {
     renderPage()
     await screen.findByText('Connected integrations')
     const labels = screen.getAllByRole('button').map(b => b.textContent)
-    expect(labels).toEqual(['Browse integrations', 'WhatsApp number', 'Test mode', 'AI parsing', 'Edit credentials', 'Webhook', 'Disconnect'])
+    expect(labels).toEqual(['Browse integrations', 'WhatsApp number', 'Test mode', 'WhatsApp assistant', 'AI parsing', 'Edit credentials', 'Webhook', 'Disconnect'])
   })
 
   it('Disconnect removes the connection', async () => {

@@ -54,7 +54,10 @@
     "testMode": "Testmodus",
     "testModeOn": "Testmodus aan — alle berichten gaan naar {{phone}}",
     "webhook": "Webhook",
-    "shopNumber": "WhatsApp-nummer"
+    "shopNumber": "WhatsApp-nummer",
+    "assistant": "WhatsApp-assistent",
+    "assistantOn": "WhatsApp-assistent aan",
+    "assistantOff": "WhatsApp-assistent uit: berichten worden niet beantwoord"
   },
   "connect": {
     "connecting": "Verbinden…",
@@ -380,5 +383,11 @@
     "differs": "Opgeslagen {{saved}}, maar WhatsApp is gekoppeld aan {{linked}}.",
     "useLinked": "Het gekoppelde nummer gebruiken",
     "adminKeyRefused": "De gateway weigerde de beheerderssleutel: het gekoppelde nummer kan niet worden gelezen."
+  },
+  "assistant": {
+    "title": "WhatsApp-assistent",
+    "intro": "De assistent beantwoordt WhatsApp-berichten van klanten: voorraad, prijs en houdbaarheid van een product, en bestellen via de chat (STOCK, PRICE, EXPIRY, INFO, ORDER, CART, CHECKOUT, en AI-herkenning als die aan staat).",
+    "offKeeps": "Uit krijgen berichten van klanten geen antwoord en worden ze bewaard zodat u ze kunt lezen. Een nummer bevestigen en STOP blijven antwoorden. Verzendberichten veranderen niet.",
+    "enable": "Berichten van klanten beantwoorden met de assistent"
   }
 }

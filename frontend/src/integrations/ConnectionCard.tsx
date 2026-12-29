@@ -27,6 +27,7 @@ export const PROVIDER_CARD_ACTIONS: Record<string, CardAction[]> = {
   whatsapp: [
     panel(() => i18next.t('integrations:card.shopNumber'), 'shop-number'),
     panel(() => i18next.t('integrations:card.testMode'), 'test-mode'),
+    panel(() => i18next.t('integrations:card.assistant'), 'assistant'),
     panel(() => i18next.t('integrations:card.aiParsing'), 'ai-parsing'),
     panel(() => i18next.t('integrations:card.editCredentials'), 'credentials'),
     panel(() => i18next.t('integrations:card.webhook'), 'whatsapp-webhook'),
@@ -68,6 +69,11 @@ export function ConnectionCard({ connection: conn, testing, testResult, onOpenPa
       {conn.provider === 'whatsapp' && conn.whatsapp_test_mode_enabled && (
         <p className="mt-2 text-2xs px-2 py-1 rounded-lg text-warning bg-amber-500/10">
           {t('card.testModeOn', { phone: conn.whatsapp_test_phone_e164 })}
+        </p>
+      )}
+      {conn.provider === 'whatsapp' && (
+        <p className={clsx('mt-2 text-2xs px-2 py-1 rounded-lg', conn.whatsapp_assistant_enabled ? 'text-accent bg-accent/10' : 'text-ink-4 bg-surface')}>
+          {t(conn.whatsapp_assistant_enabled ? 'card.assistantOn' : 'card.assistantOff')}
         </p>
       )}
       {conn.provider === 'whatsapp' && conn.whatsapp_ai_parsing_enabled && (

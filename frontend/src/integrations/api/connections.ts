@@ -101,6 +101,16 @@ export function setWhatsAppTestMode(token: string, connectionId: string, enabled
 
 // enabled:true is rejected by the backend (422) unless the tenant already
 // has an AI connection configured (Settings' AI card).
+// setWhatsAppAssistant switches the WhatsApp assistant (the bot that
+// answers customers) on or off (#379).
+export function setWhatsAppAssistant(token: string, connectionId: string, enabled: boolean): Promise<Connection> {
+  return request<Connection>(
+    `${base()}/connections/${connectionId}/whatsapp-assistant`,
+    { method: 'POST', body: JSON.stringify({ enabled }) },
+    token,
+  )
+}
+
 export function setWhatsAppAIParsing(token: string, connectionId: string, enabled: boolean): Promise<Connection> {
   return request<Connection>(
     `${base()}/connections/${connectionId}/whatsapp-ai-parsing`,

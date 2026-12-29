@@ -1,4 +1,4 @@
-<!-- source: e60471d9d03f -->
+<!-- source: 21ba439fb434 -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -59,6 +59,18 @@ O número pode ser preenchido para você. O gateway só informa qual número est
 - Um número já salvo nunca é trocado sozinho. Quando ele é diferente do vinculado, o cartão mostra os dois e oferece **Usar o número vinculado**.
 
 Sem a chave de administrador, o estado continua aparecendo e o número é digitado à mão.
+
+### O assistente do WhatsApp
+
+O assistente responde sozinho às mensagens de WhatsApp dos clientes: estoque, preço e validade de um produto (`STOCK`, `PRICE`, `EXPIRY`, `INFO`), pedidos pelo chat (`ORDER`, `CART`, `CHECKOUT`) e a leitura por IA quando ela está ligada. Ele fica **desligado** até você ligá-lo em **Integrações ▸ WhatsApp ▸ Assistente do WhatsApp** (`integrations.connections.whatsapp_assistant`), também nas conexões feitas antes de existir essa opção. O número da loja costuma ser aquele em que os clientes escrevem para uma pessoa.
+
+Enquanto ele está desligado:
+
+- As mensagens dos clientes não recebem resposta. Elas ficam salvas na conversa de WhatsApp do cliente para você ler.
+- A confirmação do número por link e o `STOP` continuam funcionando e respondendo.
+- As mensagens de envio e as outras regras de mensagens não são afetadas.
+
+As respostas do assistente são em inglês.
 
 ## Parar o WhatsApp
 

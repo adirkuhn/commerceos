@@ -40,6 +40,7 @@ type integrationConnectionModel struct {
 	WhatsAppShopPhoneE164            *string `gorm:"column:whatsapp_shop_phone_e164"`
 	WhatsAppGatewayAdminKeyEncrypted string  `gorm:"column:whatsapp_gateway_admin_key_encrypted"`
 	WhatsAppAIParsingEnabled         bool    `gorm:"column:whatsapp_ai_parsing_enabled;not null;default:false"`
+	WhatsAppAssistantEnabled         bool    `gorm:"column:whatsapp_assistant_enabled;not null;default:false"`
 	// Explicit column names for the same reason as WhatsApp above: the
 	// default namer would split "PostNL" into "post_nl".
 	PostNLCustomerCode   string `gorm:"column:postnl_customer_code;not null;default:''"`
@@ -90,6 +91,7 @@ func (r *ConnectionRepo) Create(ctx context.Context, c *integrationsDomain.Conne
 		WhatsAppShopPhoneE164:            c.WhatsAppShopPhoneE164,
 		WhatsAppGatewayAdminKeyEncrypted: c.WhatsAppGatewayAdminKeyEncrypted,
 		WhatsAppAIParsingEnabled:         c.WhatsAppAIParsingEnabled,
+		WhatsAppAssistantEnabled:         c.WhatsAppAssistantEnabled,
 		PostNLCustomerCode:               c.PostNLCustomerCode,
 		PostNLCustomerNumber:             c.PostNLCustomerNumber,
 		PostNLSandbox:                    c.PostNLSandbox,
@@ -157,6 +159,7 @@ func (r *ConnectionRepo) Update(ctx context.Context, c *integrationsDomain.Conne
 			"whatsapp_shop_phone_e164":             c.WhatsAppShopPhoneE164,
 			"whatsapp_gateway_admin_key_encrypted": c.WhatsAppGatewayAdminKeyEncrypted,
 			"whatsapp_ai_parsing_enabled":          c.WhatsAppAIParsingEnabled,
+			"whatsapp_assistant_enabled":           c.WhatsAppAssistantEnabled,
 			"postnl_customer_code":                 c.PostNLCustomerCode,
 			"postnl_customer_number":               c.PostNLCustomerNumber,
 			"postnl_sandbox":                       c.PostNLSandbox,
@@ -218,6 +221,7 @@ func toConnectionDomain(m integrationConnectionModel) *integrationsDomain.Connec
 		WhatsAppShopPhoneE164:            m.WhatsAppShopPhoneE164,
 		WhatsAppGatewayAdminKeyEncrypted: m.WhatsAppGatewayAdminKeyEncrypted,
 		WhatsAppAIParsingEnabled:         m.WhatsAppAIParsingEnabled,
+		WhatsAppAssistantEnabled:         m.WhatsAppAssistantEnabled,
 		PostNLCustomerCode:               m.PostNLCustomerCode,
 		PostNLCustomerNumber:             m.PostNLCustomerNumber,
 		PostNLSandbox:                    m.PostNLSandbox,

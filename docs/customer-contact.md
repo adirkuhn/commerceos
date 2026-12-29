@@ -59,6 +59,18 @@ The number can be filled in for you. The gateway tells which number is linked on
 
 Without the admin key, the state is still shown and the number is typed by hand.
 
+### The WhatsApp assistant
+
+The assistant answers customers' WhatsApp messages by itself: stock, price and expiry of a product (`STOCK`, `PRICE`, `EXPIRY`, `INFO`), orders through the chat (`ORDER`, `CART`, `CHECKOUT`), and AI parsing when that is on. It is **off** until you switch it on in **Integrations ▸ WhatsApp ▸ WhatsApp assistant** (`integrations.connections.whatsapp_assistant`), for connections made before this switch existed too. The shop's number is usually the one customers write to a person on.
+
+While it is off:
+
+- Customers' messages get no answer. They are saved in the customer's WhatsApp conversation for you to read.
+- Confirming a number with a link and `STOP` keep working and answering.
+- Shipment messages and other message rules are not affected.
+
+The assistant's answers are in English.
+
 ## Stopping WhatsApp
 
 A customer who replies **STOP** (or PARAR, STOPPEN) from their confirmed number gets no more WhatsApp messages; staff can do the same with **Stop WhatsApp** (`contacts.customer_whatsapp.stop`). Shipment updates then go by email. The number is kept, so messages the customer still writes stay theirs, but nothing is sent to it until it is confirmed again.

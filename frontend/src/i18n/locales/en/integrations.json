@@ -54,7 +54,10 @@
     "testMode": "Test mode",
     "testModeOn": "Test mode on — all messages go to {{phone}}",
     "webhook": "Webhook",
-    "shopNumber": "WhatsApp number"
+    "shopNumber": "WhatsApp number",
+    "assistant": "WhatsApp assistant",
+    "assistantOn": "WhatsApp assistant on",
+    "assistantOff": "WhatsApp assistant off: messages are not answered"
   },
   "connect": {
     "connecting": "Connecting…",
@@ -380,5 +383,11 @@
     "differs": "Saved {{saved}}, but WhatsApp is linked to {{linked}}.",
     "useLinked": "Use the linked number",
     "adminKeyRefused": "The gateway refused the admin key: the linked number cannot be read."
+  },
+  "assistant": {
+    "title": "WhatsApp assistant",
+    "intro": "The assistant answers customers' WhatsApp messages: stock, price and expiry of a product, and orders through the chat (STOCK, PRICE, EXPIRY, INFO, ORDER, CART, CHECKOUT, and AI parsing when it is on).",
+    "offKeeps": "Off, customers' messages get no answer and are saved for you to read. Confirming a number and STOP keep answering. Shipment messages are not affected.",
+    "enable": "Answer customers' messages with the assistant"
   }
 }

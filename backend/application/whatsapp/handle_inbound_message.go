@@ -209,14 +209,19 @@ func (uc *HandleInboundMessageUseCase) Execute(ctx context.Context, envelope web
 		return nil
 	}
 
-	client, err := buildEvolutionClient(uc.evolutionFactory, uc.encryptionSecret, *conn)
-	if err != nil {
-		return fmt.Errorf("handleInboundMessage: %w", err)
-	}
-
 	reply, err := uc.buildReply(ctx, conn, customer, phone, payload.text())
 	if err != nil {
 		return fmt.Errorf("handleInboundMessage: build reply: %w", err)
+	}
+	if reply == "" {
+		// No answer (the assistant is off, #379): the message is saved
+		// above for staff to read, and nothing goes to the gateway.
+		return nil
+	}
+
+	client, err := buildEvolutionClient(uc.evolutionFactory, uc.encryptionSecret, *conn)
+	if err != nil {
+		return fmt.Errorf("handleInboundMessage: %w", err)
 	}
 
 	kept := mcDomain.SentEmail{Source: mcDomain.SentEmailSourceWhatsAppBot, CustomerID: deref(customerIDPtr(customer)),
@@ -247,7 +252,8 @@ func (uc *HandleInboundMessageUseCase) Execute(ctx context.Context, envelope web
 
 const helpText = "Commands:\nSTOCK <code> - check stock\nPRICE <code> - check price\nEXPIRY <code> - check nearest expiry\nINFO <code> - stock, price and expiry\nORDER <code> <quantity> - add to cart\nCART - view your cart\nCHECKOUT - place your order\nCANCEL - clear your cart"
 
-// buildReply's only error return is an infra failure from the product
+// buildReply is empty when nothing is to be answered (the assistant is
+// off). Its only error return is an infra failure from the product
 // lookup (DB down, etc) -- an expected "business" outcome (unknown
 // command, product not found/not enrolled, no whatsapp channel configured)
 // always produces a reply string instead, never an error, since those must
@@ -262,6 +268,11 @@ func (uc *HandleInboundMessageUseCase) buildReply(ctx context.Context, conn *int
 		if handled {
 			return reply, nil
 		}
+	}
+	// Past here is the shop's assistant: off (the default, #379), an
+	// ordinary message gets no answer.
+	if !conn.WhatsAppAssistantEnabled {
+		return "", nil
 	}
 	if uc.orderFlow != nil {
 		reply, handled, err := uc.orderFlow.Execute(ctx, phone, customer, text)

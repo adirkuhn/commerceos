@@ -234,6 +234,30 @@ func (h *Handler) SetWhatsAppAIParsing(c *gin.Context, id genintegrations.Id) {
 	middleware.OK(c, toGenConnection(*conn))
 }
 
+// setWhatsAppAssistantUC switches the WhatsApp assistant on or off (#379).
+type setWhatsAppAssistantUC interface {
+	Execute(ctx context.Context, connectionID string, enabled bool) (*integrationsDomain.Connection, error)
+}
+
+// WithWhatsAppAssistant serves the WhatsApp assistant switch.
+func (h *Handler) WithWhatsAppAssistant(uc setWhatsAppAssistantUC) *Handler {
+	h.setWhatsAppAssistant = uc
+	return h
+}
+
+func (h *Handler) SetWhatsAppAssistant(c *gin.Context, id genintegrations.Id) {
+	var req genintegrations.SetWhatsAppAssistantRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	conn, err := h.setWhatsAppAssistant.Execute(c.Request.Context(), id, req.Enabled)
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	middleware.OK(c, toGenConnection(*conn))
+}
+
 func (h *Handler) ConnectBol(c *gin.Context) {
 	var req genintegrations.ConnectBolRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -395,6 +419,7 @@ func toGenConnection(c integrationsDomain.Connection) genintegrations.Connection
 		WhatsappTestPhoneE164:      c.WhatsAppTestPhoneE164,
 		WhatsappShopPhoneE164:      c.WhatsAppShopPhoneE164,
 		WhatsappAiParsingEnabled:   &c.WhatsAppAIParsingEnabled,
+		WhatsappAssistantEnabled:   &c.WhatsAppAssistantEnabled,
 		WhatsappGatewayAdminKeySet: ptrBool(c.WhatsAppGatewayAdminKeyEncrypted != ""),
 		WhatsappInstanceName:       whatsappInstanceName,
 		WooVatNumberMetaKeys:       wooVATNumberMetaKeys,
