@@ -6,6 +6,8 @@
   "AI_CONNECTION_NOT_FOUND": "AI connection not found.",
   "AI_PARSING_NOT_CONFIGURED": "AI document reading isn’t set up.",
   "API_KEY_NAME_REQUIRED": "Give the API key a name.",
+  "API_KEY_INVALID_KIND": "An API key is a storefront key or a server key.",
+  "API_KEY_SERVER_ONLY": "This needs a server API key, not a storefront key.",
   "API_KEY_NOT_FOUND": "API key not found.",
   "ASSISTANT_INVALID_STATUS_FILTER": "Unknown request status.",
   "ASSISTANT_INVALID_TRANSITION": "The request can’t do that right now. Refresh to see its current state.",

@@ -71,8 +71,19 @@ Until a request is approved, the old address stays in use. A new request replace
 
 **An email cannot be removed.** Carriers need it to tell the customer about the parcel, so saving a customer without the email they had is refused. Editing the email in the customer form stays possible for staff, who know the customer; the request is for changes the customer asks for.
 
-## Still to come
+## From your shop's own site
 
-Issue [#344](https://github.com/adirkuhn/commerceos/issues/344) adds, in later steps:
+A webshop can let a signed-in customer make these choices on the shop's own account page. Its **server** calls the contact API, never the shopper's browser:
 
-- an API for a webshop's server to read and change these
+1. In **Settings ▸ API keys**, create a key of kind **Server**. Keep it secret, on the shop's server. A storefront key, which may sit in a browser, is refused (`403 API_KEY_SERVER_ONLY`).
+2. The server calls, with `Authorization: Bearer <server key>`, naming the customer by the email they sign in with, in the body:
+
+| Call | Does |
+|---|---|
+| `POST /api/v1/channel/v1/contacts/lookup` `{email}` | how they hear about a shipment, and whether their WhatsApp is confirmed |
+| `POST /api/v1/channel/v1/contacts/tracking` `{email, tracking_channel}` | email, whatsapp or both |
+| `POST /api/v1/channel/v1/contacts/email-changes` `{email, new_email}` | asks for a new address: confirm link, then staff approve, as above |
+| `POST /api/v1/channel/v1/contacts/whatsapp-links` `{email}` | emails the customer a WhatsApp confirmation link |
+| `POST /api/v1/channel/v1/contacts/whatsapp-stop` `{email}` | stops WhatsApp |
+
+The shop's site must only send the email of the customer signed in there. **No answer says whether CommerceOS knows an email**: an unknown one reads as a customer who never chose (email, not confirmed), and a change for it is accepted (`202`) and does nothing. The WhatsApp link goes by email to the customer's own address, never in the answer. Changes show in the customer's contact history as made by *customer:shop*. A shop makes at most 120 calls a minute (`429 RATE_LIMITED`). The full contract is `backend/api/channelcontacts/openapi.yaml`.

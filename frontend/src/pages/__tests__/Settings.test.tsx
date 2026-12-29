@@ -195,7 +195,7 @@ describe('Settings > Integrations > API keys', () => {
 
   it('lists existing keys with their status', async () => {
     vi.mocked(tenantSettingsApi.listApiKeys).mockResolvedValue([
-      { id: 'key-1', name: 'Main storefront', description: 'Prod Woo site', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null },
+      { id: 'key-1', name: 'Main storefront', description: 'Prod Woo site', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null, kind: 'storefront' },
     ])
 
     renderAt(<Settings />, '/settings')
@@ -208,7 +208,7 @@ describe('Settings > Integrations > API keys', () => {
 
   it('creating a key calls the endpoint and shows the plaintext value once', async () => {
     vi.mocked(tenantSettingsApi.createApiKey).mockResolvedValue({
-      id: 'key-1', name: 'Main storefront', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null, key: 'top-secret-key',
+      id: 'key-1', name: 'Main storefront', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null, kind: 'storefront', key: 'top-secret-key',
     })
 
     renderAt(<Settings />, '/settings')
@@ -218,7 +218,7 @@ describe('Settings > Integrations > API keys', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create key' }))
 
     expect(await screen.findByText('top-secret-key')).toBeInTheDocument()
-    expect(tenantSettingsApi.createApiKey).toHaveBeenCalledWith('test-token', 'Main storefront', '', null)
+    expect(tenantSettingsApi.createApiKey).toHaveBeenCalledWith('test-token', 'Main storefront', '', null, 'storefront')
     expect(await screen.findByText('Main storefront')).toBeInTheDocument()
   })
 
@@ -236,7 +236,7 @@ describe('Settings > Integrations > API keys', () => {
 
   it('revoking a key calls the endpoint and marks it revoked', async () => {
     vi.mocked(tenantSettingsApi.listApiKeys).mockResolvedValue([
-      { id: 'key-1', name: 'Main storefront', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null },
+      { id: 'key-1', name: 'Main storefront', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null, kind: 'storefront' },
     ])
     vi.mocked(tenantSettingsApi.revokeApiKey).mockResolvedValue(null)
 
@@ -264,7 +264,7 @@ describe('Settings > Integrations > API keys', () => {
       { id: 'chan-b2b', name: 'B2B Store', type: 'internal', connection_id: null, enrollment_mode: 'all', active: true, created_at: '', updated_at: '' },
     ])
     vi.mocked(tenantSettingsApi.createApiKey).mockResolvedValue({
-      id: 'key-1', name: 'B2C key', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: 'chan-b2c', key: 'top-secret-key',
+      id: 'key-1', name: 'B2C key', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: 'chan-b2c', kind: 'storefront', key: 'top-secret-key',
     })
 
     renderAt(<Settings />, '/settings')
@@ -281,7 +281,7 @@ describe('Settings > Integrations > API keys', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Create key' }))
 
     await waitFor(() => {
-      expect(tenantSettingsApi.createApiKey).toHaveBeenCalledWith('test-token', 'B2C key', '', 'chan-b2c')
+      expect(tenantSettingsApi.createApiKey).toHaveBeenCalledWith('test-token', 'B2C key', '', 'chan-b2c', 'storefront')
     })
   })
 
@@ -290,8 +290,8 @@ describe('Settings > Integrations > API keys', () => {
       { id: 'chan-b2c', name: 'B2C Store', type: 'internal', connection_id: null, enrollment_mode: 'all', active: true, created_at: '', updated_at: '' },
     ])
     vi.mocked(tenantSettingsApi.listApiKeys).mockResolvedValue([
-      { id: 'key-1', name: 'B2C key', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: 'chan-b2c' },
-      { id: 'key-2', name: 'Woo plugin', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null },
+      { id: 'key-1', name: 'B2C key', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: 'chan-b2c', kind: 'storefront' },
+      { id: 'key-2', name: 'Woo plugin', description: '', created_at: '2026-01-01T00:00:00Z', revoked_at: null, sales_channel_id: null, kind: 'storefront' },
     ])
 
     renderAt(<Settings />, '/settings')

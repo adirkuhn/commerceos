@@ -31,7 +31,7 @@ type listAPIKeysUC interface {
 	Execute(ctx context.Context) ([]apikeysDomain.APIKey, error)
 }
 type createAPIKeyUC interface {
-	Execute(ctx context.Context, name, description string, salesChannelID *string) (*appapikeys.CreateAPIKeyResult, error)
+	ExecuteKind(ctx context.Context, name, description string, salesChannelID *string, kind apikeysDomain.Kind) (*appapikeys.CreateAPIKeyResult, error)
 }
 type revokeAPIKeyUC interface {
 	Execute(ctx context.Context, id string) error
@@ -172,13 +172,17 @@ func (h *Handler) CreateApiKey(c *gin.Context) {
 	if req.Description != nil {
 		description = *req.Description
 	}
-	result, err := h.createAPIKey.Execute(c.Request.Context(), req.Name, description, req.SalesChannelId)
+	kind := apikeysDomain.KindStorefront
+	if req.Kind != nil {
+		kind = apikeysDomain.Kind(*req.Kind)
+	}
+	result, err := h.createAPIKey.ExecuteKind(c.Request.Context(), req.Name, description, req.SalesChannelId, kind)
 	if err := mapError(c, err); err != nil {
 		return
 	}
 	middleware.OK(c, gensettings.ApiKeyCreated{
 		Id: result.ID, Name: result.Name, Description: result.Description, SalesChannelId: result.SalesChannelID,
-		CreatedAt: result.CreatedAt, Key: result.PlaintextKey,
+		Kind: gensettings.ApiKeyCreatedKind(result.Kind), CreatedAt: result.CreatedAt, Key: result.PlaintextKey,
 	})
 }
 
@@ -193,8 +197,16 @@ func (h *Handler) RevokeApiKey(c *gin.Context, id string) {
 func toGenAPIKey(k apikeysDomain.APIKey) gensettings.ApiKey {
 	return gensettings.ApiKey{
 		Id: k.ID, Name: k.Name, Description: k.Description, CreatedAt: k.CreatedAt, RevokedAt: k.RevokedAt,
-		SalesChannelId: k.SalesChannelID,
+		SalesChannelId: k.SalesChannelID, Kind: gensettings.ApiKeyKind(kindOf(k.Kind)),
 	}
+}
+
+// kindOf reads a key stored before kinds as a storefront key.
+func kindOf(k apikeysDomain.Kind) apikeysDomain.Kind {
+	if k == "" {
+		return apikeysDomain.KindStorefront
+	}
+	return k
 }
 
 func toGenTenantSettings(s settingsDomain.TenantSettings) gensettings.TenantSettings {
@@ -251,7 +263,7 @@ func mapError(c *gin.Context, err error) error {
 	if err == nil {
 		return nil
 	}
-	if errors.Is(err, settingsDomain.ErrInvalidTargetMarkupBasisPoints) || errors.Is(err, settingsDomain.ErrInvalidBundleConfidenceThreshold) || errors.Is(err, settingsDomain.ErrInvalidRecommendationsMinSupport) || errors.Is(err, settingsDomain.ErrInvalidRecommendationsLookbackDays) || errors.Is(err, settingsDomain.ErrInvalidLowStockThreshold) || errors.Is(err, settingsDomain.ErrInvalidPickingMode) || errors.Is(err, settingsDomain.ErrInvalidExpiryAlertWindow) || errors.Is(err, settingsDomain.ErrExpiryAlertWindowsRequired) || errors.Is(err, settingsDomain.ErrInvalidTimezone) || errors.Is(err, settingsDomain.ErrInvalidDateFormat) || errors.Is(err, locale.ErrUnsupported) || errors.Is(err, apikeysDomain.ErrNameRequired) {
+	if errors.Is(err, settingsDomain.ErrInvalidTargetMarkupBasisPoints) || errors.Is(err, settingsDomain.ErrInvalidBundleConfidenceThreshold) || errors.Is(err, settingsDomain.ErrInvalidRecommendationsMinSupport) || errors.Is(err, settingsDomain.ErrInvalidRecommendationsLookbackDays) || errors.Is(err, settingsDomain.ErrInvalidLowStockThreshold) || errors.Is(err, settingsDomain.ErrInvalidPickingMode) || errors.Is(err, settingsDomain.ErrInvalidExpiryAlertWindow) || errors.Is(err, settingsDomain.ErrExpiryAlertWindowsRequired) || errors.Is(err, settingsDomain.ErrInvalidTimezone) || errors.Is(err, settingsDomain.ErrInvalidDateFormat) || errors.Is(err, locale.ErrUnsupported) || errors.Is(err, apikeysDomain.ErrNameRequired) || errors.Is(err, apikeysDomain.ErrInvalidKind) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return err
 	}

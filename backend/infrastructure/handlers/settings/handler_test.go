@@ -93,17 +93,18 @@ type stubCreateAPIKey struct {
 	err      error
 	gotName  string
 	gotDescr string
+	gotKind  apikeysDomain.Kind
 }
 
-func (s *stubCreateAPIKey) Execute(_ context.Context, name, description string, _ *string) (*appapikeys.CreateAPIKeyResult, error) {
-	s.gotName, s.gotDescr = name, description
+func (s *stubCreateAPIKey) ExecuteKind(_ context.Context, name, description string, _ *string, kind apikeysDomain.Kind) (*appapikeys.CreateAPIKeyResult, error) {
+	s.gotName, s.gotDescr, s.gotKind = name, description, kind
 	if s.err != nil {
 		return nil, s.err
 	}
 	if s.out != nil {
 		return s.out, nil
 	}
-	return &appapikeys.CreateAPIKeyResult{Name: name, Description: description}, nil
+	return &appapikeys.CreateAPIKeyResult{Name: name, Description: description, Kind: kind}, nil
 }
 
 type stubRevokeAPIKey struct {
@@ -261,6 +262,24 @@ func TestCreateApiKeyHandler_returnsPlaintextKeyOnce(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "topsecretkey")
 	assert.Equal(t, "My storefront", create.gotName)
+}
+
+// #344: a server key, for a shop's own server.
+func TestCreateApiKeyHandler_kind(t *testing.T) {
+	create := &stubCreateAPIKey{}
+	h := newTestHandler(&stubGetTenantSettings{}, &stubUpdateTenantSettings{}, create)
+	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/settings/api-keys", map[string]string{"name": "Shop server", "kind": "server"})
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, apikeysDomain.KindServer, create.gotKind)
+	assert.Contains(t, w.Body.String(), `"kind":"server"`)
+
+	w = doRequest(newTestRouter(h), http.MethodPost, "/api/v1/settings/api-keys", map[string]string{"name": "Woo"})
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, apikeysDomain.KindStorefront, create.gotKind, "a storefront key unless asked")
+
+	create.err = apikeysDomain.ErrInvalidKind
+	w = doRequest(newTestRouter(h), http.MethodPost, "/api/v1/settings/api-keys", map[string]string{"name": "x"})
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 }
 
 func TestCreateApiKeyHandler_propagatesValidationError(t *testing.T) {

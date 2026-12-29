@@ -6,6 +6,8 @@
   "AI_CONNECTION_NOT_FOUND": "Conexão de IA não encontrada.",
   "AI_PARSING_NOT_CONFIGURED": "A leitura de documentos por IA não está configurada.",
   "API_KEY_NAME_REQUIRED": "Dê um nome à chave de API.",
+  "API_KEY_INVALID_KIND": "Uma chave de API é uma chave de loja ou uma chave de servidor.",
+  "API_KEY_SERVER_ONLY": "Isto precisa de uma chave de API de servidor, não de uma chave de loja.",
   "API_KEY_NOT_FOUND": "Chave de API não encontrada.",
   "ASSISTANT_INVALID_STATUS_FILTER": "Status de pedido desconhecido.",
   "ASSISTANT_INVALID_TRANSITION": "O pedido não pode fazer isso agora. Atualize para ver o estado atual.",

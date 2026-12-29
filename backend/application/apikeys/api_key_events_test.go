@@ -24,7 +24,7 @@ func TestCreateAPIKey_RecordsCreatedWithoutTheKey(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "apikeys.api_key.created", e.Subject)
 	assert.Equal(t, "key-1", e.Payload["entity_id"])
-	assert.Equal(t, map[string]any{"name": "Woo", "sales_channel_id": "ch-1"}, e.Data())
+	assert.Equal(t, map[string]any{"name": "Woo", "sales_channel_id": "ch-1", "kind": "storefront"}, e.Data())
 	raw, err := json.Marshal(e.Payload)
 	require.NoError(t, err)
 	assert.NotContains(t, string(raw), out.PlaintextKey)

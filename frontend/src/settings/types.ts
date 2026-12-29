@@ -92,7 +92,12 @@ export interface ApiKey {
   // Null means this key is tenant-wide (e.g. the WooCommerce plugin's).
   // Set means the key is scoped to one internal storefront channel.
   sales_channel_id: string | null
+  // storefront: may sit in a shopper's browser. server: a secret for the
+  // shop's own server, the only kind the contact API takes (#344).
+  kind: ApiKeyKind
 }
+
+export type ApiKeyKind = 'storefront' | 'server'
 
 export interface ApiKeyCreated extends ApiKey {
   // Plaintext key, present only in the response to createApiKey -- shown

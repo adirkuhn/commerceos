@@ -25,7 +25,10 @@ type APIKey struct {
 	// one's checkout key resolving to its own catalog/pricing rules. See
 	// application/storefront's use cases, the only callers that read this.
 	SalesChannelID *string
-	CreatedAt      time.Time
+	// Kind says where the key may be used: a storefront key may sit in a
+	// shopper's browser, a server key only on a shop's own server (#344).
+	Kind      Kind
+	CreatedAt time.Time
 	// RevokedAt is nil for an active key.
 	RevokedAt *time.Time
 }
@@ -40,4 +43,29 @@ type ResolvedAPIKey struct {
 	TenantID string
 	// SalesChannelID mirrors APIKey.SalesChannelID.
 	SalesChannelID *string
+	// Kind mirrors APIKey.Kind.
+	Kind Kind
+}
+
+// Kind is where a key may be used.
+type Kind string
+
+const (
+	// KindStorefront: the storefront API; the key may be seen in a
+	// shopper's browser. Every key minted before #344 is one.
+	KindStorefront Kind = "storefront"
+	// KindServer: a secret for a shop's own server, never a browser. Only
+	// it may read or change a customer's contact details (#344).
+	KindServer Kind = "server"
+)
+
+// ParseKind reads a kind; "" is a storefront key.
+func ParseKind(s string) (Kind, error) {
+	switch Kind(s) {
+	case "", KindStorefront:
+		return KindStorefront, nil
+	case KindServer:
+		return KindServer, nil
+	}
+	return "", ErrInvalidKind
 }

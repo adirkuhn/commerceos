@@ -20,6 +20,11 @@ import (
 // too few to guess links.
 const quoteAnswerRequests = 30
 
+// channelContactRequests is how many calls a shop's server makes to the
+// contact API a minute (#344): one per customer action, plenty for a shop,
+// too few to walk a list of email addresses.
+const channelContactRequests = 120
+
 // buildFileStores selects the file stores per cfg.StorageDriver: Public
 // for what anyone may see by URL (product media, theme assets, email
 // images), Private for business documents, read back only through

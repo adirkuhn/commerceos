@@ -51,6 +51,11 @@ DELETE /api/v1/bank-transactions/:id/matches/payments/:paymentId -> finance.bank
 POST /api/v1/bank-transactions/:id/merge -> finance.bank_transactions.merge
 POST /api/v1/bank-transactions/:id/payout-booking -> finance.bank_transactions.payout_booking
 PUT /api/v1/books-start -> finance.books_start.update
+POST /api/v1/channel/v1/contacts/email-changes -> public
+POST /api/v1/channel/v1/contacts/lookup -> public
+POST /api/v1/channel/v1/contacts/tracking -> public
+POST /api/v1/channel/v1/contacts/whatsapp-links -> public
+POST /api/v1/channel/v1/contacts/whatsapp-stop -> public
 POST /api/v1/chart -> finance.chart.create
 POST /api/v1/chart/confirm -> finance.chart.confirm
 POST /api/v1/chart/reset -> finance.chart.reset

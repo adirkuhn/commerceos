@@ -1,4 +1,4 @@
-<!-- source: bfc8ab103ce0 -->
+<!-- source: 1eb836a5da74 -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -72,8 +72,19 @@ Até o pedido ser aprovado, o endereço antigo continua em uso. Um novo pedido s
 
 **O e-mail não pode ser removido.** As transportadoras precisam dele para avisar o cliente sobre o pacote, então salvar um cliente sem o e-mail que ele tinha é recusado. A equipe continua podendo editar o e-mail no formulário do cliente, porque conhece o cliente; o pedido é para trocas que o cliente pede.
 
-## Próximos passos
+## Pelo site da própria loja
 
-A issue [#344](https://github.com/adirkuhn/commerceos/issues/344) acrescenta, em etapas seguintes:
+Uma loja virtual pode deixar o cliente conectado fazer essas escolhas na página da conta, no site da loja. Quem chama a API de contato é o **servidor** da loja, nunca o navegador do cliente:
 
-- uma API para o servidor de uma loja virtual ler e alterar isso
+1. Em **Configurações ▸ Chaves de API**, crie uma chave do tipo **Servidor**. Guarde-a em segredo, no servidor da loja. Uma chave de loja, que pode ficar num navegador, é recusada (`403 API_KEY_SERVER_ONLY`).
+2. O servidor chama, com `Authorization: Bearer <chave de servidor>`, indicando o cliente pelo e-mail com que ele entra, no corpo:
+
+| Chamada | Faz |
+|---|---|
+| `POST /api/v1/channel/v1/contacts/lookup` `{email}` | como ele recebe avisos do envio e se o WhatsApp está confirmado |
+| `POST /api/v1/channel/v1/contacts/tracking` `{email, tracking_channel}` | email, whatsapp ou both |
+| `POST /api/v1/channel/v1/contacts/email-changes` `{email, new_email}` | pede um novo endereço: link de confirmação e depois aprovação da equipe, como acima |
+| `POST /api/v1/channel/v1/contacts/whatsapp-links` `{email}` | envia ao cliente, por e-mail, um link para confirmar o WhatsApp |
+| `POST /api/v1/channel/v1/contacts/whatsapp-stop` `{email}` | para o WhatsApp |
+
+O site da loja só deve enviar o e-mail do cliente conectado ali. **Nenhuma resposta diz se o CommerceOS conhece um e-mail**: um desconhecido aparece como um cliente que nunca escolheu (e-mail, não confirmado), e uma alteração para ele é aceita (`202`) e não faz nada. O link do WhatsApp vai por e-mail para o próprio endereço do cliente, nunca na resposta. As alterações aparecem no histórico de contato do cliente como feitas por *customer:shop*. Uma loja faz no máximo 120 chamadas por minuto (`429 RATE_LIMITED`). O contrato completo é `backend/api/channelcontacts/openapi.yaml`.

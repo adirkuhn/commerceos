@@ -463,6 +463,13 @@ var publicWrites = []string{
 	// A customer confirming a new email address (#344): the link's token
 	// is the credential (rate limited per IP).
 	"POST /api/v1/public/email-changes/:token/confirm",
+	// A shop's own server, for its signed-in customer (#344): a server API
+	// key is the credential (limited per shop).
+	"POST /api/v1/channel/v1/contacts/lookup",
+	"POST /api/v1/channel/v1/contacts/tracking",
+	"POST /api/v1/channel/v1/contacts/email-changes",
+	"POST /api/v1/channel/v1/contacts/whatsapp-links",
+	"POST /api/v1/channel/v1/contacts/whatsapp-stop",
 	// The storefront API, called by the shopper's browser with the
 	// channel's storefront key (and the cart / account / wishlist token).
 	"POST /api/v1/storefront/v1/carts",

@@ -4,7 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import * as integrationsApi from '../integrations/api'
 import type { SalesChannel } from '../integrations/types'
 import * as settingsApi from './api'
-import type { ApiKey } from './types'
+import type { ApiKey, ApiKeyKind } from './types'
 import { apiErrorText } from '../api/apiErrorText'
 
 // Tenant-wide, not tied to any one Connection -- a storefront (e.g. the
@@ -22,6 +22,7 @@ export function ApiKeysCard() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [salesChannelId, setSalesChannelId] = useState('')
+  const [kind, setKind] = useState<ApiKeyKind>('storefront')
   const [creating, setCreating] = useState(false)
   const [error, setError] = useState('')
   const [justCreatedKey, setJustCreatedKey] = useState('')
@@ -44,12 +45,13 @@ export function ApiKeysCard() {
     setError('')
     setCreating(true)
     try {
-      const created = await settingsApi.createApiKey(token ?? '', name.trim(), description.trim(), salesChannelId || null)
+      const created = await settingsApi.createApiKey(token ?? '', name.trim(), description.trim(), salesChannelId || null, kind)
       setKeys(prev => [created, ...prev])
       setJustCreatedKey(created.key)
       setName('')
       setDescription('')
       setSalesChannelId('')
+      setKind('storefront')
     } catch (err) {
       setError(apiErrorText(err) ?? t('apiKeys.createFailed'))
     } finally {
@@ -142,6 +144,18 @@ export function ApiKeysCard() {
             className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-surface border border-line text-ink"
           />
         </div>
+        <div className="flex-1">
+          <label htmlFor="api-key-kind" className="block text-2xs text-ink-4 caps-label mb-1.5">
+            {t('apiKeys.kind')}
+          </label>
+          <select
+            id="api-key-kind" value={kind} onChange={e => setKind(e.target.value as ApiKeyKind)}
+            className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-surface border border-line text-ink"
+          >
+            <option value="storefront">{t('apiKeys.kindStorefront')}</option>
+            <option value="server">{t('apiKeys.kindServer')}</option>
+          </select>
+        </div>
         {internalChannels.length > 0 && (
           <div className="flex-1">
             <label htmlFor="api-key-channel" className="block text-2xs text-ink-4 caps-label mb-1.5">
@@ -163,6 +177,7 @@ export function ApiKeysCard() {
           {creating ? t('apiKeys.creating') : t('apiKeys.create')}
         </button>
       </form>
+      {kind === 'server' && <p className="text-2xs text-ink-4">{t('apiKeys.kindServerHelp')}</p>}
 
       {loading ? (
         <p className="text-xs text-ink-4">{t('common:status.loading')}</p>
@@ -175,6 +190,7 @@ export function ApiKeysCard() {
               <tr className="text-left text-ink-4 border-b border-line">
                 <th className="py-2 pr-3 font-medium">{t('common:fields.name')}</th>
                 <th className="py-2 pr-3 font-medium">{t('common:fields.description')}</th>
+                <th className="py-2 pr-3 font-medium">{t('apiKeys.kind')}</th>
                 <th className="py-2 pr-3 font-medium">{t('apiKeys.scope')}</th>
                 <th className="py-2 pr-3 font-medium">{t('common:fields.status')}</th>
                 <th className="py-2 pr-3 font-medium"></th>
@@ -185,6 +201,7 @@ export function ApiKeysCard() {
                 <tr key={k.id} className="border-b border-line last:border-0">
                   <td className="py-2 pr-3 text-ink-2">{k.name}</td>
                   <td className="py-2 pr-3 text-ink-3 truncate max-w-[220px]">{k.description}</td>
+                  <td className="py-2 pr-3 text-ink-3">{k.kind === 'server' ? t('apiKeys.kindServer') : t('apiKeys.kindStorefront')}</td>
                   <td className="py-2 pr-3 text-ink-3">{channelName(k.sales_channel_id)}</td>
                   <td className="py-2 pr-3">
                     {k.revoked_at ? (
