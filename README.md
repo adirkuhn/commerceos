@@ -67,6 +67,9 @@ cd storefront && npm ci && npm run i18n:check && npx vitest run && npm run build
 
 # privacy guard (also runs in CI)
 scripts/privacy-check.sh
+
+# security checks (also run in CI; see SECURITY.md)
+make vuln sast secrets image-scan
 ```
 
 ### End-to-end tests on a throwaway shop

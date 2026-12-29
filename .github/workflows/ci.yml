@@ -138,6 +138,45 @@ jobs:
       - name: Type check, build and bundle budget
         run: npm run build
 
+  # Security checks (#348; SECURITY.md): known vulnerabilities in the
+  # dependencies (govulncheck, npm audit), gosec, and gitleaks over the
+  # whole history. Critical and High findings fail unless excused in
+  # security/allowlist.json; the scanners are pinned in
+  # scripts/security/versions.env. Reports are kept as an artifact.
+  security:
+    name: Security (vulnerabilities, gosec, secrets)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # gitleaks reads every commit
+      # go-version-file takes go.mod's toolchain line: govulncheck checks
+      # the standard library the binaries are built with.
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Checker tests
+        run: make security-test
+      - name: Dependency vulnerabilities (govulncheck, npm audit)
+        run: make vuln
+      - name: Static analysis (gosec)
+        if: success() || failure()
+        run: make sast
+      - name: Secrets in the history (gitleaks)
+        if: success() || failure()
+        run: make secrets
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: .security-reports/
+          if-no-files-found: ignore
+
   privacy:
     name: Privacy check (no private data in tracked files)
     runs-on: ubuntu-24.04
@@ -222,11 +261,25 @@ jobs:
           cache-to: type=gha,scope=${{ matrix.image }},mode=max
       - name: Programs run on ${{ env.PLATFORM }} (QEMU)
         run: scripts/check-image-platform.sh "${{ matrix.image }}" "$LOCAL_IMAGE" "$PLATFORM"
+      # Trivy (#348): the image's vulnerabilities, failing on Critical and
+      # High with a fix available; the Dockerfiles' misconfigurations once,
+      # with the backend's image.
+      - name: Image scan (Trivy)
+        env:
+          SKIP_CONFIG: ${{ matrix.image != 'backend' && '1' || '' }}
+        run: scripts/security/image-scan.sh "$LOCAL_IMAGE"
+      - name: Keep the image scan report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-scan-${{ matrix.image }}
+          path: .security-reports/
+          if-no-files-found: ignore
 
   publish:
     name: Publish (${{ matrix.image }})
     if: github.event_name == 'push'
-    needs: [backend, backend-integration, frontend, frontend-tests, storefront, deploy-files, privacy, images]
+    needs: [backend, backend-integration, frontend, frontend-tests, storefront, deploy-files, privacy, security, images]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

@@ -16,6 +16,11 @@ RUN npm ci --omit=dev && npm cache clean --force
 # Runtime: Node runs server/*.ts directly (type stripping); only the
 # SSR bundle's runtime dependencies are installed.
 FROM node:24-alpine
+# The base image's packages with every fix published since it was built;
+# npm is not used at runtime (node runs the server), so it is removed with
+# the packages it bundles.
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 ENV NODE_ENV=production PORT=3100
 COPY package.json package-lock.json ./

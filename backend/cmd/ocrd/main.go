@@ -117,7 +117,7 @@ func checkHealth(addr string) error {
 		host = "127.0.0.1" + host
 	}
 	client := &http.Client{Timeout: 3 * time.Second}
-	res, err := client.Get("http://" + host + "/healthz")
+	res, err := client.Get("http://" + host + "/healthz") // #nosec G704 -- the service's own listen address, from its config
 	if err != nil {
 		return err
 	}

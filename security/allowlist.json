@@ -1,0 +1,114 @@
+{
+  "_comment": [
+    "Exceptions to the security checks (#348): scripts/security/check.py reads this file.",
+    "Each entry: tool (govulncheck, gosec, gitleaks, npm-audit, trivy), id (advisory, rule or check id), path (optional regex on the finding's location), reason, expires (YYYY-MM-DD).",
+    "An expired entry excuses nothing: fix the finding or renew the entry with a reason."
+  ],
+  "entries": [
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3557",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3558",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3559",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3582",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3689",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3695",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-3824",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "govulncheck",
+      "id": "GO-2025-4251",
+      "path": "ollama/ollama",
+      "reason": "Ollama server vulnerabilities with no fixed version in the Go vulnerability database. CommerceOS only uses the github.com/ollama/ollama/api client to call an Ollama server the shop runs itself; none of these is in the client. Look again when a fixed version is published.",
+      "expires": "2027-03-31"
+    },
+    {
+      "tool": "gosec",
+      "id": "G115",
+      "path": null,
+      "reason": "Integer conversions of values bounded by the API contract or the domain (NATS sequences, weekdays, colour channels, day counts into the generated int32 fields). Reviewed one by one in #348; renew after reviewing new ones.",
+      "expires": "2027-06-30"
+    },
+    {
+      "tool": "gitleaks",
+      "id": "generic-api-key",
+      "path": "\\.gen\\.go:",
+      "reason": "oapi-codegen embeds each OpenAPI spec gzipped and base64-encoded in its .gen.go file; the encoded text looks like keys.",
+      "expires": "2027-12-31"
+    },
+    {
+      "tool": "gitleaks",
+      "id": "generic-api-key",
+      "path": "((_test\\.go|\\.test\\.tsx?|\\.spec\\.ts):|/(commonTest|__tests__|e2e)/)",
+      "reason": "Made-up keys, tokens and secrets of tests and their fakes; no real credential.",
+      "expires": "2027-12-31"
+    },
+    {
+      "tool": "gitleaks",
+      "id": "generic-api-key",
+      "path": "^\\.github/workflows/e2e\\.yml:",
+      "reason": "Throwaway JWT and encryption secrets of the e2e stack the workflow starts and destroys.",
+      "expires": "2027-12-31"
+    },
+    {
+      "tool": "gitleaks",
+      "id": "private-key",
+      "path": "revolutbusiness/signing_test\\.go:",
+      "reason": "The test-only Ed25519 key Revolut publishes in its request-signing guide, to check the signature against the guide's example.",
+      "expires": "2027-12-31"
+    },
+    {
+      "tool": "gitleaks",
+      "id": "private-key",
+      "path": "internal/config/config_test\\.go:",
+      "reason": "A key file header only ('-----BEGIN PRIVATE KEY-----'), written by a test of reading the key file; no key.",
+      "expires": "2027-12-31"
+    },
+    {
+      "tool": "trivy",
+      "id": "DS-0002",
+      "path": "^(backend|frontend)/Dockerfile$",
+      "reason": "The backend and admin frontend images run as root. Running as another user needs the production volumes' ownership changed (backend writes /data) and nginx on another port; that is a deploy change of its own, planned after #348.",
+      "expires": "2027-03-31"
+    }
+  ]
+}
