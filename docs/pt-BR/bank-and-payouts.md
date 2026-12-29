@@ -1,4 +1,4 @@
-<!-- source: 1114ff196ace -->
+<!-- source: 8356d595c13b -->
 # Banco, repasses e saldos
 
 Como configurar as contas do banco e dos provedores de pagamento, importar os repasses do Stripe e do Revolut e descobrir por que um saldo está errado. Configuração geral: [configuration.md](configuration.md).
@@ -123,6 +123,20 @@ Compare sempre o mesmo dia e comece pela conta bancária.
 Se você não sabe em que dia trocou de maquininha, os repasses mostram. Compare, semana a semana, as vendas do caixa com o que cada provedor repassou. Na semana da troca, os repasses de um provedor caem e os do outro sobem mais ou menos o valor das vendas do caixa.
 
 Lembre que um repasse semanal cobre os dias anteriores a ele e que as tarifas deixam os repasses um pouco menores que as vendas.
+
+### Mover pagamentos para o provedor certo
+
+Depois de saber quando você trocou de provedor, mova os pagamentos lançados no errado. Proprietários e administradores abrem **Banco ▸ Mover pagamentos**.
+
+1. Escolha a conta em que os pagamentos estão agora e a conta em que deveriam estar. As duas precisam estar na contabilidade e ter a mesma moeda.
+2. Escolha as datas dos pagamentos. Você pode limitar a um canal e a um código de forma de pagamento, a faturas sem pedido (uma importação) ou a números de fatura que começam com um texto, como uma série importada.
+3. Clique em **Verificar**. Nada é gravado ainda. Você vê cada pagamento, os dois saldos agora e depois da movimentação, e o dia em que cada mudança entra na contabilidade.
+4. Clique em **Mover**. O lançamento de cada pagamento é estornado e feito de novo na outra conta. Valores, faturas, receita e IVA não mudam.
+
+- Um pagamento de um período de IVA já enviado ou de um exercício fechado é movido no primeiro dia aberto, como qualquer correção. A verificação avisa.
+- Um pagamento que faz parte de um repasse do provedor nessa conta fica nela e é avisado.
+- Pagamentos conciliados com uma transação bancária não ficam em uma conta de provedor, então não aparecem.
+- Executar de novo não move nada duas vezes.
 
 ### Saldo de abertura depois de enviar o IVA
 

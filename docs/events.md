@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-532 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+533 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -408,6 +408,7 @@ Payload (`events.EntityAction`):
 | `invoices.order_rule.applied` | action | A rule made an order's invoice; entity_id is the order. data: rule_id, invoice_id, action (draft, issue), paid (its payment was recorded), emailed. | envelope |
 | `invoices.order_rule.failed` | action | A rule could not finish an order's invoice; the shop was told. entity_id is the order. data: rule_id, invoice_id (empty when none was made), step (create, issue, payment, email), code. | envelope |
 | `invoices.order_rule.held` | action | A rule that issues kept an order's invoice as a draft: a line charges an amount at 0% VAT or without a VAT code, or (reason email_needs_settle) the rule emails without recording the payment and the order is paid. The shop was told. entity_id is the order. data: rule_id, invoice_id, lines (how many 0% lines), reason (only email_needs_settle; absent for 0% lines). | envelope |
+| `invoices.payment.account_changed` | action | A booked payment was moved to another money account (#325, in bulk, owners and admins): its journal entry is reversed and posted again on the new account, on the first open day when its date is in a filed VAT period or closed year. Amount, invoice, revenue and VAT do not change. entity_id is the payment. data: invoice_id, from_account_id, to_account_id (financial accounts) (changes: ledger_account_id). | envelope |
 | `invoices.payment.booked` | action | A payment that waited for its bank transaction was matched with one, or booked on the account it was paid from (a loan, a write-off); entity_id is the payment. data: invoice_id; bank_transaction_id or ledger_account_id. | envelope |
 | `invoices.payment.deleted` | action | A payment recorded by mistake was removed; entity_id is the payment. data: invoice_id, amount_minor_units, balance_minor_units (left to pay after it); bank_transaction_id when it was paid from the bank. | envelope |
 | `invoices.payment.merged` | action | The shop found a payment recorded twice on an invoice and removed the second (invoices.payment.deleted, data: merged_into); its source ids moved onto this one. entity_id is the payment kept (data: invoice_id, merged_id). | envelope |

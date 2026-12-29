@@ -1037,6 +1037,58 @@ paths:
         '409': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/payment-moves/preview:
+    post:
+      operationId: previewPaymentMoves
+      summary: Check which booked payments would move to another money account
+      description: >
+        #325, owners and admins. The invoice payments booked on from_account_id (a financial account) paid on
+        from..to, in its currency, narrowed to orders of the channels and payment methods given, to invoices without
+        an order and to invoice numbers starting with number_prefix; at most 500, oldest first. Each says the day its
+        entries go in the books (books_on: the first open day when paid_on is in a filed VAT period or closed year,
+        locked). A payment in a provider payout stays (PAYMENT_MOVE_IN_PAYOUT). Both balances now and after the
+        move. Nothing is written. 403 for other roles; 422 PAYMENT_MOVE_SAME_ACCOUNT, PAYMENT_MOVE_ACCOUNT_NOT_BOOKED,
+        PAYMENT_MOVE_CURRENCY_DIFFERS, PAYMENT_MOVE_INVALID_RANGE; 404 for an unknown account.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaymentMovesPreviewInput' }
+      responses:
+        '200':
+          description: the payments and the effect on both balances
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaymentMovesPreviewResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/payment-moves:
+    post:
+      operationId: movePayments
+      summary: Move booked payments to another money account
+      description: >
+        #325, owners and admins. Each payment booked on from_account_id and in no provider payout is booked on
+        to_account_id instead; its journal entry is reversed and posted again there (invoices.payment.account_changed).
+        Amounts, invoices, revenue and VAT do not change. Any other payment is reported (PAYMENT_MOVE_IN_PAYOUT,
+        PAYMENT_MOVE_NOT_ON_ACCOUNT) and the rest go on; run again, nothing moves twice. At most 500
+        (422 PAYMENT_MOVE_TOO_MANY); none is 422 PAYMENT_MOVE_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MovePaymentsInput' }
+      responses:
+        '200':
+          description: what was done with each payment, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MovePaymentsResponse' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/order-total-repair:
     get:
       operationId: getOrderTotalRepair
@@ -1277,6 +1329,91 @@ components:
         data:
           type: array
           items: { $ref: '#/components/schemas/PastOrderOutcome' }
+    PaymentMovesPreviewInput:
+      type: object
+      required: [from_account_id, to_account_id, from, to]
+      additionalProperties: false
+      properties:
+        from_account_id: { type: string, description: the financial account the payments are booked on now }
+        to_account_id: { type: string, description: the financial account they move to }
+        from: { type: string, format: date }
+        to: { type: string, format: date, description: Included. }
+        sources:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 40 }
+        payment_methods:
+          type: array
+          maxItems: 50
+          items: { type: string, maxLength: 100 }
+        without_order: { type: boolean, description: only invoices made without an order (an import) }
+        number_prefix: { type: string, maxLength: 50, description: only invoices whose number starts with it }
+    PaymentMoveAccount:
+      type: object
+      required: [id, name, currency, balance_minor, after_minor]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        currency: { type: string }
+        balance_minor: { type: integer, format: int64 }
+        after_minor: { type: integer, format: int64, description: the balance once the payments moved }
+    PaymentMoveCheck:
+      type: object
+      required: [payment_id, invoice_id, invoice_number, paid_on, books_on, locked, amount_minor, currency, movable]
+      properties:
+        payment_id: { type: string }
+        invoice_id: { type: string }
+        invoice_number: { type: string }
+        sales_order_id: { type: string }
+        paid_on: { type: string, format: date }
+        books_on: { type: string, format: date, description: the day its entries go in the books }
+        locked: { type: boolean, description: paid_on is in a filed VAT period or closed year }
+        amount_minor: { type: integer, format: int64 }
+        currency: { type: string }
+        movable: { type: boolean }
+        error_code: { type: string, description: why it stays }
+    PaymentMovesPreview:
+      type: object
+      required: [from_account, to_account, payments, count, total_minor, more]
+      properties:
+        from_account: { $ref: '#/components/schemas/PaymentMoveAccount' }
+        to_account: { $ref: '#/components/schemas/PaymentMoveAccount' }
+        payments:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentMoveCheck' }
+        count: { type: integer, description: payments that would move }
+        total_minor: { type: integer, format: int64 }
+        more: { type: boolean, description: the filter takes more payments than one run does }
+    PaymentMovesPreviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PaymentMovesPreview' }
+    MovePaymentsInput:
+      type: object
+      required: [from_account_id, to_account_id, payment_ids]
+      additionalProperties: false
+      properties:
+        from_account_id: { type: string }
+        to_account_id: { type: string }
+        payment_ids:
+          type: array
+          maxItems: 500
+          items: { type: string }
+    PaymentMoveOutcome:
+      type: object
+      required: [payment_id, ok]
+      properties:
+        payment_id: { type: string }
+        ok: { type: boolean }
+        error_code: { type: string }
+    MovePaymentsResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PaymentMoveOutcome' }
     InvoiceBulkResponse:
       type: object
       required: [data]
