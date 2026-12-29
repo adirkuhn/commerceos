@@ -485,6 +485,7 @@
   "CUSTOMER_PHONE_CODE_USED": "O código já foi usado.",
   "CUSTOMER_PHONE_CODE_TOO_MANY_ATTEMPTS": "Códigos errados demais. Envie um novo.",
   "CUSTOMER_PHONE_CODE_RATE_LIMITED": "Foram enviados códigos demais. Tente de novo em uma hora.",
+  "CUSTOMER_PHONE_LINK_RATE_LIMITED": "Links de WhatsApp demais para este cliente. Tente de novo em uma hora.",
   "CUSTOMER_WHATSAPP_NOT_CONNECTED": "O WhatsApp não está conectado para esta loja.",
   "CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING": "Informe primeiro o número de WhatsApp da loja na conexão do WhatsApp.",
   "CUSTOMER_INVALID_EMAIL": "Informe um e-mail válido.",

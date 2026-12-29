@@ -82,18 +82,53 @@ paths:
   /channel/v1/contacts/whatsapp-links:
     post:
       operationId: sendWhatsAppLink
-      summary: Email the customer a link that confirms their WhatsApp number
+      summary: Make a link that confirms the customer's WhatsApp number
       description: >
         The link (valid 24 hours) opens WhatsApp with a message to the shop;
-        sending it confirms the number it is sent from. 422
-        CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING when the shop has no WhatsApp
-        number set.
+        sending it confirms the number it is sent from.
+
+
+        By default (delivery "email") the link is emailed to the customer's
+        own address and the answer is 202, whether or not the email is a
+        customer's.
+
+
+        With delivery "return" (#374) nothing is emailed: the answer is 200
+        with the link, for the shop's server to send the customer to (one
+        tap from the shop's own order email). This tells the shop's server
+        whether the email is a customer's: url is null when it is not (or
+        the order number names another customer, or the order has not
+        reached CommerceOS yet). The caller must have proven that the person
+        controls the email address, for example with a link signed by the
+        shop and sent to it: whoever sends the message gets their number on
+        that customer. The link is a one-time secret: the answer carries
+        Cache-Control no-store. Ask for it when the customer taps, not when
+        the email is sent. At most 5 links an hour per customer: 429
+        CUSTOMER_PHONE_LINK_RATE_LIMITED (delivery "return" only).
+
+
+        order_number picks the customer of that order among customers who
+        share the email. tracking_channel (whatsapp or both) is set on the
+        customer once the number is confirmed, never before.
+
+
+        422 CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING when the shop has no
+        WhatsApp number set, CUSTOMER_WHATSAPP_NOT_CONNECTED when it has no
+        WhatsApp connection.
       requestBody:
         required: true
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/CustomerRef' }
+            schema: { $ref: '#/components/schemas/WhatsAppLinkInput' }
       responses:
+        '200':
+          description: 'delivery "return": the link, or null for no matching customer.'
+          headers:
+            Cache-Control:
+              schema: { type: string, enum: [no-store] }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WhatsAppLinkResponse' }
         '202': { $ref: '#/components/responses/Accepted' }
         '400': { $ref: '#/components/responses/Error' }
         '401': { $ref: '#/components/responses/Error' }
@@ -147,6 +182,47 @@ components:
     TrackingChannel:
       type: string
       enum: [email, whatsapp, both]
+
+    WhatsAppLinkInput:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        delivery:
+          type: string
+          enum: [email, return]
+          default: email
+          description: email (default) sends the link to the customer; return answers with it.
+        order_number:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The shop's order number; picks that order's customer among those with the email.
+        tracking_channel:
+          type: string
+          enum: [whatsapp, both]
+          description: Set on the customer once the number is confirmed.
+
+    WhatsAppLink:
+      type: object
+      required: [url, expires_at]
+      properties:
+        url:
+          type: string
+          nullable: true
+          description: The wa.me link; null when no customer matches.
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    WhatsAppLinkResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/WhatsAppLink' }
+        error: { nullable: true }
 
     TrackingInput:
       type: object

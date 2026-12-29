@@ -149,7 +149,7 @@ func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcusto
 	customers := repositories.NewCustomerRepo(db)
 	phones := phoneDeps(db, encryptionSecret)
 	return appcustomers.NewChannelContacts(appcustomers.ChannelContactDeps{
-		DB: db, Customers: customers,
+		DB: db, Customers: customers, Orders: OrderCustomers{Orders: repositories.NewSalesOrderRepo(db)},
 		Preference:  appcustomers.NewSetContactPreferenceUseCase(db, customers, repositories.NewCustomerContactChangeRepo(), repositories.NewOutboxRepository(db)),
 		EmailChange: appcustomers.NewRequestEmailChangeUseCase(emailChanges),
 		PhoneLink:   appcustomers.NewCreatePhoneLinkUseCase(phones),

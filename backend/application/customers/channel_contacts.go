@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"gorm.io/gorm"
 
@@ -12,9 +13,17 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-// byEmail finds the customer with an email (nil when none).
+// byEmail finds the customer with an email (nil when none), or by id.
 type byEmail interface {
 	FindByEmail(ctx context.Context, email string) (*customersDomain.Customer, error)
+	FindByID(ctx context.Context, id string) (*customersDomain.Customer, error)
+}
+
+// orderCustomers is who an order belongs to (oms, by its number).
+type orderCustomers interface {
+	// CustomerOfOrder is the id of the customer of the order numbered
+	// number; empty when there is no such order or it has no customer.
+	CustomerOfOrder(ctx context.Context, number string) (string, error)
 }
 
 type preferenceSetter interface {
@@ -26,7 +35,7 @@ type emailChangeRequester interface {
 }
 
 type phoneLinkMaker interface {
-	Execute(ctx context.Context, customerID string) (*PhoneLink, error)
+	ExecuteWith(ctx context.Context, customerID string, opts PhoneLinkOptions) (*PhoneLink, error)
 }
 
 type whatsAppStopper interface {
@@ -35,8 +44,11 @@ type whatsAppStopper interface {
 
 // ChannelContactDeps is what the contact API for a shop's server needs.
 type ChannelContactDeps struct {
-	DB          *gorm.DB
-	Customers   byEmail
+	DB        *gorm.DB
+	Customers byEmail
+	// Orders names the customer of an order, for a WhatsApp link asked
+	// for with an order number (two customers may share an email).
+	Orders      orderCustomers
 	Preference  preferenceSetter
 	EmailChange emailChangeRequester
 	PhoneLink   phoneLinkMaker
@@ -115,24 +127,97 @@ func (s *ChannelContacts) RequestEmailChange(ctx context.Context, email, newEmai
 	return wrapChannel("RequestEmailChange", err)
 }
 
+// LinkRequest names the customer a WhatsApp confirmation link is for, and
+// what it does once it confirms their number (#374).
+type LinkRequest struct {
+	Email string
+	// OrderNumber, when given, picks the order's customer among those with
+	// Email; an order of a customer without Email names no one.
+	OrderNumber string
+	// TrackingChannel (whatsapp or both) is set once the number is
+	// confirmed; empty leaves the customer's choice as it is.
+	TrackingChannel string
+}
+
 // SendWhatsAppLink emails the customer a WhatsApp confirmation link, to
-// their own address: the link is never in the answer.
-func (s *ChannelContacts) SendWhatsAppLink(ctx context.Context, email string) error {
-	if _, err := s.d.Shop.ShopNumber(ctx); err != nil {
-		return fmt.Errorf("channelContacts.SendWhatsAppLink: %w", err)
+// their own address: the link is never in the answer, and nothing in the
+// answer tells whether the email is a customer's (too many links for one
+// customer included).
+func (s *ChannelContacts) SendWhatsAppLink(ctx context.Context, req LinkRequest) error {
+	c, link, err := s.makeLink(ctx, req)
+	if errors.Is(err, customersDomain.ErrPhoneLinkRateLimited) {
+		return nil
 	}
-	c, err := s.find(ctx, email)
-	if err != nil || c == nil {
-		return wrapChannel("SendWhatsAppLink", err)
-	}
-	link, err := s.d.PhoneLink.Execute(ctx, c.ID)
-	if err != nil {
+	if err != nil || link == nil {
 		return wrapChannel("SendWhatsAppLink", err)
 	}
 	subject, body := customersDomain.PhoneLinkMail(link.URL, c.Invoicing.Language)
 	err = s.d.Mail.Send(ctx, messaging.Message{Channel: messaging.ChannelEmail, To: c.Email, Subject: subject, Body: body,
 		Kept: messaging.Kept{CustomerID: c.ID}})
 	return wrapChannel("SendWhatsAppLink", err)
+}
+
+// WhatsAppLink makes the link for the shop's own server to send the
+// customer to (#374): nothing is emailed. Nil when no customer matches.
+// The caller must have proven the person controls the email.
+func (s *ChannelContacts) WhatsAppLink(ctx context.Context, req LinkRequest) (*PhoneLink, error) {
+	_, link, err := s.makeLink(ctx, req)
+	if err != nil {
+		return nil, wrapChannel("WhatsAppLink", err)
+	}
+	return link, nil
+}
+
+// makeLink checks the request, then makes a link for the customer it
+// names; no customer and no link when it names none.
+func (s *ChannelContacts) makeLink(ctx context.Context, req LinkRequest) (*customersDomain.Customer, *PhoneLink, error) {
+	channel, err := customersDomain.ParseLinkTrackingChannel(req.TrackingChannel)
+	if err != nil {
+		return nil, nil, err
+	}
+	address, err := customersDomain.NormalizeEmail(req.Email)
+	if err != nil {
+		return nil, nil, err
+	}
+	if _, err := s.d.Shop.ShopNumber(ctx); err != nil {
+		return nil, nil, err
+	}
+	c, err := s.linkCustomer(ctx, address, strings.TrimSpace(req.OrderNumber))
+	if err != nil || c == nil {
+		return nil, nil, err
+	}
+	link, err := s.d.PhoneLink.ExecuteWith(ctx, c.ID, PhoneLinkOptions{TrackingChannel: channel})
+	if err != nil {
+		return nil, nil, err
+	}
+	return c, link, nil
+}
+
+// linkCustomer is the customer with address, or with orderNumber's
+// customer when given; nil when none.
+func (s *ChannelContacts) linkCustomer(ctx context.Context, address, orderNumber string) (*customersDomain.Customer, error) {
+	if orderNumber == "" {
+		return s.find(ctx, address)
+	}
+	var c *customersDomain.Customer
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		id, err := s.d.Orders.CustomerOfOrder(ctx, orderNumber)
+		if err != nil || id == "" {
+			return err
+		}
+		found, err := s.d.Customers.FindByID(ctx, id)
+		if errors.Is(err, customersDomain.ErrCustomerNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if mail, err := customersDomain.NormalizeEmail(found.Email); err == nil && mail == address {
+			c = found
+		}
+		return nil
+	})
+	return c, err
 }
 
 func (s *ChannelContacts) StopWhatsApp(ctx context.Context, email, actor string) error {

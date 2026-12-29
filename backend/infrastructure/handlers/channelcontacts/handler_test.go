@@ -37,6 +37,7 @@ type stubContacts struct {
 	tenant string
 	err    error
 	view   appcustomers.ContactView
+	link   *appcustomers.PhoneLink
 }
 
 func (s *stubContacts) note(ctx context.Context, call string) error {
@@ -53,8 +54,16 @@ func (s *stubContacts) SetTracking(ctx context.Context, email, channel, actor st
 func (s *stubContacts) RequestEmailChange(ctx context.Context, email, newEmail, actor string) error {
 	return s.note(ctx, "email "+email+" "+newEmail+" "+actor)
 }
-func (s *stubContacts) SendWhatsAppLink(ctx context.Context, email string) error {
-	return s.note(ctx, "link "+email)
+func (s *stubContacts) SendWhatsAppLink(ctx context.Context, req appcustomers.LinkRequest) error {
+	return s.note(ctx, "link "+linkCall(req))
+}
+func (s *stubContacts) WhatsAppLink(ctx context.Context, req appcustomers.LinkRequest) (*appcustomers.PhoneLink, error) {
+	err := s.note(ctx, "return "+linkCall(req))
+	return s.link, err
+}
+
+func linkCall(req appcustomers.LinkRequest) string {
+	return strings.Join(strings.Fields(req.Email+" "+req.OrderNumber+" "+req.TrackingChannel), " ")
 }
 func (s *stubContacts) StopWhatsApp(ctx context.Context, email, actor string) error {
 	return s.note(ctx, "stop "+email+" "+actor)
@@ -152,4 +161,81 @@ func TestChannelContacts_limitedPerShop(t *testing.T) {
 	r := newRouter(t, &stubContacts{}, 1)
 	assert.Equal(t, http.StatusOK, call(r, "server-key", "lookup", `{"email":"ana@example.com"}`).Code)
 	assert.Equal(t, http.StatusTooManyRequests, call(r, "server-key", "lookup", `{"email":"ana@example.com"}`).Code)
+}
+
+// #374: with delivery "return" a shop's server gets the link itself, not
+// cached; nothing is emailed (the email path is not called).
+func TestChannelContacts_returnsTheLink(t *testing.T) {
+	expires := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	s := &stubContacts{link: &appcustomers.PhoneLink{URL: "https://wa.me/31201234567?text=CONFIRM-ABCD2345", ExpiresAt: expires}}
+	r := newRouter(t, s, 100)
+
+	w := call(r, "server-key", "whatsapp-links", `{"email":"ana@example.com","delivery":"return","order_number":"1001","tracking_channel":"both"}`)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"url":"https://wa.me/31201234567?text=CONFIRM-ABCD2345","expires_at":"2026-12-30T10:00:00Z"}}`, w.Body.String())
+	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+	assert.Equal(t, []string{"return ana@example.com 1001 both"}, s.calls)
+	assert.Equal(t, "t-1", s.tenant)
+}
+
+func TestChannelContacts_returnsNoLinkForNoCustomer(t *testing.T) {
+	s := &stubContacts{}
+	r := newRouter(t, s, 100)
+	w := call(r, "server-key", "whatsapp-links", `{"email":"who@example.com","delivery":"return"}`)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.JSONEq(t, `{"data":{"url":null,"expires_at":null}}`, w.Body.String())
+	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
+}
+
+// The default, and delivery "email", stay as they were: 202 and an email.
+func TestChannelContacts_emailDeliveryIsTheDefault(t *testing.T) {
+	s := &stubContacts{}
+	r := newRouter(t, s, 100)
+	for _, body := range []string{`{"email":"ana@example.com"}`, `{"email":"ana@example.com","delivery":"email","tracking_channel":"whatsapp"}`} {
+		w := call(r, "server-key", "whatsapp-links", body)
+		require.Equal(t, http.StatusAccepted, w.Code, w.Body.String())
+		assert.JSONEq(t, `{"data":{"accepted":true}}`, w.Body.String())
+		assert.NotContains(t, w.Body.String(), "wa.me")
+	}
+	assert.Equal(t, []string{"link ana@example.com", "link ana@example.com whatsapp"}, s.calls)
+}
+
+// A storefront key never gets a link (nor any of this API); a missing or
+// wrong key gets the same 401.
+func TestChannelContacts_returnModeKeys(t *testing.T) {
+	s := &stubContacts{link: &appcustomers.PhoneLink{URL: "https://wa.me/x"}}
+	r := newRouter(t, s, 100)
+	body := `{"email":"ana@example.com","delivery":"return"}`
+	w := call(r, "storefront-key", "whatsapp-links", body)
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.Contains(t, w.Body.String(), "API_KEY_SERVER_ONLY")
+	assert.NotContains(t, w.Body.String(), "wa.me")
+	missing, wrong := call(r, "", "whatsapp-links", body), call(r, "wrong", "whatsapp-links", body)
+	assert.Equal(t, http.StatusUnauthorized, missing.Code)
+	assert.Equal(t, missing.Code, wrong.Code)
+	assert.Empty(t, s.calls)
+}
+
+func TestChannelContacts_returnModeRefusals(t *testing.T) {
+	s := &stubContacts{}
+	r := newRouter(t, s, 100)
+	assert.Equal(t, http.StatusBadRequest, call(r, "server-key", "whatsapp-links", `{"email":"ana@example.com","delivery":"sms"}`).Code)
+	assert.Equal(t, http.StatusBadRequest, call(r, "server-key", "whatsapp-links", `{"email":"ana@example.com","tracking_channel":"email"}`).Code,
+		"email alone needs no WhatsApp link")
+
+	for err, want := range map[error]struct {
+		status int
+		code   string
+	}{
+		customersDomain.ErrWhatsAppShopNumberMissing: {http.StatusUnprocessableEntity, "CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING"},
+		customersDomain.ErrWhatsAppNotConnected:      {http.StatusUnprocessableEntity, "CUSTOMER_WHATSAPP_NOT_CONNECTED"},
+		customersDomain.ErrPhoneLinkRateLimited:      {http.StatusTooManyRequests, "CUSTOMER_PHONE_LINK_RATE_LIMITED"},
+	} {
+		s.err = err
+		w := call(r, "server-key", "whatsapp-links", `{"email":"ana@example.com","delivery":"return"}`)
+		assert.Equal(t, want.status, w.Code, err.Error())
+		assert.Contains(t, w.Body.String(), want.code)
+		assert.NotContains(t, w.Body.String(), "wa.me")
+	}
 }
