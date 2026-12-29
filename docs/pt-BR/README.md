@@ -1,4 +1,4 @@
-<!-- source: 0367e7c9d970 -->
+<!-- source: 1d6208415fe1 -->
 # Documentação do CommerceOS
 
 O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, envio, faturas e contabilidade em um só lugar.
@@ -14,6 +14,14 @@ O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, 
 - [Mensagens de reembolso](refund-messages.md): um e-mail por reembolso, total ou parcial, com a nota de crédito quando emitida
 - [Mensagens do pacote](parcel-messages.md): um e-mail ou WhatsApp por pacote e etapa, da etiqueta à entrega
 - [Preferências de contato do cliente](customer-contact.md): atualizações de envio por e-mail ou WhatsApp, números confirmados, histórico de contato
+
+## Contabilidade
+
+- [Contabilidade](bookkeeping/README.md): todos os guias de contabilidade (em inglês)
+- [Declaração de IVA](bookkeeping/vat-return.md): a declaração de cada período, seus quadros e registros, envio, correções, ICP e OSS (em inglês)
+- [A classificar](bookkeeping/to-classify.md): a conta transitória zerada (em inglês)
+- [Sócios](bookkeeping/owners.md) e [imposto de renda](bookkeeping/income-tax.md): sócios, a divisão do lucro e os valores das declarações (em inglês)
+- [Importação do Moneybird](bookkeeping/moneybird-import.md): trazer uma administração do Moneybird para a contabilidade (em inglês)
 
 ## Manter o servidor
 

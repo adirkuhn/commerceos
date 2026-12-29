@@ -14,6 +14,14 @@ CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shi
 - [Parcel messages](parcel-messages.md): one email or WhatsApp per parcel and stage, from label to delivery
 - [Customer contact preferences](customer-contact.md): shipment updates by email or WhatsApp, confirmed numbers, contact history
 
+## Bookkeeping
+
+- [Bookkeeping](bookkeeping/README.md): every bookkeeping guide
+- [VAT return](bookkeeping/vat-return.md): each period's return, its boxes and their records, filing, corrections, ICP and OSS
+- [To classify](bookkeeping/to-classify.md): the suspense account worked down to zero
+- [Owners](bookkeeping/owners.md) and [income tax](bookkeeping/income-tax.md): partners, the profit split and the figures for their returns
+- [Moneybird import](bookkeeping/moneybird-import.md): bring a Moneybird administration into the books
+
 ## Running a server
 
 - [Deployment](deploy.md): install, release and roll back
