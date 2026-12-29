@@ -10,10 +10,15 @@ import (
 )
 
 type Config struct {
-	DBDsn     string
-	HTTPPort  string
-	NatsURL   string
-	JWTSecret string
+	// TrustedProxies are the proxies (CIDR ranges or addresses) whose
+	// X-Forwarded-For names the client: TRUSTED_PROXIES, comma separated,
+	// "none" for no proxy. Defaults to the private and loopback ranges,
+	// where Traefik reaches the API over a Docker network.
+	TrustedProxies []string
+	DBDsn          string
+	HTTPPort       string
+	NatsURL        string
+	JWTSecret      string
 	// IntegrationsEncryptionSecret encrypts stored third-party credentials
 	// (e.g. WooCommerce consumer secrets) at rest — see internal/crypto.
 	IntegrationsEncryptionSecret string
@@ -84,6 +89,7 @@ func Load() Config {
 	_ = godotenv.Load()
 
 	return Config{
+		TrustedProxies:               trustedProxies(os.Getenv("TRUSTED_PROXIES")),
 		DBDsn:                        mustEnv("DB_DSN"),
 		HTTPPort:                     envOr("HTTP_PORT", "8080"),
 		NatsURL:                      mustEnv("NATS_URL"),
@@ -134,4 +140,25 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// defaultTrustedProxies: loopback and the private ranges, where a Docker
+// network puts the proxy. A client from the internet is never in them.
+var defaultTrustedProxies = []string{"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"}
+
+func trustedProxies(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	switch raw {
+	case "":
+		return append([]string(nil), defaultTrustedProxies...)
+	case "none":
+		return nil
+	}
+	var out []string
+	for _, p := range strings.Split(raw, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

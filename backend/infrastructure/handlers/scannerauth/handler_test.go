@@ -47,7 +47,7 @@ func newTestRouter(h *scannerauth.Handler) *gin.Engine {
 }
 
 func newHandler(claim *stubClaimPairingCode) *scannerauth.Handler {
-	return scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(10, time.Minute))
+	return scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(10, time.Minute), middleware.NewIPRateLimiter(100, time.Minute))
 }
 
 func doRequest(rg *gin.Engine, path string, body any) *httptest.ResponseRecorder {
@@ -80,7 +80,7 @@ func TestClaimPairingCodeHandler_invalidCodeReturns422(t *testing.T) {
 
 func TestClaimPairingCodeHandler_rateLimitsRepeatedAttemptsFromSameIP(t *testing.T) {
 	claim := &stubClaimPairingCode{err: iamDomain.ErrPairingCodeInvalid}
-	h := scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(3, time.Minute))
+	h := scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(3, time.Minute), middleware.NewIPRateLimiter(100, time.Minute))
 	router := newTestRouter(h)
 
 	var last *httptest.ResponseRecorder
@@ -111,7 +111,7 @@ func TestClaimPairingCodeByTokenHandler_invalidTokenReturns422(t *testing.T) {
 
 func TestClaimPairingCodeByTokenHandler_notRateLimited(t *testing.T) {
 	claim := &stubClaimPairingCode{byTokenErr: iamDomain.ErrPairingCodeInvalid}
-	h := scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(3, time.Minute))
+	h := scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(3, time.Minute), middleware.NewIPRateLimiter(100, time.Minute))
 	router := newTestRouter(h)
 
 	var last *httptest.ResponseRecorder
@@ -120,4 +120,41 @@ func TestClaimPairingCodeByTokenHandler_notRateLimited(t *testing.T) {
 	}
 
 	assert.Equal(t, http.StatusUnprocessableEntity, last.Code, "token path must never be rate-limited -- unguessable within TTL")
+}
+
+// A digit code is one of 10^6. Next to the per-IP limit, all clients
+// together get a fixed number of tries per window, so many addresses
+// cannot share out the guessing.
+func TestClaimPairingCodeHandler_limitsAllClientsTogether(t *testing.T) {
+	claim := &stubClaimPairingCode{err: iamDomain.ErrPairingCodeInvalid}
+	h := scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(10, time.Minute), middleware.NewIPRateLimiter(2, time.Minute))
+	router := newTestRouter(h)
+
+	codes := []int{}
+	for _, ip := range []string{"203.0.113.1", "203.0.113.2", "203.0.113.3"} {
+		var buf bytes.Buffer
+		require.NoError(t, json.NewEncoder(&buf).Encode(map[string]any{"code": "000000"}))
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/iam/scanner-pairing/claim", &buf)
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = ip + ":5000"
+		w := httptest.NewRecorder()
+		router.ServeHTTP(w, req)
+		codes = append(codes, w.Code)
+	}
+
+	assert.Equal(t, []int{http.StatusUnprocessableEntity, http.StatusUnprocessableEntity, http.StatusTooManyRequests}, codes)
+}
+
+// The QR/barcode token cannot be guessed: it keeps working when the digit
+// codes are used up.
+func TestClaimPairingCodeByTokenHandler_notLimitedByTheDigitCodeCap(t *testing.T) {
+	claim := &stubClaimPairingCode{err: iamDomain.ErrPairingCodeInvalid, byTokenOut: "signed-jwt-token"}
+	h := scannerauth.NewHandler(claim, middleware.NewIPRateLimiter(10, time.Minute), middleware.NewIPRateLimiter(1, time.Minute))
+	router := newTestRouter(h)
+	doRequest(router, "/api/v1/iam/scanner-pairing/claim", map[string]any{"code": "000000"})
+	require.Equal(t, http.StatusTooManyRequests, doRequest(router, "/api/v1/iam/scanner-pairing/claim", map[string]any{"code": "000001"}).Code)
+
+	w := doRequest(router, "/api/v1/iam/scanner-pairing/claim-token", map[string]any{"token": "opaque-abc"})
+
+	assert.Equal(t, http.StatusOK, w.Code)
 }

@@ -85,3 +85,32 @@ func TestLoad_privateFilesHaveTheirOwnBucketAndDirectory(t *testing.T) {
 	assert.Equal(t, "shop-documents", cfg.S3PrivateBucket)
 	assert.Equal(t, "/data/documents", cfg.MediaPrivateDir)
 }
+
+// The client IP behind Traefik comes from X-Forwarded-For, trusted only from
+// a proxy: by default the private and loopback ranges Docker networks use.
+func TestLoad_trustedProxiesDefaultToPrivateAndLoopbackRanges(t *testing.T) {
+	setRequiredEnv(t)
+
+	cfg := Load()
+
+	assert.Equal(t, []string{"127.0.0.0/8", "::1/128", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"}, cfg.TrustedProxies)
+}
+
+func TestLoad_trustedProxiesAreReadFromTheEnvironment(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("TRUSTED_PROXIES", " 172.18.0.0/16 , 10.1.2.3 ")
+
+	cfg := Load()
+
+	assert.Equal(t, []string{"172.18.0.0/16", "10.1.2.3"}, cfg.TrustedProxies)
+}
+
+// "none": no proxy in front, the TCP peer is the client.
+func TestLoad_trustedProxiesNoneTrustsNoProxy(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("TRUSTED_PROXIES", "none")
+
+	cfg := Load()
+
+	assert.Empty(t, cfg.TrustedProxies)
+}

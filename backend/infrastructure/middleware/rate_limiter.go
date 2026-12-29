@@ -15,6 +15,9 @@ type IPRateLimiter struct {
 	max      int
 	interval time.Duration
 	now      func() time.Time
+	// nextSweep: when the next Allow drops the keys whose window ended, so
+	// a client changing its key on every attempt cannot grow the map.
+	nextSweep time.Time
 }
 
 type rateWindow struct {
@@ -33,6 +36,14 @@ func (l *IPRateLimiter) Allow(key string) bool {
 	defer l.mu.Unlock()
 
 	now := l.now()
+	if now.After(l.nextSweep) {
+		for k, w := range l.attempts {
+			if now.After(w.resetAt) {
+				delete(l.attempts, k)
+			}
+		}
+		l.nextSweep = now.Add(l.interval)
+	}
 	w, ok := l.attempts[key]
 	if !ok || now.After(w.resetAt) {
 		w = &rateWindow{resetAt: now.Add(l.interval)}
