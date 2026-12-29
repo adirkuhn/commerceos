@@ -24,7 +24,8 @@ import { VatView } from '../journal/vat/VatView'
 import { entityPath } from '../entities/entityTypes'
 
 // Bookkeeping, with a side navigation in four groups:
-//   VAT: the returns at /bookkeeping (one period's at /bookkeeping/vat/<id>;
+//   VAT: the returns at /bookkeeping (one period's at /bookkeeping/vat/<id>,
+//     a box's records at /bookkeeping/vat/<id>/boxes/<box>;
 //     /bookkeeping/vat still opens the list) and OSS at /bookkeeping/vat/oss;
 //   Reports: the balance sheet at /bookkeeping/reports, the others at
 //     /bookkeeping/reports/<profit|debtors|creditors|stock|auditfile>;

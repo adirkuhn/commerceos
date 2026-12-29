@@ -65,7 +65,7 @@ async function standIn(page: Page) {
     }
     if (path.includes('/boxes/')) {
       return json(route, 200, { data: [{ entry_id: 'e1', entry_date: '2026-04-02', description: '2026-0001', account_code: '8000', account_name: 'Sales',
-        vat_code_name: '21% VAT', side: 'base', amount_minor: -100000 }], error: null })
+        vat_code_name: '21% VAT', side: 'base', amount_minor: -100000 }], meta: { total: 1, cancelled: 2, page: 1, per_page: 50 }, error: null })
     }
     if (path.endsWith(`${Q2}/file`)) { state.filed.push(Q2); return json(route, 200, { data: ret(Q2), error: null }) }
     if (path.endsWith(`${Q1}/correction`)) { state.corrected = true; return json(route, 200, { data: ret(Q1), error: null }) }
@@ -93,8 +93,13 @@ test.describe('vat returns', () => {
 
     await page.getByRole('table').getByRole('row').nth(1).click()
     await expect(page.getByText('Sales taxed at the standard rate')).toBeVisible()
-    await page.getByRole('button', { name: /Sales taxed at the standard rate/ }).click()
+    await page.getByRole('link', { name: /Sales taxed at the standard rate/ }).click()
+    await expect(page).toHaveURL(new RegExp(`/bookkeeping/vat/${Q2}/boxes/1a$`))
     await expect(page.getByRole('button', { name: '2026-0001' })).toBeVisible()
+    await page.getByRole('checkbox', { name: 'Show 2 cancelled records' }).click()
+    await expect(page).toHaveURL(/cancelled=true/)
+    await page.screenshot({ path: 'e2e-screenshots/vat-box-records.png', fullPage: true })
+    await page.getByRole('link', { name: /VAT return$/ }).click()
     await page.getByRole('button', { name: 'Mark as filed' }).click()
     await page.getByRole('dialog').getByRole('button', { name: 'Mark as filed' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)

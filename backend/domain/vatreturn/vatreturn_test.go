@@ -167,6 +167,12 @@ func TestQuarter(t *testing.T) {
 	assert.ErrorIs(t, err, vatreturn.ErrInvalidQuarter)
 }
 
+func TestBoxSides(t *testing.T) {
+	assert.Equal(t, []vatreturn.Side{vatreturn.Base, vatreturn.Payable}, vatreturn.Box1a.Sides())
+	assert.Equal(t, []vatreturn.Side{vatreturn.Base}, vatreturn.Box1e.Sides())
+	assert.Equal(t, []vatreturn.Side{vatreturn.Input}, vatreturn.Box5b.Sides())
+}
+
 func TestBoxCounts(t *testing.T) {
 	assert.True(t, vatreturn.Box5b.Counts(vatreturn.Input))
 	assert.False(t, vatreturn.Box5b.Counts(vatreturn.Base))

@@ -239,41 +239,61 @@ type vatLineModel struct {
 	Amount      int64
 }
 
-func (r *VATReturnRepo) Lines(ctx context.Context, p vatreturn.Period, correction bool, b vatreturn.Box) ([]vatreturn.Line, error) {
+// boxLinesSQL are the lines of a box as "marked", from the entries the
+// condition put in its place picks. A line is cancelled when its entry
+// and that entry's reversal are both listed: a reversal negates every
+// line of its entry, so the two add up to nothing. A reversal whose entry
+// is in another period is not.
+const boxLinesSQL = `WITH listed AS MATERIALIZED (
+		SELECT e.id AS entry_id, e.reverses_entry_id, e.entry_date, e.created_at, l.position, e.description,
+			COALESCE(e.source_type, rv.source_type) AS source_type, COALESCE(e.source_id, rv.source_id)::text AS source_id,
+			a.code AS account_code, a.name AS account_name, c.name AS code_name, ` + sideSQL + ` AS side, l.amount_minor AS amount
+		` + vatLinesFrom + `
+		WHERE c.country IS NULL AND c.boxes @> jsonb_build_array(CAST(@box AS text)) AND ` + sideSQL + ` IN @sides AND %s
+	), marked AS (
+		SELECT listed.*, entry_id IN (SELECT reverses_entry_id FROM listed WHERE reverses_entry_id IS NOT NULL)
+			OR COALESCE(reverses_entry_id IN (SELECT entry_id FROM listed), false) AS cancelled
+		FROM listed
+	) `
+
+func (r *VATReturnRepo) Lines(ctx context.Context, p vatreturn.Period, q vatreturn.LineQuery) (vatreturn.LinePage, error) {
+	none := vatreturn.LinePage{}
 	tx, err := r.tx(ctx)
 	if err != nil {
-		return nil, err
+		return none, err
 	}
-	q := `SELECT e.id AS entry_id, e.entry_date, e.description, COALESCE(e.source_type, rv.source_type) AS source_type,
-		COALESCE(e.source_id, rv.source_id)::text AS source_id, a.code AS account_code, a.name AS account_name, c.name AS code_name,
-		` + sideSQL + ` AS side, l.amount_minor AS amount ` + vatLinesFrom + `
-		WHERE c.country IS NULL AND c.boxes @> jsonb_build_array(CAST(@box AS text)) AND `
 	args, err := vatArgs(ctx, p.Start, p.End)
-	if err == nil && correction {
+	picked := inPeriod
+	if err == nil && q.Correction {
+		picked = changesPeriod
 		err = addLock(tx, args)
 	}
 	if err != nil {
-		return nil, vatErr("Lines", err)
+		return none, vatErr("Lines", err)
 	}
-	args["box"] = string(b)
-	if correction {
-		q += changesPeriod
-	} else {
-		q += inPeriod
+	args["box"], args["sides"] = string(q.Box), q.Box.Sides()
+	with := fmt.Sprintf(boxLinesSQL, picked)
+
+	var n struct{ Live, Cancelled int }
+	if err := tx.Raw(with+`SELECT count(*) FILTER (WHERE NOT cancelled) AS live, count(*) FILTER (WHERE cancelled) AS cancelled FROM marked`, args).
+		Scan(&n).Error; err != nil {
+		return none, vatErr("Lines", err)
 	}
+	out := vatreturn.LinePage{Lines: []vatreturn.Line{}, Total: n.Live, Cancelled: n.Cancelled}
+	if q.IncludeCancelled {
+		out.Total += n.Cancelled
+	}
+
+	args["all"], args["limit"], args["offset"] = q.IncludeCancelled, q.PerPage, (q.Page-1)*q.PerPage
 	var ms []vatLineModel
-	if err := tx.Raw(q+` ORDER BY e.entry_date, e.created_at, l.position`, args).Scan(&ms).Error; err != nil {
-		return nil, vatErr("Lines", err)
+	if err := tx.Raw(with+`SELECT * FROM marked WHERE @all OR NOT cancelled
+		ORDER BY entry_date, created_at, entry_id, position LIMIT @limit OFFSET @offset`, args).Scan(&ms).Error; err != nil {
+		return none, vatErr("Lines", err)
 	}
-	out := []vatreturn.Line{}
 	for _, m := range ms {
-		side := vatreturn.Side(m.Side)
-		if !b.Counts(side) {
-			continue
-		}
-		out = append(out, vatreturn.Line{EntryID: m.EntryID, EntryDate: calendarDay(m.EntryDate), Description: m.Description,
+		out.Lines = append(out.Lines, vatreturn.Line{EntryID: m.EntryID, EntryDate: calendarDay(m.EntryDate), Description: m.Description,
 			SourceType: derefString(m.SourceType), SourceID: derefString(m.SourceID), AccountCode: m.AccountCode, AccountName: m.AccountName,
-			VATCodeName: m.CodeName, Side: side, AmountMinor: m.Amount})
+			VATCodeName: m.CodeName, Side: vatreturn.Side(m.Side), AmountMinor: m.Amount})
 	}
 	return out, nil
 }

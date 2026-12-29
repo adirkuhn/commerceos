@@ -78,6 +78,19 @@ export interface VatBoxLine {
   amount_minor: number
 }
 
+/** A page of a box's records; cancelled counts those that cancel out, listed or not. */
+export interface VatBoxLinesPage {
+  data: VatBoxLine[]
+  meta: { total: number; cancelled: number; page: number; per_page: number }
+}
+
+export interface VatBoxLinesQuery {
+  correction: boolean
+  include_cancelled: boolean
+  page: number
+  per_page: number
+}
+
 export interface IcpLine {
   country: string
   vat_number: string

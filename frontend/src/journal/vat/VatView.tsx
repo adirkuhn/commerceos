@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import clsx from 'clsx'
-import { AlertTriangle, ChevronDown, ChevronRight, Download, Lock, LockOpen } from 'lucide-react'
+import { AlertTriangle, ChevronRight, Download, Lock, LockOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { apiErrorText } from '../../api/apiErrorText'
 import { Dialog } from '../../components/common/Dialog'
 import { Money } from '../../format/amountVisibility'
@@ -9,22 +10,18 @@ import { useDateFormat } from '../../format/DateFormatProvider'
 import { backdrop, errorCodeText, input, overlay, panel, primary, secondary } from '../../bank/ui'
 import { BooksHeader } from '../BooksHeader'
 import { booksPath } from '../booksNav'
-import { sourceEntity } from '../posting'
 import { EntityHoverCard } from '../../entities/EntityHoverCard'
 import { entityPath } from '../../entities/entityTypes'
-import type { PostingSourceType } from '../types'
-import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, fileVatReturnsElsewhere, getIcp, getVatReturn, listBoxLines, listVatReturns } from './api'
+import { exportIcp, exportVatReturn, fileVatCorrection, fileVatReturn, fileVatReturnsElsewhere, getIcp, getVatReturn, listVatReturns } from './api'
+import { boxPath, parseVatPath } from './boxPath'
+import { Euros } from './Euros'
 import { OssView } from './OssView'
+import { VatBoxPage } from './VatBoxPage'
 import { useLookupAvailability } from '../../lookups/useLookupAvailability'
-import { TURNOVER_ONLY, VAT_ONLY, type IcpLine, type IcpListing, type VatBoxes, type VatBoxLine, type VatBoxName, type VatPeriodRef, type VatReturn, type VatReturnStatus, type VatReturnSummary } from './types'
+import { TURNOVER_ONLY, VAT_ONLY, type IcpLine, type IcpListing, type VatBoxes, type VatBoxName, type VatPeriodRef, type VatReturn, type VatReturnStatus, type VatReturnSummary } from './types'
 
 const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label text-left'
 const DOC_LANGS = ['nl', 'en', 'pt-BR'] as const
-
-// Whole euros of a box, shown like any amount.
-function Euros({ n }: { n: number }) {
-  return <Money minor={n * 100} currency="EUR" />
-}
 
 // StatusBadge: elsewhere marks a filed return filed outside CommerceOS.
 export function StatusBadge({ status, elsewhere = false }: { status: VatReturnStatus; elsewhere?: boolean }) {
@@ -39,17 +36,20 @@ export function StatusBadge({ status, elsewhere = false }: { status: VatReturnSt
 
 // VAT (/bookkeeping/vat): the VAT returns per period, newest first, and
 // the one-stop shop (/bookkeeping/vat/oss); a period's return at
-// /bookkeeping/vat/<id>. Owners and admins file; everyone reads. Only the
+// /bookkeeping/vat/<id>, the records of one of its boxes at
+// /bookkeeping/vat/<id>/boxes/<box>. Owners and admins file; everyone reads. Only the
 // owner marks the returns filed before CommerceOS.
 export function VatView({ token, canPost, isOwner, path, navigate }: {
   token: string
   canPost: boolean
   isOwner: boolean
-  // path is what follows /bookkeeping/vat: '', 'oss' or a period id.
+  // path is what follows /bookkeeping/vat: '', 'oss', a period id or
+  // <period id>/boxes/<box>.
   path: string
   navigate: (to: string) => void
 }) {
   const sub = path === 'oss' ? 'oss' : 'returns'
+  const { periodId, box } = parseVatPath(path)
   return (
     <div className="flex flex-col h-full overflow-auto">
       <BooksHeader page={sub === 'oss' ? 'oss' : 'vatReturns'} />
@@ -57,8 +57,9 @@ export function VatView({ token, canPost, isOwner, path, navigate }: {
       {sub === 'returns' && path === '' && (
         <ReturnsList token={token} isOwner={isOwner} onOpen={id => navigate(`/bookkeeping/vat/${encodeURIComponent(id)}`)} />
       )}
-      {sub === 'returns' && path !== '' && (
-        <ReturnPage key={path} token={token} id={path} canPost={canPost} onBack={() => navigate(booksPath('vatReturns'))} navigate={navigate} />
+      {sub === 'returns' && box && <VatBoxPage key={path} token={token} periodId={periodId} box={box} navigate={navigate} />}
+      {sub === 'returns' && path !== '' && !box && (
+        <ReturnPage key={periodId} token={token} id={periodId} canPost={canPost} onBack={() => navigate(booksPath('vatReturns'))} navigate={navigate} />
       )}
     </div>
   )
@@ -259,7 +260,7 @@ function ReturnPage({ token, id, canPost, onBack, navigate }: {
         {ret.filed_elsewhere ? t('vat.elsewhere.hint') : ret.status === 'filed' ? t('vat.filedHint') : t('vat.fileHint')}
       </p>
 
-      <BoxesTable token={token} id={id} boxes={ret.boxes} payable={!ret.filed_elsewhere} navigate={navigate} />
+      <BoxesTable id={id} boxes={ret.boxes} payable={!ret.filed_elsewhere} />
 
       {ret.correction && (
         <section className={clsx('rounded-xl border p-3 space-y-2', ret.correction.needs_suppletie ? 'border-warning/50 bg-warning/5' : 'border-line bg-raised')}>
@@ -268,7 +269,7 @@ function ReturnPage({ token, id, canPost, onBack, navigate }: {
             {t('vat.correctionIntro', { count: ret.correction.entries })}{' '}
             {ret.correction.needs_suppletie ? t('vat.suppletieHint') : t('vat.nextReturnHint')}
           </p>
-          <BoxesTable token={token} id={id} boxes={ret.correction.boxes} correction navigate={navigate} />
+          <BoxesTable id={id} boxes={ret.correction.boxes} correction />
           {canPost && <button type="button" className={primary} onClick={() => setConfirm('correction')}>{t('vat.fileCorrection')}</button>}
         </section>
       )}
@@ -307,30 +308,16 @@ function boxCells(box: VatBoxName) {
   return { turnover: !VAT_ONLY.includes(box), vat: !TURNOVER_ONLY.includes(box) }
 }
 
-// BoxesTable: payable off leaves out the total to pay (5g), for a return
+// BoxesTable: the boxes and their amounts, each linking to the page of its
+// records. payable off leaves out the total to pay (5g), for a return
 // filed elsewhere, whose amounts were not paid from here.
-function BoxesTable({ token, id, boxes, correction = false, payable = true, navigate }: {
-  token: string
+function BoxesTable({ id, boxes, correction = false, payable = true }: {
   id: string
   boxes: VatBoxes
   correction?: boolean
   payable?: boolean
-  navigate: (to: string) => void
 }) {
   const { t } = useTranslation('journal')
-  const [open, setOpen] = useState<VatBoxName | null>(null)
-  const [lines, setLines] = useState<VatBoxLine[] | null>(null)
-
-  function toggle(box: VatBoxName) {
-    if (open === box) {
-      setOpen(null)
-      return
-    }
-    setOpen(box)
-    setLines(null)
-    listBoxLines(token, id, box, correction).then(setLines).catch(() => setLines([]))
-  }
-
   const total = (label: string, code: string, n: number, strong = false) => (
     <tr className={clsx('border-t border-line', strong && 'font-semibold text-ink')}>
       <td className="px-3 py-2 font-mono text-ink-3">{code}</td>
@@ -359,22 +346,13 @@ function BoxesTable({ token, id, boxes, correction = false, payable = true, navi
                 <tr className="border-b border-line/60">
                   <td className="px-3 py-1.5 font-mono text-ink-3">{b.box}</td>
                   <td className="px-3 py-1.5">
-                    <button type="button" aria-expanded={open === b.box} onClick={() => toggle(b.box)} className="inline-flex items-center gap-1 text-left text-ink hover:underline">
-                      {open === b.box ? <ChevronDown size={12} /> : <ChevronRight size={12} />} {t(`vat.boxes.${b.box}`)}
-                    </button>
+                    <Link to={boxPath(id, b.box, correction)} className="inline-flex items-center gap-1 text-left text-ink hover:underline">
+                      {t(`vat.boxes.${b.box}`)} <ChevronRight size={12} />
+                    </Link>
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{cells.turnover ? <Euros n={b.turnover} /> : null}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{cells.vat ? <Euros n={b.vat} /> : null}</td>
                 </tr>
-                {open === b.box && (
-                  <tr className="bg-sunken">
-                    <td colSpan={4} className="px-3 py-2">
-                      {lines === null && <p className="text-2xs text-ink-4">{t('vat.loadingLines')}</p>}
-                      {lines && lines.length === 0 && <p className="text-2xs text-ink-4">{t('vat.noLines')}</p>}
-                      {lines && lines.length > 0 && <BoxLines lines={lines} navigate={navigate} />}
-                    </td>
-                  </tr>
-                )}
               </Fragment>
             )
           })}
@@ -382,37 +360,6 @@ function BoxesTable({ token, id, boxes, correction = false, payable = true, navi
         </tbody>
       </table>
     </div>
-  )
-}
-
-function BoxLines({ lines, navigate }: { lines: VatBoxLine[]; navigate: (to: string) => void }) {
-  const { t } = useTranslation('journal')
-  const { formatDate } = useDateFormat()
-  return (
-    <table className="w-full text-2xs">
-      <tbody>
-        {lines.map((l, i) => {
-          // The document the line was booked from, else its entry.
-          const record = (l.source_type && l.source_id ? sourceEntity(l.source_type as PostingSourceType, l.source_id) : null)
-            ?? { type: 'journal-entry' as const, id: l.entry_id }
-          return (
-            <tr key={`${l.entry_id}-${i}`}>
-              <td className="py-1 pr-3 whitespace-nowrap text-ink-3">{formatDate(l.entry_date)}</td>
-              <td className="py-1 pr-3">
-                <EntityHoverCard type={record.type} id={record.id}>
-                  <button type="button" className="text-accent hover:underline" onClick={() => navigate(entityPath(record.type, record.id))}>
-                    {l.description || t('vat.entry')}
-                  </button>
-                </EntityHoverCard>
-              </td>
-              <td className="py-1 pr-3 text-ink-3"><span className="font-mono">{l.account_code}</span> {l.account_name}</td>
-              <td className="py-1 pr-3 text-ink-3">{l.vat_code_name}</td>
-              <td className="py-1 text-right tabular-nums"><Money minor={l.amount_minor} currency="EUR" /></td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
   )
 }
 

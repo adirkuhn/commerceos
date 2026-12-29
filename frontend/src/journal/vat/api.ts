@@ -2,7 +2,7 @@ import { codedRequest } from '../../settings/codedRequest'
 import { CodedApiError } from '../../api/codedApiError'
 import { appEnv } from '../../config/appEnv'
 import { downloadBlob } from '../../newsletter/download'
-import type { IcpListing, Oss, OssQuarter, OssRate, VatBoxLine, VatBoxName, VatReturn, VatReturnSummary } from './types'
+import type { IcpListing, Oss, OssQuarter, OssRate, VatBoxLinesPage, VatBoxLinesQuery, VatBoxName, VatReturn, VatReturnSummary } from './types'
 
 const api = () => appEnv().VITE_API_BASE_URL
 const period = (id: string) => `${api()}/vat-returns/${encodeURIComponent(id)}`
@@ -33,8 +33,13 @@ export function fileVatCorrection(token: string, id: string): Promise<VatReturn>
   return codedRequest<VatReturn>('POST', `${period(id)}/correction`, token)
 }
 
-export function listBoxLines(token: string, id: string, box: VatBoxName, correction = false): Promise<VatBoxLine[]> {
-  return codedRequest<VatBoxLine[]>('GET', `${period(id)}/boxes/${box}/lines${correction ? '?correction=true' : ''}`, token)
+/** A page of the records counted in a box, oldest first. */
+export async function listBoxLines(token: string, id: string, box: VatBoxName, q: VatBoxLinesQuery): Promise<VatBoxLinesPage> {
+  const query = new URLSearchParams(Object.entries(q).map(([k, v]) => [k, String(v)]))
+  const res = await fetch(`${period(id)}/boxes/${box}/lines?${query}`, { headers: { Authorization: `Bearer ${token}` } })
+  const envelope = await res.json().catch(() => null)
+  if (!res.ok || !envelope || envelope.error) throw CodedApiError.fromEnvelope(envelope?.error ?? null, res.status)
+  return { data: envelope.data, meta: envelope.meta }
 }
 
 export function getIcp(token: string, id: string): Promise<IcpListing> {

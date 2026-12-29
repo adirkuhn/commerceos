@@ -403,10 +403,10 @@ func (s *Service) FileCorrection(ctx context.Context, id string) (Detail, error)
 	return out, err
 }
 
-// BoxLines lists the journal lines counted in box b of period id's
-// return, or with correction set, of its pending correction.
-func (s *Service) BoxLines(ctx context.Context, id string, b vatreturn.Box, correction bool) ([]vatreturn.Line, error) {
-	var out []vatreturn.Line
+// BoxLines is a page of the journal lines counted in a box of period
+// id's return, or of its pending correction.
+func (s *Service) BoxLines(ctx context.Context, id string, q vatreturn.LineQuery) (vatreturn.LinePage, error) {
+	var out vatreturn.LinePage
 	err := s.run(ctx, "vatReturnBoxLines", func(ctx context.Context) error {
 		ps, err := s.d.Store.Periods(ctx)
 		if err != nil {
@@ -416,7 +416,7 @@ func (s *Service) BoxLines(ctx context.Context, id string, b vatreturn.Box, corr
 		if err != nil {
 			return err
 		}
-		out, err = s.d.Store.Lines(ctx, p, correction, b)
+		out, err = s.d.Store.Lines(ctx, p, q)
 		return err
 	})
 	return out, err
