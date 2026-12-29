@@ -36,11 +36,11 @@ func day(m time.Month, d int) time.Time { return time.Date(2026, m, d, 0, 0, 0, 
 const acc = "6f1c3b8e-0000-4000-8000-000000000001"
 
 type fake struct {
-	dates    []time.Time
-	ranges   []statements.Range
-	side     appstatements.Side
-	lang     string
-	err      error
+	dates  []time.Time
+	ranges []statements.Range
+	side   appstatements.Side
+	lang   string
+	err    error
 }
 
 func section(t ledger.Type, cols int, v int64) statements.Section {
@@ -102,7 +102,7 @@ func do(t *testing.T, f *fake, path string) *httptest.ResponseRecorder {
 	g.Use(middleware.JWT([]byte(secret)))
 	handler.Mount(g, handler.NewHandler(f).WithStock(f).WithFinancial(f).WithAssets(f))
 	req := httptest.NewRequest(http.MethodGet, path, nil)
-	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t-1", Role: middleware.RoleCustomerUser,
+	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte(secret))
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "Bearer "+tok)

@@ -16,7 +16,7 @@ import (
 )
 
 func editSession() *theme.Session {
-	return &theme.Session{ThemeID: themeID, TenantID: "tenant-1", UserID: "00000000-0000-4000-8000-000000000001", Purpose: theme.PurposeEdit, Locale: locale.Dutch}
+	return &theme.Session{ThemeID: themeID, TenantID: "00000000-0000-4000-8000-0000000000a1", UserID: "00000000-0000-4000-8000-000000000001", Purpose: theme.PurposeEdit, Locale: locale.Dutch}
 }
 
 // ── editor ──
@@ -37,7 +37,7 @@ func TestEditor_openDraftRunsAsTheSessionTenant(t *testing.T) {
 	assert.Equal(t, channelID, data["sales_channel_id"])
 	assert.EqualValues(t, 3, data["version"].(map[string]any)["revision"])
 	assert.Equal(t, "nl", data["locale"], "the editor speaks the language its session was opened in")
-	assert.Equal(t, "tenant-1", tenant.IDFromContext(s.gotCtx))
+	assert.Equal(t, "00000000-0000-4000-8000-0000000000a1", tenant.IDFromContext(s.gotCtx))
 }
 
 // The editor's own controls wear the shop's admin appearance. Font and
@@ -45,7 +45,7 @@ func TestEditor_openDraftRunsAsTheSessionTenant(t *testing.T) {
 // defaults so its contract stays stable.
 func TestEditor_openDraftIncludesTheSavedAppearance(t *testing.T) {
 	s := &stub{session: editSession(), appearance: &settingsDomain.Appearance{
-		TenantID: "tenant-1", DefaultLook: settingsDomain.LookGraphite,
+		TenantID: "00000000-0000-4000-8000-0000000000a1", DefaultLook: settingsDomain.LookGraphite,
 		Corners: settingsDomain.CornersRound, TextSize: settingsDomain.TextSizeLarger, Density: settingsDomain.DensityCompact,
 		UpdatedAt: testNow,
 	}}
@@ -56,7 +56,7 @@ func TestEditor_openDraftIncludesTheSavedAppearance(t *testing.T) {
 		"font": "atkinson", "accent_color": "#2F33B8", "sidebar_color": "#14163F",
 		"corners": "round", "text_size": "larger", "density": "compact",
 	}, decode(t, w)["data"].(map[string]any)["appearance"])
-	assert.Equal(t, "tenant-1", tenant.IDFromContext(s.gotAppearCtx), "read as the session's tenant")
+	assert.Equal(t, "00000000-0000-4000-8000-0000000000a1", tenant.IDFromContext(s.gotAppearCtx), "read as the session's tenant")
 }
 
 func TestEditor_openDraftIncludesDefaultAppearanceWhenNeverSaved(t *testing.T) {
@@ -145,11 +145,11 @@ func TestEditor_previewTokenCannotEdit(t *testing.T) {
 
 func channelKey() apikeysDomain.ResolvedAPIKey {
 	ch := channelID
-	return apikeysDomain.ResolvedAPIKey{TenantID: "tenant-1", SalesChannelID: &ch}
+	return apikeysDomain.ResolvedAPIKey{TenantID: "00000000-0000-4000-8000-0000000000a1", SalesChannelID: &ch}
 }
 
 func TestPublic_requiresChannelScopedKey(t *testing.T) {
-	r := newRouter(t, &stub{key: apikeysDomain.ResolvedAPIKey{TenantID: "tenant-1"}})
+	r := newRouter(t, &stub{key: apikeysDomain.ResolvedAPIKey{TenantID: "00000000-0000-4000-8000-0000000000a1"}})
 	assert.Equal(t, http.StatusUnauthorized, do(r, http.MethodGet, "/api/v1/storefront/v1/theme", "", "").Code)
 	assert.Equal(t, http.StatusUnauthorized, do(r, http.MethodGet, "/api/v1/storefront/v1/theme", "", "shop-key").Code, "tenant-wide key")
 }
@@ -166,7 +166,7 @@ func TestPublic_liveThemeIsCacheableWithETag(t *testing.T) {
 	etag := w.Header().Get("ETag")
 	assert.NotEmpty(t, etag)
 	assert.Contains(t, w.Header().Get("Cache-Control"), "max-age=")
-	assert.Equal(t, "tenant-1", tenant.IDFromContext(s.gotCtx))
+	assert.Equal(t, "00000000-0000-4000-8000-0000000000a1", tenant.IDFromContext(s.gotCtx))
 
 	assert.Equal(t, http.StatusNotModified, do(r, http.MethodGet, "/api/v1/storefront/v1/theme", "", "shop-key", "If-None-Match", etag).Code)
 }
@@ -205,7 +205,7 @@ func TestPublic_previewTokenShowsDraftUncached(t *testing.T) {
 func TestPublic_previewTokenOfAnotherTenantIsRejected(t *testing.T) {
 	sess := editSession()
 	sess.Purpose = theme.PurposePreview
-	sess.TenantID = "tenant-2"
+	sess.TenantID = "00000000-0000-4000-8000-0000000000a2"
 
 	w := do(newRouter(t, &stub{key: channelKey(), session: sess}), http.MethodGet, "/api/v1/storefront/v1/theme", "", "shop-key", "X-Theme-Preview", "good")
 	assert.Equal(t, http.StatusUnauthorized, w.Code)

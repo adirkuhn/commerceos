@@ -64,7 +64,7 @@ func newRouter(t *testing.T, list *stubList, ack, unack *stubAck) *gin.Engine {
 }
 
 func token(t *testing.T) string {
-	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "t", Role: middleware.RoleCustomerUser,
+	s, err := jwt.NewWithClaims(jwt.SigningMethodHS256, middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: middleware.RoleCustomerUser,
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour))}}).SignedString([]byte("s"))
 	require.NoError(t, err)
 	return s

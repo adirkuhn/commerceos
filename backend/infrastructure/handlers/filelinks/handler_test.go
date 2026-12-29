@@ -28,7 +28,7 @@ func init() { gin.SetMode(gin.TestMode) }
 // Invoices of two tenants; a file route finds only its own tenant's
 // (row security, in small).
 const (
-	tenantA, tenantB = "tenant-a", "tenant-b"
+	tenantA, tenantB = "00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"
 	otherInvoiceID   = "5d2e1c0b-7a4f-4b8e-9c3d-2f1e0a9b8c7d"
 )
 

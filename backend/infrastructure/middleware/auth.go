@@ -73,6 +73,18 @@ func JWT(secret []byte) gin.HandlerFunc {
 			return
 		}
 		claims.UserID = userID
+		// Every role but super_admin works inside one tenant, so its token
+		// must name one (a token without one used to read every tenant): with none, tenant.WithTenant has nothing to
+		// scope the rows to. super_admin may come without a tenant, but a
+		// tenant it names is a uuid too (never the bypass sentinel).
+		if claims.TenantID != "" || claims.Role != RoleSuperAdmin {
+			tenantID, ok := canonicalUUID(claims.TenantID)
+			if !ok {
+				Fail(c, http.StatusUnauthorized, "UNAUTHORIZED", "invalid or expired token")
+				return
+			}
+			claims.TenantID = tenantID
+		}
 
 		c.Set(claimsGinKey, claims)
 

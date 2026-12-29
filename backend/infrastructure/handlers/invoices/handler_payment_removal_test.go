@@ -28,7 +28,9 @@ func (s *stubRemoval) RemoveFromInvoice(_ context.Context, invoiceID, paymentID,
 
 func serveRemoval(s *stubService, removal *stubRemoval) *httptest.ResponseRecorder {
 	r := gin.New()
-	r.Use(func(c *gin.Context) { c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "tenant-1"}) })
+	r.Use(func(c *gin.Context) {
+		c.Set("jwt_claims", &middleware.Claims{UserID: "user-1", TenantID: "00000000-0000-4000-8000-0000000000a1"})
+	})
 	geninvoices.RegisterHandlers(r.Group("/api/v1"), invoicehandler.NewHandler(s, docs).WithPaymentRemoval(removal))
 	req := httptest.NewRequest(http.MethodDelete, "/api/v1/invoices/inv-1/payments/pay-1", &bytes.Buffer{})
 	w := httptest.NewRecorder()
