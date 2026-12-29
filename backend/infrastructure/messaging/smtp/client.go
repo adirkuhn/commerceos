@@ -8,6 +8,8 @@
 package smtp
 
 import (
+	"github.com/adirkuhn/commerceos/internal/netguard"
+
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -27,6 +29,10 @@ type Config struct {
 	Username string
 	Password string
 	From     string
+	// Outbound, when set, is checked against Host before every send: a
+	// tenant's own mail server must not be on the internal network. The
+	// platform server (SMTP_HOST, the operator's) leaves it nil.
+	Outbound *netguard.Policy
 }
 
 type Client struct {
@@ -44,9 +50,14 @@ var _ messaging.Client = (*Client)(nil)
 // 587) -- no implicit-TLS (port 465/SMTPS) support, matching what a
 // generic STARTTLS relay needs; that's an explicit gap, not silently
 // assumed to work.
-func (c *Client) Send(_ context.Context, msg messaging.Message) error {
+func (c *Client) Send(ctx context.Context, msg messaging.Message) error {
 	if msg.Channel != messaging.ChannelEmail {
 		return fmt.Errorf("smtp.Client.Send: unsupported channel %q", msg.Channel)
+	}
+	if c.cfg.Outbound != nil {
+		if err := c.cfg.Outbound.CheckHost(ctx, c.cfg.Host); err != nil {
+			return fmt.Errorf("smtp.Client.Send: %w", err)
+		}
 	}
 
 	addr := net.JoinHostPort(c.cfg.Host, c.cfg.Port)
@@ -77,7 +88,7 @@ type ClientFactory struct{}
 func NewClientFactory() ClientFactory { return ClientFactory{} }
 
 func (ClientFactory) NewClient(host, port, username, password, from string) messaging.Client {
-	return NewClient(Config{Host: host, Port: port, Username: username, Password: password, From: from})
+	return NewClient(Config{Host: host, Port: port, Username: username, Password: password, From: from, Outbound: netguard.Default()})
 }
 
 func randomBoundary() string {

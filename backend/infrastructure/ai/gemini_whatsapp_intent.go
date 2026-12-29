@@ -58,7 +58,7 @@ func (p *GeminiWhatsAppIntentParser) WithFallbackModels(commaSeparated string) *
 }
 
 func (p *GeminiWhatsAppIntentParser) ParseIntent(ctx context.Context, text string) (whatsappDomain.ParsedIntent, error) {
-	cfg := &genai.ClientConfig{APIKey: p.apiKey, Backend: genai.BackendGeminiAPI}
+	cfg := &genai.ClientConfig{APIKey: p.apiKey, Backend: genai.BackendGeminiAPI, HTTPClient: outboundHTTPClient()}
 	if p.baseURL != "" {
 		cfg.HTTPOptions = genai.HTTPOptions{BaseURL: p.baseURL}
 	}

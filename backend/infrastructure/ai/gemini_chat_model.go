@@ -55,7 +55,7 @@ func (m *GeminiChatModel) WithFallbackModels(commaSeparated string) *GeminiChatM
 }
 
 func (m *GeminiChatModel) Next(ctx context.Context, turn assistant.ChatTurn) (assistant.ChatReply, error) {
-	cfg := &genai.ClientConfig{APIKey: m.apiKey, Backend: genai.BackendGeminiAPI}
+	cfg := &genai.ClientConfig{APIKey: m.apiKey, Backend: genai.BackendGeminiAPI, HTTPClient: outboundHTTPClient()}
 	if m.baseURL != "" {
 		cfg.HTTPOptions = genai.HTTPOptions{BaseURL: m.baseURL}
 	}

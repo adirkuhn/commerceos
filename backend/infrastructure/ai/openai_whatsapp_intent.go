@@ -38,7 +38,7 @@ func (p *OpenAIWhatsAppIntentParser) WithModel(model string) *OpenAIWhatsAppInte
 }
 
 func (p *OpenAIWhatsAppIntentParser) ParseIntent(ctx context.Context, text string) (whatsappDomain.ParsedIntent, error) {
-	client := openai.NewClient(option.WithAPIKey(p.apiKey), option.WithBaseURL(p.baseURL))
+	client := openai.NewClient(option.WithAPIKey(p.apiKey), option.WithBaseURL(p.baseURL), option.WithHTTPClient(outboundHTTPClient()))
 
 	resp, err := client.Responses.New(ctx, responses.ResponseNewParams{
 		Model:           p.model,

@@ -44,7 +44,7 @@ func (p *GeminiDocumentParser) WithModel(model string) *GeminiDocumentParser {
 }
 
 func (p *GeminiDocumentParser) ExtractLineItems(ctx context.Context, doc procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
-	cfg := &genai.ClientConfig{APIKey: p.apiKey, Backend: genai.BackendGeminiAPI}
+	cfg := &genai.ClientConfig{APIKey: p.apiKey, Backend: genai.BackendGeminiAPI, HTTPClient: outboundHTTPClient()}
 	if p.baseURL != "" {
 		cfg.HTTPOptions = genai.HTTPOptions{BaseURL: p.baseURL}
 	}

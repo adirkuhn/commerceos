@@ -29,7 +29,7 @@ func TestFactoryNewClient_trimsTrailingSlashFromStoreURL(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	client, err := (&Factory{}).NewClient(server.URL+"/", "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient(server.URL+"/", "ck", "cs")
 	require.NoError(t, err)
 
 	_, err = client.FindProductBySKU(context.Background(), "TSHIRT-1")

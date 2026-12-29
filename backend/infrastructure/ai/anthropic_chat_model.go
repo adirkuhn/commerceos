@@ -40,7 +40,7 @@ func (m *AnthropicChatModel) WithModel(model string) *AnthropicChatModel {
 }
 
 func (m *AnthropicChatModel) Next(ctx context.Context, turn assistant.ChatTurn) (assistant.ChatReply, error) {
-	opts := []option.RequestOption{option.WithAPIKey(m.apiKey), option.WithMaxRetries(0)}
+	opts := []option.RequestOption{option.WithAPIKey(m.apiKey), option.WithMaxRetries(0), option.WithHTTPClient(outboundHTTPClient())}
 	if m.baseURL != "" {
 		opts = append(opts, option.WithBaseURL(m.baseURL))
 	}

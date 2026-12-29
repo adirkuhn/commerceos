@@ -16,6 +16,8 @@
 package evolutionapi
 
 import (
+	"github.com/adirkuhn/commerceos/internal/netguard"
+
 	"bytes"
 	"context"
 	"encoding/json"
@@ -39,6 +41,9 @@ type Config struct {
 	HTTPClient   *http.Client
 }
 
+// maxErrorBody: how much of a refusal's body goes into the error.
+const maxErrorBody = 2048
+
 type Client struct {
 	cfg  Config
 	http *http.Client
@@ -46,7 +51,9 @@ type Client struct {
 
 func NewClient(cfg Config) *Client {
 	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = &http.Client{Timeout: 15 * time.Second}
+		// The base URL is the tenant's own: dial only what the outbound
+		// policy allows, never the internal network.
+		cfg.HTTPClient = netguard.Default().Client(15 * time.Second)
 	}
 	return &Client{cfg: cfg, http: cfg.HTTPClient}
 }
@@ -77,7 +84,7 @@ func (c *Client) SendText(ctx context.Context, toPhone, body string) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorBody))
 		return fmt.Errorf("evolutionapi: send text: status %d: %s", resp.StatusCode, string(respBody))
 	}
 	return nil

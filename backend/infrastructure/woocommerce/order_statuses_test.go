@@ -30,7 +30,7 @@ func TestListOrderStatuses_batchesIDsThroughWooInclude(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(out)
 	}))
 	t.Cleanup(server.Close)
-	client, err := (&Factory{}).NewClient(server.URL, "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient(server.URL, "ck", "cs")
 	require.NoError(t, err)
 
 	ids := make([]string, 0, 150)
@@ -48,7 +48,7 @@ func TestListOrderStatuses_batchesIDsThroughWooInclude(t *testing.T) {
 }
 
 func TestListOrderStatuses_noIDsMakesNoCall(t *testing.T) {
-	client, err := (&Factory{}).NewClient("http://127.0.0.1:1", "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient("http://127.0.0.1:1", "ck", "cs")
 	require.NoError(t, err)
 
 	got, err := client.ListOrderStatuses(context.Background(), nil)

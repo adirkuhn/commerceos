@@ -127,6 +127,7 @@ func (c chatCompletionsClient) newClient() openai.Client {
 	return openai.NewClient(
 		option.WithAPIKey(c.apiKey),
 		option.WithBaseURL(c.baseURL),
+		option.WithHTTPClient(outboundHTTPClient()),
 		// Retrying is the fallback list's job (and, for the assistant, the
 		// request queue's) -- the SDK's own retries would hammer a model
 		// that just said it's over its limit.

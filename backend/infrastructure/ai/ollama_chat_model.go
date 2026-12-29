@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 
 	"github.com/ollama/ollama/api"
@@ -50,7 +49,7 @@ func (m *OllamaChatModel) Next(ctx context.Context, turn assistant.ChatTurn) (as
 	}
 
 	var reply assistant.ChatReply
-	err = api.NewClient(base, http.DefaultClient).Chat(ctx, req, func(resp api.ChatResponse) error {
+	err = api.NewClient(base, outboundHTTPClient()).Chat(ctx, req, func(resp api.ChatResponse) error {
 		reply.Content += resp.Message.Content
 		for _, c := range resp.Message.ToolCalls {
 			args, err := json.Marshal(c.Function.Arguments)

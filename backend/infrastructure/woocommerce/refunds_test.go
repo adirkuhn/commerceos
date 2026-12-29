@@ -56,7 +56,7 @@ func (s *refundStore) serve() integrationsDomain.WooClient {
 		_, _ = io.WriteString(w, s.answer)
 	}))
 	s.t.Cleanup(server.Close)
-	client, err := (&Factory{}).NewClient(server.URL, "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient(server.URL, "ck", "cs")
 	require.NoError(s.t, err)
 	return client
 }
@@ -199,7 +199,7 @@ func TestListOrderRefunds_readsOurIDAndWhetherTheGatewayPaid(t *testing.T) {
 
 func TestListOrderRefunds_aRejectedKeyIsTyped(t *testing.T) {
 	url := storeAnswering(t, http.StatusUnauthorized, wpJSON, `{"code":"woocommerce_rest_cannot_view","message":"Sorry, you cannot list resources."}`)
-	client, err := (&Factory{}).NewClient(url, "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient(url, "ck", "cs")
 	require.NoError(t, err)
 
 	_, err = client.ListOrderRefunds(context.Background(), "1234")

@@ -49,7 +49,7 @@ func (p *AnthropicDocumentParser) WithModel(model string) *AnthropicDocumentPars
 }
 
 func (p *AnthropicDocumentParser) ExtractLineItems(ctx context.Context, doc procurementDomain.DocumentInput) (procurementDomain.DocumentExtractionResult, error) {
-	opts := []option.RequestOption{option.WithAPIKey(p.apiKey)}
+	opts := []option.RequestOption{option.WithAPIKey(p.apiKey), option.WithHTTPClient(outboundHTTPClient())}
 	if p.baseURL != "" {
 		opts = append(opts, option.WithBaseURL(p.baseURL))
 	}

@@ -76,7 +76,7 @@ func TestIMAP_UnreadFetchAndDone(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			conn, user := serve(t, caps, message("first"), message("second"), message("third"))
 			ctx := context.Background()
-			b, err := IMAP{}.Dial(ctx, conn)
+			b, err := testIMAP.Dial(ctx, conn)
 			require.NoError(t, err)
 			defer func() { _ = b.Close() }()
 
@@ -111,17 +111,17 @@ func TestIMAP_DialErrors(t *testing.T) {
 
 	wrong := conn
 	wrong.Password = "wrong"
-	_, err := IMAP{}.Dial(ctx, wrong)
+	_, err := testIMAP.Dial(ctx, wrong)
 	assert.True(t, errors.Is(err, emailin.ErrLoginFailed), "%v", err)
 
 	missing := conn
 	missing.Folder = "Nope"
-	_, err = IMAP{}.Dial(ctx, missing)
+	_, err = testIMAP.Dial(ctx, missing)
 	assert.True(t, errors.Is(err, emailin.ErrFolderMissing), "%v", err)
 	assert.True(t, strings.Contains(err.Error(), "Nope"))
 
 	closed := conn
 	closed.Port = 1
-	_, err = IMAP{}.Dial(ctx, closed)
+	_, err = testIMAP.Dial(ctx, closed)
 	assert.True(t, errors.Is(err, emailin.ErrConnectFailed), "%v", err)
 }

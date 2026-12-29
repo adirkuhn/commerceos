@@ -97,7 +97,7 @@ func TestAuthFailureTransport_passesOtherResponsesThrough(t *testing.T) {
 // Both request paths -- the SDK's and our own raw requests (categories,
 // settings) -- go through the classifying transport.
 func TestClient_bothRequestPathsClassifyAFirewallBlock(t *testing.T) {
-	client, err := (&Factory{}).NewClient(storeAnswering(t, 403, "text/html", "blocked"), "ck", "cs")
+	client, err := NewFactoryWithPolicy(loopbackAllowed).NewClient(storeAnswering(t, 403, "text/html", "blocked"), "ck", "cs")
 	require.NoError(t, err)
 
 	sdkErr := client.TestConnection(context.Background())
