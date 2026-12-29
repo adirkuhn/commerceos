@@ -54,6 +54,53 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /invoices/from-orders/preview:
+    post:
+      operationId: previewInvoicePastOrders
+      summary: Check which past paid orders without an invoice can be invoiced
+      description: >
+        #326. The orders placed on from..to (whole days), not cancelled or failed, without an invoice, narrowed to the
+        channels and payment methods given; at most 200, oldest first (more says there are more). Each is ready, or
+        error_code says why not: PAYMENT_METHOD_NO_ACCOUNT, PAYMENT_METHOD_ACCOUNT_NOT_BOOKED,
+        INVOICE_ORDER_PAYMENT_DIFFERS, INVOICE_ORDER_NOT_PAID, INVOICE_ORDER_FULLY_REFUNDED, or
+        INVOICE_ORDER_IN_FILED_PERIOD (dated in a filed VAT period or closed year: invoiced only with
+        include_filed_periods). Nothing is written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PastOrdersFilter' }
+      responses:
+        '200':
+          description: each order and whether it can be invoiced
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PastOrdersPreviewResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
+  /invoices/from-orders:
+    post:
+      operationId: invoicePastOrders
+      summary: Invoice past paid orders and record their checkout payment
+      description: >
+        #326. For each order: its invoice is made, issued and its checkout payment recorded on the payment method's
+        account -- never emailed. An order that cannot be (as the preview says, or invoiced already:
+        INVOICE_ORDER_ALREADY_INVOICED) is reported and the rest go on; an order is never invoiced twice. Orders dated
+        in a filed VAT period or closed year are invoiced only with include_filed_periods, their VAT then in the
+        current period. At most 200 (422 INVOICE_BULK_TOO_MANY); none is 422 INVOICE_BULK_EMPTY.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoicePastOrdersInput' }
+      responses:
+        '200':
+          description: what was done with each order, in the order given
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InvoicePastOrdersResponse' }
+        '422': { $ref: '#/components/responses/Error' }
+
   /invoices/bulk/send:
     post:
       operationId: bulkSendInvoices
@@ -1162,6 +1209,74 @@ components:
             With INVOICE_BULK_ORDER_PAYMENT_NOT_RECORDED: why the payment of the order, paid at checkout, is not recorded
             on the invoice (as the invoice's order payment says it): ready (it can be recorded), no_account (the payment
             method has no account), not_booked (its account is not in the books yet), amounts_differ.
+    PastOrdersFilter:
+      type: object
+      required: [from, to]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date, description: Included. }
+        sources:
+          type: array
+          maxItems: 20
+          items: { type: string, maxLength: 40 }
+          description: Sales channels (woocommerce, pos, bol, internal...); none is every channel.
+        payment_methods:
+          type: array
+          maxItems: 50
+          items: { type: string, maxLength: 100 }
+          description: Payment method codes as the order stored them; none is every method.
+    PastOrderCheck:
+      type: object
+      required: [sales_order_id, number, source, payment_method, currency, occurred_at, total_minor_units, ready]
+      properties:
+        sales_order_id: { type: string }
+        number: { type: string }
+        source: { type: string }
+        payment_method: { type: string }
+        currency: { type: string }
+        occurred_at: { type: string, format: date-time }
+        total_minor_units: { type: integer, format: int64 }
+        ready: { type: boolean }
+        error_code: { type: string, description: why it cannot be invoiced; INVOICE_ORDER_IN_FILED_PERIOD can be with include_filed_periods }
+    PastOrdersPreview:
+      type: object
+      required: [orders, more]
+      properties:
+        orders:
+          type: array
+          items: { $ref: '#/components/schemas/PastOrderCheck' }
+        more: { type: boolean, description: the filter takes more orders than one run does }
+    PastOrdersPreviewResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PastOrdersPreview' }
+    InvoicePastOrdersInput:
+      type: object
+      required: [sales_order_ids]
+      additionalProperties: false
+      properties:
+        sales_order_ids:
+          type: array
+          maxItems: 200
+          items: { type: string }
+        include_filed_periods: { type: boolean, description: also invoice orders dated in a filed VAT period or closed year }
+    PastOrderOutcome:
+      type: object
+      required: [sales_order_id, ok]
+      properties:
+        sales_order_id: { type: string }
+        ok: { type: boolean }
+        invoice_id: { type: string, description: the invoice made, also when its payment could not be recorded }
+        error_code: { type: string }
+    InvoicePastOrdersResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/PastOrderOutcome' }
     InvoiceBulkResponse:
       type: object
       required: [data]

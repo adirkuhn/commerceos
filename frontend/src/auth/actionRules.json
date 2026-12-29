@@ -221,6 +221,16 @@
       "POST /api/v1/invoices/external"
     ]
   },
+  "invoices.fromOrders": {
+    "button": "Invoices: Invoice past orders (checks a date range, then invoices its paid orders with their checkout payment)",
+    "rules": [
+      "oms.invoices.from_orders"
+    ],
+    "routes": [
+      "POST /api/v1/invoices/from-orders/preview",
+      "POST /api/v1/invoices/from-orders"
+    ]
+  },
   "incoming.upload": {
     "button": "Incoming: Choose files, the kind picker and drag-and-drop upload",
     "rules": [

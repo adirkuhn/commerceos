@@ -595,6 +595,8 @@
   "INVOICE_TOO_MANY_LINES": "Een factuur heeft hooguit 500 regels.",
   "INVOICE_ORDER_ALREADY_INVOICED": "Deze order heeft al een factuur.",
   "INVOICE_ORDER_FULLY_REFUNDED": "Alle artikelen van deze order zijn terugbetaald: er is niets te factureren.",
+  "INVOICE_ORDER_IN_FILED_PERIOD": "Deze bestelling valt in een aangegeven btw-periode of afgesloten jaar: de btw komt dan in de huidige periode.",
+  "INVOICE_PAST_ORDERS_INVALID_RANGE": "Kies een periode: het begin op of voor het einde.",
   "INVOICE_UNKNOWN_VAT_CODE": "Kies een van je btw-codes voor verkoop.",
   "INVOICE_INVALID_LANGUAGE": "Kies Engels, Nederlands of Portugees voor de factuur.",
   "INVOICE_NOT_ISSUED": "Dit kan alleen bij een verstuurde factuur.",

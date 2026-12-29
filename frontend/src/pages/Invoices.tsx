@@ -16,18 +16,21 @@ import { ExternalInvoiceEditor } from '../invoices/ExternalInvoiceEditor'
 import { InvoiceList } from '../invoices/InvoiceList'
 import { InvoiceView } from '../invoices/InvoiceView'
 import { InvoiceDuplicates } from '../invoices/InvoiceDuplicates'
+import { PastOrdersInvoicing } from '../invoices/PastOrdersInvoicing'
 import type { Invoice, SendMethod } from '../invoices/types'
 import { entityPath } from '../entities/entityTypes'
 
 // Sales invoices: the list at /invoices, a new draft at /invoices/new, an
 // invoice at /invoices/<id> -- editable while a draft, fixed once issued.
 // An invoice made elsewhere is recorded at /invoices/external/new and
-// changed at /invoices/external/<id>.
+// changed at /invoices/external/<id>. Past paid orders without an
+// invoice are invoiced in bulk at /invoices/from-orders (#326).
 export default function Invoices() {
   const { token } = useAuth()
   // The role guard's rules for these actions (backend route_access.go).
   const canCreate = useCanWrite(actionRules('invoices.create'))
   const canRecordExternal = useCanWrite(actionRules('invoices.external'))
+  const canInvoicePastOrders = useCanWrite(actionRules('invoices.fromOrders'))
   const { editingId, openNew, openEdit, close, showSaved } = useRoutedEditor('/invoices')
   const { open } = useStackNavigation()
   // A new draft's first save moves the URL to its id; the editor stays as
@@ -45,6 +48,10 @@ export default function Invoices() {
       onClose={() => navigate(recurringId && recurringId !== 'new' ? `/invoices/${encodeURIComponent(recurringId)}` : '/invoices')} />
   }
 
+  if (section === 'from-orders' && canInvoicePastOrders) {
+    return <PastOrdersInvoicing token={token ?? ''} />
+  }
+
   if (section === 'recurring') {
     return <RecurringRoute token={token ?? ''} id={recurringId ?? null}
       onOpen={id => navigate(entityPath('recurring-invoice', id))} onList={() => navigate('/invoices/recurring')}
@@ -56,7 +63,8 @@ export default function Invoices() {
       {editingId === null && <InvoiceTabs current="invoices" />}
       {editingId === null
         ? <InvoiceList token={token ?? ''} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onNew={canCreate ? () => { setCreatedId(null); openNew() } : undefined}
-            onRecordExternal={canRecordExternal ? () => navigate('/invoices/external/new') : undefined} />
+            onRecordExternal={canRecordExternal ? () => navigate('/invoices/external/new') : undefined}
+            onInvoicePastOrders={canInvoicePastOrders ? () => navigate('/invoices/from-orders') : undefined} />
         : <InvoiceRoute key={key} token={token ?? ''} id={editingId === NEW_RECORD ? null : editingId}
             onSaved={inv => { if (editingId === NEW_RECORD) { setCreatedId(inv.id); showSaved(inv.id) } }}
             onIssued={(inv, send) => send ? open(`/invoices/${encodeURIComponent(inv.id)}?send=${send}`) : openEdit(inv.id)} onOpen={id => open(`/invoices/${encodeURIComponent(id)}`)} onClose={close} />}

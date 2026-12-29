@@ -595,6 +595,8 @@
   "INVOICE_TOO_MANY_LINES": "An invoice has at most 500 lines.",
   "INVOICE_ORDER_ALREADY_INVOICED": "This order already has an invoice.",
   "INVOICE_ORDER_FULLY_REFUNDED": "Every item of this order was refunded: there is nothing to invoice.",
+  "INVOICE_ORDER_IN_FILED_PERIOD": "This order is dated in a filed VAT period or closed year: its VAT would go in the current period.",
+  "INVOICE_PAST_ORDERS_INVALID_RANGE": "Pick a date range: the start on or before the end.",
   "INVOICE_UNKNOWN_VAT_CODE": "Pick one of your sales VAT codes.",
   "INVOICE_INVALID_LANGUAGE": "Pick English, Dutch or Portuguese for the invoice.",
   "INVOICE_NOT_ISSUED": "Only an issued invoice can take this.",

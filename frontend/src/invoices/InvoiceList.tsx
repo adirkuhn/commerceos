@@ -27,9 +27,15 @@ const TH = 'px-3 py-2.5 font-medium text-ink-4 caps-label'
 // far they are paid, and searched by number, customer or reference (?q=).
 // The invoices shown can be selected to act on together (send, download,
 // record paid, delete drafts).
-// onNew / onRecordExternal: left out when the user may not make invoices,
-// and so is the button.
-export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token: string; onOpen: (id: string) => void; onNew?: () => void; onRecordExternal?: () => void }) {
+// onNew / onRecordExternal / onInvoicePastOrders: left out when the user
+// may not make invoices that way, and so is the button.
+export function InvoiceList({ token, onOpen, onNew, onRecordExternal, onInvoicePastOrders }: {
+  token: string
+  onOpen: (id: string) => void
+  onNew?: () => void
+  onRecordExternal?: () => void
+  onInvoicePastOrders?: () => void
+}) {
   const { t } = useTranslation(['invoices', 'common'])
   const { formatDate } = useDateFormat()
   const [show, setShow] = useQueryString('show')
@@ -106,6 +112,12 @@ export function InvoiceList({ token, onOpen, onNew, onRecordExternal }: { token:
         {invoices && <span className="text-xs text-ink-4">{t('list.count', { count: total })}</span>}
         {error && <span role="alert" className="text-xs text-danger">{error}</span>}
         <div className="ml-auto flex items-center gap-2">
+          {onInvoicePastOrders && (
+            <button onClick={onInvoicePastOrders}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
+              {t('pastOrders.open')}
+            </button>
+          )}
           {onRecordExternal && (
             <button onClick={onRecordExternal}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-raised text-xs font-medium text-ink-2 hover:bg-hover">
