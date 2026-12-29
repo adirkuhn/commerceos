@@ -1,10 +1,11 @@
-<!-- source: f00cbea8edb5 -->
+<!-- source: 0367e7c9d970 -->
 # Documentação do CommerceOS
 
 O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, envio, faturas e contabilidade em um só lugar.
 
 ## Usar o CommerceOS
 
+- [Glossário](glossary.md): SKU, lote, conta contábil, conta de provedor, repasse, conta transitória
 - [Configuração](configuration.md): configurar uma loja, passo a passo
 - [Banco, repasses e saldos](bank-and-payouts.md): contas bancárias, repasses do Stripe e do Revolut e saldos errados
 - [Alterações na embalagem](packing-changes.md): reembolsos, itens adicionados, a fatura e a mensagem ao cliente
@@ -17,6 +18,8 @@ O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, 
 ## Manter o servidor
 
 - [Implantação](deploy.md): instalar, publicar versões e voltar atrás
+- [Backup e restauração](backup-restore.md): o banco de dados, os dois buckets e o segredo de criptografia
+- [Solução de problemas](troubleshooting.md): sintoma, causa provável, o que fazer
 
 ## Desenvolvimento
 
