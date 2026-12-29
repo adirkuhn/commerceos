@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appiam "github.com/adirkuhn/commerceos/application/iam"
+	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 type refreshScannerSessionClaims struct {
@@ -22,7 +24,7 @@ func TestRefreshScannerSessionUseCase_mintsSameClaimsFreshExpiry(t *testing.T) {
 	secret := []byte("test-secret")
 	uc := appiam.NewRefreshScannerSessionUseCase(secret)
 
-	token, err := uc.Execute("user-1", "tenant-1", "customer_user")
+	token, err := uc.Execute("user-1", "tenant-1", "customer_user", tenant.TokenKindScanner)
 	require.NoError(t, err)
 	require.NotEmpty(t, token)
 
@@ -41,7 +43,7 @@ func TestRefreshScannerSessionUseCase_mintsSameClaimsFreshExpiry(t *testing.T) {
 
 func TestRefreshScannerSessionUseCase_wrongSecretFailsVerification(t *testing.T) {
 	uc := appiam.NewRefreshScannerSessionUseCase([]byte("right-secret"))
-	token, err := uc.Execute("user-1", "tenant-1", "customer_user")
+	token, err := uc.Execute("user-1", "tenant-1", "customer_user", tenant.TokenKindScanner)
 	require.NoError(t, err)
 
 	var claims refreshScannerSessionClaims
@@ -49,4 +51,18 @@ func TestRefreshScannerSessionUseCase_wrongSecretFailsVerification(t *testing.T)
 		return []byte("wrong-secret"), nil
 	})
 	require.Error(t, err)
+}
+
+// Only a scanner session renews itself: a personal sign-in or a phone
+// session would otherwise become a 12h scanner token that renews forever,
+// outliving a block in lm2 and the phone session's 1h limit.
+func TestRefreshScannerSessionUseCase_refusesEveryOtherKindOfToken(t *testing.T) {
+	uc := appiam.NewRefreshScannerSessionUseCase([]byte("test-secret"))
+	for _, kind := range []tenant.TokenKind{"", tenant.TokenKindDevice, "something-else"} {
+		t.Run(string(kind), func(t *testing.T) {
+			token, err := uc.Execute("user-1", "tenant-1", "customer_user", kind)
+			require.ErrorIs(t, err, iamDomain.ErrScannerSessionRequired)
+			require.Empty(t, token)
+		})
+	}
 }

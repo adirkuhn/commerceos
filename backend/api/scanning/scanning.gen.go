@@ -94,7 +94,7 @@ type ServerInterface interface {
 	// GeneratePairingCode Generate a short-lived pairing code for a handheld scanner to claim
 	// (POST /iam/scanner-pairing)
 	GeneratePairingCode(c *gin.Context)
-	// RefreshScannerSession Reissue the caller's own scanner-session token with a fresh expiry, same claims. Requires an already-valid token (unlike /iam/scanner-pairing/claim in api/scannerauth, which is public since the scanner has no identity yet) -- this is how an actively-used pairing-code session avoids hitting its fixed TTL mid-shift.
+	// RefreshScannerSession Reissue the caller's own scanner-session token with a fresh expiry, same claims. Requires an already-valid token (unlike /iam/scanner-pairing/claim in api/scannerauth, which is public since the scanner has no identity yet) -- this is how an actively-used pairing-code session avoids hitting its fixed TTL mid-shift. Only a scanner session is renewed: any other token (a person's sign-in, a phone's session) gets 403 SCANNER_SESSION_REQUIRED.
 	// (POST /iam/scanner-pairing/refresh)
 	RefreshScannerSession(c *gin.Context)
 	// GetPairingCodeStatus Poll whether a generated pairing code has been claimed yet
@@ -199,25 +199,26 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"tFbdbtw2E32VAb8PSAtIu06TK90FQdGmKFrXNtCL1AhmxdnVxBSpkNSuBWPfvRhK2l+tU6PpjbGmOMMz",
-	"55wZ8kmVrm6cJRuDKp5Ugx5riuTTf6zTX6sK1WCsVKYs1qQK+ZApT19a9qRVEX1LmQplRTVKROwa2RWi",
-	"Z7tS2+1WNofG2UAp74/eOy8/Smcj2Sg/sWkMlxjZ2fnn4Kys7TP+39NSFep/8z3cef81zFO2myF/f5qm",
-	"UHpuJJkqFKXjZH0I2WHYRUnp3jXkI/cQNcZ0sG2NwYWhvshtNiQ72186TROlZ6qmEHA19W2bjStu8ZnK",
-	"OLWSqRtaegrVbYnWkr+lENjZr+N+jrBLKVuTTtxVeFL7S9BJqjNs0T1Q0vVYnt9oY7q8ZhtJQ78nUykt",
-	"0GPDvpupQqBkKmBNUBrkOoxL55zubflxOPF+AviA+BpZAt8P6p1oKieR/oSplqXztfwSiimPXJP0wxFF",
-	"2bn8oy+OS76rCELlfATNK44guyA6kHDIc7C0Jg+e8lC5jQVny6Fu0jM1dYonjM8jPYtJ3FJ4UUw/EM6W",
-	"Q8TYhq/Z7pzy2z5OjEUWbfx0If8F4/zMqyonG71rOnANfmkJ1mjaRCXZRCoGQPjjpmd4Dgv06deLOT4x",
-	"VhqAe9CDziPSHSNHLB/J9M88+e/6fMLjL2zvi5IVT4psWwsVDVktFGVjvxzUdngDsF26cw3ftbEiG2Xy",
-	"kwZN4SG6Jg+sCZr+1AJWZMljJMC+aXLDa9JJ0gwaZwxsKooVeeD4KsCCyI5KwqIDhAqtrshoCH09M3hn",
-	"DHjXRgqAnuCXP+/yxrtIpaBYtBFcQzbZaE2+AzxC6Z1JDkpnsF0B9vZy1nQpAGSYifGSHWDDsYJYEdAj",
-	"lhEOplhaHcqTRG0gD2g8oe6gQp1BcLLH06sA1kHjec2GVgQUSjTpthSUqxa9Blwh2xBB9s/+EhtGjqKv",
-	"eu/qmnxJv9/CICkMmsK76w8qU2vyoRfk9exKlJf6sWFVqDezq9kblaUXQBJ+zljPBybzQaRkUBfSKBGb",
-	"JmQftCrUT4N4hy48eQ78cPX6mz0GnumhiZfB0JD926Cta/TdAeQTvw2l9lovnZ8wlmiRlE0Zp4ia+/7G",
-	"vEzY5JV6TtnVN6Ps+RfGBGvu4YSwG+IQZOxWBCUaQ/5VABmqY/GhT3rYDwiHV3x22BUzuOlHbQC0Yzvk",
-	"azQ8vA/gu9YafiCYZDglAbaADY8fpYEz2FRcVsABmnZhuITAMvQF9ahfhanPWEu3xw46it9Lq8eKgwRW",
-	"bpMwlZHXZLq8DXtj5MkYY6m4dqwDVBxTZ3MMsORH0nB39yvUrPNQ8TJKm160yhPrrYi3osm+iudjOTt6",
-	"wH+c1n2/Zc5abe//Q2u9rBvFV5l6e/X2Utodzv7Nf+LC68ObAHe3xknjisJHN0RHsQcTyK9H3lpvVKHm",
-	"4qD1a7W93/4dAAD//w==",
+	"tFdvb9u2E/4qB/5+QFZAstOlr/Qu6IItw5C2doa96IrgIp4tNhKp8ii7QuDvPhwlOf4jp8vWvSlcind8",
+	"7nmeOzKPKndV7SzZwCp7VDV6rCiQj/8zOv5rVaZqDIVKlMWKVCYfEuXpS2M8aZUF31CiOC+oQokIbS27",
+	"OHhjl2qz2chmrp1linmvvHdefuTOBrJBfmJdlybHYJydfmZnZe0p4/89LVSm/jd9gjvtvvI0Zpv1+bvT",
+	"NHHuTS3JVKYoHifrfcgWwzZKSveuJh9MB1FjiAfbpizxvqSuyE3SJzvanztNI6UnqiJmXI592yTDirv/",
+	"THkYW0nUjBaeuJjnaC35OTEbZ7+N+znCTqVsynjitsKD2l+CTlIdYQvugaKu+/Lc0Lps08rYQBq6PYmK",
+	"aYG+1sa3E5UJlEQxVgR5iabiYemY0ydbfuxP/DQCvEf8Ho0Evu3VO9BUTiJ9h7GWhfOV/BKKKQ2mIumH",
+	"PYqSY/kHX+yXfFsQcOF8AG2WJoDsguBAwiFNwdKKPHhKuXBrC87mfd2kJ2rsFE8Ynkd6FBO5JX5RTDcQ",
+	"jpY5YGj4W7Y7pnzexYmxyKINdyfynzDOL2ZZpGSDd3ULrsYvDcEKyyZSSTaSigwIH2Ydw1O4Rx9/vZjj",
+	"A2PFAfgEutd5QLplZI/lPZn+nif/XZ+PePyF7X1SsuxRkW0qoaImq4WiZOiXndp2bwBjF+5Yw8smFGSD",
+	"TH7SoIkfgqtTNpqg7k7NYEmWPAYC7JomLc2KdJQ0gdqVJawLCgV5MOGM4Z7IDkrCfQsIBVpdUKmBu3om",
+	"cFmW4F0TiAE9wa9/3Ka1d4FyQXHfBHA12WijFfkWcA+ld2V0UDzD2CVgZy9nyzYGgAwzMV60A6xNKCAU",
+	"BPQV8wA7Uyyu9uVJoobJA5aeULdQoE6AnezxdMZgHdTerExJSwLiHMt4WwrKZYNeAy7RWA4g+yd/ig2D",
+	"CaKveuuqinxO7+bQSwq9pnD5/lolakWeO0FeT85Feakfa6MydTE5n1yoJL4AovBTg9W0ZzLtRYoGdRxH",
+	"idg0IrvWKlM/9+LtuvDgOfDj+evv9hh4podGXgZ9Q3Zvg6aq0Lc7kA/81pfaab1wfsRYokVUNmYcI2rq",
+	"uxvzNGGjV+oxZeffjbLnXxgjrLkHccib84tTmbdQu7fZAb0zMswypAuCHMuS/BmDjOCBKu4g7HYPwu6D",
+	"INntoQnMusHMgHZonnSFpelfE/BDY0vzQDCqR0wCxgLWZvgo7Z7AujB5AYahbu5LkwMbuSIE9aB2gbEr",
+	"jZbZEFpoKbySwRAKwxJYuHXElAezorJNG36yURptNJSKK2c0Q2FCnAMmMCzMV9Jwe/sbVEanXJhFmMA7",
+	"GTG4BTCEGwZPltakM0DbgovTsK8eoSbPzp4xsFna1NgEEOrCWZkqfYpXsKTA8Ob8AuZvL29urmZ386v5",
+	"/Prdzd3s6sPv17Orn2SknLT1o9EbscOSRmdAOL5Ckr0/Nj6OO+lpy9Rotfn0H7bByybH0ANv/lkPvN+9",
+	"tXB7wx0MGfHX3m3WUujAMPnVwFvjS5Wpqfh39VptPm3+CgAA//8=",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

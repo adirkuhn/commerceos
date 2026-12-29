@@ -18,6 +18,7 @@ import (
 	iamDomain "github.com/adirkuhn/commerceos/domain/iam"
 	"github.com/adirkuhn/commerceos/infrastructure/handlers/scanning"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
+	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
 func init() { gin.SetMode(gin.TestMode) }
@@ -57,10 +58,11 @@ type stubRefreshScannerSession struct {
 	gotUserID string
 	gotTenant string
 	gotRole   string
+	gotKind   tenant.TokenKind
 }
 
-func (s *stubRefreshScannerSession) Execute(userID, tenantID, role string) (string, error) {
-	s.gotUserID, s.gotTenant, s.gotRole = userID, tenantID, role
+func (s *stubRefreshScannerSession) Execute(userID, tenantID, role string, kind tenant.TokenKind) (string, error) {
+	s.gotUserID, s.gotTenant, s.gotRole, s.gotKind = userID, tenantID, role, kind
 	if s.err != nil {
 		return "", s.err
 	}
@@ -71,11 +73,15 @@ func (s *stubRefreshScannerSession) Execute(userID, tenantID, role string) (stri
 }
 
 func newTestRouter(h *scanning.Handler) *gin.Engine {
+	return newTestRouterAs(h, tenant.TokenKindScanner)
+}
+
+func newTestRouterAs(h *scanning.Handler, kind tenant.TokenKind) *gin.Engine {
 	r := gin.New()
 	// Inject claims the way middleware.JWT would, so handler tests exercise
 	// the real "read claims from gin context" path without needing a real token.
 	r.Use(func(c *gin.Context) {
-		c.Set("jwt_claims", &middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: middleware.RoleCustomerOwner})
+		c.Set("jwt_claims", &middleware.Claims{UserID: "00000000-0000-4000-8000-000000000001", TenantID: "00000000-0000-4000-8000-0000000000a1", Role: middleware.RoleCustomerOwner, Kind: kind})
 		c.Next()
 	})
 	genscanning.RegisterHandlers(r.Group("/api/v1"), h)
@@ -127,6 +133,7 @@ func TestRefreshScannerSessionHandler_usesCallersClaims(t *testing.T) {
 	assert.Equal(t, "00000000-0000-4000-8000-000000000001", refresh.gotUserID)
 	assert.Equal(t, "00000000-0000-4000-8000-0000000000a1", refresh.gotTenant)
 	assert.Equal(t, "customer_owner", refresh.gotRole)
+	assert.Equal(t, tenant.TokenKindScanner, refresh.gotKind)
 	assert.Contains(t, w.Body.String(), "refreshed-token-abc")
 }
 
@@ -136,4 +143,14 @@ func TestRefreshScannerSessionHandler_internalError(t *testing.T) {
 	w := doRequest(newTestRouter(h), http.MethodPost, "/api/v1/iam/scanner-pairing/refresh")
 
 	require.Equal(t, http.StatusInternalServerError, w.Code)
+}
+
+func TestRefreshScannerSessionHandler_anotherKindOfTokenIs403(t *testing.T) {
+	refresh := &stubRefreshScannerSession{err: iamDomain.ErrScannerSessionRequired}
+	h := scanning.NewHandler(&stubGeneratePairingCode{}, &stubGetPairingCodeStatus{}, refresh)
+	w := doRequest(newTestRouterAs(h, ""), http.MethodPost, "/api/v1/iam/scanner-pairing/refresh")
+
+	require.Equal(t, http.StatusForbidden, w.Code)
+	assert.Contains(t, w.Body.String(), "SCANNER_SESSION_REQUIRED")
+	assert.Equal(t, tenant.TokenKind(""), refresh.gotKind)
 }

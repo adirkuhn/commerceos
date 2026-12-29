@@ -1309,5 +1309,6 @@
   "ORDER_CURSOR_INVALID": "O cursor de página não é válido. Comece de novo.",
   "OFF_TOTAL_CHECK_INVALID": "Escolha se quer comparar os totais ou o IVA.",
   "MESSAGE_TEMPLATE_LANGUAGE_INVALID": "Os textos do modelo podem ser em inglês, holandês ou português.",
-  "PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID": "A mensagem pode ser em inglês, holandês ou português."
+  "PACKING_CUSTOMER_MESSAGE_LANGUAGE_INVALID": "A mensagem pode ser em inglês, holandês ou português.",
+  "SCANNER_SESSION_REQUIRED": "Só a sessão do próprio scanner pode ser renovada: entre no scanner de novo."
 }
