@@ -321,6 +321,8 @@
     "shipmentStage": "Pacote chegou a uma etapa (uma vez por pacote)",
     "stockChanged": "Estoque alterado",
     "stockCloseToExpiry": "Relatório de estoque perto do vencimento",
+    "productStockLow": "Produto com estoque baixo (equipe)",
+    "productStockOut": "Produto sem estoque (equipe)",
     "storefrontOrderPlaced": "Pedido feito na loja",
     "itemsChanged": "A embalagem reembolsou ou substituiu itens"
   },

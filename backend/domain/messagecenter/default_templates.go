@@ -21,7 +21,10 @@ const (
 	DefaultShipmentProblem        = "shipment_problem"
 	DefaultRefundIssued           = "refund_issued"
 	DefaultRefundReview           = "refund_review"
-	DefaultStockCloseToExpiry     = "stock_close_to_expiry"
+	// The staff stock alerts (#341).
+	DefaultProductStockLow    = "product_stock_low"
+	DefaultProductStockOut    = "product_stock_out"
+	DefaultStockCloseToExpiry = "stock_close_to_expiry"
 	// The packing changes messages (#297), one per change_kind.
 	DefaultItemRefunded          = "item_refunded"
 	DefaultItemReplaced          = "item_replaced"
@@ -247,6 +250,7 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 				TextBody: m.text, DefaultKey: s.key, Enabled: true,
 			}})
 	}
+	out = append(out, defaultStockAlerts(lang)...)
 	stock := DefaultStockExpiry(lang)
 	return append(out, DefaultTemplate{
 		Key: DefaultStockCloseToExpiry, TriggerSubject: TriggerStockCloseToExpiry, Description: texts.stockDescription,

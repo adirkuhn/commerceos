@@ -319,6 +319,8 @@
     "shipmentStage": "Pakket bereikte een stap (één keer per pakket)",
     "stockChanged": "Voorraad gewijzigd",
     "stockCloseToExpiry": "Rapport voorraad bijna over datum",
+    "productStockLow": "Product bijna op (team)",
+    "productStockOut": "Product uitverkocht (team)",
     "storefrontOrderPlaced": "Bestelling geplaatst in webwinkel",
     "itemsChanged": "Inpakken heeft artikelen terugbetaald of vervangen"
   },

@@ -136,6 +136,20 @@ describe('AutomationRulesPanel', () => {
     expect(screen.getByText(/Stock email recipients in Settings › Notifications/)).toBeInTheDocument()
   })
 
+  // #341 / #343: the new triggers can be picked; the stock alerts go to the team.
+  it('offers the stock alert and parcel stage triggers', async () => {
+    renderAt(<AutomationRulesPanel />, '/message-center')
+    await screen.findByText('No automation rules yet')
+
+    await userEvent.click(screen.getByText('New rule'))
+    const trigger = await screen.findByLabelText('When this happens')
+    expect(screen.getByRole('option', { name: 'Parcel reached a stage (once per parcel)' })).toBeInTheDocument()
+    await userEvent.selectOptions(trigger, 'inventory.product_stock.out_reached')
+    expect(screen.getByText(/Stock email recipients in Settings › Notifications/)).toBeInTheDocument()
+    await userEvent.selectOptions(trigger, 'inventory.product_stock.low_reached')
+    expect(screen.getByText(/Stock email recipients in Settings › Notifications/)).toBeInTheDocument()
+  })
+
   it('lists the stock close-to-expiry trigger by name', async () => {
     vi.mocked(messagecenterApi.listAutomationRules).mockResolvedValue([rule({ trigger_subject: 'inventory.stock.close_to_expiry_reported', conditions: [] })])
 

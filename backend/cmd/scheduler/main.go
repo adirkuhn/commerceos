@@ -344,6 +344,13 @@ func main() {
 		defer sub.Unsubscribe()
 	}
 
+	// Staff alerts as a product runs low or out of stock (#341).
+	productStockAlertConsumer := consumers.NewProductStockAlertConsumer(processedEventRepo,
+		invapp.NewWatchProductStockUseCase(db, repositories.NewProductStockAlertRepo(), repositories.NewProductStockAlertRepo(), outboxRepo, cfg.FrontendBaseURL), js)
+	if sub := subscribeConsumer(js, events.InventoryStockChanged{}.EventName(), "inventory-stock-changed-stock-alerts",
+		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, productStockAlertConsumer.Handle); sub != nil {
+		defer sub.Unsubscribe()
+	}
 	clearancePromotionStockConsumer := consumers.NewClearancePromotionStockConsumer(processedEventRepo, finishClearanceLinesUC, js)
 	if sub := subscribeConsumer(js, events.InventoryStockChanged{}.EventName(), "inventory-stock-changed-clearance-promotions",
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, clearancePromotionStockConsumer.Handle); sub != nil {

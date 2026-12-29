@@ -123,6 +123,11 @@ type Audience struct {
 	StaffCategory string
 }
 
+func stockAlertVariables(quantity int) []Variable {
+	return []Variable{text("product_name", "Pão de queijo 400g"), text("sku", "PQ-400"), text("image_url", "https://placehold.co/112x112/png"),
+		text("quantity", quantity), text("threshold", 10), text("product_url", "https://admin.example.com/products/…")}
+}
+
 func text(name string, example any) Variable {
 	return Variable{Name: name, Type: VariableText, Example: example}
 }
@@ -229,6 +234,11 @@ var Triggers = []Trigger{
 				text("expiry_date", "30/10/2026"), text("days_left", 19), text("price", "€ 4,99"), text("sale_price", "€ 3,99"),
 			}},
 		}},
+	// #341: once as a product's total stock crosses its low line or 0.
+	{Subject: TriggerProductStockLow, Audience: Audience{Kind: AudienceStaff, StaffCategory: string(notifications.CategoryStock)},
+		EventVariables: stockAlertVariables(7)},
+	{Subject: TriggerProductStockOut, Audience: Audience{Kind: AudienceStaff, StaffCategory: string(notifications.CategoryStock)},
+		EventVariables: stockAlertVariables(0)},
 	{Subject: "pms.product.changed", Audience: Audience{Kind: AudienceCustomer}, EventVariables: []Variable{text("product_id", "…")}},
 	{Subject: "pms.product.deleted", Audience: Audience{Kind: AudienceCustomer}, EventVariables: []Variable{text("product_id", "…")}},
 	{Subject: "pms.category.changed", Audience: Audience{Kind: AudienceCustomer}, EventVariables: []Variable{text("category_id", "…")}},

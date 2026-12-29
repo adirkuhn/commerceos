@@ -27,7 +27,8 @@ func TestDefaultTemplates_catalog(t *testing.T) {
 		mc.DefaultShipmentLabelCreated, mc.DefaultOrderShipped, mc.DefaultShipmentOutForDelivery, mc.DefaultShipmentPickupReady,
 		mc.DefaultShipmentDelivered, mc.DefaultShipmentProblem,
 		mc.DefaultRefundIssued, mc.DefaultRefundReview,
-		mc.DefaultItemRefunded, mc.DefaultItemReplaced, mc.DefaultItemsRefundedReplaced, mc.DefaultStockCloseToExpiry,
+		mc.DefaultItemRefunded, mc.DefaultItemReplaced, mc.DefaultItemsRefundedReplaced,
+		mc.DefaultProductStockLow, mc.DefaultProductStockOut, mc.DefaultStockCloseToExpiry,
 	}, keys)
 }
 
@@ -333,6 +334,26 @@ func TestDefaultTemplates_refundMessages(t *testing.T) {
 			assert.NotContains(t, full, "€ 0,00", "%s %s: nothing left is not shown", d.Key, lang)
 			assert.NotContains(t, full, "CN-2026-0007", "%s %s: no credit note, no line", d.Key, lang)
 			assert.NotEqual(t, body, full, "%s %s: a full refund reads differently", d.Key, lang)
+		}
+	}
+}
+
+// #341: the stock alerts go to the team by email, name the product, its
+// SKU, picture, quantity and line, and link to it.
+func TestDefaultTemplates_stockAlerts(t *testing.T) {
+	for _, lang := range allLocales {
+		for key, trigger := range map[string]string{mc.DefaultProductStockLow: mc.TriggerProductStockLow, mc.DefaultProductStockOut: mc.TriggerProductStockOut} {
+			d, ok := mc.DefaultTemplateFor(key, lang)
+			require.True(t, ok, key)
+			assert.Equal(t, trigger, d.TriggerSubject)
+			assert.Equal(t, mc.AudienceStaff, mc.AudienceFor(trigger).Kind)
+			assert.True(t, d.Rule.Enabled, key)
+			tr, _ := mc.TriggerFor(trigger)
+			body := mc.Render(d.Template.Body, tr.SampleData(), html.EscapeString)
+			for _, want := range []string{"Pão de queijo 400g", "PQ-400", "https://placehold.co/112x112/png", "https://admin.example.com/products/…"} {
+				assert.Contains(t, body, want, "%s %s", key, lang)
+			}
+			assert.NotContains(t, body+mc.Render(d.Template.Subject, tr.SampleData(), html.EscapeString), "{{", "%s %s", key, lang)
 		}
 	}
 }

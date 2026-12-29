@@ -21,4 +21,9 @@ var (
 		"An expired batch was dealt with and leaves the expiry review list. data: sku_id, warehouse_id, outcome -- dismissed (kept as is), written_off (remaining stock written off as lost) or discarded (a quantity discarded by hand).")
 	DiscardRecordPhotoMadePrivate = defineAction("inventory.discard_record.photo_made_private",
 		"A discard's photo, saved before private storage existed, was moved into private storage by cmd/move-private-files: the file is read only through the API from now on; its bytes are unchanged. entity_id is the discard record.")
+	// #341: staff alerts, once as a product's stock crosses a line.
+	ProductStockLowReached = defineAction("inventory.product_stock.low_reached",
+		"A product's total stock (every SKU, every warehouse) fell to its low stock line or below, still above 0; told once until it is back above the line. entity_id is the product. data: product_name, sku (the SKU whose stock changed), image_url, quantity, threshold, product_url.")
+	ProductStockOutReached = defineAction("inventory.product_stock.out_reached",
+		"A product's total stock fell to 0 or less; told once until it is back above 0 (a drop straight from normal is this one only). entity_id is the product. data: product_name, sku, image_url, quantity, threshold, product_url.")
 )
