@@ -17,10 +17,10 @@ COPY requirements.txt /tmp/requirements.txt
 # and quantising models, the packages' test suites, and pip.
 RUN python -m venv /opt/venv \
  && /opt/venv/bin/pip install --only-binary=:all: -r /tmp/requirements.txt \
- && cd /opt/venv/lib/python3.13/site-packages \
- && rm -f rapidocr/models/*.onnx \
- && rm -rf onnxruntime/transformers onnxruntime/quantization onnxruntime/tools \
- && find . -depth -type d -name tests -exec rm -rf {} + \
+ && sp=/opt/venv/lib/python3.13/site-packages \
+ && rm -f "$sp"/rapidocr/models/*.onnx \
+ && rm -rf "$sp"/onnxruntime/transformers "$sp"/onnxruntime/quantization "$sp"/onnxruntime/tools \
+ && find "$sp" -depth -type d -name tests -exec rm -rf {} + \
  && /opt/venv/bin/python -m pip uninstall -q -y pip \
  && rm /tmp/requirements.txt
 # The models of RapidOCR 3.10.0's model repository (Apache-2.0): text
@@ -43,7 +43,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends fonts-dejavu-core \
  && rm -rf /var/lib/apt/lists/*
 COPY test_lines.py test_server.py smoke_test.py receipt.py /app/
-RUN --network=none cd /app && /opt/venv/bin/python -m unittest -v test_lines test_server smoke_test
+WORKDIR /app
+RUN --network=none /opt/venv/bin/python -m unittest -v test_lines test_server smoke_test
 
 FROM python:3.13.18-slim-trixie
 COPY --from=test /opt/venv /opt/venv

@@ -360,7 +360,8 @@ func (h *Handler) WooCallback(c *gin.Context) {
 	})
 	if err != nil {
 		log.Printf("wooCallback: %v", err)
-		mapError(c, err)
+	}
+	if mapError(c, err) != nil {
 		return
 	}
 	log.Printf("wooCallback: connected connection_id=%s", conn.ID)

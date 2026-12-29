@@ -31,7 +31,7 @@ func RFReference(number string) (string, bool) {
 		return "", false
 	}
 	check := 98 - mod97(b+"RF00")
-	return "RF" + string(rune('0'+check/10)) + string(rune('0'+check%10)) + b, true
+	return "RF" + string(rune('0'+check/10)) + string(rune('0'+check%10)) + b, true // #nosec G115 -- check is 2-98: two digits
 }
 
 // ValidRF reports whether ref (spaces allowed) is a well-formed RF

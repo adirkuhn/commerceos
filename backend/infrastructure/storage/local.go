@@ -44,12 +44,12 @@ func (s *LocalStorage) Save(_ context.Context, tenantID, filename string, data i
 	}
 
 	dir := filepath.Join(s.baseDir, tenantID)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return "", fmt.Errorf("localStorage.Save: %w", err)
 	}
 
 	name := idgen.NewV4() + filepath.Ext(filename)
-	f, err := os.Create(filepath.Join(dir, name))
+	f, err := os.Create(filepath.Join(dir, name)) // #nosec G304 -- dir is baseDir/tenant, name a new id plus the extension of a filename without a separator
 	if err != nil {
 		return "", fmt.Errorf("localStorage.Save: %w", err)
 	}
@@ -83,7 +83,7 @@ func (s *LocalStorage) Get(_ context.Context, url string) (io.ReadCloser, error)
 	if err != nil {
 		return nil, fmt.Errorf("localStorage.Get: %w", err)
 	}
-	f, err := os.Open(path)
+	f, err := os.Open(path) // #nosec G304 -- path() keeps the key inside baseDir (filepath.IsLocal)
 	if err != nil {
 		return nil, fmt.Errorf("localStorage.Get: %w", err)
 	}

@@ -440,7 +440,7 @@ func (s *service) embedded(ctx context.Context, j job) []File {
 		if err != nil || !info.Mode().IsRegular() || info.Size() > maxEmbedded {
 			continue
 		}
-		data, err := os.ReadFile(f)
+		data, err := os.ReadFile(f) // #nosec G304 -- an attachment pdfdetach saved into this job's own folder, a regular file (Lstat above, no link)
 		if err != nil || !isXML(filepath.Base(f), data) {
 			continue
 		}
@@ -553,7 +553,7 @@ func (s *service) renderPDF(ctx context.Context, j job, page, side int) ([]byte,
 	if _, err := s.run.Run(ctx, "pdftoppm", append(args, "-png", "-singlefile", j.in, out)...); err != nil {
 		return nil, count, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
-	data, err := os.ReadFile(out + ".png")
+	data, err := os.ReadFile(out + ".png") // #nosec G304 -- the image this service just rendered into its own temporary folder
 	if err != nil {
 		return nil, count, fmt.Errorf("%w: %w", errUnreadable, err)
 	}

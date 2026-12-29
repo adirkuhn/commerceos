@@ -106,7 +106,7 @@ func (c *wooClient) DownloadImage(ctx context.Context, url string) (io.ReadClose
 		return nil, "", err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		resp.Body.Close()
+		closeBody(resp.Body)
 		return nil, "", fmt.Errorf("download image: %s: status %d", url, resp.StatusCode)
 	}
 	return &cappedBody{body: resp.Body, left: maxImageBytes}, resp.Header.Get("Content-Type"), nil

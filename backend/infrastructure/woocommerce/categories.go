@@ -36,7 +36,7 @@ func (c *wooClient) ListCategories(ctx context.Context) ([]integrationsDomain.Wo
 		}
 		var dtos []wooCategoryDTO
 		decodeErr := json.NewDecoder(resp.Body).Decode(&dtos)
-		resp.Body.Close()
+		closeBody(resp.Body)
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			return nil, fmt.Errorf("list categories: %s: status %d", url, resp.StatusCode)
 		}

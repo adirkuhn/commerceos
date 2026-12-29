@@ -125,7 +125,7 @@ func (p *painter) face(bold bool, size float64) (font.Face, error) {
 	return f, nil
 }
 
-func rgba(c rgb) color.RGBA { return color.RGBA{uint8(c[0]), uint8(c[1]), uint8(c[2]), 255} }
+func rgba(c rgb) color.RGBA { return color.RGBA{uint8(c[0]), uint8(c[1]), uint8(c[2]), 255} } // #nosec G115 -- the fixed document colours, each channel 0-255
 
 func (p *painter) paint(it item, logo image.Image) error {
 	switch it.kind {

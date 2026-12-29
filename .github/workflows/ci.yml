@@ -175,6 +175,8 @@ jobs:
         with:
           name: security-reports
           path: .security-reports/
+          # upload-artifact skips hidden folders unless told (#367).
+          include-hidden-files: true
           if-no-files-found: ignore
 
   privacy:
@@ -276,6 +278,8 @@ jobs:
         with:
           name: image-scan-${{ matrix.image }}
           path: .security-reports/
+          # upload-artifact skips hidden folders unless told (#367).
+          include-hidden-files: true
           if-no-files-found: ignore
 
   publish:

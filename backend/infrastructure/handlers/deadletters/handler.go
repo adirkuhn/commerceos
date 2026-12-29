@@ -89,7 +89,7 @@ func (h *Handler) ListDeadLetters(c *gin.Context, params gendeadletters.ListDead
 		f.TenantID = *params.TenantId
 	}
 	if params.Cursor != nil {
-		f.After = uint64(*params.Cursor) // contract: minimum 0
+		f.After = uint64(*params.Cursor) // #nosec G115 -- contract: minimum 0
 	}
 	if params.Limit != nil {
 		f.Limit = *params.Limit
@@ -103,16 +103,16 @@ func (h *Handler) ListDeadLetters(c *gin.Context, params gendeadletters.ListDead
 	for i, d := range page.Items {
 		items[i] = toSummary(d)
 	}
-	out := gendeadletters.DeadLetterPage{Items: items, Total: int64(page.Total)}
+	out := gendeadletters.DeadLetterPage{Items: items, Total: int64(page.Total)} // #nosec G115 -- a message count, far below 2^63
 	if page.NextCursor > 0 {
-		next := int64(page.NextCursor)
+		next := int64(page.NextCursor) // #nosec G115 -- a JetStream sequence number, far below 2^63
 		out.NextCursor = &next
 	}
 	c.JSON(http.StatusOK, gendeadletters.DeadLetterListResponse{Data: out})
 }
 
 func (h *Handler) GetDeadLetter(c *gin.Context, stream gendeadletters.DeadLetterStream, seq gendeadletters.Seq) {
-	d, err := h.get.Execute(c.Request.Context(), deadletter.Stream(stream), uint64(seq))
+	d, err := h.get.Execute(c.Request.Context(), deadletter.Stream(stream), uint64(seq)) // #nosec G115 -- seq is the path parameter, minimum 0 in the contract
 	if err != nil {
 		fail(c, err)
 		return
@@ -126,7 +126,7 @@ func (h *Handler) GetDeadLetter(c *gin.Context, stream gendeadletters.DeadLetter
 }
 
 func (h *Handler) RetryDeadLetter(c *gin.Context, stream gendeadletters.DeadLetterStream, seq gendeadletters.Seq) {
-	if err := h.retry.Execute(c.Request.Context(), deadletter.Stream(stream), uint64(seq)); err != nil {
+	if err := h.retry.Execute(c.Request.Context(), deadletter.Stream(stream), uint64(seq)); err != nil { // #nosec G115 -- seq is the path parameter, minimum 0 in the contract
 		fail(c, err)
 		return
 	}
@@ -134,7 +134,7 @@ func (h *Handler) RetryDeadLetter(c *gin.Context, stream gendeadletters.DeadLett
 }
 
 func (h *Handler) DiscardDeadLetter(c *gin.Context, stream gendeadletters.DeadLetterStream, seq gendeadletters.Seq) {
-	if err := h.discard.Execute(c.Request.Context(), deadletter.Stream(stream), uint64(seq)); err != nil {
+	if err := h.discard.Execute(c.Request.Context(), deadletter.Stream(stream), uint64(seq)); err != nil { // #nosec G115 -- seq is the path parameter, minimum 0 in the contract
 		fail(c, err)
 		return
 	}
@@ -143,7 +143,7 @@ func (h *Handler) DiscardDeadLetter(c *gin.Context, stream gendeadletters.DeadLe
 
 func toSummary(d deadletter.DeadLetter) gendeadletters.DeadLetterSummary {
 	return gendeadletters.DeadLetterSummary{
-		Stream: gendeadletters.DeadLetterStream(d.Stream), Sequence: int64(d.Sequence), Subject: d.Subject,
+		Stream: gendeadletters.DeadLetterStream(d.Stream), Sequence: int64(d.Sequence), Subject: d.Subject, // #nosec G115 -- JetStream sequence numbers stay far below 2^63
 		Consumer: d.Consumer, ConsumerKnown: d.ConsumerKnown(), EventId: d.EventID, TenantId: d.TenantID,
 		Error: d.Error, NumDelivered: d.NumDelivered, DeadLetteredAt: d.DeadLetteredAt, StoredAt: d.StoredAt,
 	}

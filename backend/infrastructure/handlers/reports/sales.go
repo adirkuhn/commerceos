@@ -65,7 +65,7 @@ func (h *Handler) GetSalesTrendsReport(c *gin.Context, params genreports.GetSale
 	byWeekday := make([]genreports.WeekdaySales, len(report.ByWeekday))
 	for i, w := range report.ByWeekday {
 		byWeekday[i] = genreports.WeekdaySales{
-			Weekday: int32(w.Weekday), RevenueMinorUnits: w.RevenueMinorUnits, OrderCount: w.OrderCount,
+			Weekday: int32(w.Weekday), // #nosec G115 -- a weekday, 0-6 RevenueMinorUnits: w.RevenueMinorUnits, OrderCount: w.OrderCount,
 		}
 	}
 	middleware.OK(c, genreports.SalesTrendsReport{

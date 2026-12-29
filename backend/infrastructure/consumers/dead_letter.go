@@ -92,7 +92,7 @@ func shouldDeadLetter(meta *nats.MsgMetadata, metaErr error) bool {
 // MaxDeliverBeforeDeadLetter within the same instant -- confirmed live: an
 // unpaced consumer burned all 5 deliveries in well under a second.
 func backoffFor(numDelivered uint64) time.Duration {
-	idx := int(numDelivered) - 1
+	idx := int(numDelivered) - 1 // #nosec G115 -- at most the consumer's MaxDeliver
 	if idx < 0 {
 		idx = 0
 	}

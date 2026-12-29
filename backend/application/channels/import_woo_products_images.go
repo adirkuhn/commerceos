@@ -33,9 +33,12 @@ func (uc *ImportWooProductsUseCase) importImages(ctx context.Context, client int
 		_, err = uc.media.Execute(ctx, apppms.UploadMediaInput{
 			ProductID: &productID, Filename: filenameFromURL(img.URL), ContentType: contentType, Data: data, AltText: img.Alt,
 		})
-		data.Close()
 		if err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("product %s: image %s: %v", wp.ID, img.URL, err))
+		}
+		// The upload has its answer already; a failed close is told apart.
+		if err := data.Close(); err != nil {
+			result.Errors = append(result.Errors, fmt.Sprintf("product %s: image %s: close download: %v", wp.ID, img.URL, err))
 		}
 	}
 }

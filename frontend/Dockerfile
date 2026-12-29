@@ -21,4 +21,9 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 # only fallbacks for local builds.
 COPY --chmod=755 docker/write-config.sh /docker-entrypoint.d/40-commerceos-config.sh
 EXPOSE 80
+# 127.0.0.1, not localhost: nginx listens on IPv4 only, and localhost may
+# be ::1. Traefik routes only to a healthy container, so a new one is
+# checked every 2s until it answers, then every 30s.
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --start-interval=2s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1/ || exit 1
 CMD ["nginx", "-g", "daemon off;"]
