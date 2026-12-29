@@ -140,24 +140,21 @@ func (h *Handler) ListSyncLogsNeedingAttention(c *gin.Context, params genintegra
 }
 
 func (h *Handler) RetryFailedSync(c *gin.Context, id genintegrations.Id) {
-	if err := h.retryFailedSync.Execute(c.Request.Context(), id); err != nil {
-		mapError(c, err)
+	if err := mapError(c, h.retryFailedSync.Execute(c.Request.Context(), id)); err != nil {
 		return
 	}
 	c.JSON(http.StatusOK, genintegrations.EmptyResponse{})
 }
 
 func (h *Handler) DismissFailedSync(c *gin.Context, id genintegrations.Id) {
-	if err := h.dismissFailedSync.Execute(c.Request.Context(), id); err != nil {
-		mapError(c, err)
+	if err := mapError(c, h.dismissFailedSync.Execute(c.Request.Context(), id)); err != nil {
 		return
 	}
 	c.JSON(http.StatusOK, genintegrations.EmptyResponse{})
 }
 
 func (h *Handler) ResyncProductToChannels(c *gin.Context, productId genintegrations.ProductId) {
-	if err := h.resyncProductToChannels.Execute(c.Request.Context(), productId); err != nil {
-		mapError(c, err)
+	if err := mapError(c, h.resyncProductToChannels.Execute(c.Request.Context(), productId)); err != nil {
 		return
 	}
 	c.JSON(http.StatusOK, genintegrations.EmptyResponse{})

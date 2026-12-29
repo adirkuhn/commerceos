@@ -23,7 +23,7 @@ func main() {
 		log.Fatal(err)
 	}
 	out := filepath.Join("..", "storefront", "src", "components", "contract.gen.json")
-	if err := os.WriteFile(out, b, 0o644); err != nil {
+	if err := os.WriteFile(out, b, 0o644); err != nil { // #nosec G306 -- a generated contract checked into the repository, meant to be read by all
 		log.Fatal(err)
 	}
 	log.Printf("wrote %s", out)

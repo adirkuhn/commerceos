@@ -12,11 +12,12 @@ RUN go mod download
 # other drivers' tags are off, so their dependencies (and their advisories,
 # #348) are not in the binary. Built in a module of its own, so the
 # backend's go.mod stays the app's.
-RUN mkdir /tmp/goose && cd /tmp/goose && go mod init goosebuild && \
+WORKDIR /tmp/goose
+RUN go mod init goosebuild && \
     go get github.com/pressly/goose/v3/cmd/goose@v3.30.2 && \
     go build -trimpath -tags 'no_clickhouse no_mssql no_mysql no_sqlite3 no_libsql no_vertica no_ydb' \
-      -o /goose github.com/pressly/goose/v3/cmd/goose && \
-    cd / && rm -rf /tmp/goose
+      -o /goose github.com/pressly/goose/v3/cmd/goose
+WORKDIR /app
 COPY . .
 RUN go build -o /api ./cmd/api && go build -o /relay ./cmd/relay && go build -o /scheduler ./cmd/scheduler && \
     go build -o /backfill-woo-sale-prices ./cmd/backfill-woo-sale-prices && \
@@ -56,4 +57,8 @@ COPY --from=builder /goose /goose
 # Baked in so a published image migrates by itself (deploy/prod has no
 # source checkout); the dev compose still mounts the live folder over it.
 COPY infrastructure/db/migrations /migrations
+# No HEALTHCHECK: one image runs every backend program (api, relay,
+# scheduler, workers, the one-off commands), most without an HTTP port.
+# Each service's check is in the compose files. (HEALTHCHECK NONE is no
+# way out: `compose up --wait` then refuses those containers.)
 CMD ["/api"]

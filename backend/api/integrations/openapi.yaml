@@ -2576,7 +2576,7 @@ components:
         gpc_code: { type: string, nullable: true }
         condition_category: { type: string, enum: [NEW, SECONDHAND, REFURBISHED], nullable: true }
         fulfilment_method: { type: string, enum: [FBR, FBB, SHIPPING_VIA_BOL, BOL_DELIVERY_PROMISE], nullable: true }
-        commission_override_basis_points: { type: integer, nullable: true }
+        commission_override_basis_points: { type: integer, nullable: true, minimum: 0, maximum: 10000, description: "basis points: 10000 = 100% (#367: bounded, it is stored as INTEGER)" }
         reference_override: { type: string, nullable: true }
         custom_price_minor_units: { type: integer, format: int64, nullable: true }
         name_override: { type: string, nullable: true, description: "Bol-only product title override -- falls back to the product's real name when unset." }
@@ -2661,7 +2661,7 @@ components:
         substance: { type: string, nullable: true }
         instruction_language: { type: string, nullable: true }
         packaging_language: { type: string, nullable: true }
-        items_per_package: { type: integer, nullable: true }
+        items_per_package: { type: integer, nullable: true, minimum: 0, maximum: 2147483647 }
         package_insert_url: { type: string, nullable: true }
         is_gift: { type: boolean, nullable: true }
         dermatologically_tested: { type: boolean, nullable: true }
@@ -2675,10 +2675,10 @@ components:
         fragrance_free: { type: boolean, nullable: true }
         ph_neutral: { type: boolean, nullable: true }
         cooling_effect: { type: boolean, nullable: true }
-        package_width_mm: { type: integer, nullable: true }
-        package_height_mm: { type: integer, nullable: true }
-        package_length_mm: { type: integer, nullable: true }
-        package_weight_g: { type: integer, nullable: true }
+        package_width_mm: { type: integer, nullable: true, minimum: 0, maximum: 2147483647 }
+        package_height_mm: { type: integer, nullable: true, minimum: 0, maximum: 2147483647 }
+        package_length_mm: { type: integer, nullable: true, minimum: 0, maximum: 2147483647 }
+        package_weight_g: { type: integer, nullable: true, minimum: 0, maximum: 2147483647 }
         precaution_statements: { type: string, nullable: true }
         precautions: { type: string, nullable: true }
         warnings: { type: string, nullable: true }
@@ -2719,7 +2719,7 @@ components:
           type: array
           maxItems: 3
           items: { $ref: '#/components/schemas/BolBundleTier' }
-        commission_override_basis_points: { type: integer, nullable: true }
+        commission_override_basis_points: { type: integer, nullable: true, minimum: 0, maximum: 10000, description: "basis points: 10000 = 100% (#367: bounded, it is stored as INTEGER)" }
 
     BolPricingPreview:
       type: object

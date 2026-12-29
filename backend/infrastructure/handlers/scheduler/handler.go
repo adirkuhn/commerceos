@@ -90,8 +90,7 @@ func (h *Handler) ListJobs(c *gin.Context) {
 }
 
 func (h *Handler) RunJobNow(c *gin.Context, jobKey genscheduler.JobKey) {
-	if err := h.runJobNow.Execute(c.Request.Context(), jobKey); err != nil {
-		mapError(c, err)
+	if err := mapError(c, h.runJobNow.Execute(c.Request.Context(), jobKey)); err != nil {
 		return
 	}
 	c.JSON(http.StatusAccepted, genscheduler.EmptyResponse{})
@@ -103,8 +102,7 @@ func (h *Handler) UpdateJobConfig(c *gin.Context, jobKey genscheduler.JobKey) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
 		return
 	}
-	if err := h.updateJobConfig.Execute(c.Request.Context(), jobKey, req.Enabled, req.IntervalMinutes); err != nil {
-		mapError(c, err)
+	if err := mapError(c, h.updateJobConfig.Execute(c.Request.Context(), jobKey, req.Enabled, req.IntervalMinutes)); err != nil {
 		return
 	}
 	c.JSON(http.StatusOK, genscheduler.EmptyResponse{})
@@ -131,8 +129,7 @@ func (h *Handler) ListSyncSchedules(c *gin.Context) {
 }
 
 func (h *Handler) RunSyncScheduleNow(c *gin.Context, id genscheduler.Id) {
-	if err := h.runSyncScheduleNow.Execute(c.Request.Context(), id); err != nil {
-		mapError(c, err)
+	if err := mapError(c, h.runSyncScheduleNow.Execute(c.Request.Context(), id)); err != nil {
 		return
 	}
 	c.JSON(http.StatusOK, genscheduler.EmptyResponse{})

@@ -21,6 +21,8 @@ CI runs these on every pull request and every push to master. Each fails the bui
 
 gitleaks prints redacted findings, and the checker prints only a rule, a file and a line, so no secret reaches a log or a report.
 
+A weekly run (`.github/workflows/security-weekly.yml`, Mondays, or by hand from the Actions tab) catches advisories published since the last push. It runs the same checks on master, and rebuilds every image without the layer cache, so the newest fixes in each base image are in, then scans it. The fresh layers go back to the build cache, so the next release is built with them. A failure shows as a failed run, and GitHub mails the repository's watchers. The findings stay in that run's log and artifacts, and are never posted in a public issue.
+
 ### Exceptions
 
 A finding that is not a real problem, or has no fix yet, gets an entry in `security/allowlist.json` with:

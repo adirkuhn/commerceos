@@ -126,15 +126,15 @@ func (m *localMover) CopyToPrivate(_ context.Context, tenantID, url string) (str
 }
 
 func copyFile(from, to string) error {
-	in, err := os.Open(from)
+	in, err := os.Open(from) // #nosec G304 -- from is inside publicDir: movableKey/privateKey refuse a key that climbs out
 	if err != nil {
 		return err
 	}
 	defer func() { _ = in.Close() }()
-	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(to), 0o750); err != nil {
 		return err
 	}
-	out, err := os.Create(to)
+	out, err := os.Create(to) // #nosec G304 -- to is inside privateDir, from the same checked key
 	if err != nil {
 		return err
 	}

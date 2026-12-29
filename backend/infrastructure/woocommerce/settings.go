@@ -35,7 +35,7 @@ func (c *wooClient) GetProductUnits(ctx context.Context) (string, string, error)
 	}
 	var settings []wooSettingDTO
 	decodeErr := json.NewDecoder(resp.Body).Decode(&settings)
-	resp.Body.Close()
+	closeBody(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", "", fmt.Errorf("get product units: %s: status %d", url, resp.StatusCode)
 	}

@@ -208,7 +208,7 @@ func ptrToIntPtr(i *int32) *int {
 func toGenSupplier(s suppliersDomain.Supplier) gensuppliers.Supplier {
 	var leadTimeDays *int32
 	if s.LeadTimeDays != nil {
-		v := int32(*s.LeadTimeDays)
+		v := int32(*s.LeadTimeDays) // #nosec G115 -- came in as an int32 (contract), stored as INTEGER
 		leadTimeDays = &v
 	}
 	return gensuppliers.Supplier{
@@ -227,7 +227,7 @@ func intToInt32Ptr(i *int) *int32 {
 	if i == nil {
 		return nil
 	}
-	v := int32(*i)
+	v := int32(*i) // #nosec G115 -- payment term days: 0-365 in the contract
 	return &v
 }
 

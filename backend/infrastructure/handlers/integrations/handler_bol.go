@@ -97,7 +97,7 @@ func (h *Handler) UpsertBolProductOverride(c *gin.Context, id genintegrations.Id
 	}
 	var basisPoints *int32
 	if req.CommissionOverrideBasisPoints != nil {
-		bp := int32(*req.CommissionOverrideBasisPoints)
+		bp := int32(*req.CommissionOverrideBasisPoints) // #nosec G115 -- 0-10000 in the contract
 		basisPoints = &bp
 	}
 	override, err := h.upsertBolProductOverride.Execute(c.Request.Context(), appchannels.UpsertBolProductOverrideInput{
@@ -178,7 +178,7 @@ func intToInt32Ptr(v *int) *int32 {
 	if v == nil {
 		return nil
 	}
-	i := int32(*v)
+	i := int32(*v) // #nosec G115 -- every caller's field is bounded to int32 in the contract
 	return &i
 }
 

@@ -74,7 +74,7 @@ func mayBeMissingProduct(status int) bool {
 func classifyMissingProduct(resp *http.Response) (*http.Response, error) {
 	// read whole: a non-matching body is handed back to the caller intact
 	body, readErr := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	closeBody(resp.Body)
 	if readErr != nil {
 		return nil, fmt.Errorf("%w: status %d", integrationsDomain.ErrWooRequestFailed, resp.StatusCode)
 	}

@@ -66,8 +66,7 @@ func (h *Handler) ListPackedOrders(c *gin.Context, params genoms.ListPackedOrder
 	entries := make([]genoms.PackedOrder, len(result.Orders))
 	for i, o := range result.Orders {
 		entries[i] = genoms.PackedOrder{SalesOrder: orders[i], PackedAt: o.PackedAt, PackedBy: o.PackedBy, Label: toGenPackedLabel(o.Label)}
-		if err := entries[i].PackingSessionId.UnmarshalText([]byte(o.SessionID)); err != nil {
-			mapError(c, err)
+		if err := mapError(c, entries[i].PackingSessionId.UnmarshalText([]byte(o.SessionID))); err != nil {
 			return
 		}
 	}

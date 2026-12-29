@@ -50,7 +50,9 @@ func writeSettings(c *gin.Context, s *deliveriesDomain.Settings) {
 	for _, raw := range s.ColdChainCategoryIDs {
 		id, err := uuid.Parse(raw)
 		if err != nil {
-			mapError(c, fmt.Errorf("cold chain category id %q: %w", raw, err))
+			err = fmt.Errorf("cold chain category id %q: %w", raw, err)
+		}
+		if mapError(c, err) != nil {
 			return
 		}
 		out.ColdChainCategoryIds = append(out.ColdChainCategoryIds, id)

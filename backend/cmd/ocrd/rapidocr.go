@@ -42,7 +42,7 @@ func (r *rapidOCR) read(ctx context.Context, pages []string) (Reading, error) {
 	defer cancel()
 	texts := make([]string, len(pages))
 	for i, page := range pages {
-		data, err := os.ReadFile(page)
+		data, err := os.ReadFile(page) // #nosec G304 -- a page image this service wrote into its own temporary folder
 		if err != nil {
 			return Reading{}, err
 		}
