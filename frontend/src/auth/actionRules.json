@@ -340,6 +340,15 @@
       "POST /api/v1/customers/:id/whatsapp-verifications/:verificationId/confirm"
     ]
   },
+  "integrations.whatsappAssistant": {
+    "button": "Integrations: WhatsApp assistant",
+    "rules": [
+      "integrations.connections.whatsapp_assistant"
+    ],
+    "routes": [
+      "POST /api/v1/integrations/connections/:id/whatsapp-assistant"
+    ]
+  },
   "integrations.whatsappShopNumber": {
     "button": "Integrations: WhatsApp shop number",
     "rules": [

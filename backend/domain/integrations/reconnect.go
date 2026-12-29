@@ -82,4 +82,5 @@ func (c *Connection) takeOver(previous Connection) {
 	c.WhatsAppTestModeEnabled = previous.WhatsAppTestModeEnabled
 	c.WhatsAppTestPhoneE164 = previous.WhatsAppTestPhoneE164
 	c.WhatsAppAIParsingEnabled = previous.WhatsAppAIParsingEnabled
+	c.WhatsAppAssistantEnabled = previous.WhatsAppAssistantEnabled
 }

@@ -187,6 +187,13 @@ type Connection struct {
 	// text. SetWhatsAppAIParsingUseCase refuses to enable this unless the
 	// tenant already has an AIConnection configured.
 	WhatsAppAIParsingEnabled bool
+	// WhatsAppAssistantEnabled is ProviderWhatsApp-only: the bot that
+	// answers customers' messages (help text, STOCK/PRICE/EXPIRY/INFO,
+	// ORDER/CART/CHECKOUT, AI parsing). Off by default, for new and for
+	// existing connections (#379): the shop's number is usually the one
+	// customers write to a person on. Off, ordinary messages are saved and
+	// get no answer; a number's confirmation link and STOP still do.
+	WhatsAppAssistantEnabled bool
 	// PostNLCustomerCode (4 letters, e.g. "DEVC") and PostNLCustomerNumber
 	// identify the PostNL business account labels are created for;
 	// PostNLSandbox sends every call to PostNL's sandbox instead of

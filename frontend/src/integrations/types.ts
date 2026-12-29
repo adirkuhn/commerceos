@@ -38,6 +38,8 @@ export interface Connection {
   // A gateway admin key is stored; the key itself never comes back (#368).
   whatsapp_gateway_admin_key_set?: boolean
   whatsapp_ai_parsing_enabled?: boolean
+  // The bot that answers customer messages; off by default (#379).
+  whatsapp_assistant_enabled?: boolean
   whatsapp_instance_name?: string | null
   // The order meta keys the WooCommerce order sync reads the buyer's VAT
   // number from: the connection's own, else the defaults. WooCommerce only.

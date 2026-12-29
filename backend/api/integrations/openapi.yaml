@@ -516,6 +516,36 @@ paths:
           description: enabled=true with no AI connection configured, or the connection isn't a WhatsApp connection.
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/whatsapp-assistant:
+    post:
+      operationId: setWhatsAppAssistant
+      summary: >
+        Switch a WhatsApp connection's assistant on or off (#379): the bot
+        that answers customers' messages (help text, STOCK/PRICE/EXPIRY/INFO,
+        ORDER/CART/CHECKOUT, AI parsing). Off by default. Off, ordinary
+        messages are saved and get no answer; a number's confirmation link
+        and STOP still answer.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetWhatsAppAssistantRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          description: the connection isn't a WhatsApp connection.
+          $ref: '#/components/responses/Error'
+
   /integrations/webhook-fallback-events:
     get:
       operationId: listWebhookFallbackEvents
@@ -1959,6 +1989,9 @@ components:
         whatsapp_ai_parsing_enabled:
           type: boolean
           description: When true, a message that doesn't match the rigid "COMMAND CODE" format is classified by the tenant's connected AI provider instead of falling straight to help text. Only meaningful for WhatsApp connections.
+        whatsapp_assistant_enabled:
+          type: boolean
+          description: The WhatsApp assistant answers customers' messages (#379). Off by default; off, only a number's confirmation link and STOP get an answer. Only meaningful for WhatsApp connections.
         whatsapp_instance_name:
           type: string
           nullable: true
@@ -3265,6 +3298,13 @@ components:
     SetWhatsAppAIParsingRequest:
       type: object
       required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
+    SetWhatsAppAssistantRequest:
+      type: object
+      required: [enabled]
+      additionalProperties: false
       properties:
         enabled: { type: boolean }
 

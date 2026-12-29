@@ -54,7 +54,10 @@
     "testMode": "Modo de teste",
     "testModeOn": "Modo de teste ativo — todas as mensagens vão para {{phone}}",
     "webhook": "Webhook",
-    "shopNumber": "Número do WhatsApp"
+    "shopNumber": "Número do WhatsApp",
+    "assistant": "Assistente do WhatsApp",
+    "assistantOn": "Assistente do WhatsApp ligado",
+    "assistantOff": "Assistente do WhatsApp desligado: as mensagens não são respondidas"
   },
   "connect": {
     "connecting": "Conectando…",
@@ -388,5 +391,11 @@
     "differs": "Salvo {{saved}}, mas o WhatsApp está vinculado a {{linked}}.",
     "useLinked": "Usar o número vinculado",
     "adminKeyRefused": "O gateway recusou a chave de administrador: o número vinculado não pode ser lido."
+  },
+  "assistant": {
+    "title": "Assistente do WhatsApp",
+    "intro": "O assistente responde às mensagens de WhatsApp dos clientes: estoque, preço e validade de um produto, e pedidos pelo chat (STOCK, PRICE, EXPIRY, INFO, ORDER, CART, CHECKOUT, e a leitura por IA quando ligada).",
+    "offKeeps": "Desligado, as mensagens dos clientes não recebem resposta e ficam salvas para você ler. A confirmação do número e o STOP continuam respondendo. As mensagens de envio não são afetadas.",
+    "enable": "Responder às mensagens dos clientes com o assistente"
   }
 }

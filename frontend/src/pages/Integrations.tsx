@@ -8,6 +8,7 @@ import { WebhookFallbackEventsTable } from '../integrations/WebhookFallbackEvent
 import { WhatsAppTestModeModal } from '../integrations/WhatsAppTestModeModal'
 import { WhatsAppShopNumberModal } from '../integrations/WhatsAppShopNumberModal'
 import { WhatsAppAIParsingModal } from '../integrations/WhatsAppAIParsingModal'
+import { WhatsAppAssistantModal } from '../integrations/WhatsAppAssistantModal'
 import { WhatsAppCredentialsModal } from '../integrations/WhatsAppCredentialsModal'
 import { WhatsAppWebhookModal } from '../integrations/WhatsAppWebhookModal'
 import { BrowseIntegrationsDialog } from '../integrations/BrowseIntegrationsDialog'
@@ -56,6 +57,7 @@ export default function Integrations() {
   const configuringWhatsAppTestMode = panelFor('test-mode')
   const configuringWhatsAppShopNumber = panelFor('shop-number')
   const configuringWhatsAppAIParsing = panelFor('ai-parsing')
+  const configuringWhatsAppAssistant = panelFor('assistant', ['whatsapp'])
   const configuringWhatsAppCredentials = panelFor('credentials')
   const configuringWhatsAppWebhook = panelFor('whatsapp-webhook')
   const importingConnection = panelFor('import')
@@ -142,6 +144,14 @@ export default function Integrations() {
       {configuringWhatsAppTestMode && (
         <WhatsAppTestModeModal
           connection={configuringWhatsAppTestMode}
+          onClose={route.close}
+          onSaved={() => refresh()}
+        />
+      )}
+
+      {configuringWhatsAppAssistant && (
+        <WhatsAppAssistantModal
+          connection={configuringWhatsAppAssistant}
           onClose={route.close}
           onSaved={() => refresh()}
         />

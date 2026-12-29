@@ -34,6 +34,9 @@ func whatsappConnection(t *testing.T) integrationsDomain.Connection {
 		ID: "conn-1", Provider: integrationsDomain.ProviderWhatsApp,
 		StoreURL: "https://evolution.example.com", ConsumerKey: "tenant-1-instance",
 		ConsumerSecretEncrypted: encryptedSecret(t, "api-key-plain"),
+		// These tests are the assistant's own behaviour; off is in
+		// whatsapp_assistant_off_test.go.
+		WhatsAppAssistantEnabled: true,
 	}
 }
 
