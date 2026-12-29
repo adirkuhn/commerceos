@@ -30,9 +30,27 @@ func NewCreatePhoneLinkUseCase(d PhoneDeps) *CreatePhoneLinkUseCase {
 	return &CreatePhoneLinkUseCase{d: d}
 }
 
+// PhoneLinkOptions are what a link does besides confirming the number.
+type PhoneLinkOptions struct {
+	// TrackingChannel is set once the number is confirmed (#374); empty
+	// leaves the customer's choice as it is.
+	TrackingChannel customersDomain.TrackingChannel
+}
+
 // Execute makes a link for customerID. The shop's WhatsApp number must be
 // set on its WhatsApp connection.
 func (uc *CreatePhoneLinkUseCase) Execute(ctx context.Context, customerID string) (*PhoneLink, error) {
+	return uc.ExecuteWith(ctx, customerID, PhoneLinkOptions{})
+}
+
+// ExecuteWith makes a link for customerID that also does opts once it
+// confirms the number. At most PhoneLinksPerCustomer links are made for
+// one customer in an hour.
+func (uc *CreatePhoneLinkUseCase) ExecuteWith(ctx context.Context, customerID string, opts PhoneLinkOptions) (*PhoneLink, error) {
+	channel, err := customersDomain.ParseLinkTrackingChannel(string(opts.TrackingChannel))
+	if err != nil {
+		return nil, fmt.Errorf("createPhoneLink: %w", err)
+	}
 	shop, err := uc.d.Shop.ShopNumber(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("createPhoneLink: %w", err)
@@ -43,10 +61,19 @@ func (uc *CreatePhoneLinkUseCase) Execute(ctx context.Context, customerID string
 		if err != nil {
 			return err
 		}
-		v, token, err := customersDomain.NewPhoneLink(c.ID, uc.d.now())
+		now := uc.d.now()
+		made, err := uc.d.Verifications.CountLinksSince(ctx, c.ID, now.Add(-customersDomain.PhoneCodeWindow))
 		if err != nil {
 			return err
 		}
+		if err := customersDomain.PhoneLinkAllowed(made); err != nil {
+			return err
+		}
+		v, token, err := customersDomain.NewPhoneLink(c.ID, now)
+		if err != nil {
+			return err
+		}
+		v.TrackingChannel = channel
 		if err := uc.d.Verifications.Create(ctx, &v); err != nil {
 			return err
 		}
@@ -118,12 +145,34 @@ func (uc *ConfirmPhoneFromMessageUseCase) Execute(ctx context.Context, phone, te
 			return err
 		}
 		answer = customersDomain.PhoneLinkConfirmed
-		return eventrecord.Record(ctx, uc.d.Outbox, events.CustomerPhoneConfirmed, c.ID, eventrecord.Data{"verification_id": v.ID, "method": v.Method})
+		if err := eventrecord.Record(ctx, uc.d.Outbox, events.CustomerPhoneConfirmed, c.ID, eventrecord.Data{"verification_id": v.ID, "method": v.Method}); err != nil {
+			return err
+		}
+		return uc.setTracking(ctx, c, v.TrackingChannel, now)
 	})
 	if err != nil {
 		return "", true, fmt.Errorf("confirmPhoneFromMessage: %w", err)
 	}
 	return answer.Text(language), true, nil
+}
+
+// setTracking sets the channel the link carried, now that the number is
+// confirmed (#374): the customer chose it on the shop's site.
+func (uc *ConfirmPhoneFromMessageUseCase) setTracking(ctx context.Context, c *customersDomain.Customer, ch customersDomain.TrackingChannel, now time.Time) error {
+	before := c.TrackingChannel
+	if ch == "" || ch == before {
+		return nil
+	}
+	c.TrackingChannel, c.DateModified = ch, now
+	if err := uc.d.Customers.Update(ctx, c); err != nil {
+		return err
+	}
+	if err := uc.d.Changes.Add(ctx, &customersDomain.ContactChange{CustomerID: c.ID, Field: customersDomain.ContactFieldTrackingChannel,
+		OldValue: string(before), NewValue: string(ch), Actor: LinkActor, CreatedAt: now}); err != nil {
+		return err
+	}
+	return eventrecord.Record(ctx, uc.d.Outbox, events.CustomerContactPreferenceChanged, c.ID,
+		eventrecord.NewChanges().Set(customersDomain.ContactFieldTrackingChannel, string(before), string(ch)))
 }
 
 // StopWhatsAppByMessageUseCase reads a WhatsApp message the shop got: STOP

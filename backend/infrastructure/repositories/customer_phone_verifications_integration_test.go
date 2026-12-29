@@ -76,3 +76,49 @@ func TestCustomerPhoneVerifications_Integration(t *testing.T) {
 		return nil
 	}))
 }
+
+// #374: a link keeps the tracking channel it sets on confirmation, and the
+// links made for a customer are counted for its limit (codes are not).
+func TestCustomerPhoneVerifications_Integration_links(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	tenantID, ctx := newTestTenant()
+	customers := repositories.NewCustomerRepo(db)
+	repo := repositories.NewCustomerPhoneVerificationRepo()
+	now := time.Now().UTC().Truncate(time.Second)
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		a := &customersDomain.Customer{TenantID: tenantID, FirstName: "Ana", DateCreated: now, DateModified: now}
+		b := &customersDomain.Customer{TenantID: tenantID, FirstName: "Bia", DateCreated: now, DateModified: now}
+		require.NoError(t, customers.Create(ctx, a))
+		require.NoError(t, customers.Create(ctx, b))
+
+		old, _, err := customersDomain.NewPhoneLink(a.ID, now.Add(-2*time.Hour))
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, &old), "outside the window")
+		for _, id := range []string{a.ID, a.ID, b.ID} {
+			l, _, err := customersDomain.NewPhoneLink(id, now)
+			require.NoError(t, err)
+			require.NoError(t, repo.Create(ctx, &l))
+		}
+		code, _, err := customersDomain.NewPhoneVerification(a.ID, "31612345678", now)
+		require.NoError(t, err)
+		require.NoError(t, repo.Create(ctx, &code))
+
+		n, err := repo.CountLinksSince(ctx, a.ID, now.Add(-time.Hour))
+		require.NoError(t, err)
+		assert.Equal(t, 2, n)
+
+		link, token, err := customersDomain.NewPhoneLink(b.ID, now)
+		require.NoError(t, err)
+		link.TrackingChannel = customersDomain.TrackingBoth
+		require.NoError(t, repo.Create(ctx, &link))
+		found, err := repo.FindLink(ctx, customersDomain.HashPhoneLinkToken(token))
+		require.NoError(t, err)
+		assert.Equal(t, customersDomain.TrackingBoth, found.TrackingChannel)
+		got, err := repo.FindByID(ctx, old.ID)
+		require.NoError(t, err)
+		assert.Equal(t, customersDomain.TrackingChannel(""), got.TrackingChannel, "none set")
+		return nil
+	}))
+}

@@ -33,6 +33,8 @@ type customerPhoneVerificationModel struct {
 	Attempts    int        `gorm:"column:attempts"`
 	ConfirmedAt *time.Time `gorm:"column:confirmed_at"`
 	CreatedAt   time.Time  `gorm:"column:created_at"`
+	// TrackingChannel is a link's channel to set on confirmation (#374).
+	TrackingChannel string `gorm:"column:tracking_channel"`
 }
 
 func (customerPhoneVerificationModel) TableName() string { return "customer_phone_verifications" }
@@ -51,7 +53,7 @@ func (r *CustomerPhoneVerificationRepo) Create(ctx context.Context, v *customers
 		return err
 	}
 	m := customerPhoneVerificationModel{TenantID: tenant.IDFromContext(ctx), CustomerID: v.CustomerID, Method: v.Method, PhoneE164: v.PhoneE164,
-		CodeHash: v.CodeHash, ExpiresAt: v.ExpiresAt, CreatedAt: v.CreatedAt}
+		CodeHash: v.CodeHash, ExpiresAt: v.ExpiresAt, CreatedAt: v.CreatedAt, TrackingChannel: string(v.TrackingChannel)}
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("customerPhoneVerificationRepo.Create: %w", err)
 	}
@@ -84,7 +86,8 @@ func (r *CustomerPhoneVerificationRepo) first(q *gorm.DB, op string) (*customers
 		return nil, fmt.Errorf("customerPhoneVerificationRepo.%s: %w", op, err)
 	}
 	return &customersDomain.PhoneVerification{ID: m.ID, TenantID: m.TenantID, CustomerID: m.CustomerID, Method: m.Method, PhoneE164: m.PhoneE164,
-		CodeHash: m.CodeHash, ExpiresAt: m.ExpiresAt, Attempts: m.Attempts, ConfirmedAt: m.ConfirmedAt, CreatedAt: m.CreatedAt}, nil
+		CodeHash: m.CodeHash, ExpiresAt: m.ExpiresAt, Attempts: m.Attempts, ConfirmedAt: m.ConfirmedAt, CreatedAt: m.CreatedAt,
+		TrackingChannel: customersDomain.TrackingChannel(m.TrackingChannel)}, nil
 }
 
 func (r *CustomerPhoneVerificationRepo) Save(ctx context.Context, v *customersDomain.PhoneVerification) error {
@@ -116,4 +119,18 @@ func (r *CustomerPhoneVerificationRepo) CountSince(ctx context.Context, phone, c
 		return 0, 0, fmt.Errorf("customerPhoneVerificationRepo.CountSince: %w", err)
 	}
 	return out.ToNumber, out.ForCustomer, nil
+}
+
+func (r *CustomerPhoneVerificationRepo) CountLinksSince(ctx context.Context, customerID string, since time.Time) (int, error) {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return 0, err
+	}
+	var n int64
+	err = tx.Model(&customerPhoneVerificationModel{}).
+		Where("customer_id = ? AND method = ? AND created_at >= ?", customerID, customersDomain.MethodLink, since).Count(&n).Error
+	if err != nil {
+		return 0, fmt.Errorf("customerPhoneVerificationRepo.CountLinksSince: %w", err)
+	}
+	return int(n), nil
 }

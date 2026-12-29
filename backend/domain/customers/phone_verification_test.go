@@ -144,3 +144,24 @@ func TestPhoneLink(t *testing.T) {
 	require.NoError(t, err)
 	assert.ErrorIs(t, code.ConfirmFrom("31612345678", t0), customers.ErrPhoneVerificationNotFound, "a code is not confirmed by a message")
 }
+
+// #374: a shop's server asks for a link each time the customer taps its
+// button; a few links an hour per customer is plenty.
+func TestPhoneLinkAllowed(t *testing.T) {
+	assert.NoError(t, customers.PhoneLinkAllowed(customers.PhoneLinksPerCustomer-1))
+	assert.ErrorIs(t, customers.PhoneLinkAllowed(customers.PhoneLinksPerCustomer), customers.ErrPhoneLinkRateLimited)
+}
+
+// The channel a link sets on confirmation is WhatsApp, alone or with
+// email: email alone needs no confirmed number.
+func TestParseLinkTrackingChannel(t *testing.T) {
+	for in, want := range map[string]customers.TrackingChannel{"": "", "whatsapp": customers.TrackingWhatsApp, "both": customers.TrackingBoth} {
+		got, err := customers.ParseLinkTrackingChannel(in)
+		require.NoError(t, err, in)
+		assert.Equal(t, want, got)
+	}
+	for _, in := range []string{"email", "pigeon"} {
+		_, err := customers.ParseLinkTrackingChannel(in)
+		assert.ErrorIs(t, err, customers.ErrInvalidTrackingChannel, in)
+	}
+}
