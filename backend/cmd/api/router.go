@@ -185,6 +185,9 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	r.NoRoute(middleware.NotFoundRoute)
 	r.NoMethod(middleware.MethodNotAllowed)
 	r.Use(gin.Recovery())
+	// Every request over 250 ms goes in the log with its duration: the
+	// only per-request timing the API keeps.
+	r.Use(middleware.SlowRequestLogger(middleware.SlowRequestThreshold))
 	r.Use(middleware.CORS(cfg.FrontendBaseURL))
 	r.Use(middleware.ErrorHandler())
 	// An id path parameter that is not a uuid names no record: 404 here,
