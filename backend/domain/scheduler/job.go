@@ -74,6 +74,9 @@ const (
 	// channel or payment provider, one at a time, and checks unclear ones
 	// again (see application/oms.RefundDispatcher).
 	JobRefundDispatch = "refund_dispatch"
+	// JobPayoutReportSync fetches the payout reports of provider accounts
+	// linked to a connection (#329; see application/banking.PayoutSyncer).
+	JobPayoutReportSync = "payout_report_sync"
 )
 
 // JobKeys lists every known job -- cmd/scheduler must have a runner for
@@ -84,7 +87,7 @@ func JobKeys() []string {
 		JobPromotionActivation, JobReconcileFulfilledOrders, JobCheckBolShipmentConfirmations,
 		JobStockExpiryReport, JobRepushWooOrderStatuses, JobCheckDeadLetters, JobRecurringInvoices, JobInvoiceReminders,
 		JobInvoiceScheduledSends, JobDocumentScheduledSends, JobIncomingEmail, JobBankSync, JobJournalPosting,
-		JobECBRates, JobRecheckBolForSale, JobPurgeSentMessages, JobRefundDispatch,
+		JobECBRates, JobRecheckBolForSale, JobPurgeSentMessages, JobRefundDispatch, JobPayoutReportSync,
 	}
 }
 

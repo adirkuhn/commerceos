@@ -24,6 +24,7 @@
     "csv": "CSV",
     "api": "Live koppeling",
     "stripe_payouts": "Stripe-uitbetalingsrapport",
+    "revolut_payouts": "Revolut-merchantafschrift",
     "payouts_csv": "Uitbetalingen-CSV"
   },
   "accounts": {
@@ -574,6 +575,25 @@
       "two_sources": "Twee bronnen"
     }
   },
+  "payoutSync": {
+    "heading": "Uitbetalingsrapporten",
+    "loadFailed": "Kon niet laden hoe uitbetalingsrapporten gelezen worden.",
+    "failed": "Kon niet wijzigen hoe uitbetalingsrapporten gelezen worden.",
+    "hint": "Lees de uitbetalingsrapporten van deze rekening elke dag automatisch, vanaf de dag die je kiest. Uitbetalingen die er al zijn worden niet opnieuw toegevoegd.",
+    "connection": "Koppeling",
+    "from": "Uitbetalingen lezen vanaf",
+    "start": "Automatisch lezen",
+    "on": "Automatisch gelezen via {{connection}} vanaf {{from}}.",
+    "pending": "De provider maakt het volgende rapport.",
+    "last": "Laatst gelezen {{at}}, tot {{to}}.",
+    "never": "Nog niet gelezen.",
+    "behind": "Eerdere dagen worden nog gelezen.",
+    "retry": "Opnieuw geprobeerd {{at}}.",
+    "run": "Nu synchroniseren",
+    "stop": "Stoppen met lezen",
+    "noConnection": "Koppel {{provider}} onder Integraties om de uitbetalingsrapporten automatisch te lezen.",
+    "off": "Uitbetalingsrapporten worden niet automatisch gelezen."
+  },
   "payouts": {
     "heading": "Uitbetalingen",
     "loadFailed": "Kon de uitbetalingen niet laden.",
@@ -618,7 +638,8 @@
     "rowsAdded_one": "{{count}} terugboeking of andere mutatie aan de rekening toegevoegd om te koppelen.",
     "rowsAdded_other": "{{count}} terugboekingen of andere mutaties aan de rekening toegevoegd om te koppelen.",
     "locked": "In een afgesloten jaar of aangegeven btw-periode, bewaard maar niet geboekt: {{payouts}}.",
-    "skippedCurrency": "In een andere valuta dan die van de rekening, niet ingelezen: {{payouts}}."
+    "skippedCurrency": "In een andere valuta dan die van de rekening, niet ingelezen: {{payouts}}.",
+    "skippedIncomplete": "Maar deels in dit afschrift, niet ingelezen: {{payouts}}. Exporteer een afschrift dat eerder begint om ze in te lezen."
   },
   "linkPayment": {
     "action": "Betaling koppelen",

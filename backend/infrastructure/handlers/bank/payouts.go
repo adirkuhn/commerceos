@@ -45,7 +45,7 @@ func (h *Handler) ImportProviderPayouts(c *gin.Context, id string) {
 	}
 	out.Skipped = make([]genbank.SkippedPayout, len(res.Skipped))
 	for i, sp := range res.Skipped {
-		out.Skipped[i] = genbank.SkippedPayout{ExternalId: sp.ExternalID, Currency: sp.Currency}
+		out.Skipped[i] = genbank.SkippedPayout{ExternalId: sp.ExternalID, Currency: sp.Currency, Reason: genbank.SkippedPayoutReason(sp.Reason)}
 	}
 	c.JSON(http.StatusCreated, genbank.PayoutImportResponse{Data: out})
 }

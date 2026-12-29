@@ -31,6 +31,7 @@ func (f *fakeSvc) ImportPayouts(_ context.Context, accountID string, u appbankin
 	s.Lines = nil
 	return &appbanking.PayoutImport{Import: banking.Import{ID: "imp-9", AccountID: accountID, Format: "stripe_payouts", CreatedAt: day},
 		Added: 1, Payouts: []banking.PayoutSummary{s},
+		Skipped: []banking.SkippedPayout{{ExternalID: "po-part", Currency: "EUR", Reason: banking.SkipIncomplete}},
 		Booking: &appbanking.PayoutBooking{FeesBooked: 1, RowsMatched: 1, LinesLinked: 2, Locked: []string{"po_OLD"}}}, nil
 }
 
@@ -67,11 +68,16 @@ func TestImportProviderPayouts(t *testing.T) {
 	require.NotNil(t, got.Data.Booking)
 	assert.Equal(t, 1, got.Data.Booking.FeesBooked)
 	assert.Equal(t, []string{"po_OLD"}, got.Data.Booking.Locked)
+	assert.Equal(t, []genbank.SkippedPayout{{ExternalId: "po-part", Currency: "EUR", Reason: genbank.Incomplete}}, got.Data.Skipped)
 
 	f.err = banking.ErrPayoutsNeedMapping
 	w = upload(t, r, "/api/v1/bank-accounts/acc-p/payouts", []byte("x"), "")
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 	assert.Contains(t, w.Body.String(), "BANK_PAYOUTS_NEED_MAPPING")
+	f.err = banking.ErrPayoutsIncomplete
+	w = upload(t, r, "/api/v1/bank-accounts/acc-p/payouts", []byte("x"), "")
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	assert.Contains(t, w.Body.String(), "BANK_PAYOUTS_INCOMPLETE")
 	f.err = banking.ErrNotFound
 	assert.Equal(t, http.StatusNotFound, upload(t, r, "/api/v1/bank-accounts/nope/payouts", []byte("x"), "").Code)
 }

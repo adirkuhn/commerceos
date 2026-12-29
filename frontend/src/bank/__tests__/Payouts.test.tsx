@@ -115,7 +115,7 @@ describe('ImportDialog for payouts', () => {
       import: { id: 'imp-1', account_id: 'acc-s', format: 'stripe_payouts', file_name: 'r.csv', added: 2, skipped: 0, adopted: 0, created_at: '' },
       added: 2, known: 1, payouts: [providerPayout()],
       booking: { fees_booked: 2, rows_matched: 1, rows_adopted: 1, lines_linked: 5, unlinked: 1, rows_added: 1, locked: ['po_OLD'] },
-      skipped: [{ external_id: 'po_USD', currency: 'USD' }],
+      skipped: [{ external_id: 'po_USD', currency: 'USD', reason: 'currency' }, { external_id: 'po_PART', currency: 'EUR', reason: 'incomplete' }],
     })
     const onImported = vi.fn()
     renderAt(<ImportDialog token="t" accounts={[stripe]} accountId="acc-s" payouts onImported={onImported} onClose={vi.fn()} />, '/bank/acc-s')
@@ -132,7 +132,8 @@ describe('ImportDialog for payouts', () => {
     expect(screen.getByText(/1 payment or refund has no matching payment/)).toBeInTheDocument()
     expect(screen.getByText(/1 chargeback or other movement added/)).toBeInTheDocument()
     expect(screen.getByText(/kept but not booked: po_OLD/)).toBeInTheDocument()
-    expect(screen.getByText(/another currency than the account's, not read: po_USD \(USD\)/)).toBeInTheDocument()
+    expect(screen.getByText(/another currency than the account's, not read: po_USD \(USD\)\.$/)).toBeInTheDocument()
+    expect(screen.getByText(/Only partly in this statement, not read: po_PART\./)).toBeInTheDocument()
     expect(onImported).toHaveBeenCalled()
   })
 

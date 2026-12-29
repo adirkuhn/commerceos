@@ -72,6 +72,14 @@ var (
 		"One debit was matched with every open payment of a batch; entity_id is the batch (data: transaction_id, items, amount_minor_units).")
 	BankProviderPayoutImported = defineAction("bank.provider_payout.imported",
 		"A payment provider's payout was read from its payout report into the provider account, with the movements it settles; entity_id is the payout (data: account_id, import_id, paid_on, lines, charges_minor_units, refunds_minor_units, disputes_minor_units, fees_minor_units, net_minor_units).")
+	BankPayoutSyncLinked = defineAction("bank.payout_sync.linked",
+		"A payment provider account now reads its payout reports automatically through the shop's connection to the provider (#329); entity_id is the sync (data: account_id, connection_id, sync_from). Never the key.")
+	BankPayoutSyncUpdated = defineAction("bank.payout_sync.updated",
+		"A provider account's automatic payout reading was changed: another connection or another first day; entity_id is the sync (data: account_id, connection_id, sync_from; changes: connection_id, sync_from).")
+	BankPayoutSyncUnlinked = defineAction("bank.payout_sync.unlinked",
+		"A provider account no longer reads its payout reports automatically; what was read stays; entity_id is the sync (data: account_id).")
+	BankPayoutSyncSynced = defineAction("bank.payout_sync.synced",
+		"A provider account's payout report was fetched and read (ok, added, known payouts), or fetching it failed (error_code); entity_id is the sync (data: account_id, ok, added, known, error_code).")
 	BankProviderPayoutDeleted = defineAction("bank.provider_payout.deleted",
 		"A provider payout was removed with the import that brought it; entity_id is the payout (data: account_id, import_id).")
 	BankProviderPayoutBooked = defineAction("bank.provider_payout.booked",

@@ -22,6 +22,7 @@ var (
 	ErrPayoutsNotProvider     = errs.New("BANK_PAYOUTS_NOT_PROVIDER", "a payout report is read into a payment provider account")
 	ErrPayoutsNeedMapping     = errs.New("BANK_PAYOUTS_NEED_MAPPING", "this CSV is not a known payout report; map its columns, with the payout column, first")
 	ErrPayoutsEmpty           = errs.New("BANK_PAYOUTS_EMPTY", "the file holds no payouts")
+	ErrPayoutsIncomplete      = errs.New("BANK_PAYOUTS_INCOMPLETE", "the file holds no whole payout: export it from before the first payout you need")
 	ErrPayoutsUnreadable      = errs.New("BANK_PAYOUTS_UNREADABLE", "the file is not a payout report this can read (Stripe's itemized payout reconciliation report or a mapped CSV)")
 	ErrIsPayoutReport         = errs.New("BANK_IMPORT_IS_PAYOUT_REPORT", "this is a payout report; import it under Payouts on the payment provider's account")
 )
@@ -129,12 +130,24 @@ type PayoutSummary struct {
 	Totals PayoutTotals
 }
 
-// SkippedPayout is a payout of a report left out because its movements
-// are in another currency than the account's.
+// SkippedPayout is a payout of a report left out: its movements are in
+// another currency than the account's, or the report holds only part of
+// them (Incomplete).
 type SkippedPayout struct {
 	ExternalID string
 	Currency   string
+	Reason     SkipReason
 }
+
+// SkipReason is why a payout of a report was left out.
+type SkipReason string
+
+const (
+	SkipOtherCurrency SkipReason = "currency"
+	// SkipIncomplete: the report starts in the middle of the payout; a
+	// report starting earlier reads it whole.
+	SkipIncomplete SkipReason = "incomplete"
+)
 
 // PayoutsFromFile turns a payout report's payouts into the provider
 // account's: those in the account's currency (a report that names none
@@ -154,7 +167,11 @@ func PayoutsFromFile(a Account, in []bankfile.Payout, now time.Time) ([]Provider
 			continue
 		}
 		if other := otherCurrency(a.Currency, p); other != "" {
-			skipped = append(skipped, SkippedPayout{ExternalID: clipTo(p.ID, 200), Currency: other})
+			skipped = append(skipped, SkippedPayout{ExternalID: clipTo(p.ID, 200), Currency: other, Reason: SkipOtherCurrency})
+			continue
+		}
+		if p.Incomplete {
+			skipped = append(skipped, SkippedPayout{ExternalID: clipTo(p.ID, 200), Currency: p.Currency, Reason: SkipIncomplete})
 			continue
 		}
 		pp := ProviderPayout{TenantID: a.TenantID, AccountID: a.ID, ExternalID: clipTo(p.ID, 200), PaidOn: dateOf(p.Date), CreatedAt: now}
@@ -166,12 +183,23 @@ func PayoutsFromFile(a Account, in []bankfile.Payout, now time.Time) ([]Provider
 		out = append(out, pp)
 	}
 	switch {
-	case len(out) == 0 && len(skipped) > 0:
+	case len(out) == 0 && skippedFor(skipped, SkipOtherCurrency):
 		return nil, nil, ErrCurrencyMismatch
+	case len(out) == 0 && len(skipped) > 0:
+		return nil, nil, ErrPayoutsIncomplete
 	case len(out) == 0:
 		return nil, nil, ErrPayoutsEmpty
 	}
 	return out, skipped, nil
+}
+
+func skippedFor(list []SkippedPayout, r SkipReason) bool {
+	for _, s := range list {
+		if s.Reason == r {
+			return true
+		}
+	}
+	return false
 }
 
 // otherCurrency is the currency of payout p, or of one of its movements,

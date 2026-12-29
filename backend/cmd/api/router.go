@@ -536,7 +536,7 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	bankGroup := v1.Group("")
 	bankGroup.Use(middleware.OpenAPIValidator(bankSpec))
 	bankGroup.Use(middleware.RequireModule(moduleGate, settingsDomain.ModuleFinancial))
-	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL))
+	bankhandler.Register(bankGroup, db, outboxRepo, bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), cfg.IntegrationsEncryptionSecret)
 
 	// The mailbox incoming documents come in by, with Financial too.
 	emailinSpec, err := genemailin.GetSpec()

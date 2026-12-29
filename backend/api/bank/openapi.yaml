@@ -122,6 +122,67 @@ paths:
         '404': { $ref: '#/components/responses/Error' }
         '422': { $ref: '#/components/responses/Error' }
 
+  /bank-accounts/{id}/payout-sync:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPayoutSync
+      summary: How the payment provider account reads its payout reports automatically
+      description: 404 PAYOUT_SYNC_NOT_FOUND when it does not (#329).
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutSyncResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+    put:
+      operationId: setPayoutSync
+      summary: Read the account's payout reports automatically through a connection
+      description: >
+        #329. The payment provider account fetches its payout reports through the shop's connection to its provider
+        (Stripe for now), from sync_from on, every day, and reads each as an uploaded report is: a payout the account
+        has already is never added twice, and one in a filed VAT period is kept but not booked. Set again, it reads from
+        the new day. 422 PAYOUT_SYNC_NOT_PROVIDER, PAYOUT_SYNC_PROVIDER (a connection to another provider, or a provider
+        not read automatically yet), PAYOUT_SYNC_INVALID_FROM (a day in the future); 404 for an unknown connection.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayoutSyncInput' }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutSyncResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+    delete:
+      operationId: deletePayoutSync
+      summary: Stop reading the account's payout reports automatically; what was read stays
+      responses:
+        '204': { description: stopped }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /bank-accounts/{id}/payout-sync/run:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: runPayoutSync
+      summary: Take the next step now
+      description: >
+        Asks the provider for the next report, or reads the one it is making (pending while it is not ready). A failure
+        is recorded on the sync (last_error_code: PAYOUT_SYNC_KEY_REJECTED, PAYOUT_SYNC_PERMISSION,
+        PAYOUT_SYNC_REPORT_FAILED, PAYOUT_SYNC_FAILED or an import error code) and answered with 200.
+      responses:
+        '200':
+          description: the sync after the step
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayoutSyncResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /bank-accounts/{id}/payouts:
     parameters:
       - { name: id, in: path, required: true, schema: { type: string } }
@@ -142,15 +203,20 @@ paths:
       operationId: importProviderPayouts
       summary: Read the provider's payout report into the payment provider account
       description: >
-        Stripe's itemized payout reconciliation report is recognised by its
-        columns; any other provider's CSV (such as a Revolut merchant
+        Stripe's itemized payout reconciliation report and Revolut's merchant
+        reconciliation statement are recognised by their columns. In Revolut's,
+        each transfer out of the merchant balance is a payout of every movement
+        since the one before; a payout the statement holds only part of is
+        skipped (reason incomplete), and movements after the last transfer are
+        not paid out yet. Any other provider's CSV (such as a Revolut merchant
         settlement export) reads with the account's CSV mapping, which then
         names the payout column (422 BANK_PAYOUTS_NEED_MAPPING without
         one). A payout the account already has, by the provider's payout
         id, is left as it is: reading a report again adds nothing. Payouts
         in another currency than the account's are skipped and listed in
         skipped; a report with only those is refused (422
-        BANK_IMPORT_CURRENCY_MISMATCH).
+        BANK_IMPORT_CURRENCY_MISMATCH), one with only incomplete payouts too
+        (422 BANK_PAYOUTS_INCOMPLETE).
       requestBody:
         required: true
         content:
@@ -1315,6 +1381,32 @@ components:
           schema: { $ref: '#/components/schemas/ErrorResponse' }
 
   schemas:
+    PayoutSyncInput:
+      type: object
+      required: [connection_id, sync_from]
+      additionalProperties: false
+      properties:
+        connection_id: { type: string, description: the shop's integration connection to the account's provider }
+        sync_from: { type: string, format: date, description: the first day to read payouts from }
+    PayoutSync:
+      type: object
+      required: [account_id, connection_id, sync_from, behind, pending, failures]
+      properties:
+        account_id: { type: string }
+        connection_id: { type: string }
+        sync_from: { type: string, format: date }
+        synced_to: { type: string, format: date-time, description: the end of the last report read }
+        behind: { type: boolean, description: the last report stopped before the provider's latest data (a long backfill) }
+        pending: { type: boolean, description: the provider is making a report }
+        last_synced_at: { type: string, format: date-time }
+        last_error_code: { type: string }
+        failures: { type: integer }
+        next_attempt_at: { type: string, format: date-time }
+    PayoutSyncResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/PayoutSync' }
     AccountKind:
       type: string
       enum: [bank, cash, card, payment_provider]
@@ -1327,8 +1419,8 @@ components:
       enum: [file, manual, api]
     ImportFormat:
       type: string
-      description: "a statement's format, or a payout report's: stripe_payouts (Stripe's itemized payout reconciliation report) or payouts_csv (a provider's CSV read with the account's mapping)"
-      enum: [camt, mt940, revolut, csv, api, stripe_payouts, payouts_csv]
+      description: "a statement's format, or a payout report's: stripe_payouts (Stripe's itemized payout reconciliation report), revolut_payouts (Revolut's merchant reconciliation statement) or payouts_csv (a provider's CSV read with the account's mapping)"
+      enum: [camt, mt940, revolut, csv, api, stripe_payouts, payouts_csv, revolut_payouts]
     DateFormat:
       type: string
       enum: [yyyy-mm-dd, dd-mm-yyyy, dd/mm/yyyy, mm/dd/yyyy, dd.mm.yyyy, yyyymmdd]
@@ -1845,10 +1937,16 @@ components:
           items: { $ref: '#/components/schemas/SkippedPayout' }
     SkippedPayout:
       type: object
-      required: [external_id, currency]
+      required: [external_id, currency, reason]
       properties:
         external_id: { type: string, description: the provider's id of the payout }
         currency: { type: string }
+        reason:
+          type: string
+          enum: [currency, incomplete]
+          description: >
+            currency: its movements are in another currency than the account's. incomplete: the report starts in the
+            middle of the payout (a Revolut statement); a statement starting earlier reads it whole.
     PayoutImportResponse:
       type: object
       required: [data]

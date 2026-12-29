@@ -3,6 +3,7 @@ package banking_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
 	"testing"
 
@@ -236,4 +237,34 @@ func TestPayouts_NotConfigured(t *testing.T) {
 	assert.Error(t, err)
 	_, err = svc.GetProviderPayout(shopCtx(), "a")
 	assert.Error(t, err)
+}
+
+// #329: Revolut's merchant reconciliation statement reads without a
+// mapping; the payout it starts in the middle of is skipped, not booked
+// short, and reading it again adds nothing.
+func TestImportPayouts_RevolutMerchantStatement(t *testing.T) {
+	svc, _ := setupPayouts(t)
+	a, err := svc.CreateAccount(shopCtx(), banking.AccountInput{Name: "Revolut Merchant", Kind: banking.KindPaymentProvider,
+		Provider: banking.ProviderRevolut, Currency: "EUR", Active: true})
+	require.NoError(t, err)
+	data, err := os.ReadFile("../../domain/bankfile/testdata/revolut_merchant_statement.csv")
+	require.NoError(t, err)
+
+	p, err := svc.Preview(shopCtx(), data, a.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "revolut_payouts", p.Format)
+
+	got, err := svc.ImportPayouts(shopCtx(), a.ID, bankingapp.Upload{Name: "statement.csv", Data: data})
+	require.NoError(t, err)
+	assert.Equal(t, "revolut_payouts", got.Import.Format)
+	assert.Equal(t, 1, got.Added)
+	require.Len(t, got.Payouts, 1)
+	assert.Equal(t, "po-2", got.Payouts[0].ExternalID)
+	assert.Equal(t, int64(4469), got.Payouts[0].Totals.NetMinor, "what the transfer paid out")
+	assert.Equal(t, []banking.SkippedPayout{{ExternalID: "po-1", Currency: "EUR", Reason: banking.SkipIncomplete}}, got.Skipped)
+
+	again, err := svc.ImportPayouts(shopCtx(), a.ID, bankingapp.Upload{Name: "statement.csv", Data: data})
+	require.NoError(t, err)
+	assert.Equal(t, 0, again.Added)
+	assert.Equal(t, 1, again.Known)
 }

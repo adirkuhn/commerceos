@@ -580,8 +580,11 @@ func main() {
 	// before they end, for each shop that switched them on in its settings.
 	// Built where the API builds it, so the daily sync also matches the
 	// payouts that providers' reports booked when their bank row arrives.
-	jobRunners[schedulerDomain.JobBankSync] = bankhandler.NewService(db, outboxRepo,
-		bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), notifyUC).Syncer()
+	bankSvc := bankhandler.NewService(db, outboxRepo, bankfeeds.New(cfg.IntegrationsEncryptionSecret, cfg.FrontendBaseURL), notifyUC)
+	jobRunners[schedulerDomain.JobBankSync] = bankSvc.Syncer()
+	// Payment providers' payout reports (#329), read with the same service
+	// as an uploaded report, so payouts are added and booked alike.
+	jobRunners[schedulerDomain.JobPayoutReportSync] = bankhandler.PayoutSyncs(db, outboxRepo, bankSvc, cfg.IntegrationsEncryptionSecret)
 
 	// The journal: documents post as their events arrive, and once a day
 	// whatever was missed; a document that cannot post waits as a problem

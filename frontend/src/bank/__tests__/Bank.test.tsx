@@ -6,6 +6,7 @@ import { CodedApiError } from '../../api/codedApiError'
 import { renderAt } from '../../test/renderAt'
 import { bankAccount, bankTransaction } from './fixtures'
 
+vi.mock('../../integrations/api/connections', () => ({ listConnections: vi.fn(async () => []) }))
 vi.mock('../api', () => ({
   listAccounts: vi.fn(), getAccount: vi.fn(), createAccount: vi.fn(), updateAccount: vi.fn(), deleteAccount: vi.fn(),
   listTransactions: vi.fn(), createTransaction: vi.fn(), updateTransaction: vi.fn(), deleteTransaction: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock('../api', () => ({
   listProposals: vi.fn(), searchProposals: vi.fn(), confirmProposal: vi.fn(), confirmProposals: vi.fn(), rejectProposal: vi.fn(),
   listDuplicates: vi.fn(), mergeTransactions: vi.fn(), getBalanceCheck: vi.fn(),
   listPayouts: vi.fn(async () => ({ data: [], meta: { total: 0, page: 1, per_page: 20 } })), importPayouts: vi.fn(),
+  getPayoutSync: vi.fn(async () => null), setPayoutSync: vi.fn(), deletePayoutSync: vi.fn(), runPayoutSync: vi.fn(),
 }))
 import * as api from '../api'
 import { BankAccounts } from '../BankAccounts'

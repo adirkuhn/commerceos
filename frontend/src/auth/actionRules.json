@@ -279,6 +279,19 @@
       "POST /api/v1/bank-imports"
     ]
   },
+  "bank.payoutSync": {
+    "button": "Bank: Read payout reports automatically (start, sync now, stop) on a payment provider account",
+    "rules": [
+      "finance.bank_account_payout_sync.update",
+      "finance.bank_account_payout_sync.run",
+      "finance.bank_account_payout_sync.delete"
+    ],
+    "routes": [
+      "PUT /api/v1/bank-accounts/:id/payout-sync",
+      "POST /api/v1/bank-accounts/:id/payout-sync/run",
+      "DELETE /api/v1/bank-accounts/:id/payout-sync"
+    ]
+  },
   "customers.create": {
     "button": "Customers: Add customer; New customer in the order form",
     "rules": [

@@ -65,6 +65,8 @@ type Handler struct {
 	payout   payoutService
 	// payments is nil when payments recorded twice are not listed.
 	payments paymentDedupe
+	// syncs reads provider accounts' payout reports; nil: not wired.
+	syncs payoutSyncService
 }
 
 // NewHandler serves the API; svc also does the matching, the payment
@@ -82,11 +84,12 @@ func NewHandler(svc interface {
 
 // Register mounts the API on rg. feeds is what the installation can
 // connect banks with; each shop switches connections on in its settings.
-func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds) {
+func Register(rg gin.IRouter, db *gorm.DB, outbox eventrecord.Enqueuer, feeds appbanking.Feeds, encryptionSecret string) {
 	notifier := notificationsapp.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db),
 		repositories.NewNotificationPreferencesRepo(db), outbox)
 	svc := NewService(db, outbox, feeds, notifier)
-	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)))
+	genbank.RegisterHandlers(rg, NewHandler(svc).WithPaymentDedupe(PaymentDedupe(db, outbox)).
+		WithPayoutSyncs(PayoutSyncs(db, outbox, svc, encryptionSecret)))
 }
 
 // NewService builds the bank service with everything it does. The API

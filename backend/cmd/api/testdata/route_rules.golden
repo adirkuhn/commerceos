@@ -13,6 +13,9 @@ POST /api/v1/bank-accounts -> finance.bank_accounts.create
 DELETE /api/v1/bank-accounts/:id -> finance.bank_accounts.delete
 PUT /api/v1/bank-accounts/:id -> finance.bank_accounts.update
 PUT /api/v1/bank-accounts/:id/csv-mapping -> finance.bank_account_csv_mapping.update
+DELETE /api/v1/bank-accounts/:id/payout-sync -> finance.bank_account_payout_sync.delete
+PUT /api/v1/bank-accounts/:id/payout-sync -> finance.bank_account_payout_sync.update
+POST /api/v1/bank-accounts/:id/payout-sync/run -> finance.bank_account_payout_sync.run
 POST /api/v1/bank-accounts/:id/payouts -> finance.bank_account_payouts.create
 POST /api/v1/bank-accounts/:id/transactions -> finance.bank_account_transactions.create
 PUT /api/v1/bank-connection-settings -> finance.bank_connection_settings.update
