@@ -32,7 +32,7 @@ func TestApplyShipmentFulfillmentSignal_carrierConfirmed_flipsFulfilledAndMovesT
 		return order, nil
 	}}
 
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater)
 
 	err := uc.Execute(context.Background(), "order-1", events.ShipmentFulfillmentSignalKindShipmentStatus, "handed_to_carrier", 3)
 
@@ -50,7 +50,7 @@ func TestApplyShipmentFulfillmentSignal_registeredOnly_doesNotFlipFulfilledOrMov
 	salesOrderRepo := &fakeSalesOrderRepo{findByIDFn: func(context.Context, string) (*omsDomain.SalesOrder, error) { return order, nil }}
 	updater := &fakeSalesOrderStatusUpdater{}
 
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 1), salesOrderRepo, updater, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 1), salesOrderRepo, updater)
 
 	err := uc.Execute(context.Background(), "order-1", events.ShipmentFulfillmentSignalKindShipmentStatus, "registered", 1)
 
@@ -63,7 +63,7 @@ func TestApplyShipmentFulfillmentSignal_alreadyFulfilled_doesNotReMarkFulfilled(
 	salesOrderRepo := &fakeSalesOrderRepo{findByIDFn: func(context.Context, string) (*omsDomain.SalesOrder, error) { return order, nil }}
 	updater := &fakeSalesOrderStatusUpdater{}
 
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater)
 
 	err := uc.Execute(context.Background(), "order-1", events.ShipmentFulfillmentSignalKindShipmentStatus, "handed_to_carrier", 3)
 
@@ -77,7 +77,7 @@ func TestApplyShipmentFulfillmentSignal_alreadyPastProcessing_doesNotReapply(t *
 	salesOrderRepo := &fakeSalesOrderRepo{findByIDFn: func(context.Context, string) (*omsDomain.SalesOrder, error) { return order, nil }}
 	updater := &fakeSalesOrderStatusUpdater{}
 
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater)
 
 	err := uc.Execute(context.Background(), "order-1", events.ShipmentFulfillmentSignalKindShipmentStatus, "handed_to_carrier", 3)
 
@@ -90,7 +90,7 @@ func TestApplyShipmentFulfillmentSignal_delivered_completesOrder(t *testing.T) {
 	salesOrderRepo := &fakeSalesOrderRepo{findByIDFn: func(context.Context, string) (*omsDomain.SalesOrder, error) { return order, nil }}
 	updater := &fakeSalesOrderStatusUpdater{}
 
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 2), salesOrderRepo, updater)
 
 	err := uc.Execute(context.Background(), "order-1", events.ShipmentFulfillmentSignalKindShipmentStatus, "delivered", 7)
 
@@ -106,7 +106,7 @@ func TestApplyShipmentFulfillmentSignal_orderProcessed_movesToShippedRegardlessO
 	salesOrderRepo := &fakeSalesOrderRepo{findByIDFn: func(context.Context, string) (*omsDomain.SalesOrder, error) { return order, nil }}
 	updater := &fakeSalesOrderStatusUpdater{}
 
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 1), salesOrderRepo, updater, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 1), salesOrderRepo, updater)
 
 	err := uc.Execute(context.Background(), "order-1", events.ShipmentFulfillmentSignalKindOrderProcessed, "", 0)
 
@@ -117,7 +117,7 @@ func TestApplyShipmentFulfillmentSignal_orderProcessed_movesToShippedRegardlessO
 }
 
 func TestApplyShipmentFulfillmentSignal_unknownKind_returnsError(t *testing.T) {
-	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 0), &fakeSalesOrderRepo{}, &fakeSalesOrderStatusUpdater{}, nil)
+	uc := appshipping.NewApplyShipmentFulfillmentSignalUseCase(newMockGormDB(t, 0), &fakeSalesOrderRepo{}, &fakeSalesOrderStatusUpdater{})
 
 	err := uc.Execute(context.Background(), "order-1", "some_unknown_kind", "", 0)
 

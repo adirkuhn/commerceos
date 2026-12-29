@@ -9,6 +9,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	"github.com/adirkuhn/commerceos/domain/events"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
@@ -80,6 +81,7 @@ func applyStatusUpdate(
 	source shippingDomain.StatusEventSource,
 	barcode string,
 	outboxRepo outbox.Repository,
+	stages shippingDomain.MessageStageRepository,
 ) (shippingDomain.ShipmentStatusEvent, error) {
 	event := shippingDomain.ShipmentStatusEvent{
 		ShipmentID: shipmentID, Status: tt.StatusCode, StatusMain: tt.StatusMain, Source: source, OccurredAt: time.Now(),
@@ -95,10 +97,43 @@ func applyStatusUpdate(
 		if outboxRepo == nil {
 			return nil
 		}
-		return enqueueShipmentFulfillmentSignal(ctx, outboxRepo, salesOrderID,
-			events.ShipmentFulfillmentSignalKindShipmentStatus, tt.StatusMain, tt.StatusCode)
+		if err := enqueueShipmentFulfillmentSignal(ctx, outboxRepo, salesOrderID,
+			events.ShipmentFulfillmentSignalKindShipmentStatus, tt.StatusMain, tt.StatusCode); err != nil {
+			return err
+		}
+		return tellStage(ctx, stages, outboxRepo, shipmentID, salesOrderID, tt)
 	})
 	return event, err
+}
+
+// tellStage raises ShipmentStageReached when tt brings the shipment to a
+// stage its customer was not told about yet (#343), in the caller's
+// transaction: a repeated or late status, or one a poll finds again, tells
+// nothing. stages nil: the caller tells no stages.
+func tellStage(ctx context.Context, stages shippingDomain.MessageStageRepository, outboxRepo outbox.Repository,
+	shipmentID, salesOrderID string, tt integrationsDomain.TrackTraceResult) error {
+	if stages == nil {
+		return nil
+	}
+	stage, ok := shippingDomain.MessageStageOf(tt.StatusCode)
+	if !ok {
+		return nil
+	}
+	told, err := stages.Told(ctx, shipmentID)
+	if err != nil {
+		return err
+	}
+	if !shippingDomain.ShouldMessage(stage, told) {
+		return nil
+	}
+	added, err := stages.Add(ctx, shipmentID, stage)
+	if err != nil || !added {
+		return err
+	}
+	return eventrecord.Record(ctx, outboxRepo, events.ShipmentStageReached, shipmentID, eventrecord.Data{
+		"sales_order_id": salesOrderID, "stage": string(stage), "status_code": tt.StatusCode, "status_main": tt.StatusMain,
+		"message_key": shipmentID + ":" + string(stage),
+	})
 }
 
 // enqueueShipmentFulfillmentSignal writes a ShipmentFulfillmentSignal
@@ -139,39 +174,6 @@ func completeOrderOnDelivery(ctx context.Context, updater SalesOrderStatusUpdate
 	completed := omsDomain.SalesOrderStatusCompleted
 	if _, err := updater.Execute(ctx, salesOrderID, appoms.UpdateSalesOrderInput{Status: &completed}); err != nil {
 		return fmt.Errorf("completeOrderOnDelivery: %w", err)
-	}
-	return nil
-}
-
-// ShipmentDeliveryNotifier is *application/whatsapp.NotifyShipmentDeliveryUseCase
-// narrowed to point of use (ISP) -- lets this package stay decoupled from
-// whatsapp's own dependencies (Evolution API client, customer/connection
-// repos, etc).
-type ShipmentDeliveryNotifier interface {
-	Execute(ctx context.Context, salesOrderID string, statusCode int) error
-}
-
-// notifyWhatsAppOnDelivery fires at the same trigger point as
-// completeOrderOnDelivery (StatusMainDelivered) but, unlike that function,
-// needs the raw numeric status code -- not just status_main -- to
-// distinguish "delivered to recipient" from "left at a collect point"
-// (MyParcel codes 7/9 vs 8/19 all report status_main "delivered", see
-// shipping.MyParcelStatusLabel). notifier may be nil (deployment hasn't
-// wired WhatsApp yet) -- then this is a no-op, same convention as
-// completeOrderOnDelivery's updater. Deliberately a separate call the
-// caller makes alongside completeOrderOnDelivery, not folded into it --
-// completing the order and notifying the customer are two independent
-// side effects of the same status transition. An error here (e.g. the
-// WhatsApp send failing) does propagate up like any other dispatch error,
-// which means the whole webhook redelivers -- completeOrderOnDelivery's own
-// write is idempotent against that, and an occasional duplicate WhatsApp
-// message on retry is preferable to silently dropping the notification.
-func notifyWhatsAppOnDelivery(ctx context.Context, notifier ShipmentDeliveryNotifier, statusMain string, statusCode int, salesOrderID string) error {
-	if notifier == nil || statusMain != shippingDomain.StatusMainDelivered {
-		return nil
-	}
-	if err := notifier.Execute(ctx, salesOrderID, statusCode); err != nil {
-		return fmt.Errorf("notifyWhatsAppOnDelivery: %w", err)
 	}
 	return nil
 }

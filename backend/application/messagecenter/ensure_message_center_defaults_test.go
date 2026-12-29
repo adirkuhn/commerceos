@@ -75,7 +75,7 @@ func TestEnsureMessageCenterDefaults_createsEveryDefaultTemplateAndRule(t *testi
 		assert.True(t, templates.created[i].Enabled)
 		assert.Equal(t, d.TriggerSubject, rules.created[i].TriggerSubject)
 		assert.Equal(t, "template-1", rules.created[i].TemplateID, "rule points at its template")
-		assert.True(t, rules.created[i].Enabled)
+		assert.Equal(t, d.Rule.Enabled, rules.created[i].Enabled, d.Key)
 		assert.Equal(t, "tenant-1", rules.created[i].TenantID)
 	}
 	assert.Equal(t, 1, setup.marked)

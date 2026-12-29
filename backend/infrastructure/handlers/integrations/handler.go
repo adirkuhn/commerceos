@@ -2,7 +2,6 @@ package integrations
 
 import (
 	"context"
-	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appparties "github.com/adirkuhn/commerceos/application/parties"
 	apposting "github.com/adirkuhn/commerceos/application/posting"
 
@@ -21,14 +20,12 @@ import (
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	appwebhooks "github.com/adirkuhn/commerceos/application/webhooks"
-	appwhatsapp "github.com/adirkuhn/commerceos/application/whatsapp"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/domain/parties"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	bolinfra "github.com/adirkuhn/commerceos/infrastructure/bol"
 	"github.com/adirkuhn/commerceos/infrastructure/carriers"
-	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 	"github.com/adirkuhn/commerceos/infrastructure/myparcel"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
@@ -399,8 +396,6 @@ func Register(
 		db, variantRepo, skuRepo, syncProductToChannelsUC, syncStockToChannelsUC, enrollProductInChannelsUC,
 	)
 	listAllProviderWebhooksUC := appintegrations.NewListAllProviderWebhooksUseCase(db, connRepo, wooFactory, myparcel.NewClientFactory(), encryptionSecret)
-	notifyShipmentDeliveryUC := appwhatsapp.NewNotifyShipmentDeliveryUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), encryptionSecret).
-		WithHistory(appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), repositories.NewOutboxRepository(db)))
 
 	h := NewHandler(
 		appintegrations.NewListConnectionsUseCase(db, connRepo),
@@ -470,7 +465,7 @@ func Register(
 		appchannels.NewGetBolCommissionUseCase(db, connRepo, bolinfra.NewClientFactory(), encryptionSecret, skuRepo, bolOverrideRepo),
 		appintegrations.NewListBolEconomicOperatorsUseCase(db, connRepo, bolinfra.NewClientFactory(), encryptionSecret),
 		appwebhooks.NewListWebhookEventsUseCase(db, webhookEventRepo),
-		appshipping.NewRetryWebhookEventDispatchUseCase(db, webhookEventRepo, shipmentRepo, shipmentStatusEventRepo, connRepo, salesOrderRepo, carriers.NewDefaultRegistry(), encryptionSecret, fulfilmentOrderRepo, updateSalesOrderForWebhooksUC, notifyShipmentDeliveryUC, outboxRepo, retryablePaymentHandlers),
+		appshipping.NewRetryWebhookEventDispatchUseCase(db, webhookEventRepo, shipmentRepo, shipmentStatusEventRepo, connRepo, salesOrderRepo, carriers.NewDefaultRegistry(), encryptionSecret, fulfilmentOrderRepo, updateSalesOrderForWebhooksUC, outboxRepo, retryablePaymentHandlers),
 		appchannels.NewLinkExistingWooProductUseCase(db, productRepo, connRepo, listingRepo, wooFactory, encryptionSecret, repositories.NewOutboxRepository(db)),
 		appchannels.NewListProductChannelListingsUseCase(db, listingRepo),
 		appwebhooks.NewAbandonAllWebhookFallbackEventsUseCase(db, webhookFallbackRepo, outboxRepo),

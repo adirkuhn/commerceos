@@ -29,9 +29,9 @@ type connectionLister interface {
 
 // pendingSend is one resolved (channel, recipient, rendered content) tuple,
 // gathered while the DB transaction is open and actually sent afterwards --
-// same "read inside the transaction, send after it closes" split as
-// NotifyShipmentDeliveryUseCase, so a slow network call to an email/WhatsApp
-// provider never holds a DB transaction open.
+// a "read inside the transaction, send after it closes" split, so a slow
+// network call to an email/WhatsApp provider never holds a DB transaction
+// open.
 type pendingSend struct {
 	channel messaging.Channel
 	to      string
@@ -112,6 +112,9 @@ type EvaluateAutomationRulesUseCase struct {
 	// suppressors keep a trigger's customer messages from going when
 	// another message told the customer already (see WithSuppressor).
 	suppressors map[string]messageSuppressor
+	// tracking says which orders' sales channels tell the customer about
+	// the parcel themselves (#343); nil: Bol and WooCommerce do.
+	tracking trackingSettingsReader
 	// fallbackEmailClient is used when the tenant has no connected
 	// domain/integrations.ProviderEmail integration -- the platform-level
 	// SMTP client (or noop) cmd/scheduler/main.go already builds from
@@ -151,6 +154,18 @@ func (uc *EvaluateAutomationRulesUseCase) WithEmailHistory(history sentHistory) 
 // the customer, as the shop's settings say.
 func (uc *EvaluateAutomationRulesUseCase) WithReadReceipts(stamper *ReadReceiptStamper) *EvaluateAutomationRulesUseCase {
 	uc.receipts = stamper
+	return uc
+}
+
+type trackingSettingsReader interface {
+	Get(ctx context.Context) (mcDomain.TrackingSettings, error)
+}
+
+// WithTrackingSettings has the shop's TrackingSettings decide whether an
+// order's sales channel tells the customer about the parcel itself
+// (channel_tells_customer, #343).
+func (uc *EvaluateAutomationRulesUseCase) WithTrackingSettings(s trackingSettingsReader) *EvaluateAutomationRulesUseCase {
+	uc.tracking = s
 	return uc
 }
 
@@ -355,8 +370,16 @@ func (uc *EvaluateAutomationRulesUseCase) loadMessage(ctx context.Context, trigg
 		return nil, err
 	}
 	m := &loadedMessage{trigger: trigger, payload: payload, profile: profile, settings: settings}
-	if id, _ := payload[trigger.OrderIDField].(string); trigger.OrderIDField != "" && id != "" {
-		if m.order, err = uc.orders.load(ctx, id); err != nil {
+	if uc.tracking != nil {
+		if m.tracking, err = uc.tracking.Get(ctx); err != nil {
+			return nil, err
+		}
+	}
+	// The ids may be an EntityAction's data fields (templateData lifts them).
+	fields := templateData(payload)
+	if id, _ := fields[trigger.OrderIDField].(string); trigger.OrderIDField != "" && id != "" {
+		shipmentID, _ := fields[trigger.ShipmentIDField].(string)
+		if m.order, err = uc.orders.load(ctx, id, shipmentID); err != nil {
 			return nil, err
 		}
 	}

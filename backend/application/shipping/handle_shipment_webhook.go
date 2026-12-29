@@ -58,6 +58,16 @@ type HandleShipmentWebhookUseCase struct {
 	carrierFactory  integrationsDomain.CarrierClientFactory
 	encSecret       string
 	outboxRepo      outbox.Repository
+	// stages tells the customer each new stage of the parcel (#343); nil
+	// tells none.
+	stages shippingDomain.MessageStageRepository
+}
+
+// WithMessageStages has each status update that brings a shipment to a
+// new stage raise ShipmentStageReached, once per shipment and stage (#343).
+func (uc *HandleShipmentWebhookUseCase) WithMessageStages(stages shippingDomain.MessageStageRepository) *HandleShipmentWebhookUseCase {
+	uc.stages = stages
+	return uc
 }
 
 func NewHandleShipmentWebhookUseCase(
@@ -126,6 +136,6 @@ func (uc *HandleShipmentWebhookUseCase) handleOne(ctx context.Context, hook myPa
 	}
 
 	_, err = applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-		shipment.ID, shipment.SalesOrderID, tt, shippingDomain.StatusEventSourceWebhook, hook.Barcode, uc.outboxRepo)
+		shipment.ID, shipment.SalesOrderID, tt, shippingDomain.StatusEventSourceWebhook, hook.Barcode, uc.outboxRepo, uc.stages)
 	return err
 }

@@ -42,7 +42,6 @@ import (
 	settingsapp "github.com/adirkuhn/commerceos/application/settings"
 	shippingapp "github.com/adirkuhn/commerceos/application/shipping"
 	taxapp "github.com/adirkuhn/commerceos/application/tax"
-	whatsappapp "github.com/adirkuhn/commerceos/application/whatsapp"
 	"github.com/adirkuhn/commerceos/domain/events"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -623,17 +622,6 @@ func main() {
 		Routes: refundroutes.New(db, cfg.IntegrationsEncryptionSecret, wooFactory),
 	})
 
-	// Every WhatsApp message to a customer is saved in the shop's
-	// sent-message history (Message Center > Sent) before it goes.
-	whatsappHistory := messagecenterapp.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo)
-	notifyOrderStatusUC := whatsappapp.NewNotifyOrderStatusUseCase(db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret).
-		WithHistory(whatsappHistory)
-	whatsAppOrderStatusConsumer := consumers.NewWhatsAppOrderStatusConsumer(processedEventRepo, notifyOrderStatusUC, js)
-	if sub := subscribeConsumer(js, events.SalesOrderStatusChanged{}.EventName(), "whatsapp-order-status-scheduler",
-		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, whatsAppOrderStatusConsumer.Handle); sub != nil {
-		defer sub.Unsubscribe()
-	}
-
 	lineVATCodes := taxapp.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil))
 	// Customers a web shop delivers that are here already, from another
 	// source, are linked to them instead of created again.
@@ -647,16 +635,13 @@ func main() {
 		WithParties(customerParties)
 	runManualWooImportUC := channelsapp.NewRunManualWooImportUseCase(importUC, customersImportUC, ordersImportUC)
 
-	notifyShipmentDeliveryUC := whatsappapp.NewNotifyShipmentDeliveryUseCase(
-		db, salesOrderRepo, customerRepo, connRepo, evolutionapi.NewClientFactory(), cfg.IntegrationsEncryptionSecret,
-	).WithHistory(whatsappHistory)
 	shipmentReconcileUC := shippingapp.NewReconcileShipmentsUseCase(
 		db, repositories.NewShipmentRepo(db), repositories.NewShipmentStatusEventRepo(db),
 		connRepo, salesOrderRepo, carriers.NewDefaultRegistry(), cfg.IntegrationsEncryptionSecret,
 		outboxRepo,
-	)
+	).WithMessageStages(repositories.NewShipmentMessageStageRepo())
 
-	applyShipmentFulfillmentSignalUC := shippingapp.NewApplyShipmentFulfillmentSignalUseCase(db, salesOrderRepo, updateSalesOrderUC, notifyShipmentDeliveryUC)
+	applyShipmentFulfillmentSignalUC := shippingapp.NewApplyShipmentFulfillmentSignalUseCase(db, salesOrderRepo, updateSalesOrderUC)
 	shipmentFulfillmentSignalConsumer := consumers.NewShipmentFulfillmentSignalConsumer(processedEventRepo, applyShipmentFulfillmentSignalUC, js)
 	if sub := subscribeConsumer(js, events.ShipmentFulfillmentSignal{}.EventName(), "shipment-fulfillment-signal-scheduler",
 		consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, shipmentFulfillmentSignalConsumer.Handle); sub != nil {
@@ -729,7 +714,9 @@ func main() {
 		// A refund packing told the customer about (#297) is not "under
 		// review" for them too.
 		WithSuppressor(events.PaymentRefundManualReviewRequired{}.EventName(),
-			appoms.RefundsToldInPacking{Packing: repositories.NewPackingSessionRepo(db)})
+			appoms.RefundsToldInPacking{Packing: repositories.NewPackingSessionRepo(db)}).
+		// Whether WooCommerce orders get the parcel messages (#343).
+		WithTrackingSettings(repositories.NewTrackingSettingsRepo())
 	for _, subject := range mcDomain.KnownTriggerSubjects() {
 		automationEngineConsumer := consumers.NewAutomationEngineConsumer(subject, processedEventRepo, evaluateAutomationRulesUC, js)
 		// JetStream durable names may not contain "." (see nats.go's

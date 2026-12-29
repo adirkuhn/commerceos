@@ -321,6 +321,41 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /tracking-settings:
+    get:
+      operationId: getTrackingSettings
+      summary: Which orders get the parcel messages
+      description: >
+        The parcel messages (label created, with the carrier, out for
+        delivery, at a pickup point, delivered, problem) go once per parcel
+        and stage. Orders from a sales channel that tells its customers
+        itself are left out: Bol always, WooCommerce unless switched on here.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSettingsResponse'
+    put:
+      operationId: updateTrackingSettings
+      summary: Choose whether WooCommerce orders get the parcel messages
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TrackingSettings'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSettingsResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sent-emails/{id}:
     get:
       operationId: getSentEmail
@@ -827,6 +862,23 @@ components:
       type: object
       properties:
         data: { $ref: '#/components/schemas/ReadReceiptSettings' }
+        error: { nullable: true }
+
+    TrackingSettings:
+      type: object
+      required: [woocommerce]
+      additionalProperties: false
+      properties:
+        woocommerce:
+          type: boolean
+          description: >-
+            WooCommerce orders get the parcel messages too. Off by default:
+            WooCommerce usually emails its own customers.
+
+    TrackingSettingsResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/TrackingSettings' }
         error: { nullable: true }
 
     SentEmail:

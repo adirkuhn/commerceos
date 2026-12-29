@@ -23,7 +23,9 @@ func TestDefaultTemplates_catalog(t *testing.T) {
 		keys = append(keys, d.Key)
 	}
 	assert.Equal(t, []string{
-		mc.DefaultOrderConfirmation, mc.DefaultOrderStatus, mc.DefaultOrderShipped,
+		mc.DefaultOrderConfirmation, mc.DefaultOrderStatus,
+		mc.DefaultShipmentLabelCreated, mc.DefaultOrderShipped, mc.DefaultShipmentOutForDelivery, mc.DefaultShipmentPickupReady,
+		mc.DefaultShipmentDelivered, mc.DefaultShipmentProblem,
 		mc.DefaultRefundIssued, mc.DefaultRefundReview,
 		mc.DefaultItemRefunded, mc.DefaultItemReplaced, mc.DefaultItemsRefundedReplaced, mc.DefaultStockCloseToExpiry,
 	}, keys)
@@ -137,6 +139,9 @@ func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T)
 			assert.NotEmpty(t, d.Description, "%s %s", d.Key, lang)
 			assert.Equal(t, d.TriggerSubject, d.Rule.TriggerSubject, d.Key)
 			assert.Equal(t, d.Template.Name, d.Rule.Name, d.Key)
+			if d.TriggerSubject == mc.TriggerShipmentStage {
+				continue // see TestDefaultTemplates_parcelMessages
+			}
 			assert.True(t, d.Rule.Enabled, d.Key)
 			require.NotNil(t, d.Rule.ChannelOverride, d.Key)
 			assert.Equal(t, messaging.ChannelEmail, *d.Rule.ChannelOverride, "seeded rules send email only (%s)", d.Key)
@@ -151,8 +156,8 @@ func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T)
 // their orders so nobody gets two emails.
 func TestDefaultTemplates_customerRulesSkipMarketplaceOrders(t *testing.T) {
 	for _, d := range mc.DefaultTemplates(locale.English) {
-		if d.TriggerSubject == mc.TriggerItemsChanged {
-			continue // see TestDefaultTemplates_packingChangesReachEveryChannel
+		if d.TriggerSubject == mc.TriggerItemsChanged || d.TriggerSubject == mc.TriggerShipmentStage {
+			continue // see TestDefaultTemplates_packingChangesReachEveryChannel, TestDefaultTemplates_parcelMessages
 		}
 		if mc.AudienceFor(d.TriggerSubject).Kind != mc.AudienceCustomer {
 			assert.Empty(t, d.Rule.Conditions, d.Key)
@@ -168,12 +173,38 @@ func TestDefaultTemplates_customerRulesSkipMarketplaceOrders(t *testing.T) {
 	}
 }
 
-func TestDefaultTemplates_shippedFiresOnlyWhenTheCarrierHasIt(t *testing.T) {
-	d, _ := mc.DefaultTemplateFor(mc.DefaultOrderShipped, locale.English)
-	data := map[string]any{"order_source": "internal", "kind": "shipment_status", "status_code": float64(3)}
-	assert.True(t, d.Rule.Matches(data))
-	data["status_code"] = float64(7)
-	assert.False(t, d.Rule.Matches(data), "not on every later status update")
+var parcelDefaults = map[string]string{
+	mc.DefaultShipmentLabelCreated: "label_created", mc.DefaultOrderShipped: "with_carrier", mc.DefaultShipmentOutForDelivery: "out_for_delivery",
+	mc.DefaultShipmentPickupReady: "pickup_ready", mc.DefaultShipmentDelivered: "delivered", mc.DefaultShipmentProblem: "problem",
+}
+
+// #343: one parcel message per stage, by email or WhatsApp as the
+// customer chose, carrier, barcode and link in each, never for an order
+// whose sales channel tells the customer itself. "Label created" starts
+// off.
+func TestDefaultTemplates_parcelMessages(t *testing.T) {
+	for _, lang := range allLocales {
+		for key, stage := range parcelDefaults {
+			d, ok := mc.DefaultTemplateFor(key, lang)
+			require.True(t, ok, key)
+			assert.Equal(t, mc.TriggerShipmentStage, d.TriggerSubject, key)
+			assert.Nil(t, d.Rule.ChannelOverride, "%s goes the way the customer chose", key)
+			assert.Equal(t, key != mc.DefaultShipmentLabelCreated, d.Rule.Enabled, key)
+			assert.Contains(t, d.Template.Channels, messaging.ChannelWhatsApp, key)
+			assert.Contains(t, d.Template.TextBody, "{{tracking_url}}", "%s %s", key, lang)
+			if key != mc.DefaultOrderShipped {
+				assert.Contains(t, d.Template.TextBody, "{{tracking_barcode}}", "%s %s", key, lang)
+				assert.Contains(t, d.Template.TextBody, "{{carrier}}", "%s %s", key, lang)
+			}
+			assert.Contains(t, d.Template.Body, "{{tracking_url}}", key)
+			for other, otherStage := range parcelDefaults {
+				data := map[string]any{"stage": otherStage, "channel_tells_customer": false}
+				assert.Equal(t, other == key, d.Rule.Matches(data), "%s on %s", key, other)
+			}
+			assert.True(t, d.Rule.Matches(map[string]any{"stage": stage, "channel_tells_customer": false}))
+			assert.False(t, d.Rule.Matches(map[string]any{"stage": stage, "channel_tells_customer": true}), "the channel told them")
+		}
+	}
 }
 
 var packingChangeDefaults = map[string]string{

@@ -119,7 +119,16 @@
     "templateChannels": "Use template's own channels",
     "value": "value",
     "values": "value1, value2",
-    "when": "When this happens"
+    "when": "When this happens",
+    "tracking": {
+      "title": "Parcel messages for WooCommerce orders",
+      "on": "On",
+      "off": "Off",
+      "hint": "The parcel messages (with the carrier, out for delivery, at a pickup point, delivered, problem) go once per parcel, by email or WhatsApp as each customer chose. WooCommerce usually emails its own customers, so its orders get them only when you switch this on. Bol orders never do: Bol tells its customers.",
+      "woo": "Send the parcel messages for WooCommerce orders too",
+      "save": "Save",
+      "saved": "Saved"
+    }
   },
   "sent": {
     "search": "Search recipient, subject or invoice, quote or order number",
@@ -304,6 +313,7 @@
     "refundIssued": "Refund issued",
     "refundReview": "Refund needs manual review",
     "shipmentUpdate": "Shipment status update",
+    "shipmentStage": "Parcel reached a stage (once per parcel)",
     "stockChanged": "Stock changed",
     "stockCloseToExpiry": "Stock close to expiry report",
     "storefrontOrderPlaced": "Storefront order placed",

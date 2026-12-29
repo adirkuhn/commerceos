@@ -9,12 +9,19 @@ import (
 
 // Keys of the built-in default templates (MessageTemplate.DefaultKey).
 const (
-	DefaultOrderConfirmation  = "order_confirmation"
-	DefaultOrderStatus        = "order_status"
-	DefaultOrderShipped       = "order_shipped"
-	DefaultRefundIssued       = "refund_issued"
-	DefaultRefundReview       = "refund_review"
-	DefaultStockCloseToExpiry = "stock_close_to_expiry"
+	DefaultOrderConfirmation = "order_confirmation"
+	DefaultOrderStatus       = "order_status"
+	DefaultOrderShipped      = "order_shipped"
+	// The other parcel messages (#343), one per shipment stage;
+	// DefaultOrderShipped is the "with the carrier" one.
+	DefaultShipmentLabelCreated   = "shipment_label_created"
+	DefaultShipmentOutForDelivery = "shipment_out_for_delivery"
+	DefaultShipmentPickupReady    = "shipment_pickup_ready"
+	DefaultShipmentDelivered      = "shipment_delivered"
+	DefaultShipmentProblem        = "shipment_problem"
+	DefaultRefundIssued           = "refund_issued"
+	DefaultRefundReview           = "refund_review"
+	DefaultStockCloseToExpiry     = "stock_close_to_expiry"
 	// The packing changes messages (#297), one per change_kind.
 	DefaultItemRefunded          = "item_refunded"
 	DefaultItemReplaced          = "item_replaced"
@@ -62,43 +69,72 @@ type defaultSpec struct {
 	category   Category
 	content    func(l layoutTexts) string
 	texts      func(d defaultTexts) messageTexts
+	// parcel: a parcel message (#343): its rule sends the way each
+	// customer chose (email, WhatsApp or both), not email only.
+	parcel bool
+	// off: its rule starts switched off.
+	off bool
 }
+
+// atStage is a parcel message's conditions: the stage, and not when the
+// order's sales channel tells the customer itself.
+func atStage(stage string) []Condition {
+	return []Condition{
+		{Field: "channel_tells_customer", Operator: OperatorEq, Value: false},
+		{Field: "stage", Operator: OperatorEq, Value: stage},
+	}
+}
+
+func parcelSpec(key, stage string, content func(l layoutTexts) string, texts func(d defaultTexts) messageTexts, off bool) defaultSpec {
+	return defaultSpec{key: key, trigger: TriggerShipmentStage, conditions: atStage(stage), category: CategoryTracking,
+		content: content, texts: texts, parcel: true, off: off}
+}
+
+func trackingAndAddress(l layoutTexts) string { return trackingBlock(l) + shippingAddressBlock(l) }
 
 var defaultSpecs = []defaultSpec{
 	{DefaultOrderConfirmation, "storefront.order.placed", skipMarketplaces(), CategoryPurchase,
 		func(l layoutTexts) string { return orderItemsBlock(l) + shippingAddressBlock(l) },
-		func(d defaultTexts) messageTexts { return d.orderConfirmation }},
+		func(d defaultTexts) messageTexts { return d.orderConfirmation }, false, false},
 	{DefaultOrderStatus, "oms.sales_order.status_changed", skipMarketplaces(), CategoryOrderStatus,
 		orderItemsBlock,
-		func(d defaultTexts) messageTexts { return d.orderStatus }},
-	// MyParcel status 3: handed to the carrier -- once, not on every update.
-	{DefaultOrderShipped, "shipping.shipment.fulfillment_signal", skipMarketplaces(
-		Condition{Field: "kind", Operator: OperatorEq, Value: "shipment_status"},
-		Condition{Field: "status_code", Operator: OperatorEq, Value: 3},
-	), CategoryTracking,
+		func(d defaultTexts) messageTexts { return d.orderStatus }, false, false},
+	// The parcel messages, once per shipment and stage (#343). "Label
+	// created" starts off: the carrier usually has the parcel within hours.
+	parcelSpec(DefaultShipmentLabelCreated, "label_created", trackingAndAddress,
+		func(d defaultTexts) messageTexts { return d.shipment.labelCreated }, true),
+	parcelSpec(DefaultOrderShipped, "with_carrier",
 		func(l layoutTexts) string { return trackingBlock(l) + shippingAddressBlock(l) + orderItemsBlock(l) },
-		func(d defaultTexts) messageTexts { return d.orderShipped }},
+		func(d defaultTexts) messageTexts { return d.orderShipped }, false),
+	parcelSpec(DefaultShipmentOutForDelivery, "out_for_delivery", trackingAndAddress,
+		func(d defaultTexts) messageTexts { return d.shipment.outForDelivery }, false),
+	parcelSpec(DefaultShipmentPickupReady, "pickup_ready", trackingBlock,
+		func(d defaultTexts) messageTexts { return d.shipment.pickupReady }, false),
+	parcelSpec(DefaultShipmentDelivered, "delivered", trackingBlock,
+		func(d defaultTexts) messageTexts { return d.shipment.delivered }, false),
+	parcelSpec(DefaultShipmentProblem, "problem", trackingBlock,
+		func(d defaultTexts) messageTexts { return d.shipment.problem }, false),
 	{DefaultRefundIssued, "payments.refund.issued", skipMarketplaces(), CategoryPurchase,
 		func(layoutTexts) string { return "" },
-		func(d defaultTexts) messageTexts { return d.refundIssued }},
+		func(d defaultTexts) messageTexts { return d.refundIssued }, false, false},
 	{DefaultRefundReview, "payments.refund.manual_review_required", skipMarketplaces(), CategoryPurchase,
 		func(layoutTexts) string { return "" },
-		func(d defaultTexts) messageTexts { return d.refundReview }},
+		func(d defaultTexts) messageTexts { return d.refundReview }, false, false},
 	// The packing changes messages do not skip marketplace orders: the
 	// channel does not know what packing changed, so nobody else tells
 	// the customer. Bol orders have the message off by default when
 	// packing finishes instead.
 	{DefaultItemRefunded, TriggerItemsChanged, changeKind(ChangeKindRefund), CategoryOrderStatus,
 		func(l layoutTexts) string { return refundedItemsBlock(l) + extraItemsBlock(l) + staffNoteBlock() },
-		func(d defaultTexts) messageTexts { return d.changes.refunded }},
+		func(d defaultTexts) messageTexts { return d.changes.refunded }, false, false},
 	{DefaultItemReplaced, TriggerItemsChanged, changeKind(ChangeKindReplacement), CategoryOrderStatus,
 		func(l layoutTexts) string { return replacedItemsBlock(l) + extraItemsBlock(l) + staffNoteBlock() },
-		func(d defaultTexts) messageTexts { return d.changes.replaced }},
+		func(d defaultTexts) messageTexts { return d.changes.replaced }, false, false},
 	{DefaultItemsRefundedReplaced, TriggerItemsChanged, changeKind(ChangeKindBoth), CategoryOrderStatus,
 		func(l layoutTexts) string {
 			return replacedItemsBlock(l) + refundedItemsBlock(l) + extraItemsBlock(l) + staffNoteBlock()
 		},
-		func(d defaultTexts) messageTexts { return d.changes.both }},
+		func(d defaultTexts) messageTexts { return d.changes.both }, false, false},
 }
 
 func changeKind(kind string) []Condition {
@@ -176,11 +212,21 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 		changes = itemsChangedTextsByLocale[locale.English]
 	}
 	texts.changes, texts.layout.changes = changes, changes.labels
+	shipment, ok := shipmentTextsByLocale[lang]
+	if !ok {
+		shipment = shipmentTextsByLocale[locale.English]
+	}
+	texts.shipment = shipment
 	out := make([]DefaultTemplate, 0, len(defaultSpecs)+1)
 	for _, s := range defaultSpecs {
 		m := s.texts(texts)
+		rule := defaultRule(m.name, s.trigger, s.conditions)
+		if s.parcel {
+			rule.ChannelOverride = nil
+		}
+		rule.Enabled = !s.off
 		out = append(out, DefaultTemplate{Key: s.key, TriggerSubject: s.trigger, Description: m.description,
-			Rule: defaultRule(m.name, s.trigger, s.conditions), Template: MessageTemplate{
+			Rule: rule, Template: MessageTemplate{
 				Name: m.name, Category: s.category,
 				Channels: []messaging.Channel{messaging.ChannelEmail, messaging.ChannelWhatsApp},
 				Subject:  m.subject, Body: emailLayout(texts.layout, heading(m.heading)+paragraph(m.intro)+s.content(texts.layout)),

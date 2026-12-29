@@ -1,7 +1,7 @@
 import type {
   MessageTemplate, CreateMessageTemplateInput, UpdateMessageTemplateInput,
   MessageTrigger, PreviewTemplateInput, TemplatePreview, MessageTemplateDefault,
-  SentEmail, SentEmailFilter, SentEmailList, SentEmailSettings, ReadReceiptSettings, ReadReceiptSettingsInput,
+  SentEmail, SentEmailFilter, SentEmailList, SentEmailSettings, ReadReceiptSettings, ReadReceiptSettingsInput, TrackingSettings,
   AutomationRule, CreateAutomationRuleInput, UpdateAutomationRuleInput,
   APIResponse,
 } from './types'
@@ -146,4 +146,13 @@ export function getReadReceiptSettings(token: string): Promise<ReadReceiptSettin
 
 export function updateReadReceiptSettings(token: string, settings: ReadReceiptSettingsInput): Promise<ReadReceiptSettings> {
   return request<ReadReceiptSettings>(`${apiBase()}/read-receipt-settings`, { method: 'PUT', body: JSON.stringify(settings) }, token)
+}
+
+// Which orders get the parcel messages (#343).
+export function getTrackingSettings(token: string): Promise<TrackingSettings> {
+  return request<TrackingSettings>(`${apiBase()}/tracking-settings`, { method: 'GET' }, token)
+}
+
+export function updateTrackingSettings(token: string, settings: TrackingSettings): Promise<TrackingSettings> {
+  return request<TrackingSettings>(`${apiBase()}/tracking-settings`, { method: 'PUT', body: JSON.stringify(settings) }, token)
 }

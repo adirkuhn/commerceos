@@ -67,8 +67,10 @@ type StoreSources struct {
 	Settings       tenantSettingsReader
 }
 
-// load reads one order; nil (no error) when it no longer exists.
-func (s OrderSources) load(ctx context.Context, orderID string) (*loadedOrder, error) {
+// load reads one order; nil (no error) when it no longer exists. Its
+// shipment is shipmentID when given (the message is about that parcel,
+// #343), otherwise the newest one still active.
+func (s OrderSources) load(ctx context.Context, orderID, shipmentID string) (*loadedOrder, error) {
 	order, err := s.SalesOrders.FindByID(ctx, orderID)
 	if errors.Is(err, omsDomain.ErrSalesOrderNotFound) {
 		return nil, nil
@@ -97,7 +99,7 @@ func (s OrderSources) load(ctx context.Context, orderID string) (*loadedOrder, e
 	}
 	// newest first: the latest shipment still active is the one to track
 	for i := range shipments {
-		if shipments[i].IsActive() {
+		if shipmentID != "" && shipments[i].ID == shipmentID || shipmentID == "" && shipments[i].IsActive() {
 			lo.shipment = &shipments[i]
 			break
 		}

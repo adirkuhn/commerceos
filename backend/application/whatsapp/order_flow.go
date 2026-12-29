@@ -43,9 +43,8 @@ type customerCreator interface {
 }
 
 // paymentLinkGenerator is *GeneratePaymentLinkUseCase narrowed to point of
-// use (ISP) -- may be nil (a deployment that hasn't wired payment yet),
-// same optional-dependency convention as application/shipping's
-// ShipmentDeliveryNotifier.
+// use (ISP) -- may be nil (a deployment that hasn't wired payment yet);
+// then no payment link is offered.
 type paymentLinkGenerator interface {
 	Execute(ctx context.Context, amountMinorUnits int64, currencyCode, description, reference string) (*integrationsDomain.PaymentLink, bool, error)
 }

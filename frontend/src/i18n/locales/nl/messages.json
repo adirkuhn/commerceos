@@ -119,7 +119,16 @@
     "templateChannels": "Kanalen van het sjabloon gebruiken",
     "value": "waarde",
     "values": "waarde1, waarde2",
-    "when": "Als dit gebeurt"
+    "when": "Als dit gebeurt",
+    "tracking": {
+      "title": "Pakketberichten voor WooCommerce-bestellingen",
+      "on": "Aan",
+      "off": "Uit",
+      "hint": "De pakketberichten (bij de vervoerder, onderweg, bij een afhaalpunt, bezorgd, probleem) gaan één keer per pakket, per e-mail of WhatsApp zoals elke klant koos. WooCommerce mailt zijn klanten meestal zelf, dus die bestellingen krijgen ze alleen als je dit aanzet. Bol-bestellingen nooit: Bol informeert zijn klanten zelf.",
+      "woo": "Stuur de pakketberichten ook voor WooCommerce-bestellingen",
+      "save": "Opslaan",
+      "saved": "Opgeslagen"
+    }
   },
   "sent": {
     "search": "Zoek op ontvanger, onderwerp of factuur-, offerte- of ordernummer",
@@ -304,6 +313,7 @@
     "refundIssued": "Terugbetaling uitgevoerd",
     "refundReview": "Terugbetaling moet handmatig worden gecontroleerd",
     "shipmentUpdate": "Update zendingstatus",
+    "shipmentStage": "Pakket bereikte een stap (één keer per pakket)",
     "stockChanged": "Voorraad gewijzigd",
     "stockCloseToExpiry": "Rapport voorraad bijna over datum",
     "storefrontOrderPlaced": "Bestelling geplaatst in webwinkel",

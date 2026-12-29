@@ -26,6 +26,7 @@ type loadedMessage struct {
 	profile  *settingsDomain.CompanyProfile
 	settings *settingsDomain.TenantSettings
 	order    *loadedOrder
+	tracking mcDomain.TrackingSettings
 }
 
 // shop is the shop's language, as the tenant saved it ("" never saved).
@@ -63,6 +64,7 @@ func (uc *EvaluateAutomationRulesUseCase) dataIn(ctx context.Context, m *loadedM
 	merge(data, storeVars(m.profile))
 	if m.order != nil {
 		merge(data, orderVars(m.order, lang, m.settings.DateFormat))
+		data["channel_tells_customer"] = m.tracking.ChannelTellsCustomer(m.order.source)
 	}
 	merge(data, eventVars(m.payload, m.order, lang))
 	merge(data, changeVars(data, m.order, lang))

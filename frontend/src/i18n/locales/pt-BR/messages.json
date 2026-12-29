@@ -120,7 +120,16 @@
     "templateChannels": "Usar os canais do próprio modelo",
     "value": "valor",
     "values": "valor1, valor2",
-    "when": "Quando isto acontecer"
+    "when": "Quando isto acontecer",
+    "tracking": {
+      "title": "Mensagens do pacote para pedidos WooCommerce",
+      "on": "Ligado",
+      "off": "Desligado",
+      "hint": "As mensagens do pacote (com a transportadora, saiu para entrega, no ponto de retirada, entregue, problema) vão uma vez por pacote, por e-mail ou WhatsApp, como cada cliente escolheu. O WooCommerce costuma enviar e-mails aos próprios clientes, então os pedidos dele só recebem quando você liga isto. Pedidos do Bol nunca: o Bol avisa os clientes dele.",
+      "woo": "Enviar as mensagens do pacote também para pedidos WooCommerce",
+      "save": "Salvar",
+      "saved": "Salvo"
+    }
   },
   "sent": {
     "search": "Buscar destinatário, assunto ou número da fatura, orçamento ou pedido",
@@ -306,6 +315,7 @@
     "refundIssued": "Reembolso feito",
     "refundReview": "Reembolso precisa de revisão manual",
     "shipmentUpdate": "Atualização do envio",
+    "shipmentStage": "Pacote chegou a uma etapa (uma vez por pacote)",
     "stockChanged": "Estoque alterado",
     "stockCloseToExpiry": "Relatório de estoque perto do vencimento",
     "storefrontOrderPlaced": "Pedido feito na loja",

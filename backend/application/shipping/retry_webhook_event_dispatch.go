@@ -55,14 +55,13 @@ func NewRetryWebhookEventDispatchUseCase(
 	encryptionSecret string,
 	fulfilmentOrderRepo shippingDomain.MyParcelFulfilmentOrderRepository,
 	updateSalesOrder SalesOrderStatusUpdater,
-	whatsappNotifier ShipmentDeliveryNotifier,
 	outboxRepo outbox.Repository,
 	genericHandlers map[string]RetryableWebhookHandler,
 ) *RetryWebhookEventDispatchUseCase {
 	uc := &RetryWebhookEventDispatchUseCase{dispatcher: &shipmentWebhookDispatcher{
 		db: db, webhookEventRepo: webhookEventRepo, shipmentRepo: shipmentRepo, statusEventRepo: statusEventRepo,
 		connRepo: connRepo, salesOrderRepo: salesOrderRepo, carrierFactory: carrierFactory, encSecret: encryptionSecret,
-		updateSalesOrder: updateSalesOrder, whatsappNotifier: whatsappNotifier,
+		updateSalesOrder: updateSalesOrder,
 	}, genericHandlers: genericHandlers, outbox: outboxRepo}
 	// fulfilmentOrderRepo may be nil (a deployment that hasn't wired
 	// order_status_change dispatch yet) -- order_status_change retries then

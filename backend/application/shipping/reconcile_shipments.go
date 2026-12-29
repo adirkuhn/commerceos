@@ -50,6 +50,16 @@ type ReconcileShipmentsUseCase struct {
 	carrierFactory  integrationsDomain.CarrierClientFactory
 	encSecret       string
 	outboxRepo      outbox.Repository
+	// stages tells the customer each new stage of the parcel (#343); nil
+	// tells none.
+	stages shippingDomain.MessageStageRepository
+}
+
+// WithMessageStages has each status update that brings a shipment to a
+// new stage raise ShipmentStageReached, once per shipment and stage (#343).
+func (uc *ReconcileShipmentsUseCase) WithMessageStages(stages shippingDomain.MessageStageRepository) *ReconcileShipmentsUseCase {
+	uc.stages = stages
+	return uc
 }
 
 func NewReconcileShipmentsUseCase(
@@ -128,7 +138,7 @@ func (uc *ReconcileShipmentsUseCase) Execute(ctx context.Context, connectionID s
 		}
 		barcode := fetchBarcodeIfMissing(ctx, client, s)
 		if _, err := applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-			s.ID, s.SalesOrderID, tt, shippingDomain.StatusEventSourceReconciliation, barcode, uc.outboxRepo); err != nil {
+			s.ID, s.SalesOrderID, tt, shippingDomain.StatusEventSourceReconciliation, barcode, uc.outboxRepo, uc.stages); err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: apply update: %v", s.ID, err))
 			continue
 		}

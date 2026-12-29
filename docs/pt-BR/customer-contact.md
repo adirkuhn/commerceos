@@ -1,4 +1,4 @@
-<!-- source: 1eb836a5da74 -->
+<!-- source: 89f3ac715c3c -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -7,7 +7,7 @@ O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsAp
 
 | Mensagem | Segue a escolha |
 |---|---|
-| Status do envio (gatilho *Status do envio* da Central de mensagens, e o texto de entrega no WhatsApp) | Sim |
+| [Mensagens do pacote](parcel-messages.md) (gatilhos *Pacote chegou a uma etapa* e *Atualização do status do envio* da Central de mensagens) | Sim |
 | Pedido feito, status do pedido, fatura, reembolso e mudanças na embalagem | Não. Vão como o modelo e a regra dizem, sempre com e-mail |
 
 O cliente que nunca escolheu recebe as atualizações de envio por e-mail.

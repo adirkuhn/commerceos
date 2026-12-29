@@ -24,30 +24,30 @@ type ApplyShipmentFulfillmentSignalUseCase struct {
 	db               *gorm.DB
 	salesOrderRepo   omsDomain.SalesOrderRepository
 	updateSalesOrder SalesOrderStatusUpdater
-	whatsappNotifier ShipmentDeliveryNotifier
 }
 
 func NewApplyShipmentFulfillmentSignalUseCase(
 	db *gorm.DB,
 	salesOrderRepo omsDomain.SalesOrderRepository,
 	updateSalesOrder SalesOrderStatusUpdater,
-	whatsappNotifier ShipmentDeliveryNotifier,
 ) *ApplyShipmentFulfillmentSignalUseCase {
 	return &ApplyShipmentFulfillmentSignalUseCase{
-		db: db, salesOrderRepo: salesOrderRepo, updateSalesOrder: updateSalesOrder, whatsappNotifier: whatsappNotifier,
+		db: db, salesOrderRepo: salesOrderRepo, updateSalesOrder: updateSalesOrder,
 	}
 }
 
 // Execute mirrors exactly what every shipment_status_change call site used
-// to do inline (see MarkOrderShippedOnFulfillment/completeOrderOnDelivery/
-// notifyWhatsAppOnDelivery's own docs for each step's own gating), plus the
+// to do inline (see MarkOrderShippedOnFulfillment/completeOrderOnDelivery's
+// own docs for each step's own gating), plus the
 // one new step that closes the bug this event exists to fix:
 // KindShipmentStatus with carrier-confirmed evidence (see
 // shippingDomain.IsCarrierConfirmed) now flips SalesOrder.Fulfilled itself,
 // via UpdateSalesOrderInput.Fulfilled's manual-override path, instead of
 // waiting on an internal pick/pack session that may never run for an order
 // fulfilled by creating a shipping label directly (e.g. many Bol orders).
-func (uc *ApplyShipmentFulfillmentSignalUseCase) Execute(ctx context.Context, salesOrderID, kind, statusMain string, statusCode int) error {
+// statusCode is part of the signal's shape but no step here needs it
+// (customer parcel messages come from shipping.shipment.stage_reached).
+func (uc *ApplyShipmentFulfillmentSignalUseCase) Execute(ctx context.Context, salesOrderID, kind, statusMain string, _ int) error {
 	switch kind {
 	case events.ShipmentFulfillmentSignalKindOrderProcessed:
 		if err := MarkOrderShippedOnFulfillment(ctx, uc.db, uc.salesOrderRepo, uc.updateSalesOrder, salesOrderID, false); err != nil {
@@ -63,10 +63,7 @@ func (uc *ApplyShipmentFulfillmentSignalUseCase) Execute(ctx context.Context, sa
 		if err := MarkOrderShippedOnFulfillment(ctx, uc.db, uc.salesOrderRepo, uc.updateSalesOrder, salesOrderID, true); err != nil {
 			return fmt.Errorf("applyShipmentFulfillmentSignal: %w", err)
 		}
-		if err := completeOrderOnDelivery(ctx, uc.updateSalesOrder, statusMain, salesOrderID); err != nil {
-			return err
-		}
-		return notifyWhatsAppOnDelivery(ctx, uc.whatsappNotifier, statusMain, statusCode, salesOrderID)
+		return completeOrderOnDelivery(ctx, uc.updateSalesOrder, statusMain, salesOrderID)
 	default:
 		return fmt.Errorf("applyShipmentFulfillmentSignal: unknown kind %q", kind)
 	}

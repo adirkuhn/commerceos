@@ -22,6 +22,8 @@ type defaultTexts struct {
 	// changes are the packing changes messages (filled from
 	// itemsChangedTextsByLocale).
 	changes itemsChangedTexts
+	// shipment are the parcel messages (filled from shipmentTextsByLocale).
+	shipment shipmentTexts
 }
 
 var defaultTextsByLocale = map[locale.Locale]defaultTexts{

@@ -76,6 +76,7 @@ export type TriggerSubject =
   | 'oms.sales_order.status_changed'
   | 'inventory.stock.changed'
   | 'shipping.shipment.fulfillment_signal'
+  | 'shipping.shipment.stage_reached'
   | 'inventory.stock.close_to_expiry_reported'
   | 'oms.sales_order.created'
   | 'oms.sales_order.items_changed'
@@ -263,6 +264,12 @@ export interface SentEmailSettings {
 
 // Whether customer emails ask for a read receipt and where receipts go
 // (address empty: the address each email goes out from).
+// Which orders get the parcel messages (#343): Bol never, WooCommerce
+// only when switched on.
+export interface TrackingSettings {
+  woocommerce: boolean
+}
+
 export interface ReadReceiptSettingsInput {
   ask: boolean
   address: string

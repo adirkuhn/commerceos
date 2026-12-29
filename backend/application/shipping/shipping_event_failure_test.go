@@ -116,7 +116,7 @@ func TestRetryWebhookEventDispatch_FailsWhenTheEventCantBeRecorded(t *testing.T)
 		findByIDFn: func(context.Context, string) (*omsDomain.SalesOrder, error) { return order, nil },
 	}
 	uc := appshipping.NewRetryWebhookEventDispatchUseCase(newMockGormDB(t, 10), eventRepo, shipmentRepo, statusEventRepo, shippingConnRepo(t), salesOrderRepo,
-		&fakeCarrierClientFactory{client: client}, testEncSecret, nil, &fakeSalesOrderStatusUpdater{}, nil, &stubOutboxRepo{err: errOutboxDown}, nil)
+		&fakeCarrierClientFactory{client: client}, testEncSecret, nil, &fakeSalesOrderStatusUpdater{}, &stubOutboxRepo{err: errOutboxDown}, nil)
 
 	_, err := uc.Execute(context.Background(), "evt-row-1")
 
