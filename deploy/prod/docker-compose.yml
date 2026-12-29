@@ -158,6 +158,7 @@ services:
       DB_DSN: "host=postgres user=${APP_DB_USER:-commerceos_app} password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required} dbname=${POSTGRES_DB:-commerceos} port=5432 sslmode=disable"
       NATS_URL: nats://nats:4222
       HTTP_PORT: ${HTTP_PORT:-8080}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       INTEGRATIONS_ENCRYPTION_SECRET: ${INTEGRATIONS_ENCRYPTION_SECRET:?INTEGRATIONS_ENCRYPTION_SECRET is required}
       API_PUBLIC_BASE_URL: ${API_PUBLIC_BASE_URL:?API_PUBLIC_BASE_URL is required}

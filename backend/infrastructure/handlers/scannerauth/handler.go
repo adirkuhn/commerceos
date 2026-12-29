@@ -34,13 +34,22 @@ type claimPairingCodeUC interface {
 const claimAttemptWindow = 5 * time.Minute
 const claimAttemptMax = 10
 
+// claimAllMax: digit-code tries of all clients together per window. With
+// 10^6 codes, 100 tries in a pending code's 5 minutes guess it once in
+// 10,000; many IPs cannot share out more. The QR/barcode path is apart.
+const claimAllMax = 100
+
+// allClients is the one key of the all-clients limiter.
+const allClients = "all"
+
 type Handler struct {
 	claimPairingCode claimPairingCodeUC
-	limiter          *middleware.IPRateLimiter
+	limiter          *middleware.IPRateLimiter // per client IP
+	all              *middleware.IPRateLimiter // all clients together
 }
 
-func NewHandler(claimPairingCode claimPairingCodeUC, limiter *middleware.IPRateLimiter) *Handler {
-	return &Handler{claimPairingCode: claimPairingCode, limiter: limiter}
+func NewHandler(claimPairingCode claimPairingCodeUC, limiter, all *middleware.IPRateLimiter) *Handler {
+	return &Handler{claimPairingCode: claimPairingCode, limiter: limiter, all: all}
 }
 
 var _ genscannerauth.ServerInterface = (*Handler)(nil)
@@ -52,7 +61,7 @@ func Register(rg gin.IRouter, db *gorm.DB, jwtSecret []byte) {
 	repo := repositories.NewScannerPairingCodeRepo(db)
 	outboxRepo := repositories.NewOutboxRepository(db)
 	limiter := middleware.NewIPRateLimiter(claimAttemptMax, claimAttemptWindow)
-	h := NewHandler(appiam.NewClaimPairingCodeUseCase(db, repo, jwtSecret, outboxRepo), limiter)
+	h := NewHandler(appiam.NewClaimPairingCodeUseCase(db, repo, jwtSecret, outboxRepo), limiter, middleware.NewIPRateLimiter(claimAllMax, claimAttemptWindow))
 	genscannerauth.RegisterHandlers(rg, h)
 }
 
@@ -60,7 +69,7 @@ func Register(rg gin.IRouter, db *gorm.DB, jwtSecret []byte) {
 // so it's rate-limited per IP. See ClaimPairingCodeByToken for the
 // unguessable QR/barcode path, which carries no such limit.
 func (h *Handler) ClaimPairingCode(c *gin.Context) {
-	if !h.limiter.Allow(c.ClientIP()) {
+	if !h.limiter.Allow(c.ClientIP()) || !h.all.Allow(allClients) {
 		middleware.FailErr(c, http.StatusTooManyRequests, "RATE_LIMITED", httperrs.ErrRateLimited)
 		return
 	}

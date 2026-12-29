@@ -172,6 +172,11 @@ import (
 // can build the same router and walk its routes (route_access_test.go).
 func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamContext, jsAPI jetstream.JetStream, perms middleware.PermissionChecker) *gin.Engine {
 	r := gin.New()
+	// c.ClientIP() is the client behind Traefik, never what a client writes
+	// in a header itself: every per-IP rate limit keys on it.
+	if err := middleware.UseTrustedProxies(r, cfg.TrustedProxies); err != nil {
+		log.Fatalf("api: %v", err)
+	}
 	// Unknown paths and wrong methods answer in the standard envelope
 	// (404 NOT_FOUND, 405 METHOD_NOT_ALLOWED), not Gin's plain text (#250).
 	// The global middleware below runs first, so CORS still answers a
