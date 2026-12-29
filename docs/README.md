@@ -7,6 +7,7 @@ CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shi
 - [Glossary](glossary.md): SKU, lot, ledger account, provider account, payout, suspense account
 - [Configuration](configuration.md): set up a shop, step by step
 - [Bank, payouts and balances](bank-and-payouts.md): bank accounts, Stripe and Revolut payouts, and wrong balances
+- [Quotes, sales orders and refunds](orders.md): from quote to order, paying refunds back, credit notes
 - [Changes while packing](packing-changes.md): refunds, added items, the invoice and the customer message
 - [Invoicing past orders](past-order-invoices.md): invoice paid orders from before an order rule, with their payment, in one go
 - [Stock alerts](stock-alerts.md): an email to your team when a product runs low or out of stock, once per crossing
