@@ -59,7 +59,30 @@ const (
 	MethodLink = "link"
 	// PhoneLinkTTL is how long a link works.
 	PhoneLinkTTL = 24 * time.Hour
+	// PhoneLinksPerCustomer is how many links may be made for one customer
+	// in PhoneCodeWindow (#374: a shop's server asks for one per tap).
+	PhoneLinksPerCustomer = 5
 )
+
+// PhoneLinkAllowed says another link may be made for a customer, given how
+// many were made for them in the last PhoneCodeWindow.
+func PhoneLinkAllowed(forCustomer int) error {
+	if forCustomer >= PhoneLinksPerCustomer {
+		return ErrPhoneLinkRateLimited
+	}
+	return nil
+}
+
+// ParseLinkTrackingChannel reads the tracking channel a link sets once the
+// number is confirmed: none, whatsapp or both (email alone needs no
+// number).
+func ParseLinkTrackingChannel(s string) (TrackingChannel, error) {
+	switch ch := TrackingChannel(s); ch {
+	case "", TrackingWhatsApp, TrackingBoth:
+		return ch, nil
+	}
+	return "", ErrInvalidTrackingChannel
+}
 
 // PhoneVerification is one try to prove a number is the customer's: a
 // code sent to it, or a link they send from it. Only the code's or
@@ -77,6 +100,10 @@ type PhoneVerification struct {
 	Attempts    int
 	ConfirmedAt *time.Time
 	CreatedAt   time.Time
+	// TrackingChannel is a link's: the channel the customer's shipment
+	// updates switch to once the number is confirmed (#374). Empty: the
+	// choice is left as it is.
+	TrackingChannel TrackingChannel
 }
 
 // NewPhoneVerification makes a code for phone, sent at now; it returns
@@ -277,6 +304,8 @@ type PhoneVerificationRepository interface {
 	// CountSince is how many codes (not links) went to phone, and for customerID,
 	// since since.
 	CountSince(ctx context.Context, phone, customerID string, since time.Time) (toNumber, forCustomer int, err error)
+	// CountLinksSince is how many links were made for customerID since since.
+	CountLinksSince(ctx context.Context, customerID string, since time.Time) (int, error)
 }
 
 // PhoneLinkMail is the email with a WhatsApp confirmation link, sent when

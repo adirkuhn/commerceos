@@ -269,6 +269,16 @@ func (w *phoneWorld) ShopNumber(context.Context) (string, error) {
 	return w.shop, nil
 }
 
+func (v verifications) CountLinksSince(_ context.Context, customerID string, since time.Time) (int, error) {
+	n := 0
+	for _, p := range v.w.codes {
+		if p.Method == customersDomain.MethodLink && p.CustomerID == customerID && !p.CreatedAt.Before(since) {
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (v verifications) FindLink(_ context.Context, hash []byte) (*customersDomain.PhoneVerification, error) {
 	for _, p := range v.w.codes {
 		if p.Method == customersDomain.MethodLink && string(p.CodeHash) == string(hash) {
@@ -368,4 +378,81 @@ func newStopDeps(t *testing.T, w *phoneWorld) appcustomers.PhoneDeps {
 	d := w.deps(t)
 	d.DB = newMockGormDBTxs(t, 2)
 	return d
+}
+
+// #374: the channel a shop's site asked for is set when the number is
+// confirmed, by the customer, never when the link is made.
+func TestPhoneLink_setsTheTrackingChannelOnceConfirmed(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	w.shop = "31201234567"
+	link, err := appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)).ExecuteWith(ctx, "c-1",
+		appcustomers.PhoneLinkOptions{TrackingChannel: customersDomain.TrackingBoth})
+	require.NoError(t, err)
+	assert.Equal(t, customersDomain.TrackingChannel(""), w.customers["c-1"].TrackingChannel, "not before confirmation")
+	assert.Empty(t, w.changes.added)
+
+	_, _, err = appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", link.Text)
+	require.NoError(t, err)
+
+	assert.Equal(t, customersDomain.TrackingBoth, w.customers["c-1"].TrackingChannel)
+	require.Len(t, w.changes.added, 2)
+	assert.Equal(t, customersDomain.ContactFieldTrackingChannel, w.changes.added[1].Field)
+	assert.Equal(t, "both", w.changes.added[1].NewValue)
+	assert.Equal(t, appcustomers.LinkActor, w.changes.added[1].Actor)
+	assert.Equal(t, []string{"customers.customer.phone_link_created", "customers.customer.phone_confirmed",
+		"customers.customer.contact_preference_changed"}, w.outbox.Subjects())
+}
+
+// A link that confirms nothing (another customer's number) sets no channel.
+func TestPhoneLink_noChannelWithoutConfirmation(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	w.shop = "31201234567"
+	link, err := appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)).ExecuteWith(ctx, "c-1",
+		appcustomers.PhoneLinkOptions{TrackingChannel: customersDomain.TrackingWhatsApp})
+	require.NoError(t, err)
+	w.customers["c-2"] = &customersDomain.Customer{ID: "c-2", PhoneE164: "31612345678"}
+
+	_, _, err = appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", link.Text)
+	require.NoError(t, err)
+
+	assert.Equal(t, customersDomain.TrackingChannel(""), w.customers["c-1"].TrackingChannel)
+}
+
+func TestPhoneLink_limitsLinksPerCustomer(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	w.shop = "31201234567"
+	uc := func() *appcustomers.CreatePhoneLinkUseCase { return appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)) }
+	for i := 0; i < customersDomain.PhoneLinksPerCustomer; i++ {
+		_, err := uc().Execute(ctx, "c-1")
+		require.NoError(t, err, i)
+	}
+	_, err := uc().Execute(ctx, "c-1")
+	assert.ErrorIs(t, err, customersDomain.ErrPhoneLinkRateLimited)
+
+	w.now = w.now.Add(customersDomain.PhoneCodeWindow + time.Minute)
+	_, err = uc().Execute(ctx, "c-1")
+	assert.NoError(t, err, "an hour later")
+}
+
+// The link is a one-time secret: its token is in no event.
+func TestPhoneLink_tokenIsInNoEvent(t *testing.T) {
+	ctx := context.Background()
+	w := newPhoneWorld()
+	w.shop = "31201234567"
+	link, err := appcustomers.NewCreatePhoneLinkUseCase(w.deps(t)).ExecuteWith(ctx, "c-1",
+		appcustomers.PhoneLinkOptions{TrackingChannel: customersDomain.TrackingBoth})
+	require.NoError(t, err)
+	_, _, err = appcustomers.NewConfirmPhoneFromMessageUseCase(w.deps(t)).Execute(ctx, "31612345678", link.Text)
+	require.NoError(t, err)
+
+	token := strings.TrimPrefix(link.Text, "CONFIRM-")
+	for _, e := range w.outbox.Events {
+		assert.NotContains(t, fmt.Sprint(e.Payload), token, e.Subject)
+	}
+	for _, c := range w.changes.added {
+		assert.NotContains(t, c.OldValue+c.NewValue, token)
+	}
 }

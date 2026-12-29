@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/gin-gonic/gin"
@@ -31,6 +32,42 @@ func (e TrackingChannel) Valid() bool {
 	case TrackingChannelEmail:
 		return true
 	case TrackingChannelWhatsapp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhatsAppLinkInputDelivery.
+const (
+	WhatsAppLinkInputDeliveryEmail  WhatsAppLinkInputDelivery = "email"
+	WhatsAppLinkInputDeliveryReturn WhatsAppLinkInputDelivery = "return"
+)
+
+// Valid indicates whether the value is a known member of the WhatsAppLinkInputDelivery enum.
+func (e WhatsAppLinkInputDelivery) Valid() bool {
+	switch e {
+	case WhatsAppLinkInputDeliveryEmail:
+		return true
+	case WhatsAppLinkInputDeliveryReturn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WhatsAppLinkInputTrackingChannel.
+const (
+	WhatsAppLinkInputTrackingChannelBoth     WhatsAppLinkInputTrackingChannel = "both"
+	WhatsAppLinkInputTrackingChannelWhatsapp WhatsAppLinkInputTrackingChannel = "whatsapp"
+)
+
+// Valid indicates whether the value is a known member of the WhatsAppLinkInputTrackingChannel enum.
+func (e WhatsAppLinkInputTrackingChannel) Valid() bool {
+	switch e {
+	case WhatsAppLinkInputTrackingChannelBoth:
+		return true
+	case WhatsAppLinkInputTrackingChannelWhatsapp:
 		return true
 	default:
 		return false
@@ -94,6 +131,39 @@ type TrackingInput struct {
 	TrackingChannel TrackingChannel `json:"tracking_channel"`
 }
 
+// WhatsAppLink defines model for WhatsAppLink.
+type WhatsAppLink struct {
+	ExpiresAt *time.Time `json:"expires_at"`
+
+	// Url The wa.me link; null when no customer matches.
+	Url *string `json:"url"`
+}
+
+// WhatsAppLinkInput defines model for WhatsAppLinkInput.
+type WhatsAppLinkInput struct {
+	// Delivery email (default) sends the link to the customer; return answers with it.
+	Delivery *WhatsAppLinkInputDelivery `json:"delivery,omitempty"`
+	Email    Email                      `json:"email"`
+
+	// OrderNumber The shop's order number; picks that order's customer among those with the email.
+	OrderNumber *string `json:"order_number,omitempty"`
+
+	// TrackingChannel Set on the customer once the number is confirmed.
+	TrackingChannel *WhatsAppLinkInputTrackingChannel `json:"tracking_channel,omitempty"`
+}
+
+// WhatsAppLinkInputDelivery email (default) sends the link to the customer; return answers with it.
+type WhatsAppLinkInputDelivery string
+
+// WhatsAppLinkInputTrackingChannel Set on the customer once the number is confirmed.
+type WhatsAppLinkInputTrackingChannel string
+
+// WhatsAppLinkResponse defines model for WhatsAppLinkResponse.
+type WhatsAppLinkResponse struct {
+	Data  WhatsAppLink `json:"data"`
+	Error interface{}  `json:"error,omitempty"`
+}
+
 // Accepted defines model for Accepted.
 type Accepted = AcceptedAnswerResponse
 
@@ -110,7 +180,7 @@ type ReadContactJSONRequestBody = CustomerRef
 type SetTrackingJSONRequestBody = TrackingInput
 
 // SendWhatsAppLinkJSONRequestBody defines body for SendWhatsAppLink for application/json ContentType.
-type SendWhatsAppLinkJSONRequestBody = CustomerRef
+type SendWhatsAppLinkJSONRequestBody = WhatsAppLinkInput
 
 // StopWhatsAppJSONRequestBody defines body for StopWhatsApp for application/json ContentType.
 type StopWhatsAppJSONRequestBody = CustomerRef
@@ -126,7 +196,7 @@ type ServerInterface interface {
 	// SetTracking Choose how the customer hears about a shipment
 	// (POST /channel/v1/contacts/tracking)
 	SetTracking(c *gin.Context)
-	// SendWhatsAppLink Email the customer a link that confirms their WhatsApp number
+	// SendWhatsAppLink Make a link that confirms the customer's WhatsApp number
 	// (POST /channel/v1/contacts/whatsapp-links)
 	SendWhatsAppLink(c *gin.Context)
 	// StopWhatsApp Stop WhatsApp messages to the customer
@@ -247,31 +317,42 @@ func RegisterHandlersWithOptions(router gin.IRouter, si ServerInterface, options
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
-	"//8=",
+	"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",
+	"/eT+8RKdspKf3r+Ktr9t/xUAAP//",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

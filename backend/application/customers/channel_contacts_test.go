@@ -17,10 +17,11 @@ import (
 // channelWorld records what the contact API asked the use cases it
 // stands on to do.
 type channelWorld struct {
-	calls   []string
-	mail    []messaging.Message
-	shopErr error
-	fail    error
+	calls       []string
+	mail        []messaging.Message
+	shopErr     error
+	fail        error
+	linkExpires time.Time
 }
 
 func (w *channelWorld) SetPref(_ context.Context, id, channel, actor string) (*customersDomain.Customer, error) {
@@ -43,9 +44,16 @@ func (s askEmail) Execute(_ context.Context, id, email, by string) (*customersDo
 
 type makeLink struct{ w *channelWorld }
 
-func (s makeLink) Execute(_ context.Context, id string) (*appcustomers.PhoneLink, error) {
-	s.w.calls = append(s.w.calls, "link "+id)
-	return &appcustomers.PhoneLink{URL: "https://wa.me/31612345678?text=CONFIRM-ABCD2345", ExpiresAt: time.Now()}, s.w.fail
+func (s makeLink) ExecuteWith(_ context.Context, id string, opts appcustomers.PhoneLinkOptions) (*appcustomers.PhoneLink, error) {
+	call := "link " + id
+	if opts.TrackingChannel != "" {
+		call += " " + string(opts.TrackingChannel)
+	}
+	s.w.calls = append(s.w.calls, call)
+	if s.w.fail != nil {
+		return nil, s.w.fail
+	}
+	return &appcustomers.PhoneLink{URL: "https://wa.me/31612345678?text=CONFIRM-ABCD2345", ExpiresAt: s.w.linkExpires}, nil
 }
 
 type stopWA struct{ w *channelWorld }
@@ -100,7 +108,7 @@ func TestChannelContacts_unknownEmailRevealsNothing(t *testing.T) {
 	assert.Equal(t, appcustomers.ContactView{TrackingChannel: customersDomain.TrackingEmail}, v)
 	require.NoError(t, s.SetTracking(ctx, "who@example.com", "whatsapp", actor))
 	require.NoError(t, s.RequestEmailChange(ctx, "who@example.com", "new@example.com", actor))
-	require.NoError(t, s.SendWhatsAppLink(ctx, "who@example.com"))
+	require.NoError(t, s.SendWhatsAppLink(ctx, appcustomers.LinkRequest{Email: "who@example.com"}))
 	require.NoError(t, s.StopWhatsApp(ctx, "who@example.com", actor))
 	assert.Empty(t, w.calls)
 	assert.Empty(t, w.mail)
@@ -118,7 +126,7 @@ func TestChannelContacts_changesAKnownCustomer(t *testing.T) {
 // The link goes to the customer's own address, never in the answer.
 func TestChannelContacts_mailsTheWhatsAppLink(t *testing.T) {
 	s, w := newChannelContacts(t, ana(), 1)
-	require.NoError(t, s.SendWhatsAppLink(context.Background(), "ana@example.com"))
+	require.NoError(t, s.SendWhatsAppLink(context.Background(), appcustomers.LinkRequest{Email: "ana@example.com"}))
 	require.Len(t, w.mail, 1)
 	assert.Equal(t, "ana@example.com", w.mail[0].To)
 	assert.Equal(t, messaging.ChannelEmail, w.mail[0].Channel)
@@ -135,7 +143,7 @@ func TestChannelContacts_refusesBadInputBeforeLookingUp(t *testing.T) {
 	assert.ErrorIs(t, s.SetTracking(ctx, "x@example.com", "pigeon", actor), customersDomain.ErrInvalidTrackingChannel)
 	assert.ErrorIs(t, s.RequestEmailChange(ctx, "x@example.com", "nope", actor), customersDomain.ErrInvalidEmail)
 	w.shopErr = customersDomain.ErrWhatsAppShopNumberMissing
-	assert.ErrorIs(t, s.SendWhatsAppLink(ctx, "x@example.com"), customersDomain.ErrWhatsAppShopNumberMissing)
+	assert.ErrorIs(t, s.SendWhatsAppLink(ctx, appcustomers.LinkRequest{Email: "x@example.com"}), customersDomain.ErrWhatsAppShopNumberMissing)
 }
 
 // Asking for the address the customer already has does nothing.

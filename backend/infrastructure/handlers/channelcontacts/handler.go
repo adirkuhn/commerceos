@@ -1,6 +1,8 @@
 // Package channelcontacts serves the contact API a shop's own server calls
 // for its signed-in customer (#344): server API key only, outside the JWT,
-// limited per shop. No answer says whether an email is a customer's.
+// limited per shop. No answer says whether an email is a customer's, but
+// one: a WhatsApp link asked for with delivery "return" (#374), which only
+// a server key gets.
 package channelcontacts
 
 import (
@@ -32,7 +34,8 @@ type contacts interface {
 	Read(ctx context.Context, email string) (appcustomers.ContactView, error)
 	SetTracking(ctx context.Context, email, channel, actor string) error
 	RequestEmailChange(ctx context.Context, email, newEmail, actor string) error
-	SendWhatsAppLink(ctx context.Context, email string) error
+	SendWhatsAppLink(ctx context.Context, req appcustomers.LinkRequest) error
+	WhatsAppLink(ctx context.Context, req appcustomers.LinkRequest) (*appcustomers.PhoneLink, error)
 	StopWhatsApp(ctx context.Context, email, actor string) error
 }
 
@@ -107,11 +110,38 @@ func (h *Handler) RequestEmailChange(c *gin.Context) {
 	}
 }
 
+// SendWhatsAppLink emails the customer the link, or with delivery
+// "return" answers with it for the shop's server to redirect to (#374).
 func (h *Handler) SendWhatsAppLink(c *gin.Context) {
-	var req genchannel.CustomerRef
-	if bind(c, &req) {
-		accept(c, h.contacts.SendWhatsAppLink(c.Request.Context(), req.Email))
+	var in genchannel.WhatsAppLinkInput
+	if !bind(c, &in) {
+		return
 	}
+	req := appcustomers.LinkRequest{Email: in.Email}
+	if in.OrderNumber != nil {
+		req.OrderNumber = *in.OrderNumber
+	}
+	if in.TrackingChannel != nil {
+		req.TrackingChannel = string(*in.TrackingChannel)
+	}
+	if in.Delivery == nil || *in.Delivery == genchannel.WhatsAppLinkInputDeliveryEmail {
+		accept(c, h.contacts.SendWhatsAppLink(c.Request.Context(), req))
+		return
+	}
+	link, err := h.contacts.WhatsAppLink(c.Request.Context(), req)
+	if errors.Is(err, customersDomain.ErrPhoneLinkRateLimited) {
+		middleware.FailErr(c, http.StatusTooManyRequests, "RATE_LIMITED", customersDomain.ErrPhoneLinkRateLimited)
+		return
+	}
+	if fail(c, err) {
+		return
+	}
+	var out genchannel.WhatsAppLink
+	if link != nil {
+		out.Url, out.ExpiresAt = &link.URL, &link.ExpiresAt
+	}
+	c.Header("Cache-Control", "no-store")
+	c.JSON(http.StatusOK, genchannel.WhatsAppLinkResponse{Data: out})
 }
 
 func (h *Handler) StopWhatsApp(c *gin.Context) {
@@ -139,7 +169,7 @@ func accept(c *gin.Context, err error) {
 // customer.
 var refused = []error{
 	customersDomain.ErrInvalidEmail, customersDomain.ErrEmailRequired, customersDomain.ErrInvalidTrackingChannel,
-	customersDomain.ErrWhatsAppShopNumberMissing,
+	customersDomain.ErrWhatsAppShopNumberMissing, customersDomain.ErrWhatsAppNotConnected,
 }
 
 func fail(c *gin.Context, err error) bool {

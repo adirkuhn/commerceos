@@ -23,6 +23,7 @@ var (
 	ErrPhoneCodeUsed             = errs.New("CUSTOMER_PHONE_CODE_USED", "the code was used already")
 	ErrPhoneCodeTooManyAttempts  = errs.New("CUSTOMER_PHONE_CODE_TOO_MANY_ATTEMPTS", "too many wrong codes; send a new one")
 	ErrPhoneCodeRateLimited      = errs.New("CUSTOMER_PHONE_CODE_RATE_LIMITED", "too many codes sent; try again in an hour")
+	ErrPhoneLinkRateLimited      = errs.New("CUSTOMER_PHONE_LINK_RATE_LIMITED", "too many WhatsApp links for this customer; try again in an hour")
 	ErrWhatsAppNotConnected      = errs.New("CUSTOMER_WHATSAPP_NOT_CONNECTED", "WhatsApp is not connected for this shop")
 	ErrWhatsAppShopNumberMissing = errs.New("CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING", "enter the shop's WhatsApp number in the WhatsApp connection first")
 	// An email address and requests to change it (#344).
