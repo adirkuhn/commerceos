@@ -2,11 +2,12 @@
 # commit and run on the runner (docker-compose.e2e.yml: its own Postgres, no
 # Traefik or MinIO). Every spec runs in one throwaway test shop
 # (frontend/e2e/global-setup.ts). Nightly and by hand; it does not block pull
-# requests. On a pull request it runs when the pull request carries the
-# run-e2e label (added, or pushed to while labelled), or changes this setup,
-# the specs (frontend/e2e/**) or the backend code they drive
-# (backend/application/**, backend/cmd/api/**); the gate job decides (GitHub
-# issues 206, 224).
+# requests. On a pull request the gate job picks the specs of the modules the
+# pull request changes (scripts/e2e/select_specs.py, frontend/e2e/modules.json),
+# and the whole suite when it changes shared code or something it cannot
+# place, or carries the run-e2e label (added, or pushed to while labelled)
+# (GitHub issues 206, 224). The whole suite runs in four shards side by side,
+# each on its own stack; a selection in one per 12 specs.
 #
 # By hand, specs / repeat_each / retries narrow a run, e.g. one spec three
 # times in a row without retries to show it is not flaky.
@@ -55,7 +56,17 @@ jobs:
       pull-requests: read
     outputs:
       run: ${{ steps.decide.outputs.run }}
+      specs: ${{ steps.decide.outputs.specs }}
+      shards: ${{ steps.decide.outputs.shards }}
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: |
+            scripts/e2e
+            frontend/e2e
+      # A new spec missing from modules.json fails here, not silently skipped.
+      - name: The module map covers every spec
+        run: python3 scripts/e2e/select_specs_test.py
       - id: decide
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,35 +76,56 @@ jobs:
           HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'run-e2e') }}
           PR: ${{ github.event.pull_request.number }}
           REPO: ${{ github.repository }}
+          INPUT_SPECS: ${{ inputs.specs }}
         run: |
           run=false
+          specs=""
           if [ "$EVENT" != pull_request ]; then
             run=true
+            specs="$INPUT_SPECS"
           elif [ "$ACTION" = labeled ]; then
             # Only the run-e2e label starts a run; any other label changes nothing.
             if [ "$ADDED_LABEL" = run-e2e ]; then run=true; fi
           elif [ "$HAS_LABEL" = true ]; then
             run=true
           else
-            files="$(gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename')"
-            # A PR that changed specs or the API without the label skipped
-            # the suite and broke master (#206, #224).
-            paths='\.github/workflows/e2e\.yml|docker-compose\.e2e\.yml|frontend/playwright\.config\.ts|frontend/e2e/.+|backend/application/.+|backend/cmd/api/.+'
-            if grep -qxE "$paths" <<<"$files"; then run=true; fi
+            gh api "repos/$REPO/pulls/$PR/files" --paginate --jq '.[].filename' > "$RUNNER_TEMP/files.txt"
+            python3 scripts/e2e/select_specs.py < "$RUNNER_TEMP/files.txt" > "$RUNNER_TEMP/selection.json"
+            run="$(jq -r .run "$RUNNER_TEMP/selection.json")"
+            specs="$(jq -r '(.specs // []) | join(" ")' "$RUNNER_TEMP/selection.json")"
+            jq -r '.reasons[]' "$RUNNER_TEMP/selection.json" | head -20
           fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-          echo "e2e runs: $run"
+          # Empty specs = the whole suite, in four shards; a selection gets
+          # one shard per 12 specs, at most four.
+          n=4
+          if [ -n "$specs" ]; then
+            count=$(wc -w <<<"$specs")
+            n=$(( (count + 11) / 12 ))
+            [ "$n" -gt 4 ] && n=4
+          fi
+          shards="$(seq -s, 1 "$n")"
+          shards="[$shards]"
+          {
+            echo "run=$run"
+            echo "specs=$specs"
+            echo "shards=$shards"
+          } >> "$GITHUB_OUTPUT"
+          echo "e2e runs: $run; specs: ${specs:-all}; shards: $shards"
 
   e2e:
-    name: Playwright e2e (whole stack)
+    name: Playwright e2e (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: gate
     if: needs.gate.outputs.run == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.gate.outputs.shards) }}
     # Per trigger: a run started by hand never cancels the nightly run, nor
     # the other way round. A newer run of the same trigger replaces an older
     # one. On the job, not the workflow: a pull request event that the gate
     # skips (another label added) must not cancel a running suite.
     concurrency:
-      group: e2e-${{ github.event_name }}-${{ github.ref }}
+      group: e2e-${{ github.event_name }}-${{ github.ref }}-${{ matrix.shard }}
       cancel-in-progress: true
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -171,13 +203,15 @@ jobs:
         working-directory: frontend
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: e2e-results.json
-          SPECS: ${{ inputs.specs }}
+          SPECS: ${{ needs.gate.outputs.specs }}
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           REPEAT_EACH: ${{ inputs.repeat_each || 1 }}
           RETRIES: ${{ inputs.retries }}
         run: |
           export E2E_JWT_SECRET="$(grep '^JWT_SECRET=' ../.env | cut -d= -f2-)"
           extra=(--repeat-each="$REPEAT_EACH")
           [ -n "$RETRIES" ] && extra+=(--retries="$RETRIES")
+          [ "$SHARD" != 1/1 ] && extra+=(--shard="$SHARD")
           # SPECS is split on spaces on purpose: one or more spec paths.
           npx playwright test --workers=2 --reporter=list,html,json "${extra[@]}" $SPECS
 
@@ -221,7 +255,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure() || steps.flaky.outputs.count != '0'
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.shard }}
           retention-days: 7
           path: |
             frontend/playwright-report/

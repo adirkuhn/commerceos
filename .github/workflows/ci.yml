@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend (vet, codegen, unit tests)
+    name: Backend (vet, codegen)
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -43,8 +43,32 @@ jobs:
           go generate ./api/...
           git diff --exit-code
           test -z "$(git status --porcelain)"
-      - name: Unit tests (includes the docs/events.md freshness check)
-        run: go test ./...
+
+  # The unit tests in two halves side by side: every other package of the
+  # sorted list goes to one shard, so each compiles and runs half.
+  backend-unit:
+    name: Backend unit tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Unit tests (shard ${{ matrix.shard }}; one of them checks docs/events.md is fresh)
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          pkgs=$(go list ./... | awk -v s="$SHARD" '(NR - 1) % 2 == s - 1')
+          # shellcheck disable=SC2086 # one argument per package
+          go test $pkgs
 
   backend-integration:
     name: Backend (integration tests)
@@ -73,10 +97,15 @@ jobs:
       # runs in parallel. Volume tests seed a few rows here and their real
       # volume nightly (volume.yml). The job summary lists the slowest
       # tests; one over 5 s gets a warning (GitHub issue 168).
+      # Only the packages that hold integration tests: every other package
+      # is the unit shards' (compiling them all again took most of this job).
       - name: Integration tests (real Postgres via testcontainers)
         run: |
           status=0
-          go test -tags integration -timeout 30m -json ./... > "$RUNNER_TEMP/integration.json" || status=$?
+          pkgs=$(grep -rl --include='*_test.go' '^//go:build integration' . | xargs -n1 dirname | sort -u)
+          echo "packages: $pkgs"
+          # shellcheck disable=SC2086 # one argument per package
+          go test -tags integration -timeout 30m -json $pkgs > "$RUNNER_TEMP/integration.json" || status=$?
           python3 ../scripts/go_test_report.py "$RUNNER_TEMP/integration.json" || status=1
           exit $status
 
@@ -100,12 +129,12 @@ jobs:
 
   # ~375 test files: split over parallel runners (vitest --shard).
   frontend-tests:
-    name: Admin frontend tests (${{ matrix.shard }}/4)
+    name: Admin frontend tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: frontend
@@ -117,7 +146,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --no-audit --no-fund
-      - run: npx vitest run --shard=${{ matrix.shard }}/4
+      - run: npx vitest run --shard=${{ matrix.shard }}/6
 
   storefront:
     name: Storefront
@@ -285,7 +314,7 @@ jobs:
   publish:
     name: Publish (${{ matrix.image }})
     if: github.event_name == 'push'
-    needs: [backend, backend-integration, frontend, frontend-tests, storefront, deploy-files, privacy, security, images]
+    needs: [backend, backend-unit, backend-integration, frontend, frontend-tests, storefront, deploy-files, privacy, security, images]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
