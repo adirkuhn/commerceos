@@ -19,9 +19,11 @@ services:
     command: [ "-c", "/etc/nats/nats.conf" ]
     networks:
       - commerceos
+    # Localhost only: e2e and a backend run outside Docker use
+    # nats://localhost:4222; nothing else on the network may reach it.
     ports:
-      - "4222:4222"
-      - "8222:8222"
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
     volumes:
       - nats_data:/data
       - ./nats/nats.conf:/etc/nats/nats.conf:ro

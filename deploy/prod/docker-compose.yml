@@ -32,9 +32,10 @@ services:
     command: [ "-c", "/etc/nats/nats.conf" ]
     networks:
       - commerceos
-    ports:
-      - "4222:4222"
-      - "8222:8222"
+    # No published ports: the backend, relay and scheduler reach NATS on
+    # the commerceos network (nats://nats:4222). A published port is open
+    # to the internet (Docker's rules bypass ufw), and NATS has no auth of
+    # its own. See published_ports_test.sh.
     volumes:
       - nats_data:/data
       - ./nats.conf:/etc/nats/nats.conf:ro
