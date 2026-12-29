@@ -57,8 +57,8 @@ COPY --from=builder /goose /goose
 # Baked in so a published image migrates by itself (deploy/prod has no
 # source checkout); the dev compose still mounts the live folder over it.
 COPY infrastructure/db/migrations /migrations
-# One image runs every backend program (api, relay, scheduler, workers, the
-# one-off commands), most without an HTTP port: a check here would mark
-# them all unhealthy. Each service's check is in the compose files.
-HEALTHCHECK NONE
+# No HEALTHCHECK: one image runs every backend program (api, relay,
+# scheduler, workers, the one-off commands), most without an HTTP port.
+# Each service's check is in the compose files. (HEALTHCHECK NONE is no
+# way out: `compose up --wait` then refuses those containers.)
 CMD ["/api"]

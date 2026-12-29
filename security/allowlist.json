@@ -105,6 +105,13 @@
     },
     {
       "tool": "trivy",
+      "id": "DS-0026",
+      "path": "^backend/Dockerfile$",
+      "reason": "One image runs every backend program (api, relay, scheduler, workers, one-off commands), most without an HTTP port; each service's check is in the compose files. HEALTHCHECK NONE is no way out: compose up --wait then refuses those containers (#367).",
+      "expires": "2027-12-31"
+    },
+    {
+      "tool": "trivy",
       "id": "DS-0005",
       "path": "^ocr-rapid/Dockerfile$",
       "reason": "ADD --checksum downloads the OCR models at build time and checks each one against its SHA-256; COPY cannot fetch a URL, and a RUN with curl would need its own checksum step (#367).",
