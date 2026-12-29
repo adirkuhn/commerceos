@@ -49,7 +49,11 @@ FROM python:3.13.18-slim-trixie
 COPY --from=test /opt/venv /opt/venv
 COPY --from=base /models /models
 COPY --from=base /app /app
-RUN useradd --system --uid 10002 --home-dir /nonexistent --shell /usr/sbin/nologin rapidocr
+# The system Python's pip is not used at runtime, and the copies of
+# urllib3, msgpack and setuptools' pkg_resources it bundles carry known
+# vulnerabilities (#348): it goes, as it did from the venv.
+RUN python -m pip uninstall -q -y --root-user-action=ignore pip \
+ && useradd --system --uid 10002 --home-dir /nonexistent --shell /usr/sbin/nologin rapidocr
 ENV PATH=/opt/venv/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ORT_DISABLE_TELEMETRY=1
 WORKDIR /app
 USER 10002

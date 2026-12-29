@@ -81,7 +81,7 @@ const maxOutput = 16 << 20
 
 // Run implements Runner.
 func (ExecRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, args...) // #nosec G702 G204 -- fixed OCR programs, arguments as a list, no shell
 	var stdout, stderr limitedBuffer
 	stdout.limit, stderr.limit = maxOutput, 4<<10
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

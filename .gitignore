@@ -58,3 +58,7 @@ docs-site/node_modules/
 docs-site/pages/
 docs-site/.vitepress/cache/
 docs-site/.vitepress/dist/
+
+# Pinned security scanners (scripts/security/install-tools.sh)
+/.tools/
+/.security-reports/

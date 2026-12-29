@@ -43,7 +43,7 @@ func NewHTTPPublicKeyFetcher(publicKeyURL string) *HTTPPublicKeyFetcher {
 	// LM2_LICENSE_PUBLIC_KEY_URL is always a public domain in production,
 	// so this never weakens a real deployment's TLS verification.
 	if u, err := url.Parse(publicKeyURL); err == nil && strings.HasSuffix(u.Hostname(), ".dev.localhost") {
-		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}
+		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}} // #nosec G402 -- only a .dev.localhost lm2, signed by a developer's local CA (see above)
 	}
 
 	return &HTTPPublicKeyFetcher{url: publicKeyURL, httpClient: client}

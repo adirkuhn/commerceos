@@ -8,10 +8,15 @@ ENV CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN go mod download
-# goose pinned to the version in go.mod. go install puts a cross-compiled
-# binary under /go/bin/<os>_<arch>/, a native one in /go/bin/.
-RUN go install github.com/pressly/goose/v3/cmd/goose@v3.24.3 && \
-    mv "/go/bin/${GOOS}_${GOARCH}/goose" /goose 2>/dev/null || mv /go/bin/goose /goose
+# goose pinned to the version in go.mod, with only its Postgres driver: the
+# other drivers' tags are off, so their dependencies (and their advisories,
+# #348) are not in the binary. Built in a module of its own, so the
+# backend's go.mod stays the app's.
+RUN mkdir /tmp/goose && cd /tmp/goose && go mod init goosebuild && \
+    go get github.com/pressly/goose/v3/cmd/goose@v3.30.2 && \
+    go build -trimpath -tags 'no_clickhouse no_mssql no_mysql no_sqlite3 no_libsql no_vertica no_ydb' \
+      -o /goose github.com/pressly/goose/v3/cmd/goose && \
+    cd / && rm -rf /tmp/goose
 COPY . .
 RUN go build -o /api ./cmd/api && go build -o /relay ./cmd/relay && go build -o /scheduler ./cmd/scheduler && \
     go build -o /backfill-woo-sale-prices ./cmd/backfill-woo-sale-prices && \
@@ -26,11 +31,13 @@ RUN go build -o /api ./cmd/api && go build -o /relay ./cmd/relay && go build -o 
     go build -o /e2etenant ./cmd/e2etenant && \
     go build -o /purgetenant ./cmd/purgetenant
 
-FROM alpine:3.19
+FROM alpine:3.25
 # postgresql-client (psql) is only used by the migrate service, to rotate
 # commerceos_app's password after goose applies 020_app_role_and_force_rls.sql
 # -- see docker-compose.yml's migrate service command.
-RUN apk add --no-cache ca-certificates tzdata postgresql-client
+# apk upgrade: the base image's packages with every fix published since it
+# was built (the image scan of #348 fails on a fixable High).
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata postgresql-client
 COPY --from=builder /api /api
 COPY --from=builder /relay /relay
 COPY --from=builder /scheduler /scheduler
