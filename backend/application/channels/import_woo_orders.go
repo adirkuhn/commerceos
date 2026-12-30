@@ -118,6 +118,7 @@ type ImportWooOrdersUseCase struct {
 	updateOrder      updateSalesOrderUC
 	outbox           eventrecord.Enqueuer
 	vatCodes         lineVATCodes
+	emailLock        CustomerEmailLock
 	parties          PartyFinder
 }
 
@@ -125,6 +126,19 @@ type ImportWooOrdersUseCase struct {
 // from another source, instead of creating it again.
 func (uc *ImportWooOrdersUseCase) WithParties(f PartyFinder) *ImportWooOrdersUseCase {
 	uc.parties = f
+	return uc
+}
+
+// CustomerEmailLock makes concurrent imports of one buyer take turns: held
+// by the caller's transaction until it ends.
+type CustomerEmailLock interface {
+	LockEmail(ctx context.Context, email string) error
+}
+
+// WithCustomerEmailLock makes a guest's order wait its turn on the buyer's
+// email before the customer lookup (see resolveOrCreateCustomer).
+func (uc *ImportWooOrdersUseCase) WithCustomerEmailLock(l CustomerEmailLock) *ImportWooOrdersUseCase {
+	uc.emailLock = l
 	return uc
 }
 

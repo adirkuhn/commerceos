@@ -640,7 +640,7 @@ func main() {
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		salesOrderRepo, orderOrigins, salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, customerRepo,
 		allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db), lineVATCodes,
-	).WithParties(customerParties)
+	).WithParties(customerParties).WithCustomerEmailLock(customerRepo)
 	customersImportUC := channelsapp.NewImportWooCustomersUseCase(db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret, customerRepo, repositories.NewOutboxRepository(db)).
 		WithParties(customerParties)
 	runManualWooImportUC := channelsapp.NewRunManualWooImportUseCase(importUC, customersImportUC, ordersImportUC)
