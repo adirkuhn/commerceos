@@ -9,6 +9,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -26,6 +27,9 @@ type UpdateSalesOrderInput struct {
 	Billing      *omsDomain.Address
 	Shipping     *omsDomain.Address
 	CustomerNote *string
+	// Language is the language the order is in, as its customer chose it
+	// in the shop (#386); changing it alone moves no stock.
+	Language *locale.Locale
 
 	PaymentMethod       *string
 	PaymentMethodTitle  *string
@@ -135,6 +139,10 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 		if in.CustomerNote != nil {
 			fields["customer_note"] = *in.CustomerNote
 			updated.CustomerNote = *in.CustomerNote
+		}
+		if in.Language != nil {
+			fields["language"] = string(*in.Language)
+			updated.Language = *in.Language
 		}
 		if in.PaymentMethod != nil {
 			fields["payment_method"] = *in.PaymentMethod

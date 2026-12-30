@@ -385,6 +385,12 @@ func (uc *ImportWooOrdersUseCase) routeToExisting(ctx context.Context, existing 
 		note := wo.CustomerNote
 		in.CustomerNote = &note
 	}
+	// The customer may choose another language for their order in the
+	// shop after it was placed (#386); a missing or unknown one says
+	// nothing and changes nothing.
+	if lang := integrationsDomain.WooOrderLanguage(wo.MetaData); lang != "" && lang != existing.Language {
+		in.Language = &lang
+	}
 	// Backfill a link this order never got on first import (see
 	// resolveOrCreateCustomer's doc) -- never overwrites an existing link.
 	if existing.CustomerID == nil && customerID != nil {
@@ -393,7 +399,7 @@ func (uc *ImportWooOrdersUseCase) routeToExisting(ctx context.Context, existing 
 	paymentChanged := applyWooPaymentChanges(*existing, wo, &in)
 	shippingChanged := applyWooShippingChanges(*existing, wo, externalOrderID, &in)
 
-	if in.Status == nil && in.Billing == nil && in.Shipping == nil && in.CustomerNote == nil && in.CustomerID == nil && !paymentChanged && !shippingChanged {
+	if in.Status == nil && in.Billing == nil && in.Shipping == nil && in.CustomerNote == nil && in.Language == nil && in.CustomerID == nil && !paymentChanged && !shippingChanged {
 		result.Unchanged++
 		return
 	}

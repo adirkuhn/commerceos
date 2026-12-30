@@ -23,6 +23,7 @@ func salesOrderHeaderChanges(before, after omsDomain.SalesOrder) eventrecord.Cha
 		Set("number", before.Number, after.Number).
 		Set("customer_id", before.CustomerID, after.CustomerID).
 		Set("customer_note", before.CustomerNote, after.CustomerNote).
+		Set("language", string(before.Language), string(after.Language)).
 		Set("payment_method", before.PaymentMethod, after.PaymentMethod).
 		Set("payment_method_title", before.PaymentMethodTitle, after.PaymentMethodTitle).
 		Set("shipping_method", before.ShippingMethod, after.ShippingMethod).
