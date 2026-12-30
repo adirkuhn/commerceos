@@ -36,7 +36,7 @@ func wooImagesFromMedia(media []pmsDomain.Media, productName string) []integrati
 		if alt == "" {
 			alt = productName
 		}
-		images[i] = integrationsDomain.WooProductImage{URL: m.URL, Alt: alt}
+		images[i] = integrationsDomain.WooProductImage{MediaID: m.ID, URL: m.URL, Alt: alt}
 	}
 	return images
 }
