@@ -964,7 +964,7 @@ components:
 
     UpdateEmailLookRequest:
       type: object
-      required: [color]
+      required: [color, remove_logo]
       additionalProperties: false
       properties:
         color:
@@ -972,7 +972,7 @@ components:
           description: '#rrggbb, or empty for the built-in colour. Anything else is 422 EMAIL_LOOK_COLOR_INVALID.'
         remove_logo:
           type: boolean
-          description: Take the logo away. A logo is only set by uploading one.
+          description: Take the logo away (false keeps it). A logo is only set by uploading one.
 
     EmailLookResponse:
       type: object

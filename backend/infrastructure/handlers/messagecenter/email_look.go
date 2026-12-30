@@ -44,11 +44,12 @@ func (h *Handler) GetEmailLook(c *gin.Context) {
 	middleware.OK(c, emailLookResponse(l))
 }
 
-// emailLookRequest: the colour is required, so a body without it never
-// clears it; an unknown field (a logo address) is refused.
+// emailLookRequest: both fields are required, so a body without one
+// never clears the colour or the logo; an unknown field (a logo address)
+// is refused.
 type emailLookRequest struct {
 	Color      *string `json:"color" binding:"required"`
-	RemoveLogo bool    `json:"remove_logo"`
+	RemoveLogo *bool   `json:"remove_logo" binding:"required"`
 }
 
 // bindStrict binds a JSON body that may carry only out's fields.
@@ -67,7 +68,7 @@ func (h *Handler) UpdateEmailLook(c *gin.Context) {
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
 		return
 	}
-	l, err := h.emailLook.Update(c.Request.Context(), appmc.EmailLookUpdate{Color: *req.Color, RemoveLogo: req.RemoveLogo})
+	l, err := h.emailLook.Update(c.Request.Context(), appmc.EmailLookUpdate{Color: *req.Color, RemoveLogo: *req.RemoveLogo})
 	if err := mapError(c, err); err != nil {
 		return
 	}

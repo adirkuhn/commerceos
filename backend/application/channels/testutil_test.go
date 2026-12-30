@@ -30,6 +30,7 @@ import (
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
 	"github.com/adirkuhn/commerceos/domain/vat"
@@ -523,6 +524,9 @@ func (s *stubShipmentRepo) UpdateStatus(_ context.Context, _ string, _ int, _ st
 	return nil
 }
 func (s *stubShipmentRepo) MarkCancelled(_ context.Context, _ string, _ time.Time, _ shippingDomain.CancelOutcome) error {
+	return nil
+}
+func (s *stubShipmentRepo) SaveDeliveryWindow(context.Context, string, deliverywindow.Window) error {
 	return nil
 }
 

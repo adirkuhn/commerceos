@@ -66,7 +66,7 @@ func TestEmailLookHandler(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"color":"","logo_url":"","brand_color":"#1f2937","brand_text_color":"#ffffff"}`, dataOf(t, w.Body.Bytes()))
 
-	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":"#ffd60a"}`)
+	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":"#ffd60a","remove_logo":false}`)
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"color":"#ffd60a","logo_url":"","brand_color":"#ffd60a","brand_text_color":"#111111"}`, dataOf(t, w.Body.Bytes()))
 
@@ -79,10 +79,12 @@ func TestEmailLookHandler(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.True(t, s.gotIn.RemoveLogo)
 
-	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":"#ffd60a","logo_url":"https://evil.example/x.png"}`)
+	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":"#ffd60a","remove_logo":false,"logo_url":"https://evil.example/x.png"}`)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "a client never sets the logo's address")
-	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{}`)
+	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{"remove_logo":false}`)
 	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "leaving the colour out never clears it")
+	w = doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":""}`)
+	assert.Equal(t, http.StatusUnprocessableEntity, w.Code, "leaving the logo choice out never takes it away")
 }
 
 func TestEmailLookHandler_errors(t *testing.T) {
@@ -91,7 +93,7 @@ func TestEmailLookHandler_errors(t *testing.T) {
 		mcDomain.ErrLogoTooLarge: "EMAIL_LOOK_LOGO_TOO_LARGE",
 	} {
 		r := newTestRouter(sentHandler(nil, nil, nil).WithEmailLook(&stubLook{err: err}))
-		w := doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":"red"}`)
+		w := doRequest(r, http.MethodPut, "/api/v1/email-look", `{"color":"red","remove_logo":false}`)
 		assert.Equal(t, http.StatusUnprocessableEntity, w.Code)
 		assert.Contains(t, w.Body.String(), `"code":"`+code+`"`)
 		w = uploadLogo(t, r, []byte("x"))
