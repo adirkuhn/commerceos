@@ -99,6 +99,7 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 	var pushes []variantPush
 	var existingParent *channelsDomain.ProductChannelListing
 	var media []pmsDomain.Media
+	var allVariants []pmsDomain.Variant
 	existingByVariant := map[string]channelsDomain.ProductChannelListing{}
 
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
@@ -123,6 +124,7 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 		if len(variants) == 0 || (!product.HasVariants && len(variants) != 1) {
 			return channelsDomain.ErrCannotPushVariableProduct
 		}
+		allVariants = variants
 
 		for _, v := range variants {
 			skus, err := uc.skuRepo.ListByVariant(ctx, v.ID)
@@ -221,7 +223,7 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 	if err != nil {
 		return nil, fmt.Errorf("pushProductToWoo: %w: %w", integrationsDomain.ErrWooRequestFailed, err)
 	}
-	gallery := wooGallery{media: media, productName: product.Name}
+	gallery := wooGallery{media: media, variants: allVariants, productName: product.Name}
 
 	if !product.HasVariants {
 		if l, ok := existingByVariant[pushes[0].Variant.ID]; ok {

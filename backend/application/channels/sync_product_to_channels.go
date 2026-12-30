@@ -178,7 +178,7 @@ func (uc *SyncProductToChannelsUseCase) Execute(ctx context.Context, productID s
 		byConnection[l.ConnectionID] = append(byConnection[l.ConnectionID], l)
 	}
 
-	gallery := wooGallery{media: media, productName: product.Name}
+	gallery := wooGallery{media: media, variants: variants, productName: product.Name}
 	for _, connectionID := range order {
 		uc.syncConnection(ctx, product, variants, skuByVariant, connectionID, byConnection[connectionID], gallery)
 	}

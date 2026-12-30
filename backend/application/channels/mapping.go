@@ -41,11 +41,14 @@ func wooImagesFromMedia(media []pmsDomain.Media, productName string) []integrati
 	return images
 }
 
-// wooGallery is a product's images, to be sent as a whole (a single
-// product or a variable product's parent) or led by a variant's own pick
-// (a variant pushed as a product of its own).
+// wooGallery is a product's images, to be sent as a whole (a variable
+// product's parent) or as one variant's own (a variant pushed as a
+// product of its own, or a product's single variant).
 type wooGallery struct {
-	media       []pmsDomain.Media
+	media []pmsDomain.Media
+	// variants are all the product's variants: their chosen images are
+	// theirs alone (#388).
+	variants    []pmsDomain.Variant
 	productName string
 }
 
@@ -53,34 +56,69 @@ func (g wooGallery) all() []integrationsDomain.WooProductImage {
 	return wooImagesFromMedia(g.media, g.productName)
 }
 
+// forVariant is the images of v sent as a Woo product of its own (#388).
+// A product's single variant keeps the whole gallery, its chosen image
+// first. One of several shows only its chosen image; without one (or one
+// no longer among the media) the images no other variant chose, else the
+// product's first: a customer never sees a sister variant's picture and
+// thinks it can be chosen there.
 func (g wooGallery) forVariant(v pmsDomain.Variant) []integrationsDomain.WooProductImage {
-	return wooImagesForVariant(g.media, v.FeaturedMediaID, g.productName)
+	picked := g.chosen(v)
+	if len(g.variants) <= 1 {
+		return wooImagesFromMedia(leading(g.media, picked), g.productName)
+	}
+	if picked != nil {
+		return wooImagesFromMedia([]pmsDomain.Media{*picked}, g.productName)
+	}
+	return wooImagesFromMedia(g.unchosen(v), g.productName)
 }
 
-// wooImagesForVariant is the gallery for a variant pushed as a Woo
-// product of its own: the image picked on the variant first (Woo shows the
-// first image as the product's main one), then the product's other images
-// in their order. Without a pick that is among the media, the product's
-// gallery as it is.
-func wooImagesForVariant(media []pmsDomain.Media, featuredMediaID *string, productName string) []integrationsDomain.WooProductImage {
-	if featuredMediaID == nil {
-		return wooImagesFromMedia(media, productName)
+// chosen is v's chosen image among the product's media; nil none.
+func (g wooGallery) chosen(v pmsDomain.Variant) *pmsDomain.Media {
+	if v.FeaturedMediaID == nil {
+		return nil
 	}
-	ordered := make([]pmsDomain.Media, 0, len(media))
-	for _, m := range media {
-		if m.ID == *featuredMediaID {
-			ordered = append(ordered, m)
+	for i := range g.media {
+		if g.media[i].ID == *v.FeaturedMediaID {
+			return &g.media[i]
 		}
 	}
-	if len(ordered) == 0 {
-		return wooImagesFromMedia(media, productName)
-	}
-	for _, m := range media {
-		if m.ID != *featuredMediaID {
-			ordered = append(ordered, m)
+	return nil
+}
+
+// unchosen is the media no variant but v chose; the first image when
+// every one is chosen.
+func (g wooGallery) unchosen(v pmsDomain.Variant) []pmsDomain.Media {
+	taken := map[string]bool{}
+	for _, other := range g.variants {
+		if other.ID != v.ID && other.FeaturedMediaID != nil {
+			taken[*other.FeaturedMediaID] = true
 		}
 	}
-	return wooImagesFromMedia(ordered, productName)
+	var out []pmsDomain.Media
+	for _, m := range g.media {
+		if !taken[m.ID] {
+			out = append(out, m)
+		}
+	}
+	if len(out) == 0 && len(g.media) > 0 {
+		return g.media[:1]
+	}
+	return out
+}
+
+// leading is media with first (when given) moved to the front.
+func leading(media []pmsDomain.Media, first *pmsDomain.Media) []pmsDomain.Media {
+	if first == nil {
+		return media
+	}
+	out := append(make([]pmsDomain.Media, 0, len(media)), *first)
+	for _, m := range media {
+		if m.ID != first.ID {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // MapWooStatus maps a WooCommerce product status to our own. publish is the
