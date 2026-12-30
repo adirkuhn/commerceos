@@ -1,4 +1,4 @@
-<!-- source: 30ad3921945e -->
+<!-- source: 8d70860247db -->
 # Mensagens do pacote
 
 O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio, e os e-mails seguem a [aparência dos e-mails](email-look.md) da loja.
@@ -43,10 +43,11 @@ Quando a transportadora sabe quando espera entregar, "Saiu para entrega" e "Pedi
 - Uma janela que já terminou fica de fora, e a frase nunca aparece em "Pronto no ponto de retirada", "Pedido entregue" ou "Problema na entrega". Sem janela, as mensagens ficam exatamente como antes: sem frase nem linha vazia.
 - Uma janela alterada não envia uma segunda mensagem: cada etapa continua sendo avisada uma vez. A alteração é registrada como `shipping.shipment.delivery_window_changed`.
 - O envio do pedido mostra a janela (*Entrega prevista: quarta-feira, 15 de julho, 17:15–19:45*), e a prévia do editor de modelos tem horários de exemplo.
-- Seus próprios modelos podem usar as variáveis `delivery_date` (por extenso, no idioma da mensagem, vazia quando é hoje), `delivery_from`, `delivery_until` e `delivery_today` (verdadeira só quando a janela é hoje: coloque qualquer "hoje" dentro de `{{#delivery_today}}…{{/delivery_today}}`). As três primeiras ficam vazias quando não há janela, quando ela já terminou ou quando a etapa não é uma das duas acima; por isso, coloque a frase numa seção que só aparece com horário:
+- Seus próprios modelos podem usar as variáveis `delivery_date` (por extenso, no idioma da mensagem, vazia quando é hoje), `delivery_from`, `delivery_until` e `delivery_today` (verdadeira só quando a janela é hoje: coloque qualquer "hoje" numa seção para ela, como no segundo exemplo abaixo). As três primeiras ficam vazias quando não há janela, quando ela já terminou ou quando a etapa não é uma das duas acima; por isso, coloque a frase numa seção que só aparece com horário:
 
   ```text
   {{#delivery_from}}Previsão: entre {{delivery_from}} e {{delivery_until}}.{{/delivery_from}}
+  {{#delivery_today}}Seu pedido chega hoje.{{/delivery_today}}{{^delivery_today}}Seu pedido saiu para entrega.{{/delivery_today}}
   ```
 
 Nem toda transportadora preenche isso, nem a partir do mesmo status: confira `shipments.delivery_window_start` de um pacote PostNL real depois que ele sair.

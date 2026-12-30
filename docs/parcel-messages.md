@@ -42,10 +42,11 @@ When the carrier knows when it expects to deliver, "Out for delivery" and "Order
 - A window that has ended is left out, and the sentence never shows in "Ready at the pickup point", "Order delivered" or "Delivery problem". Without a window the messages read exactly as before: no empty sentence or line.
 - A changed window sends no second message: each stage is still told once. The change is recorded as `shipping.shipment.delivery_window_changed`.
 - The order's shipment shows the window (*Expected delivery: Wednesday 15 July, 17:15–19:45*), and the template editor's preview has sample times.
-- Your own templates can use the variables `delivery_date` (written out in the message's language, empty when today), `delivery_from`, `delivery_until` and `delivery_today` (true only when the window is today: put any "today" inside `{{#delivery_today}}…{{/delivery_today}}`). All three are empty when no window is known, it has ended, or the stage is not one of the two above, so put the sentence in a section that shows only with a time:
+- Your own templates can use the variables `delivery_date` (written out in the message's language, empty when today), `delivery_from`, `delivery_until` and `delivery_today` (true only when the window is today: put any "today" in a section for it, as in the second example below). All three are empty when no window is known, it has ended, or the stage is not one of the two above, so put the sentence in a section that shows only with a time:
 
   ```text
   {{#delivery_from}}Expected between {{delivery_from}} and {{delivery_until}}.{{/delivery_from}}
+  {{#delivery_today}}Your order arrives today.{{/delivery_today}}{{^delivery_today}}Your order is out for delivery.{{/delivery_today}}
   ```
 
 Not every carrier fills it in, and not from the same status: check a real PostNL parcel's `shipments.delivery_window_start` after it goes out.
