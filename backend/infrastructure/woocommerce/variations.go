@@ -16,7 +16,7 @@ func (c *wooClient) CreateVariableProduct(ctx context.Context, p integrationsDom
 		Status:      p.Status,
 		Description: p.Description,
 		Virtual:     p.Virtual,
-		Images:      toWcImages(p.Images),
+		Images:      toWcImages(p.Images, p.ClearImages),
 		Categories:  toWcCategories(p.Categories),
 		Attributes: []wc.ProductAttributes{
 			{Name: attributeName, Variation: true, Visible: true, Options: attributeValues},

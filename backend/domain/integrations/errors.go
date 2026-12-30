@@ -46,6 +46,10 @@ var (
 	// in the store. Never a plain 404 without that code (a missing route
 	// means the REST API itself is off, not that the product is gone).
 	ErrWooProductNotFound = errs.NewChildWithCause(ErrWooRequestFailed, "WOO_PRODUCT_NOT_FOUND", "the product no longer exists in WooCommerce")
+	// ErrWooInvalidImageID: WooCommerce refused an image id sent with a
+	// product (WordPress error code woocommerce_product_invalid_image_id),
+	// e.g. the image was deleted from the shop's media library (#389).
+	ErrWooInvalidImageID = errs.NewChildWithCause(ErrWooRequestFailed, "WOO_INVALID_IMAGE_ID", "the image no longer exists in WooCommerce")
 	// ErrWooDuplicateSKU distinguishes WooCommerce rejecting a product
 	// create specifically because a product with this SKU already exists
 	// on the store (Woo's own SKU-uniqueness constraint, WC REST error
