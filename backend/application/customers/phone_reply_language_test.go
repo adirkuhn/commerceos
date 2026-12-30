@@ -18,7 +18,9 @@ type replyLangs struct {
 	shop   string
 }
 
-func (r replyLangs) OrderLanguage(_ context.Context, id string) (string, error) { return r.orders[id], nil }
+func (r replyLangs) OrderLanguage(_ context.Context, id string) (string, error) {
+	return r.orders[id], nil
+}
 func (r replyLangs) LatestOrderLanguage(_ context.Context, customerID string) (string, error) {
 	return r.latest[customerID], nil
 }
