@@ -987,6 +987,30 @@ components:
         cancel_label_kept:
           type: boolean
           description: The carrier can't delete pre-announced labels (PostNL), so the label stays -- free as long as it's never scanned. Not a refusal.
+        delivery_window:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/DeliveryWindow'
+          description: When the carrier last said it expects to deliver (#387); null when it never said. Kept when a later status has none.
+
+    DeliveryWindow:
+      type: object
+      required: [start, end, type, time_zone]
+      properties:
+        start:
+          type: string
+          format: date-time
+          description: Start, with the offset of the delivery address's time zone.
+        end:
+          type: string
+          format: date-time
+        type:
+          type: string
+          enum: [expected, estimated]
+          description: How sure the carrier is. Told as expected, never as guaranteed.
+        time_zone:
+          type: string
+          description: The delivery address's IANA time zone (e.g. Europe/Amsterdam) the times are shown in.
 
     ShipmentResponse:
       type: object
