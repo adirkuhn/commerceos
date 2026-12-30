@@ -296,3 +296,23 @@ func TestListPickingQueue_searchNarrowsThePageButNotTheTabCounts(t *testing.T) {
 		assert.Empty(t, f.Search)
 	}
 }
+
+// #393: both queues, regular and all views, list the order that waited
+// longest first; the scanner's screens use the same use cases.
+func TestQueues_listTheOldestOrderFirst(t *testing.T) {
+	for _, view := range []omsDomain.QueueView{omsDomain.QueueViewRegular, omsDomain.QueueViewAll} {
+		packing := &stubSalesOrderRepo{}
+		_, err := appoms.NewListPackingQueueUseCase(newMockGormDB(t), packing, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+			WithOwnDelivery(ownFrozen).Execute(context.Background(), 1, 20, view, omsDomain.QueueDay{})
+		require.NoError(t, err)
+		assert.Equal(t, omsDomain.SalesOrderSortOccurredAt, packing.gotListFilter.SortBy, "packing %s", view)
+		assert.Equal(t, omsDomain.SortAsc, packing.gotListFilter.SortDir, "packing %s", view)
+
+		picking := &stubSalesOrderRepo{}
+		_, err = appoms.NewListPickingQueueUseCase(newMockGormDB(t), picking, &stubPickingSessionRepo{}, &stubPackingSessionRepo{}, &stubPackScanRepo{}).
+			WithOwnDelivery(ownFrozen).Execute(context.Background(), 1, 20, view, omsDomain.QueueDay{}, "Ana")
+		require.NoError(t, err)
+		assert.Equal(t, omsDomain.SalesOrderSortOccurredAt, picking.gotListFilter.SortBy, "picking %s, with a search", view)
+		assert.Equal(t, omsDomain.SortAsc, picking.gotListFilter.SortDir, "picking %s", view)
+	}
+}

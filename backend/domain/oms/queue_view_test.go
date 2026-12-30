@@ -29,12 +29,14 @@ func TestQueueView_narrowsTheFilter(t *testing.T) {
 	all := omsDomain.ListSalesOrdersFilter{AwaitingPacking: true}
 	omsDomain.QueueViewAll.Narrow(&all, own)
 	assert.Nil(t, all.Frozen)
-	assert.Empty(t, all.SortBy)
+	assert.Equal(t, omsDomain.SalesOrderSortOccurredAt, all.SortBy, "#393: the order that waited longest first")
+	assert.Equal(t, omsDomain.SortAsc, all.SortDir)
 
 	regular := omsDomain.ListSalesOrdersFilter{}
 	omsDomain.QueueViewRegular.Narrow(&regular, own)
 	assert.Equal(t, &omsDomain.FrozenFilter{OwnDeliveryMethods: own, Has: false}, regular.Frozen)
-	assert.Empty(t, regular.SortBy, "regular keeps the queue's own order")
+	assert.Equal(t, omsDomain.SalesOrderSortOccurredAt, regular.SortBy, "#393: oldest first")
+	assert.Equal(t, omsDomain.SortAsc, regular.SortDir)
 
 	frozen := omsDomain.ListSalesOrdersFilter{}
 	omsDomain.QueueViewFrozen.Narrow(&frozen, own)
