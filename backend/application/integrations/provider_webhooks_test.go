@@ -85,6 +85,9 @@ func (f *fakeFullWooClient) ListOrders(ctx context.Context, page, perPage int, m
 func (f *fakeFullWooClient) GetOrder(ctx context.Context, externalOrderID string) (*integrationsDomain.WooOrder, error) {
 	panic("not used")
 }
+func (f *fakeFullWooClient) SearchOrders(context.Context, string) ([]integrationsDomain.WooOrder, error) {
+	panic("not used")
+}
 func (f *fakeFullWooClient) UpdateOrderStatus(ctx context.Context, externalOrderID, status string) error {
 	panic("not used")
 }

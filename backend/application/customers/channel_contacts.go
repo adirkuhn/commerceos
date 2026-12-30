@@ -22,8 +22,16 @@ type byEmail interface {
 // orderCustomers is who an order belongs to (oms, by its number).
 type orderCustomers interface {
 	// CustomerOfOrder is the id of the customer of the order numbered
-	// number; empty when there is no such order or it has no customer.
-	CustomerOfOrder(ctx context.Context, number string) (string, error)
+	// number; empty when there is no such order or it has no customer,
+	// found false when there is no such order.
+	CustomerOfOrder(ctx context.Context, number string) (customerID string, found bool, err error)
+}
+
+// missingOrders imports, on demand, a shop order not here yet (#384).
+type missingOrders interface {
+	// FetchOrder reports whether the order numbered number (externalOrderID
+	// its shop's own id, when known) is here now.
+	FetchOrder(ctx context.Context, number, externalOrderID string) bool
 }
 
 type preferenceSetter interface {
@@ -48,11 +56,15 @@ type ChannelContactDeps struct {
 	Customers byEmail
 	// Orders names the customer of an order, for a WhatsApp link asked
 	// for with an order number (two customers may share an email).
-	Orders      orderCustomers
-	Preference  preferenceSetter
-	EmailChange emailChangeRequester
-	PhoneLink   phoneLinkMaker
-	Stop        whatsAppStopper
+	Orders orderCustomers
+	// MissingOrders, when set, fetches an order Orders does not know yet
+	// from the shop: a customer asks for their link right after paying,
+	// before the scheduled import came by (#384).
+	MissingOrders missingOrders
+	Preference    preferenceSetter
+	EmailChange   emailChangeRequester
+	PhoneLink     phoneLinkMaker
+	Stop          whatsAppStopper
 	// Shop says the shop can make WhatsApp links at all.
 	Shop whatsAppShop
 	// Mail sends a WhatsApp link to the customer's own address.
@@ -134,6 +146,9 @@ type LinkRequest struct {
 	// OrderNumber, when given, picks the order's customer among those with
 	// Email; an order of a customer without Email names no one.
 	OrderNumber string
+	// ExternalOrderID is the shop's own id of that order, when the shop's
+	// order numbers differ from it: an order not here yet is read by it.
+	ExternalOrderID string
 	// TrackingChannel (whatsapp or both) is set once the number is
 	// confirmed; empty leaves the customer's choice as it is.
 	TrackingChannel string
@@ -182,7 +197,7 @@ func (s *ChannelContacts) makeLink(ctx context.Context, req LinkRequest) (*custo
 	if _, err := s.d.Shop.ShopNumber(ctx); err != nil {
 		return nil, nil, err
 	}
-	c, err := s.linkCustomer(ctx, address, strings.TrimSpace(req.OrderNumber))
+	c, err := s.linkCustomer(ctx, address, strings.TrimSpace(req.OrderNumber), strings.TrimSpace(req.ExternalOrderID))
 	if err != nil || c == nil {
 		return nil, nil, err
 	}
@@ -194,14 +209,31 @@ func (s *ChannelContacts) makeLink(ctx context.Context, req LinkRequest) (*custo
 }
 
 // linkCustomer is the customer with address, or with orderNumber's
-// customer when given; nil when none.
-func (s *ChannelContacts) linkCustomer(ctx context.Context, address, orderNumber string) (*customersDomain.Customer, error) {
+// customer when given; nil when none. An order not here yet is fetched
+// from the shop once, and its customer checked the same way.
+func (s *ChannelContacts) linkCustomer(ctx context.Context, address, orderNumber, externalOrderID string) (*customersDomain.Customer, error) {
 	if orderNumber == "" {
 		return s.find(ctx, address)
 	}
+	c, known, err := s.orderCustomer(ctx, address, orderNumber)
+	if err != nil || known || s.d.MissingOrders == nil {
+		return c, err
+	}
+	if !s.d.MissingOrders.FetchOrder(ctx, orderNumber, externalOrderID) {
+		return nil, nil
+	}
+	c, _, err = s.orderCustomer(ctx, address, orderNumber)
+	return c, err
+}
+
+// orderCustomer is the customer of the order numbered orderNumber when
+// their email is address (else nil); known says whether the order is here.
+func (s *ChannelContacts) orderCustomer(ctx context.Context, address, orderNumber string) (*customersDomain.Customer, bool, error) {
 	var c *customersDomain.Customer
+	var known bool
 	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
-		id, err := s.d.Orders.CustomerOfOrder(ctx, orderNumber)
+		id, here, err := s.d.Orders.CustomerOfOrder(ctx, orderNumber)
+		known = here
 		if err != nil || id == "" {
 			return err
 		}
@@ -217,7 +249,7 @@ func (s *ChannelContacts) linkCustomer(ctx context.Context, address, orderNumber
 		}
 		return nil
 	})
-	return c, err
+	return c, known, err
 }
 
 func (s *ChannelContacts) StopWhatsApp(ctx context.Context, email, actor string) error {

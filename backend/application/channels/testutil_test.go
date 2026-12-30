@@ -187,6 +187,11 @@ type stubWooClient struct {
 	getOrderCalled []string
 	getOrderErr    error
 	getOrderResult *integrationsDomain.WooOrder
+	// afterGetOrder runs once GetOrder answered (e.g. the caller giving up).
+	afterGetOrder func()
+	searchCalled  []string
+	searchErr     error
+	searchResult  []integrationsDomain.WooOrder
 
 	updateOrderStatusCalls []stubUpdateOrderStatusCall
 	updateOrderStatusErr   error
@@ -406,6 +411,9 @@ func (s *stubWooClient) ListOrderStatuses(_ context.Context, _ []string) (map[st
 
 func (s *stubWooClient) GetOrder(_ context.Context, externalOrderID string) (*integrationsDomain.WooOrder, error) {
 	s.getOrderCalled = append(s.getOrderCalled, externalOrderID)
+	if s.afterGetOrder != nil {
+		defer s.afterGetOrder()
+	}
 	if s.getOrderErr != nil {
 		return nil, s.getOrderErr
 	}
@@ -413,6 +421,11 @@ func (s *stubWooClient) GetOrder(_ context.Context, externalOrderID string) (*in
 		return s.getOrderResult, nil
 	}
 	return nil, errors.New("stubWooClient: getOrderResult not set")
+}
+
+func (s *stubWooClient) SearchOrders(_ context.Context, search string) ([]integrationsDomain.WooOrder, error) {
+	s.searchCalled = append(s.searchCalled, search)
+	return s.searchResult, s.searchErr
 }
 
 type stubUpdateOrderStatusCall struct {

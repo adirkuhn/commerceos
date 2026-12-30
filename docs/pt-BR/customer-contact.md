@@ -1,4 +1,4 @@
-<!-- source: 21ba439fb434 -->
+<!-- source: 255547db5e2a -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -120,10 +120,12 @@ O site da loja só deve enviar o e-mail do cliente conectado ali. **Nenhuma resp
 
 O e-mail de pedido da própria loja pode ter um botão que leva o cliente direto ao WhatsApp, sem um segundo e-mail do CommerceOS. Quando o botão é tocado, o servidor da loja pede o link e redireciona o cliente para ele:
 
-`POST /api/v1/channel/v1/contacts/whatsapp-links` `{email, delivery: "return", order_number?, tracking_channel?}`
+`POST /api/v1/channel/v1/contacts/whatsapp-links` `{email, delivery: "return", order_number?, external_order_id?, tracking_channel?}`
 
 - A resposta é `200 {"data": {"url": "https://wa.me/…", "expires_at": "…"}}`, com `Cache-Control: no-store`. Nada é enviado por e-mail. Abrir o link e enviar a mensagem confirma o número de onde ela sai, como acima; o link funciona uma vez, por 24 horas.
 - `order_number`, o número do pedido na loja, escolhe o cliente desse pedido quando vários clientes têm o mesmo e-mail.
+- **Um pedido que ainda não está no CommerceOS é buscado na loja.** O botão costuma ser tocado logo depois do pagamento, antes de a importação agendada passar. O CommerceOS então lê esse único pedido na loja e o importa, com a mesma importação que o agendamento faz (mesmo cliente, estoque e regras; nunca um segundo pedido), e o link vem na mesma resposta. Só um pedido com exatamente esse número é aceito. Se a loja numera os pedidos com um plugin, envie também `external_order_id`, o id do pedido no WooCommerce, para encontrá-lo com exatidão. Para isso a loja precisa de uma importação de pedidos ativa (**Configurações ▸ Canais e integrações ▸ Integrações**, o agendamento de pedidos da loja).
+- A busca espera no máximo uns 4 segundos. Quando a loja está lenta ou fora do ar, o número já foi pedido no último minuto, ou a loja pediu mais de 20 pedidos nesse minuto, `url` é `null` e o pedido chega com a próxima importação agendada. Uma importação que demorou mais termina sozinha.
 - `tracking_channel` (`whatsapp` ou `both`) muda como o cliente recebe avisos do envio, mas só depois que o número é confirmado. A alteração aparece no histórico de contato como feita por *customer:whatsapp*.
 - Quando nenhum cliente corresponde, `url` e `expires_at` são `null`. Isso diz ao servidor da loja se um e-mail é de um cliente; só uma chave de servidor pode perguntar. Uma chave de loja é recusada (`403 API_KEY_SERVER_ONLY`).
 - Sem conexão de WhatsApp, ou sem número de WhatsApp da loja, a resposta é `422` (`CUSTOMER_WHATSAPP_NOT_CONNECTED`, `CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING`). São feitos no máximo 5 links por hora para um cliente (`429 CUSTOMER_PHONE_LINK_RATE_LIMITED`).
@@ -132,4 +134,4 @@ Com segurança:
 
 - **Comprove que a pessoa controla o e-mail.** Quem envia a mensagem coloca o próprio número nesse cliente. Ponha no botão um token assinado pela loja, válido só para esse e-mail (e pedido), ou peça ao cliente que entre na conta antes. Nunca tire o e-mail de um campo de formulário.
 - **O link é um segredo de uso único.** Não o registre em log, não o guarde nem o coloque no próprio e-mail: peça-o quando o botão for tocado e redirecione na hora.
-- **Tente de novo quando o pedido ainda não chegou.** Um pedido que ainda não chegou ao CommerceOS não indica ninguém (`url: null`); tente de novo alguns segundos depois, ou mostre ao cliente uma página de "tentar de novo".
+- **Quando a resposta é `url: null`, mostre uma página de "tentar de novo".** Uma loja que demorou demais para responder, ou um e-mail que não é o do cliente do pedido, não dá link. A resposta nunca diz qual dos dois.

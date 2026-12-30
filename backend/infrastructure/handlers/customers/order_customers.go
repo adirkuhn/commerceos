@@ -16,14 +16,17 @@ type salesOrdersByNumber interface {
 type OrderCustomers struct{ Orders salesOrdersByNumber }
 
 // CustomerOfOrder is the id of the customer of the order numbered number;
-// empty for a guest order or no such order.
-func (o OrderCustomers) CustomerOfOrder(ctx context.Context, number string) (string, error) {
+// empty for a guest order or no such order, found false for the latter.
+func (o OrderCustomers) CustomerOfOrder(ctx context.Context, number string) (string, bool, error) {
 	order, err := o.Orders.FindByNumber(ctx, number)
 	if err != nil {
-		return "", fmt.Errorf("orderCustomers: %w", err)
+		return "", false, fmt.Errorf("orderCustomers: %w", err)
 	}
-	if order == nil || order.CustomerID == nil {
-		return "", nil
+	if order == nil {
+		return "", false, nil
 	}
-	return *order.CustomerID, nil
+	if order.CustomerID == nil {
+		return "", true, nil
+	}
+	return *order.CustomerID, true, nil
 }

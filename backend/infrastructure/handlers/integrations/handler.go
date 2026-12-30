@@ -2,8 +2,6 @@ package integrations
 
 import (
 	"context"
-	appparties "github.com/adirkuhn/commerceos/application/parties"
-	apposting "github.com/adirkuhn/commerceos/application/posting"
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 
 	"github.com/gin-gonic/gin"
@@ -23,7 +21,6 @@ import (
 	appwebhooks "github.com/adirkuhn/commerceos/application/webhooks"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/outbox"
-	"github.com/adirkuhn/commerceos/domain/parties"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	bolinfra "github.com/adirkuhn/commerceos/infrastructure/bol"
 	"github.com/adirkuhn/commerceos/infrastructure/carriers"
@@ -362,13 +359,7 @@ func Register(
 	deleteSalesOrderUC := appoms.NewDeleteSalesOrderUseCase(
 		db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), salesOrderLineItemRepo, salesOrderLinkRepo, stockRecorderUC, outboxRepo,
 	)
-	customerRepo := repositories.NewCustomerRepo(db)
-	fetchWooOrderUC := appchannels.NewImportWooOrdersUseCase(
-		db, connRepo, wooFactory, encryptionSecret,
-		salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, customerRepo,
-		allocateStockUC, appoms.NewUpdateSalesOrderUseCase(db, salesOrderRepo, appintegrations.NewSalesOrderOrigins(repositories.NewSalesOrderOriginRepo(db)), salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, allocateStockUC, stockRecorderUC, outboxRepo), repositories.NewOutboxRepository(db),
-		apptax.NewSalesLineCodes(repositories.NewVATCodeRepo(db), repositories.NewExternalTaxClassLinkRepo(db), apposting.NewOrderProblems(repositories.NewPostingRepo(db), repositories.NewOutboxRepository(db), nil)),
-	).WithParties(appparties.Finder{Kind: parties.Customer, Store: repositories.NewPartyRepo(db)})
+	fetchWooOrderUC := NewWooOrderImport(db, outboxRepo, wooFactory, encryptionSecret)
 
 	stockLevelUC := appinventory.NewGetSKUStockLevelUseCase(db, stockMovementRepo, repositories.NewBatchRepo(db), repositories.NewTenantSettingsRepo(db))
 	categoryLinkRepo := repositories.NewExternalCategoryLinkRepo(db)

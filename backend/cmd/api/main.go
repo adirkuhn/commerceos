@@ -25,6 +25,15 @@ const quoteAnswerRequests = 30
 // too few to walk a list of email addresses.
 const channelContactRequests = 120
 
+// An order a shop's server asks a WhatsApp link for before it was imported
+// is read from the shop then (#384): at most missingOrderFetches a minute
+// per shop, one a minute per order number, waiting missingOrderWait at
+// most (the shop's server gives up after 8 seconds).
+const (
+	missingOrderFetches = 20
+	missingOrderWait    = 4 * time.Second
+)
+
 // buildFileStores selects the file stores per cfg.StorageDriver: Public
 // for what anyone may see by URL (product media, theme assets, email
 // images), Private for business documents, read back only through

@@ -22,16 +22,20 @@ func (o ordersByNumber) FindByNumber(_ context.Context, number string) (*omsDoma
 }
 
 // #374: an order number names the order's customer; none for a guest
-// order or an order not here.
+// order or an order not here, which found tells apart (#384).
 func TestOrderCustomers(t *testing.T) {
 	id := "c-2"
 	o := customerhandler.OrderCustomers{Orders: ordersByNumber{"1001": {CustomerID: &id}, "1002": {}}}
 	ctx := context.Background()
-	for number, want := range map[string]string{"1001": "c-2", "1002": "", "9999": ""} {
-		got, err := o.CustomerOfOrder(ctx, number)
-		require.NoError(t, err, number)
-		assert.Equal(t, want, got, number)
+	type answer struct {
+		customer string
+		found    bool
 	}
-	_, err := o.CustomerOfOrder(ctx, "boom")
+	for number, want := range map[string]answer{"1001": {"c-2", true}, "1002": {"", true}, "9999": {"", false}} {
+		got, found, err := o.CustomerOfOrder(ctx, number)
+		require.NoError(t, err, number)
+		assert.Equal(t, want, answer{got, found}, number)
+	}
+	_, _, err := o.CustomerOfOrder(ctx, "boom")
 	assert.ErrorContains(t, err, "db down")
 }

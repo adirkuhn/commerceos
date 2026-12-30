@@ -97,8 +97,8 @@ paths:
         with the link, for the shop's server to send the customer to (one
         tap from the shop's own order email). This tells the shop's server
         whether the email is a customer's: url is null when it is not (or
-        the order number names another customer, or the order has not
-        reached CommerceOS yet). The caller must have proven that the person
+        the order number names another customer, or the order could not be
+        found). The caller must have proven that the person
         controls the email address, for example with a link signed by the
         shop and sent to it: whoever sends the message gets their number on
         that customer. The link is a one-time secret: the answer carries
@@ -108,7 +108,14 @@ paths:
 
 
         order_number picks the customer of that order among customers who
-        share the email. tracking_channel (whatsapp or both) is set on the
+        share the email. An order that has not reached CommerceOS yet (the
+        customer taps right after paying) is read from the shop and
+        imported then, the same import the schedule makes (#384): by
+        external_order_id when given, else by the number itself, and only
+        an order with exactly that number. This waits at most about 4
+        seconds; when the shop is slow or down, or the same number was
+        asked for in the last minute, url is null and the order arrives
+        with the next scheduled import. tracking_channel (whatsapp or both) is set on the
         customer once the number is confirmed, never before.
 
 
@@ -199,6 +206,15 @@ components:
           minLength: 1
           maxLength: 64
           description: The shop's order number; picks that order's customer among those with the email.
+        external_order_id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >
+            The shop's own id of that order (the WooCommerce order id),
+            when it differs from order_number (an order-numbering plugin).
+            Used only to read an order not in CommerceOS yet, and only when
+            that order's number is order_number.
         tracking_channel:
           type: string
           enum: [whatsapp, both]

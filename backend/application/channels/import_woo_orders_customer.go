@@ -91,6 +91,14 @@ func (uc *ImportWooOrdersUseCase) resolveOrCreateCustomer(ctx context.Context, w
 			return &c.ID, nil
 		}
 	case wo.Billing.Email != "":
+		// Nothing unique guards a guest's email: an import of the same
+		// buyer at the same moment (the schedule and an on-demand fetch,
+		// #384) waits here until this one's customer is committed.
+		if uc.emailLock != nil {
+			if err := uc.emailLock.LockEmail(ctx, wo.Billing.Email); err != nil {
+				return nil, err
+			}
+		}
 		c, err := uc.customerRepo.FindByEmail(ctx, wo.Billing.Email)
 		if err != nil {
 			return nil, err

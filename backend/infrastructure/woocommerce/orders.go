@@ -42,6 +42,22 @@ func (c *wooClient) GetOrder(ctx context.Context, externalOrderID string) (*inte
 	return &result, nil
 }
 
+// searchPerPage bounds a search: one exact order is wanted, a few loose
+// matches around it are enough to find it.
+const searchPerPage = 10
+
+func (c *wooClient) SearchOrders(ctx context.Context, search string) ([]integrationsDomain.WooOrder, error) {
+	orders, _, err := c.client.Orders.List(ctx, &wc.ListOrdersParams{Search: search, PerPage: searchPerPage, DatesAreGMT: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]integrationsDomain.WooOrder, len(orders))
+	for i, o := range orders {
+		out[i] = toWooOrder(o)
+	}
+	return out, nil
+}
+
 func (c *wooClient) UpdateOrderStatus(ctx context.Context, externalOrderID, status string) error {
 	_, _, err := c.client.Orders.Update(ctx, externalOrderID, &wc.Order{Status: status})
 	return err
