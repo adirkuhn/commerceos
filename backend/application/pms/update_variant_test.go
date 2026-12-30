@@ -151,3 +151,20 @@ func TestUpdateVariant_propagatesHistoryRepoError(t *testing.T) {
 
 	require.Error(t, err)
 }
+
+// #388: picking a variant's image changes its sisters' Woo images too
+// (they show what no other variant chose): the product-wide event syncs
+// every variant of the product, not only this one.
+func TestUpdateVariant_pickingAnImageSyncsTheWholeProduct(t *testing.T) {
+	variantRepo := &stubVariantRepo{findResult: &pmsDomain.Variant{ID: "v1", ProductID: "p1", Name: "Large"}}
+	productID := "p1"
+	mediaRepo := &stubMediaRepo{findResult: &pmsDomain.Media{ID: "m1", ProductID: &productID}}
+	outboxRepo := &stubOutboxRepo{}
+	uc := apppms.NewUpdateVariantUseCase(newMockGormDB(t), variantRepo, mediaRepo, &stubProductHistoryRepo{}, outboxRepo)
+
+	mediaID := "m1"
+	_, err := uc.Execute(context.Background(), apppms.UpdateVariantInput{ID: "v1", Name: "Large", FeaturedMediaID: &mediaID})
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"pms.product.changed"}, outboxRepo.calls)
+}
