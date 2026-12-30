@@ -120,7 +120,8 @@ var defaultSpecs = []defaultSpec{
 	parcelSpec(DefaultShipmentOutForDelivery, "out_for_delivery",
 		func(l layoutTexts) string { return deliveryBlock(l) + trackingAndAddress(l) },
 		func(d defaultTexts) messageTexts { return d.shipment.outForDelivery }, false),
-	parcelSpec(DefaultShipmentPickupReady, "pickup_ready", trackingBlock,
+	parcelSpec(DefaultShipmentPickupReady, "pickup_ready",
+		func(l layoutTexts) string { return pickupBlock(l) + trackingBlock(l) },
 		func(d defaultTexts) messageTexts { return d.shipment.pickupReady }, false),
 	parcelSpec(DefaultShipmentDelivered, "delivered", trackingBlock,
 		func(d defaultTexts) messageTexts { return d.shipment.delivered }, false),
@@ -326,6 +327,13 @@ func shippingAddressBlock(l layoutTexts) string {
 	return `{{#shipping_address}}<p style="` + labelStyle + `">` + l.shippingTo + `</p>
 <p style="margin:0 0 16px">{{shipping_name}}<br>{{shipping_address}}</p>{{/shipping_address}}
 `
+}
+
+// pickupBlock is the email's pickup point (#407), only when the carrier
+// named it: without it the email is as before.
+func pickupBlock(l layoutTexts) string {
+	return `{{#pickup_name}}<p style="margin:0 0 16px"><strong>{{pickup_name}}</strong><br>{{pickup_address}}<br><a href="{{pickup_map_url}}" style="color:#555555">` + l.pickupMap + `</a></p>
+{{/pickup_name}}`
 }
 
 func trackingBlock(l layoutTexts) string {

@@ -199,7 +199,10 @@ var Triggers = []Trigger{
 			// problem). delivery_date only when it is not today;
 			// delivery_today (#406) true only when the window is today.
 			text("delivery_date", ""), text("delivery_from", "17:15"), text("delivery_until", "19:45"),
-			text("delivery_today", true)}},
+			text("delivery_today", true),
+			// #407: the pickup point, at "pickup_ready" only and when the
+			// carrier named it with a full address; empty otherwise.
+			text("pickup_name", ""), text("pickup_address", ""), text("pickup_map_url", "")}},
 	// The refund messages (#342): one per refund (MessageKeyField), so the
 	// same refund told again -- a retry, an event delivered twice -- sends
 	// nothing. refund_full is true once the whole order is paid back;

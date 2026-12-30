@@ -28,6 +28,32 @@
     "labelKept": "Geannuleerd. De vervoerder kan een aangemeld label niet verwijderen, dus het oude label blijft 7 dagen geldig. Het kost niets zolang het nooit gescand wordt – geef het oude label niet mee, gebruik het nieuwe.",
     "voided": "Label geannuleerd."
   },
+  "carrierEvent": {
+    "dpd": {
+      "02": "Aangekomen in het DPD-depot",
+      "03": "Onderweg voor bezorging",
+      "04": "Terug in het depot na een mislukte poging",
+      "05": "Onderweg",
+      "13": "Bezorgd",
+      "14": "Bezorgpoging mislukt",
+      "15": "Ontvangen door DPD van de afzender",
+      "23": "Bezorgd bij een DPD Pickup-punt",
+      "AT_SENDING_DEPOT": "In behandeling bij DPD",
+      "BetweenDepots": "In behandeling bij DPD",
+      "Consolidation": "In behandeling bij DPD",
+      "PickedUp": "Pakket opgehaald",
+      "SHIPMENT": "Aangemeld bij DPD"
+    },
+    "postnl": {
+      "A01": "Aangemeld bij PostNL",
+      "B01": "Ontvangen door PostNL",
+      "I01": "Bezorgd",
+      "J01": "Gesorteerd in het sorteercentrum",
+      "J02": "Ligt klaar bij een PostNL-punt",
+      "J05": "De bezorger is onderweg",
+      "K70": "Ontvanger gemist, gaat naar een PostNL-punt"
+    }
+  },
   "existing": {
     "cancelFailed": "Zending kon niet worden geannuleerd",
     "cancelled": "Zending geannuleerd",

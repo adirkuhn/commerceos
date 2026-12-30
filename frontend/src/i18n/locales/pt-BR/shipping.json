@@ -28,6 +28,32 @@
     "labelKept": "Cancelado. A transportadora não consegue excluir uma etiqueta já anunciada, então a etiqueta antiga continua válida por 7 dias. Ela não custa nada desde que nunca seja escaneada – não entregue a etiqueta antiga, use a nova.",
     "voided": "Etiqueta cancelada."
   },
+  "carrierEvent": {
+    "dpd": {
+      "02": "Chegou ao depósito da DPD",
+      "03": "Saiu para entrega",
+      "04": "De volta ao depósito após tentativa sem sucesso",
+      "05": "A caminho",
+      "13": "Entregue",
+      "14": "Tentativa de entrega sem sucesso",
+      "15": "Recebido pela DPD do remetente",
+      "23": "Entregue num ponto DPD Pickup",
+      "AT_SENDING_DEPOT": "Em processamento na DPD",
+      "BetweenDepots": "Em processamento na DPD",
+      "Consolidation": "Em processamento na DPD",
+      "PickedUp": "Pacote coletado",
+      "SHIPMENT": "Registrado na DPD"
+    },
+    "postnl": {
+      "A01": "Registrado na PostNL",
+      "B01": "Recebido pela PostNL",
+      "I01": "Entregue",
+      "J01": "Separado no centro de triagem",
+      "J02": "Pronto num ponto PostNL",
+      "J05": "O entregador está a caminho",
+      "K70": "Destinatário ausente, indo para um ponto PostNL"
+    }
+  },
   "existing": {
     "cancelFailed": "Não foi possível cancelar o envio",
     "cancelled": "Envio cancelado",

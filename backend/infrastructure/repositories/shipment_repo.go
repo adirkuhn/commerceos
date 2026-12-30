@@ -10,6 +10,7 @@ import (
 
 	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
 
@@ -48,6 +49,14 @@ type shipmentModel struct {
 	DeliveryWindowEnd         *time.Time `gorm:"column:delivery_window_end"`
 	DeliveryWindowType        *string    `gorm:"column:delivery_window_type"`
 	DeliveryWindowTimeZone    *string    `gorm:"column:delivery_window_timezone"`
+	PickupPointName           *string    `gorm:"column:pickup_point_name"`
+	PickupPointStreet         *string    `gorm:"column:pickup_point_street"`
+	PickupPointNumber         *string    `gorm:"column:pickup_point_number"`
+	PickupPointNumberSuffix   *string    `gorm:"column:pickup_point_number_suffix"`
+	PickupPointPostalCode     *string    `gorm:"column:pickup_point_postal_code"`
+	PickupPointCity           *string    `gorm:"column:pickup_point_city"`
+	PickupPointCountry        *string    `gorm:"column:pickup_point_country"`
+	CarrierEventsReadAt       *time.Time `gorm:"column:carrier_events_read_at"`
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
 }
@@ -231,6 +240,55 @@ func (r *ShipmentRepo) SaveDeliveryWindow(ctx context.Context, id string, w deli
 	return nil
 }
 
+// SavePickupPoint -- see shippingDomain.ShipmentRepository.
+func (r *ShipmentRepo) SavePickupPoint(ctx context.Context, id string, p tracking.Address) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	err = tx.Model(&shipmentModel{}).Where("id = ?", id).Updates(map[string]any{
+		"pickup_point_name": p.Name, "pickup_point_street": p.Street, "pickup_point_number": p.Number,
+		"pickup_point_number_suffix": p.NumberSuffix, "pickup_point_postal_code": p.PostalCode,
+		"pickup_point_city": p.City, "pickup_point_country": p.Country, "updated_at": time.Now(),
+	}).Error
+	if err != nil {
+		return fmt.Errorf("shipmentRepo.SavePickupPoint: %w", err)
+	}
+	return nil
+}
+
+// MarkCarrierEventsRead -- see shippingDomain.ShipmentRepository. It
+// leaves updated_at alone: reading the carrier is not a change of the
+// shipment, and updated_at decides which shipments the poll reads.
+func (r *ShipmentRepo) MarkCarrierEventsRead(ctx context.Context, id string, at time.Time) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	if err := tx.Model(&shipmentModel{}).Where("id = ?", id).UpdateColumn("carrier_events_read_at", at).Error; err != nil {
+		return fmt.Errorf("shipmentRepo.MarkCarrierEventsRead: %w", err)
+	}
+	return nil
+}
+
+// toPickupPoint is the stored pickup point; nil when none.
+func toPickupPoint(m shipmentModel) *tracking.Address {
+	if m.PickupPointName == nil {
+		return nil
+	}
+	v := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+	return &tracking.Address{
+		Name: v(m.PickupPointName), Street: v(m.PickupPointStreet), Number: v(m.PickupPointNumber),
+		NumberSuffix: v(m.PickupPointNumberSuffix), PostalCode: v(m.PickupPointPostalCode),
+		City: v(m.PickupPointCity), Country: v(m.PickupPointCountry),
+	}
+}
+
 // toDeliveryWindow is the stored window, read back in its own zone; nil
 // when none (or a row a later release cannot read).
 func toDeliveryWindow(m shipmentModel) *deliverywindow.Window {
@@ -283,8 +341,8 @@ func toShipmentDomain(m shipmentModel) *shippingDomain.Shipment {
 		RecipientPostalCode: m.RecipientPostalCode, RecipientCity: m.RecipientCity, RecipientCC: m.RecipientCC,
 		RecipientEmail: m.RecipientEmail, RecipientPhone: m.RecipientPhone,
 		CancelledAt: m.CancelledAt, CancelNote: m.CancelNote, CancelOutcome: toCancelOutcome(m),
-		DeliveryWindow: toDeliveryWindow(m),
-		CreatedAt:      m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		DeliveryWindow: toDeliveryWindow(m), PickupPoint: toPickupPoint(m), CarrierEventsReadAt: m.CarrierEventsReadAt,
+		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 

@@ -73,6 +73,7 @@ func (uc *EvaluateAutomationRulesUseCase) dataIn(ctx context.Context, m *loadedM
 	if m.order != nil && m.order.shipment != nil {
 		stage, _ := data["stage"].(string)
 		merge(data, mcDomain.DeliveryVariables(m.order.shipment.DeliveryWindow, stage, uc.now(), lang))
+		merge(data, mcDomain.PickupVariables(m.order.shipment.PickupPoint, stage))
 	}
 	merge(data, changeVars(data, m.order, lang))
 	if lang == m.shop() || m.order == nil || uc.orders.ProductNames == nil {

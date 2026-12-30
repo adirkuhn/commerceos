@@ -20,6 +20,7 @@ import (
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 	webhooksDomain "github.com/adirkuhn/commerceos/domain/webhooks"
 )
 
@@ -198,6 +199,26 @@ type fakeShipmentRepo struct {
 	markCancelledFn            func(ctx context.Context, id string, cancelledAt time.Time, outcome shippingDomain.CancelOutcome) error
 	// savedWindows is every SaveDeliveryWindow call: shipment id -> window.
 	savedWindows map[string][]deliverywindow.Window
+	// savedPickupPoints is every SavePickupPoint call (#407).
+	savedPickupPoints map[string][]tracking.Address
+	// readAt is every MarkCarrierEventsRead call (#407).
+	readAt map[string][]time.Time
+}
+
+func (f *fakeShipmentRepo) SavePickupPoint(_ context.Context, id string, p tracking.Address) error {
+	if f.savedPickupPoints == nil {
+		f.savedPickupPoints = map[string][]tracking.Address{}
+	}
+	f.savedPickupPoints[id] = append(f.savedPickupPoints[id], p)
+	return nil
+}
+
+func (f *fakeShipmentRepo) MarkCarrierEventsRead(_ context.Context, id string, at time.Time) error {
+	if f.readAt == nil {
+		f.readAt = map[string][]time.Time{}
+	}
+	f.readAt[id] = append(f.readAt[id], at)
+	return nil
 }
 
 func (f *fakeShipmentRepo) SaveDeliveryWindow(_ context.Context, id string, w deliverywindow.Window) error {

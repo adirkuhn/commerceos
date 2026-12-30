@@ -105,7 +105,7 @@ func TestRefreshedDefaultText_givesUntouchedOutForDeliveryTheCarefulWords(t *tes
 		_, ok = RefreshedDefaultText(DefaultShipmentOutForDelivery, edited)
 		assert.False(t, ok, lang)
 	}
-	assert.Equal(t, OutForDeliveryTodayRefreshKey, TextRefreshKeys[len(TextRefreshKeys)-1], "newest last")
+	assert.Contains(t, TextRefreshKeys, OutForDeliveryTodayRefreshKey)
 }
 
 // #406: the built-in "Out for delivery" says "today" (in every language,
@@ -134,5 +134,47 @@ func TestOutForDelivery_saysTodayOnlyWithAWindowForToday(t *testing.T) {
 		heading := strings.ToLower(Render(text.Body, data, noEscape))
 		assert.Contains(t, heading, todayWords[lang][0], "%s with a window today", lang)
 		assert.Contains(t, strings.ToLower(Render(text.TextBody, data, noEscape)), todayWords[lang][0], lang)
+	}
+}
+
+// #407: an unedited "Ready at the pickup point" gets the words with the
+// pickup point; an edited one keeps its own.
+func TestRefreshedDefaultText_givesUntouchedPickupReadyThePickupPoint(t *testing.T) {
+	before := textsIn(t, "testdata/pickup_ready_before_407.json")[DefaultShipmentPickupReady]
+	require.Len(t, before, 3)
+	for lang, text := range before {
+		got, ok := RefreshedDefaultText(DefaultShipmentPickupReady, text)
+		require.True(t, ok, lang)
+		assert.Equal(t, DefaultTexts(DefaultShipmentPickupReady)[lang], got, lang)
+		assert.NotEqual(t, text, got, lang)
+		edited := text
+		edited.Subject += "!"
+		_, ok = RefreshedDefaultText(DefaultShipmentPickupReady, edited)
+		assert.False(t, ok, lang)
+	}
+	assert.Equal(t, PickupPointRefreshKey, TextRefreshKeys[len(TextRefreshKeys)-1], "newest last")
+}
+
+// #407: with the pickup point, the message names it (email with a map
+// link, WhatsApp on its own line); without, it reads as before: no empty
+// line, no heading without a place.
+func TestPickupReady_showsThePointOnlyWhenKnown(t *testing.T) {
+	noEscape := func(s string) string { return s }
+	for lang, text := range DefaultTexts(DefaultShipmentPickupReady) {
+		data := map[string]any{"order_number": "1001", "carrier": "PostNL", "customer_first_name": "Ana", "store_name": "Shop",
+			"brand_color": "#000", "brand_text_color": "#fff", "tracking_url": "https://t", "tracking_barcode": "3S",
+			"pickup_name": "", "pickup_address": "", "pickup_map_url": ""}
+		without := Render(text.TextBody, data, noEscape)
+		assert.NotContains(t, without, "\n\n", lang)
+		assert.NotContains(t, Render(text.Body, data, noEscape), "maps", lang)
+		assert.NotContains(t, Render(text.Body, data, noEscape), "<strong></strong>", lang)
+
+		data["pickup_name"], data["pickup_address"], data["pickup_map_url"] = "Corner shop", "Main street 12, 1234 AB ENSCHEDE", "https://www.google.com/maps/search/?api=1&query=x"
+		body, whatsapp := Render(text.Body, data, noEscape), Render(text.TextBody, data, noEscape)
+		for _, want := range []string{"Corner shop", "Main street 12, 1234 AB ENSCHEDE", "https://www.google.com/maps/search/"} {
+			assert.Contains(t, body, want, lang)
+		}
+		assert.Contains(t, whatsapp, "Corner shop, Main street 12, 1234 AB ENSCHEDE\n", lang)
+		assert.NotContains(t, body, "{{", lang)
 	}
 }

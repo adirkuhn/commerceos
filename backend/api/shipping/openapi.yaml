@@ -492,6 +492,30 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ShipmentTrackingEventListResponse' }
 
+  /shipping/shipments/{shipmentId}/carrier-events:
+    get:
+      operationId: listShipmentCarrierEvents
+      summary: The shipment's history as its carrier tells it, newest first (#407)
+      description: >
+        The carrier's own events (code, description, place, time). MyParcel
+        sends no webhook for an event that keeps the status, so when the
+        shipment is due a read (not read in the last 2 minutes, not
+        cancelled, not delivered and read since) the carrier is asked
+        first, with the same effect as a poll. The carrier failing never
+        fails this call: what is stored is returned.
+      parameters:
+        - name: shipmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CarrierEventListResponse' }
+        '404': { $ref: '#/components/responses/Error' }
+
   /shipping/shipments/{shipmentId}/tracking-events/refresh:
     post:
       operationId: refreshShipmentTracking
@@ -992,6 +1016,29 @@ components:
           allOf:
             - $ref: '#/components/schemas/DeliveryWindow'
           description: When the carrier last said it expects to deliver (#387); null when it never said. Kept when a later status has none.
+        pickup_point:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/PickupPoint'
+          description: Where the parcel waits to be picked up, as the carrier named it at status 8 with a full address (#407); null when unknown. Never a sorting centre or depot.
+
+    PickupPoint:
+      type: object
+      required: [name, street, number, number_suffix, postal_code, city, country, address_line, map_url]
+      properties:
+        name: { type: string }
+        street: { type: string }
+        number: { type: string }
+        number_suffix: { type: string }
+        postal_code: { type: string }
+        city: { type: string }
+        country: { type: string, description: ISO country code; may be empty. }
+        address_line:
+          type: string
+          description: The address on one line, e.g. "Main street 12a, 1234 AB City".
+        map_url:
+          type: string
+          description: A map search for the place (the same link the customer's message carries).
 
     DeliveryWindow:
       type: object
@@ -1052,6 +1099,33 @@ components:
           description: Human-readable label for `status` -- MyParcel-specific today (see domain/shipping.MyParcelStatusLabel), generic across providers as more are added.
         source: { type: string, enum: [webhook, reconciliation, manual] }
         occurred_at: { type: string, format: date-time }
+
+    CarrierEvent:
+      type: object
+      required: [code, status, description, place, occurred_at]
+      properties:
+        code:
+          type: string
+          description: The carrier's own event code (PostNL "J05", DPD "03"). Clients translate the known ones and show `description` for the rest.
+        status:
+          type: integer
+          description: The event's status on MyParcel's scale (see ShipmentTrackingEvent.status_label).
+        description:
+          type: string
+          description: The carrier's own words for the event (Dutch for PostNL and DPD).
+        place:
+          type: string
+          description: Where it happened when the carrier says (a depot, a pickup point); empty otherwise.
+        occurred_at: { type: string, format: date-time }
+
+    CarrierEventListResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/CarrierEvent' }
+        error: { nullable: true }
 
     ShipmentTrackingEventListResponse:
       type: object

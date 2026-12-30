@@ -1,4 +1,4 @@
-<!-- source: 8d70860247db -->
+<!-- source: 3ca319d246a8 -->
 # Mensagens do pacote
 
 O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio, e os e-mails seguem a [aparência dos e-mails](email-look.md) da loja.
@@ -53,6 +53,31 @@ Quando a transportadora sabe quando espera entregar, "Saiu para entrega" e "Pedi
 Nem toda transportadora preenche isso, nem a partir do mesmo status: confira `shipments.delivery_window_start` de um pacote PostNL real depois que ele sair.
 
 Os modelos que você nunca editou recebem a frase nova sozinhos, e as palavras de "Saiu para entrega" que só dizem "hoje" com uma janela para hoje; os editados mantêm suas palavras.
+
+## Ponto de retirada
+
+Quando um pacote vai para um ponto de retirada, "Pronto no ponto de retirada" diz qual, por e-mail e WhatsApp: o nome e o endereço do ponto e, no e-mail, um link para o mapa.
+
+- O CommerceOS pega o ponto da resposta da transportadora no status 8, só quando ela tem rua, CEP e cidade. Um centro de triagem ou depósito (a transportadora os nomeia sem endereço) nunca aparece como ponto de retirada.
+- A PostNL informa o ponto após uma entrega sem sucesso. A DPD não informa endereço, então a mensagem da DPD mantém o link de rastreio, que mostra onde.
+- O ponto fica guardado no envio (`shipments.pickup_point_*`), aparece no envio do pedido e é registrado como `shipping.shipment.pickup_point_changed`.
+- Sem ponto, a mensagem fica como antes: sem linha ou título vazio.
+- Seus próprios modelos podem usar `pickup_name`, `pickup_address` (numa linha) e `pickup_map_url`, todas vazias quando o ponto não é conhecido ou a etapa é outra:
+
+  ```text
+  {{#pickup_name}}{{pickup_name}}, {{pickup_address}}{{/pickup_name}}
+  ```
+
+Os modelos que você nunca editou recebem o ponto sozinhos; os editados mantêm suas palavras.
+
+## Histórico da transportadora no pedido
+
+O envio do pedido mostra o histórico do pacote como a transportadora conta, do mais novo ao mais antigo: o que aconteceu, onde (quando a transportadora diz) e quando, no seu horário. Os eventos que a PostNL e a DPD enviam são traduzidos; qualquer outro aparece nas palavras da transportadora (em holandês).
+
+- Cada leitura de status guarda os eventos da transportadora, cada um uma vez (o mesmo código na mesma hora é o mesmo evento).
+- A transportadora não avisa eventos que mantêm o status (o *saiu para entrega* da DPD vem no mesmo status de *a caminho*). Por isso, abrir o envio consulta a transportadora antes, no máximo uma vez a cada 2 minutos, e não de novo para um pacote entregue e já lido depois disso. O que ela encontrar conta como uma leitura de status: um status novo, ou o *saiu para entrega* da DPD, envia sua mensagem.
+- Uma falha da transportadora nunca trava a página: ela mostra o que está guardado.
+- Os e-mails não trazem o histórico: ele logo fica desatualizado. Eles mantêm o link de rastreio.
 
 ## Nunca duas vezes, nunca para trás
 

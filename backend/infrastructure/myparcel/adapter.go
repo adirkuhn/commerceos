@@ -88,7 +88,7 @@ func (a *Adapter) GetTrackTrace(ctx context.Context, myParcelShipmentID int64) (
 	}
 	return integrationsDomain.TrackTraceResult{
 		StatusCode: r.StatusCode, StatusMain: r.StatusMain, TrackingURL: r.TrackingURL, DeliveryWindow: r.DeliveryWindow,
-		CarrierEventCode: r.CarrierEventCode,
+		CarrierEventCode: r.CarrierEventCode, CarrierEvents: r.CarrierEvents, Location: r.Location,
 	}, nil
 }
 

@@ -28,6 +28,32 @@
     "labelKept": "Cancelled. The carrier can’t delete a label once it’s announced, so the old label stays valid for 7 days. It costs nothing as long as it’s never scanned – don’t hand over the old label, use the new one.",
     "voided": "Label cancelled."
   },
+  "carrierEvent": {
+    "dpd": {
+      "02": "Arrived at the DPD depot",
+      "03": "Out for delivery",
+      "04": "Back at the depot after a failed attempt",
+      "05": "On its way",
+      "13": "Delivered",
+      "14": "Delivery attempt failed",
+      "15": "Received by DPD from the sender",
+      "23": "Delivered to a DPD Pickup parcel shop",
+      "AT_SENDING_DEPOT": "Being handled by DPD",
+      "BetweenDepots": "Being handled by DPD",
+      "Consolidation": "Being handled by DPD",
+      "PickedUp": "Parcel collected",
+      "SHIPMENT": "Registered with DPD"
+    },
+    "postnl": {
+      "A01": "Registered with PostNL",
+      "B01": "Received by PostNL",
+      "I01": "Delivered",
+      "J01": "Sorted at the sorting centre",
+      "J02": "Ready at a PostNL point",
+      "J05": "The driver is on the way",
+      "K70": "Missed the recipient, going to a PostNL point"
+    }
+  },
   "existing": {
     "cancelFailed": "Failed to cancel shipment",
     "cancelled": "Shipment cancelled",

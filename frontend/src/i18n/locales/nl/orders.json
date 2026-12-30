@@ -298,7 +298,10 @@
     "failedFetch": "Ophalen bij vervoerder mislukt",
     "failedLoad": "Track & trace laden mislukt",
     "fetching": "Ophalen…",
+    "history": "Geschiedenis van de vervoerder",
     "loading": "Track & trace laden…",
+    "map": "Kaart",
+    "pickupPoint": "Afhaalpunt: {{name}}, {{address}}",
     "refresh": "Vernieuwen bij vervoerder",
     "own": {
       "cancelConfirm": "Label annuleren",

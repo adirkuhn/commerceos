@@ -4,8 +4,8 @@
 package shipping
 
 import (
-	"github.com/adirkuhn/commerceos/infrastructure/pdf/docpdf"
 	"context"
+	"github.com/adirkuhn/commerceos/infrastructure/pdf/docpdf"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -90,6 +90,7 @@ type Handler struct {
 	getDeliveryEstimate getDeliveryPriceEstimateUseCase
 	ownDeliveryLabel    createOwnDeliveryLabelUseCase
 	getShipment         getShipmentUseCase
+	carrierEvents       readCarrierEventsUseCase
 	*PreferencesHandler
 	*PostNLHandler
 }
@@ -131,6 +132,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 	overrideRepo := repositories.NewShippingCarrierOverrideRepo(db)
 	shipmentRepo := repositories.NewShipmentRepo(db)
 	statusEventRepo := repositories.NewShipmentStatusEventRepo(db)
+	carrierEventRepo := repositories.NewCarrierEventRepo()
 	fulfilmentOrderRepo := repositories.NewMyParcelFulfilmentOrderRepo(db)
 	outboxRepo := repositories.NewOutboxRepository(db)
 	preferencesRepo := repositories.NewShippingPreferencesRepo(db)
@@ -161,7 +163,8 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 		appshipping.NewListShipmentsForOrderUseCase(db, shipmentRepo, overrideRepo),
 		appshipping.NewOwnDeliveryExportGuard(exportMyParcelOrderUC, ownDeliveryCheck),
 		appshipping.NewListShipmentTrackingEventsUseCase(db, statusEventRepo),
-		appshipping.NewRefreshShipmentTrackingUseCase(db, shipmentRepo, statusEventRepo, connRepo, salesOrderRepo, carrierFactory, encryptionSecret),
+		appshipping.NewRefreshShipmentTrackingUseCase(db, shipmentRepo, statusEventRepo, connRepo, salesOrderRepo, carrierFactory, encryptionSecret).
+			WithCarrierEvents(carrierEventRepo),
 		appshipping.NewLookupAddressUseCase(pdok.NewClient(pdok.Config{})),
 		appshipping.NewCancelShipmentUseCase(db, connRepo, shipmentRepo, carrierFactory, encryptionSecret, recordActivity, outboxRepo),
 		appshipping.NewGetDeliveryPriceEstimateUseCase(db, connRepo, carrierFactory, encryptionSecret),
@@ -180,5 +183,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicAPIBaseURL st
 	)
 	h.WithOwnDeliveryLabel(appshipping.NewCreateOwnDeliveryLabelUseCase(db, salesOrderRepo, ownDeliveryMethods, preferencesRepo, shipmentRepo, labelRepo,
 		addressResolver, tenantSettingsRepo, docpdf.DeliveryLabelRenderer{}, outboxRepo, recordActivity))
+	h.WithCarrierEvents(appshipping.NewReadCarrierEventsUseCase(db, shipmentRepo, statusEventRepo, connRepo, salesOrderRepo, carrierFactory,
+		encryptionSecret, outboxRepo, repositories.NewShipmentMessageStageRepo(), carrierEventRepo))
 	genshipping.RegisterHandlersWithOptions(rg, h, genshipping.GinServerOptions{})
 }

@@ -1,0 +1,19 @@
+{"data":{"tracktraces":[{
+  "shipment_id": 123,
+  "code": "BetweenDepots",
+  "description": "In behandeling bij DPD",
+  "time": "2026-12-30 17:01:25",
+  "delayed": false,
+  "status": {"current": 5, "main": "distribution", "final": false},
+  "location": null,
+  "pickup": null,
+  "delivery_moment": null,
+  "delivery_moment_type": null,
+  "history": [
+    {"code": "05", "status": 5, "main": "distribution", "description": "Onderweg", "time": "2026-12-30 17:01:25", "delayed": false, "location": null},
+    {"code": "15", "status": 3, "main": null, "description": "Ontvangen door DPD van afzender", "time": "2026-12-30 16:12:10", "delayed": false, "location": null},
+    {"code": "PickedUp", "status": 3, "main": null, "description": "Pakket ontvangen", "time": "2026-12-30 16:12:10", "delayed": false, "location": null},
+    {"code": "AT_SENDING_DEPOT", "status": 3, "main": "handed_to_carrier", "description": "In behandeling bij DPD", "time": "2026-12-30 15:07:48", "delayed": false, "location": null},
+    {"code": "SHIPMENT", "status": 2, "main": "registered", "description": "Aangemeld bij vervoerder", "time": "2026-12-30 13:06:01", "delayed": false, "location": null}
+  ]
+}]}}

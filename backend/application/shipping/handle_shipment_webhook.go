@@ -61,6 +61,8 @@ type HandleShipmentWebhookUseCase struct {
 	// stages tells the customer each new stage of the parcel (#343); nil
 	// tells none.
 	stages shippingDomain.MessageStageRepository
+	// carrierEvents keeps the carrier's own events (#407); nil keeps none.
+	carrierEvents shippingDomain.CarrierEventRepository
 }
 
 // WithMessageStages has each status update that brings a shipment to a
@@ -136,6 +138,13 @@ func (uc *HandleShipmentWebhookUseCase) handleOne(ctx context.Context, hook myPa
 	}
 
 	_, err = applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-		shipment, tt, shippingDomain.StatusEventSourceWebhook, hook.Barcode, uc.outboxRepo, uc.stages)
+		shipment, tt, shippingDomain.StatusEventSourceWebhook, hook.Barcode, uc.outboxRepo, statusExtras{stages: uc.stages, carrierEvents: uc.carrierEvents})
 	return err
+}
+
+// WithCarrierEvents keeps the carrier's own events with each status it
+// reads (#407).
+func (uc *HandleShipmentWebhookUseCase) WithCarrierEvents(repo shippingDomain.CarrierEventRepository) *HandleShipmentWebhookUseCase {
+	uc.carrierEvents = repo
+	return uc
 }
