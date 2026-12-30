@@ -8,6 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	"github.com/adirkuhn/commerceos/internal/txctx"
 )
@@ -40,9 +41,13 @@ type shipmentModel struct {
 	RecipientPhone            string
 	CancelledAt               *time.Time
 	CancelNote                string
-	CancelDeletedOnCarrier    *bool  `gorm:"column:cancel_deleted_on_carrier"`
-	CancelCarrierError        string `gorm:"column:cancel_carrier_error;not null;default:''"`
-	CancelLabelKept           bool   `gorm:"column:cancel_label_kept;not null;default:false"`
+	CancelDeletedOnCarrier    *bool      `gorm:"column:cancel_deleted_on_carrier"`
+	CancelCarrierError        string     `gorm:"column:cancel_carrier_error;not null;default:''"`
+	CancelLabelKept           bool       `gorm:"column:cancel_label_kept;not null;default:false"`
+	DeliveryWindowStart       *time.Time `gorm:"column:delivery_window_start"`
+	DeliveryWindowEnd         *time.Time `gorm:"column:delivery_window_end"`
+	DeliveryWindowType        *string    `gorm:"column:delivery_window_type"`
+	DeliveryWindowTimeZone    *string    `gorm:"column:delivery_window_timezone"`
 	CreatedAt                 time.Time
 	UpdatedAt                 time.Time
 }
@@ -209,6 +214,40 @@ func (r *ShipmentRepo) MarkCancelled(ctx context.Context, id string, cancelledAt
 	return nil
 }
 
+// SaveDeliveryWindow -- see shippingDomain.ShipmentRepository.
+func (r *ShipmentRepo) SaveDeliveryWindow(ctx context.Context, id string, w deliverywindow.Window) error {
+	tx, err := r.tx(ctx)
+	if err != nil {
+		return err
+	}
+	err = tx.Model(&shipmentModel{}).Where("id = ?", id).Updates(map[string]any{
+		"delivery_window_start": w.Start, "delivery_window_end": w.End,
+		"delivery_window_type": string(w.Kind), "delivery_window_timezone": w.TimeZone,
+		"updated_at": time.Now(),
+	}).Error
+	if err != nil {
+		return fmt.Errorf("shipmentRepo.SaveDeliveryWindow: %w", err)
+	}
+	return nil
+}
+
+// toDeliveryWindow is the stored window, read back in its own zone; nil
+// when none (or a row a later release cannot read).
+func toDeliveryWindow(m shipmentModel) *deliverywindow.Window {
+	if m.DeliveryWindowStart == nil || m.DeliveryWindowEnd == nil || m.DeliveryWindowTimeZone == nil {
+		return nil
+	}
+	kind := ""
+	if m.DeliveryWindowType != nil {
+		kind = *m.DeliveryWindowType
+	}
+	w, ok := deliverywindow.New(*m.DeliveryWindowStart, *m.DeliveryWindowEnd, kind, *m.DeliveryWindowTimeZone)
+	if !ok {
+		return nil
+	}
+	return &w
+}
+
 func toShipmentModel(s *shippingDomain.Shipment) shipmentModel {
 	var extID *string
 	if s.ExternalShipmentID != "" {
@@ -244,7 +283,8 @@ func toShipmentDomain(m shipmentModel) *shippingDomain.Shipment {
 		RecipientPostalCode: m.RecipientPostalCode, RecipientCity: m.RecipientCity, RecipientCC: m.RecipientCC,
 		RecipientEmail: m.RecipientEmail, RecipientPhone: m.RecipientPhone,
 		CancelledAt: m.CancelledAt, CancelNote: m.CancelNote, CancelOutcome: toCancelOutcome(m),
-		CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		DeliveryWindow: toDeliveryWindow(m),
+		CreatedAt:      m.CreatedAt, UpdatedAt: m.UpdatedAt,
 	}
 }
 

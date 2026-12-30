@@ -3,6 +3,8 @@ package shipping
 import (
 	"context"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 )
 
 // ShipmentRepository persists Shipment rows. Implemented by
@@ -41,6 +43,9 @@ type ShipmentRepository interface {
 	// doc comment. cancelledAt/note are set unconditionally by the caller
 	// (CancelShipmentUseCase), not derived here.
 	MarkCancelled(ctx context.Context, id string, cancelledAt time.Time, outcome CancelOutcome) error
+	// SaveDeliveryWindow stores when the carrier expects to deliver the
+	// shipment (#387), replacing the one known before.
+	SaveDeliveryWindow(ctx context.Context, id string, w deliverywindow.Window) error
 }
 
 // ShipmentStatusEventRepository appends to and reads back a Shipment's

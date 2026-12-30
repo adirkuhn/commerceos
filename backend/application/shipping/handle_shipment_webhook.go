@@ -136,6 +136,6 @@ func (uc *HandleShipmentWebhookUseCase) handleOne(ctx context.Context, hook myPa
 	}
 
 	_, err = applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-		shipment.ID, shipment.SalesOrderID, tt, shippingDomain.StatusEventSourceWebhook, hook.Barcode, uc.outboxRepo, uc.stages)
+		shipment, tt, shippingDomain.StatusEventSourceWebhook, hook.Barcode, uc.outboxRepo, uc.stages)
 	return err
 }
