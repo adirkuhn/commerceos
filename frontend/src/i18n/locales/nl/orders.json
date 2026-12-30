@@ -291,6 +291,8 @@
     "cancelMessage": "Dit kan niet ongedaan worden gemaakt.",
     "cancelTitle": "Deze zending annuleren?",
     "carrier": "Vervoerder {{id}}",
+    "deliveryWindow": "Verwachte bezorging: {{date}}, {{from}}–{{until}}",
+    "deliveryWindowEstimated": "Geschatte bezorging: {{date}}, {{from}}–{{until}}",
     "empty": "Nog geen track & trace-updates.",
     "failedCancel": "Zending annuleren mislukt",
     "failedFetch": "Ophalen bij vervoerder mislukt",

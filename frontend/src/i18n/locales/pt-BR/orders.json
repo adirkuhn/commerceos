@@ -294,6 +294,8 @@
     "cancelMessage": "Esta ação não pode ser desfeita.",
     "cancelTitle": "Cancelar este envio?",
     "carrier": "Transportadora {{id}}",
+    "deliveryWindow": "Entrega prevista: {{date}}, {{from}}–{{until}}",
+    "deliveryWindowEstimated": "Entrega estimada: {{date}}, {{from}}–{{until}}",
     "empty": "Ainda não há atualizações de rastreamento.",
     "failedCancel": "Não foi possível cancelar o envio",
     "failedFetch": "Não foi possível consultar a transportadora",

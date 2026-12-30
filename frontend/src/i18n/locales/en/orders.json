@@ -291,6 +291,8 @@
     "cancelMessage": "This cannot be undone.",
     "cancelTitle": "Cancel this shipment?",
     "carrier": "Carrier {{id}}",
+    "deliveryWindow": "Expected delivery: {{date}}, {{from}}–{{until}}",
+    "deliveryWindowEstimated": "Estimated delivery: {{date}}, {{from}}–{{until}}",
     "empty": "No tracking updates yet.",
     "failedCancel": "Failed to cancel shipment",
     "failedFetch": "Failed to fetch from provider",

@@ -9,6 +9,7 @@ import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/c
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
+import { deliveryWindowParts } from '../shipping/deliveryWindow'
 
 // One shipment's carrier/barcode header plus its full tracking timeline
 // (newest first) and a "Refresh from provider" button -- fetches the
@@ -18,7 +19,7 @@ import { apiErrorText } from '../api/apiErrorText'
 // (the shop's own label) shows neither: only its barcode and cancelling.
 export function ShipmentTrackingSection({ token, shipment, onCancelled }: { token: string; shipment: Shipment; onCancelled: () => void }) {
   const { formatDateTime } = useDateFormat()
-  const { t } = useTranslation(['orders', 'common'])
+  const { t, i18n } = useTranslation(['orders', 'common'])
   const { t: tShipping } = useTranslation('shipping')
   const { confirm, confirmDialog } = useConfirm()
   const [events, setEvents] = useState<ShipmentTrackingEvent[]>([])
@@ -126,6 +127,12 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
         </div>
       </div>
 
+      {shipment.delivery_window && (
+        <p className="text-ink-2">
+          {t(shipment.delivery_window.type === 'expected' ? 'tracking.deliveryWindow' : 'tracking.deliveryWindowEstimated',
+            deliveryWindowParts(shipment.delivery_window, i18n.language))}
+        </p>
+      )}
       {cancelText && <p className="text-warning">{cancelText}</p>}
       {error && <p className="text-danger">{error}</p>}
 
