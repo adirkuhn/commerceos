@@ -2,21 +2,27 @@
   "_comment": [
     "Which e2e specs a pull request runs (scripts/e2e/select_specs.py, #382 follow-up of #367).",
     "groups: each names the modules it covers (backend application/domain/handlers/api folder, frontend/src folder, i18n namespace) and the specs that drive them. A changed file runs the specs of every group its module is in.",
-    "full_modules: modules the shared fixtures (fixtures.ts, test-shop.ts) call, or every page uses: a change there runs the whole suite.",
-    "Repository files (backend/infrastructure/repositories/<word>_\u2026.go) go by their first word: aliases maps those words too.",
+    "fixture_modules: modules the shared fixtures (fixtures.ts, test-shop.ts) call, or every page uses: every spec goes through them, so a change there breaks the module's own specs too. It runs those plus the smoke specs; nightly runs catch the rest.",
+    "Repository and consumer files (backend/infrastructure/repositories/<word>_….go, backend/infrastructure/consumers/<word>_…_consumer.go) go by their first word: aliases maps those words too.",
     "smoke: specs run for boot-level changes (API wiring, migrations, route rules, shared error texts): any spec proves the stack still starts; they run with the specs of the changed modules.",
+    "paths: files placed by a regular expression (whole path), before any other rule but the ignored, spec, smoke and shared ones: for files whose folder or first word says the wrong module.",
+    "Every file of backend/, frontend/src/ and ocr-rapid/ must have a place (a module, or the shared/smoke lists in select_specs.py): select_specs_test.py fails on one that has none, so a new package is mapped when it is added.",
     "aliases: other backend folders (adapters) and the module they belong to.",
     "Anything the script cannot place runs the whole suite; nightly, tags and manual runs always run it all."
   ],
-  "full_modules": [
+  "fixture_modules": [
     "settings",
     "setup",
     "pms",
     "inventory",
     "oms",
-    "tax",
-    "eventrecord"
+    "tax"
   ],
+  "paths": {
+    "backend/infrastructure/consumers/stock_expiry_consumers\\.go": "inventory",
+    "backend/Dockerfile\\.ocrd": "incoming",
+    "ocr-rapid/.*": "incoming"
+  },
   "aliases": {
     "woocommerce": "integrations",
     "bol": "integrations",
@@ -196,7 +202,18 @@
     "refundroutes": "oms",
     "revolutbusiness": "banking",
     "stripe": "banking",
-    "themecatalog": "theme"
+    "themecatalog": "theme",
+    "deliverywindow": "shipping",
+    "woo": "integrations",
+    "email": "messagecenter",
+    "line": "bookkeeping",
+    "lines": "invoices",
+    "clearance": "promotions",
+    "missing": "integrations",
+    "payout": "deliveries",
+    "variant": "pms",
+    "unit": "inventory",
+    "cost": "procurement"
   },
   "groups": {
     "inventory": {

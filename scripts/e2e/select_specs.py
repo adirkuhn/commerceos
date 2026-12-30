@@ -8,11 +8,13 @@ matches a path decides it:
 
 1. IGNORED: files the e2e stack never runs (tests, docs, other apps).
 2. a changed spec runs itself.
-3. SMOKE: boot-level files (API wiring, migrations, route rules, shared
-   error texts) add the smoke specs: any spec shows the stack still starts.
+3. SMOKE: boot-level files (API and process wiring, migrations, route
+   rules, shared error texts, the app images) add the smoke specs: any spec
+   shows the stack still starts.
 4. FULL: shared code every spec goes through runs the whole suite.
 5. the path's module adds its groups' specs; a module the shared fixtures
-   use runs the whole suite.
+   use adds the smoke specs too (every spec goes through it, its own specs
+   included, so a break there fails them).
 6. anything else runs the whole suite: guessing wrong must cost time, never
    a missed test. Nightly, tags and manual runs always run it all.
 """
@@ -34,7 +36,9 @@ IGNORED = [
 ]
 SPEC = re.compile(r"frontend/e2e/([a-z0-9-]+)\.e2e\.ts")
 SMOKE = [
-    r"backend/cmd/api/.*", r"backend/infrastructure/db/migrations/.*",
+    r"backend/cmd/(api|relay|scheduler|webhook-processor|webhook-forwarder)/.*",
+    r"backend/infrastructure/db/migrations/.*",
+    r"backend/Dockerfile", r"frontend/Dockerfile", r"frontend/docker/.*",
     r"frontend/src/auth/actionRules\.json", r"frontend/src/routes\.ts",
     r"frontend/src/i18n/locales/[^/]+/(errors|auth)\.json",
     r"frontend/src/pages/[A-Za-z]+Redirect\.tsx",
@@ -42,18 +46,21 @@ SMOKE = [
 FULL = [
     r"\.github/workflows/e2e\.yml", r"docker-compose(\.e2e)?\.yml", r"frontend/playwright\.config\.ts",
     r"frontend/e2e/.*", r"scripts/e2e/.*",
-    r"backend/internal/.*", r"backend/cmd/(?!ocrd/).*", r"backend/domain/(errs)/.*", r"backend/domain/[^/]+\.go",
+    r"backend/internal/.*", r"backend/cmd/(e2etenant|purgetenant)/.*", r"backend/domain/[^/]+\.go",
+    r"backend/domain/(errs|bulk|locale|outbox|sendstate|textrender)/.*", r"backend/application/eventrecord/.*",
     r"backend/domain/events/(?!actions_)[^/]+",
-    r"backend/infrastructure/(middleware|db|consumers|publishers|storage|outbox|crypto)/.*",
+    r"backend/infrastructure/(middleware|db|publishers|storage|outbox|crypto|contentdisposition|httperrs|thumbnail)/.*",
+    r"backend/infrastructure/consumers/(?![a-z0-9_]+_consumers?\.go$).*",
     r"backend/infrastructure/repositories/([^/]*helper[^/]*|(outbox|processed|tenant|test)_[^/]*|[a-z]+\.go)",
-    r"backend/go\.(mod|sum)", r"backend/Dockerfile.*", r"frontend/Dockerfile.*", r"frontend/docker/.*", r"ocr-rapid/.*",
+    r"backend/go\.(mod|sum)",
     r"frontend/package(-lock)?\.json", r"frontend/vite\.config\.ts", r"frontend/tsconfig.*", r"frontend/index\.html",
     r"frontend/src/(components|api|auth|routing|context|config|format|entities|shortcuts|contracts|charts|modules)/.*",
-    r"frontend/src/i18n/[^/]+", r"frontend/src/[^/]+",
+    r"frontend/src/i18n/[^/]+", r"frontend/src/i18n/locales/[^/]+/(common|entities|ui)\.json", r"frontend/src/[^/]+",
 ]
 MODULE_PATHS = [
     re.compile(r"backend/domain/events/actions_([a-z0-9]+)(?:_[a-z0-9_]+)?\.go"),
     re.compile(r"backend/infrastructure/repositories/([a-z0-9]+)_[^/]*\.go"),
+    re.compile(r"backend/infrastructure/consumers/([a-z0-9]+)_[^/]*\.go"),
     re.compile(r"backend/(?:application|domain|api)/([a-z0-9]+)/"),
     re.compile(r"backend/infrastructure/handlers/([a-z0-9]+)/"),
     re.compile(r"backend/infrastructure/([a-z0-9]+)/"),
@@ -75,7 +82,10 @@ def matches(rules, path):
 
 def module_of(path, m):
     """The module a path belongs to, or None when it has none the map knows."""
-    known = set(m["aliases"]) | {mod for g in m["groups"].values() for mod in g["modules"]} | set(m["full_modules"])
+    for rx, mod in m["paths"].items():
+        if re.fullmatch(rx, path):
+            return mod
+    known = set(m["aliases"]) | {mod for g in m["groups"].values() for mod in g["modules"]}
     for rx in MODULE_PATHS:
         hit = rx.match(path)
         if hit:
@@ -109,10 +119,9 @@ def select(paths, m=None):
             full = True
             reasons.append(f"{p}: no module")
             continue
-        if mod in m["full_modules"]:
-            full = True
-            reasons.append(f"{p}: {mod} (used by the shared fixtures)")
-            continue
+        if mod in m["fixture_modules"]:
+            specs.update(m["smoke"])
+            reasons.append(f"{p}: {mod} (used by the shared fixtures: its specs and the smoke specs)")
         groups = [g for g in m["groups"].values() if mod in g["modules"]]
         if not groups:
             full = True
