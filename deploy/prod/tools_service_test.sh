@@ -35,9 +35,13 @@ cp "$HERE/docker-compose.yml" "$HERE/nats.conf" "$tmp/"
 
 for compose in "$ROOT/docker-compose.yml" "$tmp/docker-compose.yml"; do
 	case "$compose" in "$tmp"/*) name=deploy/prod/docker-compose.yml ;; *) name=docker-compose.yml ;; esac
-	dir=$(dirname "$compose")
+	# The project folder is the one with the placeholder .env, for the
+	# services that read it (env_file); a checkout has none.
+	dir=$tmp
 	cfg=$(docker compose --project-directory "$dir" -f "$compose" --env-file "$tmp/.env" --profile tools config --format json 2>/dev/null) || {
-		echo "FAIL $name: compose config failed"; fail=1; continue; }
+		echo "FAIL $name: compose config failed:"
+		docker compose --project-directory "$dir" -f "$compose" --env-file "$tmp/.env" --profile tools config --quiet 2>&1 | tail -3
+		fail=1; continue; }
 	services=$(docker compose --project-directory "$dir" -f "$compose" --env-file "$tmp/.env" config --services 2>/dev/null)
 	tools() { jq -c ".services.tools$1" <<<"$cfg"; }
 	backend() { jq -c ".services.backend$1" <<<"$cfg"; }
