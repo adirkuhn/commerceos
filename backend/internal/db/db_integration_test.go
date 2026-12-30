@@ -75,3 +75,35 @@ func TestOpen_idleCapNeverDropsBelowTwoEvenForATinyMaxOpenConns(t *testing.T) {
 	require.NoError(t, sqlDB.Ping())
 	require.LessOrEqual(t, sqlDB.Stats().Idle, 5)
 }
+
+// JIT compiling cost the packing queue ~0.5 s per count on a query that
+// runs in ~8 ms (production, 2026-12-29): every connection runs without
+// it unless the DSN says otherwise.
+func TestOpen_runsWithoutJITUnlessTheDSNAsksForIt(t *testing.T) {
+	ctx := context.Background()
+	container, err := tcpostgres.Run(ctx, "postgres:16-alpine",
+		tcpostgres.WithDatabase("commerceos_test"),
+		tcpostgres.WithUsername("test"),
+		tcpostgres.WithPassword("test"),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").WithOccurrence(2).WithStartupTimeout(60*time.Second),
+		),
+	)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = container.Terminate(ctx) })
+	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
+	require.NoError(t, err)
+
+	jit := func(dsn string) string {
+		gormDB, err := db.Open(dsn, 2)
+		require.NoError(t, err)
+		sqlDB, err := gormDB.DB()
+		require.NoError(t, err)
+		defer func() { require.NoError(t, sqlDB.Close()) }()
+		var v string
+		require.NoError(t, gormDB.Raw("SHOW jit").Scan(&v).Error)
+		return v
+	}
+	require.Equal(t, "off", jit(dsn))
+	require.Equal(t, "on", jit(dsn+"&jit=on"))
+}

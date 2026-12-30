@@ -5,6 +5,7 @@ package db
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -24,8 +25,14 @@ import (
 // (minus superuser_reserved_connections) -- there's no single safe
 // default across such different process shapes (cmd/api serves
 // concurrent HTTP requests; a backfill script runs once, alone).
+//
+// Every connection runs without JIT unless dsn sets jit (see connConfig).
 func Open(dsn string, maxOpenConns int) (*gorm.DB, error) {
-	gormDB, err := openGorm(postgres.Open(dsn), defaultLogger())
+	cfg, err := connConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	gormDB, err := openGorm(postgres.New(postgres.Config{Conn: stdlib.OpenDB(*cfg)}), defaultLogger())
 	if err != nil {
 		return nil, err
 	}
