@@ -121,6 +121,9 @@ func (h *Handler) SendWhatsAppLink(c *gin.Context) {
 	if in.OrderNumber != nil {
 		req.OrderNumber = *in.OrderNumber
 	}
+	if in.ExternalOrderId != nil {
+		req.ExternalOrderID = *in.ExternalOrderId
+	}
 	if in.TrackingChannel != nil {
 		req.TrackingChannel = string(*in.TrackingChannel)
 	}

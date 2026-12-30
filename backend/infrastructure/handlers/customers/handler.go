@@ -144,12 +144,13 @@ func phoneDeps(db *gorm.DB, encryptionSecret string) appcustomers.PhoneDeps {
 }
 
 // ChannelContacts is the production wiring of the contact API for a
-// shop's own server (#344); emailChanges.Mail also sends WhatsApp links.
-func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcustomers.EmailChangeDeps) *appcustomers.ChannelContacts {
+// shop's own server (#344); emailChanges.Mail also sends WhatsApp links,
+// missing fetches an order not imported yet from the shop (#384).
+func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcustomers.EmailChangeDeps, missing MissingOrders) *appcustomers.ChannelContacts {
 	customers := repositories.NewCustomerRepo(db)
 	phones := phoneDeps(db, encryptionSecret)
 	return appcustomers.NewChannelContacts(appcustomers.ChannelContactDeps{
-		DB: db, Customers: customers, Orders: OrderCustomers{Orders: repositories.NewSalesOrderRepo(db)},
+		DB: db, Customers: customers, Orders: OrderCustomers{Orders: repositories.NewSalesOrderRepo(db)}, MissingOrders: missing,
 		Preference:  appcustomers.NewSetContactPreferenceUseCase(db, customers, repositories.NewCustomerContactChangeRepo(), repositories.NewOutboxRepository(db)),
 		EmailChange: appcustomers.NewRequestEmailChangeUseCase(emailChanges),
 		PhoneLink:   appcustomers.NewCreatePhoneLinkUseCase(phones),

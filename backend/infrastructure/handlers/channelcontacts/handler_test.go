@@ -63,7 +63,11 @@ func (s *stubContacts) WhatsAppLink(ctx context.Context, req appcustomers.LinkRe
 }
 
 func linkCall(req appcustomers.LinkRequest) string {
-	return strings.Join(strings.Fields(req.Email+" "+req.OrderNumber+" "+req.TrackingChannel), " ")
+	external := ""
+	if req.ExternalOrderID != "" {
+		external = "#" + req.ExternalOrderID
+	}
+	return strings.Join(strings.Fields(req.Email+" "+req.OrderNumber+" "+external+" "+req.TrackingChannel), " ")
 }
 func (s *stubContacts) StopWhatsApp(ctx context.Context, email, actor string) error {
 	return s.note(ctx, "stop "+email+" "+actor)
@@ -177,6 +181,20 @@ func TestChannelContacts_returnsTheLink(t *testing.T) {
 	assert.Equal(t, "no-store", w.Header().Get("Cache-Control"))
 	assert.Equal(t, []string{"return ana@example.com 1001 both"}, s.calls)
 	assert.Equal(t, "t-1", s.tenant)
+}
+
+// #384: the shop's own id of an order not here yet comes along, to read
+// that order from the shop by; too long an id is refused by the contract.
+func TestChannelContacts_passesTheShopsOrderID(t *testing.T) {
+	s := &stubContacts{}
+	r := newRouter(t, s, 100)
+
+	w := call(r, "server-key", "whatsapp-links", `{"email":"ana@example.com","delivery":"return","order_number":"CB-7","external_order_id":"912"}`)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, []string{"return ana@example.com CB-7 #912"}, s.calls)
+	long := `{"email":"ana@example.com","delivery":"return","order_number":"CB-7","external_order_id":"` + strings.Repeat("9", 65) + `"}`
+	assert.Equal(t, http.StatusBadRequest, call(r, "server-key", "whatsapp-links", long).Code)
 }
 
 func TestChannelContacts_returnsNoLinkForNoCustomer(t *testing.T) {
