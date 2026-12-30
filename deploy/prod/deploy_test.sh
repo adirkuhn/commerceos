@@ -12,6 +12,7 @@ check() { if [[ "$2" == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1: expect
 # and a fake docker that logs "<args>@<COMMERCEOS_VERSION>".
 #   FAKE_FAIL=<word>      fails any call containing that word (e.g. pull, up)
 #   FAKE_BAD_VERSION=<v>  fails `compose up` only while starting version v
+#   FAKE_JSZ=<json>       what `compose exec nats ... /jsz` prints (NATS's store)
 setup() {
 	T=$(mktemp -d)
 	tmpdirs+=("$T")
@@ -23,6 +24,7 @@ setup() {
 #!/usr/bin/env bash
 echo "$*@${COMMERCEOS_VERSION-}" >>"$CALLS"
 [[ -n "${FAKE_FAIL:-}" && " $* " == *" $FAKE_FAIL "* ]] && exit 1
+[[ " $* " == *" exec "* ]] && printf '%s' "${FAKE_JSZ-}"
 [[ -n "${FAKE_BAD_VERSION:-}" && " $* " == *" up "* && "${COMMERCEOS_VERSION-}" == "$FAKE_BAD_VERSION" ]] && exit 1
 exit 0
 FAKE
@@ -34,7 +36,8 @@ deploy() { PATH="$T/bin:$PATH" "$T/deploy.sh" "$@" >"$T/out" 2>&1; }
 env_value() { grep "^$1=" "$T/.env" | cut -d= -f2; }
 version() { env_value COMMERCEOS_VERSION; }
 previous() { env_value COMMERCEOS_PREVIOUS_VERSION; }
-calls() { tr '\n' '|' <"$CALLS"; }
+# The NATS store check (an exec) has tests of its own.
+calls() { grep -v ' exec ' "$CALLS" | tr '\n' '|'; }
 UP="compose up -d --no-build --wait --wait-timeout 300"
 
 # --- deploy a release ---
@@ -147,5 +150,22 @@ deploy 1.2.3
 check "missing docker-compose.yml fails"  2 $?
 check "missing compose file is named"     1 "$(grep -c "$T/docker-compose.yml not found" "$T/out")"
 check "missing compose file runs no docker" "" "$(calls)"
+
+# --- NATS keeps its store on the volume (#403) ---
+setup
+FAKE_JSZ='{"config":{"store_dir": "/tmp/nats/jetstream"}}' deploy 1.2.3
+check "refuses while NATS stores in its container" 2 $?
+check "says to move the store first"      1 "$(grep -c 'move-nats-store.sh' "$T/out")"
+check "refusing pulls and starts nothing" "" "$(calls)"
+check "refusing changes nothing"          1.0.0 "$(version)"
+
+setup
+FAKE_JSZ='{"config":{"store_dir":"/data/jetstream"}}' deploy 1.2.3
+check "deploys when NATS stores on the volume" 0 $?
+check "checks the NATS store first"       "compose exec -T nats wget -qO- http://localhost:8222/jsz@" "$(head -1 "$CALLS")"
+
+setup
+FAKE_FAIL="exec" deploy 1.2.3
+check "deploys when NATS is not running"  0 $?
 
 exit $fail

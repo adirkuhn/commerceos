@@ -108,14 +108,27 @@ Tag the first release (`git tag v1.0.0 && git push origin v1.0.0`), let CI publi
 
 ## Day to day
 
-- **The deploy files changed** (`docker-compose.yml`, `nats.conf` or `deploy.sh` in `deploy/prod/`): copy them from your checkout (after `git pull`) to `/var/www/commerceos` before the release that needs them. `deploy.sh` only ever changes the version.
+- **The deploy files changed** (`docker-compose.yml`, `nats.conf`, `deploy.sh` or `move-nats-store.sh` in `deploy/prod/`): copy them from your checkout (after `git pull`) to `/var/www/commerceos` before the release that needs them. `deploy.sh` only ever changes the version. A server set up before 1.0.88 must then move its NATS store once, before anything starts NATS again: see [Moving the NATS store onto its volume](#moving-the-nats-store-onto-its-volume).
 - **One-off commands** (repair or backfill programs in the backend image) run in the `tools` service:
   ```bash
   cd /var/www/commerceos
   docker compose run --rm tools /repair-unmanaged-woo-stock
   ```
-  `tools` has the backend's image, settings and volumes, but Traefik never sends it a request. Don't run a command in the `backend` service (`docker compose run backend …`): that container gets the backend's Traefik labels, so Traefik sends it part of the API's requests, and they fail with 502 for as long as the command runs. `tools` is in `deploy/prod/docker-compose.yml` from 1.0.87 on: copy that file to the server first (see the first point).
+  `tools` has the backend's image, settings and volumes, but Traefik never sends it a request. Don't run a command in the `backend` service (`docker compose run backend …`): that container gets the backend's Traefik labels, so Traefik sends it part of the API's requests, and they fail with 502 for as long as the command runs. `tools` is in `deploy/prod/docker-compose.yml` from 1.0.87 on: copy that file to the server first, and move the NATS store before anything else (see the first point).
 - **What's running:** `grep COMMERCEOS_ .env`, `tail .deploy-history`, `docker compose ps`.
+
+### Moving the NATS store onto its volume
+
+Up to 1.0.87, NATS kept its event queue (every stream, and how far each service has read it) inside its container instead of on the `nats_data` volume. Recreating the container lost all of it, including events not yet handled; a restart kept it. A changed `docker-compose.yml` or `nats.conf` recreates the container on the next `docker compose up` or deploy. From 1.0.88, `nats.conf` stores the queue on the volume, and `deploy.sh` refuses to deploy while it is still in the container.
+
+Move it once, right after copying the new deploy files and before any `docker compose up` or deploy:
+
+```bash
+cd /var/www/commerceos
+./move-nats-store.sh
+```
+
+It stops the services, notes every stream's messages and every consumer's position, copies the store out of the stopped NATS container into `nats-store-backup-<time>/`, puts it on the volume and starts NATS with the new config. When the streams and positions are the same as before, it starts the services again; when they are not, it leaves them stopped and says so, with the old store still in the backup. The API is down while it runs, usually under a minute. Run on a server that already stores on the volume, it does nothing. Delete the backup folder once everything works.
 
 ### After releasing WooCommerce image fixes
 
