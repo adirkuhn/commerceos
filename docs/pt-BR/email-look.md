@@ -1,4 +1,4 @@
-<!-- source: 648423d95cee -->
+<!-- source: 86eb36db555c -->
 # Aparência dos e-mails
 
 Uma cor principal e um logo para todos os e-mails prontos enviados aos clientes (confirmação do pedido, atualizações de status, as [mensagens do pacote](parcel-messages.md), reembolsos, alterações na embalagem), em todos os idiomas. Central de mensagens ▸ *Aparência dos e-mails* (`/message-center/look`).
@@ -18,7 +18,7 @@ A seção mostra o e-mail pronto "Saiu para entrega" no idioma da loja, com dado
 ## Modelos
 
 - Sem cor nem logo, os e-mails ficam exatamente como antes, byte a byte.
-- Escolhê-los não grava nenhum modelo: um modelo que você nunca editou continua contando como não editado e continua recebendo textos prontos melhores. O layout pronto lê a aparência como `{{brand_color}}`, `{{brand_text_color}}` e `{{store_logo_url}}`; seus próprios modelos também podem usá-los.
+- Escolhê-los não grava nenhum modelo: um modelo que você nunca editou continua contando como não editado e continua recebendo textos prontos melhores. O layout pronto lê a aparência como as variáveis `brand_color`, `brand_text_color` e `store_logo_url`; seus próprios modelos também podem usá-los.
 - Um modelo que você editou mantém a própria aparência (foi escrito com a cor fixa). Use *Restaurar padrão* nele para adotar a aparência da loja, ou coloque as variáveis nele.
 - Os modelos feitos no editor visual e os e-mails de estoque para a equipe mantêm a própria aparência por enquanto.
 

@@ -17,7 +17,7 @@ The section previews the built-in "Out for delivery" email in the shop's languag
 ## Templates
 
 - Without a colour or a logo the emails are exactly as before, byte for byte.
-- Choosing them writes no template: a template you never edited keeps counting as unedited and keeps getting better built-in words. The built-in layout reads the look as `{{brand_color}}`, `{{brand_text_color}}` and `{{store_logo_url}}`; your own templates can use them too.
+- Choosing them writes no template: a template you never edited keeps counting as unedited and keeps getting better built-in words. The built-in layout reads the look as the variables `brand_color`, `brand_text_color` and `store_logo_url`; your own templates can use them too.
 - A template you edited keeps its own look (it was written with the fixed colour). Use *Reset to default* on it to take the shop's look, or put the variables in it.
 - Templates made in the visual editor and the staff stock emails keep their own look for now.
 
