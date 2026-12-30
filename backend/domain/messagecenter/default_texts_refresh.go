@@ -21,7 +21,7 @@ const RefundTextsRefreshKey = "refund-texts:2026-12"
 // TextRefreshKeys are every once-per-shop words refresh, oldest first:
 // a shop that has not had one gets the built-in words of every default
 // it never edited (RefreshedDefaultText).
-var TextRefreshKeys = []string{SettlementRefreshKey, RefundTextsRefreshKey, EmailLookRefreshKey}
+var TextRefreshKeys = []string{SettlementRefreshKey, RefundTextsRefreshKey, EmailLookRefreshKey, OutForDeliveryTodayRefreshKey}
 
 // previousDefaultTexts are the fingerprints (TextFingerprint) of the
 // built-in words a shop got before they last changed -- #335 for the
@@ -73,6 +73,9 @@ func RefreshedDefaultText(key string, text TemplateText) (TemplateText, bool) {
 	lang, ok := previousDefaultTexts[key][fingerprint]
 	if !ok {
 		lang, ok = customerEmailsBefore387[key][fingerprint]
+	}
+	if !ok {
+		lang, ok = outForDeliveryBefore406[key][fingerprint]
 	}
 	if !ok {
 		return TemplateText{}, false

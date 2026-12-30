@@ -106,7 +106,7 @@ func applyStatusUpdate(
 		if err := saveDeliveryWindow(ctx, shipmentRepo, outboxRepo, shipment, tt.DeliveryWindow); err != nil {
 			return err
 		}
-		return tellStage(ctx, stages, outboxRepo, shipmentID, salesOrderID, tt)
+		return tellStage(ctx, stages, outboxRepo, shipmentID, salesOrderID, shipment.Carrier, tt)
 	})
 	return event, err
 }
@@ -116,11 +116,11 @@ func applyStatusUpdate(
 // transaction: a repeated or late status, or one a poll finds again, tells
 // nothing. stages nil: the caller tells no stages.
 func tellStage(ctx context.Context, stages shippingDomain.MessageStageRepository, outboxRepo outbox.Repository,
-	shipmentID, salesOrderID string, tt integrationsDomain.TrackTraceResult) error {
+	shipmentID, salesOrderID string, carrier shippingDomain.Carrier, tt integrationsDomain.TrackTraceResult) error {
 	if stages == nil {
 		return nil
 	}
-	stage, ok := shippingDomain.MessageStageOf(tt.StatusCode)
+	stage, ok := shippingDomain.MessageStageOf(carrier, tt.StatusCode, tt.CarrierEventCode)
 	if !ok {
 		return nil
 	}

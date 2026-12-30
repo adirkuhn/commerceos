@@ -26,19 +26,51 @@ var MessageStages = []MessageStage{StageLabelCreated, StageWithCarrier, StageOut
 // is mapped onto -- see MyParcelStatusLabel) to a stage. The raw code
 // decides, not status_main: a parcel at a pickup point (8, 19) reports
 // "delivered" as its main status. Codes not here (printed, credited,
-// expired, cancelled, inactive) tell the customer nothing.
+// expired, cancelled, inactive) tell the customer nothing. 5 is not here:
+// what it means depends on the carrier (outForDeliveryEvent).
 var stageByCode = map[int]MessageStage{
 	1: StageLabelCreated, 2: StageLabelCreated,
 	3: StageWithCarrier, 4: StageWithCarrier, 6: StageWithCarrier,
-	5: StageOutForDelivery,
 	8: StagePickupReady, 19: StagePickupReady,
 	7: StageDelivered, 9: StageDelivered,
 	10: StageProblem, 11: StageProblem,
 }
 
-// MessageStageOf is the stage a carrier status code means; false when it
-// means none.
-func MessageStageOf(statusCode int) (MessageStage, bool) {
+// statusDistribution is MyParcel's "enroute - distribution": out for
+// delivery for one carrier, still in transit for another (#406).
+const statusDistribution = 5
+
+// The carriers' own event codes (MyParcel's tracktrace `code`) that decide
+// what status 5 means, read from real parcels (#406).
+const (
+	// dpdOutForDelivery is DPD's "Onderweg voor uitlevering". DPD reaches
+	// status 5 the evening it collects the parcel ("05" Onderweg), a day
+	// or more before it delivers.
+	dpdOutForDelivery = "03"
+	// postNLMissed is PostNL's "We hebben u gemist, zending gaat naar een
+	// PostNL locatie": a missed delivery, still at status 5.
+	postNLMissed = "K70"
+)
+
+// outForDeliveryEvent tells, per carrier, whether its event at status 5
+// is the parcel out for delivery. A carrier not here gets the careful
+// reading: never, so no customer is told "today" a day early.
+var outForDeliveryEvent = map[Carrier]func(event string) bool{
+	CarrierDPD: func(event string) bool { return event == dpdOutForDelivery },
+	// No code (the direct PostNL connection has none) is the driver on
+	// the way: PostNL's 5 is that for nearly every parcel.
+	CarrierPostNL: func(event string) bool { return event != postNLMissed },
+}
+
+// MessageStageOf is the stage carrier's status code means, with event the
+// carrier's own code for it (may be empty); false when it means none.
+func MessageStageOf(carrier Carrier, statusCode int, event string) (MessageStage, bool) {
+	if statusCode == statusDistribution {
+		if out, ok := outForDeliveryEvent[carrier]; ok && out(event) {
+			return StageOutForDelivery, true
+		}
+		return "", false
+	}
 	s, ok := stageByCode[statusCode]
 	return s, ok
 }

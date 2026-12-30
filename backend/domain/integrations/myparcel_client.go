@@ -150,6 +150,10 @@ type TrackTraceResult struct {
 	// DeliveryWindow is when the carrier expects to deliver the parcel
 	// (#387); nil when it gave none. Carriers without one never set it.
 	DeliveryWindow *deliverywindow.Window
+	// CarrierEventCode is the carrier's own code for the current event
+	// (MyParcel's tracktrace `code`, e.g. DPD "03", PostNL "J05"): what a
+	// status means can depend on it (#406). Empty when none is given.
+	CarrierEventCode string
 }
 
 // WebhookSubscription is one currently-registered MyParcel webhook

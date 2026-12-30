@@ -196,8 +196,10 @@ var Triggers = []Trigger{
 			// #387: when the carrier expects the parcel, in the delivery
 			// address's time zone and the message's language; all empty
 			// when unknown, ended or after the round (delivered, pickup,
-			// problem). delivery_date only when it is not today.
-			text("delivery_date", ""), text("delivery_from", "17:15"), text("delivery_until", "19:45")}},
+			// problem). delivery_date only when it is not today;
+			// delivery_today (#406) true only when the window is today.
+			text("delivery_date", ""), text("delivery_from", "17:15"), text("delivery_until", "19:45"),
+			text("delivery_today", true)}},
 	// The refund messages (#342): one per refund (MessageKeyField), so the
 	// same refund told again -- a retry, an event delivered twice -- sends
 	// nothing. refund_full is true once the whole order is paid back;

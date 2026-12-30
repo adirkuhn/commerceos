@@ -106,3 +106,58 @@ func TestHandleShipmentWebhook_noStagesTellsNothing(t *testing.T) {
 	require.NoError(t, uc.Execute(context.Background(), webhooks.Envelope{TenantID: "tenant-1", Provider: "myparcel", RawPayload: myParcelHookPayload(555, 7, "")}))
 	assert.Empty(t, stageEvents(t, outboxRepo))
 }
+
+// #406: a stage sequence on one shipment of carrier, each step a webhook
+// with the tracktrace's status and the carrier's event code.
+func tellsStages(t *testing.T, carrier shippingDomain.Carrier, steps []integrationsDomain.TrackTraceResult) []string {
+	t.Helper()
+	shipment := &shippingDomain.Shipment{ID: "s-1", ConnectionID: "conn-1", SalesOrderID: "order-1", ExternalShipmentID: "555", Carrier: carrier}
+	shipmentRepo := &fakeShipmentRepo{
+		findByExternalShipmentIDFn: func(context.Context, string) (*shippingDomain.Shipment, error) { return shipment, nil },
+		updateStatusFn:             func(context.Context, string, int, string, string, string) error { return nil },
+	}
+	statusEventRepo := &fakeShipmentStatusEventRepo{appendFn: func(context.Context, *shippingDomain.ShipmentStatusEvent) error { return nil }}
+	conn := &integrationsDomain.Connection{ID: "conn-1", ConsumerSecretEncrypted: encryptedFor(t, "api-key")}
+	connRepo := &mocks.ConnectionRepo{FindByIDFn: func(context.Context, string) (*integrationsDomain.Connection, error) { return conn, nil }}
+	var status integrationsDomain.TrackTraceResult
+	client := &fakeCarrierClient{getTrackTraceFn: func(context.Context, string) (integrationsDomain.TrackTraceResult, error) { return status, nil }}
+	outboxRepo := &stubOutboxRepo{}
+	stages := memStages{}
+	for _, s := range steps {
+		status = s
+		uc := appshipping.NewHandleShipmentWebhookUseCase(newMockGormDB(t, 2), shipmentRepo, statusEventRepo, connRepo, &fakeSalesOrderRepo{},
+			&fakeCarrierClientFactory{client: client}, testEncSecret, outboxRepo).WithMessageStages(stages)
+		envelope := webhooks.Envelope{TenantID: "tenant-1", Provider: "myparcel", RawPayload: myParcelHookPayload(555, s.StatusCode, "")}
+		require.NoError(t, uc.Execute(context.Background(), envelope))
+	}
+	return stageEvents(t, outboxRepo)
+}
+
+func step(code int, main, event string) integrationsDomain.TrackTraceResult {
+	return integrationsDomain.TrackTraceResult{StatusCode: code, StatusMain: main, CarrierEventCode: event}
+}
+
+// #406: DPD at status 5 on the evening of collection ("05" Onderweg)
+// tells nothing, and records nothing, so its real "out for delivery"
+// ("03") can still be told when a read sees it.
+func TestStages_dpdIsNotOutForDeliveryOnTheCollectionEvening(t *testing.T) {
+	assert.Equal(t, []string{"s-1:label_created", "s-1:with_carrier", "s-1:delivered"}, tellsStages(t, shippingDomain.CarrierDPD, []integrationsDomain.TrackTraceResult{
+		step(2, "registered", "SHIPMENT"), step(3, "handed_to_carrier", "AT_SENDING_DEPOT"),
+		step(5, "distribution", "05"), step(5, "distribution", "BetweenDepots"), step(7, "delivered", "13"),
+	}))
+	assert.Equal(t, []string{"s-1:label_created", "s-1:with_carrier", "s-1:out_for_delivery", "s-1:delivered"}, tellsStages(t, shippingDomain.CarrierDPD, []integrationsDomain.TrackTraceResult{
+		step(2, "registered", "SHIPMENT"), step(3, "handed_to_carrier", "AT_SENDING_DEPOT"),
+		step(5, "distribution", "05"), step(5, "distribution", "03"), step(7, "delivered", "13"),
+	}), "a read that sees 03 tells it")
+}
+
+// #406: PostNL still tells "out for delivery" at 5, but not for a missed
+// delivery (K70) when the driver's own status was never seen.
+func TestStages_postNLOutForDelivery(t *testing.T) {
+	assert.Equal(t, []string{"s-1:label_created", "s-1:with_carrier", "s-1:out_for_delivery", "s-1:delivered"}, tellsStages(t, shippingDomain.CarrierPostNL, []integrationsDomain.TrackTraceResult{
+		step(2, "registered", "A01"), step(3, "handed_to_carrier", "B01"), step(4, "sorting", "J01"), step(5, "distribution", "J05"), step(7, "delivered", "I01"),
+	}))
+	assert.Equal(t, []string{"s-1:with_carrier", "s-1:pickup_ready"}, tellsStages(t, shippingDomain.CarrierPostNL, []integrationsDomain.TrackTraceResult{
+		step(3, "handed_to_carrier", "B01"), step(5, "distribution", "K70"), step(8, "delivered", "J02"),
+	}))
+}
