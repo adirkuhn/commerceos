@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/deliverywindow"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 )
 
 // ShipmentRepository persists Shipment rows. Implemented by
@@ -46,6 +47,21 @@ type ShipmentRepository interface {
 	// SaveDeliveryWindow stores when the carrier expects to deliver the
 	// shipment (#387), replacing the one known before.
 	SaveDeliveryWindow(ctx context.Context, id string, w deliverywindow.Window) error
+	// SavePickupPoint stores where the parcel waits (#407), replacing the
+	// one known before.
+	SavePickupPoint(ctx context.Context, id string, p tracking.Address) error
+	// MarkCarrierEventsRead records when the carrier's events were read.
+	MarkCarrierEventsRead(ctx context.Context, id string, at time.Time) error
+}
+
+// CarrierEventRepository keeps each shipment's events as its carrier tells
+// them (#407).
+type CarrierEventRepository interface {
+	// AddNew stores the events not stored yet (tracking.Event.Key): an
+	// event read again is skipped, never an error.
+	AddNew(ctx context.Context, shipmentID string, events []tracking.Event) error
+	// ListByShipmentID is the shipment's events, newest first.
+	ListByShipmentID(ctx context.Context, shipmentID string) ([]tracking.Event, error)
 }
 
 // ShipmentStatusEventRepository appends to and reads back a Shipment's

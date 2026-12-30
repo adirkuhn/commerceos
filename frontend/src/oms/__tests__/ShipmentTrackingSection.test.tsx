@@ -7,6 +7,7 @@ import type { Shipment } from '../../shipping/types'
 
 vi.mock('../../shipping/api', () => ({
   listShipmentTrackingEvents: vi.fn(),
+  listShipmentCarrierEvents: vi.fn(),
   refreshShipmentTracking: vi.fn(),
   cancelShipment: vi.fn(),
 }))
@@ -27,6 +28,7 @@ const KEPT = /don’t hand over the old label/i
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(shippingApi.listShipmentTrackingEvents).mockResolvedValue([])
+  vi.mocked(shippingApi.listShipmentCarrierEvents).mockResolvedValue([])
 })
 
 describe('ShipmentTrackingSection cancel outcome', () => {
@@ -105,5 +107,56 @@ describe('ShipmentTrackingSection delivery window', () => {
     expect(await screen.findByText('Estimated delivery: Wednesday 15 July, 17:15–19:45')).toBeInTheDocument()
     rerender(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment()} />)
     expect(screen.queryByText(/delivery:/)).toBeNull()
+  })
+})
+
+// #407: the carrier's own history, translated, with the place; the
+// pickup point with a map link.
+describe('ShipmentTrackingSection carrier history', () => {
+  it('shows the carrier’s events newest first, known codes translated, unknown in the carrier’s words', async () => {
+    vi.mocked(shippingApi.listShipmentCarrierEvents).mockResolvedValue([
+      { code: 'J05', status: 5, description: 'Bezorger is onderweg', place: 'Depot East', occurred_at: '2026-12-30T10:08:18Z' },
+      { code: 'Z99', status: 4, description: 'Iets nieuws', place: '', occurred_at: '2026-12-30T08:50:45Z' },
+    ])
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({ status: 5 })} />)
+
+    const items = await screen.findAllByRole('listitem')
+    expect(items[0]).toHaveTextContent('The driver is on the way')
+    expect(items[0]).toHaveTextContent('Depot East')
+    expect(items[1]).toHaveTextContent('Iets nieuws')
+    expect(screen.queryByText('No tracking updates yet.')).not.toBeInTheDocument()
+  })
+
+  it('reads the carrier’s history before the statuses (the read may bring a new status)', async () => {
+    const order: string[] = []
+    vi.mocked(shippingApi.listShipmentCarrierEvents).mockImplementation(async () => { order.push('carrier'); return [] })
+    vi.mocked(shippingApi.listShipmentTrackingEvents).mockImplementation(async () => { order.push('statuses'); return [] })
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment()} />)
+
+    expect(await screen.findByText('No tracking updates yet.')).toBeInTheDocument()
+    expect(order).toEqual(['carrier', 'statuses'])
+  })
+
+  it('still shows the statuses when the carrier history fails', async () => {
+    vi.mocked(shippingApi.listShipmentCarrierEvents).mockRejectedValue(new Error('down'))
+    vi.mocked(shippingApi.listShipmentTrackingEvents).mockResolvedValue([
+      { id: 'e1', shipment_id: 'ship-1', status: 3, status_main: 'handed_to_carrier', status_label: 'x', source: 'webhook', occurred_at: '2026-12-29T12:00:00Z' },
+    ])
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment()} />)
+
+    expect(await screen.findByText('Enroute - handed to carrier')).toBeInTheDocument()
+  })
+
+  it('shows the pickup point with a map link', async () => {
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({
+      status: 8,
+      pickup_point: {
+        name: 'Corner shop', street: 'Main street', number: '12', number_suffix: '', postal_code: '1234 AB', city: 'ENSCHEDE',
+        country: 'NL', address_line: 'Main street 12, 1234 AB ENSCHEDE', map_url: 'https://maps.example/x',
+      },
+    })} />)
+
+    expect(await screen.findByText(/Pickup point: Corner shop, Main street 12, 1234 AB ENSCHEDE/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Map' })).toHaveAttribute('href', 'https://maps.example/x')
   })
 })

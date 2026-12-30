@@ -1,6 +1,6 @@
 import type {
   APIResponse, Shipment, ShippingSettingsResult, ShippingConnectionSettings, ShippingCarrierOverride, CreateShipmentInput,
-  MyParcelFulfilmentOrder, OwnLabelRequest, RecipientAddress, ShipmentTrackingEvent, DeliveryPriceOption, ShippingConnections,
+  MyParcelFulfilmentOrder, OwnLabelRequest, RecipientAddress, ShipmentTrackingEvent, CarrierEvent, DeliveryPriceOption, ShippingConnections,
   ShippingAddresses, UpdateShippingAddressesInput, PostNLAccount, UpdatePostNLAccountInput,
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
@@ -182,6 +182,14 @@ export function cancelShipment(token: string, shipmentId: string): Promise<Cance
 
 export function listShipmentTrackingEvents(token: string, shipmentId: string): Promise<ShipmentTrackingEvent[]> {
   return request(`${base()}/shipments/${shipmentId}/tracking-events`, { method: 'GET' }, token)
+}
+
+// listShipmentCarrierEvents is the shipment's history as its carrier tells
+// it, newest first (#407). The server asks the carrier first when the
+// shipment is due a read, so opening the shipment shows what happened
+// between webhooks.
+export function listShipmentCarrierEvents(token: string, shipmentId: string): Promise<CarrierEvent[]> {
+  return request(`${base()}/shipments/${shipmentId}/carrier-events`, { method: 'GET' }, token)
 }
 
 // refreshShipmentTracking is the timeline's "fetch more info from

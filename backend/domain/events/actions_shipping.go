@@ -13,6 +13,10 @@ var (
 	// deliver (#387). Never a message of its own.
 	ShipmentDeliveryWindowChanged = defineAction("shipping.shipment.delivery_window_changed",
 		"The carrier gave a new expected delivery time for a shipment (MyParcel's delivery_moment), read with its status. It sends no message of its own: the parcel messages show it. data: sales_order_id. changes: delivery_window_start, delivery_window_end (RFC 3339, in the delivery address's time zone), delivery_window_type (expected or estimated).")
+	// ShipmentPickupPointChanged: the carrier named the pickup point a
+	// parcel waits at (#407). Never a message of its own.
+	ShipmentPickupPointChanged = defineAction("shipping.shipment.pickup_point_changed",
+		"The carrier named the pickup point a shipment waits at (MyParcel's location at status 8, with a full address), read with its status. It sends no message of its own: \"Ready at the pickup point\" shows it. data: sales_order_id. changes: pickup_point_name, pickup_point_address.")
 	ShipmentCancelled = defineAction("shipping.shipment.cancelled",
 		"A shipment was cancelled in CommerceOS so a corrected one can be made. data: sales_order_id, deleted_on_carrier (false when the carrier refused, so its label may still exist), note.")
 	FulfilmentOrderExported = defineAction("shipping.fulfilment_order.exported",

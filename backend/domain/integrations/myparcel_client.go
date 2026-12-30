@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/adirkuhn/commerceos/domain/deliverywindow"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 )
 
 // MyParcelAddress is a shipment's structured recipient address -- the shape
@@ -154,6 +155,12 @@ type TrackTraceResult struct {
 	// (MyParcel's tracktrace `code`, e.g. DPD "03", PostNL "J05"): what a
 	// status means can depend on it (#406). Empty when none is given.
 	CarrierEventCode string
+	// CarrierEvents is the carrier's events, the current one first, then
+	// the earlier ones newest first (#407); none when it gives none.
+	CarrierEvents []tracking.Event
+	// Location is the place the carrier names for the current event: at
+	// a pickup point, the pickup point (#407). Nil when none.
+	Location *tracking.Address
 }
 
 // WebhookSubscription is one currently-registered MyParcel webhook

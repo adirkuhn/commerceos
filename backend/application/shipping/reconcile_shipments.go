@@ -53,6 +53,8 @@ type ReconcileShipmentsUseCase struct {
 	// stages tells the customer each new stage of the parcel (#343); nil
 	// tells none.
 	stages shippingDomain.MessageStageRepository
+	// carrierEvents keeps the carrier's own events (#407); nil keeps none.
+	carrierEvents shippingDomain.CarrierEventRepository
 }
 
 // WithMessageStages has each status update that brings a shipment to a
@@ -143,15 +145,33 @@ func (uc *ReconcileShipmentsUseCase) Execute(ctx context.Context, connectionID s
 					result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: save delivery window: %v", s.ID, err))
 				}
 			}
+			// The carrier may have new events under the same status, or one
+			// that brings a stage (DPD "03" at 5, #406/#407).
+			if uc.carrierEvents != nil {
+				err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+					return recordSameStatus(ctx, uc.shipmentRepo, uc.outboxRepo,
+						statusExtras{stages: uc.stages, carrierEvents: uc.carrierEvents}, s, tt, time.Now())
+				})
+				if err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: record carrier events: %v", s.ID, err))
+				}
+			}
 			continue // nothing else changed -- still touch nothing, just confirms it's genuinely stalled, not missed
 		}
 		barcode := fetchBarcodeIfMissing(ctx, client, s)
 		if _, err := applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-			s, tt, shippingDomain.StatusEventSourceReconciliation, barcode, uc.outboxRepo, uc.stages); err != nil {
+			s, tt, shippingDomain.StatusEventSourceReconciliation, barcode, uc.outboxRepo, statusExtras{stages: uc.stages, carrierEvents: uc.carrierEvents}); err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: apply update: %v", s.ID, err))
 			continue
 		}
 		result.Updated++
 	}
 	return result, nil
+}
+
+// WithCarrierEvents keeps the carrier's own events with each status it
+// reads (#407).
+func (uc *ReconcileShipmentsUseCase) WithCarrierEvents(repo shippingDomain.CarrierEventRepository) *ReconcileShipmentsUseCase {
+	uc.carrierEvents = repo
+	return uc
 }

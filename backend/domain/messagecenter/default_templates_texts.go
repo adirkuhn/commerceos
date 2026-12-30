@@ -7,6 +7,8 @@ type layoutTexts struct {
 	greeting, order, product, quantity, total, subtotal, shipping, orderTotal, shippingTo, track string
 	// expected says when the parcel is expected (#387).
 	expected string
+	// pickupMap is the pickup point's map link (#407).
+	pickupMap string
 	// changes are the packing changes messages' labels (filled from
 	// itemsChangedTextsByLocale).
 	changes changesLabels
@@ -39,7 +41,8 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 		layout: layoutTexts{
 			greeting: "Hi {{customer_first_name}},", order: "Order", product: "Product", quantity: "Qty", total: "Total",
 			subtotal: "Subtotal", shipping: "Shipping", orderTotal: "Total", shippingTo: "Shipping to", track: "Track your package",
-			expected: expectedDeliveryByLocale[locale.English],
+			expected:  expectedDeliveryByLocale[locale.English],
+			pickupMap: "Show on the map",
 		},
 		orderConfirmation: messageTexts{
 			name: "Order confirmation", description: "Sent to the customer when they place an order in your store: items, totals and shipping address.", subject: "Order #{{order_number}} confirmed",
@@ -67,7 +70,8 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 		layout: layoutTexts{
 			greeting: "Olá {{customer_first_name}},", order: "Pedido", product: "Produto", quantity: "Qtd", total: "Total",
 			subtotal: "Subtotal", shipping: "Frete", orderTotal: "Total", shippingTo: "Entregar em", track: "Rastrear seu pacote",
-			expected: expectedDeliveryByLocale[locale.Portuguese],
+			expected:  expectedDeliveryByLocale[locale.Portuguese],
+			pickupMap: "Ver no mapa",
 		},
 		orderConfirmation: messageTexts{
 			name: "Confirmação do pedido", description: "Enviado ao cliente quando ele faz um pedido na sua loja: itens, totais e endereço de entrega.", subject: "Pedido #{{order_number}} confirmado",
@@ -95,7 +99,8 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 		layout: layoutTexts{
 			greeting: "Hoi {{customer_first_name}},", order: "Bestelling", product: "Product", quantity: "Aantal", total: "Totaal",
 			subtotal: "Subtotaal", shipping: "Verzending", orderTotal: "Totaal", shippingTo: "Verzenden naar", track: "Volg je pakket",
-			expected: expectedDeliveryByLocale[locale.Dutch],
+			expected:  expectedDeliveryByLocale[locale.Dutch],
+			pickupMap: "Bekijk op de kaart",
 		},
 		orderConfirmation: messageTexts{
 			name: "Orderbevestiging", description: "Naar de klant zodra die een bestelling plaatst in je winkel: artikelen, totalen en verzendadres.", subject: "Bestelling #{{order_number}} bevestigd",

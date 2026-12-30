@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/adirkuhn/commerceos/domain/deliverywindow"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 )
 
 type LabelResult struct {
@@ -26,6 +27,12 @@ type TrackTraceResult struct {
 	DeliveryWindow *deliverywindow.Window
 	// CarrierEventCode is the carrier's code for the current event (#406).
 	CarrierEventCode string
+	// CarrierEvents is the carrier's events, the current one first, then
+	// the history newest first (#407).
+	CarrierEvents []tracking.Event
+	// Location is the place the carrier names for the current event; at a
+	// pickup point, the pickup point (#407). Nil when none.
+	Location *tracking.Address
 }
 
 // GetLabel fetches a shipment's label. format is "pdf" or "zpl" -- see
@@ -86,6 +93,12 @@ type trackTraceEnvelope struct {
 			// a string in every answer seen, raw so a number or an odd
 			// shape never fails the status.
 			Code json.RawMessage `json:"code"`
+			// The current event's description, time and place, and the
+			// earlier events (#407). Raw: an odd shape is left out.
+			Description *string         `json:"description"`
+			Time        *string         `json:"time"`
+			Location    json.RawMessage `json:"location"`
+			History     json.RawMessage `json:"history"`
 		} `json:"tracktraces"`
 	} `json:"data"`
 }
@@ -122,5 +135,7 @@ func (c *Client) getTrackTrace(ctx context.Context, path string) (TrackTraceResu
 	return TrackTraceResult{
 		StatusCode: tt.Status.Current, StatusMain: tt.Status.Main, TrackingURL: tt.LinkConsumerPortal,
 		DeliveryWindow: parseDeliveryWindow(tt.DeliveryMoment, kind), CarrierEventCode: parseEventCode(tt.Code),
+		CarrierEvents: parseCarrierEvents(rawEvent{Code: tt.Code, Description: tt.Description, Time: tt.Time, Location: tt.Location}, tt.Status.Current, tt.History),
+		Location:      parseLocation(tt.Location),
 	}, nil
 }

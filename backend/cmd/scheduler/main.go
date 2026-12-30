@@ -651,7 +651,8 @@ func main() {
 		db, repositories.NewShipmentRepo(db), repositories.NewShipmentStatusEventRepo(db),
 		connRepo, salesOrderRepo, carriers.NewDefaultRegistry(), cfg.IntegrationsEncryptionSecret,
 		outboxRepo,
-	).WithMessageStages(repositories.NewShipmentMessageStageRepo())
+	).WithMessageStages(repositories.NewShipmentMessageStageRepo()).
+		WithCarrierEvents(repositories.NewCarrierEventRepo())
 
 	applyShipmentFulfillmentSignalUC := shippingapp.NewApplyShipmentFulfillmentSignalUseCase(db, salesOrderRepo, updateSalesOrderUC)
 	shipmentFulfillmentSignalConsumer := consumers.NewShipmentFulfillmentSignalConsumer(processedEventRepo, applyShipmentFulfillmentSignalUC, js)

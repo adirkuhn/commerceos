@@ -301,7 +301,10 @@
     "failedFetch": "Não foi possível consultar a transportadora",
     "failedLoad": "Não foi possível carregar o rastreamento",
     "fetching": "Consultando…",
+    "history": "Histórico da transportadora",
     "loading": "Carregando rastreamento…",
+    "map": "Mapa",
+    "pickupPoint": "Ponto de retirada: {{name}}, {{address}}",
     "refresh": "Atualizar pela transportadora",
     "own": {
       "cancelConfirm": "Cancelar etiqueta",

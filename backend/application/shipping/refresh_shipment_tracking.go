@@ -28,6 +28,8 @@ type RefreshShipmentTrackingUseCase struct {
 	salesOrderRepo  omsDomain.SalesOrderRepository
 	carrierFactory  integrationsDomain.CarrierClientFactory
 	encSecret       string
+	// carrierEvents keeps the carrier's own events (#407); nil keeps none.
+	carrierEvents shippingDomain.CarrierEventRepository
 }
 
 func NewRefreshShipmentTrackingUseCase(
@@ -77,9 +79,16 @@ func (uc *RefreshShipmentTrackingUseCase) Execute(ctx context.Context, shipmentI
 	barcode := fetchBarcodeIfMissing(ctx, client, shipment)
 
 	event, err := applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-		shipment, tt, shippingDomain.StatusEventSourceManual, barcode, nil, nil)
+		shipment, tt, shippingDomain.StatusEventSourceManual, barcode, nil, statusExtras{carrierEvents: uc.carrierEvents})
 	if err != nil {
 		return shippingDomain.ShipmentStatusEvent{}, fmt.Errorf("refreshShipmentTracking: %w", err)
 	}
 	return event, nil
+}
+
+// WithCarrierEvents keeps the carrier's own events with each status it
+// reads (#407).
+func (uc *RefreshShipmentTrackingUseCase) WithCarrierEvents(repo shippingDomain.CarrierEventRepository) *RefreshShipmentTrackingUseCase {
+	uc.carrierEvents = repo
+	return uc
 }

@@ -1,0 +1,19 @@
+{"data":{"tracktraces":[{
+  "shipment_id": 123,
+  "code": "J02",
+  "description": "Zending beschikbaar op PostNL locatie",
+  "time": "2026-12-30 16:48:55",
+  "delayed": false,
+  "status": {"current": 8, "main": "delivered", "final": false},
+  "location": {"name": "Corner shop PpP", "street": "Main street", "number": "12", "number_suffix": "a", "postal_code": "1234 AB", "city": "ENSCHEDE", "cc": "NL", "longitude": 6.89, "latitude": 52.22},
+  "pickup": null,
+  "delivery_moment": {"start": {"date": "2026-12-30 15:00:00.000000", "timezone_type": 3, "timezone": "Europe/Amsterdam"}, "end": {"date": "2026-12-30 23:59:59.000000", "timezone_type": 3, "timezone": "Europe/Amsterdam"}},
+  "delivery_moment_type": "expected",
+  "history": [
+    {"code": "K70", "status": 5, "main": null, "description": "We hebben u gemist, zending gaat naar een PostNL locatie", "time": "2026-12-30 15:15:12", "delayed": false, "location": {"name": "Depot East", "city": null, "filled": ["name"]}},
+    {"code": "J05", "status": 5, "main": "distribution", "description": "Bezorger is onderweg", "time": "2026-12-30 11:08:18", "delayed": false, "location": {"name": "Depot East", "city": null, "filled": ["name"]}},
+    {"code": "J01", "status": 4, "main": "sorting", "description": "Zending gesorteerd in sorteercentrum", "time": "2026-12-30 09:50:45", "delayed": false, "location": {"name": "SORTEERCENTRUM", "city": null, "filled": ["name"]}},
+    {"code": "B01", "status": 3, "main": "handed_to_carrier", "description": "Zending is ontvangen door PostNL", "time": "2026-12-29 13:33:19", "delayed": false, "location": {"name": "Amsterdam-Office", "city": null, "filled": ["name"]}},
+    {"code": "A01", "status": 2, "main": "registered", "description": "De zending is aangemeld en wordt volgbaar", "time": "2026-12-29 13:29:04", "delayed": false, "location": null}
+  ]
+}]}}

@@ -4,15 +4,19 @@ import { useTranslation } from 'react-i18next'
 import { myParcelStatusText } from '../shipping/myParcelStatusText'
 import { cancelOutcomeText, outcomeOfCancelResult, outcomeOfShipment } from '../shipping/cancelOutcomeText'
 import * as shippingApi from '../shipping/api'
-import type { Shipment, ShipmentTrackingEvent } from '../shipping/types'
+import type { CarrierEvent, Shipment, ShipmentTrackingEvent } from '../shipping/types'
+import { carrierEventText } from '../shipping/carrierEventText'
 import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/carrierLabel'
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
 import { deliveryWindowParts } from '../format/deliveryWindow'
 
-// One shipment's carrier/barcode header plus its full tracking timeline
-// (newest first) and a "Refresh from provider" button -- fetches the
+// One shipment's carrier/barcode header plus its history as the carrier
+// tells it (#407: newest first, with the place when known; the server asks
+// the carrier first when it is due a read, so opening shows what happened
+// between webhooks), the pickup point when known, the statuses timeline
+// when the carrier gave no history, and a "Refresh from provider" button -- fetches the
 // shipment's current status right now instead of waiting for the next
 // webhook/reconciliation tick, and saves it as a new timeline entry (see
 // RefreshShipmentTrackingUseCase). A shipment no outside carrier tracks
@@ -23,6 +27,7 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
   const { t: tShipping } = useTranslation('shipping')
   const { confirm, confirmDialog } = useConfirm()
   const [events, setEvents] = useState<ShipmentTrackingEvent[]>([])
+  const [carrierEvents, setCarrierEvents] = useState<CarrierEvent[]>([])
   const { tracking } = shipmentCarrierCapabilities(shipment.carrier)
   const cancelWords = tracking ? 'tracking' : 'tracking.own'
   const [loading, setLoading] = useState(tracking)
@@ -34,7 +39,11 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
   const load = useCallback(() => {
     if (!tracking) return
     setLoading(true)
-    shippingApi.listShipmentTrackingEvents(token, shipment.id)
+    // The carrier's history first: reading it may bring a new status.
+    shippingApi.listShipmentCarrierEvents(token, shipment.id)
+      .then(setCarrierEvents)
+      .catch(() => setCarrierEvents([]))
+      .then(() => shippingApi.listShipmentTrackingEvents(token, shipment.id))
       .then(setEvents)
       .catch(err => setError(apiErrorText(err) ?? t('tracking.failedLoad')))
       .finally(() => setLoading(false))
@@ -133,11 +142,35 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
             { ...deliveryWindowParts(shipment.delivery_window, i18n.language) })}
         </p>
       )}
+      {shipment.pickup_point && (
+        <p className="text-ink-2">
+          {t('tracking.pickupPoint', { name: shipment.pickup_point.name, address: shipment.pickup_point.address_line })}
+          {' · '}
+          <a
+            href={shipment.pickup_point.map_url}
+            target="_blank" rel="noreferrer" className="text-accent hover:underline"
+          >
+            {t('tracking.map')}
+          </a>
+        </p>
+      )}
       {cancelText && <p className="text-warning">{cancelText}</p>}
       {error && <p className="text-danger">{error}</p>}
 
       {!tracking ? null : loading ? (
         <p className="text-ink-4">{t('tracking.loading')}</p>
+      ) : carrierEvents.length > 0 ? (
+        <ul className="space-y-1" aria-label={t('tracking.history')}>
+          {carrierEvents.map(e => (
+            <li key={`${e.code}-${e.occurred_at}`} className="flex justify-between gap-3 text-ink-3">
+              <span className="text-ink">
+                {carrierEventText(tShipping, shipment.carrier, e.code, e.description)}
+                {e.place && <span className="text-ink-4"> · {e.place}</span>}
+              </span>
+              <span className="shrink-0">{formatDateTime(e.occurred_at)}</span>
+            </li>
+          ))}
+        </ul>
       ) : events.length === 0 ? (
         <p className="text-ink-4">{t('tracking.empty')}</p>
       ) : (

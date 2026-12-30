@@ -72,6 +72,7 @@ vi.mock('../../shipping/api', () => ({
   getShipmentLabel: vi.fn(),
   listShipmentsForOrder: vi.fn(),
   listShipmentTrackingEvents: vi.fn(),
+  listShipmentCarrierEvents: vi.fn(),
   refreshShipmentTracking: vi.fn(),
   cancelShipment: vi.fn(),
 }))
@@ -184,6 +185,7 @@ beforeEach(() => {
   vi.mocked(shippingApi.getShippingSettings).mockResolvedValue({ settings: null, carrier_overrides: [] })
   vi.mocked(shippingApi.listShipmentsForOrder).mockResolvedValue([])
   vi.mocked(shippingApi.listShipmentTrackingEvents).mockResolvedValue([])
+  vi.mocked(shippingApi.listShipmentCarrierEvents).mockResolvedValue([])
   // openLabel.ts's blob->new-tab flow -- jsdom has no real implementation.
   URL.createObjectURL = vi.fn(() => 'blob:mock-url')
 })

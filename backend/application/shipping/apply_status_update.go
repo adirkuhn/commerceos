@@ -81,7 +81,7 @@ func applyStatusUpdate(
 	source shippingDomain.StatusEventSource,
 	barcode string,
 	outboxRepo outbox.Repository,
-	stages shippingDomain.MessageStageRepository,
+	extras statusExtras,
 ) (shippingDomain.ShipmentStatusEvent, error) {
 	shipmentID, salesOrderID := shipment.ID, shipment.SalesOrderID
 	event := shippingDomain.ShipmentStatusEvent{
@@ -95,6 +95,11 @@ func applyStatusUpdate(
 		if err := statusEventRepo.Append(ctx, &event); err != nil {
 			return err
 		}
+		// Before the stage is told: "Ready at the pickup point" reads the
+		// pickup point (#407).
+		if err := recordCarrierTracking(ctx, shipmentRepo, extras.carrierEvents, outboxRepo, shipment, tt, event.OccurredAt); err != nil {
+			return err
+		}
 		if outboxRepo == nil {
 			return nil
 		}
@@ -106,7 +111,7 @@ func applyStatusUpdate(
 		if err := saveDeliveryWindow(ctx, shipmentRepo, outboxRepo, shipment, tt.DeliveryWindow); err != nil {
 			return err
 		}
-		return tellStage(ctx, stages, outboxRepo, shipmentID, salesOrderID, shipment.Carrier, tt)
+		return tellStage(ctx, extras.stages, outboxRepo, shipmentID, salesOrderID, shipment.Carrier, tt)
 	})
 	return event, err
 }

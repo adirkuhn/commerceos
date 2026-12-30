@@ -53,6 +53,31 @@ Not every carrier fills it in, and not from the same status: check a real PostNL
 
 Templates you never edited get the new sentence by themselves, and the "Out for delivery" words that say "today" only with a window for today; edited ones keep their words.
 
+## Pickup point
+
+When a parcel goes to a pickup point, "Ready at the pickup point" names it, by email and WhatsApp: the point's name and address, and in the email a link to a map.
+
+- CommerceOS takes the point from the carrier's answer at status 8, only when it has a street, postal code and city. A sorting centre or a depot (the carrier names them with no address) is never shown as the pickup point.
+- PostNL gives it after a failed delivery. DPD gives no address, so a DPD message keeps the tracking link, which shows where.
+- The point is kept on the shipment (`shipments.pickup_point_*`), shown on the order's shipment, and recorded as `shipping.shipment.pickup_point_changed`.
+- Without a point the message reads as before: no empty line or heading.
+- Your own templates can use `pickup_name`, `pickup_address` (on one line) and `pickup_map_url`, all empty when the point is unknown or the stage is another one:
+
+  ```text
+  {{#pickup_name}}{{pickup_name}}, {{pickup_address}}{{/pickup_name}}
+  ```
+
+Templates you never edited get the point by themselves; edited ones keep their words.
+
+## Carrier history on the order
+
+The order's shipment shows the parcel's history as the carrier tells it, newest first: what happened, where when the carrier says, and when, in your time. The events PostNL and DPD send are translated; any other shows the carrier's own (Dutch) words.
+
+- Every status read keeps the carrier's events, each once (the same code at the same time is the same event).
+- The carrier sends no notice for events that keep the status (DPD's *out for delivery* comes under the same status as *on its way*). So opening the shipment asks the carrier first, at most once every 2 minutes, and not again for a parcel delivered and read since. What it finds counts as a status read: a new status, or DPD's *out for delivery*, sends its message.
+- The carrier failing never stops the page: it shows what is stored.
+- The emails do not carry the history: it is soon out of date. They keep the tracking link.
+
 ## Never twice, never backwards
 
 - One message per parcel and stage. A repeated carrier webhook, the hourly check with the carrier, or a refresh never sends it again.

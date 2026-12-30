@@ -33,6 +33,7 @@ import (
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	taxDomain "github.com/adirkuhn/commerceos/domain/tax"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 	"github.com/adirkuhn/commerceos/domain/vat"
 )
 
@@ -552,6 +553,12 @@ func (s *stubShipmentRepo) MarkCancelled(_ context.Context, _ string, _ time.Tim
 	return nil
 }
 func (s *stubShipmentRepo) SaveDeliveryWindow(context.Context, string, deliverywindow.Window) error {
+	return nil
+}
+func (s *stubShipmentRepo) SavePickupPoint(context.Context, string, tracking.Address) error {
+	return nil
+}
+func (s *stubShipmentRepo) MarkCarrierEventsRead(context.Context, string, time.Time) error {
 	return nil
 }
 

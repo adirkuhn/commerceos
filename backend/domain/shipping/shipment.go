@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	"github.com/adirkuhn/commerceos/domain/errs"
+	"github.com/adirkuhn/commerceos/domain/tracking"
 	neturl "net/url"
 	"strings"
 	"time"
@@ -223,6 +224,13 @@ type Shipment struct {
 	// (#387); nil when it never said. A later status without one keeps it.
 	DeliveryWindow *deliverywindow.Window
 
+	// PickupPoint is where the parcel waits to be picked up, as the carrier
+	// named it at status 8 with a full address (#407); nil when unknown.
+	PickupPoint *tracking.Address
+	// CarrierEventsReadAt is when the carrier's events were last read
+	// (#407): opening the shipment asks again only after a short while.
+	CarrierEventsReadAt *time.Time
+
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -366,4 +374,25 @@ func urlEncodeForTrackingTemplate(s string) string {
 // page's Packed tab), newest first per order; cancelled ones included.
 type ShipmentsByOrders interface {
 	FindBySalesOrderIDs(ctx context.Context, salesOrderIDs []string) ([]Shipment, error)
+}
+
+// CarrierEventsReadInterval is how long a read of the carrier's events
+// (#407) lasts: opening the shipment within it shows what is stored.
+const CarrierEventsReadInterval = 2 * time.Minute
+
+// CarrierEventsDue reports whether opening the shipment at now should ask
+// the carrier for its events: a carrier tracks it, it is not cancelled,
+// they were not read within CarrierEventsReadInterval, and a parcel
+// delivered or picked up (7, 9) was not read since its last change.
+func (s Shipment) CarrierEventsDue(now time.Time) bool {
+	if s.ExternalShipmentID == "" || s.CancelledAt != nil {
+		return false
+	}
+	if s.CarrierEventsReadAt == nil {
+		return true
+	}
+	if s.Status == 7 || s.Status == 9 {
+		return s.CarrierEventsReadAt.Before(s.UpdatedAt)
+	}
+	return now.Sub(*s.CarrierEventsReadAt) >= CarrierEventsReadInterval
 }

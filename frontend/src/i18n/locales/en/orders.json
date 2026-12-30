@@ -298,7 +298,10 @@
     "failedFetch": "Failed to fetch from provider",
     "failedLoad": "Failed to load tracking",
     "fetching": "Fetching…",
+    "history": "Carrier history",
     "loading": "Loading tracking…",
+    "map": "Map",
+    "pickupPoint": "Pickup point: {{name}}, {{address}}",
     "refresh": "Refresh from provider",
     "own": {
       "cancelConfirm": "Cancel label",

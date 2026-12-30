@@ -86,6 +86,31 @@ export interface Shipment {
   // When the carrier last said it expects to deliver (#387); absent when
   // it never said.
   delivery_window?: DeliveryWindow | null
+  // Where the parcel waits to be picked up, as the carrier named it (#407);
+  // absent when unknown. Never a sorting centre or depot.
+  pickup_point?: PickupPoint | null
+}
+
+export interface PickupPoint {
+  name: string
+  street: string
+  number: string
+  number_suffix: string
+  postal_code: string
+  city: string
+  country: string
+  address_line: string
+  map_url: string
+}
+
+// One of the carrier's own events (#407): its code, MyParcel status, its
+// own (Dutch) words, the place when known. See backend domain/tracking.
+export interface CarrierEvent {
+  code: string
+  status: number
+  description: string
+  place: string
+  occurred_at: string
 }
 
 // An expected delivery time: start and end with the delivery address's

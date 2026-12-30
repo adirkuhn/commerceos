@@ -144,7 +144,7 @@ func shipmentToResponse(s shippingDomain.Shipment) genshipping.Shipment {
 		Barcode: &s.Barcode, Status: &status, StatusMain: &s.StatusMain, TrackingUrl: &s.TrackingURL, LabelFormat: &s.LabelFormat,
 		CreatedAt: &s.CreatedAt, CancelledAt: s.CancelledAt, CancelNote: &s.CancelNote,
 		CancelDeletedOnCarrier: cancelDeletedOnCarrier(s), CancelCarrierError: cancelCarrierError(s), CancelLabelKept: cancelLabelKept(s),
-		DeliveryWindow: deliveryWindowResponse(s.DeliveryWindow),
+		DeliveryWindow: deliveryWindowResponse(s.DeliveryWindow), PickupPoint: pickupPointResponse(s.PickupPoint),
 		Recipient: &genshipping.RecipientAddress{
 			Person: s.RecipientPerson, Company: &s.RecipientCompany, Street: s.RecipientStreet,
 			Number: &s.RecipientNumber, NumberSuffix: &s.RecipientNumberSuffix, PostalCode: &s.RecipientPostalCode,

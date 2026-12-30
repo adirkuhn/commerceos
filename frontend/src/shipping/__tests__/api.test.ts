@@ -239,3 +239,14 @@ describe('createOwnDeliveryLabel', () => {
     expect(vi.mocked(fetch).mock.calls[0][1]?.body).toBeUndefined()
   })
 })
+
+describe('listShipmentCarrierEvents', () => {
+  it('gets the shipment’s carrier history', async () => {
+    const events = [{ code: '03', status: 5, description: 'Onderweg voor uitlevering', place: '', occurred_at: '2026-12-30T07:44:36Z' }]
+    mockFetch(events)
+    expect(await api.listShipmentCarrierEvents(TOKEN, 's-1')).toEqual(events)
+    const [url, init] = vi.mocked(fetch).mock.calls[0]
+    expect(String(url)).toMatch(/\/shipping\/shipments\/s-1\/carrier-events$/)
+    expect(init?.method).toBe('GET')
+  })
+})

@@ -32,8 +32,8 @@ var shipmentTextsByLocale = map[locale.Locale]shipmentTexts{
 		pickupReady: messageTexts{
 			name: "Ready at the pickup point", description: "Sent to the customer when the parcel is waiting at a pickup point.",
 			subject: "Order #{{order_number}} is ready for pickup", heading: "Your order is waiting for you",
-			intro: "Your order #{{order_number}} is at a {{carrier}} pickup point. Bring the barcode below to pick it up; the tracking link shows where.",
-			text:  joinLines("Hi {{customer_first_name}}, your order #{{order_number}} from {{store_name}} is waiting for you at a {{carrier}} pickup point.", trackLine("Where to pick it up")),
+			intro: "Your order #{{order_number}} is at a {{carrier}} pickup point. Bring the barcode below to pick it up{{#pickup_name}}:{{/pickup_name}}{{^pickup_name}}; the tracking link shows where.{{/pickup_name}}",
+			text:  joinLines("Hi {{customer_first_name}}, your order #{{order_number}} from {{store_name}} is waiting for you at a {{carrier}} pickup point.", "{{#pickup_name}}{{pickup_name}}, {{pickup_address}}\n{{/pickup_name}}"+trackLine("Where to pick it up")),
 		},
 		delivered: messageTexts{
 			name: "Order delivered", description: "Sent to the customer when the parcel is delivered.",
@@ -64,8 +64,8 @@ var shipmentTextsByLocale = map[locale.Locale]shipmentTexts{
 		pickupReady: messageTexts{
 			name: "Pronto no ponto de retirada", description: "Enviado ao cliente quando o pacote está esperando num ponto de retirada.",
 			subject: "Pedido #{{order_number}} pronto para retirada", heading: "Seu pedido está esperando por você",
-			intro: "Seu pedido #{{order_number}} está num ponto de retirada da {{carrier}}. Leve o código abaixo para retirar; o link de rastreio mostra onde.",
-			text:  joinLines("Olá {{customer_first_name}}, seu pedido #{{order_number}} da {{store_name}} está esperando por você num ponto de retirada da {{carrier}}.", trackLine("Onde retirar")),
+			intro: "Seu pedido #{{order_number}} está num ponto de retirada da {{carrier}}. Leve o código abaixo para retirar{{#pickup_name}}:{{/pickup_name}}{{^pickup_name}}; o link de rastreio mostra onde.{{/pickup_name}}",
+			text:  joinLines("Olá {{customer_first_name}}, seu pedido #{{order_number}} da {{store_name}} está esperando por você num ponto de retirada da {{carrier}}.", "{{#pickup_name}}{{pickup_name}}, {{pickup_address}}\n{{/pickup_name}}"+trackLine("Onde retirar")),
 		},
 		delivered: messageTexts{
 			name: "Pedido entregue", description: "Enviado ao cliente quando o pacote é entregue.",
@@ -96,8 +96,8 @@ var shipmentTextsByLocale = map[locale.Locale]shipmentTexts{
 		pickupReady: messageTexts{
 			name: "Klaar bij het afhaalpunt", description: "Naar de klant zodra het pakket bij een afhaalpunt ligt.",
 			subject: "Bestelling #{{order_number}} ligt klaar om op te halen", heading: "Je bestelling ligt voor je klaar",
-			intro: "Je bestelling #{{order_number}} ligt bij een afhaalpunt van {{carrier}}. Neem de code hieronder mee om hem op te halen; de track & trace-link laat zien waar.",
-			text:  joinLines("Hoi {{customer_first_name}}, je bestelling #{{order_number}} van {{store_name}} ligt voor je klaar bij een afhaalpunt van {{carrier}}.", trackLine("Waar ophalen")),
+			intro: "Je bestelling #{{order_number}} ligt bij een afhaalpunt van {{carrier}}. Neem de code hieronder mee om hem op te halen{{#pickup_name}}:{{/pickup_name}}{{^pickup_name}}; de track & trace-link laat zien waar.{{/pickup_name}}",
+			text:  joinLines("Hoi {{customer_first_name}}, je bestelling #{{order_number}} van {{store_name}} ligt voor je klaar bij een afhaalpunt van {{carrier}}.", "{{#pickup_name}}{{pickup_name}}, {{pickup_address}}\n{{/pickup_name}}"+trackLine("Waar ophalen")),
 		},
 		delivered: messageTexts{
 			name: "Bestelling bezorgd", description: "Naar de klant zodra het pakket is bezorgd.",

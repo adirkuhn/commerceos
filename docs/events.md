@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-540 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+541 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -692,6 +692,7 @@ Payload (`events.EntityAction`):
 | `shipping.shipment.created` | action | A shipping label was created with the carrier (MyParcel). data: sales_order_id, connection_id, carrier, external_shipment_id, barcode, package_type, insured. | envelope |
 | `shipping.shipment.delivery_window_changed` | action | The carrier gave a new expected delivery time for a shipment (MyParcel's delivery_moment), read with its status. It sends no message of its own: the parcel messages show it. data: sales_order_id. changes: delivery_window_start, delivery_window_end (RFC 3339, in the delivery address's time zone), delivery_window_type (expected or estimated). | envelope |
 | `shipping.shipment.fulfillment_signal` | typed | ShipmentFulfillmentSignal is raised whenever inbound MyParcel activity implies a SalesOrder might need to advance -- both its Shipments API (shipment_status_change webhook, and ReconcileShipmentsUseCase's poll of the same API) and its separate Orders/Fulfilment API (order_status_change webhook's "processed" status) raise this same event instead of each deciding inline what it means for the order (see application/shipping.ApplyShipmentFulfillmentSignalUseCase, the one place that decision is made, consumed via infrastructure/consumers.ShipmentFulfillmentSignalConsumer). | `ShipmentFulfillmentSignal`: event_id, occurred_at, tenant_id, sales_order_id, kind, status_main, status_code |
+| `shipping.shipment.pickup_point_changed` | action | The carrier named the pickup point a shipment waits at (MyParcel's location at status 8, with a full address), read with its status. It sends no message of its own: "Ready at the pickup point" shows it. data: sales_order_id. changes: pickup_point_name, pickup_point_address. | envelope |
 | `shipping.shipment.stage_reached` | action | A shipment reached a stage the customer is told about (label created, with the carrier, out for delivery, at a pickup point, delivered, problem), once per shipment and stage, never after a later stage. data: sales_order_id, stage, status_code, status_main, message_key. | envelope |
 | `shipping.webhook_event.redispatched` | action | Someone retried dispatching a stored carrier/channel webhook. data: provider, topic, status (processed or failed), error. What the webhook itself changed raises its own events. | envelope |
 
