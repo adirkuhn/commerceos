@@ -116,6 +116,8 @@ DELETE /api/v1/document-layouts/:id -> settings.document_layouts.delete
 PUT /api/v1/document-layouts/:id -> settings.document_layouts.update
 POST /api/v1/document-layouts/:id/default -> settings.document_layouts.default
 POST /api/v1/document-layouts/preview -> settings.document_layouts.preview
+PUT /api/v1/email-look -> messages.email_look.update
+POST /api/v1/email-look/logo -> messages.email_look.update
 POST /api/v1/file-links -> read
 POST /api/v1/financial-years/:id/close -> finance.financial_years.close
 PUT /api/v1/financial-years/:id/income-tax/kia -> finance.income_tax_kia.update

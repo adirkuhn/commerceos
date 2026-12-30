@@ -307,7 +307,11 @@ func (s *Service) emailDocument(ctx context.Context, source mcDomain.SentEmailSo
 		return nil, err
 	}
 	if link != "" {
-		msg = withQuoteLink(msg, d, link)
+		look, err := s.emailLook(ctx)
+		if err != nil {
+			return nil, err
+		}
+		msg = withQuoteLink(msg, d, link, look)
 	}
 	pdf, err := s.render(ctx, d)
 	if err != nil {

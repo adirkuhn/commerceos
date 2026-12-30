@@ -89,6 +89,8 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		History:   appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outbox),
 		Receipts:  appmc.NewReadReceiptStamper(db, repositories.NewReadReceiptSettingsRepo(db)),
 		Outbox:    outbox,
+		// The quote email's button in the shop's colour (#387).
+		EmailLook: repositories.NewEmailLookRepo(),
 	})
 }
 

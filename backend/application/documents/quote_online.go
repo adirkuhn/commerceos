@@ -213,12 +213,44 @@ func (s *Service) newQuoteLink(ctx context.Context, id string) (string, error) {
 }
 
 // withQuoteLink is an email with the link to answer a quote online: in
-// its text where it names {link}, and as a button under it.
-func withQuoteLink(msg messaging.Message, d documents.Document, link string) messaging.Message {
+// its text where it names {link}, and as a button under it in the shop's
+// main colour (look, #387).
+func withQuoteLink(msg messaging.Message, d documents.Document, link string, look mcDomain.EmailLook) messaging.Message {
+	vars := look.Variables()
 	msg.HTMLBody = strings.ReplaceAll(msg.HTMLBody, html.EscapeString("{link}"), html.EscapeString(link))
-	msg.HTMLBody += fmt.Sprintf(`<p><a href="%s" style="display:inline-block;padding:10px 18px;border-radius:6px;background:#1f2937;color:#ffffff;text-decoration:none">%s</a></p>`+
-		`<p style="font-size:12px;color:#6b7280">%s</p>`, html.EscapeString(link), html.EscapeString(documents.QuoteLinkLabel(d.Language)), html.EscapeString(link))
+	msg.HTMLBody += fmt.Sprintf(`<p><a href="%s" style="display:inline-block;padding:10px 18px;border-radius:6px;background:%s;color:%s;text-decoration:none">%s</a></p>`+
+		`<p style="font-size:12px;color:#6b7280">%s</p>`, html.EscapeString(link), vars["brand_color"], vars["brand_text_color"],
+		html.EscapeString(documents.QuoteLinkLabel(d.Language)), html.EscapeString(link))
 	return msg
+}
+
+// emailLookReader is the shop's look in its emails
+// (domain/messagecenter.EmailLookRepository narrowed to reading).
+type emailLookReader interface {
+	Get(ctx context.Context) (mcDomain.EmailLook, error)
+}
+
+// WithEmailLook gives the quote email's button the shop's main colour
+// (#387).
+func (s *Service) WithEmailLook(l emailLookReader) *Service {
+	d := s.d
+	d.EmailLook = l
+	return &Service{d: d}
+}
+
+// emailLook is the shop's look, in its own transaction; the built-in one
+// when none is wired.
+func (s *Service) emailLook(ctx context.Context) (mcDomain.EmailLook, error) {
+	if s.d.EmailLook == nil {
+		return mcDomain.EmailLook{}, nil
+	}
+	var out mcDomain.EmailLook
+	err := tenant.WithTenant(ctx, s.d.DB, func(ctx context.Context) error {
+		var err error
+		out, err = s.d.EmailLook.Get(ctx)
+		return err
+	})
+	return out, err
 }
 
 // openQuote is the quote a link opens, in its shop's context; a wrong

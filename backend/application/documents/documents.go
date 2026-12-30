@@ -170,6 +170,9 @@ type Deps struct {
 	// Message-ID only.
 	Receipts receiptStamper
 	Outbox   eventrecord.Enqueuer
+	// EmailLook is the shop's look in its emails (#387): the quote
+	// email's button wears its colour. nil: the built-in look.
+	EmailLook emailLookReader
 	// Now is the time; nil is the clock's.
 	Now func() time.Time
 }

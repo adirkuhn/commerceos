@@ -732,7 +732,9 @@ func main() {
 		WithDocuments(events.PaymentRefundIssued{}.EventName(),
 			appdocuments.NewRefundCreditNote(db, repositories.NewSalesOrderRefundRepo(db), documentsUC)).
 		// Whether WooCommerce orders get the parcel messages (#343).
-		WithTrackingSettings(repositories.NewTrackingSettingsRepo())
+		WithTrackingSettings(repositories.NewTrackingSettingsRepo()).
+		// The shop's colour and logo in the built-in emails (#387).
+		WithEmailLook(repositories.NewEmailLookRepo())
 	for _, subject := range mcDomain.KnownTriggerSubjects() {
 		automationEngineConsumer := consumers.NewAutomationEngineConsumer(subject, processedEventRepo, evaluateAutomationRulesUC, js)
 		// JetStream durable names may not contain "." (see nats.go's
