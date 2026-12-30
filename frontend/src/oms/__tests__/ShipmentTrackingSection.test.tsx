@@ -88,3 +88,22 @@ describe('ShipmentTrackingSection for an own delivery label', () => {
     expect(await screen.findByText('Cancel this label?')).toBeInTheDocument()
   })
 })
+
+// #387: the carrier's expected delivery time, in the address's own zone.
+describe('ShipmentTrackingSection delivery window', () => {
+  it('shows the expected delivery time when the carrier gave one', async () => {
+    render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({
+      delivery_window: { start: '2026-07-15T17:15:00+02:00', end: '2026-07-15T19:45:00+02:00', type: 'expected', time_zone: 'Europe/Amsterdam' },
+    })} />)
+    expect(await screen.findByText('Expected delivery: Wednesday 15 July, 17:15–19:45')).toBeInTheDocument()
+  })
+
+  it('calls an estimate an estimate, and shows nothing without a window', async () => {
+    const { rerender } = render(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment({
+      delivery_window: { start: '2026-07-15T17:15:00+02:00', end: '2026-07-15T19:45:00+02:00', type: 'estimated', time_zone: 'Europe/Amsterdam' },
+    })} />)
+    expect(await screen.findByText('Estimated delivery: Wednesday 15 July, 17:15–19:45')).toBeInTheDocument()
+    rerender(<ShipmentTrackingSection token="t" onCancelled={vi.fn()} shipment={shipment()} />)
+    expect(screen.queryByText(/delivery:/)).toBeNull()
+  })
+})

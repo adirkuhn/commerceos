@@ -1,6 +1,6 @@
 # Parcel messages
 
-The customer hears about their parcel at each stage of its journey, once per parcel and stage, by email or WhatsApp as they chose ([Customer contact preferences](customer-contact.md)). Each message has the carrier, the barcode and the tracking link.
+The customer hears about their parcel at each stage of its journey, once per parcel and stage, by email or WhatsApp as they chose ([Customer contact preferences](customer-contact.md)). Each message has the carrier, the barcode and the tracking link, and the emails wear the shop's [email look](email-look.md).
 
 ## The messages
 
@@ -18,6 +18,25 @@ Message Center ▸ Templates has one built-in template per stage, each with its 
 The carrier's raw status decides the stage. A parcel at a pickup point says "delivered" as its main status, but gets the pickup message, and "Order delivered" once it is picked up.
 
 The words come in English, Dutch and Portuguese (Brazil); a message goes in the language of its order, else the customer's (see [Which language messages go in](customer-contact.md#which-language-messages-go-in)). Change the words or switch a rule off as with any template.
+
+## Expected delivery time
+
+When the carrier knows when it expects to deliver, "Out for delivery" and "Order shipped" say it, by email and WhatsApp: *Expected between 17:15 and 19:45*, or *Expected on Tuesday 19 February between 17:15 and 19:45* when it is not today. It is called expected, never guaranteed.
+
+- CommerceOS asks MyParcel for it with every status (`extra_info=delivery_moment`) and keeps the last window it got on the shipment (start, end, type and time zone, in `shipments.delivery_window_*`). A later status without a window keeps the last one. A missing or malformed window is no window, never an error; if MyParcel refuses the question, the status is read again without it, and the message goes without a time.
+- The times are the delivery address's: the time zone MyParcel gives with the window decides the times, whether it is today, and whether it has ended — not the shop's or the server's.
+- A window that has ended is left out, and the sentence never shows in "Ready at the pickup point", "Order delivered" or "Delivery problem". Without a window the messages read exactly as before: no empty sentence or line.
+- A changed window sends no second message: each stage is still told once. The change is recorded as `shipping.shipment.delivery_window_changed`.
+- The order's shipment shows the window (*Expected delivery: Wednesday 15 July, 17:15–19:45*), and the template editor's preview has sample times.
+- Your own templates can use the variables `delivery_date` (written out in the message's language, empty when today), `delivery_from` and `delivery_until`. All three are empty when no window is known, it has ended, or the stage is not one of the two above, so put the sentence in a section that shows only with a time:
+
+  ```text
+  {{#delivery_from}}Expected between {{delivery_from}} and {{delivery_until}}.{{/delivery_from}}
+  ```
+
+Not every carrier fills it in, and not from the same status: check a real PostNL parcel's `shipments.delivery_window_start` after it goes out.
+
+Templates you never edited get the new sentence by themselves; edited ones keep their words.
 
 ## Never twice, never backwards
 

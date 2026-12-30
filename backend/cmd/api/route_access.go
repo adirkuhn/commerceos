@@ -104,6 +104,7 @@ var routeAccess = middleware.RouteAccess{
 		// Messages.
 		"message-templates": {Name: "messages"},
 		"tracking-settings": {Name: "messages"},
+		"email-look":        {Name: "messages"},
 		"notifications":     {Name: "messages"},
 		"whatsapp":          {Name: "messages", Namespace: true},
 
@@ -209,6 +210,9 @@ var routeAccess = middleware.RouteAccess{
 	// Rules the path does not tell right (#208: one kind of change on one
 	// kind of record per rule).
 	Named: map[string]iamDomain.Rule{
+		// Uploading the emails' logo is a change to the email look, as
+		// choosing its colour or taking the logo away (#387).
+		"POST /api/v1/email-look/logo": "messages.email_look.update",
 		// A WhatsApp confirmation link is a verification of the customer's
 		// number, as a code sent to it (#344).
 		"POST /api/v1/customers/:id/whatsapp-links": "contacts.customer_whatsapp_verifications.create",

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-538 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+540 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -431,6 +431,7 @@ Payload (`events.EntityAction`):
 | `messagecenter.automation_rule.deleted` | action | An automation rule was deleted. data: name. | envelope |
 | `messagecenter.automation_rule.updated` | action | An automation rule changed (changes: name, trigger_subject, conditions, template_id, channel_override, enabled). | envelope |
 | `messagecenter.customer_sent_emails.erased` | action | The saved messages to a customer were erased (their personal data). data: deleted. | envelope |
+| `messagecenter.email_look.updated` | action | The shop's look in its built-in customer emails changed (#387): its main colour or its logo. entity_id is the tenant id. changes: color (#rrggbb, empty = the built-in colour), logo_url (empty = no logo). No template is written. | envelope |
 | `messagecenter.message_template.created` | action | A message template was created. data: name, category, channels, text_language (the language of its own words), languages (every language it has words in). | envelope |
 | `messagecenter.message_template.deleted` | action | A message template was deleted. data: name. | envelope |
 | `messagecenter.message_template.updated` | action | A message template changed (changes: name, category, channels, subject, body, text_body, has_design, text_language, languages, translations (subject/body/text per other language), enabled; reset_to_default when reset, translations_filled when the built-in words in the other languages were added to an unedited built-in template). | envelope |
@@ -689,6 +690,7 @@ Payload (`events.EntityAction`):
 | `shipping.preferences.updated` | action | The tenant's default shipping connection (used by packing) or turned-off providers changed. entity_id is the tenant id. changes: default_connection_id (null = not chosen, the oldest shipping connection is used), disabled_providers (connection ids or internal, never suggested or offered in packing). | envelope |
 | `shipping.shipment.cancelled` | action | A shipment was cancelled in CommerceOS so a corrected one can be made. data: sales_order_id, deleted_on_carrier (false when the carrier refused, so its label may still exist), note. | envelope |
 | `shipping.shipment.created` | action | A shipping label was created with the carrier (MyParcel). data: sales_order_id, connection_id, carrier, external_shipment_id, barcode, package_type, insured. | envelope |
+| `shipping.shipment.delivery_window_changed` | action | The carrier gave a new expected delivery time for a shipment (MyParcel's delivery_moment), read with its status. It sends no message of its own: the parcel messages show it. data: sales_order_id. changes: delivery_window_start, delivery_window_end (RFC 3339, in the delivery address's time zone), delivery_window_type (expected or estimated). | envelope |
 | `shipping.shipment.fulfillment_signal` | typed | ShipmentFulfillmentSignal is raised whenever inbound MyParcel activity implies a SalesOrder might need to advance -- both its Shipments API (shipment_status_change webhook, and ReconcileShipmentsUseCase's poll of the same API) and its separate Orders/Fulfilment API (order_status_change webhook's "processed" status) raise this same event instead of each deciding inline what it means for the order (see application/shipping.ApplyShipmentFulfillmentSignalUseCase, the one place that decision is made, consumed via infrastructure/consumers.ShipmentFulfillmentSignalConsumer). | `ShipmentFulfillmentSignal`: event_id, occurred_at, tenant_id, sales_order_id, kind, status_main, status_code |
 | `shipping.shipment.stage_reached` | action | A shipment reached a stage the customer is told about (label created, with the carrier, out for delivery, at a pickup point, delivered, problem), once per shipment and stage, never after a later stage. data: sales_order_id, stage, status_code, status_main, message_key. | envelope |
 | `shipping.webhook_event.redispatched` | action | Someone retried dispatching a stored carrier/channel webhook. data: provider, topic, status (processed or failed), error. What the webhook itself changed raises its own events. | envelope |

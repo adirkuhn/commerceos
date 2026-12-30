@@ -1,7 +1,8 @@
 // URLs for the Message Center page -- each tab, and the record open inside
 // it, is addressable so a refresh or Back keeps the user in place:
 //   /message-center                     Templates tab (default)
-//   /message-center/rules|conversations other tabs
+//   /message-center/rules|conversations|look other tabs (look: the
+//                                       built-in emails' colour and logo)
 //   /message-center/templates/<new|id>  template editor
 //   /message-center/templates/<id>/design  visual email editor
 //   /message-center/rules/<new|id>      automation rule editor
@@ -10,7 +11,7 @@
 //     ?sales_order_id= / ?customer_id=   only the messages about one order / to one customer
 export const MESSAGE_CENTER_PATH = '/message-center'
 
-export const MESSAGE_CENTER_TABS = ['templates', 'rules', 'sent', 'conversations'] as const
+export const MESSAGE_CENTER_TABS = ['templates', 'rules', 'sent', 'conversations', 'look'] as const
 export type MessageCenterTab = typeof MESSAGE_CENTER_TABS[number]
 export const DEFAULT_MESSAGE_CENTER_TAB: MessageCenterTab = 'templates'
 

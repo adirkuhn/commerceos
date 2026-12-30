@@ -134,11 +134,20 @@ func (uc *ReconcileShipmentsUseCase) Execute(ctx context.Context, connectionID s
 					result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: backfill barcode: %v", s.ID, err))
 				}
 			}
+			// The carrier may have a new expected delivery time (#387).
+			if tt.DeliveryWindow != nil && !tt.DeliveryWindow.Same(s.DeliveryWindow) {
+				err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
+					return saveDeliveryWindow(ctx, uc.shipmentRepo, uc.outboxRepo, s, tt.DeliveryWindow)
+				})
+				if err != nil {
+					result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: save delivery window: %v", s.ID, err))
+				}
+			}
 			continue // nothing else changed -- still touch nothing, just confirms it's genuinely stalled, not missed
 		}
 		barcode := fetchBarcodeIfMissing(ctx, client, s)
 		if _, err := applyStatusUpdate(ctx, uc.db, uc.shipmentRepo, uc.statusEventRepo, uc.salesOrderRepo,
-			s.ID, s.SalesOrderID, tt, shippingDomain.StatusEventSourceReconciliation, barcode, uc.outboxRepo, uc.stages); err != nil {
+			s, tt, shippingDomain.StatusEventSourceReconciliation, barcode, uc.outboxRepo, uc.stages); err != nil {
 			result.Errors = append(result.Errors, fmt.Sprintf("shipment %s: apply update: %v", s.ID, err))
 			continue
 		}

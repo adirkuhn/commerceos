@@ -9,6 +9,7 @@ import MessageTemplatesPanel from '../messagecenter/MessageTemplatesPanel'
 import AutomationRulesPanel from '../messagecenter/AutomationRulesPanel'
 import WhatsAppConversationsPanel from '../whatsapp/WhatsAppConversationsPanel'
 import SentEmailsPanel from '../messagecenter/sent/SentEmailsPanel'
+import EmailLookPanel from '../messagecenter/look/EmailLookPanel'
 
 type Tab = MessageCenterTab
 
@@ -22,6 +23,7 @@ export default function MessageCenter() {
   const tab: Tab = (MESSAGE_CENTER_TABS as readonly string[]).includes(segment) ? segment as Tab : DEFAULT_MESSAGE_CENTER_TAB
   const TAB_LABELS: Record<Tab, string> = {
     templates: t('tabs.templates'), rules: t('tabs.rules'), sent: t('tabs.sent'), conversations: t('tabs.conversations'),
+    look: t('tabs.look'),
   }
   const setTab = (next: Tab) => {
     if (next !== tab) navigate(messageCenterTabPath(next))
@@ -50,6 +52,7 @@ export default function MessageCenter() {
         {tab === 'rules' && <AutomationRulesPanel />}
         {tab === 'sent' && <SentEmailsPanel />}
         {tab === 'conversations' && <WhatsAppConversationsPanel />}
+        {tab === 'look' && <EmailLookPanel />}
       </div>
     </div>
   )

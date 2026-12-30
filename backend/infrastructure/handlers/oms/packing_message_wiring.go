@@ -41,6 +41,6 @@ func newMessageCenterPreviewer(db *gorm.DB) messageCenterPreviewer {
 		},
 		appmc.StoreSources{CompanyProfile: repositories.NewCompanyProfileRepo(db), Settings: repositories.NewTenantSettingsRepo(db)},
 		repositories.NewConnectionRepo(db), nil, "", nil, nil, nil,
-	)
+	).WithEmailLook(repositories.NewEmailLookRepo())
 	return messageCenterPreviewer{uc: appmc.NewPreviewTriggerMessageUseCase(engine)}
 }

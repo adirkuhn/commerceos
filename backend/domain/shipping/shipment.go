@@ -8,6 +8,7 @@ package shipping
 import (
 	"context"
 	"fmt"
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	"github.com/adirkuhn/commerceos/domain/errs"
 	neturl "net/url"
 	"strings"
@@ -217,6 +218,10 @@ type Shipment struct {
 	// CancelOutcome is the structured form of CancelNote; nil when not
 	// cancelled, or cancelled before outcomes were stored.
 	CancelOutcome *CancelOutcome
+
+	// DeliveryWindow is when the carrier last said it expects to deliver
+	// (#387); nil when it never said. A later status without one keeps it.
+	DeliveryWindow *deliverywindow.Window
 
 	CreatedAt time.Time
 	UpdatedAt time.Time

@@ -67,3 +67,23 @@ func TestRefreshedDefaultText_keepsEditedWords(t *testing.T) {
 	_, ok = RefreshedDefaultText(DefaultOrderStatus, old)
 	assert.False(t, ok, "only for the default it was")
 }
+
+// #387: every built-in customer message a shop never edited gets the new
+// layout and words; an edited one keeps its own.
+func TestRefreshedDefaultText_givesUntouchedCustomerEmailsTheNewLook(t *testing.T) {
+	before := textsIn(t, "testdata/customer_emails_before_387.json")
+	require.Len(t, before, 13)
+	for key, texts := range before {
+		require.Len(t, texts, 3, key)
+		for lang, text := range texts {
+			got, ok := RefreshedDefaultText(key, text)
+			require.True(t, ok, "%s %s", key, lang)
+			assert.Equal(t, DefaultTexts(key)[lang], got, "%s %s", key, lang)
+		}
+		edited := texts[locale.English]
+		edited.Body += "<p>ours</p>"
+		_, ok := RefreshedDefaultText(key, edited)
+		assert.False(t, ok, key)
+	}
+	assert.Contains(t, TextRefreshKeys, EmailLookRefreshKey)
+}

@@ -24,6 +24,7 @@ import (
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	fxDomain "github.com/adirkuhn/commerceos/domain/fx"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	invDomain "github.com/adirkuhn/commerceos/domain/inventory"
@@ -548,6 +549,9 @@ func (s *stubShipmentRepo) UpdateStatus(_ context.Context, _ string, _ int, _ st
 	return nil
 }
 func (s *stubShipmentRepo) MarkCancelled(_ context.Context, _ string, _ time.Time, _ shippingDomain.CancelOutcome) error {
+	return nil
+}
+func (s *stubShipmentRepo) SaveDeliveryWindow(context.Context, string, deliverywindow.Window) error {
 	return nil
 }
 

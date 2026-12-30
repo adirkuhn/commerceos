@@ -1,7 +1,7 @@
-<!-- source: 21052470bb12 -->
+<!-- source: 5855c41ca7b7 -->
 # Mensagens do pacote
 
-O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio.
+O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio, e os e-mails seguem a [aparência dos e-mails](email-look.md) da loja.
 
 ## As mensagens
 
@@ -19,6 +19,25 @@ Central de mensagens ▸ Modelos tem um modelo pronto por etapa, cada um com sua
 O status bruto da transportadora decide a etapa. Um pacote num ponto de retirada diz "entregue" como status principal, mas recebe a mensagem de retirada, e "Pedido entregue" quando for retirado.
 
 Os textos vêm em inglês, holandês e português (Brasil); a mensagem vai no idioma do pedido, senão no do cliente (veja [Em que idioma vão as mensagens](customer-contact.md#em-que-idioma-vão-as-mensagens)). Mude os textos ou desligue uma regra como em qualquer modelo.
+
+## Horário previsto de entrega
+
+Quando a transportadora sabe quando espera entregar, "Saiu para entrega" e "Pedido enviado" dizem isso, por e-mail e WhatsApp: *Previsão: entre 17:15 e 19:45*, ou *Previsão: terça-feira, 19 de fevereiro, entre 17:15 e 19:45* quando não é hoje. É sempre uma previsão, nunca uma garantia.
+
+- O CommerceOS pede isso ao MyParcel a cada status (`extra_info=delivery_moment`) e guarda no envio a última janela recebida (início, fim, tipo e fuso horário, em `shipments.delivery_window_*`). Um status posterior sem janela mantém a última. Uma janela ausente ou malformada conta como nenhuma janela, nunca como erro; se o MyParcel recusar a pergunta, o status é lido de novo sem ela, e a mensagem vai sem horário.
+- Os horários são os do endereço de entrega: o fuso horário que o MyParcel manda com a janela decide os horários, se é hoje e se a janela já terminou — não o da loja nem o do servidor.
+- Uma janela que já terminou fica de fora, e a frase nunca aparece em "Pronto no ponto de retirada", "Pedido entregue" ou "Problema na entrega". Sem janela, as mensagens ficam exatamente como antes: sem frase nem linha vazia.
+- Uma janela alterada não envia uma segunda mensagem: cada etapa continua sendo avisada uma vez. A alteração é registrada como `shipping.shipment.delivery_window_changed`.
+- O envio do pedido mostra a janela (*Entrega prevista: quarta-feira, 15 de julho, 17:15–19:45*), e a prévia do editor de modelos tem horários de exemplo.
+- Seus próprios modelos podem usar as variáveis `delivery_date` (por extenso, no idioma da mensagem, vazia quando é hoje), `delivery_from` e `delivery_until`. As três ficam vazias quando não há janela, quando ela já terminou ou quando a etapa não é uma das duas acima; por isso, coloque a frase numa seção que só aparece com horário:
+
+  ```text
+  {{#delivery_from}}Previsão: entre {{delivery_from}} e {{delivery_until}}.{{/delivery_from}}
+  ```
+
+Nem toda transportadora preenche isso, nem a partir do mesmo status: confira `shipments.delivery_window_start` de um pacote PostNL real depois que ele sair.
+
+Os modelos que você nunca editou recebem a frase nova sozinhos; os editados mantêm suas palavras.
 
 ## Nunca duas vezes, nunca para trás
 

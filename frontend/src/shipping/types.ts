@@ -83,6 +83,18 @@ export interface Shipment {
   // The carrier kept the pre-announced label (PostNL) -- see
   // CancelShipmentResult.label_kept.
   cancel_label_kept?: boolean
+  // When the carrier last said it expects to deliver (#387); absent when
+  // it never said.
+  delivery_window?: DeliveryWindow | null
+}
+
+// An expected delivery time: start and end with the delivery address's
+// offset, how sure the carrier is, and that address's time zone.
+export interface DeliveryWindow {
+  start: string
+  end: string
+  type: 'expected' | 'estimated'
+  time_zone: string
 }
 
 // One status MyParcel has reported for a shipment -- the tracking

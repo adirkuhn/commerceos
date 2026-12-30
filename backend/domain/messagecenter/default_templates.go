@@ -113,9 +113,12 @@ var defaultSpecs = []defaultSpec{
 	parcelSpec(DefaultShipmentLabelCreated, "label_created", trackingAndAddress,
 		func(d defaultTexts) messageTexts { return d.shipment.labelCreated }, true),
 	parcelSpec(DefaultOrderShipped, "with_carrier",
-		func(l layoutTexts) string { return trackingBlock(l) + shippingAddressBlock(l) + orderItemsBlock(l) },
+		func(l layoutTexts) string {
+			return deliveryBlock(l) + trackingBlock(l) + shippingAddressBlock(l) + orderItemsBlock(l)
+		},
 		func(d defaultTexts) messageTexts { return d.orderShipped }, false),
-	parcelSpec(DefaultShipmentOutForDelivery, "out_for_delivery", trackingAndAddress,
+	parcelSpec(DefaultShipmentOutForDelivery, "out_for_delivery",
+		func(l layoutTexts) string { return deliveryBlock(l) + trackingAndAddress(l) },
 		func(d defaultTexts) messageTexts { return d.shipment.outForDelivery }, false),
 	parcelSpec(DefaultShipmentPickupReady, "pickup_ready", trackingBlock,
 		func(d defaultTexts) messageTexts { return d.shipment.pickupReady }, false),
@@ -277,11 +280,18 @@ const (
 	labelStyle = "margin:0 0 4px;font-size:12px;color:#777777;text-transform:uppercase;letter-spacing:0.5px"
 )
 
+// logoImage is the shop's logo next to its name in the header (#387), at
+// a fixed height, only when it has one; the name is its alt text.
+const logoImage = `{{#store_logo_url}}<img src="{{store_logo_url}}" alt="{{store_name}}" height="40" style="height:40px;width:auto;max-width:200px;border:0;vertical-align:middle;margin-right:12px">{{/store_logo_url}}`
+
+// emailLayout is every built-in customer email's frame: the header in the
+// shop's main colour (brand_color, text in brand_text_color) with its logo
+// and name, the content, the footer with its details.
 func emailLayout(l layoutTexts, content string) string {
 	return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f4f5;padding:24px 0;font-family:Arial,Helvetica,sans-serif">
 <tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:8px">
-<tr><td style="background-color:#1f2937;color:#ffffff;padding:20px 24px;font-size:20px;font-weight:bold;border-radius:8px 8px 0 0">{{store_name}}</td></tr>
+<tr><td style="background-color:{{brand_color}};color:{{brand_text_color}};padding:20px 24px;font-size:20px;font-weight:bold;border-radius:8px 8px 0 0">` + logoImage + `{{store_name}}</td></tr>
 <tr><td style="padding:24px;color:#222222;font-size:14px;line-height:1.5">
 <p style="margin:0 0 12px">` + l.greeting + `</p>
 ` + content + `
@@ -319,7 +329,7 @@ func shippingAddressBlock(l layoutTexts) string {
 }
 
 func trackingBlock(l layoutTexts) string {
-	return `{{#tracking_url}}<p style="margin:0 0 16px"><a href="{{tracking_url}}" style="display:inline-block;background-color:#1f2937;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">` + l.track + `</a></p>{{/tracking_url}}
+	return `{{#tracking_url}}<p style="margin:0 0 16px"><a href="{{tracking_url}}" style="display:inline-block;background-color:{{brand_color}};color:{{brand_text_color}};text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold">` + l.track + `</a></p>{{/tracking_url}}
 {{#tracking_barcode}}<p style="margin:0 0 16px;color:#555555">{{carrier}} · {{tracking_barcode}}</p>{{/tracking_barcode}}
 `
 }

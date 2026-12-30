@@ -13,6 +13,7 @@ import (
 
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	"github.com/adirkuhn/commerceos/domain/outbox"
@@ -194,7 +195,17 @@ type fakeShipmentRepo struct {
 	findBySalesOrderIDFn       func(ctx context.Context, salesOrderID string) ([]shippingDomain.Shipment, error)
 	findStaleNonTerminalFn     func(ctx context.Context, olderThan time.Time, limit int) ([]shippingDomain.Shipment, error)
 	updateStatusFn             func(ctx context.Context, id string, status int, statusMain, trackingURL, barcode string) error
-	markCancelledFn func(ctx context.Context, id string, cancelledAt time.Time, outcome shippingDomain.CancelOutcome) error
+	markCancelledFn            func(ctx context.Context, id string, cancelledAt time.Time, outcome shippingDomain.CancelOutcome) error
+	// savedWindows is every SaveDeliveryWindow call: shipment id -> window.
+	savedWindows map[string][]deliverywindow.Window
+}
+
+func (f *fakeShipmentRepo) SaveDeliveryWindow(_ context.Context, id string, w deliverywindow.Window) error {
+	if f.savedWindows == nil {
+		f.savedWindows = map[string][]deliverywindow.Window{}
+	}
+	f.savedWindows[id] = append(f.savedWindows[id], w)
+	return nil
 }
 
 func (f *fakeShipmentRepo) Create(ctx context.Context, s *shippingDomain.Shipment) error {

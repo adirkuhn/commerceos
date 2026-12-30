@@ -273,7 +273,8 @@
     "conversations": "Conversations",
     "rules": "Automation rules",
     "templates": "Templates",
-    "sent": "Sent emails"
+    "sent": "Sent emails",
+    "look": "Email look"
   },
   "templates": {
     "body": "Body",
@@ -346,5 +347,26 @@
     "startFromBuiltIn": "Start from the built-in text",
     "missingList": "Missing: {{languages}}",
     "designLanguage": "Language"
+  },
+  "look": {
+    "title": "Email look",
+    "hint": "One main colour and one logo for all built-in customer emails, in every language. Templates you edited keep their own look; templates you never edited keep getting improved built-in texts.",
+    "color": "Main colour",
+    "colorPicker": "Pick the main colour",
+    "colorCode": "Main colour code (#rrggbb)",
+    "builtIn": "Use the built-in colour",
+    "colorInvalid": "Write the colour as #rrggbb, for example #1f2937.",
+    "colorHint": "Used for the header and the buttons. The text on it turns white or dark, whichever reads better.",
+    "logo": "Logo",
+    "logoAlt": "The emails’ logo",
+    "noLogo": "No logo: the header shows only the shop’s name.",
+    "uploadLogo": "Upload a logo",
+    "replaceLogo": "Replace the logo",
+    "removeLogo": "Remove the logo",
+    "logoHint": "PNG or JPG, at most 1 MB: several mail programs do not show WebP or SVG. Shown next to the shop’s name at a fixed height.",
+    "save": "Save colour",
+    "saved": "Saved",
+    "previewTitle": "Email preview",
+    "previewHint": "Preview: “Out for delivery” with sample data, as your customers would get it."
   }
 }

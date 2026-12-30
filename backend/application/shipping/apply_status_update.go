@@ -76,13 +76,14 @@ func applyStatusUpdate(
 	shipmentRepo shippingDomain.ShipmentRepository,
 	statusEventRepo shippingDomain.ShipmentStatusEventRepository,
 	salesOrderRepo omsDomain.SalesOrderRepository,
-	shipmentID, salesOrderID string,
+	shipment shippingDomain.Shipment,
 	tt integrationsDomain.TrackTraceResult,
 	source shippingDomain.StatusEventSource,
 	barcode string,
 	outboxRepo outbox.Repository,
 	stages shippingDomain.MessageStageRepository,
 ) (shippingDomain.ShipmentStatusEvent, error) {
+	shipmentID, salesOrderID := shipment.ID, shipment.SalesOrderID
 	event := shippingDomain.ShipmentStatusEvent{
 		ShipmentID: shipmentID, Status: tt.StatusCode, StatusMain: tt.StatusMain, Source: source, OccurredAt: time.Now(),
 	}
@@ -99,6 +100,10 @@ func applyStatusUpdate(
 		}
 		if err := enqueueShipmentFulfillmentSignal(ctx, outboxRepo, salesOrderID,
 			events.ShipmentFulfillmentSignalKindShipmentStatus, tt.StatusMain, tt.StatusCode); err != nil {
+			return err
+		}
+		// Before the stage is told: its message reads the window (#387).
+		if err := saveDeliveryWindow(ctx, shipmentRepo, outboxRepo, shipment, tt.DeliveryWindow); err != nil {
 			return err
 		}
 		return tellStage(ctx, stages, outboxRepo, shipmentID, salesOrderID, tt)

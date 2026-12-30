@@ -10,6 +10,7 @@ import (
 
 	genshipping "github.com/adirkuhn/commerceos/api/shipping"
 	appshipping "github.com/adirkuhn/commerceos/application/shipping"
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 	shippingDomain "github.com/adirkuhn/commerceos/domain/shipping"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 )
@@ -143,6 +144,7 @@ func shipmentToResponse(s shippingDomain.Shipment) genshipping.Shipment {
 		Barcode: &s.Barcode, Status: &status, StatusMain: &s.StatusMain, TrackingUrl: &s.TrackingURL, LabelFormat: &s.LabelFormat,
 		CreatedAt: &s.CreatedAt, CancelledAt: s.CancelledAt, CancelNote: &s.CancelNote,
 		CancelDeletedOnCarrier: cancelDeletedOnCarrier(s), CancelCarrierError: cancelCarrierError(s), CancelLabelKept: cancelLabelKept(s),
+		DeliveryWindow: deliveryWindowResponse(s.DeliveryWindow),
 		Recipient: &genshipping.RecipientAddress{
 			Person: s.RecipientPerson, Company: &s.RecipientCompany, Street: s.RecipientStreet,
 			Number: &s.RecipientNumber, NumberSuffix: &s.RecipientNumberSuffix, PostalCode: &s.RecipientPostalCode,
@@ -150,6 +152,17 @@ func shipmentToResponse(s shippingDomain.Shipment) genshipping.Shipment {
 		},
 	}
 	return resp
+}
+
+// deliveryWindowResponse is the expected delivery time (#387), its times
+// with the delivery address's own offset; nil when none is known.
+func deliveryWindowResponse(w *deliverywindow.Window) *genshipping.DeliveryWindow {
+	if w == nil {
+		return nil
+	}
+	return &genshipping.DeliveryWindow{
+		Start: w.Start, End: w.End, Type: genshipping.DeliveryWindowType(w.Kind), TimeZone: w.TimeZone,
+	}
 }
 
 func cancelDeletedOnCarrier(s shippingDomain.Shipment) *bool {

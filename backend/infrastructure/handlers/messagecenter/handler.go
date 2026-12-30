@@ -75,6 +75,7 @@ type Handler struct {
 
 	getReadReceiptSettings    getReadReceiptSettingsUC
 	trackingSettings          trackingSettingsUC
+	emailLook                 emailLookUC
 	updateReadReceiptSettings updateReadReceiptSettingsUC
 	listTemplates             listMessageTemplatesUC
 	createTemplate            createMessageTemplateUC
@@ -120,6 +121,7 @@ func (h *Handler) PreviewMessageTemplate(c *gin.Context) {
 	out, err := h.preview.Execute(c.Request.Context(), appmc.PreviewTemplateInput{
 		TriggerSubject: string(req.TriggerSubject), Subject: stringValue(req.Subject),
 		Body: stringValue(req.Body), TextBody: stringValue(req.TextBody), Language: languageOf(req.Language),
+		BrandColor: stringValue(req.BrandColor),
 	})
 	if err := mapError(c, err); err != nil {
 		return
@@ -165,10 +167,12 @@ func Register(rg gin.IRouter, db *gorm.DB, storage pmsDomain.FileStorage, mailer
 		appmc.NewUpdateAutomationRuleUseCase(db, ruleRepo, templateRepo, outboxRepo),
 		appmc.NewDeleteAutomationRuleUseCase(db, ruleRepo, outboxRepo),
 	)
+	emailLookRepo := repositories.NewEmailLookRepo()
 	h.WithTemplateTools(
-		appmc.NewPreviewTemplateUseCase(db, repositories.NewCompanyProfileRepo(db)),
+		appmc.NewPreviewTemplateUseCase(db, repositories.NewCompanyProfileRepo(db)).WithEmailLook(emailLookRepo),
 		appmc.NewUploadTemplateImageUseCase(storage),
 	)
+	h.WithEmailLook(appmc.NewEmailLookUseCase(db, emailLookRepo, storage, outboxRepo))
 	h.WithDefaults(
 		appmc.NewListMessageTemplateDefaultsUseCase(settings),
 		appmc.NewResetMessageTemplateUseCase(db, templateRepo, outboxRepo, settings),
@@ -503,7 +507,8 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, mcDomain.ErrTooManyExtraRecipients),
 		errors.Is(err, mcDomain.ErrUnknownDefaultTemplate), errors.Is(err, mcDomain.ErrTemplateHasNoDefault),
 		errors.Is(err, mcDomain.ErrSentEmailFilter), errors.Is(err, mcDomain.ErrNoSentEmailsGiven),
-		errors.Is(err, mcDomain.ErrSentEmailKeepDays), errors.Is(err, mcDomain.ErrSentEmailCustomer), errors.Is(err, mcDomain.ErrReadReceiptAddress):
+		errors.Is(err, mcDomain.ErrSentEmailKeepDays), errors.Is(err, mcDomain.ErrSentEmailCustomer), errors.Is(err, mcDomain.ErrReadReceiptAddress),
+		errors.Is(err, mcDomain.ErrBrandColorInvalid), errors.Is(err, mcDomain.ErrLogoTypeUnsupported), errors.Is(err, mcDomain.ErrLogoTooLarge):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "INVALID_REQUEST", err)
 	default:
 		log.Printf("messagecenter: unhandled error: %v", err)

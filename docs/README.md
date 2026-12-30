@@ -13,6 +13,7 @@ CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shi
 - [Stock alerts](stock-alerts.md): an email to your team when a product runs low or out of stock, once per crossing
 - [Refund messages](refund-messages.md): one email per refund, full or partial, with the credit note once it is issued
 - [Parcel messages](parcel-messages.md): one email or WhatsApp per parcel and stage, from label to delivery
+- [Email look](email-look.md): the shop's colour and logo in every built-in customer email
 - [Customer contact preferences](customer-contact.md): shipment updates by email or WhatsApp, confirmed numbers, contact history
 - [Product images in WooCommerce](woocommerce-images.md): which images each WooCommerce product gets, sent only when they change
 

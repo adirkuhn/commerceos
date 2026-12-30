@@ -356,6 +356,70 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /email-look:
+    get:
+      operationId: getEmailLook
+      summary: The shop's look in its built-in customer emails
+      description: >-
+        One main colour (header and buttons) and a logo next to the shop's
+        name, used by every built-in customer email in every language
+        (#387). Empty: the built-in look. Templates are never written: a
+        template the shop never edited keeps getting better built-in words.
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailLookResponse'
+    put:
+      operationId: updateEmailLook
+      summary: Choose the main colour, or take the logo away
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateEmailLookRequest'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailLookResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
+  /email-look/logo:
+    post:
+      operationId: uploadEmailLookLogo
+      summary: Upload the logo for the built-in emails
+      description: >-
+        PNG or JPG only (several mail programs show no WebP or SVG), at most
+        1 MB, told by its bytes (422 EMAIL_LOOK_LOGO_TYPE_UNSUPPORTED /
+        EMAIL_LOOK_LOGO_TOO_LARGE; FILE_REQUIRED without a file). Stored by
+        CommerceOS and saved as the logo straight away; its public address
+        is the only one the emails use.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailLookResponse'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /sent-emails/{id}:
     get:
       operationId: getSentEmail
@@ -881,6 +945,41 @@ components:
             default: WooCommerce emails its own refunds. Refunds made in the
             WooCommerce admin are never reported by CommerceOS.
 
+    EmailLook:
+      type: object
+      required: [color, logo_url, brand_color, brand_text_color]
+      properties:
+        color:
+          type: string
+          description: The shop's main colour (#rrggbb), empty when not chosen.
+        logo_url:
+          type: string
+          description: The uploaded logo's public address, empty without one.
+        brand_color:
+          type: string
+          description: The colour the emails use (color, or the built-in #1f2937).
+        brand_text_color:
+          type: string
+          description: The text colour on it, white or dark by contrast.
+
+    UpdateEmailLookRequest:
+      type: object
+      required: [color, remove_logo]
+      additionalProperties: false
+      properties:
+        color:
+          type: string
+          description: '#rrggbb, or empty for the built-in colour. Anything else is 422 EMAIL_LOOK_COLOR_INVALID.'
+        remove_logo:
+          type: boolean
+          description: Take the logo away (false keeps it). A logo is only set by uploading one.
+
+    EmailLookResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/EmailLook' }
+        error: { nullable: true }
+
     TrackingSettingsResponse:
       type: object
       properties:
@@ -1026,6 +1125,9 @@ components:
         language:
           allOf: [{ $ref: '#/components/schemas/TemplateLanguage' }]
           description: The language the words are in -- the sample's status name follows it.
+        brand_color:
+          type: string
+          description: A main colour (#rrggbb) to preview before it is saved (#387); empty uses the shop's email look. Anything else is 422 EMAIL_LOOK_COLOR_INVALID.
 
     MessageTemplatePreview:
       type: object

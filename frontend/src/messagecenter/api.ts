@@ -2,6 +2,7 @@ import type {
   MessageTemplate, CreateMessageTemplateInput, UpdateMessageTemplateInput,
   MessageTrigger, PreviewTemplateInput, TemplatePreview, MessageTemplateDefault,
   SentEmail, SentEmailFilter, SentEmailList, SentEmailSettings, ReadReceiptSettings, ReadReceiptSettingsInput, TrackingSettings,
+  EmailLook, UpdateEmailLookInput,
   AutomationRule, CreateAutomationRuleInput, UpdateAutomationRuleInput,
   APIResponse,
 } from './types'
@@ -155,4 +156,23 @@ export function getTrackingSettings(token: string): Promise<TrackingSettings> {
 
 export function updateTrackingSettings(token: string, settings: TrackingSettings): Promise<TrackingSettings> {
   return request<TrackingSettings>(`${apiBase()}/tracking-settings`, { method: 'PUT', body: JSON.stringify(settings) }, token)
+}
+
+export function getEmailLook(token: string): Promise<EmailLook> {
+  return request<EmailLook>(`${apiBase()}/email-look`, { method: 'GET' }, token)
+}
+
+export function updateEmailLook(token: string, input: UpdateEmailLookInput): Promise<EmailLook> {
+  return request<EmailLook>(`${apiBase()}/email-look`, { method: 'PUT', body: JSON.stringify(input) }, token)
+}
+
+// uploadEmailLookLogo stores a PNG or JPG as the emails' logo and returns
+// the look with it.
+export async function uploadEmailLookLogo(token: string, file: File): Promise<EmailLook> {
+  const form = new FormData()
+  form.append('file', file)
+  const res = await fetch(`${apiBase()}/email-look/logo`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form })
+  const body: APIResponse<EmailLook> = await res.json()
+  if (!res.ok || body.error || !body.data) throw CodedApiError.fromEnvelope(body.error, res.status)
+  return body.data
 }

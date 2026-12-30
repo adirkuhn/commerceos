@@ -9,6 +9,10 @@ var (
 	// sales_order_id, stage, status_code, status_main, message_key.
 	ShipmentStageReached = defineAction("shipping.shipment.stage_reached",
 		"A shipment reached a stage the customer is told about (label created, with the carrier, out for delivery, at a pickup point, delivered, problem), once per shipment and stage, never after a later stage. data: sales_order_id, stage, status_code, status_main, message_key.")
+	// ShipmentDeliveryWindowChanged: the carrier said when it expects to
+	// deliver (#387). Never a message of its own.
+	ShipmentDeliveryWindowChanged = defineAction("shipping.shipment.delivery_window_changed",
+		"The carrier gave a new expected delivery time for a shipment (MyParcel's delivery_moment), read with its status. It sends no message of its own: the parcel messages show it. data: sales_order_id. changes: delivery_window_start, delivery_window_end (RFC 3339, in the delivery address's time zone), delivery_window_type (expected or estimated).")
 	ShipmentCancelled = defineAction("shipping.shipment.cancelled",
 		"A shipment was cancelled in CommerceOS so a corrected one can be made. data: sales_order_id, deleted_on_carrier (false when the carrier refused, so its label may still exist), note.")
 	FulfilmentOrderExported = defineAction("shipping.fulfilment_order.exported",
