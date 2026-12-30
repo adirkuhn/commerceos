@@ -34,7 +34,7 @@ func (m *loadedMessage) shop() locale.Locale { return m.settings.Language }
 
 // language is the language the message goes in for its audience: the
 // shop's for staff; for the customer, staff's choice for this message,
-// the customer's own, the order's, the shop's (mcDomain.LanguageChoice).
+// the order's, the customer's own, the shop's (mcDomain.LanguageChoice).
 func (m *loadedMessage) language() locale.Locale {
 	if m.trigger.Audience.Kind != mcDomain.AudienceCustomer {
 		return m.shop().OrDefault()
