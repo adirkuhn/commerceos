@@ -77,21 +77,21 @@ func (uc *CustomerLanguageUseCase) set(ctx context.Context, ids []string, langua
 	return changed, nil
 }
 
-// FromOrder fills in customer customerID's language with the language
-// its order orderID was placed in, only when the customer has none: it
-// never replaces what staff set. A guest order, or an order whose
-// language is unknown, changes nothing.
+// FromOrder makes the language of order orderID -- placed in it, or
+// chosen for it in the shop later -- customer customerID's, unless staff
+// set theirs by hand (#386). A guest order, or an order whose language is
+// unknown, changes nothing.
 func (uc *CustomerLanguageUseCase) FromOrder(ctx context.Context, customerID, orderID, language string) error {
 	if customerID == "" || language == "" || !customersDomain.ValidLanguage(language) {
 		return nil
 	}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-		filled, err := uc.languages.FillLanguage(ctx, customerID, language)
-		if err != nil || !filled {
+		before, changed, err := uc.languages.FollowOrderLanguage(ctx, customerID, language)
+		if err != nil || !changed {
 			return err
 		}
 		return eventrecord.Record(ctx, uc.outbox, events.CustomerUpdated, customerID,
-			eventrecord.NewChanges().Set("document_language", "", language),
+			eventrecord.NewChanges().Set("document_language", before, language),
 			eventrecord.Data{"reason": customersDomain.LanguageFromOrder, "sales_order_id": orderID})
 	})
 	if err != nil {

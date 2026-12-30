@@ -53,6 +53,20 @@ func TestCustomerOrderLanguageConsumers_passTheOrdersLanguageOnce(t *testing.T) 
 		"evt-2|" + consumers.CustomerLanguageOrderImportedConsumerName}, processed.marked)
 }
 
+// #386: the customer chose another language for an order in the shop
+// later; that hands it on the same way.
+func TestCustomerOrderLanguageConsumer_passesALanguageChosenLater(t *testing.T) {
+	processed := &stubProcessedEvents{processed: map[string]bool{}}
+	fill := &stubOrderLanguage{}
+	changed := consumers.NewCustomerLanguageOrderLanguageChangedConsumer(processed, fill, &stubDLQPublisher{})
+
+	changed.Handle(orderEventMsg(t, events.SalesOrderLanguageChanged.Subject, "evt-3", "so-3", map[string]any{"customer_id": "c-3", "language": "nl"}))
+
+	assert.Equal(t, consumers.CustomerLanguageOrderLanguageChangedConsumerName, changed.Name())
+	assert.Equal(t, []languageFill{{"tenant-1", "c-3", "so-3", "nl"}}, fill.fills)
+	assert.Equal(t, []string{"evt-3|" + consumers.CustomerLanguageOrderLanguageChangedConsumerName}, processed.marked)
+}
+
 // A guest order (customer_id null) or one from before orders kept their
 // language (no language key) is passed on as nothing to fill.
 func TestCustomerOrderLanguageConsumer_guestOrUnknownIsPassedAsEmpty(t *testing.T) {

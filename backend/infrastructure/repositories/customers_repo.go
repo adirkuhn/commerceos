@@ -403,6 +403,9 @@ func (r *CustomerRepo) Update(ctx context.Context, c *customersDomain.Customer) 
 		"avatar_url": m.AvatarURL, "customer_note": m.CustomerNote, "date_modified": m.DateModified,
 		"invoice_attention": m.InvoiceAttention, "reminder_email": m.ReminderEmail, "iban": m.IBAN,
 		"payment_term_days": m.PaymentTermDays, "document_language": m.DocumentLanguage, "workflow_id": m.WorkflowID,
+		// A language changed here is set by hand: it stops following the
+		// customer's orders (#386); an edit leaving it keeps that as it is.
+		"document_language_from_order": gorm.Expr("document_language_from_order AND document_language = ?", m.DocumentLanguage),
 	}
 	if err := tx.Model(&customerModel{}).Where("id = ?", c.ID).Updates(values).Error; err != nil {
 		if mapped := customerConstraintError(err); mapped != nil {

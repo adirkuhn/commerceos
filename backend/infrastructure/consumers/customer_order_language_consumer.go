@@ -21,15 +21,19 @@ type orderLanguageFiller interface {
 const (
 	CustomerLanguageSalesOrderCreatedConsumerName = "customer-language-sales-order-created"
 	CustomerLanguageOrderImportedConsumerName     = "customer-language-order-imported"
+	// CustomerLanguageOrderLanguageChangedConsumerName: a language the
+	// customer chose for an order in the shop later (#386).
+	CustomerLanguageOrderLanguageChangedConsumerName = "customer-language-order-language-changed"
 )
 
 // CustomerOrderLanguageConsumer gives an order's customer the language the
-// order was placed in when the customer has none (#297): an order made
-// here (oms.sales_order.created, e.g. the storefront's checkout) or
-// imported from a channel (channels.order.imported). Both name the
-// customer and language in their data. One instance per subject.
-// Idempotent via ProcessedEventRepository, and filling is a no-op once
-// the customer has a language.
+// order is in (#297), unless staff set theirs by hand (#386): an order made
+// here (oms.sales_order.created, e.g. the storefront's checkout), imported
+// from a channel (channels.order.imported), or whose language the customer
+// changed in the shop later (oms.sales_order.language_changed). Each names
+// the customer and language in its data. One instance per subject.
+// Idempotent via ProcessedEventRepository, and the same language again
+// changes nothing.
 type CustomerOrderLanguageConsumer struct {
 	name      string
 	processed events.ProcessedEventRepository
@@ -43,6 +47,10 @@ func NewCustomerLanguageSalesOrderCreatedConsumer(processed events.ProcessedEven
 
 func NewCustomerLanguageOrderImportedConsumer(processed events.ProcessedEventRepository, fill orderLanguageFiller, dlq dlqPublisher) *CustomerOrderLanguageConsumer {
 	return &CustomerOrderLanguageConsumer{name: CustomerLanguageOrderImportedConsumerName, processed: processed, dlq: dlq, fill: fill}
+}
+
+func NewCustomerLanguageOrderLanguageChangedConsumer(processed events.ProcessedEventRepository, fill orderLanguageFiller, dlq dlqPublisher) *CustomerOrderLanguageConsumer {
+	return &CustomerOrderLanguageConsumer{name: CustomerLanguageOrderLanguageChangedConsumerName, processed: processed, dlq: dlq, fill: fill}
 }
 
 // Name is the durable consumer name (and dedup key).

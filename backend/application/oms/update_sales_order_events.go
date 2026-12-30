@@ -1,9 +1,11 @@
 package oms
 
 import (
+	"context"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	"github.com/adirkuhn/commerceos/domain/events"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 )
 
@@ -23,7 +25,6 @@ func salesOrderHeaderChanges(before, after omsDomain.SalesOrder) eventrecord.Cha
 		Set("number", before.Number, after.Number).
 		Set("customer_id", before.CustomerID, after.CustomerID).
 		Set("customer_note", before.CustomerNote, after.CustomerNote).
-		Set("language", string(before.Language), string(after.Language)).
 		Set("payment_method", before.PaymentMethod, after.PaymentMethod).
 		Set("payment_method_title", before.PaymentMethodTitle, after.PaymentMethodTitle).
 		Set("shipping_method", before.ShippingMethod, after.ShippingMethod).
@@ -77,4 +78,19 @@ func changeDate(t *time.Time) any {
 		return nil
 	}
 	return t.Format(changeDateLayout)
+}
+
+// recordLanguageChanged records a change of the order's language, with its
+// customer, who may follow it (#386); nothing when it did not change.
+func recordLanguageChanged(ctx context.Context, outbox eventrecord.Enqueuer, before, after omsDomain.SalesOrder) error {
+	if before.Language == after.Language {
+		return nil
+	}
+	customerID := ""
+	if after.CustomerID != nil {
+		customerID = *after.CustomerID
+	}
+	return eventrecord.Record(ctx, outbox, events.SalesOrderLanguageChanged, after.ID,
+		eventrecord.NewChanges().Set("language", string(before.Language), string(after.Language)),
+		eventrecord.Data{"customer_id": customerID, "language": string(after.Language)})
 }

@@ -13,9 +13,11 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 )
 
-// stubLanguages is the customers' language column.
+// stubLanguages is the customers' language column; fromOrder marks the
+// languages that came from an order (the rest were set by hand).
 type stubLanguages struct {
 	languages map[string]string
+	fromOrder map[string]bool
 	err       error
 }
 
@@ -35,15 +37,16 @@ func (s *stubLanguages) SetLanguages(_ context.Context, ids []string, language s
 	return out, nil
 }
 
-func (s *stubLanguages) FillLanguage(_ context.Context, id, language string) (bool, error) {
+func (s *stubLanguages) FollowOrderLanguage(_ context.Context, id, language string) (string, bool, error) {
 	if s.err != nil {
-		return false, s.err
+		return "", false, s.err
 	}
-	if before, ok := s.languages[id]; !ok || before != "" {
-		return false, nil
+	before, ok := s.languages[id]
+	if !ok || before == language || (before != "" && !s.fromOrder[id]) {
+		return "", false, nil
 	}
 	s.languages[id] = language
-	return true, nil
+	return before, true, nil
 }
 
 func TestSetCustomerLanguages_setsEachAndRecordsTheChange(t *testing.T) {
@@ -103,21 +106,24 @@ func TestSetCustomerLanguages_aFailedWriteIsReturned(t *testing.T) {
 	assert.ErrorIs(t, err, boom)
 }
 
-// An order's language fills in a customer without one, and never replaces
-// a language staff set.
+// An order's language -- what the customer chose in the shop -- becomes
+// the customer's, until staff set one by hand (#386).
 func TestFillCustomerLanguageFromOrder(t *testing.T) {
 	for _, tc := range []struct {
-		name, before, order, want string
-		recorded                  bool
+		name, before string
+		fromOrder    bool
+		order, want  string
+		recorded     bool
 	}{
-		{"no language yet", "", "nl", "nl", true},
-		{"staff set one", "en", "nl", "en", false},
-		{"the order's is the same", "nl", "nl", "nl", false},
-		{"the order's is unknown", "", "", "", false},
-		{"the order's is not one CommerceOS speaks", "", "de", "", false},
+		{"no language yet", "", false, "nl", "nl", true},
+		{"one from an earlier order", "pt-BR", true, "nl", "nl", true},
+		{"staff set one", "en", false, "nl", "en", false},
+		{"the order's is the same", "nl", true, "nl", "nl", false},
+		{"the order's is unknown", "", false, "", "", false},
+		{"the order's is not one CommerceOS speaks", "", false, "de", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			langs := &stubLanguages{languages: map[string]string{"c-1": tc.before}}
+			langs := &stubLanguages{languages: map[string]string{"c-1": tc.before}, fromOrder: map[string]bool{"c-1": tc.fromOrder}}
 			outbox := &eventrecordtest.Outbox{}
 			db := newMockGormDB(t)
 
@@ -132,7 +138,7 @@ func TestFillCustomerLanguageFromOrder(t *testing.T) {
 			require.Len(t, outbox.Events, 1)
 			e := outbox.Events[0]
 			assert.Equal(t, "customers.customer.updated", e.Subject)
-			assert.Equal(t, map[string][2]any{"document_language": {"", tc.order}}, e.Changes())
+			assert.Equal(t, map[string][2]any{"document_language": {tc.before, tc.order}}, e.Changes())
 			assert.Equal(t, map[string]any{"reason": "language_from_order", "sales_order_id": "order-1"}, e.Data())
 		})
 	}

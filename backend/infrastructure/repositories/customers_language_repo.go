@@ -16,7 +16,7 @@ type customerLanguageChangeRow struct {
 }
 
 // SetLanguages writes document_language for each of ids that differs, in
-// one statement; the subquery locks the rows and reads their language
+// one statement, as set by hand (it no longer follows orders); the subquery locks the rows and reads their language
 // before the change.
 func (r *CustomerRepo) SetLanguages(ctx context.Context, ids []string, language string) ([]customersDomain.LanguageChange, error) {
 	if len(ids) == 0 {
@@ -27,7 +27,7 @@ func (r *CustomerRepo) SetLanguages(ctx context.Context, ids []string, language 
 		return nil, err
 	}
 	var rows []customerLanguageChangeRow
-	if err := tx.Raw(`UPDATE customers c SET document_language = ?, date_modified = now()
+	if err := tx.Raw(`UPDATE customers c SET document_language = ?, document_language_from_order = false, date_modified = now()
 		FROM (SELECT id, document_language FROM customers WHERE tenant_id = ? AND id IN ? AND document_language <> ? FOR UPDATE) old
 		WHERE c.id = old.id
 		RETURNING c.id, old.document_language AS before`,
@@ -41,16 +41,27 @@ func (r *CustomerRepo) SetLanguages(ctx context.Context, ids []string, language 
 	return out, nil
 }
 
-// FillLanguage writes document_language only when it is empty.
-func (r *CustomerRepo) FillLanguage(ctx context.Context, id, language string) (bool, error) {
+type followedLanguageRow struct{ Before string }
+
+// FollowOrderLanguage writes document_language when it is empty or came
+// from an order, and marks it as from an order; the subquery locks the
+// row and reads its language before the change.
+func (r *CustomerRepo) FollowOrderLanguage(ctx context.Context, id, language string) (string, bool, error) {
 	tx, err := r.tx(ctx)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	res := tx.Exec(`UPDATE customers SET document_language = ?, date_modified = now()
-		WHERE tenant_id = ? AND id = ? AND document_language = ''`, language, tenant.IDFromContext(ctx), id)
-	if res.Error != nil {
-		return false, fmt.Errorf("customerRepo.FillLanguage: %w", res.Error)
+	var rows []followedLanguageRow
+	if err := tx.Raw(`UPDATE customers c SET document_language = ?, document_language_from_order = true, date_modified = now()
+		FROM (SELECT id, document_language FROM customers WHERE tenant_id = ? AND id = ? AND document_language <> ?
+			AND (document_language = '' OR document_language_from_order) FOR UPDATE) old
+		WHERE c.id = old.id
+		RETURNING old.document_language AS before`,
+		language, tenant.IDFromContext(ctx), id, language).Scan(&rows).Error; err != nil {
+		return "", false, fmt.Errorf("customerRepo.FollowOrderLanguage: %w", err)
 	}
-	return res.RowsAffected > 0, nil
+	if len(rows) == 0 {
+		return "", false, nil
+	}
+	return rows[0].Before, true, nil
 }

@@ -222,6 +222,9 @@ func (uc *UpdateSalesOrderUseCase) Execute(ctx context.Context, id string, in Up
 		if err := recordSalesOrderUpdated(ctx, uc.outboxRepo, id, header, OrderChangeReasonHeaderUpdated); err != nil {
 			return err
 		}
+		if err := recordLanguageChanged(ctx, uc.outboxRepo, *existing, updated); err != nil {
+			return err
+		}
 		if delivery := localDeliveryChanges(*existing, updated); len(delivery.Fields()) > 0 {
 			if err := eventrecord.Record(ctx, uc.outboxRepo, events.SalesOrderDeliveryRebooked, id, delivery); err != nil {
 				return err

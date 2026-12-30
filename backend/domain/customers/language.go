@@ -6,15 +6,16 @@ import "context"
 // column): their invoices, quotes and messages are written in it. "" is
 // none set -- documents then follow the shop's language, messages the
 // language of the order they are about, else the shop's. Never guessed
-// from the country.
+// from the country. It follows the language of the customer's orders
+// until staff set one by hand (#386).
 
 // Why a customer's language changed -- data.reason of
 // customers.customer.updated.
 const (
 	// LanguageSetByStaff: staff set it, for one or many customers.
 	LanguageSetByStaff = "language_set"
-	// LanguageFromOrder: an order placed in a language filled in a
-	// customer that had none.
+	// LanguageFromOrder: the language of an order (placed in it, or chosen
+	// for it in the shop later) became the customer's.
 	LanguageFromOrder = "language_from_order"
 	// LanguageFromMessage: staff chose a language for a message to the
 	// customer (the packing review screen) and asked to remember it.
@@ -39,7 +40,9 @@ type LanguageSetter interface {
 	// SetLanguages gives each of ids that exists language and returns
 	// those whose language changed.
 	SetLanguages(ctx context.Context, ids []string, language string) ([]LanguageChange, error)
-	// FillLanguage gives customer id language only when it has none;
-	// reports whether it did.
-	FillLanguage(ctx context.Context, id, language string) (bool, error)
+	// FollowOrderLanguage gives customer id the language of their order --
+	// what they chose in the shop -- when their language is none or came
+	// from an order too, never when staff set it by hand (#386). Returns
+	// the language before and whether it changed.
+	FollowOrderLanguage(ctx context.Context, id, language string) (before string, changed bool, err error)
 }
