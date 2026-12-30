@@ -1,7 +1,7 @@
-<!-- source: e7769e208848 -->
+<!-- source: be1d8018519b -->
 # Imagens dos produtos no WooCommerce
 
-O CommerceOS envia as imagens de um produto ao WooCommerce junto com o produto. Esta página explica quais imagens cada produto do WooCommerce recebe.
+O CommerceOS envia as imagens de um produto ao WooCommerce junto com o produto. Esta página explica quais imagens cada produto do WooCommerce recebe, e quando elas são enviadas.
 
 ## Quais imagens um produto recebe
 
@@ -17,6 +17,24 @@ Escolher ou trocar a imagem de uma variação sincroniza o produto inteiro, ent�
 
 Imagens removidas à mão no WooCommerce voltam na próxima sincronização: mude as imagens no CommerceOS.
 
+## As imagens só são enviadas quando mudam
+
+Uma sincronização só envia as imagens de um produto quando elas mudaram no CommerceOS: outras imagens, outra ordem ou outro título (texto alternativo). Uma mudança de preço, estoque ou texto não envia imagens, e o WooCommerce mantém as que tem.
+
+Quando as imagens são enviadas, cada uma que a loja já tem vai pelo id da imagem no WooCommerce, então o WooCommerce usa o mesmo arquivo em vez de baixá-lo de novo. Só uma imagem que a loja nunca teve é enviada como arquivo. Uma imagem mostrada em vários produtos (variações enviadas como produtos próprios) é enviada uma vez.
+
+- **Produtos enviados antes disto:** a primeira sincronização lê as imagens do produto no WooCommerce e assume as que têm o nome de arquivo da própria imagem (também com o `-1`, `-2`… ou `-scaled` que o WordPress acrescenta no fim). Nada é enviado de novo.
+- **Uma imagem apagada no WordPress:** o WooCommerce recusa o id dela; ela é enviada mais uma vez e o novo id fica guardado.
+- **Todas as imagens removidas no CommerceOS:** as imagens do produto também são removidas no WooCommerce. Um produto cujas imagens nunca foram enviadas pelo CommerceOS (por exemplo, um ligado a um produto que já estava na loja) mantém as imagens enquanto não tiver nenhuma no CommerceOS.
+- Cada loja (conexão) tem os próprios ids de imagem.
+
+## Limpar cópias antigas
+
+Antes disto, cada sincronização enviava todas as imagens de novo, então a biblioteca de mídia do WordPress pode ter várias cópias de cada imagem (`<nome>.webp`, `<nome>-1.webp`, `<nome>-2.webp`…). O CommerceOS nunca apaga arquivos da biblioteca de mídia, e a API do WooCommerce não consegue.
+
+1. Instale a versão e depois sincronize todos os produtos uma vez com o comando em [Implantação](deploy.md#after-releasing-woocommerce-image-fixes) (em inglês), para cada produto assumir uma cópia de cada imagem.
+2. No WordPress, remova as cópias que nada usa, com um plugin de limpeza de mídia que liste arquivos não anexados ou um script do WP-CLI. Confira a lista antes de apagar: uma imagem também pode estar em um post ou uma página.
+
 ## Depois de atualizar
 
-Os produtos que já estão na loja recebem as novas imagens na próxima sincronização. Para corrigir todos de uma vez, veja o comando em [Implantação](deploy.md#after-releasing-woocommerce-image-fixes) (em inglês).
+Os produtos que já estão na loja recebem as novas imagens, e assumem os ids das imagens, na próxima sincronização. Para fazer isso com todos de uma vez, veja o comando em [Implantação](deploy.md#after-releasing-woocommerce-image-fixes) (em inglês).

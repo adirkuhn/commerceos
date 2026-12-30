@@ -118,7 +118,7 @@ Tag the first release (`git tag v1.0.0 && git push origin v1.0.0`), let CI publi
 
 ### After releasing WooCommerce image fixes
 
-A release that changes which images a WooCommerce product gets ([Product images in WooCommerce](woocommerce-images.md)) corrects each product at its next sync. To correct them all now, sync every product listed on WooCommerce once, one at a time:
+A release that changes which images a WooCommerce product gets, or how they are sent ([Product images in WooCommerce](woocommerce-images.md)), corrects each product at its next sync. To correct them all now, sync every product listed on WooCommerce once, one at a time:
 
 ```bash
 cd /var/www/commerceos

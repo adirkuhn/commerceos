@@ -46,6 +46,9 @@ func (f *fakeFullWooClient) UpdateProductStock(ctx context.Context, parentExtern
 func (f *fakeFullWooClient) UpdateProduct(ctx context.Context, externalProductID string, p integrationsDomain.WooProduct) (*integrationsDomain.WooProduct, error) {
 	panic("not used")
 }
+func (f *fakeFullWooClient) GetProduct(context.Context, string) (*integrationsDomain.WooProduct, error) {
+	panic("not used")
+}
 func (f *fakeFullWooClient) FindProductBySKU(ctx context.Context, sku string) (*integrationsDomain.WooProduct, error) {
 	panic("not used")
 }

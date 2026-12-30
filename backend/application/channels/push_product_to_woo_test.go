@@ -828,8 +828,8 @@ func TestPushProductToWoo_includesProductImageGalleryOnCreate(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, h.wooClient.createCalled, 1)
 	require.Equal(t, []integrationsDomain.WooProductImage{
-		{URL: "https://cdn.example.com/front.jpg", Alt: "Front"},
-		{URL: "https://cdn.example.com/back.jpg", Alt: "Back"},
+		{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Front"},
+		{MediaID: "media-2", URL: "https://cdn.example.com/back.jpg", Alt: "Back"},
 	}, h.wooClient.createCalled[0].Images)
 }
 
@@ -875,7 +875,7 @@ func TestPushProductToWoo_separateProductsMode_eachVariantGetsTheSameProductImag
 	require.NoError(t, err)
 	require.Len(t, h.wooClient.createCalled, 2)
 	for _, p := range h.wooClient.createCalled {
-		require.Equal(t, []integrationsDomain.WooProductImage{{URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"}}, p.Images)
+		require.Equal(t, []integrationsDomain.WooProductImage{{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"}}, p.Images)
 	}
 }
 
@@ -903,7 +903,7 @@ func TestPushProductToWoo_variationsMode_onlyTheParentGetsImages(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, h.wooClient.createVariableCalled, 1)
-	require.Equal(t, []integrationsDomain.WooProductImage{{URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"}},
+	require.Equal(t, []integrationsDomain.WooProductImage{{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"}},
 		h.wooClient.createVariableCalled[0].Product.Images)
 }
 

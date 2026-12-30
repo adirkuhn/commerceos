@@ -1,4 +1,4 @@
-<!-- source: 6c446c10d5a5 -->
+<!-- source: 9b0b5e727683 -->
 # Documentação do CommerceOS
 
 O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, envio, faturas e contabilidade em um só lugar.
@@ -15,7 +15,7 @@ O CommerceOS é a retaguarda de uma loja multicanal: pedidos, estoque, compras, 
 - [Mensagens de reembolso](refund-messages.md): um e-mail por reembolso, total ou parcial, com a nota de crédito quando emitida
 - [Mensagens do pacote](parcel-messages.md): um e-mail ou WhatsApp por pacote e etapa, da etiqueta à entrega
 - [Preferências de contato do cliente](customer-contact.md): atualizações de envio por e-mail ou WhatsApp, números confirmados, histórico de contato
-- [Imagens dos produtos no WooCommerce](woocommerce-images.md): quais imagens cada produto do WooCommerce recebe, variações como produtos próprios
+- [Imagens dos produtos no WooCommerce](woocommerce-images.md): quais imagens cada produto do WooCommerce recebe, enviadas só quando mudam
 
 ## Contabilidade
 

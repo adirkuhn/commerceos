@@ -6,7 +6,7 @@ toolchain go1.26.12
 
 require (
 	github.com/DATA-DOG/go-sqlmock v1.5.2
-	github.com/adirkuhn/go-woocommerce-api v1.0.15
+	github.com/adirkuhn/go-woocommerce-api v1.0.16
 	github.com/anthropics/anthropic-sdk-go v1.61.0
 	github.com/coregx/gxpdf v0.9.4
 	github.com/emersion/go-imap/v2 v2.0.0-beta.9

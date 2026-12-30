@@ -125,7 +125,7 @@ func TestSyncProductToChannels_pushesUpdatedImageGalleryToWoo(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, h.wooClient.updateProductCalled, 1)
-	require.Equal(t, []integrationsDomain.WooProductImage{{URL: "https://cdn.example.com/front.jpg", Alt: "Front"}},
+	require.Equal(t, []integrationsDomain.WooProductImage{{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Front"}},
 		h.wooClient.updateProductCalled[0].Product.Images)
 }
 
@@ -471,7 +471,7 @@ func TestSyncProductToChannels_variationsMode_updatesParentImagesNeverVariationI
 
 	require.NoError(t, err)
 	require.Len(t, h.wooClient.updateProductCalled, 1)
-	require.Equal(t, []integrationsDomain.WooProductImage{{URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"}},
+	require.Equal(t, []integrationsDomain.WooProductImage{{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"}},
 		h.wooClient.updateProductCalled[0].Product.Images)
 	require.Len(t, h.wooClient.updateVariationCalled, 2)
 }

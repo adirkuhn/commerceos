@@ -1,7 +1,9 @@
 // Command resync-woo-products syncs every product listed on a WooCommerce
 // connection once, one at a time, so a change to what a sync sends reaches
 // the products already in the shop: since #388 a variant sent as its own
-// product shows only its own images. See docs/woocommerce-images.md. Safe
+// product shows only its own images, and since #389 each product takes
+// over the images the shop already has by file name, so later syncs send
+// them by id. See docs/woocommerce-images.md. Safe
 // to run more than once. Only WooCommerce is synced (no Bol pusher).
 //
 // Usage:
@@ -56,14 +58,14 @@ func main() {
 	pushUC := channelsapp.NewPushProductToWooUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockLevelUC, mediaRepo, resolveCategoryLinkUC, outbox,
-	)
+	).WithWooImages(repositories.NewWooImagesRepo())
 	syncStockUC := channelsapp.NewSyncStockToChannelsUseCase(
 		db, skuRepo, variantRepo, listingRepo, syncLogRepo, connRepo, wooFactory, stockLevelUC, cfg.IntegrationsEncryptionSecret, nil, outbox,
 	)
 	syncProductUC := channelsapp.NewSyncProductToChannelsUseCase(
 		db, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		pushUC, mediaRepo, resolveCategoryLinkUC, nil, nil, syncStockUC, stockLevelUC, outbox,
-	)
+	).WithWooImages(repositories.NewWooImagesRepo())
 	uc := channelsapp.NewResyncWooProductsUseCase(channelsapp.ResyncWooProductsDeps{
 		DB: db, Listings: listingRepo, Products: syncProductUC, Pause: *pause,
 	})

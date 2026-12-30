@@ -2,6 +2,7 @@ package woocommerce
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -52,7 +53,7 @@ func (c *wooClient) CreateProduct(ctx context.Context, p integrationsDomain.WooP
 		TaxStatus:      p.TaxStatus,
 		TaxClass:       p.TaxClass,
 		MetaData:       toWcMetaData(p.MetaData),
-		Images:         toWcImages(p.Images),
+		Images:         toWcImages(p.Images, p.ClearImages),
 		Categories:     toWcCategories(p.Categories),
 	})
 	if err != nil {
@@ -146,15 +147,41 @@ func toWcMetaData(m []integrationsDomain.WooMetaData) []wc.MetaData {
 // -- Source is the field Woo's API reads as a URL to fetch and re-host, so
 // only it (and Alt) are set; ID/DateCreated* are response-only fields Woo
 // assigns itself.
-func toWcImages(images []integrationsDomain.WooProductImage) []wc.Image {
+func toWcImages(images []integrationsDomain.WooProductImage, clear bool) *[]wc.Image {
 	if len(images) == 0 {
-		return nil
+		if clear {
+			return &[]wc.Image{}
+		}
+		return nil // the key is left out: the shop keeps its images
 	}
 	out := make([]wc.Image, len(images))
 	for i, img := range images {
+		if img.ID > 0 {
+			// The shop's own file: WooCommerce reuses it (#389).
+			out[i] = wc.Image{ID: img.ID, Alt: img.Alt}
+			continue
+		}
 		out[i] = wc.Image{Source: img.URL, Alt: img.Alt}
 	}
-	return out
+	return &out
+}
+
+// imageID is a Woo image's id, which the library reads as any (a JSON
+// number); 0 none.
+func imageID(v any) int {
+	switch id := v.(type) {
+	case float64:
+		return int(id)
+	case int:
+		return id
+	case json.Number:
+		n, _ := id.Int64()
+		return int(n)
+	case string:
+		n, _ := strconv.Atoi(id)
+		return n
+	}
+	return 0
 }
 
 // toWcCategories is the push-direction inverse of toWooProduct's category
@@ -176,6 +203,16 @@ func toWcCategories(categories []integrationsDomain.WooProductCategory) []wc.Pro
 		out = append(out, wc.ProductCategory{ID: id})
 	}
 	return out
+}
+
+// GetProduct reads one product with its images (#389).
+func (c *wooClient) GetProduct(ctx context.Context, externalProductID string) (*integrationsDomain.WooProduct, error) {
+	p, _, err := c.client.Products.Get(ctx, externalProductID)
+	if err != nil {
+		return nil, fmt.Errorf("woocommerce: get product %s: %w", externalProductID, err)
+	}
+	result := toWooProduct(*p)
+	return &result, nil
 }
 
 func (c *wooClient) UpdateProduct(ctx context.Context, externalProductID string, p integrationsDomain.WooProduct) (*integrationsDomain.WooProduct, error) {
@@ -200,7 +237,7 @@ func (c *wooClient) UpdateProduct(ctx context.Context, externalProductID string,
 		TaxStatus:      p.TaxStatus,
 		TaxClass:       p.TaxClass,
 		MetaData:       toWcMetaData(p.MetaData),
-		Images:         toWcImages(p.Images),
+		Images:         toWcImages(p.Images, p.ClearImages),
 		Categories:     toWcCategories(p.Categories),
 	})
 	if err != nil {
@@ -211,9 +248,12 @@ func (c *wooClient) UpdateProduct(ctx context.Context, externalProductID string,
 }
 
 func toWooProduct(p wc.Product) integrationsDomain.WooProduct {
-	images := make([]integrationsDomain.WooProductImage, len(p.Images))
-	for i, img := range p.Images {
-		images[i] = integrationsDomain.WooProductImage{URL: img.Source, Alt: img.Alt}
+	var images []integrationsDomain.WooProductImage
+	if p.Images != nil {
+		images = make([]integrationsDomain.WooProductImage, len(*p.Images))
+		for i, img := range *p.Images {
+			images[i] = integrationsDomain.WooProductImage{ID: imageID(img.ID), URL: img.Source, Alt: img.Alt}
+		}
 	}
 	categories := make([]integrationsDomain.WooProductCategory, len(p.Categories))
 	for i, cat := range p.Categories {

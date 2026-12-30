@@ -370,7 +370,7 @@ func Register(
 		stockLevelUC,
 		mediaRepo,
 		resolveCategoryLinkUC, repositories.NewOutboxRepository(db),
-	)
+	).WithWooImages(repositories.NewWooImagesRepo())
 	bolOverrideRepo := repositories.NewBolProductOverrideRepo(db)
 	bolContentRepo := repositories.NewBolProductContentRepo(db)
 	pushProductToBolUC := appchannels.NewPushProductToBolUseCase(
@@ -383,7 +383,7 @@ func Register(
 	)
 	syncProductToChannelsUC := appchannels.NewSyncProductToChannelsUseCase(
 		db, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, connRepo, wooFactory, encryptionSecret, pushProductToWooUC, mediaRepo, resolveCategoryLinkUC, pushProductToBolUC, pushProductToBolUC, syncStockToChannelsUC, stockLevelUC, repositories.NewOutboxRepository(db),
-	)
+	).WithWooImages(repositories.NewWooImagesRepo())
 	enrollProductInChannelsUC := appchannels.NewEnrollProductInChannelsUseCase(
 		db, productRepo, salesChannelRepo, salesChannelOverrideRepo, pushProductToWooUC, pushProductToBolUC,
 	)

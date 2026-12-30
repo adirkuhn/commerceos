@@ -25,7 +25,7 @@ func TestWooImagesFromMedia_fallsBackToProductNameWhenAltTextEmpty(t *testing.T)
 	images := wooImagesFromMedia(media, "Carne Seca")
 
 	require.Equal(t, []integrationsDomain.WooProductImage{
-		{URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"},
+		{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Carne Seca"},
 	}, images)
 }
 
@@ -40,7 +40,7 @@ func TestWooImagesFromMedia_keepsExplicitAltText(t *testing.T) {
 	images := wooImagesFromMedia(media, "Carne Seca")
 
 	require.Equal(t, []integrationsDomain.WooProductImage{
-		{URL: "https://cdn.example.com/front.jpg", Alt: "Front of the pack"},
+		{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Front of the pack"},
 	}, images)
 }
 
@@ -57,8 +57,8 @@ func TestWooImagesFromMedia_appliesFallbackPerImage(t *testing.T) {
 	images := wooImagesFromMedia(media, "Carne Seca")
 
 	require.Equal(t, []integrationsDomain.WooProductImage{
-		{URL: "https://cdn.example.com/front.jpg", Alt: "Front"},
-		{URL: "https://cdn.example.com/back.jpg", Alt: "Carne Seca"},
+		{MediaID: "media-1", URL: "https://cdn.example.com/front.jpg", Alt: "Front"},
+		{MediaID: "media-2", URL: "https://cdn.example.com/back.jpg", Alt: "Carne Seca"},
 	}, images)
 }
 
