@@ -467,7 +467,8 @@ func main() {
 	}
 
 	// An order placed in a language (storefront checkout, a webshop's
-	// order) fills in its customer's language when the customer has none.
+	// order), or given another by its customer in the shop later, becomes
+	// its customer's language unless staff set theirs by hand (#386).
 	customerLanguageUC := customersapp.NewCustomerLanguageUseCase(db, customerRepo, outboxRepo)
 	for _, c := range []struct {
 		subject  string
@@ -475,6 +476,7 @@ func main() {
 	}{
 		{events.SalesOrderCreated.Subject, consumers.NewCustomerLanguageSalesOrderCreatedConsumer(processedEventRepo, customerLanguageUC, js)},
 		{events.ChannelOrderImported.Subject, consumers.NewCustomerLanguageOrderImportedConsumer(processedEventRepo, customerLanguageUC, js)},
+		{events.SalesOrderLanguageChanged.Subject, consumers.NewCustomerLanguageOrderLanguageChangedConsumer(processedEventRepo, customerLanguageUC, js)},
 	} {
 		if sub := subscribeConsumer(js, c.subject, c.consumer.Name(),
 			consumers.MaxDeliverBeforeDeadLetter, consumers.BackoffSchedule, c.consumer.Handle); sub != nil {
@@ -640,7 +642,7 @@ func main() {
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		salesOrderRepo, orderOrigins, salesOrderLineItemRepo, salesOrderLinkRepo, skuRepo, customerRepo,
 		allocateStockUC, updateSalesOrderUC, repositories.NewOutboxRepository(db), lineVATCodes,
-	).WithParties(customerParties)
+	).WithParties(customerParties).WithCustomerEmailLock(customerRepo)
 	customersImportUC := channelsapp.NewImportWooCustomersUseCase(db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret, customerRepo, repositories.NewOutboxRepository(db)).
 		WithParties(customerParties)
 	runManualWooImportUC := channelsapp.NewRunManualWooImportUseCase(importUC, customersImportUC, ordersImportUC)

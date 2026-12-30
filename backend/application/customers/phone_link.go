@@ -20,6 +20,8 @@ type PhoneLink struct {
 	URL            string
 	Text           string
 	ExpiresAt      time.Time
+	// SalesOrderID is the order the link was asked for with; nil none.
+	SalesOrderID *string
 }
 
 // CreatePhoneLinkUseCase makes a WhatsApp confirmation link for a customer
@@ -35,6 +37,9 @@ type PhoneLinkOptions struct {
 	// TrackingChannel is set once the number is confirmed (#374); empty
 	// leaves the customer's choice as it is.
 	TrackingChannel customersDomain.TrackingChannel
+	// SalesOrderID is the order the link was asked for with: the replies
+	// about the number go in its language (#386). Nil: none.
+	SalesOrderID *string
 }
 
 // Execute makes a link for customerID. The shop's WhatsApp number must be
@@ -73,11 +78,12 @@ func (uc *CreatePhoneLinkUseCase) ExecuteWith(ctx context.Context, customerID st
 		if err != nil {
 			return err
 		}
-		v.TrackingChannel = channel
+		v.TrackingChannel, v.SalesOrderID = channel, opts.SalesOrderID
 		if err := uc.d.Verifications.Create(ctx, &v); err != nil {
 			return err
 		}
-		out = PhoneLink{VerificationID: v.ID, URL: customersDomain.PhoneLinkURL(shop, token), Text: customersDomain.PhoneLinkText(token), ExpiresAt: v.ExpiresAt}
+		out = PhoneLink{VerificationID: v.ID, URL: customersDomain.PhoneLinkURL(shop, token), Text: customersDomain.PhoneLinkText(token),
+			ExpiresAt: v.ExpiresAt, SalesOrderID: v.SalesOrderID}
 		return eventrecord.Record(ctx, uc.d.Outbox, events.CustomerPhoneLinkCreated, c.ID, eventrecord.Data{"verification_id": v.ID})
 	})
 	if err != nil {
@@ -111,7 +117,13 @@ func (uc *ConfirmPhoneFromMessageUseCase) Execute(ctx context.Context, phone, te
 	err = tenant.WithTenant(ctx, uc.d.DB, func(ctx context.Context) error {
 		v, err := uc.d.Verifications.FindLink(ctx, customersDomain.HashPhoneLinkToken(token))
 		if errors.Is(err, customersDomain.ErrPhoneVerificationNotFound) {
-			return nil
+			// No link names a customer: the sender's number may (#386).
+			sender, err := uc.d.Customers.FindByPhoneE164(ctx, phone)
+			if err != nil {
+				return err
+			}
+			language, err = uc.d.replyLanguage(ctx, sender, nil)
+			return err
 		}
 		if err != nil {
 			return err
@@ -120,7 +132,9 @@ func (uc *ConfirmPhoneFromMessageUseCase) Execute(ctx context.Context, phone, te
 		if err != nil {
 			return err
 		}
-		language = c.Invoicing.Language
+		if language, err = uc.d.replyLanguage(ctx, c, v.SalesOrderID); err != nil {
+			return err
+		}
 		now := uc.d.now()
 		if err := v.ConfirmFrom(phone, now); err != nil {
 			return nil // used or expired: the customer is told
@@ -193,8 +207,12 @@ func (uc *StopWhatsAppByMessageUseCase) Execute(ctx context.Context, phone, text
 		return "", false, nil
 	}
 	var c *customersDomain.Customer
+	var language string
 	err = tenant.WithTenant(ctx, uc.d.DB, func(ctx context.Context) error {
-		c, err = uc.d.Customers.FindByPhoneE164(ctx, phone)
+		if c, err = uc.d.Customers.FindByPhoneE164(ctx, phone); err != nil || c == nil {
+			return err
+		}
+		language, err = uc.d.replyLanguage(ctx, c, nil)
 		return err
 	})
 	if err != nil {
@@ -206,5 +224,5 @@ func (uc *StopWhatsAppByMessageUseCase) Execute(ctx context.Context, phone, text
 	if _, err := uc.stop.Execute(ctx, c.ID, LinkActor); err != nil {
 		return "", true, fmt.Errorf("stopWhatsAppByMessage: %w", err)
 	}
-	return customersDomain.WhatsAppStoppedText(c.Invoicing.Language), true, nil
+	return customersDomain.WhatsAppStoppedText(language), true, nil
 }

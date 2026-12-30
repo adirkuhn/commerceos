@@ -17,7 +17,7 @@ import (
 
 // Setting many customers' language returns only those that changed, with
 // what they had; another shop's customer is never touched. An order's
-// language fills in only an empty one.
+// language fills in an empty one, never one set by hand.
 func TestCustomerRepo_Integration_Languages(t *testing.T) {
 	t.Parallel()
 	db := newIntegrationDB(t)
@@ -50,13 +50,13 @@ func TestCustomerRepo_Integration_Languages(t *testing.T) {
 		if changes, err = repo.SetLanguages(ctx, []string{none.ID, english.ID, dutch.ID, other.ID}, "nl"); err != nil {
 			return err
 		}
-		if filledEnglish, err = repo.FillLanguage(ctx, english.ID, "pt-BR"); err != nil {
+		if _, filledEnglish, err = repo.FollowOrderLanguage(ctx, english.ID, "pt-BR"); err != nil {
 			return err
 		}
 		if _, err = repo.SetLanguages(ctx, []string{none.ID}, ""); err != nil {
 			return err
 		}
-		filledNone, err = repo.FillLanguage(ctx, none.ID, "pt-BR")
+		_, filledNone, err = repo.FollowOrderLanguage(ctx, none.ID, "pt-BR")
 		return err
 	}))
 

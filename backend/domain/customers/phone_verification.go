@@ -104,6 +104,9 @@ type PhoneVerification struct {
 	// updates switch to once the number is confirmed (#374). Empty: the
 	// choice is left as it is.
 	TrackingChannel TrackingChannel
+	// SalesOrderID is a link's: the order it was asked for with, whose
+	// language the replies about the number go in (#386); nil none.
+	SalesOrderID *string
 }
 
 // NewPhoneVerification makes a code for phone, sent at now; it returns

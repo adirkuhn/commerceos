@@ -111,8 +111,8 @@ func TestEvaluateAutomationRules_eachCustomerInTheirOwnLanguage(t *testing.T) {
 	assert.NotEqual(t, locale.English.FormatMoney(123456, "EUR"), locale.Dutch.FormatMoney(123456, "EUR"), "the amounts really differ")
 }
 
-// The language is staff's choice for this message, the customer's, the
-// order's, then the shop's -- never guessed from the country.
+// The language is staff's choice for this message, the order's (#386), the
+// customer's, then the shop's -- never guessed from the country.
 func TestEvaluateAutomationRules_theLanguageOrder(t *testing.T) {
 	inDutch := orderFixture()
 	inDutch.Language = locale.Dutch
@@ -130,7 +130,8 @@ func TestEvaluateAutomationRules_theLanguageOrder(t *testing.T) {
 		want string
 	}{
 		{"staff chose Dutch", languageCase{customer: &english, order: inDutch, payload: map[string]any{"sales_order_id": "order-1", appmc.MessageLanguageField: "nl"}}, "Bestelling"},
-		{"the customer's English over the order's Dutch", languageCase{customer: &english, order: inDutch}, "Order"},
+		{"the order's Dutch over the customer's English", languageCase{customer: &english, order: inDutch}, "Bestelling"},
+		{"an order without a language: the customer's", languageCase{customer: &english, order: unknown}, "Order"},
 		{"a customer without a language: the order's", languageCase{customer: &without, order: inDutch}, "Bestelling"},
 		{"an order without a customer: the order's", languageCase{order: noCustomer}, "Bestelling"},
 		{"nothing known: the shop's, not the country's", languageCase{customer: &without, order: unknown}, "Pedido"},

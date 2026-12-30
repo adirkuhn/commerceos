@@ -41,8 +41,51 @@ type PhoneDeps struct {
 	WhatsApp      whatsAppTexts
 	Shop          whatsAppShop
 	Outbox        eventrecord.Enqueuer
+	// Languages are the orders' and the shop's languages the replies about
+	// the number go in (#386); nil: the customer's own language only.
+	Languages replyLanguageSource
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
+}
+
+// replyLanguageSource reads, in the caller's tenant transaction, the
+// languages a reply about a customer's number may go in; "" unknown.
+type replyLanguageSource interface {
+	OrderLanguage(ctx context.Context, orderID string) (string, error)
+	LatestOrderLanguage(ctx context.Context, customerID string) (string, error)
+	ShopLanguage(ctx context.Context) (string, error)
+}
+
+// replyLanguage is the language a reply to customer c (nil: no customer
+// known) goes in, for the link of order orderID when given (#386):
+// customersDomain.ReplyLanguages. Runs in the caller's tenant transaction.
+func (d PhoneDeps) replyLanguage(ctx context.Context, c *customersDomain.Customer, orderID *string) (string, error) {
+	return replyLanguageOf(ctx, d.Languages, c, orderID)
+}
+
+func replyLanguageOf(ctx context.Context, src replyLanguageSource, c *customersDomain.Customer, orderID *string) (string, error) {
+	var l customersDomain.ReplyLanguages
+	if c != nil {
+		l.Customer = c.Invoicing.Language
+	}
+	if src == nil {
+		return l.Resolve(), nil
+	}
+	var err error
+	if orderID != nil {
+		if l.LinkOrder, err = src.OrderLanguage(ctx, *orderID); err != nil {
+			return "", err
+		}
+	}
+	if c != nil {
+		if l.LatestOrder, err = src.LatestOrderLanguage(ctx, c.ID); err != nil {
+			return "", err
+		}
+	}
+	if l.Shop, err = src.ShopLanguage(ctx); err != nil {
+		return "", err
+	}
+	return l.Resolve(), nil
 }
 
 func (d PhoneDeps) now() time.Time {
@@ -109,7 +152,9 @@ func (uc *SendPhoneCodeUseCase) Execute(ctx context.Context, customerID, phone s
 		if err := uc.d.Verifications.Create(ctx, &v); err != nil {
 			return err
 		}
-		language = c.Invoicing.Language
+		if language, err = uc.d.replyLanguage(ctx, c, nil); err != nil {
+			return err
+		}
 		return eventrecord.Record(ctx, uc.d.Outbox, events.CustomerPhoneCodeSent, c.ID, eventrecord.Data{"verification_id": v.ID})
 	})
 	if err != nil {

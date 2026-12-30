@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	omsDomain "github.com/adirkuhn/commerceos/domain/oms"
 	customerhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/customers"
 )
@@ -21,17 +22,19 @@ func (o ordersByNumber) FindByNumber(_ context.Context, number string) (*omsDoma
 	return o[number], nil
 }
 
-// #374: an order number names the order's customer; none for a guest
-// order or an order not here.
+// #374: an order number names the order and its customer; a guest order
+// none, an order not here no order (#384).
 func TestOrderCustomers(t *testing.T) {
 	id := "c-2"
-	o := customerhandler.OrderCustomers{Orders: ordersByNumber{"1001": {CustomerID: &id}, "1002": {}}}
+	o := customerhandler.OrderCustomers{Orders: ordersByNumber{"1001": {ID: "so-1", CustomerID: &id}, "1002": {ID: "so-2"}}}
 	ctx := context.Background()
-	for number, want := range map[string]string{"1001": "c-2", "1002": "", "9999": ""} {
-		got, err := o.CustomerOfOrder(ctx, number)
+	for number, want := range map[string]*appcustomers.OrderOwner{
+		"1001": {OrderID: "so-1", CustomerID: "c-2"}, "1002": {OrderID: "so-2"}, "9999": nil,
+	} {
+		got, err := o.OwnerOfOrder(ctx, number)
 		require.NoError(t, err, number)
 		assert.Equal(t, want, got, number)
 	}
-	_, err := o.CustomerOfOrder(ctx, "boom")
+	_, err := o.OwnerOfOrder(ctx, "boom")
 	assert.ErrorContains(t, err, "db down")
 }

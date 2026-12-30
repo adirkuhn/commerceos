@@ -85,6 +85,7 @@ var _ gencustomers.ServerInterface = (*Handler)(nil)
 func EmailChanges(db *gorm.DB, mail messaging.Client, frontendBaseURL string) appcustomers.EmailChangeDeps {
 	return appcustomers.EmailChangeDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Requests: repositories.NewCustomerEmailChangeRepo(),
 		History: repositories.NewCustomerContactChangeRepo(), Mail: mail, Outbox: repositories.NewOutboxRepository(db), LinkBase: frontendBaseURL,
+		Languages: repositories.NewReplyLanguages(db),
 		Notifier: appnotifications.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db), repositories.NewNotificationPreferencesRepo(db),
 			repositories.NewOutboxRepository(db))}
 }
@@ -137,6 +138,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret string, emailChanges
 func phoneDeps(db *gorm.DB, encryptionSecret string) appcustomers.PhoneDeps {
 	phones := appcustomers.PhoneDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Verifications: repositories.NewCustomerPhoneVerificationRepo(),
 		Changes: repositories.NewCustomerContactChangeRepo(), Outbox: repositories.NewOutboxRepository(db),
+		Languages: repositories.NewReplyLanguages(db),
 	}
 	texts := appwhatsapp.NewTextSender(db, repositories.NewConnectionRepo(db), evolutionapi.NewClientFactory(), encryptionSecret)
 	phones.WhatsApp, phones.Shop = texts, texts
@@ -144,17 +146,18 @@ func phoneDeps(db *gorm.DB, encryptionSecret string) appcustomers.PhoneDeps {
 }
 
 // ChannelContacts is the production wiring of the contact API for a
-// shop's own server (#344); emailChanges.Mail also sends WhatsApp links.
-func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcustomers.EmailChangeDeps) *appcustomers.ChannelContacts {
+// shop's own server (#344); emailChanges.Mail also sends WhatsApp links,
+// missing fetches an order not imported yet from the shop (#384).
+func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcustomers.EmailChangeDeps, missing MissingOrders) *appcustomers.ChannelContacts {
 	customers := repositories.NewCustomerRepo(db)
 	phones := phoneDeps(db, encryptionSecret)
 	return appcustomers.NewChannelContacts(appcustomers.ChannelContactDeps{
-		DB: db, Customers: customers, Orders: OrderCustomers{Orders: repositories.NewSalesOrderRepo(db)},
+		DB: db, Customers: customers, Orders: OrderCustomers{Orders: repositories.NewSalesOrderRepo(db)}, MissingOrders: missing,
 		Preference:  appcustomers.NewSetContactPreferenceUseCase(db, customers, repositories.NewCustomerContactChangeRepo(), repositories.NewOutboxRepository(db)),
 		EmailChange: appcustomers.NewRequestEmailChangeUseCase(emailChanges),
 		PhoneLink:   appcustomers.NewCreatePhoneLinkUseCase(phones),
 		Stop:        appcustomers.NewStopWhatsAppUseCase(phones),
-		Shop:        phones.Shop, Mail: emailChanges.Mail,
+		Shop:        phones.Shop, Mail: emailChanges.Mail, Languages: phones.Languages,
 	})
 }
 

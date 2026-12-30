@@ -78,6 +78,7 @@ import (
 	genwhatsapp "github.com/adirkuhn/commerceos/api/whatsapp"
 	genworkflows "github.com/adirkuhn/commerceos/api/workflows"
 	appapikeys "github.com/adirkuhn/commerceos/application/apikeys"
+	appchannels "github.com/adirkuhn/commerceos/application/channels"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -993,7 +994,14 @@ func newRouter(cfg config.Config, db *gorm.DB, nc *nats.Conn, js nats.JetStreamC
 	}
 	channelContactsGroup := r.Group("/api/v1")
 	channelContactsGroup.Use(middleware.OpenAPIValidator(channelContactsSpec))
-	channelcontactshandler.Register(channelContactsGroup, customershandler.ChannelContacts(db, cfg.IntegrationsEncryptionSecret, emailChanges),
+	missingOrders := appchannels.NewImportMissingWooOrderUseCase(appchannels.ImportMissingWooOrderDeps{
+		DB: db, Connections: repositories.NewConnectionRepo(db), Schedules: repositories.NewSyncScheduleRepo(db),
+		Importer: integrations.NewWooOrderImport(db, outboxRepo, wooFactory, cfg.IntegrationsEncryptionSecret),
+		PerShop:  middleware.NewIPRateLimiter(missingOrderFetches, time.Minute), PerOrder: middleware.NewIPRateLimiter(1, time.Minute),
+		Wait: missingOrderWait,
+	})
+	channelcontactshandler.Register(channelContactsGroup, customershandler.ChannelContacts(db, cfg.IntegrationsEncryptionSecret, emailChanges,
+		customershandler.MissingOrders{Import: missingOrders}),
 		appapikeys.NewResolveAPIKeyUseCase(db, repositories.NewAPIKeyRepo(db), repositories.NewSalesChannelRepo(db)),
 		middleware.NewIPRateLimiter(channelContactRequests, time.Minute))
 

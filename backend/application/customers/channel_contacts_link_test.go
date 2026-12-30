@@ -32,25 +32,35 @@ func (c linkCustomers) FindByID(_ context.Context, id string) (*customersDomain.
 	return nil, customersDomain.ErrCustomerNotFound
 }
 
-// orderOwners maps an order number to its customer.
+// orderOwners maps an order number to its customer ("" a guest order);
+// the order's id is "so-" and its number.
 type orderOwners map[string]string
 
-func (o orderOwners) CustomerOfOrder(_ context.Context, number string) (string, error) {
-	return o[number], nil
+func (o orderOwners) OwnerOfOrder(_ context.Context, number string) (*appcustomers.OrderOwner, error) {
+	id, found := o[number]
+	if !found {
+		return nil, nil
+	}
+	return &appcustomers.OrderOwner{OrderID: "so-" + number, CustomerID: id}, nil
 }
 
 func newLinkContacts(t *testing.T, txs int) (*appcustomers.ChannelContacts, *channelWorld) {
+	deps, w := linkDeps(t, txs)
+	return appcustomers.NewChannelContacts(deps), w
+}
+
+func linkDeps(t *testing.T, txs int) (appcustomers.ChannelContactDeps, *channelWorld) {
 	w := &channelWorld{linkExpires: time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)}
 	customers := linkCustomers{
 		"c-1": {ID: "c-1", Email: "ana@example.com"},
 		"c-2": {ID: "c-2", Email: "ana@example.com"},
 		"c-3": {ID: "c-3", Email: "bia@example.com"},
 	}
-	return appcustomers.NewChannelContacts(appcustomers.ChannelContactDeps{
+	return appcustomers.ChannelContactDeps{
 		DB: newMockGormDBTxs(t, txs), Customers: customers, Orders: orderOwners{"1001": "c-2", "1002": "c-3", "1003": ""},
 		Preference: setPref{w}, EmailChange: askEmail{w}, PhoneLink: makeLink{w}, Stop: stopWA{w},
 		Shop: shopNumber{w}, Mail: channelMail{w},
-	}), w
+	}, w
 }
 
 // #374: a shop's own server gets the link to redirect to; nothing is
