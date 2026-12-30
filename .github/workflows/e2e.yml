@@ -112,9 +112,83 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "e2e runs: $run; specs: ${specs:-all}; shards: $shards"
 
+  # The stack's images, built once for every shard (they used to build them
+  # each, 3 minutes apiece). The OCR images (ocrd, ocr-rapid) almost never
+  # change: each is kept in the Actions cache under a hash of the files it
+  # is built from (scripts/e2e/image_key.sh), and is built only when that
+  # hash is new. The backend is built on every run; the layer cache keeps
+  # its Go modules and goose, so only its programs build again. Layer
+  # caches in scopes of their own: CI's images are linux/arm64, these the
+  # runner's linux/amd64.
+  images:
+    name: Stack image (${{ matrix.image }})
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    concurrency:
+      group: e2e-images-${{ github.event_name }}-${{ github.ref }}-${{ matrix.image }}
+      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { image: backend, context: backend, file: backend/Dockerfile }
+          - { image: ocrd, context: backend, file: backend/Dockerfile.ocrd }
+          - { image: ocr-rapid, context: ocr-rapid, file: ocr-rapid/Dockerfile }
+    env:
+      # In the workspace: the cache's path must be the same on both sides.
+      IMAGE_FILE: .e2e-images/image-${{ matrix.image }}.tar.zst
+    steps:
+      - uses: actions/checkout@v5
+      - name: Cache key
+        id: key
+        run: echo "key=$(scripts/e2e/image_key.sh "${{ matrix.image }}")" >> "$GITHUB_OUTPUT"
+      - name: Already built?
+        id: cached
+        if: steps.key.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.IMAGE_FILE }}
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - uses: docker/setup-buildx-action@v3
+        if: steps.cached.outputs.cache-hit != 'true'
+      # The name compose gives the service's image (project-service), so
+      # the shards start the stack without building.
+      - name: Build
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          tags: commerceos-${{ matrix.image }}:latest
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+          cache-from: type=gha,scope=e2e-${{ matrix.image }}
+          cache-to: type=gha,scope=e2e-${{ matrix.image }},mode=max
+      - name: Compress
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$(dirname "$IMAGE_FILE")"
+          zstd -T0 -3 --rm -q "$RUNNER_TEMP/image.tar" -o "$IMAGE_FILE"
+      - name: Keep the image
+        if: steps.key.outputs.key != '' && steps.cached.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.IMAGE_FILE }}
+          key: ${{ steps.key.outputs.key }}
+      - name: Hand the image to the shards
+        if: steps.key.outputs.key == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-image-${{ matrix.image }}
+          path: ${{ env.IMAGE_FILE }}
+          retention-days: 1
+          compression-level: 0
+
   e2e:
     name: Playwright e2e (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: gate
+    needs: [gate, images]
     if: needs.gate.outputs.run == 'true'
     strategy:
       fail-fast: false
@@ -167,15 +241,49 @@ jobs:
           VITE_API_BASE_URL=http://localhost:8080/api/v1
           ENV
 
-      - name: Build the stack
-        run: docker compose build backend ocrd ocr-rapid
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-image-*
+          merge-multiple: true
+          path: .e2e-images
+
+      # The OCR images from the Actions cache, as the images job left them.
+      - name: OCR image keys
+        id: keys
+        run: |
+          for image in ocrd ocr-rapid; do
+            echo "${image//-/_}=$(scripts/e2e/image_key.sh "$image")" >> "$GITHUB_OUTPUT"
+          done
+      - uses: actions/cache/restore@v4
+        with:
+          path: .e2e-images/image-ocrd.tar.zst
+          key: ${{ steps.keys.outputs.ocrd }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: .e2e-images/image-ocr-rapid.tar.zst
+          key: ${{ steps.keys.outputs.ocr_rapid }}
+          fail-on-cache-miss: true
+
+      # Every service built from the backend's Dockerfile (relay, scheduler,
+      # migrate...) runs the backend's image, under its own compose name.
+      - name: Load the stack images
+        run: |
+          for f in .e2e-images/*.tar.zst; do zstd -dc "$f" | docker load -q; done
+          docker compose config --format json | jq -r '
+            .services | to_entries[]
+            | select(.value.build.dockerfile == "Dockerfile" and (.value.build.context | endswith("/backend")))
+            | .key' |
+          while read -r service; do
+            [ "$service" = backend ] || docker tag commerceos-backend:latest "commerceos-$service:latest"
+          done
 
       # Docker Hub sometimes answers 5xx: retry the start (it pulls images).
       - name: Start the stack
         run: |
           services="backend relay scheduler webhook-processor ocrd ocr-rapid"
           for attempt in 1 2 3; do
-            docker compose up -d --wait --wait-timeout 300 $services && exit 0
+            docker compose up -d --no-build --wait --wait-timeout 300 $services && exit 0
             echo "::warning::stack start failed (attempt $attempt), retrying"
             sleep $((attempt * 15))
           done
@@ -272,18 +380,19 @@ jobs:
   # cancelled or skipped run changes nothing.
   nightly-issue:
     name: Nightly e2e issue
-    needs: e2e
+    needs: [images, e2e]
+    # A failed image build skips the shards: that is a red run too.
     if: >-
       always() &&
       (github.event_name == 'schedule' || inputs.report_to_issue) &&
-      (needs.e2e.result == 'success' || needs.e2e.result == 'failure')
+      (needs.e2e.result == 'success' || needs.e2e.result == 'failure' || needs.images.result == 'failure')
     runs-on: ubuntu-24.04
     permissions:
       issues: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      RESULT: ${{ needs.e2e.result }}
+      RESULT: ${{ needs.images.result == 'failure' && 'failure' || needs.e2e.result }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       SHA: ${{ github.sha }}
     steps:
