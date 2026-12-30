@@ -32,9 +32,11 @@ func ParseQueueView(raw string) (QueueView, error) {
 }
 
 // Narrow applies the view to a queue filter. ownDeliveryMethods are the
-// shop's own-delivery shipping methods. The frozen view runs by delivery
-// appointment: date, then slot.
+// shop's own-delivery shipping methods. A queue runs oldest order first,
+// the one that waited longest (#393); the frozen view by delivery
+// appointment: date, then slot, then oldest first.
 func (v QueueView) Narrow(f *ListSalesOrdersFilter, ownDeliveryMethods []string) {
+	f.SortBy, f.SortDir = SalesOrderSortOccurredAt, SortAsc
 	switch v {
 	case QueueViewRegular:
 		f.Frozen = &FrozenFilter{OwnDeliveryMethods: ownDeliveryMethods, Has: false}

@@ -119,12 +119,18 @@ func (r *SalesOrderRepo) FindByNumber(ctx context.Context, number string) (*omsD
 // interpolates either value directly, so an invalid/unknown field or
 // direction can't reach raw SQL. Unset/unknown SortBy defaults to
 // occurred_at; unset/unknown SortDir defaults to desc (newest first).
+// The order's id comes last, so rows that tie on the sort come in the
+// same order every time and a page never repeats or misses one (#393).
 func salesOrderOrderClause(filter omsDomain.ListSalesOrdersFilter) string {
 	dir := "desc"
 	if filter.SortDir == omsDomain.SortAsc {
 		dir = "asc"
 	}
-	switch filter.SortBy {
+	return salesOrderSortColumns(filter.SortBy, dir) + ", id " + dir
+}
+
+func salesOrderSortColumns(sortBy omsDomain.SalesOrderSortField, dir string) string {
+	switch sortBy {
 	case omsDomain.SalesOrderSortCustomer:
 		return "billing_last_name " + dir + ", billing_first_name " + dir
 	case omsDomain.SalesOrderSortSource:
