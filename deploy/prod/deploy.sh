@@ -23,6 +23,10 @@
 # nothing to apply on a newer database. So migrations must stay backward
 # compatible (add, don't drop/rename in the same release).
 #
+# Refuses to deploy while the running NATS keeps its JetStream store
+# outside the nats_data volume (#403): starting the release could recreate
+# the container and lose every pending event. move-nats-store.sh moves it.
+#
 # Exit codes: 0 deployed, 1 pull/start failed, 2 invalid input or setup,
 # 3 another deploy running.
 set -euo pipefail
@@ -54,6 +58,7 @@ main() {
 		return 3
 	fi
 	cd "$dir"
+	nats_store_on_volume || return 2
 
 	current=$(env_value COMMERCEOS_VERSION)
 	previous=$(env_value COMMERCEOS_PREVIOUS_VERSION)
@@ -127,6 +132,21 @@ start() {
 	local version=$1
 	shift
 	COMMERCEOS_VERSION=$version docker compose up -d --no-build --wait --wait-timeout 300 "$@"
+}
+
+# nats_store_on_volume fails, saying why, when the running NATS keeps its
+# JetStream store anywhere but on its volume (/data). A NATS that is not
+# running (a new server) has nothing to lose.
+nats_store_on_volume() {
+	local jsz store
+	jsz=$(docker compose exec -T nats wget -qO- http://localhost:8222/jsz 2>/dev/null) || return 0
+	[[ $jsz =~ \"store_dir\":\ *\"([^\"]*)\" ]] || return 0
+	store=${BASH_REMATCH[1]}
+	if [[ $store != /data/* ]]; then
+		echo "deploy: NATS keeps its event store in $store, inside its container; recreating it would lose every pending event." >&2
+		echo "deploy: move it to the volume first: ./move-nats-store.sh (docs/deploy.md); nothing changed" >&2
+		return 1
+	fi
 }
 
 env_value() { grep "^$1=" "$ENV_FILE" | tail -1 | cut -d= -f2- || true; }

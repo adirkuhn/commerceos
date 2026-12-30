@@ -231,6 +231,8 @@ jobs:
         run: deploy/prod/published_ports_test.sh
       - name: One-off commands run where Traefik never routes (#399)
         run: deploy/prod/tools_service_test.sh
+      - name: NATS keeps its store on the volume, and the move keeps every event (#403)
+        run: deploy/prod/nats_store_test.sh
       - name: Admin frontend startup config tests
         run: frontend/docker/write-config_test.sh
       - name: Production compose is valid
