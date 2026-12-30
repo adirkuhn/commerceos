@@ -3,6 +3,8 @@ package integrations
 import (
 	"context"
 	"time"
+
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 )
 
 // MyParcelAddress is a shipment's structured recipient address -- the shape
@@ -145,6 +147,9 @@ type TrackTraceResult struct {
 	// example response, purpose not otherwise documented). Empty if MyParcel
 	// hasn't got one yet for this shipment.
 	TrackingURL string
+	// DeliveryWindow is when the carrier expects to deliver the parcel
+	// (#387); nil when it gave none. Carriers without one never set it.
+	DeliveryWindow *deliverywindow.Window
 }
 
 // WebhookSubscription is one currently-registered MyParcel webhook

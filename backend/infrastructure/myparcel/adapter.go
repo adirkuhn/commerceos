@@ -86,7 +86,9 @@ func (a *Adapter) GetTrackTrace(ctx context.Context, myParcelShipmentID int64) (
 	if err != nil {
 		return integrationsDomain.TrackTraceResult{}, err
 	}
-	return integrationsDomain.TrackTraceResult{StatusCode: r.StatusCode, StatusMain: r.StatusMain, TrackingURL: r.TrackingURL}, nil
+	return integrationsDomain.TrackTraceResult{
+		StatusCode: r.StatusCode, StatusMain: r.StatusMain, TrackingURL: r.TrackingURL, DeliveryWindow: r.DeliveryWindow,
+	}, nil
 }
 
 func (a *Adapter) GetShipmentBarcode(ctx context.Context, myParcelShipmentID int64) (string, error) {

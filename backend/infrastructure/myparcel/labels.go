@@ -2,10 +2,14 @@ package myparcel
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"strconv"
+
+	"github.com/adirkuhn/commerceos/domain/deliverywindow"
 )
 
 type LabelResult struct {
@@ -17,6 +21,9 @@ type TrackTraceResult struct {
 	StatusCode  int
 	StatusMain  string
 	TrackingURL string
+	// DeliveryWindow is when the carrier expects to deliver (#387); nil
+	// when MyParcel has none or sent one that does not parse.
+	DeliveryWindow *deliverywindow.Window
 }
 
 // GetLabel fetches a shipment's label. format is "pdf" or "zpl" -- see
@@ -68,16 +75,33 @@ type trackTraceEnvelope struct {
 			// developer.myparcel.nl/api-reference/06.shipments.html's own
 			// example response.
 			LinkConsumerPortal string `json:"link_consumer_portal"`
+			// DeliveryMoment and DeliveryMomentType come only with
+			// ?extra_info=delivery_moment (#387). Raw: the shape is not
+			// trusted, a malformed one must not fail the status.
+			DeliveryMoment     json.RawMessage `json:"delivery_moment"`
+			DeliveryMomentType *string         `json:"delivery_moment_type"`
 		} `json:"tracktraces"`
 	} `json:"data"`
 }
 
-// GetTrackTrace fetches a shipment's current tracking status. See the
-// package doc comment and domain/shipping.Shipment.IsTerminal for the
-// status caveats.
+// GetTrackTrace fetches a shipment's current tracking status, with the
+// expected delivery time when MyParcel has one (#387). See the package doc
+// comment and domain/shipping.Shipment.IsTerminal for the status caveats.
+// When the call asking for the delivery time fails, the status is fetched
+// again without it: the status (and the message it sends) never waits on
+// the time.
 func (c *Client) GetTrackTrace(ctx context.Context, myParcelShipmentID int64) (TrackTraceResult, error) {
-	var resp trackTraceEnvelope
 	path := "/tracktraces/" + strconv.FormatInt(myParcelShipmentID, 10)
+	result, err := c.getTrackTrace(ctx, path+deliveryMomentQuery)
+	if err == nil {
+		return result, nil
+	}
+	log.Printf("myparcel: tracktrace %d with delivery moment failed, fetching without: %v", myParcelShipmentID, err)
+	return c.getTrackTrace(ctx, path)
+}
+
+func (c *Client) getTrackTrace(ctx context.Context, path string) (TrackTraceResult, error) {
+	var resp trackTraceEnvelope
 	if err := c.doJSON(ctx, http.MethodGet, path, "application/json", nil, &resp); err != nil {
 		return TrackTraceResult{}, err
 	}
@@ -85,5 +109,12 @@ func (c *Client) GetTrackTrace(ctx context.Context, myParcelShipmentID int64) (T
 		return TrackTraceResult{}, fmt.Errorf("myparcel: get tracktrace: empty response")
 	}
 	tt := resp.Data.TrackTraces[0]
-	return TrackTraceResult{StatusCode: tt.Status.Current, StatusMain: tt.Status.Main, TrackingURL: tt.LinkConsumerPortal}, nil
+	kind := ""
+	if tt.DeliveryMomentType != nil {
+		kind = *tt.DeliveryMomentType
+	}
+	return TrackTraceResult{
+		StatusCode: tt.Status.Current, StatusMain: tt.Status.Main, TrackingURL: tt.LinkConsumerPortal,
+		DeliveryWindow: parseDeliveryWindow(tt.DeliveryMoment, kind),
+	}, nil
 }
