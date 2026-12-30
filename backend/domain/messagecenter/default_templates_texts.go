@@ -5,6 +5,8 @@ import "github.com/adirkuhn/commerceos/domain/locale"
 // layoutTexts are the labels the default email blocks share.
 type layoutTexts struct {
 	greeting, order, product, quantity, total, subtotal, shipping, orderTotal, shippingTo, track string
+	// expected says when the parcel is expected (#387).
+	expected string
 	// changes are the packing changes messages' labels (filled from
 	// itemsChangedTextsByLocale).
 	changes changesLabels
@@ -37,6 +39,7 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 		layout: layoutTexts{
 			greeting: "Hi {{customer_first_name}},", order: "Order", product: "Product", quantity: "Qty", total: "Total",
 			subtotal: "Subtotal", shipping: "Shipping", orderTotal: "Total", shippingTo: "Shipping to", track: "Track your package",
+			expected: expectedDeliveryByLocale[locale.English],
 		},
 		orderConfirmation: messageTexts{
 			name: "Order confirmation", description: "Sent to the customer when they place an order in your store: items, totals and shipping address.", subject: "Order #{{order_number}} confirmed",
@@ -56,7 +59,7 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 			heading: "Your order is on its way!",
 			intro:   "Good news: your order #{{order_number}} has been handed to {{carrier}}.",
 			text: joinLines("Hi {{customer_first_name}}, your order #{{order_number}} from {{store_name}} is on its way with {{carrier}}.",
-				"Track it here: {{tracking_url}}"),
+				expectedLine(locale.English)+"Track it here: {{tracking_url}}"),
 		},
 	},
 	locale.Portuguese: {
@@ -64,6 +67,7 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 		layout: layoutTexts{
 			greeting: "Olá {{customer_first_name}},", order: "Pedido", product: "Produto", quantity: "Qtd", total: "Total",
 			subtotal: "Subtotal", shipping: "Frete", orderTotal: "Total", shippingTo: "Entregar em", track: "Rastrear seu pacote",
+			expected: expectedDeliveryByLocale[locale.Portuguese],
 		},
 		orderConfirmation: messageTexts{
 			name: "Confirmação do pedido", description: "Enviado ao cliente quando ele faz um pedido na sua loja: itens, totais e endereço de entrega.", subject: "Pedido #{{order_number}} confirmado",
@@ -83,7 +87,7 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 			heading: "Seu pedido está a caminho!",
 			intro:   "Boa notícia: seu pedido #{{order_number}} foi entregue à {{carrier}}.",
 			text: joinLines("Olá {{customer_first_name}}, seu pedido #{{order_number}} da {{store_name}} está a caminho com a {{carrier}}.",
-				"Rastreie aqui: {{tracking_url}}"),
+				expectedLine(locale.Portuguese)+"Rastreie aqui: {{tracking_url}}"),
 		},
 	},
 	locale.Dutch: {
@@ -91,6 +95,7 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 		layout: layoutTexts{
 			greeting: "Hoi {{customer_first_name}},", order: "Bestelling", product: "Product", quantity: "Aantal", total: "Totaal",
 			subtotal: "Subtotaal", shipping: "Verzending", orderTotal: "Totaal", shippingTo: "Verzenden naar", track: "Volg je pakket",
+			expected: expectedDeliveryByLocale[locale.Dutch],
 		},
 		orderConfirmation: messageTexts{
 			name: "Orderbevestiging", description: "Naar de klant zodra die een bestelling plaatst in je winkel: artikelen, totalen en verzendadres.", subject: "Bestelling #{{order_number}} bevestigd",
@@ -110,7 +115,7 @@ var defaultTextsByLocale = map[locale.Locale]defaultTexts{
 			heading: "Je bestelling is onderweg!",
 			intro:   "Goed nieuws: je bestelling #{{order_number}} is overgedragen aan {{carrier}}.",
 			text: joinLines("Hoi {{customer_first_name}}, je bestelling #{{order_number}} van {{store_name}} is onderweg met {{carrier}}.",
-				"Volg hem hier: {{tracking_url}}"),
+				expectedLine(locale.Dutch)+"Volg hem hier: {{tracking_url}}"),
 		},
 	},
 }

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-538 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+539 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -431,6 +431,7 @@ Payload (`events.EntityAction`):
 | `messagecenter.automation_rule.deleted` | action | An automation rule was deleted. data: name. | envelope |
 | `messagecenter.automation_rule.updated` | action | An automation rule changed (changes: name, trigger_subject, conditions, template_id, channel_override, enabled). | envelope |
 | `messagecenter.customer_sent_emails.erased` | action | The saved messages to a customer were erased (their personal data). data: deleted. | envelope |
+| `messagecenter.email_look.updated` | action | The shop's look in its built-in customer emails changed (#387): its main colour or its logo. entity_id is the tenant id. changes: color (#rrggbb, empty = the built-in colour), logo_url (empty = no logo). No template is written. | envelope |
 | `messagecenter.message_template.created` | action | A message template was created. data: name, category, channels, text_language (the language of its own words), languages (every language it has words in). | envelope |
 | `messagecenter.message_template.deleted` | action | A message template was deleted. data: name. | envelope |
 | `messagecenter.message_template.updated` | action | A message template changed (changes: name, category, channels, subject, body, text_body, has_design, text_language, languages, translations (subject/body/text per other language), enabled; reset_to_default when reset, translations_filled when the built-in words in the other languages were added to an unedited built-in template). | envelope |

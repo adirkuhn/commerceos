@@ -27,6 +27,7 @@ type loadedMessage struct {
 	settings *settingsDomain.TenantSettings
 	order    *loadedOrder
 	tracking mcDomain.TrackingSettings
+	look     mcDomain.EmailLook
 }
 
 // shop is the shop's language, as the tenant saved it ("" never saved).
@@ -62,12 +63,17 @@ func (uc *EvaluateAutomationRulesUseCase) dataIn(ctx context.Context, m *loadedM
 	}
 	data := templateData(m.payload)
 	merge(data, storeVars(m.profile))
+	merge(data, m.look.Variables())
 	if m.order != nil {
 		merge(data, orderVars(m.order, lang, m.settings.DateFormat))
 		data["channel_tells_customer"] = m.tracking.ChannelTellsCustomer(m.order.source)
 		data["channel_tells_refund"] = m.tracking.ChannelTellsRefund(m.order.source)
 	}
 	merge(data, eventVars(m.payload, m.order, lang))
+	if m.order != nil && m.order.shipment != nil {
+		stage, _ := data["stage"].(string)
+		merge(data, mcDomain.DeliveryVariables(m.order.shipment.DeliveryWindow, stage, uc.now(), lang))
+	}
 	merge(data, changeVars(data, m.order, lang))
 	if lang == m.shop() || m.order == nil || uc.orders.ProductNames == nil {
 		return data, nil

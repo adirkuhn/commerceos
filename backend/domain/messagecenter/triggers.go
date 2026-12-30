@@ -138,6 +138,11 @@ var StoreVariables = []Variable{
 	text("store_email", "hello@example.com"),
 	text("store_phone", "+31 20 123 4567"),
 	text("store_address", "Damrak 1, 1012 LG Amsterdam, NL"),
+	// The shop's email look (#387): its main colour, the text colour that
+	// reads on it, and its logo's address ("" without one).
+	text("brand_color", DefaultBrandColor),
+	text("brand_text_color", "#ffffff"),
+	text("store_logo_url", ""),
 }
 
 // OrderVariables are available to every trigger with an order.
@@ -187,7 +192,12 @@ var Triggers = []Trigger{
 		EventVariables: []Variable{text("stage", "delivered"), text("status_code", 7), text("status_main", "delivered"),
 			// channel_tells_customer: the order's sales channel tells the
 			// customer about the parcel itself (TrackingSettings).
-			text("channel_tells_customer", false)}},
+			text("channel_tells_customer", false),
+			// #387: when the carrier expects the parcel, in the delivery
+			// address's time zone and the message's language; all empty
+			// when unknown, ended or after the round (delivered, pickup,
+			// problem). delivery_date only when it is not today.
+			text("delivery_date", ""), text("delivery_from", "17:15"), text("delivery_until", "19:45")}},
 	// The refund messages (#342): one per refund (MessageKeyField), so the
 	// same refund told again -- a retry, an event delivered twice -- sends
 	// nothing. refund_full is true once the whole order is paid back;

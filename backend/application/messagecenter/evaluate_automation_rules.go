@@ -11,6 +11,7 @@ import (
 	"github.com/adirkuhn/commerceos/application/tenantemail"
 	"slices"
 	"strings"
+	"time"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/locale"
@@ -126,6 +127,12 @@ type EvaluateAutomationRulesUseCase struct {
 	// SMTP_HOST/etc env vars, same fallback every automation email used
 	// before per-tenant email connections existed.
 	fallbackEmailClient messaging.Client
+	// look is the shop's colour and logo in the built-in emails (#387);
+	// nil: the built-in look.
+	look emailLookReader
+	// now is the clock a message is written at: whether a delivery
+	// window is today or already ended (#387).
+	now func() time.Time
 }
 
 func NewEvaluateAutomationRulesUseCase(
@@ -145,50 +152,8 @@ func NewEvaluateAutomationRulesUseCase(
 		connRepo:         connRepo,
 		evolutionFactory: evolutionFactory, encryptionSecret: encryptionSecret,
 		emailClientFactory: emailClientFactory, fallbackEmailClient: fallbackEmailClient,
+		now: time.Now,
 	}
-}
-
-// WithEmailHistory makes the engine record its emails in the tenant's
-// sent-email history.
-func (uc *EvaluateAutomationRulesUseCase) WithEmailHistory(history sentHistory) *EvaluateAutomationRulesUseCase {
-	uc.history = history
-	return uc
-}
-
-// WithReadReceipts makes the engine ask for read receipts on emails to
-// the customer, as the shop's settings say.
-func (uc *EvaluateAutomationRulesUseCase) WithReadReceipts(stamper *ReadReceiptStamper) *EvaluateAutomationRulesUseCase {
-	uc.receipts = stamper
-	return uc
-}
-
-type trackingSettingsReader interface {
-	Get(ctx context.Context) (mcDomain.TrackingSettings, error)
-}
-
-// WithTrackingSettings has the shop's TrackingSettings decide whether an
-// order's sales channel tells the customer about the parcel itself
-// (channel_tells_customer, #343).
-func (uc *EvaluateAutomationRulesUseCase) WithTrackingSettings(s trackingSettingsReader) *EvaluateAutomationRulesUseCase {
-	uc.tracking = s
-	return uc
-}
-
-// messageSuppressor reports whether an event's messages need not go
-// because the customer was told already -- in the engine's transaction.
-type messageSuppressor interface {
-	Suppressed(ctx context.Context, payload map[string]any) (bool, error)
-}
-
-// WithSuppressor keeps subject's messages from going when s says the
-// customer was told already: each matching rule is recorded as skipped
-// (mcDomain.SkipToldAlready).
-func (uc *EvaluateAutomationRulesUseCase) WithSuppressor(subject string, s messageSuppressor) *EvaluateAutomationRulesUseCase {
-	if uc.suppressors == nil {
-		uc.suppressors = map[string]messageSuppressor{}
-	}
-	uc.suppressors[subject] = s
-	return uc
 }
 
 func (uc *EvaluateAutomationRulesUseCase) Execute(ctx context.Context, subject, eventID string, payload map[string]any) error {
@@ -385,6 +350,11 @@ func (uc *EvaluateAutomationRulesUseCase) loadMessage(ctx context.Context, trigg
 	m := &loadedMessage{trigger: trigger, payload: payload, profile: profile, settings: settings}
 	if uc.tracking != nil {
 		if m.tracking, err = uc.tracking.Get(ctx); err != nil {
+			return nil, err
+		}
+	}
+	if uc.look != nil {
+		if m.look, err = uc.look.Get(ctx); err != nil {
 			return nil, err
 		}
 	}

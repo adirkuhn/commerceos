@@ -37,4 +37,6 @@ var (
 		"Whether the shop asks for read receipts, or where they go, changed (changes: ask, address).")
 	TrackingSettingsUpdated = defineAction("messagecenter.tracking_settings.updated",
 		"Whether the shop's WooCommerce orders get the parcel messages changed (#343; changes: woocommerce).")
+	EmailLookUpdated = defineAction("messagecenter.email_look.updated",
+		"The shop's look in its built-in customer emails changed (#387): its main colour or its logo. entity_id is the tenant id. changes: color (#rrggbb, empty = the built-in colour), logo_url (empty = no logo). No template is written.")
 )
