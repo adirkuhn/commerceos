@@ -115,3 +115,15 @@ Tag the first release (`git tag v1.0.0 && git push origin v1.0.0`), let CI publi
   docker compose run --rm --no-deps backend /repair-unmanaged-woo-stock
   ```
 - **What's running:** `grep COMMERCEOS_ .env`, `tail .deploy-history`, `docker compose ps`.
+
+### After releasing WooCommerce image fixes
+
+A release that changes which images a WooCommerce product gets ([Product images in WooCommerce](woocommerce-images.md)) corrects each product at its next sync. To correct them all now, sync every product listed on WooCommerce once, one at a time:
+
+```bash
+cd /var/www/commerceos
+docker compose run --rm --no-deps backend /resync-woo-products -dry-run   # how many products
+docker compose run --rm --no-deps backend /resync-woo-products            # sync them, 1 second apart
+```
+
+`-connection-id=<id>` limits it to one shop, `-pause=2s` waits longer between products. It is safe to run again.
