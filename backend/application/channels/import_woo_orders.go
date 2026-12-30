@@ -256,30 +256,35 @@ func (uc *ImportWooOrdersUseCase) ExecuteOne(ctx context.Context, in FetchWooOrd
 		return nil, fmt.Errorf("importWooOrders: %w: %w", integrationsDomain.ErrWooRequestFailed, err)
 	}
 
-	// DefaultWarehouseID falls back to the connection's own configured
+	return uc.importFetched(ctx, conn, client, in.DefaultWarehouseID, *wo), nil
+}
+
+// importFetched imports wo, an order just read from the connection's shop,
+// as Execute's loop would -- shared by ExecuteOne and ExecuteByNumber.
+func (uc *ImportWooOrdersUseCase) importFetched(ctx context.Context, conn *integrationsDomain.Connection, client integrationsDomain.WooClient, warehouseID string, wo integrationsDomain.WooOrder) *FetchWooOrderResult {
+	// The warehouse falls back to the connection's own configured
 	// default -- unlike a scheduled sync (always driven by a SyncSchedule
-	// row that requires one), this manual one-order fetch has no such row
-	// to require it from the caller.
-	warehouseID := in.DefaultWarehouseID
+	// row that requires one), a one-order fetch may have no such row.
 	if warehouseID == "" && conn.DefaultWarehouseID != nil {
 		warehouseID = *conn.DefaultWarehouseID
 	}
+	externalOrderID := strconv.Itoa(wo.ID)
 
 	importResult := ImportOrdersResult{}
 	uc.importOne(ctx, ImportWooOrdersInput{
-		ConnectionID: in.ConnectionID, DefaultWarehouseID: warehouseID, vatNumberMetaKeys: conn.VATNumberMetaKeys(),
-	}, completeWooOrder(ctx, client, *wo), &importResult)
+		ConnectionID: conn.ID, DefaultWarehouseID: warehouseID, vatNumberMetaKeys: conn.VATNumberMetaKeys(),
+	}, completeWooOrder(ctx, client, wo), &importResult)
 
 	result := &FetchWooOrderResult{
-		ExternalOrderID: in.ExternalOrderID,
+		ExternalOrderID: externalOrderID,
 		Created:         importResult.Created > 0,
 		Updated:         importResult.Updated > 0,
 		Unchanged:       importResult.Unchanged > 0,
 		Errors:          importResult.Errors,
 	}
 	if len(result.Errors) == 0 {
-		err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
-			so, err := findImportedOrder(ctx, uc.origins, uc.salesOrderRepo, integrationsDomain.OriginWooCommerce, in.ConnectionID, in.ExternalOrderID)
+		err := tenant.WithTenant(context.WithoutCancel(ctx), uc.db, func(ctx context.Context) error {
+			so, err := findImportedOrder(ctx, uc.origins, uc.salesOrderRepo, integrationsDomain.OriginWooCommerce, conn.ID, externalOrderID)
 			if err != nil {
 				return err
 			}
@@ -292,10 +297,14 @@ func (uc *ImportWooOrdersUseCase) ExecuteOne(ctx context.Context, in FetchWooOrd
 			result.Errors = append(result.Errors, err.Error())
 		}
 	}
-	return result, nil
+	return result
 }
 
 func (uc *ImportWooOrdersUseCase) importOne(ctx context.Context, in ImportWooOrdersInput, wo integrationsDomain.WooOrder, result *ImportOrdersResult) {
+	// Once the shop has answered, the order is imported whole: a caller
+	// that stops waiting (a request that ended, #384) must not leave it
+	// saved without its stock, which nothing would take later.
+	ctx = context.WithoutCancel(ctx)
 	externalOrderID := strconv.Itoa(wo.ID)
 	status := omsDomain.SalesOrderStatus(wo.Status)
 

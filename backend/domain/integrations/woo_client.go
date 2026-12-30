@@ -407,6 +407,11 @@ type WooClient interface {
 	// "fetch this specific known order" admin action, for backfilling one
 	// order without waiting for (or in place of) a scheduled sync pass.
 	GetOrder(ctx context.Context, externalOrderID string) (*WooOrder, error)
+	// SearchOrders is Woo's own order search (the REST `search` filter):
+	// the orders it matches, most recent first, one page. A shop with an
+	// order-numbering plugin finds an order by its number here; the caller
+	// must still compare each order's Number, the search matches loosely.
+	SearchOrders(ctx context.Context, search string) ([]WooOrder, error)
 	// ListOrderStatuses reads the current Woo status of each given order
 	// (external ID -> status) in as few calls as Woo allows -- the status
 	// re-push sweep's cheap way to see where Woo fell behind. An order
