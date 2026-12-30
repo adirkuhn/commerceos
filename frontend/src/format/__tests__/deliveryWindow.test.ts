@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { deliveryWindowParts } from '../deliveryWindow'
-import type { DeliveryWindow } from '../types'
+import type { DeliveryWindow } from '../../shipping/types'
 
 const summer: DeliveryWindow = { start: '2026-07-15T17:15:00+02:00', end: '2026-07-15T19:45:00+02:00', type: 'expected', time_zone: 'Europe/Amsterdam' }
 

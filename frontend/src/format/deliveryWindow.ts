@@ -1,4 +1,4 @@
-import type { DeliveryWindow } from './types'
+import type { DeliveryWindow } from '../shipping/types'
 
 export interface DeliveryWindowParts {
   date: string
@@ -15,7 +15,9 @@ function formatter(locale: string, zone: string, options: Intl.DateTimeFormatOpt
 }
 
 // deliveryWindowParts is when the carrier expects a parcel (#387), written
-// in locale and in the window's own time zone (the delivery address's):
+// in locale and in the window's own time zone (the delivery address's) --
+// on purpose not the tenant's Localization zone, as the customer's
+// messages say it:
 // its day, and the times it starts and ends (24-hour clock).
 export function deliveryWindowParts(w: DeliveryWindow, language: string): DeliveryWindowParts {
   // English reads day before month, as the customer's messages do.

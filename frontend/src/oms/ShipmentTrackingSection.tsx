@@ -9,7 +9,7 @@ import { shipmentCarrierCapabilities, shipmentCarrierLabel } from '../shipping/c
 import { useConfirm } from '../components/common/useConfirm'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { apiErrorText } from '../api/apiErrorText'
-import { deliveryWindowParts } from '../shipping/deliveryWindow'
+import { deliveryWindowParts } from '../format/deliveryWindow'
 
 // One shipment's carrier/barcode header plus its full tracking timeline
 // (newest first) and a "Refresh from provider" button -- fetches the
