@@ -43,7 +43,9 @@ func (b *byNumberCalls) count() int {
 	return len(b.calls)
 }
 
-type shopConnections struct{ conns []integrationsDomain.Connection }
+type shopConnections struct {
+	conns []integrationsDomain.Connection
+}
 
 func (s shopConnections) ListByTenant(context.Context) ([]integrationsDomain.Connection, error) {
 	return s.conns, nil

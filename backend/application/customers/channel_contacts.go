@@ -61,10 +61,10 @@ type ChannelContactDeps struct {
 	// from the shop: a customer asks for their link right after paying,
 	// before the scheduled import came by (#384).
 	MissingOrders missingOrders
-	Preference  preferenceSetter
-	EmailChange emailChangeRequester
-	PhoneLink   phoneLinkMaker
-	Stop        whatsAppStopper
+	Preference    preferenceSetter
+	EmailChange   emailChangeRequester
+	PhoneLink     phoneLinkMaker
+	Stop          whatsAppStopper
 	// Shop says the shop can make WhatsApp links at all.
 	Shop whatsAppShop
 	// Mail sends a WhatsApp link to the customer's own address.

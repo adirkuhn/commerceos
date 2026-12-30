@@ -119,10 +119,12 @@ The shop's site must only send the email of the customer signed in there. **No a
 
 A shop's own order email can carry a button that takes the customer straight to WhatsApp, with no second email from CommerceOS. When the button is tapped, the shop's server asks for the link and redirects the customer to it:
 
-`POST /api/v1/channel/v1/contacts/whatsapp-links` `{email, delivery: "return", order_number?, tracking_channel?}`
+`POST /api/v1/channel/v1/contacts/whatsapp-links` `{email, delivery: "return", order_number?, external_order_id?, tracking_channel?}`
 
 - The answer is `200 {"data": {"url": "https://wa.me/…", "expires_at": "…"}}`, with `Cache-Control: no-store`. Nothing is emailed. Opening the link and sending the message confirms the number it is sent from, as above; the link works once, for 24 hours.
 - `order_number`, the shop's order number, picks that order's customer when several customers share the email.
+- **An order not in CommerceOS yet is fetched from the shop.** The button is usually tapped right after paying, before the scheduled import came by. CommerceOS then reads that one order from the shop and imports it, with the same import the schedule makes (same customer, stock and rules; never a second order), and the link is in the same answer. Only an order with exactly that number is taken. If the shop numbers its orders with a plugin, also send `external_order_id`, the WooCommerce order id, to find it exactly. This needs one enabled order import for the shop (**Settings ▸ Channels & integrations ▸ Integrations**, the store's orders schedule).
+- The fetch waits at most about 4 seconds. When the shop is slow or down, the number was already asked for in the last minute, or the shop asked for more than 20 orders that minute, `url` is `null` and the order arrives with the next scheduled import. An import that took longer still finishes on its own.
 - `tracking_channel` (`whatsapp` or `both`) switches how the customer hears about shipments, but only once the number is confirmed. The change shows in the contact history as made by *customer:whatsapp*.
 - When no customer matches, `url` and `expires_at` are `null`. This tells the shop's server whether an email is a customer's; only a server key can ask. A storefront key is refused (`403 API_KEY_SERVER_ONLY`).
 - No WhatsApp connection, or no shop WhatsApp number, is `422` (`CUSTOMER_WHATSAPP_NOT_CONNECTED`, `CUSTOMER_WHATSAPP_SHOP_NUMBER_MISSING`). At most 5 links an hour are made for one customer (`429 CUSTOMER_PHONE_LINK_RATE_LIMITED`).
@@ -131,4 +133,4 @@ Keep it safe:
 
 - **Prove the person controls the email.** Whoever sends the message puts their number on that customer. Put a token the shop signed in the button, valid only for that email (and order), or ask the customer to sign in first. Never take the email from a form field.
 - **The link is a one-time secret.** Do not log it, store it or put it in the email itself: ask for it when the button is tapped and redirect at once.
-- **Retry when the order is not there yet.** An order that has not reached CommerceOS names no one (`url: null`); try again a few seconds later, or show the customer a "try again" page.
+- **When the answer is `url: null`, show a "try again" page.** A shop that was too slow to answer, or an email that is not the order's customer's, gives no link. The answer never says which.
