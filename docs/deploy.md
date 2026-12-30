@@ -109,11 +109,12 @@ Tag the first release (`git tag v1.0.0 && git push origin v1.0.0`), let CI publi
 ## Day to day
 
 - **The deploy files changed** (`docker-compose.yml`, `nats.conf` or `deploy.sh` in `deploy/prod/`): copy them from your checkout (after `git pull`) to `/var/www/commerceos` before the release that needs them. `deploy.sh` only ever changes the version.
-- **One-off commands** (repair or backfill programs in the backend image):
+- **One-off commands** (repair or backfill programs in the backend image) run in the `tools` service:
   ```bash
   cd /var/www/commerceos
-  docker compose run --rm --no-deps backend /repair-unmanaged-woo-stock
+  docker compose run --rm tools /repair-unmanaged-woo-stock
   ```
+  `tools` has the backend's image, settings and volumes, but Traefik never sends it a request. Don't run a command in the `backend` service (`docker compose run backend …`): that container gets the backend's Traefik labels, so Traefik sends it part of the API's requests, and they fail with 502 for as long as the command runs. `tools` is in `deploy/prod/docker-compose.yml` from 1.0.87 on: copy that file to the server first (see the first point).
 - **What's running:** `grep COMMERCEOS_ .env`, `tail .deploy-history`, `docker compose ps`.
 
 ### After releasing WooCommerce image fixes
@@ -122,8 +123,8 @@ A release that changes which images a WooCommerce product gets, or how they are 
 
 ```bash
 cd /var/www/commerceos
-docker compose run --rm --no-deps backend /resync-woo-products -dry-run   # how many products
-docker compose run --rm --no-deps backend /resync-woo-products            # sync them, 1 second apart
+docker compose run --rm tools /resync-woo-products -dry-run   # how many products
+docker compose run --rm tools /resync-woo-products            # sync them, 1 second apart
 ```
 
 `-connection-id=<id>` limits it to one shop, `-pause=2s` waits longer between products. It is safe to run again.

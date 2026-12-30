@@ -171,7 +171,7 @@ services:
         condition: service_completed_successfully
       media-owner:
         condition: service_completed_successfully
-    environment:
+    environment: &backend-environment
       OCR_URL: ${OCR_URL-http://ocrd:8090}
       DB_DSN: "host=postgres user=${APP_DB_USER:-commerceos_app} password=${APP_DB_PASSWORD:?APP_DB_PASSWORD is required} dbname=${POSTGRES_DB:-commerceos} port=5432 sslmode=disable"
       NATS_URL: nats://nats:4222
@@ -196,7 +196,7 @@ services:
       S3_PRIVATE_BUCKET: ${S3_PRIVATE_BUCKET:-commerceos-documents}
       S3_USE_SSL: ${S3_USE_SSL:-false}
       S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:?S3_PUBLIC_BASE_URL is required}
-    volumes:
+    volumes: &backend-volumes
       - media_uploads:/data/uploads
       - media_private:/data/uploads-private
     command: [ "/api" ]
@@ -208,6 +208,29 @@ services:
       - "traefik.http.routers.backend.entrypoints=https"
       - "traefik.http.routers.backend.tls=true"
       - "traefik.http.routers.backend.tls.certresolver=le"
+
+  # One-off commands of the backend image (repairs, backfills, resyncs):
+  #   docker compose run --rm tools /resync-woo-products
+  # The backend's image, settings, networks and volumes, but no Traefik
+  # labels and not on traefik-public. A `docker compose run backend`
+  # container keeps the backend's labels, so Traefik sends it part of the
+  # API's requests, which it does not answer: 502s for as long as the
+  # command runs (#399). Behind a profile, so `up` never starts it; `run`
+  # starts it by name, and needs nothing else started (no depends_on).
+  tools:
+    image: *backend-image
+    profiles: [ "tools" ]
+    logging: *default-logging
+    networks:
+      - commerceos
+      - ocr
+      - minio
+      - database
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
+    environment: *backend-environment
+    volumes: *backend-volumes
 
   relay:
     image: *backend-image
