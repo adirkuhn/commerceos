@@ -1,4 +1,4 @@
-<!-- source: e0634b8f45de -->
+<!-- source: 21052470bb12 -->
 # Mensagens do pacote
 
 O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio.
@@ -18,7 +18,7 @@ Central de mensagens ▸ Modelos tem um modelo pronto por etapa, cada um com sua
 
 O status bruto da transportadora decide a etapa. Um pacote num ponto de retirada diz "entregue" como status principal, mas recebe a mensagem de retirada, e "Pedido entregue" quando for retirado.
 
-Os textos vêm em inglês, holandês e português (Brasil); o cliente recebe no idioma dele. Mude os textos ou desligue uma regra como em qualquer modelo.
+Os textos vêm em inglês, holandês e português (Brasil); a mensagem vai no idioma do pedido, senão no do cliente (veja [Em que idioma vão as mensagens](customer-contact.md#em-que-idioma-vão-as-mensagens)). Mude os textos ou desligue uma regra como em qualquer modelo.
 
 ## Nunca duas vezes, nunca para trás
 

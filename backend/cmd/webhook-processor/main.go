@@ -153,7 +153,7 @@ func main() {
 	// #344: a confirmation link's message and STOP are about the sender's
 	// own number, answered before the bot.
 	phones := appcustomers.PhoneDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Verifications: repositories.NewCustomerPhoneVerificationRepo(),
-		Changes: repositories.NewCustomerContactChangeRepo(), Outbox: outboxRepo}
+		Changes: repositories.NewCustomerContactChangeRepo(), Outbox: outboxRepo, Languages: repositories.NewReplyLanguages(db)}
 	whatsappHandler.WithContactMessages(appcustomers.NewConfirmPhoneFromMessageUseCase(phones), appcustomers.NewStopWhatsAppByMessageUseCase(phones))
 
 	stripePaymentHandler := apppayments.NewWebhookDispatchHandler(db, salesOrderRepo, apppayments.NewStripeEventParser(), updateSalesOrder, "stripe")

@@ -41,6 +41,9 @@ type EmailChangeDeps struct {
 	Outbox   eventrecord.Enqueuer
 	// LinkBase is the app's public URL; the link is LinkBase/e/<token>.
 	LinkBase string
+	// Languages are what the emails' language is chosen from (#386): the
+	// customer's latest order's, their own, the shop's. Nil: their own.
+	Languages replyLanguageSource
 	// Now is the clock; time.Now when nil.
 	Now func() time.Time
 }
@@ -117,7 +120,10 @@ func (uc *RequestEmailChangeUseCase) Execute(ctx context.Context, customerID, em
 		if err := uc.d.Requests.Create(ctx, &e); err != nil {
 			return err
 		}
-		out, token, language = e, tok, c.Invoicing.Language
+		out, token = e, tok
+		if language, err = replyLanguageOf(ctx, uc.d.Languages, c, nil); err != nil {
+			return err
+		}
 		return record(ctx, uc.d.Outbox, events.EmailChangeRequested, &e)
 	})
 	if err != nil {
@@ -220,7 +226,10 @@ func (uc *DecideEmailChangeUseCase) Approve(ctx context.Context, customerID, cha
 			OldValue: before, NewValue: e.NewEmail, Actor: actor, CreatedAt: now}); err != nil {
 			return err
 		}
-		out, language = *e, c.Invoicing.Language
+		out = *e
+		if language, err = replyLanguageOf(ctx, uc.d.Languages, c, nil); err != nil {
+			return err
+		}
 		out.OldEmail = before
 		return record(ctx, uc.d.Outbox, events.EmailChangeApproved, e)
 	})

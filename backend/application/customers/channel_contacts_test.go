@@ -22,6 +22,7 @@ type channelWorld struct {
 	shopErr     error
 	fail        error
 	linkExpires time.Time
+	linkOrders  []string // the orders links were made for
 }
 
 func (w *channelWorld) SetPref(_ context.Context, id, channel, actor string) (*customersDomain.Customer, error) {
@@ -50,10 +51,14 @@ func (s makeLink) ExecuteWith(_ context.Context, id string, opts appcustomers.Ph
 		call += " " + string(opts.TrackingChannel)
 	}
 	s.w.calls = append(s.w.calls, call)
+	if opts.SalesOrderID != nil {
+		s.w.linkOrders = append(s.w.linkOrders, *opts.SalesOrderID)
+	}
 	if s.w.fail != nil {
 		return nil, s.w.fail
 	}
-	return &appcustomers.PhoneLink{URL: "https://wa.me/31612345678?text=CONFIRM-ABCD2345", ExpiresAt: s.w.linkExpires}, nil
+	return &appcustomers.PhoneLink{URL: "https://wa.me/31612345678?text=CONFIRM-ABCD2345", ExpiresAt: s.w.linkExpires,
+		SalesOrderID: opts.SalesOrderID}, nil
 }
 
 type stopWA struct{ w *channelWorld }

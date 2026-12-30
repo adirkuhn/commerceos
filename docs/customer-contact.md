@@ -79,6 +79,21 @@ A customer who replies **STOP** (or PARAR, STOPPEN) from their confirmed number 
 
 Open the customer and use **Contact preferences ▸ Shipment updates**. Owners and admins can change it; another user needs the rule `contacts.customer_contact_preference.update`.
 
+## Which language messages go in
+
+A message about an order goes in the language that order is in: the one the customer used in the shop, or chose for the order later on its page. The order's language is read again each time the order is imported, so a change in the shop reaches CommerceOS too. When the order has no language, the customer's language is used, then the shop's (**Settings ▸ Localization**). Staff can still pick a language for one message on the packing review screen.
+
+Replies about the customer's WhatsApp number (the confirmation, a link that is no longer valid, a number in use, STOP, the code) and the emails with the WhatsApp link or about a new email address use the first language known:
+
+1. the language of the order the link was asked for with (`order_number`);
+2. the language of the customer's latest order that has one;
+3. the customer's language;
+4. the shop's language.
+
+They are in English only when none of these is known. A message with a token that matches no link is answered in the shop's language, or in the customer's when the number it comes from is a known customer's.
+
+The customer's own language (on the customer, used for invoices and quotes) follows the language of their orders until staff set it by hand: on the customer, with the language action on the customer list, or by remembering a message's language. A language a customer already had before this change counts as set by hand.
+
 ## Contact history
 
 **Contact preferences ▸ Contact history** lists every change of a customer's contact preferences: what changed, the value before and after, and when. The values stay in CommerceOS; the event `customers.customer.contact_preference_changed` carries only the choice.

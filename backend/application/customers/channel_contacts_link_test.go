@@ -32,12 +32,16 @@ func (c linkCustomers) FindByID(_ context.Context, id string) (*customersDomain.
 	return nil, customersDomain.ErrCustomerNotFound
 }
 
-// orderOwners maps an order number to its customer ("" a guest order).
+// orderOwners maps an order number to its customer ("" a guest order);
+// the order's id is "so-" and its number.
 type orderOwners map[string]string
 
-func (o orderOwners) CustomerOfOrder(_ context.Context, number string) (string, bool, error) {
+func (o orderOwners) OwnerOfOrder(_ context.Context, number string) (*appcustomers.OrderOwner, error) {
 	id, found := o[number]
-	return id, found, nil
+	if !found {
+		return nil, nil
+	}
+	return &appcustomers.OrderOwner{OrderID: "so-" + number, CustomerID: id}, nil
 }
 
 func newLinkContacts(t *testing.T, txs int) (*appcustomers.ChannelContacts, *channelWorld) {

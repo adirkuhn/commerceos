@@ -17,7 +17,7 @@ Message Center ▸ Templates has one built-in template per stage, each with its 
 
 The carrier's raw status decides the stage. A parcel at a pickup point says "delivered" as its main status, but gets the pickup message, and "Order delivered" once it is picked up.
 
-The words come in English, Dutch and Portuguese (Brazil); the customer gets their language. Change the words or switch a rule off as with any template.
+The words come in English, Dutch and Portuguese (Brazil); a message goes in the language of its order, else the customer's (see [Which language messages go in](customer-contact.md#which-language-messages-go-in)). Change the words or switch a rule off as with any template.
 
 ## Never twice, never backwards
 

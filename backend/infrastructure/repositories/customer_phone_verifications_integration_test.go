@@ -12,6 +12,7 @@ import (
 
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/internal/idgen"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
@@ -112,13 +113,18 @@ func TestCustomerPhoneVerifications_Integration_links(t *testing.T) {
 		link, token, err := customersDomain.NewPhoneLink(b.ID, now)
 		require.NoError(t, err)
 		link.TrackingChannel = customersDomain.TrackingBoth
+		order := idgen.NewV4()
+		link.SalesOrderID = &order // #386: the order it was asked for with
 		require.NoError(t, repo.Create(ctx, &link))
 		found, err := repo.FindLink(ctx, customersDomain.HashPhoneLinkToken(token))
 		require.NoError(t, err)
 		assert.Equal(t, customersDomain.TrackingBoth, found.TrackingChannel)
+		require.NotNil(t, found.SalesOrderID)
+		assert.Equal(t, order, *found.SalesOrderID)
 		got, err := repo.FindByID(ctx, old.ID)
 		require.NoError(t, err)
 		assert.Equal(t, customersDomain.TrackingChannel(""), got.TrackingChannel, "none set")
+		assert.Nil(t, got.SalesOrderID, "none set")
 		return nil
 	}))
 }

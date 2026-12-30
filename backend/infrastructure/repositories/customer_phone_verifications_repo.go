@@ -35,6 +35,8 @@ type customerPhoneVerificationModel struct {
 	CreatedAt   time.Time  `gorm:"column:created_at"`
 	// TrackingChannel is a link's channel to set on confirmation (#374).
 	TrackingChannel string `gorm:"column:tracking_channel"`
+	// SalesOrderID is a link's order, for the replies' language (#386).
+	SalesOrderID *string `gorm:"column:sales_order_id"`
 }
 
 func (customerPhoneVerificationModel) TableName() string { return "customer_phone_verifications" }
@@ -53,7 +55,7 @@ func (r *CustomerPhoneVerificationRepo) Create(ctx context.Context, v *customers
 		return err
 	}
 	m := customerPhoneVerificationModel{TenantID: tenant.IDFromContext(ctx), CustomerID: v.CustomerID, Method: v.Method, PhoneE164: v.PhoneE164,
-		CodeHash: v.CodeHash, ExpiresAt: v.ExpiresAt, CreatedAt: v.CreatedAt, TrackingChannel: string(v.TrackingChannel)}
+		CodeHash: v.CodeHash, ExpiresAt: v.ExpiresAt, CreatedAt: v.CreatedAt, TrackingChannel: string(v.TrackingChannel), SalesOrderID: v.SalesOrderID}
 	if err := tx.Create(&m).Error; err != nil {
 		return fmt.Errorf("customerPhoneVerificationRepo.Create: %w", err)
 	}
@@ -87,7 +89,7 @@ func (r *CustomerPhoneVerificationRepo) first(q *gorm.DB, op string) (*customers
 	}
 	return &customersDomain.PhoneVerification{ID: m.ID, TenantID: m.TenantID, CustomerID: m.CustomerID, Method: m.Method, PhoneE164: m.PhoneE164,
 		CodeHash: m.CodeHash, ExpiresAt: m.ExpiresAt, Attempts: m.Attempts, ConfirmedAt: m.ConfirmedAt, CreatedAt: m.CreatedAt,
-		TrackingChannel: customersDomain.TrackingChannel(m.TrackingChannel)}, nil
+		TrackingChannel: customersDomain.TrackingChannel(m.TrackingChannel), SalesOrderID: m.SalesOrderID}, nil
 }
 
 func (r *CustomerPhoneVerificationRepo) Save(ctx context.Context, v *customersDomain.PhoneVerification) error {
