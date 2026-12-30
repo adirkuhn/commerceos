@@ -76,6 +76,7 @@ type SyncProductToChannelsUseCase struct {
 	// images remembers what each shop has of a product's images (#389);
 	// nil sends every image by file, as before.
 	images       WooImageMemory
+	categories   WooCategoryMemory
 	stockLevel   stockLevelGetter
 	mediaRepo    productMediaLister
 	categoryLink categoryLinkResolver
@@ -86,6 +87,13 @@ type SyncProductToChannelsUseCase struct {
 // the shop's own id when it has the file (#389).
 func (uc *SyncProductToChannelsUseCase) WithWooImages(memory WooImageMemory) *SyncProductToChannelsUseCase {
 	uc.images = memory
+	return uc
+}
+
+// WithWooCategories keeps the categories a shop added to a product: an
+// update changes only the CommerceOS one, and only when it changed (#402).
+func (uc *SyncProductToChannelsUseCase) WithWooCategories(memory WooCategoryMemory) *SyncProductToChannelsUseCase {
+	uc.categories = memory
 	return uc
 }
 

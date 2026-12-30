@@ -189,9 +189,10 @@ func (uc *SyncProductToChannelsUseCase) syncVariations(ctx context.Context, prod
 
 	parentProduct := integrationsDomain.WooProduct{
 		Name: product.Name, Description: product.Description,
-		Status:     MapCommerceStatusToWoo(product.Status),
-		Images:     gallery.all(),
-		Categories: uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+		Status:       MapCommerceStatusToWoo(product.Status),
+		Images:       gallery.all(),
+		Categories:   uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+		CategoryNone: product.CategoryID == nil,
 	}
 	if _, err := client.UpdateProduct(ctx, parentListing.ExternalID, parentProduct); err != nil {
 		log.Printf("syncProductToChannels: updating parent product %s: %v", parentListing.ExternalID, err)

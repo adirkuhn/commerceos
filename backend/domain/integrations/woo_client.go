@@ -53,7 +53,12 @@ type WooProduct struct {
 	// unless ClearImages removes them all (#389).
 	Images      []WooProductImage
 	ClearImages bool
-	Categories  []WooProductCategory
+	// Categories is the CommerceOS category (one at most). None, with
+	// CategoryNone false, means it is not known this time (no Woo link,
+	// or the lookup failed): a sync then leaves the shop's list alone.
+	// CategoryNone: the CommerceOS product has no category (#402).
+	Categories   []WooProductCategory
+	CategoryNone bool
 	// TaxStatus is Woo's own enum: "taxable" (default), "shipping" (tax
 	// only the shipping cost), "none". TaxClass is a store-defined slug --
 	// "" means Woo's own Standard rate, otherwise something like

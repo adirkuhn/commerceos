@@ -1,4 +1,4 @@
-<!-- source: be1d8018519b -->
+<!-- source: 07eff383819b -->
 # Imagens dos produtos no WooCommerce
 
 O CommerceOS envia as imagens de um produto ao WooCommerce junto com o produto. Esta página explica quais imagens cada produto do WooCommerce recebe, e quando elas são enviadas.
@@ -34,6 +34,19 @@ Antes disto, cada sincronização enviava todas as imagens de novo, então a bib
 
 1. Instale a versão e depois sincronize todos os produtos uma vez com o comando em [Implantação](deploy.md#after-releasing-woocommerce-image-fixes) (em inglês), para cada produto assumir uma cópia de cada imagem.
 2. No WordPress, remova as cópias que nada usa, com um plugin de limpeza de mídia que liste arquivos não anexados ou um script do WP-CLI. Confira a lista antes de apagar: uma imagem também pode estar em um post ou uma página.
+
+## Categorias
+
+Um produto tem uma categoria no CommerceOS; na loja ele pode ter mais, como uma categoria "congelado" que decide a entrega refrigerada, ou uma página de temporada. Uma sincronização muda só a do CommerceOS e mantém as outras:
+
+- **Categoria sem mudança:** a sincronização não envia categorias, e a loja mantém a lista dela.
+- **Categoria mudou:** a categoria antiga do CommerceOS sai da lista do produto e a nova entra. As categorias adicionadas na loja ficam.
+- **Categoria removida no CommerceOS:** só a do CommerceOS sai. Se for a única categoria do produto, ela fica, porque o WooCommerce daria ao produto a categoria padrão no lugar.
+- **Primeira sincronização depois de atualizar:** nada é removido. A categoria do CommerceOS entra onde falta.
+- **Uma categoria sem categoria correspondente na loja**, ou uma loja que não pode ser lida naquele momento: as categorias do produto ficam como estão.
+- **Um produto novo** recebe a categoria do CommerceOS.
+
+Cada loja (conexão) guarda o próprio registro da categoria que recebeu.
 
 ## Depois de atualizar
 

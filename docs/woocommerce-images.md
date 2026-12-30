@@ -34,6 +34,19 @@ Before this, every sync uploaded every image again, so the WordPress media libra
 1. Install the release, then sync every product once with the command in [Deployment](deploy.md#after-releasing-woocommerce-image-fixes), so each product takes over one copy of each image.
 2. In WordPress, remove the copies nothing uses, with a media cleanup plugin that lists unattached files or a WP-CLI script. Check what it lists before you delete: an image can also be used in a post or a page.
 
+## Categories
+
+A product has one category in CommerceOS; in the shop it can have more, such as a "frozen" category that decides cold delivery, or a seasonal page. A sync changes only the CommerceOS one, and keeps the rest:
+
+- **Category unchanged:** the sync sends no categories, and the shop keeps its list.
+- **Category changed:** the old CommerceOS category is taken out of the product's list and the new one is added. The categories added in the shop stay.
+- **Category cleared in CommerceOS:** only the CommerceOS one is taken out. If it is the product's only category it stays, because WooCommerce would give the product its default category instead.
+- **First sync after updating:** nothing is removed. The CommerceOS category is added where it is missing.
+- **A category with no matching category in the shop**, or a shop that cannot be read at that moment: the product's categories are left as they are.
+- **A new product** gets the CommerceOS category.
+
+Each shop (connection) keeps its own record of the category it was sent.
+
 ## After updating
 
 Products already in the shop get their new images, and take over their image ids, at their next sync. To do it for all at once, see the command in [Deployment](deploy.md#after-releasing-woocommerce-image-fixes).

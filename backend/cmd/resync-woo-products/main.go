@@ -58,14 +58,14 @@ func main() {
 	pushUC := channelsapp.NewPushProductToWooUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockLevelUC, mediaRepo, resolveCategoryLinkUC, outbox,
-	).WithWooImages(repositories.NewWooImagesRepo())
+	).WithWooImages(repositories.NewWooImagesRepo()).WithWooCategories(repositories.NewWooCategoriesRepo())
 	syncStockUC := channelsapp.NewSyncStockToChannelsUseCase(
 		db, skuRepo, variantRepo, listingRepo, syncLogRepo, connRepo, wooFactory, stockLevelUC, cfg.IntegrationsEncryptionSecret, nil, outbox,
 	)
 	syncProductUC := channelsapp.NewSyncProductToChannelsUseCase(
 		db, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		pushUC, mediaRepo, resolveCategoryLinkUC, nil, nil, syncStockUC, stockLevelUC, outbox,
-	).WithWooImages(repositories.NewWooImagesRepo())
+	).WithWooImages(repositories.NewWooImagesRepo()).WithWooCategories(repositories.NewWooCategoriesRepo())
 	uc := channelsapp.NewResyncWooProductsUseCase(channelsapp.ResyncWooProductsDeps{
 		DB: db, Listings: listingRepo, Products: syncProductUC, Pause: *pause,
 	})

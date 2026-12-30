@@ -42,6 +42,7 @@ func (uc *SyncProductToChannelsUseCase) buildWooProduct(ctx context.Context, cli
 		Virtual:      sku.IsVirtual,
 		Images:       images,
 		Categories:   uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+		CategoryNone: product.CategoryID == nil,
 	}
 	if !sku.IsVirtual {
 		applyWeightAndDimensions(ctx, client, sku, &wooProduct.Weight, &wooProduct.Dimensions)
@@ -113,6 +114,9 @@ func (uc *SyncProductToChannelsUseCase) wooClientFor(ctx context.Context, connec
 	}
 	if uc.images != nil {
 		client = NewWooImageClient(client, uc.db, uc.images, connectionID)
+	}
+	if uc.categories != nil {
+		client = NewWooCategoryClient(client, uc.db, uc.categories, connectionID)
 	}
 	return client, nil
 }

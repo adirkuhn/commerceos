@@ -186,7 +186,7 @@ func main() {
 	pushUC := channelsapp.NewPushProductToWooUseCase(
 		db, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret,
 		productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, stockLevelUC, mediaRepo, resolveCategoryLinkUC, repositories.NewOutboxRepository(db),
-	).WithWooImages(repositories.NewWooImagesRepo())
+	).WithWooImages(repositories.NewWooImagesRepo()).WithWooCategories(repositories.NewWooCategoriesRepo())
 	vatCodes := repositories.NewVATCodeRepo(db)
 	taxLinkRepo := repositories.NewExternalTaxClassLinkRepo(db)
 	importUC := channelsapp.NewImportWooProductsUseCase(
@@ -242,7 +242,7 @@ func main() {
 	)
 	syncProductUC := channelsapp.NewSyncProductToChannelsUseCase(
 		db, productRepo, variantRepo, skuRepo, listingRepo, syncLogRepo, connRepo, wooFactory, cfg.IntegrationsEncryptionSecret, pushUC, mediaRepo, resolveCategoryLinkUC, pushBolUC, pushBolUC, syncStockUC, stockLevelUC, repositories.NewOutboxRepository(db),
-	).WithWooImages(repositories.NewWooImagesRepo())
+	).WithWooImages(repositories.NewWooImagesRepo()).WithWooCategories(repositories.NewWooCategoriesRepo())
 	salesChannelRepo := repositories.NewSalesChannelRepo(db)
 	salesChannelOverrideRepo := repositories.NewSalesChannelProductOverrideRepo(db)
 	enrollProductUC := channelsapp.NewEnrollProductInChannelsUseCase(db, productRepo, salesChannelRepo, salesChannelOverrideRepo, pushUC, pushBolUC)
