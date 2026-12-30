@@ -31,6 +31,7 @@ RUN mkdir /out && go build -o /out/ \
       ./cmd/repair-stock-review-flags \
       ./cmd/repair-partially-received-pos \
       ./cmd/repair-unmanaged-woo-stock \
+      ./cmd/resync-woo-products \
       ./cmd/move-private-files \
       ./cmd/webhook-processor \
       ./cmd/webhook-forwarder \
@@ -60,6 +61,7 @@ COPY --from=builder /out/backfill-webhook-dispatch /backfill-webhook-dispatch
 COPY --from=builder /out/repair-stock-review-flags /repair-stock-review-flags
 COPY --from=builder /out/repair-partially-received-pos /repair-partially-received-pos
 COPY --from=builder /out/repair-unmanaged-woo-stock /repair-unmanaged-woo-stock
+COPY --from=builder /out/resync-woo-products /resync-woo-products
 COPY --from=builder /out/move-private-files /move-private-files
 COPY --from=builder /out/webhook-processor /webhook-processor
 COPY --from=builder /out/webhook-forwarder /webhook-forwarder
