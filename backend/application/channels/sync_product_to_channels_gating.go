@@ -54,9 +54,10 @@ func (uc *SyncProductToChannelsUseCase) gateWoo(ctx context.Context, product pms
 		case l.VariantID == nil && shape == shapeVariations:
 			parentProduct := integrationsDomain.WooProduct{
 				Name: product.Name, Description: product.Description,
-				Status:     MapCommerceStatusToWoo(product.Status),
-				Images:     gallery.all(),
-				Categories: uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+				Status:       MapCommerceStatusToWoo(product.Status),
+				Images:       gallery.all(),
+				Categories:   uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+				CategoryNone: product.CategoryID == nil,
 			}
 			if _, err := client.UpdateProduct(ctx, l.ExternalID, parentProduct); err != nil {
 				log.Printf("syncProductToChannels: gating parent product %s: %v", l.ExternalID, err)

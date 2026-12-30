@@ -56,12 +56,22 @@ type PushProductToWooUseCase struct {
 	// images remembers what each shop has of a product's images (#389);
 	// nil sends every image by file, as before.
 	images WooImageMemory
+	// categories remembers the category last sent to each Woo product
+	// (#402); nil sends it on every sync, replacing the shop's list.
+	categories WooCategoryMemory
 }
 
 // WithWooImages sends a product's images only when they changed, each by
 // the shop's own id when it has the file (#389).
 func (uc *PushProductToWooUseCase) WithWooImages(memory WooImageMemory) *PushProductToWooUseCase {
 	uc.images = memory
+	return uc
+}
+
+// WithWooCategories keeps the categories a shop added to a product: an
+// update changes only the CommerceOS one, and only when it changed (#402).
+func (uc *PushProductToWooUseCase) WithWooCategories(memory WooCategoryMemory) *PushProductToWooUseCase {
+	uc.categories = memory
 	return uc
 }
 
@@ -236,6 +246,9 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 	if uc.images != nil {
 		client = NewWooImageClient(client, uc.db, uc.images, in.ConnectionID)
 	}
+	if uc.categories != nil {
+		client = NewWooCategoryClient(client, uc.db, uc.categories, in.ConnectionID)
+	}
 	gallery := wooGallery{media: media, variants: allVariants, productName: product.Name}
 
 	if !product.HasVariants {
@@ -320,9 +333,10 @@ func (uc *PushProductToWooUseCase) pushVariations(ctx context.Context, client in
 		}
 		parentProduct := integrationsDomain.WooProduct{
 			Name: product.Name, Description: product.Description,
-			Status:     MapCommerceStatusToWoo(product.Status),
-			Images:     gallery.all(),
-			Categories: uc.resolveCategoryForWoo(ctx, client, in.ConnectionID, product.CategoryID),
+			Status:       MapCommerceStatusToWoo(product.Status),
+			Images:       gallery.all(),
+			Categories:   uc.resolveCategoryForWoo(ctx, client, in.ConnectionID, product.CategoryID),
+			CategoryNone: product.CategoryID == nil,
 		}
 		createdParent, err := client.CreateVariableProduct(ctx, parentProduct, wooVariantAttributeName, attributeValues)
 		if err != nil {

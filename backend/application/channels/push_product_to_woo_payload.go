@@ -18,9 +18,10 @@ func (uc *PushProductToWooUseCase) buildWooProduct(ctx context.Context, client i
 		Status: MapCommerceStatusToWoo(product.Status),
 		SKU:    sku.SKUCode, GTIN: sku.Barcode, RegularPrice: FormatMinorUnitsAsWooPrice(sku.PriceMinorUnits),
 		SalePrice: salePrice, SaleEndDate: saleEndDate,
-		Virtual:    sku.IsVirtual,
-		Images:     images,
-		Categories: uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+		Virtual:      sku.IsVirtual,
+		Images:       images,
+		Categories:   uc.resolveCategoryForWoo(ctx, client, connectionID, product.CategoryID),
+		CategoryNone: product.CategoryID == nil,
 	}
 	// Only round-tripped when this SKU actually came from Woo originally
 	// (WooTaxClassSlug set by ImportWooProductsUseCase) -- a native
