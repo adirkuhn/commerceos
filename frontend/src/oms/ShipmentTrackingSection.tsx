@@ -130,7 +130,7 @@ export function ShipmentTrackingSection({ token, shipment, onCancelled }: { toke
       {shipment.delivery_window && (
         <p className="text-ink-2">
           {t(shipment.delivery_window.type === 'expected' ? 'tracking.deliveryWindow' : 'tracking.deliveryWindowEstimated',
-            deliveryWindowParts(shipment.delivery_window, i18n.language))}
+            { ...deliveryWindowParts(shipment.delivery_window, i18n.language) })}
         </p>
       )}
       {cancelText && <p className="text-warning">{cancelText}</p>}

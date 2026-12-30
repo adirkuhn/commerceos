@@ -589,5 +589,24 @@
     "routes": [
       "PUT /api/v1/tracking-settings"
     ]
+  },
+  "messageCenter.emailLook": {
+    "button": "Message Center, Email look: Save the main colour, upload or remove the logo of the built-in emails",
+    "rules": [
+      "messages.email_look.update"
+    ],
+    "routes": [
+      "PUT /api/v1/email-look",
+      "POST /api/v1/email-look/logo"
+    ]
+  },
+  "messageCenter.emailLookPreview": {
+    "button": "Message Center, Email look: the preview of a built-in email with the colour being tried",
+    "rules": [
+      "messages.message_templates.preview"
+    ],
+    "routes": [
+      "POST /api/v1/message-templates/preview"
+    ]
   }
 }

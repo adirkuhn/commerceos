@@ -273,7 +273,8 @@
     "conversations": "Gesprekken",
     "rules": "Automatiseringsregels",
     "templates": "Sjablonen",
-    "sent": "Verzonden e-mails"
+    "sent": "Verzonden e-mails",
+    "look": "Uiterlijk e-mails"
   },
   "templates": {
     "body": "Bericht",
@@ -346,5 +347,26 @@
     "startFromBuiltIn": "Begin met de standaardtekst",
     "missingList": "Ontbreekt: {{languages}}",
     "designLanguage": "Taal"
+  },
+  "look": {
+    "title": "Uiterlijk e-mails",
+    "hint": "Eén hoofdkleur en één logo voor alle standaard e-mails aan klanten, in elke taal. Sjablonen die je hebt aangepast houden hun eigen uiterlijk; sjablonen die je nooit hebt aangepast krijgen verbeterde standaardteksten.",
+    "color": "Hoofdkleur",
+    "colorPicker": "Kies de hoofdkleur",
+    "colorCode": "Code van de hoofdkleur (#rrggbb)",
+    "builtIn": "Standaardkleur gebruiken",
+    "colorInvalid": "Schrijf de kleur als #rrggbb, bijvoorbeeld #1f2937.",
+    "colorHint": "Voor de kop en de knoppen. De tekst erop wordt wit of donker, wat het best leesbaar is.",
+    "logo": "Logo",
+    "logoAlt": "Het logo van de e-mails",
+    "noLogo": "Geen logo: de kop toont alleen de naam van de winkel.",
+    "uploadLogo": "Logo uploaden",
+    "replaceLogo": "Logo vervangen",
+    "removeLogo": "Logo verwijderen",
+    "logoHint": "PNG of JPG, maximaal 1 MB: verschillende mailprogramma’s tonen geen WebP of SVG. Staat naast de naam van de winkel, met een vaste hoogte.",
+    "save": "Kleur opslaan",
+    "saved": "Opgeslagen",
+    "previewTitle": "Voorbeeld van de e-mail",
+    "previewHint": "Voorbeeld: “Onderweg naar je toe” met voorbeeldgegevens, zoals je klanten hem krijgen."
   }
 }

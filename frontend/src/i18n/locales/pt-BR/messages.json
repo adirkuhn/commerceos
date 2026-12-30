@@ -274,7 +274,8 @@
     "conversations": "Conversas",
     "rules": "Regras de automação",
     "templates": "Modelos",
-    "sent": "E-mails enviados"
+    "sent": "E-mails enviados",
+    "look": "Aparência dos e-mails"
   },
   "templates": {
     "body": "Mensagem",
@@ -348,5 +349,26 @@
     "startFromBuiltIn": "Começar com o texto padrão",
     "missingList": "Faltando: {{languages}}",
     "designLanguage": "Idioma"
+  },
+  "look": {
+    "title": "Aparência dos e-mails",
+    "hint": "Uma cor principal e um logo para todos os e-mails prontos enviados aos clientes, em todos os idiomas. Os modelos que você editou mantêm a aparência deles; os que você nunca editou continuam recebendo os textos prontos melhorados.",
+    "color": "Cor principal",
+    "colorPicker": "Escolher a cor principal",
+    "colorCode": "Código da cor principal (#rrggbb)",
+    "builtIn": "Usar a cor padrão",
+    "colorInvalid": "Escreva a cor no formato #rrggbb, por exemplo #1f2937.",
+    "colorHint": "Usada no cabeçalho e nos botões. O texto sobre ela fica branco ou escuro, o que for mais legível.",
+    "logo": "Logo",
+    "logoAlt": "O logo dos e-mails",
+    "noLogo": "Sem logo: o cabeçalho mostra só o nome da loja.",
+    "uploadLogo": "Enviar um logo",
+    "replaceLogo": "Trocar o logo",
+    "removeLogo": "Remover o logo",
+    "logoHint": "PNG ou JPG, no máximo 1 MB: vários programas de e-mail não mostram WebP nem SVG. Aparece ao lado do nome da loja, com altura fixa.",
+    "save": "Salvar cor",
+    "saved": "Salvo",
+    "previewTitle": "Prévia do e-mail",
+    "previewHint": "Prévia: “Saiu para entrega” com dados de exemplo, como seus clientes receberiam."
   }
 }

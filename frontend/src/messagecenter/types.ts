@@ -153,6 +153,9 @@ export interface PreviewTemplateInput {
   text_body?: string
   // The language the words are in: the sample's status name follows it.
   language?: TemplateLanguage
+  // A main colour (#rrggbb) to try before it is saved (#387); empty: the
+  // shop's email look.
+  brand_color?: string
 }
 
 export interface TemplatePreview {
@@ -283,4 +286,22 @@ export interface ReadReceiptSettings extends ReadReceiptSettingsInput {
   sender_address: string
   // Email-in reads a mailbox: receipts are only seen when they arrive there.
   email_in_on: boolean
+}
+
+// The shop's look in its built-in customer emails (#387): color and
+// logo_url as chosen ('' when not), brand_color/brand_text_color as the
+// emails use them (the built-in dark grey without a colour; white or dark
+// text by contrast).
+export interface EmailLook {
+  color: string
+  logo_url: string
+  brand_color: string
+  brand_text_color: string
+}
+
+// A change to the look: the colour ('' the built-in one) and whether to
+// take the logo away. A logo only comes by uploading one.
+export interface UpdateEmailLookInput {
+  color: string
+  remove_logo: boolean
 }

@@ -23,6 +23,8 @@ vi.mock('../../messagecenter/api', () => ({
   listAutomationRules: vi.fn().mockResolvedValue([]),
   getTrackingSettings: vi.fn().mockResolvedValue({ woocommerce: false, woocommerce_refunds: false }),
   updateTrackingSettings: vi.fn(),
+  getEmailLook: vi.fn().mockResolvedValue({ color: '', logo_url: '', brand_color: '#1f2937', brand_text_color: '#ffffff' }),
+  previewMessageTemplate: vi.fn().mockResolvedValue({ subject: '', html: '', text: '' }),
   createAutomationRule: vi.fn(),
   updateAutomationRule: vi.fn(),
   deleteAutomationRule: vi.fn(),
@@ -36,6 +38,13 @@ vi.mock('../../whatsapp/api', () => ({
 beforeEach(() => vi.clearAllMocks())
 
 describe('MessageCenter', () => {
+  // #387: the built-in emails' colour and logo have a tab of their own.
+  it('opens the Email look tab at its own URL', async () => {
+    renderAt(<MessageCenter />, '/message-center/look')
+    expect(await screen.findByLabelText('Main colour code (#rrggbb)')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Email look' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
   it('shows the Templates panel by default', async () => {
     renderAt(<MessageCenter />, '/message-center')
 
