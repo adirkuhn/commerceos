@@ -46,3 +46,26 @@ type LanguageSetter interface {
 	// the language before and whether it changed.
 	FollowOrderLanguage(ctx context.Context, id, language string) (before string, changed bool, err error)
 }
+
+// ReplyLanguages are the languages a reply about a customer's WhatsApp
+// number (the confirmation, STOP, the code, the link email) may go in
+// (#386); "" is unknown.
+type ReplyLanguages struct {
+	// LinkOrder is the language of the order the link was made for.
+	LinkOrder string
+	// LatestOrder is that of the customer's latest order with one.
+	LatestOrder string
+	Customer    string
+	Shop        string
+}
+
+// Resolve is the first known, in that order; "" (the texts' English) when
+// none is.
+func (l ReplyLanguages) Resolve() string {
+	for _, lang := range []string{l.LinkOrder, l.LatestOrder, l.Customer, l.Shop} {
+		if lang != "" && isDocumentLanguage(lang) {
+			return lang
+		}
+	}
+	return ""
+}
