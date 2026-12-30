@@ -45,7 +45,7 @@ func windowEvents(t *testing.T, o *stubOutboxRepo) []events.EntityAction {
 // saved again but sends no second message; a status without one keeps the
 // last.
 func TestHandleShipmentWebhook_savesTheDeliveryWindowAndTellsTheStageOnce(t *testing.T) {
-	shipment := &shippingDomain.Shipment{ID: "s-1", ConnectionID: "conn-1", SalesOrderID: "order-1", ExternalShipmentID: "555", Status: 3, StatusMain: "handed_to_carrier"}
+	shipment := &shippingDomain.Shipment{ID: "s-1", ConnectionID: "conn-1", SalesOrderID: "order-1", ExternalShipmentID: "555", Carrier: shippingDomain.CarrierPostNL, Status: 3, StatusMain: "handed_to_carrier"}
 	shipmentRepo := &fakeShipmentRepo{
 		findByExternalShipmentIDFn: func(context.Context, string) (*shippingDomain.Shipment, error) { s := *shipment; return &s, nil },
 		updateStatusFn:             func(context.Context, string, int, string, string, string) error { return nil },

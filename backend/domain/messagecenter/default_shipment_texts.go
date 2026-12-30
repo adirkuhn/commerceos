@@ -24,10 +24,10 @@ var shipmentTextsByLocale = map[locale.Locale]shipmentTexts{
 			text:  joinLines("Hi {{customer_first_name}}, your order #{{order_number}} from {{store_name}} is packed and ready to ship.", trackLine("Track it")),
 		},
 		outForDelivery: messageTexts{
-			name: "Out for delivery", description: "Sent to the customer on the day the carrier delivers the parcel.",
-			subject: "Order #{{order_number}} is out for delivery", heading: "Your order arrives today",
-			intro: "{{carrier}} is delivering your order #{{order_number}} today.",
-			text:  joinLines("Hi {{customer_first_name}}, {{carrier}} is delivering your order #{{order_number}} from {{store_name}} today.", expectedLine(locale.English)+trackLine("Track it")),
+			name: "Out for delivery", description: "Sent to the customer when the carrier is out delivering the parcel. It says \"today\" only when the carrier's expected delivery time is today.",
+			subject: "Order #{{order_number}} is out for delivery", heading: "{{#delivery_today}}Your order arrives today{{/delivery_today}}{{^delivery_today}}Your order is out for delivery{{/delivery_today}}",
+			intro: "{{carrier}} is delivering your order #{{order_number}}{{#delivery_today}} today{{/delivery_today}}.",
+			text:  joinLines("Hi {{customer_first_name}}, {{carrier}} is delivering your order #{{order_number}} from {{store_name}}{{#delivery_today}} today{{/delivery_today}}.", expectedLine(locale.English)+trackLine("Track it")),
 		},
 		pickupReady: messageTexts{
 			name: "Ready at the pickup point", description: "Sent to the customer when the parcel is waiting at a pickup point.",
@@ -56,10 +56,10 @@ var shipmentTextsByLocale = map[locale.Locale]shipmentTexts{
 			text:  joinLines("Olá {{customer_first_name}}, seu pedido #{{order_number}} da {{store_name}} está embalado e pronto para envio.", trackLine("Rastreie aqui")),
 		},
 		outForDelivery: messageTexts{
-			name: "Saiu para entrega", description: "Enviado ao cliente no dia em que a transportadora entrega o pacote.",
-			subject: "Pedido #{{order_number}} saiu para entrega", heading: "Seu pedido chega hoje",
-			intro: "A {{carrier}} entrega seu pedido #{{order_number}} hoje.",
-			text:  joinLines("Olá {{customer_first_name}}, a {{carrier}} entrega hoje seu pedido #{{order_number}} da {{store_name}}.", expectedLine(locale.Portuguese)+trackLine("Rastreie aqui")),
+			name: "Saiu para entrega", description: "Enviado ao cliente quando a transportadora sai para entregar o pacote. Só diz \"hoje\" quando a previsão de entrega da transportadora é para hoje.",
+			subject: "Pedido #{{order_number}} saiu para entrega", heading: "{{#delivery_today}}Seu pedido chega hoje{{/delivery_today}}{{^delivery_today}}Seu pedido saiu para entrega{{/delivery_today}}",
+			intro: "A {{carrier}} {{#delivery_today}}entrega seu pedido #{{order_number}} hoje{{/delivery_today}}{{^delivery_today}}saiu para entregar seu pedido #{{order_number}}{{/delivery_today}}.",
+			text:  joinLines("Olá {{customer_first_name}}, a {{carrier}} {{#delivery_today}}entrega hoje seu pedido #{{order_number}} da {{store_name}}{{/delivery_today}}{{^delivery_today}}saiu para entregar seu pedido #{{order_number}} da {{store_name}}{{/delivery_today}}.", expectedLine(locale.Portuguese)+trackLine("Rastreie aqui")),
 		},
 		pickupReady: messageTexts{
 			name: "Pronto no ponto de retirada", description: "Enviado ao cliente quando o pacote está esperando num ponto de retirada.",
@@ -88,10 +88,10 @@ var shipmentTextsByLocale = map[locale.Locale]shipmentTexts{
 			text:  joinLines("Hoi {{customer_first_name}}, je bestelling #{{order_number}} van {{store_name}} is ingepakt en klaar voor verzending.", trackLine("Volg hem hier")),
 		},
 		outForDelivery: messageTexts{
-			name: "Onderweg naar je toe", description: "Naar de klant op de dag dat de vervoerder het pakket bezorgt.",
-			subject: "Bestelling #{{order_number}} wordt vandaag bezorgd", heading: "Je bestelling komt vandaag",
-			intro: "{{carrier}} bezorgt je bestelling #{{order_number}} vandaag.",
-			text:  joinLines("Hoi {{customer_first_name}}, {{carrier}} bezorgt vandaag je bestelling #{{order_number}} van {{store_name}}.", expectedLine(locale.Dutch)+trackLine("Volg hem hier")),
+			name: "Onderweg naar je toe", description: "Naar de klant zodra de vervoerder het pakket komt bezorgen. Zegt alleen \"vandaag\" als de verwachte bezorgtijd van de vervoerder vandaag is.",
+			subject: "Bestelling #{{order_number}} {{#delivery_today}}wordt vandaag bezorgd{{/delivery_today}}{{^delivery_today}}is onderweg naar je toe{{/delivery_today}}", heading: "{{#delivery_today}}Je bestelling komt vandaag{{/delivery_today}}{{^delivery_today}}Je bestelling is onderweg naar je toe{{/delivery_today}}",
+			intro: "{{carrier}} bezorgt je bestelling #{{order_number}}{{#delivery_today}} vandaag{{/delivery_today}}.",
+			text:  joinLines("Hoi {{customer_first_name}}, {{carrier}} bezorgt{{#delivery_today}} vandaag{{/delivery_today}} je bestelling #{{order_number}} van {{store_name}}.", expectedLine(locale.Dutch)+trackLine("Volg hem hier")),
 		},
 		pickupReady: messageTexts{
 			name: "Klaar bij het afhaalpunt", description: "Naar de klant zodra het pakket bij een afhaalpunt ligt.",

@@ -10,12 +10,26 @@ Message Center ▸ Templates has one built-in template per stage, each with its 
 |---|---|---|
 | Shipping label created | label made (1, 2) | off: the carrier usually has the parcel within hours |
 | Order shipped (with the carrier) | handed over, sorting, customs (3, 4, 6) | on |
-| Out for delivery | delivery today (5) | on |
+| Out for delivery | out for delivery (5), by carrier: see below | on |
 | Ready at the pickup point | at a pickup point (8, 19) | on |
 | Order delivered | delivered, picked up (7, 9) | on |
 | Delivery problem | sent back to the shop (10, 11) | on |
 
 The carrier's raw status decides the stage. A parcel at a pickup point says "delivered" as its main status, but gets the pickup message, and "Order delivered" once it is picked up.
+
+### Out for delivery, by carrier
+
+Status 5 ("enroute - distribution") does not mean the same for every carrier, so the carrier's own event code decides:
+
+| Carrier | "Out for delivery" at status 5 | Not at status 5 |
+|---|---|---|
+| PostNL | the driver is on the way (`J05`), and a status without a code (the direct PostNL connection) | a missed delivery (`K70`) |
+| DPD | out for delivery (`03`) | on its way after collection (`05`), between depots, a failed attempt, back at the depot |
+| any other carrier | never, until its codes are known | — |
+
+DPD reaches status 5 on the evening it collects the parcel, a day or more before it delivers. MyParcel sends no webhook for DPD's `03`, so a DPD parcel gets "Out for delivery" only when its status is read at that moment; otherwise its customer hears "Order shipped" and then "Order delivered". A status 5 that is not out for delivery is not recorded as told, so a later one still sends the message.
+
+The message says "today" only when the carrier's expected delivery time (below) is today; otherwise it says the parcel is out for delivery and names no day.
 
 The words come in English, Dutch and Portuguese (Brazil); a message goes in the language of its order, else the customer's (see [Which language messages go in](customer-contact.md#which-language-messages-go-in)). Change the words or switch a rule off as with any template.
 
@@ -28,7 +42,7 @@ When the carrier knows when it expects to deliver, "Out for delivery" and "Order
 - A window that has ended is left out, and the sentence never shows in "Ready at the pickup point", "Order delivered" or "Delivery problem". Without a window the messages read exactly as before: no empty sentence or line.
 - A changed window sends no second message: each stage is still told once. The change is recorded as `shipping.shipment.delivery_window_changed`.
 - The order's shipment shows the window (*Expected delivery: Wednesday 15 July, 17:15–19:45*), and the template editor's preview has sample times.
-- Your own templates can use the variables `delivery_date` (written out in the message's language, empty when today), `delivery_from` and `delivery_until`. All three are empty when no window is known, it has ended, or the stage is not one of the two above, so put the sentence in a section that shows only with a time:
+- Your own templates can use the variables `delivery_date` (written out in the message's language, empty when today), `delivery_from`, `delivery_until` and `delivery_today` (true only when the window is today: put any "today" inside `{{#delivery_today}}…{{/delivery_today}}`). All three are empty when no window is known, it has ended, or the stage is not one of the two above, so put the sentence in a section that shows only with a time:
 
   ```text
   {{#delivery_from}}Expected between {{delivery_from}} and {{delivery_until}}.{{/delivery_from}}
@@ -36,7 +50,7 @@ When the carrier knows when it expects to deliver, "Out for delivery" and "Order
 
 Not every carrier fills it in, and not from the same status: check a real PostNL parcel's `shipments.delivery_window_start` after it goes out.
 
-Templates you never edited get the new sentence by themselves; edited ones keep their words.
+Templates you never edited get the new sentence by themselves, and the "Out for delivery" words that say "today" only with a window for today; edited ones keep their words.
 
 ## Never twice, never backwards
 

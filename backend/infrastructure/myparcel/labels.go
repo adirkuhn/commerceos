@@ -24,6 +24,8 @@ type TrackTraceResult struct {
 	// DeliveryWindow is when the carrier expects to deliver (#387); nil
 	// when MyParcel has none or sent one that does not parse.
 	DeliveryWindow *deliverywindow.Window
+	// CarrierEventCode is the carrier's code for the current event (#406).
+	CarrierEventCode string
 }
 
 // GetLabel fetches a shipment's label. format is "pdf" or "zpl" -- see
@@ -80,6 +82,10 @@ type trackTraceEnvelope struct {
 			// trusted, a malformed one must not fail the status.
 			DeliveryMoment     json.RawMessage `json:"delivery_moment"`
 			DeliveryMomentType *string         `json:"delivery_moment_type"`
+			// Code is the carrier's own code for the current event (#406):
+			// a string in every answer seen, raw so a number or an odd
+			// shape never fails the status.
+			Code json.RawMessage `json:"code"`
 		} `json:"tracktraces"`
 	} `json:"data"`
 }
@@ -115,6 +121,6 @@ func (c *Client) getTrackTrace(ctx context.Context, path string) (TrackTraceResu
 	}
 	return TrackTraceResult{
 		StatusCode: tt.Status.Current, StatusMain: tt.Status.Main, TrackingURL: tt.LinkConsumerPortal,
-		DeliveryWindow: parseDeliveryWindow(tt.DeliveryMoment, kind),
+		DeliveryWindow: parseDeliveryWindow(tt.DeliveryMoment, kind), CarrierEventCode: parseEventCode(tt.Code),
 	}, nil
 }

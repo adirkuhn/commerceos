@@ -1,4 +1,4 @@
-<!-- source: 5855c41ca7b7 -->
+<!-- source: 30ad3921945e -->
 # Mensagens do pacote
 
 O cliente fica sabendo do pacote em cada etapa do caminho, uma vez por pacote e etapa, por e-mail ou WhatsApp, como escolheu ([Preferências de contato do cliente](customer-contact.md)). Cada mensagem tem a transportadora, o código de rastreio e o link de rastreio, e os e-mails seguem a [aparência dos e-mails](email-look.md) da loja.
@@ -11,12 +11,26 @@ Central de mensagens ▸ Modelos tem um modelo pronto por etapa, cada um com sua
 |---|---|---|
 | Etiqueta de envio criada | etiqueta feita (1, 2) | desligada: a transportadora costuma retirar em poucas horas |
 | Pedido enviado (com a transportadora) | entregue, triagem, alfândega (3, 4, 6) | ligada |
-| Saiu para entrega | entrega hoje (5) | ligada |
+| Saiu para entrega | saiu para entrega (5), conforme a transportadora: veja abaixo | ligada |
 | Pronto no ponto de retirada | num ponto de retirada (8, 19) | ligada |
 | Pedido entregue | entregue, retirado (7, 9) | ligada |
 | Problema na entrega | devolvido à loja (10, 11) | ligada |
 
 O status bruto da transportadora decide a etapa. Um pacote num ponto de retirada diz "entregue" como status principal, mas recebe a mensagem de retirada, e "Pedido entregue" quando for retirado.
+
+### Saiu para entrega, conforme a transportadora
+
+O status 5 ("enroute - distribution") não quer dizer o mesmo para toda transportadora, por isso o código de evento da própria transportadora decide:
+
+| Transportadora | "Saiu para entrega" no status 5 | Não no status 5 |
+|---|---|---|
+| PostNL | o entregador está a caminho (`J05`), e um status sem código (a conexão PostNL direta) | uma entrega perdida (`K70`) |
+| DPD | saiu para entrega (`03`) | a caminho após a coleta (`05`), entre depósitos, uma tentativa sem sucesso, de volta ao depósito |
+| qualquer outra transportadora | nunca, até seus códigos serem conhecidos | — |
+
+A DPD chega ao status 5 na noite em que coleta o pacote, um dia ou mais antes de entregar. O MyParcel não envia webhook para o `03` da DPD, então um pacote DPD só recebe "Saiu para entrega" quando seu status é lido nesse momento; senão, o cliente recebe "Pedido enviado" e depois "Pedido entregue". Um status 5 que não é saída para entrega não é registrado como avisado, então um posterior ainda envia a mensagem.
+
+A mensagem só diz "hoje" quando a previsão de entrega da transportadora (abaixo) é para hoje; senão, diz que o pacote saiu para entrega e não promete dia.
 
 Os textos vêm em inglês, holandês e português (Brasil); a mensagem vai no idioma do pedido, senão no do cliente (veja [Em que idioma vão as mensagens](customer-contact.md#em-que-idioma-vão-as-mensagens)). Mude os textos ou desligue uma regra como em qualquer modelo.
 
@@ -29,7 +43,7 @@ Quando a transportadora sabe quando espera entregar, "Saiu para entrega" e "Pedi
 - Uma janela que já terminou fica de fora, e a frase nunca aparece em "Pronto no ponto de retirada", "Pedido entregue" ou "Problema na entrega". Sem janela, as mensagens ficam exatamente como antes: sem frase nem linha vazia.
 - Uma janela alterada não envia uma segunda mensagem: cada etapa continua sendo avisada uma vez. A alteração é registrada como `shipping.shipment.delivery_window_changed`.
 - O envio do pedido mostra a janela (*Entrega prevista: quarta-feira, 15 de julho, 17:15–19:45*), e a prévia do editor de modelos tem horários de exemplo.
-- Seus próprios modelos podem usar as variáveis `delivery_date` (por extenso, no idioma da mensagem, vazia quando é hoje), `delivery_from` e `delivery_until`. As três ficam vazias quando não há janela, quando ela já terminou ou quando a etapa não é uma das duas acima; por isso, coloque a frase numa seção que só aparece com horário:
+- Seus próprios modelos podem usar as variáveis `delivery_date` (por extenso, no idioma da mensagem, vazia quando é hoje), `delivery_from`, `delivery_until` e `delivery_today` (verdadeira só quando a janela é hoje: coloque qualquer "hoje" dentro de `{{#delivery_today}}…{{/delivery_today}}`). As três primeiras ficam vazias quando não há janela, quando ela já terminou ou quando a etapa não é uma das duas acima; por isso, coloque a frase numa seção que só aparece com horário:
 
   ```text
   {{#delivery_from}}Previsão: entre {{delivery_from}} e {{delivery_until}}.{{/delivery_from}}
@@ -37,7 +51,7 @@ Quando a transportadora sabe quando espera entregar, "Saiu para entrega" e "Pedi
 
 Nem toda transportadora preenche isso, nem a partir do mesmo status: confira `shipments.delivery_window_start` de um pacote PostNL real depois que ele sair.
 
-Os modelos que você nunca editou recebem a frase nova sozinhos; os editados mantêm suas palavras.
+Os modelos que você nunca editou recebem a frase nova sozinhos, e as palavras de "Saiu para entrega" que só dizem "hoje" com uma janela para hoje; os editados mantêm suas palavras.
 
 ## Nunca duas vezes, nunca para trás
 

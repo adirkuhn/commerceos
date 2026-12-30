@@ -3,6 +3,7 @@ package messagecenter
 import (
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -86,4 +87,52 @@ func TestRefreshedDefaultText_givesUntouchedCustomerEmailsTheNewLook(t *testing.
 		assert.False(t, ok, key)
 	}
 	assert.Contains(t, TextRefreshKeys, EmailLookRefreshKey)
+}
+
+// #406: an "Out for delivery" a shop never edited gets the words that say
+// "today" only with a window for today; an edited one keeps its own.
+func TestRefreshedDefaultText_givesUntouchedOutForDeliveryTheCarefulWords(t *testing.T) {
+	before := textsIn(t, "testdata/out_for_delivery_before_406.json")[DefaultShipmentOutForDelivery]
+	require.Len(t, before, 3)
+	for lang, text := range before {
+		got, ok := RefreshedDefaultText(DefaultShipmentOutForDelivery, text)
+		require.True(t, ok, lang)
+		assert.Equal(t, DefaultTexts(DefaultShipmentOutForDelivery)[lang], got, lang)
+		assert.NotEqual(t, text, got, lang)
+
+		edited := text
+		edited.TextBody += " ours"
+		_, ok = RefreshedDefaultText(DefaultShipmentOutForDelivery, edited)
+		assert.False(t, ok, lang)
+	}
+	assert.Equal(t, OutForDeliveryTodayRefreshKey, TextRefreshKeys[len(TextRefreshKeys)-1], "newest last")
+}
+
+// #406: the built-in "Out for delivery" says "today" (in every language,
+// subject, heading and text) only when delivery_today is set.
+func TestOutForDelivery_saysTodayOnlyWithAWindowForToday(t *testing.T) {
+	todayWords := map[locale.Locale][]string{
+		locale.English:    {"today"},
+		locale.Dutch:      {"vandaag"},
+		locale.Portuguese: {"hoje"},
+	}
+	for lang, text := range DefaultTexts(DefaultShipmentOutForDelivery) {
+		data := map[string]any{"order_number": "1001", "carrier": "DPD", "customer_first_name": "Ana", "store_name": "Shop",
+			"brand_color": "#000", "brand_text_color": "#fff", "delivery_date": "", "delivery_from": "", "delivery_until": ""}
+		noEscape := func(s string) string { return s }
+
+		data["delivery_today"] = false
+		for _, part := range []string{text.Subject, text.Body, text.TextBody} {
+			got := strings.ToLower(Render(part, data, noEscape))
+			for _, w := range todayWords[lang] {
+				assert.NotContains(t, got, w, "%s without a window today", lang)
+			}
+			assert.NotContains(t, got, "{{", lang)
+		}
+
+		data["delivery_today"], data["delivery_from"], data["delivery_until"] = true, "17:15", "19:45"
+		heading := strings.ToLower(Render(text.Body, data, noEscape))
+		assert.Contains(t, heading, todayWords[lang][0], "%s with a window today", lang)
+		assert.Contains(t, strings.ToLower(Render(text.TextBody, data, noEscape)), todayWords[lang][0], lang)
+	}
 }
