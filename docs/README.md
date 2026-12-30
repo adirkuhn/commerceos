@@ -14,7 +14,7 @@ CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shi
 - [Refund messages](refund-messages.md): one email per refund, full or partial, with the credit note once it is issued
 - [Parcel messages](parcel-messages.md): one email or WhatsApp per parcel and stage, from label to delivery
 - [Customer contact preferences](customer-contact.md): shipment updates by email or WhatsApp, confirmed numbers, contact history
-- [Product images in WooCommerce](woocommerce-images.md): which images each WooCommerce product gets, variants as products of their own
+- [Product images in WooCommerce](woocommerce-images.md): which images each WooCommerce product gets, sent only when they change
 
 ## Bookkeeping
 
