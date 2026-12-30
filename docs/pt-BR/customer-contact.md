@@ -1,4 +1,4 @@
-<!-- source: 255547db5e2a -->
+<!-- source: 549d00ab1684 -->
 # Preferências de contato do cliente
 
 O cliente escolhe como quer ser avisado sobre os envios: por e-mail, por WhatsApp ou pelos dois. Esta página explica a escolha, quando o WhatsApp é usado e onde as alterações ficam registradas.
@@ -79,6 +79,21 @@ O cliente que responde **STOP** (ou PARAR, STOPPEN) do número confirmado não r
 ## Definir a escolha
 
 Abra o cliente e use **Preferências de contato ▸ Atualizações de envio**. Donos e administradores podem alterar; outro usuário precisa da regra `contacts.customer_contact_preference.update`.
+
+## Em que idioma vão as mensagens
+
+Uma mensagem sobre um pedido vai no idioma desse pedido: o que o cliente usou na loja, ou escolheu depois para o pedido na página dele. O idioma do pedido é lido de novo a cada importação, então uma mudança na loja também chega ao CommerceOS. Quando o pedido não tem idioma, vale o idioma do cliente, depois o da loja (**Configurações ▸ Localização**). A equipe ainda pode escolher o idioma de uma mensagem na tela de revisão da embalagem.
+
+As respostas sobre o número de WhatsApp do cliente (a confirmação, um link que não vale mais, um número em uso, STOP, o código) e os e-mails com o link do WhatsApp ou sobre um novo e-mail usam o primeiro idioma conhecido:
+
+1. o idioma do pedido com que o link foi pedido (`order_number`);
+2. o idioma do pedido mais recente do cliente que tenha um;
+3. o idioma do cliente;
+4. o idioma da loja.
+
+Só vão em inglês quando nenhum deles é conhecido. Uma mensagem com um token que não corresponde a nenhum link é respondida no idioma da loja, ou no do cliente quando o número de onde ela vem é de um cliente conhecido.
+
+O idioma do próprio cliente (no cadastro, usado em faturas e orçamentos) segue o idioma dos pedidos dele até a equipe defini-lo à mão: no cliente, com a ação de idioma na lista de clientes, ou guardando o idioma de uma mensagem. Um idioma que o cliente já tinha antes desta mudança conta como definido à mão.
 
 ## Histórico de contato
 
