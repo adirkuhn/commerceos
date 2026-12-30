@@ -3,17 +3,22 @@ import { test, expect, api, mintToken } from './fixtures'
 // Financial > Incoming: a receipt is uploaded as a PDF, filled in on its
 // page, booked and paid by hand. Every document the test made (found by
 // its file name) is deleted again, and the modules it switched on are
-// switched off again.
+// switched off again. The tests run in parallel, so each uploads a file
+// named after itself and cleans up only its own: with one shared name,
+// one test's cleanup deleted the other's receipt and payment, and
+// clicking the name could open the other's booked receipt.
 type Doc = { id: string; status: string; payments: { id: string }[]; lines: { unit_price: string; unit_price_minor: number; amount_minor: number }[]
   totals: { gross_minor: number; vat_minor: number; net_minor: number } }
 type VatCode = { id: string; kind: string; active: boolean; rate_basis_points: number }
 type Mod = { id: string; enabled: boolean }
 
-const FILE = 'e2e-incoming-receipt.pdf'
+// fileOf is the file name a test uploads, its own.
+const fileOf = (testId: string) => `e2e-incoming-${testId}.pdf`
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n')
 
 test.describe('incoming documents', () => {
   const switched: string[] = []
+  let FILE = ''
 
   const cleanUp = async (request: Parameters<typeof api>[0]) => {
     const token = mintToken()
@@ -24,7 +29,8 @@ test.describe('incoming documents', () => {
     }
   }
 
-  test.beforeEach(async ({ page, request }) => {
+  test.beforeEach(async ({ page, request }, testInfo) => {
+    FILE = fileOf(testInfo.testId)
     const token = mintToken()
     const mods = await api<Mod[]>(request, token, '/settings/modules', { method: 'GET' })
     for (const id of ['invoices', 'financial']) {

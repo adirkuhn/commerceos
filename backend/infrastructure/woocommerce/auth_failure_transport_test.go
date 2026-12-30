@@ -127,6 +127,20 @@ func TestAuthFailureTransport_classifiesAProductThatNoLongerExists(t *testing.T)
 	}
 }
 
+// #389: an image id the shop no longer has is refused with its own code;
+// the id it names comes along, so only that image is sent again.
+func TestAuthFailureTransport_classifiesARefusedImageID(t *testing.T) {
+	got := getThroughTransport(t, storeAnswering(t, 400, wpJSON,
+		`{"code":"woocommerce_product_invalid_image_id","message":"#31 is an invalid image ID.","data":{"status":400}}`))
+
+	require.Error(t, got)
+	assert.True(t, errors.Is(got, integrationsDomain.ErrWooInvalidImageID), "%v", got)
+	assert.True(t, errors.Is(got, integrationsDomain.ErrWooRequestFailed))
+	var refused *integrationsDomain.WooInvalidImageError
+	require.True(t, errors.As(got, &refused))
+	assert.Equal(t, 31, refused.ImageID)
+}
+
 // Any other 400/404 -- a missing route, a validation error -- is not "the
 // product is gone" and passes through untouched, body intact.
 func TestAuthFailureTransport_passesOtherNotFoundsThroughWithTheirBody(t *testing.T) {

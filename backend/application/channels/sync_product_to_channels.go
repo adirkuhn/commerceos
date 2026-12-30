@@ -73,10 +73,20 @@ type SyncProductToChannelsUseCase struct {
 	bolPusher    bolProductPusher
 	bolGater     bolOfferGater
 	stockCatchUp productStockForceSyncer
+	// images remembers what each shop has of a product's images (#389);
+	// nil sends every image by file, as before.
+	images       WooImageMemory
 	stockLevel   stockLevelGetter
 	mediaRepo    productMediaLister
 	categoryLink categoryLinkResolver
 	outbox       eventrecord.Enqueuer
+}
+
+// WithWooImages sends a product's images only when they changed, each by
+// the shop's own id when it has the file (#389).
+func (uc *SyncProductToChannelsUseCase) WithWooImages(memory WooImageMemory) *SyncProductToChannelsUseCase {
+	uc.images = memory
+	return uc
 }
 
 func NewSyncProductToChannelsUseCase(
@@ -178,7 +188,7 @@ func (uc *SyncProductToChannelsUseCase) Execute(ctx context.Context, productID s
 		byConnection[l.ConnectionID] = append(byConnection[l.ConnectionID], l)
 	}
 
-	gallery := wooGallery{media: media, productName: product.Name}
+	gallery := wooGallery{media: media, variants: variants, productName: product.Name}
 	for _, connectionID := range order {
 		uc.syncConnection(ctx, product, variants, skuByVariant, connectionID, byConnection[connectionID], gallery)
 	}

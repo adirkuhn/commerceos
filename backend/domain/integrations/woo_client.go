@@ -49,8 +49,11 @@ type WooProduct struct {
 	// set for that field.
 	Weight     string
 	Dimensions WooProductDimensions
-	Images     []WooProductImage
-	Categories []WooProductCategory
+	// Images are sent as given; none leaves the shop's images alone,
+	// unless ClearImages removes them all (#389).
+	Images      []WooProductImage
+	ClearImages bool
+	Categories  []WooProductCategory
 	// TaxStatus is Woo's own enum: "taxable" (default), "shipping" (tax
 	// only the shipping cost), "none". TaxClass is a store-defined slug --
 	// "" means Woo's own Standard rate, otherwise something like
@@ -126,9 +129,15 @@ type WooVariation struct {
 	MetaData []WooMetaData
 }
 
+// WooProductImage is one image of a Woo product. ID is the shop's own
+// image id: when set it is sent instead of URL, so WooCommerce reuses the
+// file instead of downloading it again (#389). MediaID is the CommerceOS
+// media item it shows; never sent.
 type WooProductImage struct {
-	URL string
-	Alt string
+	ID      int
+	MediaID string
+	URL     string
+	Alt     string
 }
 
 type WooProductCategory struct {
@@ -340,6 +349,9 @@ type WooClient interface {
 	// JSON tags, so explicitly clearing a previously-true flag back to
 	// false does not round-trip — a pre-existing library limitation.
 	UpdateProduct(ctx context.Context, externalProductID string, p WooProduct) (*WooProduct, error)
+	// GetProduct reads one product, with its images and their ids (#389);
+	// ErrWooProductNotFound when the store has no such product.
+	GetProduct(ctx context.Context, externalProductID string) (*WooProduct, error)
 	// FindProductBySKU looks up a Woo product by SKU (WooCommerce's own SKU
 	// uniqueness constraint means at most one can ever match) -- used both
 	// to self-heal PushProductToWooUseCase's create-vs-already-exists

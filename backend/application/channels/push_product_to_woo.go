@@ -53,6 +53,16 @@ type PushProductToWooUseCase struct {
 	mediaRepo    productMediaLister
 	categoryLink categoryLinkResolver
 	outbox       eventrecord.Enqueuer
+	// images remembers what each shop has of a product's images (#389);
+	// nil sends every image by file, as before.
+	images WooImageMemory
+}
+
+// WithWooImages sends a product's images only when they changed, each by
+// the shop's own id when it has the file (#389).
+func (uc *PushProductToWooUseCase) WithWooImages(memory WooImageMemory) *PushProductToWooUseCase {
+	uc.images = memory
+	return uc
 }
 
 func NewPushProductToWooUseCase(
@@ -99,6 +109,7 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 	var pushes []variantPush
 	var existingParent *channelsDomain.ProductChannelListing
 	var media []pmsDomain.Media
+	var allVariants []pmsDomain.Variant
 	existingByVariant := map[string]channelsDomain.ProductChannelListing{}
 
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
@@ -123,6 +134,7 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 		if len(variants) == 0 || (!product.HasVariants && len(variants) != 1) {
 			return channelsDomain.ErrCannotPushVariableProduct
 		}
+		allVariants = variants
 
 		for _, v := range variants {
 			skus, err := uc.skuRepo.ListByVariant(ctx, v.ID)
@@ -221,7 +233,10 @@ func (uc *PushProductToWooUseCase) Execute(ctx context.Context, in PushProductTo
 	if err != nil {
 		return nil, fmt.Errorf("pushProductToWoo: %w: %w", integrationsDomain.ErrWooRequestFailed, err)
 	}
-	gallery := wooGallery{media: media, productName: product.Name}
+	if uc.images != nil {
+		client = NewWooImageClient(client, uc.db, uc.images, in.ConnectionID)
+	}
+	gallery := wooGallery{media: media, variants: allVariants, productName: product.Name}
 
 	if !product.HasVariants {
 		if l, ok := existingByVariant[pushes[0].Variant.ID]; ok {

@@ -44,7 +44,7 @@ func TestToWcImages_mapsURLAndAltInOrder(t *testing.T) {
 		{URL: "https://cdn.example.com/b.jpg", Alt: "Back"},
 	}
 
-	out := toWcImages(images)
+	out := *toWcImages(images, false)
 
 	require.Len(t, out, 2)
 	require.Equal(t, "https://cdn.example.com/a.jpg", out[0].Source)
@@ -53,13 +53,33 @@ func TestToWcImages_mapsURLAndAltInOrder(t *testing.T) {
 	require.Equal(t, "Back", out[1].Alt)
 }
 
+// #389: an image the shop has goes by its id, never as a file again.
+func TestToWcImages_theShopsImageGoesByID(t *testing.T) {
+	out := *toWcImages([]integrationsDomain.WooProductImage{
+		{ID: 31, MediaID: "m-1", URL: "https://cdn.example.com/a.jpg", Alt: "Front"},
+		{MediaID: "m-2", URL: "https://cdn.example.com/b.jpg", Alt: "Back"},
+	}, false)
+
+	require.Equal(t, wc.Image{ID: 31, Alt: "Front"}, out[0])
+	require.Equal(t, wc.Image{Source: "https://cdn.example.com/b.jpg", Alt: "Back"}, out[1])
+}
+
 // TestToWcImages_nilForNoImages proves an empty gallery sends no images
 // field at all (via omitempty), not an empty array that could clear an
 // existing gallery on Woo's side for an UpdateProduct call whose media just
-// hasn't loaded.
+// hasn't loaded -- unless ClearImages asks for exactly that (#389).
 func TestToWcImages_nilForNoImages(t *testing.T) {
-	require.Nil(t, toWcImages(nil))
-	require.Nil(t, toWcImages([]integrationsDomain.WooProductImage{}))
+	require.Nil(t, toWcImages(nil, false))
+	require.Nil(t, toWcImages([]integrationsDomain.WooProductImage{}, false))
+	cleared := toWcImages(nil, true)
+	require.NotNil(t, cleared)
+	require.Empty(t, *cleared)
+}
+
+func TestImageID(t *testing.T) {
+	require.Equal(t, 31, imageID(float64(31)))
+	require.Equal(t, 31, imageID("31"))
+	require.Equal(t, 0, imageID(nil))
 }
 
 // TestToWooOrderLineItemMetaData_stringifiesNonStringValuesInsteadOfDropping

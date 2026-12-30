@@ -111,5 +111,8 @@ func (uc *SyncProductToChannelsUseCase) wooClientFor(ctx context.Context, connec
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", integrationsDomain.ErrWooRequestFailed, err)
 	}
+	if uc.images != nil {
+		client = NewWooImageClient(client, uc.db, uc.images, connectionID)
+	}
 	return client, nil
 }

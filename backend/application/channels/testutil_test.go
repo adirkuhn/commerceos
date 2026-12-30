@@ -156,6 +156,7 @@ type stubWooClient struct {
 	updateStockErr    error
 
 	updateProductCalled []stubUpdateProductCall
+	getProductResult    *integrationsDomain.WooProduct
 	updateProductErr    error
 
 	categories    []integrationsDomain.WooCategory
@@ -323,6 +324,17 @@ func (s *stubWooClient) UpdateProduct(_ context.Context, externalID string, p in
 	if s.updateProductErr != nil {
 		return nil, s.updateProductErr
 	}
+	p.ID = externalID
+	return &p, nil
+}
+
+// GetProduct is the product the store answers with (#389); none: no such
+// product.
+func (s *stubWooClient) GetProduct(_ context.Context, externalID string) (*integrationsDomain.WooProduct, error) {
+	if s.getProductResult == nil {
+		return nil, integrationsDomain.ErrWooProductNotFound
+	}
+	p := *s.getProductResult
 	p.ID = externalID
 	return &p, nil
 }

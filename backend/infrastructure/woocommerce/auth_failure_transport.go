@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
+	"strconv"
 	"strings"
 
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
@@ -64,6 +66,22 @@ var missingProductCodes = map[string]bool{
 	"woocommerce_rest_product_variation_invalid_id": true,
 }
 
+// invalidImageCode is WooCommerce's answer to an image id it does not
+// have ("#123 is an invalid image ID."), e.g. one deleted from the media
+// library (#389).
+const invalidImageCode = "woocommerce_product_invalid_image_id"
+
+var refusedImageID = regexp.MustCompile(`#(\d+)`)
+
+// invalidImage is the refusal with the image id it names.
+func invalidImage(message string) error {
+	refused := &integrationsDomain.WooInvalidImageError{Message: message}
+	if m := refusedImageID.FindStringSubmatch(message); m != nil {
+		refused.ImageID, _ = strconv.Atoi(m[1])
+	}
+	return refused
+}
+
 func mayBeMissingProduct(status int) bool {
 	return status == http.StatusNotFound || status == http.StatusBadRequest
 }
@@ -81,6 +99,9 @@ func classifyMissingProduct(resp *http.Response) (*http.Response, error) {
 	var wp wordPressError
 	if json.Unmarshal(body, &wp) == nil && missingProductCodes[wp.Code] {
 		return nil, withDetail(integrationsDomain.ErrWooProductNotFound, resp.StatusCode, wp.Message)
+	}
+	if wp.Code == invalidImageCode {
+		return nil, invalidImage(wp.Message)
 	}
 	resp.Body = io.NopCloser(bytes.NewReader(body))
 	return resp, nil
