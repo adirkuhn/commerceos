@@ -447,6 +447,38 @@ func TestSetWorkflow_plannedEmailsInTheOldWorkflowsWordsTakeTheNewOnes(t *testin
 	assert.Equal(t, "Shop, please pay.", text(flows[2], false).Body)
 }
 
+// emailTexts writes the email an invoice offers in a workflow: its
+// template's (here "template", paid or not) unless the workflow has its
+// own subject.
+type emailTexts struct{}
+
+func (emailTexts) InvoiceEmailText(_ context.Context, _ invoices.Invoice, w workflows.Workflow, paid bool) (invoices.EmailText, error) {
+	if s := w.EmailSubjects["en"]; s != "" && !paid {
+		return invoices.EmailText{Subject: s, Body: "own"}, nil
+	}
+	return invoices.EmailText{Subject: fmt.Sprintf("template paid=%v", paid), Body: "template"}, nil
+}
+
+// #409: the planned emails go with the Message Center template; moving
+// the invoice to a workflow with its own text swaps them, and between two
+// workflows that both send the template nothing changes.
+func TestSetWorkflow_plannedEmailsInTheTemplatesWordsTakeTheNewWorkflowsOwn(t *testing.T) {
+	d := newDeps()
+	flows := stubWorkflows{shopWorkflows[0], shopWorkflows[1], shopWorkflows[2]}
+	flows[2].EmailSubjects = map[string]string{"en": "Shop {invoice_number}"}
+	sends := &retexts{}
+	svc := recurringService(t, d, &memRecurring{byID: map[string]invoices.Recurring{}}, today).WithWorkflows(flows).WithSends(sends).
+		WithEmailTexts(emailTexts{})
+	inv := issueIn(t, svc, str("wf-trade"))
+
+	_, err := svc.SetWorkflow(shopCtx(), inv.ID, str("wf-shop"))
+
+	require.NoError(t, err)
+	assert.Equal(t, [][3]any{
+		{inv.ID, invoices.EmailText{Subject: "template paid=false", Body: "template"}, invoices.EmailText{Subject: "Shop {invoice_number}", Body: "own"}},
+	}, sends.calls, "paid, both send the template: unchanged")
+}
+
 // finishes takes how a send ended.
 type finishes struct{ invoices.SendRepository }
 

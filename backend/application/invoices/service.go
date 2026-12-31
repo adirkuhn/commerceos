@@ -38,6 +38,13 @@ type workflowLister interface {
 	List(ctx context.Context) ([]workflows.Workflow, error)
 }
 
+// emailTexter is the email an issued invoice offers in a workflow, paid or
+// not, placeholders unfilled: the workflow's own text, else its Message
+// Center template's (application/documents, #409).
+type emailTexter interface {
+	InvoiceEmailText(ctx context.Context, inv invoices.Invoice, w workflows.Workflow, paid bool) (invoices.EmailText, error)
+}
+
 // paymentTexter fills in an issued invoice's payment text, as printed:
 // its workflow's paid text when paid (nothing left to pay). SaysPaid
 // tells an invoice that keeps the paid text.
@@ -71,6 +78,7 @@ type Service struct {
 	files     pms.FileStorage
 	workflows workflowLister
 	texts     paymentTexter
+	emails    emailTexter
 	reminders invoices.ReminderRepository
 	sends     invoices.SendRepository
 	// orderPayments records a paid order's payment on its invoice; nil
@@ -128,6 +136,14 @@ func NewService(db *gorm.DB, repo invoices.Repository, customers customerFinder,
 // Without them every invoice follows the standard workflow.
 func (s *Service) WithWorkflows(w workflowLister) *Service {
 	s.workflows = w
+	return s
+}
+
+// WithEmailTexts tells which email a planned send still says, so moving
+// an invoice to another workflow gives it the new workflow's (#409);
+// without it the workflows' own texts are compared.
+func (s *Service) WithEmailTexts(t emailTexter) *Service {
+	s.emails = t
 	return s
 }
 
@@ -557,12 +573,23 @@ func (s *Service) retextPlanned(ctx context.Context, inv invoices.Invoice, w wor
 	if err != nil {
 		return err
 	}
-	text := func(w workflows.Workflow, paid bool) invoices.EmailText {
+	text := func(w workflows.Workflow, paid bool) (invoices.EmailText, error) {
+		if s.emails != nil {
+			t, err := s.emails.InvoiceEmailText(ctx, inv, w, paid)
+			return invoices.EmailText{Subject: strings.TrimSpace(t.Subject), Body: strings.TrimSpace(t.Body)}, err
+		}
 		subject, body := w.EmailFor(inv.Language, paid)
-		return invoices.EmailText{Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body)}
+		return invoices.EmailText{Subject: strings.TrimSpace(subject), Body: strings.TrimSpace(body)}, nil
 	}
 	for _, paid := range []bool{false, true} {
-		from, to := text(old, paid), text(w, paid)
+		from, err := text(old, paid)
+		if err != nil {
+			return err
+		}
+		to, err := text(w, paid)
+		if err != nil {
+			return err
+		}
 		if from == to {
 			continue
 		}

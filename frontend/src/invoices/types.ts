@@ -144,6 +144,9 @@ export interface InvoiceEmail {
   values: Record<string, string>
   workflow_id: string
   workflow_name: string
+  // The Message Center template the subject and body are from, where the
+  // shop edits them (#409); left out for the workflow's own text.
+  template_key?: 'invoice_due' | 'invoice_paid' | 'credit_note'
 }
 
 /** Whether an issued invoice can be reopened; code (errors.json) says why not. */

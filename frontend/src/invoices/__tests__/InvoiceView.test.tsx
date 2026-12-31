@@ -322,6 +322,28 @@ describe('InvoiceView documents', () => {
     expect(api.listInvoiceSends).toHaveBeenCalledTimes(2)
   })
 
+  it('an email from the Message Center template links to where it is edited (#409)', async () => {
+    vi.mocked(api.invoiceEmail).mockResolvedValueOnce({ to: ['jan@example.com'], subject: 'Factuur voor je bestelling #{order_number}', body: 'Hoi {customer_first_name},',
+      language: 'nl', values: { order_number: 'CO-1001', customer_first_name: 'Jan' }, workflow_id: '', workflow_name: 'Standard', template_key: 'invoice_due' })
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByRole('link', { name: 'Edit it there' })).toHaveAttribute('href', '/message-center/templates')
+    expect(within(dialog).getByTestId('send-preview-subject')).toHaveTextContent('Factuur voor je bestelling #CO-1001')
+  })
+
+  it('a workflow\'s own text has no Message Center link', async () => {
+    renderAt(<InvoiceView {...props()} invoice={issued()} />, '/invoices/:id', '/invoices/inv-1')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Send by email/ }))
+    const dialog = await screen.findByRole('dialog')
+    await waitFor(() => expect(within(dialog).getByLabelText('Subject')).toHaveValue('Factuur {invoice_number}'))
+    expect(within(dialog).queryByRole('link', { name: 'Edit it there' })).not.toBeInTheDocument()
+  })
+
   it('plans the email for later', async () => {
     vi.mocked(api.sendInvoice).mockResolvedValue({ id: 's-2', method: 'email', attach_ubl: false, scheduled_for: '2026-11-27T08:00:00Z', sent_at: null,
       failed_at: null, cancelled_at: null, state: 'planned' as const, waiting: true, created_at: '2026-11-26T10:00:00Z' })

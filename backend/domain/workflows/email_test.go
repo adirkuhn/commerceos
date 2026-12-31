@@ -95,3 +95,38 @@ func TestPaidTexts_CheckedLikeTheOthers(t *testing.T) {
 	_, err := workflows.New("t-1", workflows.Input{Name: "a", PaidPaymentTexts: map[string]string{"en": "Paid to {iban} by {due_date}, ref {payment_reference}."}}, now)
 	assert.NoError(t, err, "the payment values stay allowed")
 }
+
+// #409: a workflow's own email text for a language goes instead of the
+// Message Center's template; without one the template goes.
+func TestWorkflow_OwnEmailFor(t *testing.T) {
+	w := workflows.Workflow{EmailBodies: map[string]string{"nl": "Eigen tekst {invoice_number}"}, PaidEmailSubjects: map[string]string{"en": "Paid {order_number}"}}
+
+	subject, body, ok := w.OwnEmailFor("nl", false)
+	assert.True(t, ok)
+	assert.Equal(t, workflows.StandardEmailSubject("nl"), subject, "the half not written is the standard one, as before")
+	assert.Equal(t, "Eigen tekst {invoice_number}", body)
+
+	subject, body, ok = w.OwnEmailFor("en", true)
+	assert.True(t, ok)
+	assert.Equal(t, "Paid {order_number}", subject)
+	assert.Equal(t, workflows.StandardPaidEmailBody("en"), body)
+
+	_, _, ok = w.OwnEmailFor("en", false)
+	assert.False(t, ok, "nothing of its own: the Message Center's template")
+	_, _, ok = w.OwnEmailFor("pt-BR", true)
+	assert.False(t, ok)
+}
+
+func TestWorkflow_OwnReminderFor(t *testing.T) {
+	w := workflows.Workflow{ReminderSubjects: map[string]string{"en": "Late {invoice_number}"}}
+	subject, body, ok := w.OwnReminderFor("en")
+	assert.True(t, ok)
+	assert.Equal(t, "Late {invoice_number}", subject)
+	assert.Equal(t, workflows.StandardReminderBody("en"), body)
+	_, _, ok = w.OwnReminderFor("nl")
+	assert.False(t, ok)
+}
+
+func TestPlaceholders_OfferTheOrderAndTheFirstName(t *testing.T) {
+	assert.Empty(t, workflows.Unknown("Hi {customer_first_name}, order {order_number}"))
+}

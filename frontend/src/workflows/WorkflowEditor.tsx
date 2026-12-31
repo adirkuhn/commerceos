@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import clsx from 'clsx'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { MessageCenterNote } from './MessageCenterNote'
 import { apiErrorText } from '../api/apiErrorText'
 import { createWorkflow, nextWorkflowNumber, sampleWorkflowText, updateWorkflow } from './api'
 import {
@@ -262,6 +263,7 @@ export function WorkflowEditor({ token, workflow, standardTexts, standardReminde
           <PaidTabs paid={emailPaid} onChange={setEmailPaid} />
         </div>
         <p className="text-2xs text-ink-4">{t(emailPaid ? 'email.paidHelp' : 'email.help')}</p>
+        <MessageCenterNote />
         {emailPaid
           ? <WorkflowEmailTexts key="paid" token={token} idPrefix="workflow-paid-email" title={t('email.paidEmail')} placeholders={PLACEHOLDERS} sampleKind="payment"
               labels={{ insert: t('email.insert'), subject: t('email.subject'), text: t('email.text'), sample: t('email.sample') }}

@@ -45,8 +45,9 @@ type (
 )
 
 // InvoiceEmail is what the send form starts from: the address the invoice
-// is billed to, and its workflow's email in the invoice's language with
-// the values its placeholders stand for.
+// is billed to, and its email in the invoice's language -- the workflow's
+// own text, else the Message Center's template (TemplateKey) -- with the
+// values its placeholders stand for.
 type InvoiceEmail struct {
 	To       []string
 	Subject  string
@@ -54,6 +55,9 @@ type InvoiceEmail struct {
 	Language string
 	Values   map[workflows.Placeholder]string
 	Workflow workflows.Workflow
+	// TemplateKey is the Message Center template the text is from
+	// (#409), "" when it is the workflow's own.
+	TemplateKey string
 }
 
 // nothingToPay reports an invoice with nothing left to pay: it is emailed
@@ -72,9 +76,16 @@ func (s *Service) InvoiceEmail(ctx context.Context, id string) (*InvoiceEmail, e
 	if e := strings.TrimSpace(inv.BillTo.Email); e != "" {
 		to = []string{e}
 	}
-	subject, body := w.EmailFor(d.Language, nothingToPay(d))
-	return &InvoiceEmail{To: to, Subject: subject, Body: body, Language: d.Language,
-		Values: documents.PaymentValues(d), Workflow: w}, nil
+	paid := nothingToPay(d)
+	subject, body, template, err := s.invoiceText(ctx, d, w, paid)
+	if err != nil {
+		return nil, fmt.Errorf("invoiceEmail: %w", err)
+	}
+	out := &InvoiceEmail{To: to, Subject: subject, Body: body, Language: d.Language, Values: documents.PaymentValues(d), Workflow: w}
+	if template {
+		out.TemplateKey = emailKey(d, paid)
+	}
+	return out, nil
 }
 
 // SendIssued sends an issued invoice (or credit note): emails it now,
@@ -85,7 +96,7 @@ func (s *Service) InvoiceEmail(ctx context.Context, id string) (*InvoiceEmail, e
 // The send is kept before its email goes, so a repeat of the same action
 // (its idempotency key) gets this send back instead of a second email.
 func (s *Service) SendIssued(ctx context.Context, id string, in invoices.SendRequest) (*invoices.Send, error) {
-	inv, d, _, err := s.issuedInvoice(ctx, id)
+	inv, d, w, err := s.issuedInvoice(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("sendInvoice: %w", err)
 	}
@@ -101,7 +112,7 @@ func (s *Service) SendIssued(ctx context.Context, id string, in invoices.SendReq
 		return prev, nil
 	}
 	if snd.Sending() {
-		if err := s.finishInvoiceEmail(ctx, snd, s.emailInvoice(ctx, *inv, d, snd)); err != nil {
+		if err := s.finishInvoiceEmail(ctx, snd, s.emailInvoice(ctx, *inv, d, w, snd)); err != nil {
 			return nil, fmt.Errorf("sendInvoice: %w", err)
 		}
 	}
@@ -122,8 +133,9 @@ func (s *Service) SendPlanned(ctx context.Context, invoiceID, sendID string) err
 	}
 	inv, d, w, err := s.issuedInvoice(ctx, invoiceID)
 	if err == nil {
-		asNow(snd, w, d)
-		err = s.emailInvoice(ctx, *inv, d, snd)
+		if err = s.asNow(ctx, snd, w, d); err == nil {
+			err = s.emailInvoice(ctx, *inv, d, w, snd)
+		}
 	}
 	if err := s.finishInvoiceEmail(ctx, snd, err); err != nil {
 		return fmt.Errorf("sendPlanned: %w", err)
@@ -131,16 +143,23 @@ func (s *Service) SendPlanned(ctx context.Context, invoiceID, sendID string) err
 	return nil
 }
 
-// asNow gives a planned email whose text is still its workflow's, as
-// offered when it was planned, the workflow's text for the invoice as it
-// is now: paid since, it goes with the paid text (and back). A text the
-// shop wrote goes as written.
-func asNow(snd *invoices.Send, w workflows.Workflow, d documents.Document) {
+// asNow gives a planned email whose text is still the one offered when it
+// was planned (the workflow's or the Message Center's), the text for the
+// invoice as it is now: paid since, it goes with the paid text (and back).
+// A text the shop wrote goes as written.
+func (s *Service) asNow(ctx context.Context, snd *invoices.Send, w workflows.Workflow, d documents.Document) error {
 	paid := nothingToPay(d)
-	subject, body := w.EmailFor(d.Language, !paid)
-	if snd.Subject == strings.TrimSpace(subject) && snd.Body == strings.TrimSpace(body) {
-		snd.Subject, snd.Body = w.EmailFor(d.Language, paid)
+	subject, body, _, err := s.invoiceText(ctx, d, w, !paid)
+	if err != nil {
+		return err
 	}
+	if snd.Subject == strings.TrimSpace(subject) && snd.Body == strings.TrimSpace(body) {
+		if snd.Subject, snd.Body, _, err = s.invoiceText(ctx, d, w, paid); err != nil {
+			return err
+		}
+		snd.Subject, snd.Body = strings.TrimSpace(snd.Subject), strings.TrimSpace(snd.Body)
+	}
+	return nil
 }
 
 // finishInvoiceEmail records how a claimed email ended: failed (sent is
@@ -252,7 +271,7 @@ func (s *Service) issuedInvoice(ctx context.Context, id string) (*invoices.Invoi
 // emailInvoice emails the invoice to each address of snd with its PDF
 // (and UBL file), the subject and message filled in with its values;
 // snd keeps them as they went out.
-func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d documents.Document, snd *invoices.Send) error {
+func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d documents.Document, w workflows.Workflow, snd *invoices.Send) error {
 	values := documents.PaymentValues(d)
 	to, attachUBL := snd.Recipients, snd.AttachUBL
 	subject, body := workflows.Fill(snd.Subject, values), workflows.Fill(snd.Body, values)
@@ -260,7 +279,10 @@ func (s *Service) emailInvoice(ctx context.Context, inv invoices.Invoice, d docu
 	if err != nil {
 		return err
 	}
-	snd.AsSent(subject, body)
+	if msg, err = s.invoiceMessage(ctx, d, w, msg, snd.Subject, snd.Body, subject, body); err != nil {
+		return err
+	}
+	snd.AsSent(msg.Subject, body)
 	pdf, err := s.render(ctx, d)
 	if err != nil {
 		return err

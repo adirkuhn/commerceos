@@ -42,7 +42,11 @@ type DefaultTemplate struct {
 	Template    MessageTemplate
 	// Rule is the automation rule a tenant gets with the template: on,
 	// email only, and for customer messages skipping marketplace orders.
+	// None when SentWith is set.
 	Rule AutomationRule
+	// SentWith names what sends the template itself (SentWithInvoices):
+	// it comes without a rule (#409).
+	SentWith string
 }
 
 // marketplaceSources email their own customers; default customer rules
@@ -238,7 +242,7 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 		refund = refundTextsByLocale[locale.English]
 	}
 	texts.refund, texts.layout.refund = refund, refund.labels
-	out := make([]DefaultTemplate, 0, len(defaultSpecs)+1)
+	out := make([]DefaultTemplate, 0, len(defaultSpecs)+len(documentEmailKeys)+1)
 	for _, s := range defaultSpecs {
 		m := s.texts(texts)
 		rule := defaultRule(m.name, s.trigger, s.conditions)
@@ -254,6 +258,7 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 				TextBody: m.text, DefaultKey: s.key, Enabled: true,
 			}})
 	}
+	out = append(out, documentDefaults(lang, texts.layout)...)
 	out = append(out, defaultStockAlerts(lang)...)
 	stock := DefaultStockExpiry(lang)
 	return append(out, DefaultTemplate{

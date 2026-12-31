@@ -91,6 +91,10 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		Outbox:    outbox,
 		// The quote email's button in the shop's colour (#387).
 		EmailLook: repositories.NewEmailLookRepo(),
+		// The invoice, credit note and reminder emails are the shop's
+		// Message Center templates (#409).
+		Emails: appmc.NewComposeDocumentEmailUseCase(db, repositories.NewMessageTemplateRepo(db), repositories.NewCompanyProfileRepo(db),
+			appsettings.NewGetTenantSettingsUseCase(db, repositories.NewTenantSettingsRepo(db))).WithEmailLook(repositories.NewEmailLookRepo()),
 	})
 }
 

@@ -2016,6 +2016,10 @@ components:
           description: What each placeholder stands for on this invoice.
         workflow_id: { type: string, description: Empty for the standard workflow of a shop that stored none. }
         workflow_name: { type: string }
+        template_key:
+          type: string
+          enum: [invoice_due, invoice_paid, credit_note]
+          description: The Message Center template the subject and body are from (#409), where the shop edits them. Left out when they are the workflow's own text for this language.
     InvoiceEmailResponse:
       type: object
       properties:

@@ -311,7 +311,9 @@
     "failed": "The invoice could not be sent.",
     "sent": "Sent",
     "planned": "Email planned",
-    "marked": "Marked as sent"
+    "marked": "Marked as sent",
+    "fromTemplate": "From the Message Center template.",
+    "editTemplate": "Edit it there"
   },
   "bulk": {
     "label": "Selected invoices",

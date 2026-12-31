@@ -599,7 +599,8 @@ components:
 
     Category:
       type: string
-      enum: [purchase, order_status, stock_info, tracking, custom]
+      enum: [purchase, order_status, stock_info, tracking, custom, invoices]
+      description: invoices holds the emails sent with an invoice, a credit note or a payment reminder (#409).
 
     MessageTemplate:
       type: object
@@ -642,9 +643,36 @@ components:
         default_key:
           type: string
           description: The built-in default this template was created from (can be reset to it); empty otherwise.
+        sent_with:
+          type: string
+          enum: [invoices]
+          description: >-
+            Set for a template no automation rule sends (#409): the invoices
+            send it themselves -- by hand, by an order rule, planned or as a
+            reminder -- with the PDF attached. Left out otherwise.
+        preview_trigger:
+          allOf: [{ $ref: '#/components/schemas/TriggerSubject' }]
+          description: The trigger a template sent with the invoices previews with and takes its variables from; left out otherwise.
+        overridden_by:
+          type: array
+          description: >-
+            The workflows whose own text goes instead of this template, and
+            in which languages (#409). Only for a template sent with the
+            invoices; left out otherwise.
+          items: { $ref: '#/components/schemas/TemplateOverride' }
         enabled: { type: boolean }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    TemplateOverride:
+      type: object
+      required: [workflow_id, workflow_name, languages]
+      properties:
+        workflow_id: { type: string }
+        workflow_name: { type: string }
+        languages:
+          type: array
+          items: { $ref: '#/components/schemas/TemplateLanguage' }
 
     TemplateLanguage:
       type: string
@@ -1098,7 +1126,9 @@ components:
         image_url, quantity, expiry_date, days_left, price, sale_price) goes
         to the stock notification email recipients instead.
         oms.sales_order.items_changed is what packing refunded or replaced,
-        once per packing session staff left the message on for.
+        once per packing session staff left the message on for. The
+        documents.* subjects are the emails the invoices send themselves
+        (#409): templates preview with them, no rule fires on them (422).
       enum:
         - pms.product.deleted
         - storefront.order.placed
@@ -1113,6 +1143,10 @@ components:
         - inventory.stock.close_to_expiry_reported
         - oms.sales_order.created
         - oms.sales_order.items_changed
+        - documents.invoice.email_due
+        - documents.invoice.email_paid
+        - documents.credit_note.email
+        - documents.invoice.email_reminder
 
     PreviewMessageTemplateRequest:
       type: object
@@ -1182,6 +1216,10 @@ components:
         has_order:
           type: boolean
           description: The trigger carries a sales order, so order and customer variables are filled.
+        sent_with:
+          type: string
+          enum: [invoices]
+          description: Set for the emails the invoices send themselves (#409); no rule can fire on such a trigger.
         variables:
           type: array
           items: { $ref: '#/components/schemas/TemplateVariable' }

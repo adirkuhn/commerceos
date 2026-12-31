@@ -60,7 +60,9 @@
     "quote_number": "Offertenummer",
     "quote_date": "Offertedatum",
     "valid_until": "Geldig tot",
-    "link": "Link om te beantwoorden"
+    "link": "Link om te beantwoorden",
+    "customer_first_name": "Voornaam klant",
+    "order_number": "Bestelnummer"
   },
   "picker": {
     "label": "Workflow",
@@ -100,7 +102,9 @@
     "sample": "Zoals een factuur van jou hem zou krijgen",
     "insert": "Invoegen in de factuurmail",
     "paidEmail": "E-mail voor een betaalde factuur",
-    "paidHelp": "Gebruikt als een factuur zonder openstaand bedrag wordt gemaild: door jou, gepland, door een orderregel of een periodieke factuur. Je kunt hem in het verzendformulier nog aanpassen."
+    "paidHelp": "Gebruikt als een factuur zonder openstaand bedrag wordt gemaild: door jou, gepland, door een orderregel of een periodieke factuur. Je kunt hem in het verzendformulier nog aanpassen.",
+    "messageCenter": "Zolang dit de standaardtekst is, gaat de e-mail met het sjabloon uit het Berichtencentrum, in de stijl van je winkel. Een tekst die je hier wijzigt gaat in plaats daarvan.",
+    "messageCenterLink": "Sjablonen bewerken"
   },
   "quotes": {
     "title": "Offertes",

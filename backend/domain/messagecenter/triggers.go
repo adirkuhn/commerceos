@@ -47,6 +47,9 @@ type Trigger struct {
 	// way the customer chose (customers.Customer.TrackingRoute, #344).
 	// Order, invoice and refund messages are not tracking messages.
 	Tracking bool
+	// SentWith names what sends its messages itself (SentWithInvoices),
+	// "" for an event an AutomationRule fires on (#409).
+	SentWith string
 }
 
 // Variables lists everything this trigger's templates can use.
@@ -262,8 +265,20 @@ var Triggers = []Trigger{
 	{Subject: "inventory.stock.changed", Audience: Audience{Kind: AudienceCustomer}, EventVariables: []Variable{text("sku_id", "…")}},
 }
 
-// TriggerFor finds subject's trigger.
+// TriggerFor finds subject's trigger, a document email's included.
 func TriggerFor(subject string) (Trigger, bool) {
+	if t, ok := ruleTriggerFor(subject); ok {
+		return t, true
+	}
+	for _, t := range DocumentTriggers {
+		if t.Subject == subject {
+			return t, true
+		}
+	}
+	return Trigger{}, false
+}
+
+func ruleTriggerFor(subject string) (Trigger, bool) {
 	for _, t := range Triggers {
 		if t.Subject == subject {
 			return t, true
@@ -281,9 +296,10 @@ func KnownTriggerSubjects() []string {
 	return out
 }
 
-// ValidTriggerSubject reports whether a rule may fire on subject.
+// ValidTriggerSubject reports whether a rule may fire on subject: never
+// on a document email's, which the documents send themselves.
 func ValidTriggerSubject(subject string) bool {
-	_, ok := TriggerFor(subject)
+	_, ok := ruleTriggerFor(subject)
 	return ok
 }
 

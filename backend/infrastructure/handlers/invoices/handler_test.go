@@ -177,6 +177,7 @@ type stubDocs struct {
 	err      error
 	workflow workflows.Workflow
 	saysPaid bool
+	template string
 }
 
 func (d *stubDocs) InvoicePDF(_ context.Context, id string) (*appdocuments.File, error) {
@@ -203,7 +204,7 @@ func (d *stubDocs) InvoiceEmail(_ context.Context, id string) (*appdocuments.Inv
 		return nil, d.err
 	}
 	return &appdocuments.InvoiceEmail{To: []string{"billing@example.com"}, Subject: "Invoice {invoice_number}", Body: "Hello", Language: "en",
-		Values: map[workflows.Placeholder]string{workflows.PInvoiceNumber: id}, Workflow: d.workflow}, nil
+		Values: map[workflows.Placeholder]string{workflows.PInvoiceNumber: id}, Workflow: d.workflow, TemplateKey: d.template}, nil
 }
 
 func (d *stubDocs) InvoiceSends(_ context.Context, id string) ([]invoices.Send, error) {
@@ -633,6 +634,12 @@ func TestInvoiceSends_listCancelEmailUBL(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"data":{"to":["billing@example.com"],"subject":"Invoice {invoice_number}","body":"Hello","language":"en",
 		"values":{"invoice_number":"inv-1"},"workflow_id":"wf-1","workflow_name":"Trade"}}`, w.Body.String())
+
+	docs.template = "invoice_paid" // #409: the Message Center template the text is from
+	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/email", nil)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"template_key":"invoice_paid"`)
+	docs.template = ""
 
 	w = serve(&stubService{}, http.MethodGet, "/api/v1/invoices/inv-1/ubl", nil)
 	require.Equal(t, http.StatusOK, w.Code)

@@ -1,5 +1,6 @@
 import clsx from 'clsx'
 import { useTranslation } from 'react-i18next'
+import { MessageCenterNote } from './MessageCenterNote'
 import { REMINDER_PLACEHOLDERS, type PaymentTexts, type Reminders } from './types'
 import { WorkflowEmailTexts } from './WorkflowEmailTexts'
 
@@ -50,6 +51,7 @@ export function WorkflowReminders({ token, value, standard, onChange }: {
         <span>{t('reminders.on')}</span>
       </label>
       <p id="workflow-reminders-help" className="text-2xs text-ink-4">{t('reminders.help')}</p>
+      <MessageCenterNote />
       <div className="grid gap-3 sm:grid-cols-3">
         {numberField('workflow-reminder-first', 'first_after_days', 365)}
         {numberField('workflow-reminder-repeat', 'repeat_days', 365)}

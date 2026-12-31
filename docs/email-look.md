@@ -1,6 +1,6 @@
 # Email look
 
-One main colour and one logo for every built-in customer email (order confirmation, status updates, the [parcel messages](parcel-messages.md), refunds, packing changes), in every language. Message Center ▸ *Email look* (`/message-center/look`).
+One main colour and one logo for every built-in customer email (order confirmation, status updates, the [parcel messages](parcel-messages.md), refunds, packing changes, the [invoice emails](invoice-emails.md)), in every language. Message Center ▸ *Email look* (`/message-center/look`).
 
 ## Colour
 

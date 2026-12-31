@@ -16,11 +16,9 @@ import { SenderPicker } from '../senders/SenderPicker'
 import { CustomFieldsPanel } from '../customfields/CustomFieldsPanel'
 import { setInvoiceSender } from '../senders/api'
 import { openPdf, saveFile } from '../documents/pdf'
-import { defaultMail, documentMoney } from '../documents/mailText'
 import { MenuButton, type MenuItem } from '../components/common/MenuButton'
 import { SendInvoiceForm } from './SendInvoiceForm'
 import { InvoiceSends } from './InvoiceSends'
-import { useCompanyName } from '../documents/useCompanyName'
 import { formatQuantity } from './numbers'
 import { InvoicePayments } from './InvoicePayments'
 import { CreditNoteRefunds } from './CreditNoteRefunds'
@@ -67,7 +65,6 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
     setSending(sendParam)
     setParams(p => { p.delete('send'); return p }, { replace: true })
   }, [sendParam, setParams])
-  const shop = useCompanyName(token)
   const shopCurrency = useShopCurrency(token, invoice.exchange_rate != null)
   const [error, setError] = useState('')
   const b = invoice.bill_to
@@ -114,12 +111,6 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
       setError(apiErrorText(e) ?? t('menu.ublFailed'))
     }
   }
-  // A credit note goes with its own words; an invoice with its workflow's email.
-  const creditNoteMail = isCreditNote
-    ? defaultMail('creditNote', invoice.language, {
-        number: invoice.number, shop, name: b.attention || b.name, total: documentMoney(invoice.totals.gross_minor, invoice.currency, invoice.language),
-      })
-    : undefined
 
   const sendItems: MenuItem[] = external ? [] : [
     { label: t('menu.email'), hint: t('menu.emailHint'), icon: <Send size={13} />, onSelect: () => setSending('email') },
@@ -144,7 +135,7 @@ export function InvoiceView({ token, invoice, onChange, onOpen, onClose }: {
   return (
     <div className="flex flex-col h-full">
       {sending && (
-        <SendInvoiceForm token={token} invoice={invoice} method={sending} fallback={creditNoteMail}
+        <SendInvoiceForm token={token} invoice={invoice} method={sending}
           onClose={() => setSending(null)}
           onSent={s => {
             setSending(null)

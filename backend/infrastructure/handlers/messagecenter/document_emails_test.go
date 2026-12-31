@@ -1,0 +1,91 @@
+package messagecenter_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
+)
+
+type stubOverrides struct {
+	out map[string][]appmc.WorkflowOverride
+	err error
+}
+
+func (s stubOverrides) For(_ context.Context, key string) ([]appmc.WorkflowOverride, error) {
+	return s.out[key], s.err
+}
+
+func invoiceTemplates() *stubListTemplates {
+	now := time.Now()
+	return &stubListTemplates{out: []mcDomain.MessageTemplate{
+		{ID: "t-due", Name: "Invoice", Category: mcDomain.CategoryInvoices, DefaultKey: mcDomain.DefaultInvoiceDue, CreatedAt: now, UpdatedAt: now},
+		{ID: "t-order", Name: "Order", Category: mcDomain.CategoryPurchase, DefaultKey: mcDomain.DefaultOrderStatus, CreatedAt: now, UpdatedAt: now},
+	}}
+}
+
+// #409: an invoice template says the invoices send it, what it previews
+// with, and which workflows send their own text instead.
+func TestListMessageTemplates_invoiceTemplatesShowWhatSendsThemAndTheirOverrides(t *testing.T) {
+	h := newHandler(invoiceTemplates(), nil, nil, nil, nil, nil, nil, nil).WithTemplateOverrides(stubOverrides{out: map[string][]appmc.WorkflowOverride{
+		mcDomain.DefaultInvoiceDue: {{WorkflowID: "wf-b2b", WorkflowName: "B2B", Languages: []locale.Locale{locale.Dutch}}},
+	}})
+
+	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/message-templates", "")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	body := w.Body.String()
+	assert.Contains(t, body, `"overridden_by":[{"languages":["nl"],"workflow_id":"wf-b2b","workflow_name":"B2B"}],"preview_trigger":"documents.invoice.email_due","sent_with":"invoices"`)
+	assert.Equal(t, 1, countOf(body, `"sent_with"`), "an order template is sent by rules")
+}
+
+func TestListMessageTemplates_unreadableWorkflowsStillListTheTemplates(t *testing.T) {
+	h := newHandler(invoiceTemplates(), nil, nil, nil, nil, nil, nil, nil).WithTemplateOverrides(stubOverrides{err: errors.New("boom")})
+
+	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/message-templates", "")
+
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Contains(t, w.Body.String(), `"sent_with":"invoices"`)
+	assert.NotContains(t, w.Body.String(), "overridden_by")
+}
+
+func TestListMessageTriggers_theInvoiceEmailsNoRuleFiresOn(t *testing.T) {
+	h := newHandler(nil, nil, nil, nil, nil, nil, nil, nil)
+
+	w := doRequest(newTestRouter(h), http.MethodGet, "/api/v1/message-triggers", "")
+
+	require.Equal(t, http.StatusOK, w.Code)
+	var out struct {
+		Data []struct {
+			Subject  string `json:"subject"`
+			SentWith string `json:"sent_with"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &out))
+	sentWith := map[string]string{}
+	for _, tr := range out.Data {
+		sentWith[tr.Subject] = tr.SentWith
+	}
+	assert.Equal(t, "invoices", sentWith["documents.credit_note.email"])
+	assert.Equal(t, "invoices", sentWith["documents.invoice.email_reminder"])
+	assert.Empty(t, sentWith["storefront.order.placed"], "a rule fires on it")
+}
+
+func countOf(s, sub string) int {
+	n := 0
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			n++
+		}
+	}
+	return n
+}

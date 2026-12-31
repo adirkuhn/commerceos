@@ -68,18 +68,48 @@ func TestEnsureMessageCenterDefaults_createsEveryDefaultTemplateAndRule(t *testi
 
 	defaults := mcDomain.DefaultTemplates(locale.Dutch)
 	require.Len(t, templates.created, len(defaults))
-	require.Len(t, rules.created, len(defaults))
+	var withRule []mcDomain.DefaultTemplate
 	for i, d := range defaults {
 		assert.Equal(t, d.Template.Name, templates.created[i].Name)
 		assert.Equal(t, d.Key, templates.created[i].DefaultKey)
 		assert.True(t, templates.created[i].Enabled)
+		if d.SentWith == "" {
+			withRule = append(withRule, d)
+		}
+	}
+	require.Len(t, rules.created, len(withRule), "the invoice emails come without a rule: the invoices send them (#409)")
+	for i, d := range withRule {
 		assert.Equal(t, d.TriggerSubject, rules.created[i].TriggerSubject)
 		assert.Equal(t, "template-1", rules.created[i].TemplateID, "rule points at its template")
 		assert.Equal(t, d.Rule.Enabled, rules.created[i].Enabled, d.Key)
 		assert.Equal(t, "tenant-1", rules.created[i].TenantID)
 	}
 	assert.Equal(t, 1, setup.marked)
-	assert.Len(t, outbox.Events, 2*len(defaults), "every template and rule raises its created event")
+	assert.Len(t, outbox.Events, len(defaults)+len(withRule), "every template and rule raises its created event")
+}
+
+func shopBeforeInvoiceEmails() *stubSetupRepo {
+	var given []string
+	for _, k := range mcDomain.DefaultKeys() {
+		if !mcDomain.IsDocumentEmail(k) {
+			given = append(given, k)
+		}
+	}
+	return &stubSetupRepo{seeded: true, given: given}
+}
+
+// #409: a shop that had the Message Center before gets the invoice
+// emails as templates once, without rules.
+func TestEnsureMessageCenterDefaults_anExistingShopGetsTheInvoiceEmails(t *testing.T) {
+	templates, rules := &stubMessageTemplateRepo{}, &stubAutomationRuleRepo{}
+	uc := appmc.NewEnsureMessageCenterDefaultsUseCase(newMockGormDB(t, 1), templates, rules, shopBeforeInvoiceEmails(), &eventrecordtest.Outbox{}, dutchSettings())
+
+	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
+
+	require.Len(t, templates.created, 4)
+	assert.Equal(t, "Factuur", templates.created[0].Name)
+	assert.Equal(t, mcDomain.CategoryInvoices, templates.created[0].Category)
+	assert.Empty(t, rules.created)
 }
 
 func TestEnsureMessageCenterDefaults_runsOncePerTenant(t *testing.T) {

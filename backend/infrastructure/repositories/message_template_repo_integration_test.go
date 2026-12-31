@@ -116,3 +116,29 @@ func TestMessageTemplateRepo_Integration_RoundTripsTextBodyDesignAndDefaultKey(t
 	assert.Equal(t, "Hello", again.TextBody)
 	assert.Nil(t, again.Design, "a cleared design reads back as none")
 }
+
+// #409: the invoice emails are templates of their own category.
+func TestMessageTemplateRepo_Integration_KeepsAnInvoicesTemplate(t *testing.T) {
+	t.Parallel()
+	db := newIntegrationDB(t)
+	_, ctx := newTestTenant()
+	repo := repositories.NewMessageTemplateRepo(db)
+
+	var created mcDomain.MessageTemplate
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		now := time.Now()
+		created = mcDomain.MessageTemplate{
+			TenantID: tenant.IDFromContext(ctx), Name: "Credit note", Category: mcDomain.CategoryInvoices,
+			Channels: []messaging.Channel{messaging.ChannelEmail}, Body: "<p>Hi</p>", DefaultKey: mcDomain.DefaultCreditNote,
+			Enabled: true, CreatedAt: now, UpdatedAt: now,
+		}
+		return repo.Create(ctx, &created)
+	}))
+
+	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
+		found, err := repo.FindByID(ctx, created.ID)
+		require.NoError(t, err)
+		assert.Equal(t, mcDomain.CategoryInvoices, found.Category)
+		return nil
+	}))
+}

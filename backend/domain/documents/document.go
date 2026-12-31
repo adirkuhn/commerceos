@@ -133,6 +133,11 @@ type Document struct {
 	// Fields are the shop's custom fields it prints, in its language
 	// (domain/customfields), after its references.
 	Fields []Field
+	// OrderNumber is the number the customer knows the invoice's order by,
+	// "" without one; CustomerFirstName the customer's first name, "" for
+	// a company or a walk-in customer. Its email names them (#409).
+	OrderNumber       string
+	CustomerFirstName string
 }
 
 // Field is a custom field as a document prints it.

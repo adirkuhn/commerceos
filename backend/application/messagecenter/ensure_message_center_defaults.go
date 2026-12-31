@@ -232,6 +232,9 @@ func (uc *EnsureMessageCenterDefaultsUseCase) create(ctx context.Context, d mcDo
 	}); err != nil {
 		return err
 	}
+	if d.SentWith != "" {
+		return nil // sent by the documents themselves (#409): no rule
+	}
 	rule := d.Rule
 	rule.TenantID, rule.TemplateID, rule.CreatedAt, rule.UpdatedAt = tmpl.TenantID, tmpl.ID, now, now
 	if err := uc.ruleRepo.Create(ctx, &rule); err != nil {
