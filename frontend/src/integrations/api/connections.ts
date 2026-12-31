@@ -216,6 +216,17 @@ export function connectWhatsapp(token: string, payload: ConnectWhatsAppPayload):
 export interface ConnectPaymentProviderResult {
   connection: Connection
   webhook_url: string
+  // CommerceOS created the webhook at the provider and saved its secret
+  // (#413); else webhook_error_code says why, and the merchant registers
+  // webhook_url by hand.
+  webhook_registered: boolean
+  webhook_error_code?: string
+}
+
+// registerPaymentWebhook creates an existing Stripe/Revolut connection's
+// webhook at the provider with its own key and saves the secret (#413).
+export function registerPaymentWebhook(token: string, connectionId: string): Promise<{ registered: boolean }> {
+  return request<{ registered: boolean }>(`${base()}/connections/${connectionId}/payment-webhook`, { method: 'POST' }, token)
 }
 
 // Stripe/Revolut both take a single secret API key -- no OAuth, same

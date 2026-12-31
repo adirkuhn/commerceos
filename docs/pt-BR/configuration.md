@@ -1,4 +1,4 @@
-<!-- source: 1cf2fc82494f -->
+<!-- source: 2a23506dd0db -->
 # Configurar o CommerceOS
 
 Este guia leva uma loja nova de uma instalação vazia até vendas, estoque, banco e contabilidade funcionando. Siga os passos em ordem: os últimos usam o que os primeiros configuram.
@@ -133,11 +133,13 @@ Conecte-os em **Integrações** e depois configure cada um em **Canais de venda*
 |---|---|
 | WooCommerce | Aprovar o acesso na sua loja ou criar uma chave da API REST em WooCommerce ▸ Settings ▸ Advanced ▸ REST API |
 | Bol | Credenciais do portal Retailer API da Bol e o seu ID de operador econômico da UE |
-| Stripe | Chave secreta em Stripe ▸ Developers ▸ API keys e um webhook |
-| Revolut | Chave da Merchant API do Revolut Business e um webhook |
+| Stripe | Chave secreta em Stripe ▸ Developers ▸ API keys |
+| Revolut | Chave da Merchant API do Revolut Business |
 | WhatsApp | Seu próprio servidor Evolution API. É um gateway não oficial, não a WhatsApp Business API |
 
-As conexões do Stripe e do Revolut servem para links de pagamento. Elas não importam repasses.
+As conexões do Stripe e do Revolut servem para links de pagamento. A conexão do Stripe também lê os relatórios de repasses do Stripe, configurados na conta Stripe em **Banco** ([bank-and-payouts.md](bank-and-payouts.md)).
+
+Ao conectar o Stripe ou o Revolut, o CommerceOS cria o webhook no provedor com a chave e salva o segredo de assinatura, para que os pagamentos sejam confirmados na hora. A chave precisa de permissão para gerenciar webhooks: no Stripe, uma chave restrita precisa de acesso de escrita a Webhook Endpoints; no Revolut, a chave precisa da permissão Webhooks. Sem ela, a etapa de conexão avisa e mostra a URL para registrar manualmente, colando de volta o segredo de assinatura. Para uma conexão feita antes, abra o botão **Webhook** dela em **Integrações** e clique em **Configurar automaticamente**. Isso substitui um webhook registrado manualmente para o mesmo endereço.
 
 Para o WooCommerce, também:
 

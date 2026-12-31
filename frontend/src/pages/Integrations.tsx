@@ -10,6 +10,7 @@ import { WhatsAppShopNumberModal } from '../integrations/WhatsAppShopNumberModal
 import { WhatsAppAIParsingModal } from '../integrations/WhatsAppAIParsingModal'
 import { WhatsAppAssistantModal } from '../integrations/WhatsAppAssistantModal'
 import { WhatsAppCredentialsModal } from '../integrations/WhatsAppCredentialsModal'
+import { PaymentWebhookModal } from '../integrations/PaymentWebhookModal'
 import { WhatsAppWebhookModal } from '../integrations/WhatsAppWebhookModal'
 import { BrowseIntegrationsDialog } from '../integrations/BrowseIntegrationsDialog'
 import { ImportProductsDialog } from '../integrations/ImportProductsDialog'
@@ -60,6 +61,7 @@ export default function Integrations() {
   const configuringWhatsAppAssistant = panelFor('assistant', ['whatsapp'])
   const configuringWhatsAppCredentials = panelFor('credentials')
   const configuringWhatsAppWebhook = panelFor('whatsapp-webhook')
+  const configuringPaymentWebhook = panelFor('payment-webhook', ['stripe', 'revolut'])
   const importingConnection = panelFor('import')
   const deletingConnection = panelFor('delete-products')
 
@@ -176,6 +178,14 @@ export default function Integrations() {
       {configuringWhatsAppWebhook && (
         <WhatsAppWebhookModal
           connection={configuringWhatsAppWebhook}
+          tenantId={user?.tenant_id ?? ''}
+          onClose={route.close}
+        />
+      )}
+
+      {configuringPaymentWebhook && (
+        <PaymentWebhookModal
+          connection={configuringPaymentWebhook}
           tenantId={user?.tenant_id ?? ''}
           onClose={route.close}
         />

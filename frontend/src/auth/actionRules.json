@@ -608,5 +608,16 @@
     "routes": [
       "POST /api/v1/message-templates/preview"
     ]
+  },
+  "integrations.paymentWebhook": {
+    "button": "Integrations: Stripe/Revolut webhook (set up at the provider, or paste the secret by hand)",
+    "rules": [
+      "integrations.connections.payment_webhook",
+      "integrations.connections.webhook_secret"
+    ],
+    "routes": [
+      "POST /api/v1/integrations/connections/:id/payment-webhook",
+      "POST /api/v1/integrations/connections/:id/webhook-secret"
+    ]
   }
 }

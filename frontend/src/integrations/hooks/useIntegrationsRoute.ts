@@ -20,7 +20,7 @@ export type NewPageProvider = typeof NEW_PAGE_PROVIDERS[number]
 // provider's own settings page (WooCommerce / bol / MyParcel / PostNL); the rest
 // are modals over the list.
 export const CONNECTION_PANELS = [
-  'settings', 'webhooks', 'shop-number', 'test-mode', 'assistant', 'ai-parsing', 'credentials', 'whatsapp-webhook', 'import', 'delete-products',
+  'settings', 'webhooks', 'shop-number', 'test-mode', 'assistant', 'ai-parsing', 'credentials', 'whatsapp-webhook', 'payment-webhook', 'import', 'delete-products',
 ] as const
 export type ConnectionPanel = typeof CONNECTION_PANELS[number]
 const DEFAULT_PANEL: ConnectionPanel = 'settings'

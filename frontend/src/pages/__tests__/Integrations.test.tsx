@@ -461,6 +461,7 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     vi.mocked(integrationsApi.connectStripe).mockResolvedValue({
       connection: { id: 'conn-stripe-1', provider: 'stripe', store_url: '', status: 'connected', created_at: '' },
       webhook_url: 'https://api.example.com/api/v1/webhooks/v1/tenant-1/stripe',
+      webhook_registered: false,
     })
     render(<MemoryRouter><AppProvider><Integrations /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Browse integrations' }))
@@ -479,6 +480,7 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     vi.mocked(integrationsApi.connectStripe).mockResolvedValue({
       connection: { id: 'conn-stripe-1', provider: 'stripe', store_url: '', status: 'connected', created_at: '' },
       webhook_url: 'https://api.example.com/api/v1/webhooks/v1/tenant-1/stripe',
+      webhook_registered: false,
     })
     vi.mocked(integrationsApi.setWebhookSecret).mockResolvedValue({ connection_id: 'conn-stripe-1', webhook_secret: 'whsec_from_dashboard' })
     render(<MemoryRouter><AppProvider><Integrations /></AppProvider></MemoryRouter>)
@@ -499,6 +501,7 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     vi.mocked(integrationsApi.connectRevolut).mockResolvedValue({
       connection: { id: 'conn-revolut-1', provider: 'revolut', store_url: '', status: 'connected', created_at: '' },
       webhook_url: 'https://api.example.com/api/v1/webhooks/v1/tenant-1/revolut',
+      webhook_registered: false,
     })
     render(<MemoryRouter><AppProvider><Integrations /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Browse integrations' }))
@@ -516,6 +519,7 @@ describe('Connect WhatsApp/Stripe/Revolut', () => {
     vi.mocked(integrationsApi.connectRevolut).mockResolvedValue({
       connection: { id: 'conn-revolut-1', provider: 'revolut', store_url: '', status: 'connected', created_at: '' },
       webhook_url: 'https://api.example.com/api/v1/webhooks/v1/tenant-1/revolut',
+      webhook_registered: false,
     })
     render(<MemoryRouter><AppProvider><Integrations /></AppProvider></MemoryRouter>)
     await userEvent.click(await screen.findByRole('button', { name: 'Browse integrations' }))

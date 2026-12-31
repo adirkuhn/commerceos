@@ -57,7 +57,8 @@
     "shopNumber": "WhatsApp-nummer",
     "assistant": "WhatsApp-assistent",
     "assistantOn": "WhatsApp-assistent aan",
-    "assistantOff": "WhatsApp-assistent uit: berichten worden niet beantwoord"
+    "assistantOff": "WhatsApp-assistent uit: berichten worden niet beantwoord",
+    "paymentWebhook": "Webhook"
   },
   "connect": {
     "connecting": "Verbinden…",
@@ -159,6 +160,8 @@
     "title": "Gekoppelde integraties"
   },
   "payment": {
+    "autoFailed": "CommerceOS kon de webhook niet zelf instellen: {{reason}}",
+    "orByHand": "Of registreer hem zelf:",
     "publishableKey": "Publieke sleutel",
     "publishableKeyHint": "Optioneel — alleen nodig om bij het afrekenen een ingebouwd kaartformulier aan te bieden in plaats van een gehoste betaallink.",
     "registerWebhook": "Verbonden! Registreer deze URL als webhook-endpoint in {{dashboard}} en plak hieronder het ondertekeningsgeheim dat je krijgt.",
@@ -167,10 +170,16 @@
     "revolutWebhookHint": "Revolut Business → Merchant API → Webhooks",
     "secretKey": "Geheime sleutel",
     "secretSaved": "Webhookgeheim opgeslagen.",
+    "setUpAuto": "Automatisch instellen",
+    "settingUp": "Bezig met instellen…",
     "signingSecret": "Ondertekeningsgeheim van {{provider}}-webhook",
     "skip": "Voorlopig overslaan",
     "stripeKeyHint": "Uit je Stripe Dashboard → Developers → API keys.",
-    "stripeWebhookHint": "Stripe Dashboard → Developers → Webhooks"
+    "stripeWebhookHint": "Stripe Dashboard → Developers → Webhooks",
+    "webhookIntro": "{{provider}} meldt betalingen aan CommerceOS via een webhook. CommerceOS maakt die aan met de sleutel van deze koppeling; een eerdere voor hetzelfde adres wordt vervangen.",
+    "webhookRegistered": "Gekoppeld! CommerceOS heeft de webhook van {{provider}} zelf ingesteld, je hoeft niets meer te doen.",
+    "webhookSetUp": "Webhook ingesteld. {{provider}} stuurt nu betaalgebeurtenissen naar CommerceOS.",
+    "webhookTitle": "Webhook van {{provider}}"
   },
   "postnl": {
     "apiKey": "API-sleutel",
