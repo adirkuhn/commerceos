@@ -1,5 +1,5 @@
-<!-- source: a3e3308c3e5f -->
-# E-mails de documentos
+<!-- source: 8a5787b3754d -->
+# E-mails de documentos e de conta
 
 Faturas, notas de crédito, lembretes de pagamento, orçamentos e confirmações de pedido vão por e-mail com os seus próprios modelos da Central de mensagens, na [aparência dos e-mails](email-look.md) da loja, com o PDF em anexo (e o arquivo UBL de uma fatura quando você pede). Central de mensagens ▸ *Modelos*:
 
@@ -14,7 +14,19 @@ Faturas, notas de crédito, lembretes de pagamento, orçamentos e confirmações
 | Orçamento assinado online | Orçamentos | o orçamento assinado, a quem o aceitou e à loja |
 | Confirmação do pedido (PDF) | Compra | a confirmação de um pedido de venda |
 
-Toda loja recebe todos, em inglês, holandês e português. Nenhuma regra de automação os envia: os próprios documentos os enviam, à mão, por uma regra de pedido, agendados, de uma fatura recorrente, como lembrete, num envio em lote ou quando um orçamento é assinado. Por isso não têm o botão *Ativado*, uma regra não pode usá-los e nenhum modelo novo começa de um deles.
+O mesmo vale para os e-mails sobre a conta de um cliente, enviados pelo site da loja ou pelas páginas de clientes, cada um com o seu link como botão na cor da loja:
+
+| Modelo | Categoria | Vai com |
+|---|---|---|
+| Link de acesso | Conta do cliente | um cliente pedindo para entrar no site da loja; o link vale uma vez |
+| Confirmação da newsletter | Conta do cliente | uma inscrição na newsletter; a pessoa fica inscrita depois de confirmar, e pode cancelar por ele |
+| Novo e-mail: confirmar | Conta do cliente | um cliente trocando de e-mail, para o endereço novo; a loja aprova a troca depois |
+| E-mail alterado | Conta do cliente | para o endereço antigo, quando a loja aprova a troca |
+| Link de confirmação do WhatsApp | Conta do cliente | um cliente pedindo as atualizações do envio pelo WhatsApp; o link confirma o número |
+
+Quanto tempo um link vale (`{{minutes}}`, `{{days}}`, `{{hours}}`) vem do próprio link, então o texto sempre diz a verdade. O histórico de mensagens enviadas guarda esses e-mails sem os links que funcionam.
+
+Toda loja recebe todos, em inglês, holandês e português. Nenhuma regra de automação os envia: os próprios documentos os enviam, à mão, por uma regra de pedido, agendados, de uma fatura recorrente, como lembrete, num envio em lote ou quando um orçamento é assinado; o site da loja e as páginas de clientes enviam os e-mails de conta. Por isso não têm o botão *Ativado*, uma regra não pode usá-los e nenhum modelo novo começa de um deles.
 
 ## O que dizem
 
@@ -25,7 +37,15 @@ As variáveis:
 - Faturas: `customer_name`, `customer_first_name`, `order_number`, `invoice_number`, `invoice_date`, `due_date`, `amount`, `unpaid`, `payment_reference`, `iban`, `account_holder`. Uma nota de crédito acrescenta `credit_note_number` e `credited_invoice_number`; um lembrete acrescenta `reminder_count` e `days_overdue`.
 - Orçamentos: `customer_name`, `customer_first_name`, `quote_number`, `quote_date`, `valid_until` (vazio num orçamento sem data final), `amount`; o orçamento online acrescenta `link`.
 - Confirmação do pedido: `customer_name`, `customer_first_name`, `order_number`, `order_date`, `amount`.
+- Link de acesso: `customer_first_name` (quando a loja conhece o cliente), `link`, `minutes`.
+- Confirmação da newsletter: `confirm_link`, `unsubscribe_link`, `days`; `store_name` é o nome do site da loja.
+- Novo e-mail: `customer_first_name`, `new_email`, `link`, `hours`. E-mail alterado: `customer_first_name`, `new_email`.
+- Link de confirmação do WhatsApp: `customer_first_name`, `link`, `hours`.
 - Todos: da loja `store_name`, `store_email` e `store_phone`.
+
+## Assuntos
+
+Central de mensagens ▸ *Modelos* lista cada modelo sob o seu assunto: Pedidos (confirmações, mudanças de status, reembolsos, itens alterados), Envio, Faturas, Orçamentos, Conta do cliente, Estoque e Outros (os seus). Os botões acima da lista mostram um assunto; o endereço o guarda (`?topic=account`), então recarregar ou compartilhar o link abre a mesma lista.
 
 ## O texto próprio de um fluxo
 

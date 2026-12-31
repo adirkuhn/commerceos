@@ -20,6 +20,7 @@ import { useQueryEnum } from '../routing/useQueryState'
 import { useTemplateDefaults } from './hooks/useTemplateDefaults'
 import { TemplateTextsFields } from './languages/TemplateTextsFields'
 import { WorkflowOverrides } from './WorkflowOverrides'
+import { TEMPLATE_TOPICS, groupByTopic, topicOf, type TemplateTopic } from './templateTopics'
 import { DesignLanguageSwitch } from './languages/DesignLanguageSwitch'
 import {
   LANGUAGE_NAME_KEYS, TEMPLATE_LANGUAGES, draftOf, draftsOf, emptyDrafts, isTemplateLanguage, languageView, missingLanguages, ownLanguage,
@@ -58,6 +59,8 @@ function toForm(tpl: MessageTemplate, shop: TemplateLanguage): FormState {
 }
 
 const DESIGN_LANGUAGES = ['', ...TEMPLATE_LANGUAGES] as const
+const TOPIC_FILTERS = ['all', ...TEMPLATE_TOPICS] as const
+type TopicFilter = 'all' | TemplateTopic
 
 export default function MessageTemplatesPanel() {
   const { confirm, confirmDialog } = useConfirm()
@@ -65,13 +68,15 @@ export default function MessageTemplatesPanel() {
   const { t } = useTranslation(['messages', 'common'])
   const CATEGORY_LABELS: Record<MessageCategory, string> = {
     purchase: t('category.purchase'), order_status: t('category.order_status'), stock_info: t('category.stock_info'),
-    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'), quotes: t('category.quotes'),
+    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'), quotes: t('category.quotes'), account: t('category.account'),
   }
   const CHANNEL_LABELS: Record<MessageChannel, string> = { email: t('channel.email'), sms: t('channel.sms'), whatsapp: t('channel.whatsapp') }
   const { templates, loading, error, create, update, reset, remove } = useMessageTemplates(token ?? '')
   const { defaults, shop, loaded: shopKnown, error: defaultsError } = useTemplateDefaults(token ?? '')
   // The visual editor's language: ?lang= (the template's own when unset).
   const [designLangParam, setDesignLang] = useQueryEnum('lang', DESIGN_LANGUAGES, '')
+  // The topic the list shows: ?topic= (all when unset).
+  const [topic, setTopic] = useQueryEnum<TopicFilter>('topic', TOPIC_FILTERS, 'all')
 
   const location = useLocation()
   const navigate = useNavigate()
@@ -92,7 +97,11 @@ export default function MessageTemplatesPanel() {
   const [actionError, setActionError] = useState('')
 
   const q = search.toLowerCase()
-  const filtered = templates.filter(tpl => tpl.name.toLowerCase().includes(q) || tpl.body.toLowerCase().includes(q))
+  const matching = templates.filter(tpl => tpl.name.toLowerCase().includes(q) || tpl.body.toLowerCase().includes(q))
+  const filtered = topic === 'all' ? matching : matching.filter(tpl => topicOf(tpl.category) === topic)
+  const groups = groupByTopic(filtered)
+  // The topics there are templates of, for the filter.
+  const topics = groupByTopic(templates).map(g => g.topic)
 
   const formReady = useInitOnce(editor.editingId, shopKnown && (creating || !!editingTemplate), () => {
     const next = editingTemplate ? toForm(editingTemplate, shop) : emptyForm(shop)
@@ -198,6 +207,15 @@ export default function MessageTemplatesPanel() {
       </div>
 
       <div className="flex items-center gap-6 px-5 py-2.5 border-b border-line bg-surface shrink-0">
+        <div role="group" aria-label={t('templates.topics')} className="flex flex-wrap items-center gap-1">
+          {(['all', ...topics] as TopicFilter[]).map(id => (
+            <button key={id} type="button" aria-pressed={topic === id} onClick={() => setTopic(id)}
+              className={`px-2.5 py-1 text-xs rounded-full border transition-colors ${topic === id
+                ? 'bg-accent-solid text-white border-transparent' : 'border-line text-ink-3 hover:bg-hover'}`}>
+              {t(`topic.${id}`)}
+            </button>
+          ))}
+        </div>
         <span className="text-xs text-ink-4">{t('templates.count', { count: filtered.length })}</span>
         {(error || actionError || defaultsError) && <span className="text-xs text-danger ml-auto">{error || actionError || defaultsError}</span>}
       </div>
@@ -207,7 +225,6 @@ export default function MessageTemplatesPanel() {
           <thead className="sticky top-0 z-10 bg-sunken border-b border-line">
             <tr>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('templates.colName')}</th>
-              <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('templates.colCategory')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('templates.colChannels')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('templates.colBody')}</th>
               <th className="px-3 py-2.5 text-left font-medium text-ink-4 caps-label">{t('templates.colStatus')}</th>
@@ -216,19 +233,25 @@ export default function MessageTemplatesPanel() {
           </thead>
           <tbody className="divide-y divide-line/60">
             {loading && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-ink-4">{t('common:status.loading')}</td></tr>
             )}
             {!loading && filtered.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-6 text-center text-ink-4">{t('templates.empty')}</td></tr>
+              <tr><td colSpan={5} className="px-4 py-6 text-center text-ink-4">{t('templates.empty')}</td></tr>
             )}
-            {filtered.map(tpl => (
-              <tr key={tpl.id} className="group hover:bg-hover/60 transition-colors">
+            {groups.flatMap(g => [
+              <tr key={`topic-${g.topic}`} className="bg-sunken/60">
+                <th colSpan={5} scope="rowgroup" id={`topic-${g.topic}`} className="px-3 pt-4 pb-1.5 text-left">
+                  <span className="text-xs font-semibold text-ink-2">{t(`topic.${g.topic}`)}</span>
+                  <span className="ml-2 text-2xs font-normal text-ink-4">{t(`topicHint.${g.topic}`)}</span>
+                </th>
+              </tr>,
+              ...g.templates.map(tpl => (
+              <tr key={tpl.id} className="group hover:bg-hover/60 transition-colors" aria-describedby={`topic-${g.topic}`}>
                 <td className="px-3 py-2.5 font-medium text-ink">
                   {tpl.name}
                   <MissingLanguages tpl={tpl} shop={shop} />
                   <WorkflowOverrides tpl={tpl} />
                 </td>
-                <td className="px-3 py-2.5 text-ink-3">{CATEGORY_LABELS[tpl.category]}</td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1.5">
                     {tpl.channels.map(ch => {
@@ -275,7 +298,8 @@ export default function MessageTemplatesPanel() {
                   </div>
                 </td>
               </tr>
-            ))}
+              )),
+            ])}
           </tbody>
         </table>
       </div>

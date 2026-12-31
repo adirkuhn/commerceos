@@ -27,5 +27,10 @@ export const triggerLabels = (t: TFunction<'messages'>): Record<TriggerSubject, 
   'documents.quote.email_online': t('trigger.quoteOnline'),
   'documents.quote.email_signed': t('trigger.quoteSigned'),
   'documents.sales_order.email': t('trigger.orderDocument'),
+  'storefront.customer.email_sign_in': t('trigger.signInLink'),
+  'newsletter.subscriber.email_confirmation': t('trigger.newsletterConfirmation'),
+  'customers.email_change.email_confirm': t('trigger.emailChangeConfirm'),
+  'customers.email_change.email_changed': t('trigger.emailChangedNotice'),
+  'customers.channel_contact.email_whatsapp_link': t('trigger.whatsAppLink'),
 })
 

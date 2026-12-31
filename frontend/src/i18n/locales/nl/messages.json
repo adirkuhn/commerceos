@@ -6,7 +6,8 @@
     "purchase": "Aankoop",
     "quotes": "Offertes",
     "stock_info": "Voorraadinfo",
-    "tracking": "Track & trace"
+    "tracking": "Track & trace",
+    "account": "Klantaccount"
   },
   "channel": {
     "email": "E-mail",
@@ -284,7 +285,6 @@
     "category": "Categorie",
     "channels": "Kanalen",
     "colBody": "Bericht",
-    "colCategory": "Categorie",
     "colChannels": "Kanalen",
     "colName": "Naam",
     "colStatus": "Status",
@@ -306,19 +306,24 @@
     "sentWith": {
       "invoices": "Verstuurd met de facturen",
       "orders": "Verstuurd met de orders",
-      "quotes": "Verstuurd met de offertes"
+      "quotes": "Verstuurd met de offertes",
+      "storefront": "Verstuurd door de website",
+      "customers": "Verstuurd vanuit de klantpagina's"
     },
     "sentWithHint": {
       "invoices": "De facturen versturen deze e-mail zelf -- met de hand, door een orderregel, ingepland of als herinnering -- met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit.",
       "orders": "De verkooporders versturen deze e-mail zelf als je de bevestiging van een order verstuurt, met de hand of ingepland, met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit.",
-      "quotes": "De offertes versturen deze e-mail zelf -- met de hand, ingepland, of als een klant er een online ondertekent -- met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit."
+      "quotes": "De offertes versturen deze e-mail zelf -- met de hand, ingepland, of als een klant er een online ondertekent -- met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit.",
+      "storefront": "De website van de winkel verstuurt deze e-mail zelf -- als een klant een inloglink vraagt of zich aanmeldt voor de nieuwsbrief -- met de link. Er is geen regel nodig en hij kan hier niet uit.",
+      "customers": "De klantpagina's versturen deze e-mail zelf -- als het e-mailadres van een klant wijzigt of een klant een WhatsApp-link vraagt -- met de link. Er is geen regel nodig en hij kan hier niet uit."
     },
     "startBlank": "Leeg",
     "startBlankHint": "Schrijf het bericht zelf.",
     "startFrom": "Beginnen met",
     "subject": "Onderwerp (alleen e-mail)",
     "textBody": "WhatsApp- / sms-tekst",
-    "tokensHint": "Gebruik {{token}}-variabelen -- welke beschikbaar zijn hangt af van de gebeurtenis die dit sjabloon verstuurt. Herhaal een lijst met {{loop}}; toon tekst alleen als een waarde gevuld is met {{ifSet}}, of alleen als die leeg is met {{ifEmpty}}."
+    "tokensHint": "Gebruik {{token}}-variabelen -- welke beschikbaar zijn hangt af van de gebeurtenis die dit sjabloon verstuurt. Herhaal een lijst met {{loop}}; toon tekst alleen als een waarde gevuld is met {{ifSet}}, of alleen als die leeg is met {{ifEmpty}}.",
+    "topics": "Onderwerpen"
   },
   "trigger": {
     "categoryChanged": "Categorie gewijzigd",
@@ -344,7 +349,12 @@
     "shipmentUpdate": "Update zendingstatus",
     "stockChanged": "Voorraad gewijzigd",
     "stockCloseToExpiry": "Rapport voorraad bijna over datum",
-    "storefrontOrderPlaced": "Bestelling geplaatst in webwinkel"
+    "storefrontOrderPlaced": "Bestelling geplaatst in webwinkel",
+    "signInLink": "Inloglink",
+    "newsletterConfirmation": "Nieuwsbrief bevestigen",
+    "emailChangeConfirm": "Nieuw e-mailadres: bevestigen",
+    "emailChangedNotice": "E-mailadres gewijzigd",
+    "whatsAppLink": "WhatsApp-bevestigingslink"
   },
   "whatsapp": {
     "deleteChat": "Gesprek verwijderen",
@@ -389,5 +399,24 @@
     "saved": "Opgeslagen",
     "previewTitle": "Voorbeeld van de e-mail",
     "previewHint": "Voorbeeld: “Onderweg naar je toe” met voorbeeldgegevens, zoals je klanten hem krijgen."
+  },
+  "topic": {
+    "all": "Alle",
+    "orders": "Bestellingen",
+    "shipping": "Verzending",
+    "invoices": "Facturen",
+    "quotes": "Offertes",
+    "account": "Klantaccount",
+    "stock": "Voorraad",
+    "other": "Overig"
+  },
+  "topicHint": {
+    "orders": "Orderbevestigingen, statuswijzigingen, terugbetalingen en gewijzigde artikelen",
+    "shipping": "Labels, tracking en bezorging",
+    "invoices": "Facturen, creditnota's en herinneringen",
+    "quotes": "Offertes om te lezen, te beantwoorden en te ondertekenen",
+    "account": "Inloggen, nieuwsbrief, e-mailadres en WhatsApp-links",
+    "stock": "Lage voorraad en bijna over de datum, voor je team",
+    "other": "Je eigen sjablonen"
   }
 }

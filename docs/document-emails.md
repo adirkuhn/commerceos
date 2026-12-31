@@ -1,4 +1,4 @@
-# Document emails
+# Document and account emails
 
 Invoices, credit notes, payment reminders, quotes and order confirmations go out by email with their own Message Center templates, in the shop's [email look](email-look.md), with the PDF attached (and an invoice's UBL file when you ask for it). Message Center ▸ *Templates*:
 
@@ -13,7 +13,19 @@ Invoices, credit notes, payment reminders, quotes and order confirmations go out
 | Quote signed online | Quotes | the signed quote, to whoever accepted it and to the shop |
 | Order confirmation (PDF) | Purchase | a sales order's confirmation |
 
-Every shop gets them, in English, Dutch and Portuguese. No automation rule sends them: the documents send them, by hand, by an order rule, planned, from a recurring invoice, as a reminder, in a bulk send or when a quote is signed. So they have no *Enabled* switch, a rule cannot use them, and no new template starts from one.
+So do the emails about a customer's account, sent by the shop's site or the customer pages, each with its link as a button in the shop's colour:
+
+| Template | Category | Goes with |
+|---|---|---|
+| Sign-in link | Customer account | a shopper asking to sign in on the shop's site; the link works once |
+| Newsletter confirmation | Customer account | a newsletter signup; the subscriber is subscribed once they confirm, and can unsubscribe from it |
+| New email address: confirm | Customer account | a customer changing their email address, to the new address; the shop approves the change after |
+| Email address changed | Customer account | to the old address, once the shop approved the change |
+| WhatsApp confirmation link | Customer account | a customer asking for shipment updates on WhatsApp; the link confirms their number |
+
+How long a link works (`{{minutes}}`, `{{days}}`, `{{hours}}`) comes from the link itself, so the text always says the truth. The sent-message history keeps these emails without their working links.
+
+Every shop gets them, in English, Dutch and Portuguese. No automation rule sends them: the documents send them, by hand, by an order rule, planned, from a recurring invoice, as a reminder, in a bulk send or when a quote is signed; the shop's site and the customer pages send the account emails. So they have no *Enabled* switch, a rule cannot use them, and no new template starts from one.
 
 ## What they say
 
@@ -24,7 +36,15 @@ The variables:
 - Invoices: `customer_name`, `customer_first_name`, `order_number`, `invoice_number`, `invoice_date`, `due_date`, `amount`, `unpaid`, `payment_reference`, `iban`, `account_holder`. A credit note adds `credit_note_number` and `credited_invoice_number`; a reminder adds `reminder_count` and `days_overdue`.
 - Quotes: `customer_name`, `customer_first_name`, `quote_number`, `quote_date`, `valid_until` (empty for a quote without an end date), `amount`; the online quote adds `link`.
 - Order confirmation: `customer_name`, `customer_first_name`, `order_number`, `order_date`, `amount`.
+- Sign-in link: `customer_first_name` (when the shop knows the shopper), `link`, `minutes`.
+- Newsletter confirmation: `confirm_link`, `unsubscribe_link`, `days`; `store_name` is the shop's site's name.
+- New email address: `customer_first_name`, `new_email`, `link`, `hours`. Email address changed: `customer_first_name`, `new_email`.
+- WhatsApp confirmation link: `customer_first_name`, `link`, `hours`.
 - All: the shop's `store_name`, `store_email` and `store_phone`.
+
+## Topics
+
+Message Center ▸ *Templates* lists every template under its topic: Orders (confirmations, status changes, refunds, changed items), Shipping, Invoices, Quotes, Customer account, Stock and Other (your own). The buttons above the list show one topic; the address keeps it (`?topic=account`), so a refresh or a shared link opens the same list.
 
 ## A workflow's own text
 

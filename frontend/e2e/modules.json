@@ -24,6 +24,7 @@
     "ocr-rapid/.*": "incoming"
   },
   "aliases": {
+    "emailcompose": "messagecenter",
     "woocommerce": "integrations",
     "bol": "integrations",
     "evolutionapi": "whatsapp",
@@ -326,6 +327,7 @@
         "document-sheet",
         "workflows",
         "email-editor",
+        "message-center-topics",
         "read-receipts",
         "sender-identities",
         "order-invoice-rules",

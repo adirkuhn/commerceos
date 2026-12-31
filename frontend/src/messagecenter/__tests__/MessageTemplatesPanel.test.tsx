@@ -57,14 +57,53 @@ describe('MessageTemplatesPanel', () => {
     expect(await screen.findByText('No message templates yet')).toBeInTheDocument()
   })
 
-  it('lists templates with name, category, and body', async () => {
+  it('lists templates with name and body under their topic', async () => {
     vi.mocked(messagecenterApi.listMessageTemplates).mockResolvedValue([template()])
 
     renderAt(<MessageTemplatesPanel />, '/message-center')
 
     expect(await screen.findByText('Order confirmed')).toBeInTheDocument()
     expect(screen.getByText('Hi {{customer_name}}')).toBeInTheDocument()
-    expect(screen.getByText('Purchase')).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: /^Orders/ })).toBeInTheDocument()
+  })
+
+  // #409: the templates are grouped by what they are about, and the list
+  // shows one topic at a time from ?topic=.
+  it('groups the templates by topic, in the topics\' order', async () => {
+    vi.mocked(messagecenterApi.listMessageTemplates).mockResolvedValue([
+      template({ id: 't-ship', name: 'Shipped', category: 'tracking' }),
+      template({ id: 't-own', name: 'My note', category: 'custom' }),
+      template(),
+      template({ id: 't-status', name: 'Status changed', category: 'order_status' }),
+    ])
+
+    renderAt(<MessageTemplatesPanel />, '/message-center')
+
+    await screen.findByText('Shipped')
+    const order = screen.getAllByRole('rowheader').map(h => h.textContent ?? '')
+    expect(order).toHaveLength(3)
+    expect(order[0]).toMatch(/^Orders/)
+    expect(order[1]).toMatch(/^Shipping/)
+    expect(order[2]).toMatch(/^Other/)
+    const rows = screen.getAllByRole('row').map(r => r.textContent ?? '')
+    expect(rows.findIndex(r => r.includes('Order confirmed'))).toBeLessThan(rows.findIndex(r => r.includes('Shipped')))
+    expect(rows.findIndex(r => r.includes('Status changed'))).toBeLessThan(rows.findIndex(r => r.includes('Shipped')))
+  })
+
+  it('shows one topic from the URL, and the filter offers only topics with templates', async () => {
+    vi.mocked(messagecenterApi.listMessageTemplates).mockResolvedValue([
+      template({ id: 't-ship', name: 'Shipped', category: 'tracking' }), template(),
+    ])
+
+    renderAt(<MessageTemplatesPanel />, '/message-center', '/message-center?topic=shipping')
+
+    expect(await screen.findByText('Shipped')).toBeInTheDocument()
+    expect(screen.queryByText('Order confirmed')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Shipping' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Invoices' })).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'All' }))
+    expect(await screen.findByText('Order confirmed')).toBeInTheDocument()
   })
 
   it('filters by search', async () => {

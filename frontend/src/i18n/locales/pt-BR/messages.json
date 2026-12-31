@@ -6,7 +6,8 @@
     "purchase": "Compra",
     "quotes": "Orçamentos",
     "stock_info": "Informação de estoque",
-    "tracking": "Rastreamento"
+    "tracking": "Rastreamento",
+    "account": "Conta do cliente"
   },
   "channel": {
     "email": "E-mail",
@@ -285,7 +286,6 @@
     "category": "Categoria",
     "channels": "Canais",
     "colBody": "Mensagem",
-    "colCategory": "Categoria",
     "colChannels": "Canais",
     "colName": "Nome",
     "colStatus": "Status",
@@ -308,19 +308,24 @@
     "sentWith": {
       "invoices": "Enviado com as faturas",
       "orders": "Enviado com os pedidos",
-      "quotes": "Enviado com os orçamentos"
+      "quotes": "Enviado com os orçamentos",
+      "storefront": "Enviado pelo site da loja",
+      "customers": "Enviado pelas páginas de clientes"
     },
     "sentWithHint": {
       "invoices": "As faturas enviam este e-mail elas mesmas -- à mão, por uma regra de pedido, agendado ou como lembrete -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
       "orders": "Os pedidos de venda enviam este e-mail eles mesmos quando você envia a confirmação de um pedido, à mão ou agendado, com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
-      "quotes": "Os orçamentos enviam este e-mail eles mesmos -- à mão, agendado, ou quando um cliente assina um online -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui."
+      "quotes": "Os orçamentos enviam este e-mail eles mesmos -- à mão, agendado, ou quando um cliente assina um online -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
+      "storefront": "O site da loja envia este e-mail ele mesmo -- quando um cliente pede um link de acesso ou assina a newsletter -- com o link. Não precisa de regra e não pode ser desligado aqui.",
+      "customers": "As páginas de clientes enviam este e-mail elas mesmas -- quando o e-mail de um cliente muda ou um cliente pede um link do WhatsApp -- com o link. Não precisa de regra e não pode ser desligado aqui."
     },
     "startBlank": "Em branco",
     "startBlankHint": "Escreva a mensagem você mesmo.",
     "startFrom": "Começar de",
     "subject": "Assunto (só e-mail)",
     "textBody": "Texto do WhatsApp / SMS",
-    "tokensHint": "Use variáveis {{token}} -- as variáveis disponíveis dependem do evento que envia este modelo. Repita uma lista com {{loop}}; mostre um texto só quando um valor existe com {{ifSet}}, ou só quando está vazio com {{ifEmpty}}."
+    "tokensHint": "Use variáveis {{token}} -- as variáveis disponíveis dependem do evento que envia este modelo. Repita uma lista com {{loop}}; mostre um texto só quando um valor existe com {{ifSet}}, ou só quando está vazio com {{ifEmpty}}.",
+    "topics": "Assuntos"
   },
   "trigger": {
     "categoryChanged": "Categoria alterada",
@@ -346,7 +351,12 @@
     "shipmentUpdate": "Atualização do envio",
     "stockChanged": "Estoque alterado",
     "stockCloseToExpiry": "Relatório de estoque perto do vencimento",
-    "storefrontOrderPlaced": "Pedido feito na loja"
+    "storefrontOrderPlaced": "Pedido feito na loja",
+    "signInLink": "Link de acesso",
+    "newsletterConfirmation": "Confirmação da newsletter",
+    "emailChangeConfirm": "Novo e-mail: confirmar",
+    "emailChangedNotice": "E-mail alterado",
+    "whatsAppLink": "Link de confirmação do WhatsApp"
   },
   "whatsapp": {
     "deleteChat": "Excluir conversa",
@@ -391,5 +401,24 @@
     "saved": "Salvo",
     "previewTitle": "Prévia do e-mail",
     "previewHint": "Prévia: “Saiu para entrega” com dados de exemplo, como seus clientes receberiam."
+  },
+  "topic": {
+    "all": "Todos",
+    "orders": "Pedidos",
+    "shipping": "Envio",
+    "invoices": "Faturas",
+    "quotes": "Orçamentos",
+    "account": "Conta do cliente",
+    "stock": "Estoque",
+    "other": "Outros"
+  },
+  "topicHint": {
+    "orders": "Confirmações de pedido, mudanças de status, reembolsos e itens alterados",
+    "shipping": "Etiquetas, rastreio e entrega",
+    "invoices": "Faturas, notas de crédito e lembretes",
+    "quotes": "Orçamentos para ler, responder e assinar",
+    "account": "Acesso, newsletter, e-mail e links do WhatsApp",
+    "stock": "Estoque baixo e perto do vencimento, para sua equipe",
+    "other": "Seus próprios modelos"
   }
 }
