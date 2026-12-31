@@ -28,6 +28,7 @@ func TestDefaultTemplates_catalog(t *testing.T) {
 		mc.DefaultShipmentDelivered, mc.DefaultShipmentProblem,
 		mc.DefaultRefundIssued, mc.DefaultRefundReview,
 		mc.DefaultItemRefunded, mc.DefaultItemReplaced, mc.DefaultItemsRefundedReplaced,
+		mc.DefaultInvoiceDue, mc.DefaultInvoicePaid, mc.DefaultCreditNote, mc.DefaultInvoiceReminder,
 		mc.DefaultProductStockLow, mc.DefaultProductStockOut, mc.DefaultStockCloseToExpiry,
 	}, keys)
 }
@@ -37,7 +38,9 @@ func TestDefaultTemplates_everyDefaultIsAValidTemplateInEveryLanguage(t *testing
 		for _, d := range mc.DefaultTemplates(lang) {
 			assert.NotEmpty(t, d.Template.Name, "%s %s", d.Key, lang)
 			assert.True(t, d.Template.Category.Valid(), "%s %s", d.Key, lang)
-			assert.True(t, mc.ValidTriggerSubject(d.TriggerSubject), "%s %s", d.Key, lang)
+			_, known := mc.TriggerFor(d.TriggerSubject)
+			assert.True(t, known, "%s %s", d.Key, lang)
+			assert.Equal(t, d.SentWith == "", mc.ValidTriggerSubject(d.TriggerSubject), "only a rule's default fires on an event: %s", d.Key)
 			assert.Equal(t, d.Key, d.Template.DefaultKey)
 			assert.True(t, d.Template.Enabled)
 			assert.NoError(t, mc.ValidateContent(d.Template.Channels, d.Template.Body, d.Template.TextBody), "%s %s", d.Key, lang)
@@ -138,6 +141,10 @@ func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T)
 	for _, lang := range allLocales {
 		for _, d := range mc.DefaultTemplates(lang) {
 			assert.NotEmpty(t, d.Description, "%s %s", d.Key, lang)
+			if d.SentWith != "" {
+				assert.Equal(t, mc.AutomationRule{}, d.Rule, "sent by the documents, no rule: %s", d.Key)
+				continue
+			}
 			assert.Equal(t, d.TriggerSubject, d.Rule.TriggerSubject, d.Key)
 			assert.Equal(t, d.Template.Name, d.Rule.Name, d.Key)
 			if d.TriggerSubject == mc.TriggerShipmentStage {
@@ -157,7 +164,7 @@ func TestDefaultTemplates_eachHasADescriptionAndAnEnabledEmailRule(t *testing.T)
 // their orders so nobody gets two emails.
 func TestDefaultTemplates_customerRulesSkipMarketplaceOrders(t *testing.T) {
 	for _, d := range mc.DefaultTemplates(locale.English) {
-		if d.TriggerSubject == mc.TriggerItemsChanged || d.TriggerSubject == mc.TriggerShipmentStage || refundDefaults[d.Key] {
+		if d.TriggerSubject == mc.TriggerItemsChanged || d.TriggerSubject == mc.TriggerShipmentStage || refundDefaults[d.Key] || d.SentWith != "" {
 			continue // see TestDefaultTemplates_packingChangesReachEveryChannel, TestDefaultTemplates_parcelMessages, TestDefaultTemplates_refundMessages
 		}
 		if mc.AudienceFor(d.TriggerSubject).Kind != mc.AudienceCustomer {
