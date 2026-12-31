@@ -25,6 +25,7 @@
     "api": "Live koppeling",
     "stripe_payouts": "Stripe-uitbetalingsrapport",
     "revolut_payouts": "Revolut-merchantafschrift",
+    "revolut_payout_statements": "Revolut-uitbetalingsoverzicht",
     "payouts_csv": "Uitbetalingen-CSV"
   },
   "accounts": {
@@ -580,6 +581,7 @@
     "loadFailed": "Kon niet laden hoe uitbetalingsrapporten gelezen worden.",
     "failed": "Kon niet wijzigen hoe uitbetalingsrapporten gelezen worden.",
     "hint": "Lees de uitbetalingsrapporten van deze rekening elke dag automatisch, vanaf de dag die je kiest. Uitbetalingen die er al zijn worden niet opnieuw toegevoegd.",
+    "afterLast": "Het begint de dag na de laatst geïmporteerde uitbetaling.",
     "connection": "Koppeling",
     "from": "Uitbetalingen lezen vanaf",
     "start": "Automatisch lezen",

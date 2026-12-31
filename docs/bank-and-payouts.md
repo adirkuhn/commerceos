@@ -60,7 +60,7 @@ A payout report lists the sales, refunds and fees in each payout. Importing it:
 - books the provider's fees
 - links the sales in it to payments in CommerceOS
 
-A bank statement cannot do this, because it only shows the net amount. Stripe reports can be read automatically. Other providers' reports are uploaded by hand, for example once a month.
+A bank statement cannot do this, because it only shows the net amount. Stripe and Revolut Merchant reports can be read automatically. Other providers' reports are uploaded by hand, for example once a month.
 
 **Stripe, automatically**
 
@@ -80,7 +80,16 @@ If the section shows that the key may not read reports, give the key read access
 
 The file must have the columns `automatic_payout_id`, `automatic_payout_effective_at`, `balance_transaction_id`, `created`, `currency`, `gross`, `fee` and `reporting_category`. If you can choose columns, add `payment_intent_id` and `charge_id`: they make matching with orders more reliable.
 
-**Revolut**
+**Revolut, automatically**
+
+1. Connect Revolut under **Integrations**, if it is not connected yet. CommerceOS reads the payouts with that connection's Merchant API key.
+2. Open **Bank ▸ Revolut Merchant**. Under **Payout reports**, check the day to read payouts from, and click **Read automatically**. When payouts were imported before, the day is already set to the day after the last one, so they are not read again.
+
+Each day CommerceOS asks Revolut for the payouts completed since the last read, and for each one its payout statement. A payout is booked only when its movements add up to the amount paid out. **Sync now** and **Stop reading** work as for Stripe.
+
+If the section shows that the key may not read reports, give the Merchant API key access to payouts and reports in Revolut Business.
+
+**Revolut, by hand**
 
 1. In Revolut Business, export the **Merchant reconciliation statement** of the merchant account as CSV. Start it before the first payout you need.
 2. Open **Bank ▸ Revolut Merchant ▸ Import payouts** and choose the file. No column mapping is needed.
@@ -162,7 +171,7 @@ CommerceOS refuses an opening balance dated before the books start, in a closed 
 ## Monthly routine
 
 1. Check that the bank connection still works.
-2. Import the Revolut merchant reconciliation statement. Check that the Stripe account shows no error under **Payout reports**.
+2. Check that the Stripe and Revolut Merchant accounts show no error under **Payout reports**. If Revolut is not read automatically, import its merchant reconciliation statement.
 3. Match what is still open under **Bank**.
 4. Compare each bank balance with the bank.
 5. Check that provider balances are about a few days of sales.

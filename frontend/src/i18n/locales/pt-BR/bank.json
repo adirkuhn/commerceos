@@ -25,6 +25,7 @@
     "api": "Conexão direta",
     "stripe_payouts": "Relatório de repasses da Stripe",
     "revolut_payouts": "Extrato de conciliação do Revolut Merchant",
+    "revolut_payout_statements": "Extrato de repasse do Revolut",
     "payouts_csv": "CSV de repasses"
   },
   "accounts": {
@@ -580,6 +581,7 @@
     "loadFailed": "Não foi possível carregar como os relatórios de repasse são lidos.",
     "failed": "Não foi possível mudar como os relatórios de repasse são lidos.",
     "hint": "Leia os relatórios de repasse desta conta automaticamente todo dia, a partir do dia que você escolher. Repasses que já estão aqui não são adicionados de novo.",
+    "afterLast": "Começa no dia seguinte ao último repasse importado.",
     "connection": "Conexão",
     "from": "Ler repasses a partir de",
     "start": "Ler automaticamente",

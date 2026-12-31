@@ -44,7 +44,8 @@ type payoutImporter interface {
 // syncProviders: the account providers whose reports are read, and the
 // connection each needs.
 var syncProviders = map[banking.Provider]integrations.Provider{
-	banking.ProviderStripe: integrations.ProviderStripe,
+	banking.ProviderStripe:  integrations.ProviderStripe,
+	banking.ProviderRevolut: integrations.ProviderRevolut,
 }
 
 // PayoutSyncs links provider accounts to connections and reads their

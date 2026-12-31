@@ -123,6 +123,7 @@ func newSyncSetup(t *testing.T) *syncSetup {
 	accounts := syncAccounts{
 		"fa-stripe":  {Account: banking.Account{ID: "fa-stripe", Kind: banking.KindPaymentProvider, Provider: banking.ProviderStripe}},
 		"fa-revolut": {Account: banking.Account{ID: "fa-revolut", Kind: banking.KindPaymentProvider, Provider: banking.ProviderRevolut}},
+		"fa-woo":     {Account: banking.Account{ID: "fa-woo", Kind: banking.KindPaymentProvider, Provider: banking.ProviderWoo}},
 		"fa-bank":    {Account: banking.Account{ID: "fa-bank", Kind: banking.KindBank}},
 	}
 	conns := syncConns{"conn-stripe": {ID: "conn-stripe", Provider: integrations.ProviderStripe, ConsumerSecretEncrypted: enc},
@@ -155,6 +156,14 @@ func TestPayoutSyncs_Link(t *testing.T) {
 	assert.Equal(t, [2]any{"2026-11-01", "2026-11-06"}, s.outbox.Events[1].Changes()["sync_from"])
 }
 
+// #412: a Revolut Merchant account reads its payouts with the shop's
+// Revolut connection.
+func TestPayoutSyncs_Link_revolut(t *testing.T) {
+	got, err := newSyncSetup(t).svc.Link(syncCtx(), "fa-revolut", "conn-revolut", nov1)
+	require.NoError(t, err)
+	assert.Equal(t, "conn-revolut", got.ConnectionID)
+}
+
 func TestPayoutSyncs_Link_refuses(t *testing.T) {
 	cases := map[string]struct {
 		account, conn string
@@ -163,7 +172,7 @@ func TestPayoutSyncs_Link_refuses(t *testing.T) {
 	}{
 		"not a provider":         {"fa-bank", "conn-stripe", nov1, banking.ErrPayoutSyncNotProvider},
 		"another provider":       {"fa-stripe", "conn-revolut", nov1, banking.ErrPayoutSyncProvider},
-		"not read automatically": {"fa-revolut", "conn-revolut", nov1, banking.ErrPayoutSyncProvider},
+		"not read automatically": {"fa-woo", "conn-revolut", nov1, banking.ErrPayoutSyncProvider},
 		"in the future":          {"fa-stripe", "conn-stripe", nov1.AddDate(1, 0, 0), banking.ErrPayoutSyncFrom},
 		"unknown connection":     {"fa-stripe", "conn-none", nov1, integrations.ErrConnectionNotFound},
 		"disconnected":           {"fa-stripe", "conn-gone", nov1, banking.ErrPayoutSyncProvider},

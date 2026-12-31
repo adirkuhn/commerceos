@@ -1,24 +1,13 @@
 package revolut
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
-	"time"
 
 	"github.com/adirkuhn/commerceos/domain/integrations"
-)
-
-// The Merchant API's versioned operations (webhooks, payouts, reports)
-// live under /api, not /api/1.0, and need the Revolut-Api-Version header.
-// The version is the one their published OpenAPI document was checked at.
-const (
-	defaultMerchantAPI = "https://merchant.revolut.com/api"
-	merchantAPIVersion = "2026-10-06"
 )
 
 // webhookEvents: the events CommerceOS handles
@@ -28,20 +17,11 @@ var webhookEvents = []string{"ORDER_COMPLETED"}
 // Webhooks manages a connection's webhook endpoints at Revolut (#413).
 // Config.BaseURL, when set, is the /api root (tests).
 type Webhooks struct {
-	key, root string
-	http      *http.Client
+	api merchantAPI
 }
 
 func NewWebhooks(cfg Config) *Webhooks {
-	root := cfg.BaseURL
-	if root == "" {
-		root = defaultMerchantAPI
-	}
-	client := cfg.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 15 * time.Second}
-	}
-	return &Webhooks{key: cfg.APIKey, root: root, http: client}
+	return &Webhooks{api: newMerchantAPI(cfg)}
 }
 
 type webhook struct {
@@ -86,42 +66,19 @@ func (w *Webhooks) Unregister(ctx context.Context, hookURL string) error {
 	return nil
 }
 
-// do sends one versioned request; a refusal is typed, and the message
-// never holds the key.
+// do sends one request; a refusal is a typed webhook error.
 func (w *Webhooks) do(ctx context.Context, method, path string, body, out any) error {
-	var reader io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(b)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, w.root+path, reader)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+w.key)
-	req.Header.Set("Revolut-Api-Version", merchantAPIVersion)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	resp, err := w.http.Do(req)
+	status, data, err := w.api.call(ctx, method, path, body)
 	if err != nil {
 		return fmt.Errorf("%w: %v", integrations.ErrPaymentWebhookFailed, err)
 	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return fmt.Errorf("%w: read: %v", integrations.ErrPaymentWebhookFailed, err)
-	}
 	switch {
-	case resp.StatusCode == http.StatusUnauthorized:
+	case status == http.StatusUnauthorized:
 		return integrations.ErrPaymentWebhookKeyRejected
-	case resp.StatusCode == http.StatusForbidden:
+	case status == http.StatusForbidden:
 		return integrations.ErrPaymentWebhookPermission
-	case resp.StatusCode < 200 || resp.StatusCode >= 300:
-		return fmt.Errorf("%w: status %d: %s", integrations.ErrPaymentWebhookFailed, resp.StatusCode, truncate(data, 300))
+	case status < 200 || status >= 300:
+		return fmt.Errorf("%w: status %d: %s", integrations.ErrPaymentWebhookFailed, status, truncate(data, 300))
 	}
 	if out == nil || len(data) == 0 {
 		return nil
@@ -130,11 +87,4 @@ func (w *Webhooks) do(ctx context.Context, method, path string, body, out any) e
 		return fmt.Errorf("%w: decode: %v", integrations.ErrPaymentWebhookFailed, err)
 	}
 	return nil
-}
-
-func truncate(b []byte, n int) string {
-	if len(b) > n {
-		return string(b[:n]) + "…"
-	}
-	return string(b)
 }

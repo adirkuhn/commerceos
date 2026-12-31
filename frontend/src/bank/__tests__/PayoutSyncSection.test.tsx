@@ -23,15 +23,17 @@ const linked = (over: Partial<PayoutSync> = {}): PayoutSync => ({
 
 // A shop's Stripe connection and the account's sync, as the server keeps
 // them; every write is recorded.
-function server(start: PayoutSync | null, after: PayoutSync = linked()) {
+function server(start: PayoutSync | null, after: PayoutSync = linked(), payouts: { paid_on: string }[] = []) {
   let sync = start
   const bodies: unknown[] = []
   const writes = recordWrites((_m, path) => {
     if (path.endsWith('/iam/me/permissions')) return { permissions: [] }
     if (path.endsWith('/integrations/connections')) return [
       { id: 'conn-s', provider: 'stripe', store_url: '', status: 'connected' },
+      { id: 'conn-r', provider: 'revolut', store_url: '', status: 'connected' },
       { id: 'conn-w', provider: 'woocommerce', store_url: 'https://shop.example', status: 'connected' },
     ]
+    if (path.endsWith('/payouts')) return payouts
     return sync
   })
   const fetchMock = vi.mocked(fetch)
@@ -92,7 +94,21 @@ describe('PayoutSyncSection', () => {
 
   it('is not offered for a provider not read automatically', () => {
     server(null)
-    const { container } = renderAt(<PayoutSyncSection token="t" accountId="acc-r" provider="revolut" onSynced={vi.fn()} />, '/bank/acc-r')
+    const { container } = renderAt(<PayoutSyncSection token="t" accountId="acc-w" provider="woo" onSynced={vi.fn()} />, '/bank/acc-w')
     expect(container).toBeEmptyDOMElement()
+  })
+
+  // #412: Revolut Merchant reads its payouts through the Revolut
+  // connection, from the day after the last payout already imported, so an
+  // uploaded statement's payouts are not read again.
+  it('reads Revolut payouts from the day after the last one imported', async () => {
+    const { bodies } = server(null, linked({ connection_id: 'conn-r' }), [{ paid_on: '2026-12-28' }])
+    renderAt(<PayoutSyncSection token="t" accountId="acc-r" provider="revolut" onSynced={vi.fn()} />, '/bank/acc-r')
+    const from = await screen.findByLabelText('Read payouts from')
+    await waitFor(() => expect(from).toHaveValue('2026-12-29'))
+    expect(screen.getByText(/after the last payout imported/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Read automatically' }))
+    expect(await screen.findByText(/Read automatically through Revolut/)).toBeInTheDocument()
+    expect(bodies).toEqual([{ connection_id: 'conn-r', sync_from: '2026-12-29' }])
   })
 })

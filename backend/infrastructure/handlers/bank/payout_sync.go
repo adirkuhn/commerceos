@@ -17,6 +17,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
+	"github.com/adirkuhn/commerceos/infrastructure/revolut"
 	stripeclient "github.com/adirkuhn/commerceos/infrastructure/stripe"
 )
 
@@ -38,8 +39,11 @@ var (
 type PayoutSources struct{ Stripe stripeclient.ClientFactory }
 
 func (p PayoutSources) NewPayoutReportSource(provider integrations.Provider, apiKey string) (banking.PayoutReportSource, error) {
-	if provider == integrations.ProviderStripe {
+	switch provider {
+	case integrations.ProviderStripe:
 		return p.Stripe.NewPayoutReportSource(apiKey), nil
+	case integrations.ProviderRevolut:
+		return revolut.NewPayoutReports(revolut.Config{APIKey: apiKey}), nil
 	}
 	return nil, banking.ErrPayoutSyncProvider
 }

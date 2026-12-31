@@ -1,4 +1,4 @@
-<!-- source: 64bd34e3c973 -->
+<!-- source: a54d25f4882d -->
 # Banco, repasses e saldos
 
 Como configurar as contas do banco e dos provedores de pagamento, importar os repasses do Stripe e do Revolut e descobrir por que um saldo está errado. Configuração geral: [configuration.md](configuration.md).
@@ -63,7 +63,7 @@ Um relatório de repasses lista as vendas, os reembolsos e as tarifas de cada re
 - lança as tarifas do provedor
 - liga as vendas do relatório aos pagamentos no CommerceOS
 
-Um extrato bancário não serve para isso, porque só mostra o valor líquido. Os relatórios do Stripe podem ser lidos automaticamente. Os de outros provedores são enviados à mão, por exemplo uma vez por mês.
+Um extrato bancário não serve para isso, porque só mostra o valor líquido. Os relatórios do Stripe e do Revolut Merchant podem ser lidos automaticamente. Os de outros provedores são enviados à mão, por exemplo uma vez por mês.
 
 **Stripe, automaticamente**
 
@@ -83,7 +83,16 @@ Se a seção mostrar que a chave não pode ler relatórios, dê à chave acesso 
 
 O arquivo precisa ter as colunas `automatic_payout_id`, `automatic_payout_effective_at`, `balance_transaction_id`, `created`, `currency`, `gross`, `fee` e `reporting_category`. Se puder escolher colunas, inclua `payment_intent_id` e `charge_id`: com elas, a ligação com os pedidos é mais confiável.
 
-**Revolut**
+**Revolut, automaticamente**
+
+1. Conecte o Revolut em **Integrações**, se ainda não estiver conectado. O CommerceOS lê os repasses com a chave da Merchant API dessa conexão.
+2. Abra **Banco ▸ Revolut Merchant**. Em **Relatórios de repasse**, confira o dia a partir do qual ler os repasses e clique em **Ler automaticamente**. Se já foram importados repasses antes, o dia já vem como o dia seguinte ao último, para que eles não sejam lidos de novo.
+
+Todo dia o CommerceOS pede ao Revolut os repasses concluídos desde a última leitura e, para cada um, o extrato do repasse. Um repasse só é lançado quando os movimentos somam o valor repassado. **Sincronizar agora** e **Parar de ler** funcionam como no Stripe.
+
+Se a seção mostrar que a chave não pode ler relatórios, dê à chave da Merchant API acesso a repasses e relatórios no Revolut Business.
+
+**Revolut, manualmente**
 
 1. No Revolut Business, exporte em CSV o **Merchant reconciliation statement** (extrato de conciliação) da conta merchant. Comece antes do primeiro repasse de que você precisa.
 2. Abra **Banco ▸ Revolut Merchant ▸ Importar repasses** e escolha o arquivo. Não é preciso mapear colunas.
@@ -165,7 +174,7 @@ O CommerceOS recusa um saldo de abertura com data anterior ao início da contabi
 ## Rotina mensal
 
 1. Confira se a conexão com o banco continua funcionando.
-2. Importe o extrato de conciliação merchant do Revolut. Confira se a conta do Stripe não mostra erro em **Relatórios de repasse**.
+2. Confira se as contas do Stripe e do Revolut Merchant não mostram erro em **Relatórios de repasse**. Se o Revolut não for lido automaticamente, importe o extrato de conciliação merchant dele.
 3. Concilie o que ainda está aberto em **Banco**.
 4. Compare cada saldo bancário com o do banco.
 5. Confira se os saldos dos provedores equivalem a alguns dias de vendas.
