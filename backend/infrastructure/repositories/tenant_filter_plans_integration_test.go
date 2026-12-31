@@ -30,6 +30,11 @@ import (
 // scanNode matches a plan node that reads a table, and names it.
 var scanNode = regexp.MustCompile(`(Seq Scan|Index Scan|Index Only Scan|Bitmap Heap Scan)(?: Backward)?(?: using \S+)? on (\S+)`)
 
+// partialPredicate matches a condition that is only a partial index's own
+// predicate ("x IS NOT NULL"): it narrows nothing to the tenant, so the
+// scan still walks the whole index.
+var partialPredicate = regexp.MustCompile(`^(Index|Recheck) Cond: \(\w+ IS (NOT )?NULL\)$`)
+
 // indexCondMisses lists the reads of one of tables, in plans, that have no
 // index condition (Index Cond, or Recheck Cond for a bitmap scan).
 func indexCondMisses(plans []string, tables ...string) []string {
@@ -52,7 +57,8 @@ func indexCondMisses(plans []string, tables ...string) []string {
 				if strings.HasPrefix(trimmed, "->") || len(detail)-len(trimmed) <= indent {
 					break
 				}
-				if strings.HasPrefix(trimmed, "Index Cond:") || strings.HasPrefix(trimmed, "Recheck Cond:") {
+				if (strings.HasPrefix(trimmed, "Index Cond:") || strings.HasPrefix(trimmed, "Recheck Cond:")) &&
+					!partialPredicate.MatchString(trimmed) {
 					cond = true
 				}
 			}
