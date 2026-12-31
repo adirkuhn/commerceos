@@ -517,3 +517,28 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	SetDefault(ctx context.Context, id string) error
 }
+
+// OwnEmailFor is the workflow's own email for its invoices in lang (paid
+// or not) when it has written one, ok false otherwise: the Message
+// Center's template goes then (#409). A half it did not write (only the
+// subject, only the message) is the standard one, as before.
+func (w Workflow) OwnEmailFor(lang string, paid bool) (subject, body string, ok bool) {
+	subjects, bodies := w.EmailSubjects, w.EmailBodies
+	if paid {
+		subjects, bodies = w.PaidEmailSubjects, w.PaidEmailBodies
+	}
+	if subjects[lang] == "" && bodies[lang] == "" {
+		return "", "", false
+	}
+	subject, body = w.EmailFor(lang, paid)
+	return subject, body, true
+}
+
+// OwnReminderFor is the workflow's own reminder in lang when it has
+// written one, ok false otherwise (see OwnEmailFor).
+func (w Workflow) OwnReminderFor(lang string) (subject, body string, ok bool) {
+	if w.ReminderSubjects[lang] == "" && w.ReminderBodies[lang] == "" {
+		return "", "", false
+	}
+	return w.ReminderSubject(lang), w.ReminderBody(lang), true
+}

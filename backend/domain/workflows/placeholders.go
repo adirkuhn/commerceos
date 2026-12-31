@@ -30,6 +30,12 @@ const (
 	PCompany Placeholder = "company"
 	// PCustomer is who the invoice is for.
 	PCustomer Placeholder = "customer"
+	// PCustomerFirstName is the customer's first name, "" for a company
+	// or a walk-in customer (#409).
+	PCustomerFirstName Placeholder = "customer_first_name"
+	// POrderNumber is the number the customer knows its order by, "" for
+	// an invoice without an order (#409).
+	POrderNumber Placeholder = "order_number"
 	// PReminderCount is which reminder it is: 1 for the first.
 	PReminderCount Placeholder = "reminder_count"
 	// PDaysOverdue is how many days past its due date the invoice is.
@@ -38,7 +44,7 @@ const (
 
 // Placeholders are all the values a text can name, in the order offered.
 var Placeholders = []Placeholder{PAmount, PUnpaid, PDueDate, PInvoiceDate, PInvoiceNumber, PPaymentReference,
-	PIBAN, PAccountHolder, PCompany, PCustomer}
+	PIBAN, PAccountHolder, PCompany, PCustomer, PCustomerFirstName, POrderNumber}
 
 // ReminderPlaceholders are the values a reminder's subject and text can
 // name: a payment text's and which reminder it is, how late.

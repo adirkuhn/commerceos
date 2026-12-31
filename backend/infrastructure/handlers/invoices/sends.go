@@ -72,8 +72,13 @@ func (h *Handler) GetInvoiceEmail(c *gin.Context, id string) {
 	if to == nil {
 		to = []string{}
 	}
-	c.JSON(http.StatusOK, geninvoices.InvoiceEmailResponse{Data: &geninvoices.InvoiceEmail{To: to, Subject: e.Subject, Body: e.Body,
-		Language: e.Language, Values: values, WorkflowId: e.Workflow.ID, WorkflowName: e.Workflow.Name}})
+	out := geninvoices.InvoiceEmail{To: to, Subject: e.Subject, Body: e.Body,
+		Language: e.Language, Values: values, WorkflowId: e.Workflow.ID, WorkflowName: e.Workflow.Name}
+	if e.TemplateKey != "" {
+		key := geninvoices.InvoiceEmailTemplateKey(e.TemplateKey)
+		out.TemplateKey = &key
+	}
+	c.JSON(http.StatusOK, geninvoices.InvoiceEmailResponse{Data: &out})
 }
 
 func (h *Handler) GetInvoiceUbl(c *gin.Context, id string) {

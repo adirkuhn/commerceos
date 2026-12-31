@@ -14,6 +14,16 @@ import (
 // its workflow's reminders do, with the PDF. A workflow may still have a
 // text of its own for them, which then goes instead.
 
+// DocumentEmail is a document email ready to go: subject, HTML in the
+// shop's look and its plain-text version, and the language its words are
+// in.
+type DocumentEmail struct {
+	Subject  string
+	HTML     string
+	Text     string
+	Language locale.Locale
+}
+
 // Keys of the built-in document email templates.
 const (
 	DefaultInvoiceDue      = "invoice_due"

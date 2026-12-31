@@ -14,15 +14,8 @@ import (
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
 
-// DocumentEmail is a document email ready to go (#409): subject, HTML in
-// the shop's look and its plain-text version, and the language its words
-// are in.
-type DocumentEmail struct {
-	Subject  string
-	HTML     string
-	Text     string
-	Language locale.Locale
-}
+// DocumentEmail is mcDomain.DocumentEmail.
+type DocumentEmail = mcDomain.DocumentEmail
 
 // ComposeDocumentEmailUseCase writes the emails CommerceOS sends with a
 // document (an invoice, a credit note, a reminder) from the shop's Message

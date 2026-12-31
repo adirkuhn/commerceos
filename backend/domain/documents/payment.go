@@ -22,16 +22,18 @@ func PaymentValues(d Document) map[workflows.Placeholder]string {
 	}
 	money := func(v int64) string { return Money(v, d.Currency, d.Language) }
 	return map[workflows.Placeholder]string{
-		workflows.PAmount:           money(d.Gross),
-		workflows.PUnpaid:           money(d.Unpaid),
-		workflows.PDueDate:          orNotYet(Date(d.DueDate)),
-		workflows.PInvoiceDate:      orNotYet(Date(d.Date)),
-		workflows.PInvoiceNumber:    orNotYet(d.Number),
-		workflows.PPaymentReference: orNotYet(ref),
-		workflows.PIBAN:             orNotYet(s.IBAN),
-		workflows.PAccountHolder:    orNotYet(firstText(s.BankAccountName, s.LegalName, s.Name)),
-		workflows.PCompany:          orNotYet(s.Name),
-		workflows.PCustomer:         orNotYet(d.Recipient.Name),
+		workflows.PAmount:            money(d.Gross),
+		workflows.PUnpaid:            money(d.Unpaid),
+		workflows.PDueDate:           orNotYet(Date(d.DueDate)),
+		workflows.PInvoiceDate:       orNotYet(Date(d.Date)),
+		workflows.PInvoiceNumber:     orNotYet(d.Number),
+		workflows.PPaymentReference:  orNotYet(ref),
+		workflows.PIBAN:              orNotYet(s.IBAN),
+		workflows.PAccountHolder:     orNotYet(firstText(s.BankAccountName, s.LegalName, s.Name)),
+		workflows.PCompany:           orNotYet(s.Name),
+		workflows.PCustomer:          orNotYet(d.Recipient.Name),
+		workflows.PCustomerFirstName: d.CustomerFirstName,
+		workflows.POrderNumber:       orNotYet(d.OrderNumber),
 	}
 }
 

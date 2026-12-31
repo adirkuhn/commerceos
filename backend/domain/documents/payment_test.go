@@ -20,6 +20,7 @@ func TestPaymentValues(t *testing.T) {
 		workflows.PAmount: "€ 30,25", workflows.PUnpaid: "€ 10,25", workflows.PDueDate: "11-12-2026", workflows.PInvoiceDate: "11-12-2026",
 		workflows.PInvoiceNumber: "2026-0001", workflows.PPaymentReference: "RF31 2026 0001", workflows.PIBAN: "NL91 ABNA 0417 1643 00",
 		workflows.PAccountHolder: "Example Shop B.V.", workflows.PCompany: "Example Shop", workflows.PCustomer: "Beispiel GmbH",
+		workflows.PCustomerFirstName: "", workflows.POrderNumber: "—",
 	}, v)
 	for _, p := range workflows.Placeholders {
 		assert.Contains(t, v, p, "every placeholder has a value")

@@ -15,7 +15,10 @@ import (
 	"github.com/adirkuhn/commerceos/domain/documents"
 	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/layouts"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	"github.com/adirkuhn/commerceos/domain/messaging"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
+	"github.com/adirkuhn/commerceos/domain/workflows"
 )
 
 // sampleReminder is which reminder, how late, the editor's preview shows.
@@ -113,13 +116,12 @@ func (s *Service) remind(ctx context.Context, id string, manual bool) (*invoices
 	if err != nil {
 		return nil, err
 	}
+	s.withOrderDiscount(ctx, &d, *inv)
 	if _, err := s.withPaymentText(ctx, &d, *inv, w); err != nil {
 		return nil, err
 	}
 	n, late := invoices.NextReminder(sent), inv.DaysOverdue(today)
-	msg, err := checkSend(SendInput{To: to,
-		Subject: documents.FillReminder(d, w.ReminderSubject(d.Language), n, late),
-		Message: documents.FillReminder(d, w.ReminderBody(d.Language), n, late)})
+	msg, err := s.reminderMessage(ctx, d, w, to, n, late)
 	if err != nil {
 		return nil, err
 	}
@@ -183,4 +185,40 @@ func onShopDays(sent []invoices.Reminder, loc *time.Location) []invoices.Reminde
 		out[i] = r
 	}
 	return out
+}
+
+// reminderMessage is the n-th reminder of d, late days overdue: the
+// workflow's own text in d's language when it wrote one, else the Message
+// Center's template (#409), both in the shop's look. Without Emails, the
+// workflow's plain text as before.
+func (s *Service) reminderMessage(ctx context.Context, d documents.Document, w workflows.Workflow, to string, n, late int) (messaging.Message, error) {
+	subject, body, own := w.OwnReminderFor(d.Language)
+	if own || s.d.Emails == nil {
+		if !own {
+			subject, body = w.ReminderSubject(d.Language), w.ReminderBody(d.Language)
+		}
+		subject, body = documents.FillReminder(d, subject, n, late), documents.FillReminder(d, body, n, late)
+		msg, err := checkSend(SendInput{To: to, Subject: subject, Message: body})
+		if err != nil || s.d.Emails == nil {
+			return msg, err
+		}
+		e, err := s.d.Emails.Written(ctx, subject, body)
+		if err != nil {
+			return msg, err
+		}
+		msg.HTMLBody, msg.Body = e.HTML, e.Text
+		return msg, nil
+	}
+	values := documents.EmailValues(d)
+	values["reminder_count"], values["days_overdue"] = n, late
+	e, err := s.d.Emails.Template(ctx, mcDomain.DefaultInvoiceReminder, locale.Locale(d.Language), values)
+	if err != nil {
+		return messaging.Message{}, err
+	}
+	msg, err := checkSend(SendInput{To: to, Subject: e.Subject, Message: e.Text})
+	if err != nil {
+		return msg, err
+	}
+	msg.HTMLBody, msg.Body = e.HTML, e.Text
+	return msg, nil
 }

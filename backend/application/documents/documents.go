@@ -173,6 +173,10 @@ type Deps struct {
 	// EmailLook is the shop's look in its emails (#387): the quote
 	// email's button wears its colour. nil: the built-in look.
 	EmailLook emailLookReader
+	// Emails writes the emails sent with an invoice, a credit note or a
+	// reminder from the shop's Message Center templates (#409); nil sends
+	// the workflow's plain text, as before.
+	Emails documentEmailer
 	// Now is the time; nil is the clock's.
 	Now func() time.Time
 }
@@ -544,16 +548,57 @@ func (s *Service) companyAs(ctx context.Context, id *string) (settingsDomain.Com
 }
 
 // withOrderDiscount notes under an invoice made from an order the order's
-// discount, which its lines' prices are already after. Best-effort: an
-// order that cannot be read leaves the note out. Not inside a transaction
-// (the order is read in its own).
+// discount, which its lines' prices are already after, and gives the
+// document the order's number and the customer's first name for its
+// email (#409) -- a credit note those of the invoice it credits. Best-
+// effort: an order that cannot be read leaves them out. Not inside a
+// transaction (the order is read in its own).
 func (s *Service) withOrderDiscount(ctx context.Context, d *documents.Document, inv invoices.Invoice) {
-	if inv.SalesOrderID == nil || s.d.Orders == nil {
+	d.CustomerFirstName = s.customerFirstName(ctx, inv)
+	orderID := s.orderOf(ctx, inv)
+	if orderID == "" || s.d.Orders == nil {
 		return
 	}
-	if res, err := s.d.Orders.Execute(ctx, *inv.SalesOrderID); err == nil {
+	res, err := s.d.Orders.Execute(ctx, orderID)
+	if err != nil {
+		return
+	}
+	if inv.SalesOrderID != nil {
 		d.Discount = res.SalesOrder.DiscountTotalMinorUnits
 	}
+	d.OrderNumber = res.SalesOrder.DisplayNumber()
+	if first := strings.TrimSpace(res.SalesOrder.Billing.FirstName); first != "" {
+		d.CustomerFirstName = first
+	}
+}
+
+// orderOf is the order an invoice is of: its own, or for a credit note
+// without one the order of the invoice it credits; "" for none.
+func (s *Service) orderOf(ctx context.Context, inv invoices.Invoice) string {
+	if inv.SalesOrderID != nil {
+		return *inv.SalesOrderID
+	}
+	if inv.CreditsInvoiceID == nil {
+		return ""
+	}
+	credited, err := s.d.Invoices.Get(ctx, *inv.CreditsInvoiceID)
+	if err != nil || credited.SalesOrderID == nil {
+		return ""
+	}
+	return *credited.SalesOrderID
+}
+
+// customerFirstName is the first name of the invoice's customer, "" for
+// none (a company, a walk-in customer, or one that cannot be read).
+func (s *Service) customerFirstName(ctx context.Context, inv invoices.Invoice) string {
+	if inv.CustomerID == nil || s.d.Customers == nil {
+		return ""
+	}
+	c, err := s.d.Customers.Execute(ctx, *inv.CustomerID)
+	if err != nil || c == nil {
+		return ""
+	}
+	return strings.TrimSpace(c.FirstName)
 }
 
 // invoiceAsPrinted is an invoice as printed, from the sender identity it
