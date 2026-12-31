@@ -105,25 +105,26 @@ var documentEmails = []documentEmail{
 	{DefaultOrderDocument, TriggerOrderDocument, SentWithOrders, CategoryPurchase},
 }
 
-// documentEmailTriggers: each document email's trigger.
-var documentEmailTriggers = func() map[string]string {
-	out := make(map[string]string, len(documentEmails))
+// documentEmailsByKey: each document email by its template's key.
+var documentEmailsByKey = func() map[string]documentEmail {
+	out := make(map[string]documentEmail, len(documentEmails))
 	for _, e := range documentEmails {
-		out[e.key] = e.trigger
+		out[e.key] = e
 	}
 	return out
 }()
 
-// DocumentTriggerFor is the trigger of document email key; ok false for a
-// key that is no document email.
-func DocumentTriggerFor(key string) (string, bool) {
-	t, ok := documentEmailTriggers[key]
-	return t, ok
+// DocumentTriggerFor is the trigger of document email key and what sends
+// it (SentWithInvoices, ...); ok false for a key that is no document
+// email.
+func DocumentTriggerFor(key string) (trigger, sentWith string, ok bool) {
+	e, ok := documentEmailsByKey[key]
+	return e.trigger, e.sentWith, ok
 }
 
 // IsDocumentEmail reports whether key is a document email's.
 func IsDocumentEmail(key string) bool {
-	_, ok := documentEmailTriggers[key]
+	_, ok := documentEmailsByKey[key]
 	return ok
 }
 

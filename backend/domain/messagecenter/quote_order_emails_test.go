@@ -27,7 +27,7 @@ func TestQuoteAndOrderEmails_AreBuiltInTemplatesWithoutARule(t *testing.T) {
 			assert.Equal(t, w.category, d.Template.Category, key)
 			assert.Contains(t, d.Template.Body, "{{brand_color}}", "the shop's look")
 			assert.NotEmpty(t, d.Template.TextBody)
-			trigger, ok := DocumentTriggerFor(key)
+			trigger, _, ok := DocumentTriggerFor(key)
 			require.True(t, ok)
 			assert.Equal(t, trigger, d.TriggerSubject)
 			assert.True(t, IsDocumentEmail(key))
@@ -71,4 +71,16 @@ func TestQuoteSignedAndOrderDocument(t *testing.T) {
 	o := documentDefault(t, DefaultOrderDocument, locale.English)
 	assert.Equal(t, "Order confirmation #CO-1001 from Loja", render(o.Template.Subject, data))
 	assert.Equal(t, "Hi Ana,\n\nThank you for your order. The confirmation of order #CO-1001 for € 50,00 is attached.\n\nLoja", render(o.Template.TextBody, data))
+}
+
+// Each document email names what sends it, so the Message Center says so.
+func TestDocumentTriggerFor_namesWhatSendsIt(t *testing.T) {
+	for key, want := range map[string]string{
+		DefaultInvoiceDue: SentWithInvoices, DefaultQuote: SentWithQuotes, DefaultQuoteSigned: SentWithQuotes, DefaultOrderDocument: SentWithOrders,
+	} {
+		_, sentWith, ok := DocumentTriggerFor(key)
+		if !ok || sentWith != want {
+			t.Errorf("%s: sent with %q, want %q", key, sentWith, want)
+		}
+	}
 }

@@ -48,6 +48,22 @@ func TestListMessageTemplates_invoiceTemplatesShowWhatSendsThemAndTheirOverrides
 	assert.Equal(t, 1, countOf(body, `"sent_with"`), "an order template is sent by rules")
 }
 
+// #409 phase 2: each document template names what sends it -- not the
+// invoices for all.
+func TestListMessageTemplates_aQuoteOrOrderTemplateNamesItsOwnSender(t *testing.T) {
+	now := time.Now()
+	list := &stubListTemplates{out: []mcDomain.MessageTemplate{
+		{ID: "t-q", Name: "Quote", Category: mcDomain.CategoryQuotes, DefaultKey: mcDomain.DefaultQuote, CreatedAt: now, UpdatedAt: now},
+		{ID: "t-o", Name: "Order", Category: mcDomain.CategoryPurchase, DefaultKey: mcDomain.DefaultOrderDocument, CreatedAt: now, UpdatedAt: now},
+	}}
+
+	w := doRequest(newTestRouter(newHandler(list, nil, nil, nil, nil, nil, nil, nil)), http.MethodGet, "/api/v1/message-templates", "")
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"preview_trigger":"documents.quote.email","sent_with":"quotes"`)
+	assert.Contains(t, w.Body.String(), `"preview_trigger":"documents.sales_order.email","sent_with":"orders"`)
+}
+
 func TestListMessageTemplates_unreadableWorkflowsStillListTheTemplates(t *testing.T) {
 	h := newHandler(invoiceTemplates(), nil, nil, nil, nil, nil, nil, nil).WithTemplateOverrides(stubOverrides{err: errors.New("boom")})
 
