@@ -64,15 +64,46 @@ paths:
         '422':
           $ref: '#/components/responses/Error'
 
+  /procurement/purchase-orders/{id}/supplier-issues/email-text:
+    post:
+      operationId: composeSupplierIssuesEmail
+      summary: The supplier issues email for some of the issues, to start the email (or copy) from
+      description: >-
+        The shop's Message Center template "Supplier issues" (#409) for
+        the chosen issues, in the shop's language: the subject and the
+        plain text the admin may change, and the supplier's address. A
+        POST because the list of issues is long; it changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ComposeSupplierIssuesEmailRequest'
+      responses:
+        '200':
+          description: the email
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SupplierIssuesEmailResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          $ref: '#/components/responses/Error'
+
   /procurement/purchase-orders/{id}/supplier-issues/email:
     post:
       operationId: emailSupplierIssues
       summary: Email the issue list to the supplier; reported open issues become claimed
       description: >-
         Sent with the tenant's email connection (else the platform mail
-        server) and kept in Message Center > Sent emails. The body is plain
-        text written in the admin; it is escaped, never sent as HTML.
-        Nothing is claimed when sending fails (502).
+        server) and kept in Message Center > Sent emails. Sent with the
+        subject and body email-text offered, it goes as the shop's
+        Message Center template in the shop's look; changed, the body
+        goes as typed (plain text, escaped, never HTML) in the shop's
+        frame (#409). Nothing is claimed when sending fails (502).
       parameters:
         - $ref: '#/components/parameters/id'
       requestBody:
@@ -207,6 +238,37 @@ components:
       properties:
         source: { $ref: '#/components/schemas/SupplierIssueSource' }
         source_id: { type: string, format: uuid }
+
+    ComposeSupplierIssuesEmailRequest:
+      type: object
+      required: [issues]
+      additionalProperties: false
+      properties:
+        issues:
+          type: array
+          minItems: 1
+          maxItems: 500
+          description: The issues the email is to report.
+          items: { $ref: '#/components/schemas/SupplierIssueRef' }
+
+    SupplierIssuesEmail:
+      type: object
+      required: [to, subject, body, template_key]
+      properties:
+        to: { type: string, description: The supplier's address; empty when it has none. }
+        subject: { type: string }
+        body: { type: string, description: Plain text. }
+        template_key:
+          type: string
+          enum: [supplier_issues]
+          description: The Message Center template the words are from.
+
+    SupplierIssuesEmailResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/SupplierIssuesEmail' }
+        error: { nullable: true }
 
     EmailSupplierIssuesRequest:
       type: object

@@ -53,6 +53,14 @@ func TestComposeDocumentEmail_BuiltInWhenTheShopHasNone(t *testing.T) {
 	assert.Contains(t, out.Text, "Hi Ana,")
 }
 
+// #409: no language given (a supplier's email) is the shop's.
+func TestComposeDocumentEmail_NoLanguageIsTheShops(t *testing.T) {
+	out, err := composer(t, &stubMessageTemplateRepo{}).Template(ctxOf(), mcDomain.DefaultInvoicePaid, "", paidOrderValues)
+	require.NoError(t, err)
+	assert.Equal(t, "Factuur voor je bestelling #4512", out.Subject, "the shop speaks Dutch")
+	assert.Equal(t, locale.Dutch, out.Language)
+}
+
 func TestComposeDocumentEmail_UnknownKey(t *testing.T) {
 	_, err := composer(t, &stubMessageTemplateRepo{}).Template(ctxOf(), mcDomain.DefaultOrderStatus, locale.English, nil)
 	assert.ErrorIs(t, err, mcDomain.ErrTemplateNotFound)

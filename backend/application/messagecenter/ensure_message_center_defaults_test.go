@@ -106,7 +106,7 @@ func TestEnsureMessageCenterDefaults_anExistingShopGetsTheInvoiceEmails(t *testi
 
 	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
 
-	require.Len(t, templates.created, 13, "the invoices', the quotes', the orders' and the account emails")
+	require.Len(t, templates.created, 14, "the invoices', the quotes', the orders', the account emails and the supplier issues")
 	assert.Equal(t, "Factuur", templates.created[0].Name)
 	assert.Equal(t, mcDomain.CategoryInvoices, templates.created[0].Category)
 	assert.Equal(t, mcDomain.CategoryQuotes, templates.created[4].Category)

@@ -69,7 +69,23 @@ func (s *stubEmail) Execute(_ context.Context, in appprocurement.EmailSupplierIs
 	return s.out, s.err
 }
 
+type stubCompose struct {
+	gotPO   string
+	gotRefs []procurementDomain.SupplierIssueRef
+	out     *appprocurement.SupplierIssuesEmail
+	err     error
+}
+
+func (s *stubCompose) Execute(_ context.Context, po string, refs []procurementDomain.SupplierIssueRef) (*appprocurement.SupplierIssuesEmail, error) {
+	s.gotPO, s.gotRefs = po, refs
+	return s.out, s.err
+}
+
 func newRouter(t *testing.T, list *stubList, update *stubUpdate, email *stubEmail) *gin.Engine {
+	return newRouterWith(t, list, update, email, &stubCompose{})
+}
+
+func newRouterWith(t *testing.T, list *stubList, update *stubUpdate, email *stubEmail, compose *stubCompose) *gin.Engine {
 	t.Helper()
 	spec, err := gensupplierissues.GetSpec()
 	require.NoError(t, err)
@@ -77,7 +93,7 @@ func newRouter(t *testing.T, list *stubList, update *stubUpdate, email *stubEmai
 	g := r.Group("/api/v1")
 	g.Use(middleware.JWT([]byte("s")))
 	g.Use(ginmiddleware.OapiRequestValidatorWithOptions(spec, &ginmiddleware.Options{SilenceServersWarning: true}))
-	gensupplierissues.RegisterHandlers(g, handler.NewHandler(list, update, email))
+	gensupplierissues.RegisterHandlers(g, handler.NewHandler(list, update, email, compose))
 	return r
 }
 
@@ -287,6 +303,39 @@ func TestRoutesCoexistWithTheProcurementAPI(t *testing.T) {
 	g := r.Group("/api/v1")
 	assert.NotPanics(t, func() {
 		genprocurement.RegisterHandlers(g, struct{ genprocurement.ServerInterface }{})
-		gensupplierissues.RegisterHandlers(g, handler.NewHandler(&stubList{}, &stubUpdate{}, &stubEmail{}))
+		gensupplierissues.RegisterHandlers(g, handler.NewHandler(&stubList{}, &stubUpdate{}, &stubEmail{}, &stubCompose{}))
 	})
+}
+
+// #409: the email's words are the shop's Message Center template for the
+// chosen issues.
+func TestComposeSupplierIssuesEmail_ReturnsTheTemplatesWords(t *testing.T) {
+	compose := &stubCompose{out: &appprocurement.SupplierIssuesEmail{To: "orders@bauducco.example", Subject: "Problems", Body: "Hello,", TemplateKey: "supplier_issues"}}
+	r := newRouterWith(t, &stubList{}, &stubUpdate{}, &stubEmail{}, compose)
+
+	w := do(t, r, http.MethodPost, "/api/v1/procurement/purchase-orders/"+poID+"/supplier-issues/email-text",
+		`{"issues":[{"source":"booking_scan","source_id":"`+scanID+`"}]}`, true)
+
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, poID, compose.gotPO)
+	assert.Equal(t, []procurementDomain.SupplierIssueRef{{Source: procurementDomain.SupplierIssueSourceBookingScan, SourceID: scanID}}, compose.gotRefs)
+	assert.JSONEq(t, `{"data":{"to":"orders@bauducco.example","subject":"Problems","body":"Hello,","template_key":"supplier_issues"}}`, w.Body.String())
+}
+
+func TestComposeSupplierIssuesEmail_Errors(t *testing.T) {
+	path := "/api/v1/procurement/purchase-orders/" + poID + "/supplier-issues/email-text"
+	valid := `{"issues":[{"source":"booking_scan","source_id":"` + scanID + `"}]}`
+	r := newRouter(t, &stubList{}, &stubUpdate{}, &stubEmail{})
+
+	assert.Equal(t, http.StatusUnauthorized, do(t, r, http.MethodPost, path, valid, false).Code)
+	assert.Equal(t, http.StatusBadRequest, do(t, r, http.MethodPost, path, `{"issues":[]}`, true).Code, "no issues")
+	for err, status := range map[error]int{
+		procurementDomain.ErrPurchaseOrderNotFound:    http.StatusNotFound,
+		procurementDomain.ErrSupplierIssueNotFound:    http.StatusNotFound,
+		procurementDomain.ErrNoSupplierIssuesSelected: http.StatusUnprocessableEntity,
+		errors.New("db down"):                         http.StatusInternalServerError,
+	} {
+		r := newRouterWith(t, &stubList{}, &stubUpdate{}, &stubEmail{}, &stubCompose{err: fmt.Errorf("composeSupplierIssuesEmail: %w", err)})
+		assert.Equal(t, status, do(t, r, http.MethodPost, path, valid, true).Code, err.Error())
+	}
 }

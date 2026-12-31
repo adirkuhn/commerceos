@@ -52,3 +52,14 @@ func (b *BuiltIn) Template(_ context.Context, key string, lang locale.Locale, va
 		Language: d.Template.TextLanguage,
 	}, nil
 }
+
+// Written is message in the built-in frame, as ComposeDocumentEmailUseCase
+// writes a text typed by hand.
+func (b *BuiltIn) Written(_ context.Context, subject, message string) (*mcDomain.DocumentEmail, error) {
+	if b.Err != nil {
+		return nil, b.Err
+	}
+	frame := mcDomain.Render(mcDomain.TextEmailLayout(), map[string]any{"store_name": "Shop"}, html.EscapeString)
+	return &mcDomain.DocumentEmail{Subject: strings.TrimSpace(subject), HTML: mcDomain.WithMessage(frame, message, html.EscapeString),
+		Text: strings.TrimSpace(message)}, nil
+}

@@ -70,9 +70,9 @@ func invoiceVariablesWith(extra ...Variable) []Variable {
 }
 
 // SelfSentTriggers are the triggers of every email something sends
-// itself (no rule): the invoices', the quotes' and the orders', then the
-// account emails'.
-var SelfSentTriggers = concat(invoiceTriggers, quoteOrderTriggers, accountTriggers)
+// itself (no rule): the invoices', the quotes' and the orders', the
+// account emails', the supplier issues'.
+var SelfSentTriggers = concat(invoiceTriggers, quoteOrderTriggers, accountTriggers, supplierIssueTriggers)
 
 func concat[T any](lists ...[]T) []T {
 	var out []T
@@ -116,8 +116,8 @@ var documentEmails = []documentEmail{
 }
 
 // selfSentEmails are every email something sends itself, no rule: the
-// document emails, then the account emails.
-var selfSentEmails = concat(documentEmails, accountEmails)
+// document emails, the account emails, the supplier issues email.
+var selfSentEmails = concat(documentEmails, accountEmails, supplierIssueEmails)
 
 // selfSentByKey: each of selfSentEmails by its template's key.
 var selfSentByKey = func() map[string]documentEmail {

@@ -440,6 +440,9 @@ var routeAccess = middleware.RouteAccess{
 		// A link to a document's file (#270): opening it reads that file
 		// through its own route, as the user who made the link.
 		"POST /api/v1/file-links",
+		// The supplier issues email for the chosen issues (#409): it only
+		// renders the shop's template.
+		"POST /api/v1/procurement/purchase-orders/:id/supplier-issues/email-text",
 	},
 }
 

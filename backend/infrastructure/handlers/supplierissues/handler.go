@@ -20,6 +20,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/outbox"
 	procurementDomain "github.com/adirkuhn/commerceos/domain/procurement"
+	"github.com/adirkuhn/commerceos/infrastructure/emailcompose"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/tenantmail"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -38,14 +39,19 @@ type emailUC interface {
 	Execute(ctx context.Context, in appprocurement.EmailSupplierIssuesInput) (*appprocurement.EmailSupplierIssuesResult, error)
 }
 
-type Handler struct {
-	list   listUC
-	update updateUC
-	email  emailUC
+type composeUC interface {
+	Execute(ctx context.Context, purchaseOrderID string, refs []procurementDomain.SupplierIssueRef) (*appprocurement.SupplierIssuesEmail, error)
 }
 
-func NewHandler(list listUC, update updateUC, email emailUC) *Handler {
-	return &Handler{list: list, update: update, email: email}
+type Handler struct {
+	list    listUC
+	update  updateUC
+	email   emailUC
+	compose composeUC
+}
+
+func NewHandler(list listUC, update updateUC, email emailUC, compose composeUC) *Handler {
+	return &Handler{list: list, update: update, email: email, compose: compose}
 }
 
 var _ gensupplierissues.ServerInterface = (*Handler)(nil)
@@ -66,10 +72,13 @@ func Register(rg gin.IRouter, db *gorm.DB, outboxRepo outbox.Repository, encrypt
 		appmc.NewRecordSentEmailUseCase(db, repositories.NewSentEmailRepo(db), outboxRepo),
 		mcDomain.SentEmailSourceSupplierIssues,
 	)
+	// The email is the shop's Message Center template (#409).
+	emails := emailcompose.New(db)
 	gensupplierissues.RegisterHandlers(rg, NewHandler(
 		appprocurement.NewListSupplierIssuesUseCase(db, deps),
 		appprocurement.NewUpdateSupplierIssueStatusUseCase(db, deps),
-		appprocurement.NewEmailSupplierIssuesUseCase(db, deps, mailer),
+		appprocurement.NewEmailSupplierIssuesUseCase(db, deps, mailer, emails),
+		appprocurement.NewComposeSupplierIssuesEmailUseCase(db, deps, emails),
 	))
 }
 
@@ -120,16 +129,38 @@ func (h *Handler) EmailSupplierIssues(c *gin.Context, id gensupplierissues.Id) {
 	}
 	in := appprocurement.EmailSupplierIssuesInput{
 		PurchaseOrderID: id.String(), To: string(req.To), Subject: req.Subject, Body: req.Body,
-		Refs: make([]procurementDomain.SupplierIssueRef, len(req.Issues)),
 	}
-	for i, ref := range req.Issues {
-		in.Refs[i] = procurementDomain.SupplierIssueRef{Source: procurementDomain.SupplierIssueSource(ref.Source), SourceID: ref.SourceId.String()}
-	}
+	in.Refs = toRefs(req.Issues)
 	res, err := h.email.Execute(c.Request.Context(), in)
 	if err := mapError(c, err); err != nil {
 		return
 	}
 	c.JSON(http.StatusOK, gensupplierissues.EmailSupplierIssuesResponse{Data: gensupplierissues.EmailSupplierIssuesResult{SentTo: res.SentTo, Claimed: res.Claimed}})
+}
+
+// ComposeSupplierIssuesEmail is the shop's template for the chosen issues
+// (#409), to start the email or the copied text from.
+func (h *Handler) ComposeSupplierIssuesEmail(c *gin.Context, id gensupplierissues.Id) {
+	var req gensupplierissues.ComposeSupplierIssuesEmailRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+		return
+	}
+	email, err := h.compose.Execute(c.Request.Context(), id.String(), toRefs(req.Issues))
+	if err := mapError(c, err); err != nil {
+		return
+	}
+	c.JSON(http.StatusOK, gensupplierissues.SupplierIssuesEmailResponse{Data: gensupplierissues.SupplierIssuesEmail{
+		To: email.To, Subject: email.Subject, Body: email.Body, TemplateKey: gensupplierissues.SupplierIssuesEmailTemplateKey(email.TemplateKey),
+	}})
+}
+
+func toRefs(in []gensupplierissues.SupplierIssueRef) []procurementDomain.SupplierIssueRef {
+	out := make([]procurementDomain.SupplierIssueRef, len(in))
+	for i, ref := range in {
+		out[i] = procurementDomain.SupplierIssueRef{Source: procurementDomain.SupplierIssueSource(ref.Source), SourceID: ref.SourceId.String()}
+	}
+	return out
 }
 
 func toGenIssue(v appprocurement.SupplierIssueView) gensupplierissues.SupplierIssue {

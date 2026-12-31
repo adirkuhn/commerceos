@@ -57,6 +57,7 @@ func TestListMessageTemplates_aQuoteOrOrderTemplateNamesItsOwnSender(t *testing.
 		{ID: "t-o", Name: "Order", Category: mcDomain.CategoryPurchase, DefaultKey: mcDomain.DefaultOrderDocument, CreatedAt: now, UpdatedAt: now},
 		{ID: "t-s", Name: "Sign-in", Category: mcDomain.CategoryAccount, DefaultKey: mcDomain.DefaultSignInLink, CreatedAt: now, UpdatedAt: now},
 		{ID: "t-w", Name: "WhatsApp", Category: mcDomain.CategoryAccount, DefaultKey: mcDomain.DefaultWhatsAppLink, CreatedAt: now, UpdatedAt: now},
+		{ID: "t-si", Name: "Supplier issues", Category: mcDomain.CategorySuppliers, DefaultKey: mcDomain.DefaultSupplierIssues, CreatedAt: now, UpdatedAt: now},
 	}}
 
 	w := doRequest(newTestRouter(newHandler(list, nil, nil, nil, nil, nil, nil, nil)), http.MethodGet, "/api/v1/message-templates", "")
@@ -67,6 +68,7 @@ func TestListMessageTemplates_aQuoteOrOrderTemplateNamesItsOwnSender(t *testing.
 	assert.Contains(t, w.Body.String(), `"category":"account"`)
 	assert.Contains(t, w.Body.String(), `"preview_trigger":"storefront.customer.email_sign_in","sent_with":"storefront"`)
 	assert.Contains(t, w.Body.String(), `"preview_trigger":"customers.channel_contact.email_whatsapp_link","sent_with":"customers"`)
+	assert.Contains(t, w.Body.String(), `"preview_trigger":"procurement.supplier_issues.email","sent_with":"purchase_orders"`)
 }
 
 func TestListMessageTemplates_unreadableWorkflowsStillListTheTemplates(t *testing.T) {

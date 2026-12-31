@@ -1,6 +1,8 @@
 package procurement_test
 
 import (
+	"strings"
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	"context"
 	"errors"
 	"testing"
@@ -249,7 +251,7 @@ func TestEmailSupplierIssues_sendsTheMessageAndClaimsOpenIssues(t *testing.T) {
 	// Already resolved: emailing it again must not reopen it as claimed.
 	f.states.states = []procurementDomain.SupplierIssueState{{Ref: damagedRef, Status: procurementDomain.SupplierIssueStatusResolved}}
 	mailer := &stubMailer{}
-	uc := appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer)
+	uc := appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer, &messagecentertest.BuiltIn{})
 
 	got, err := uc.Execute(asUser("user-1"), emailInput(shortRef, damagedRef))
 
@@ -260,8 +262,9 @@ func TestEmailSupplierIssues_sendsTheMessageAndClaimsOpenIssues(t *testing.T) {
 	assert.Equal(t, messaging.ChannelEmail, msg.Channel)
 	assert.Equal(t, "orders@bauducco.example", msg.To)
 	assert.Equal(t, "Delivery problems", msg.Subject)
-	assert.Contains(t, msg.HTMLBody, "3 × Pão de queijo missing &lt;check&gt;", "plain text is escaped, never sent as HTML")
-	assert.Contains(t, msg.HTMLBody, "white-space:pre-wrap")
+	assert.Contains(t, msg.HTMLBody, "3 × Pão de queijo missing &lt;check&gt;", "a changed text is escaped, never sent as HTML")
+	assert.Contains(t, msg.HTMLBody, ">Shop</td>", "in the shop's frame")
+	assert.Equal(t, "Hello,\n3 × Pão de queijo missing <check>", msg.Body)
 	require.Len(t, f.states.upserted, 1)
 	assert.Equal(t, shortRef, f.states.upserted[0].Ref)
 	assert.Equal(t, procurementDomain.SupplierIssueStatusClaimed, f.states.upserted[0].Status)
@@ -298,7 +301,7 @@ func TestEmailSupplierIssues_rejectsBadInputBeforeSending(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newSupplierIssueFixture()
 			mailer := &stubMailer{}
-			uc := appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer)
+			uc := appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer, &messagecentertest.BuiltIn{})
 
 			_, err := uc.Execute(context.Background(), tc.in)
 
@@ -313,7 +316,7 @@ func TestEmailSupplierIssues_rejectsBadInputBeforeSending(t *testing.T) {
 func TestEmailSupplierIssues_sendFailureClaimsNothing(t *testing.T) {
 	f := newSupplierIssueFixture()
 	mailer := &stubMailer{err: errors.New("smtp: 550 mailbox unavailable")}
-	uc := appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer)
+	uc := appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer, &messagecentertest.BuiltIn{})
 
 	_, err := uc.Execute(context.Background(), emailInput(shortRef))
 
@@ -321,3 +324,54 @@ func TestEmailSupplierIssues_sendFailureClaimsNothing(t *testing.T) {
 	assert.Empty(t, f.states.upserted)
 	assert.Empty(t, f.outbox.Subjects())
 }
+
+// ── The email's words (#409) ────────────────────────────────────────────────
+
+func TestComposeSupplierIssuesEmail_isTheShopsTemplateForTheChosenIssues(t *testing.T) {
+	f := newSupplierIssueFixture()
+	uc := appprocurement.NewComposeSupplierIssuesEmailUseCase(newMockGormDBN(t, 1), f.deps, &messagecentertest.BuiltIn{})
+
+	got, err := uc.Execute(context.Background(), "po-1", []procurementDomain.SupplierIssueRef{shortRef, damagedRef})
+
+	require.NoError(t, err)
+	assert.Equal(t, "orders@bauducco.example", got.To)
+	assert.Equal(t, "supplier_issues", got.TemplateKey)
+	assert.Equal(t, "Problems with purchase order #PO-1", got.Subject)
+	assert.Contains(t, got.Body, "Hello Bauducco NL,")
+	assert.Contains(t, got.Body, "Missing\n- 3 × Pao de queijo 1kg (your code B-100) — ordered 10, received 7")
+	assert.Contains(t, got.Body, "Damaged\n- 2 × Guarana 2L (your code B-200) — crushed")
+	assert.NotContains(t, got.Body, "Lost", "no lost items, no heading")
+	assert.Empty(t, f.outbox.Subjects(), "it changes nothing")
+}
+
+func TestComposeSupplierIssuesEmail_refusesNoIssuesOrAnUnknownOne(t *testing.T) {
+	f := newSupplierIssueFixture()
+	uc := appprocurement.NewComposeSupplierIssuesEmailUseCase(newMockGormDBN(t, 1), f.deps, &messagecentertest.BuiltIn{})
+
+	_, err := uc.Execute(context.Background(), "po-1", nil)
+	assert.ErrorIs(t, err, procurementDomain.ErrNoSupplierIssuesSelected)
+
+	_, err = uc.Execute(context.Background(), "po-1", []procurementDomain.SupplierIssueRef{{Source: procurementDomain.SupplierIssueSourceBookingScan, SourceID: "scan-1"}})
+	assert.ErrorIs(t, err, procurementDomain.ErrSupplierIssueNotFound)
+}
+
+// Sent with the words offered, the email is the template, in the shop's
+// look: the items as a list.
+func TestEmailSupplierIssues_unchangedGoesAsTheTemplate(t *testing.T) {
+	f := newSupplierIssueFixture()
+	emails := &messagecentertest.BuiltIn{}
+	offered, err := appprocurement.NewComposeSupplierIssuesEmailUseCase(newMockGormDBN(t, 1), f.deps, emails).
+		Execute(context.Background(), "po-1", []procurementDomain.SupplierIssueRef{shortRef})
+	require.NoError(t, err)
+	mailer := &stubMailer{}
+	in := emailInput(shortRef)
+	in.Subject, in.Body = offered.Subject, strings.ReplaceAll(offered.Body, "\n", "\r\n")+"\n"
+
+	_, err = appprocurement.NewEmailSupplierIssuesUseCase(newMockGormDBN(t, 2), f.deps, mailer, emails).Execute(asUser("user-1"), in)
+
+	require.NoError(t, err)
+	require.Len(t, mailer.sent, 1)
+	assert.Contains(t, mailer.sent[0].HTMLBody, "<li>3 × Pao de queijo 1kg (your code B-100) — ordered 10, received 7</li>")
+	assert.Equal(t, offered.Body, mailer.sent[0].Body)
+}
+
