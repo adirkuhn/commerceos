@@ -26,6 +26,11 @@ type ConnectRevolutInput struct {
 type ConnectRevolutResult struct {
 	Connection *integrationsDomain.Connection
 	WebhookURL string
+	// WebhookRegistered: CommerceOS created the webhook at Revolut and saved
+	// its signing secret (#413); else WebhookErrorCode says why not, and
+	// the merchant registers WebhookURL by hand.
+	WebhookRegistered bool
+	WebhookErrorCode  string
 }
 
 // ConnectRevolutUseCase saves a Revolut Merchant API key encrypted -- see
@@ -36,6 +41,14 @@ type ConnectRevolutUseCase struct {
 	outboxRepo       outbox.Repository
 	encryptionSecret string
 	publicAPIBaseURL string
+	webhooks         paymentWebhookRegistration
+}
+
+// WithWebhookRegistration makes Execute create the webhook at Revolut
+// once connected (#413).
+func (uc *ConnectRevolutUseCase) WithWebhookRegistration(r paymentWebhookRegistration) *ConnectRevolutUseCase {
+	uc.webhooks = r
+	return uc
 }
 
 func NewConnectRevolutUseCase(db *gorm.DB, connRepo integrationsDomain.ConnectionRepository, outboxRepo outbox.Repository, encryptionSecret, publicAPIBaseURL string) *ConnectRevolutUseCase {
@@ -81,8 +94,11 @@ func (uc *ConnectRevolutUseCase) Execute(ctx context.Context, in ConnectRevolutI
 	if err != nil {
 		return nil, fmt.Errorf("connectRevolut: %w", err)
 	}
+	registered, code := registerWebhookAfterConnect(ctx, uc.webhooks, conn.ID)
 	return &ConnectRevolutResult{
-		Connection: &conn,
-		WebhookURL: providerWebhookIngestURL(uc.publicAPIBaseURL, tenantID, integrationsDomain.ProviderRevolut),
+		Connection:        &conn,
+		WebhookURL:        providerWebhookIngestURL(uc.publicAPIBaseURL, tenantID, integrationsDomain.ProviderRevolut),
+		WebhookRegistered: registered,
+		WebhookErrorCode:  code,
 	}, nil
 }

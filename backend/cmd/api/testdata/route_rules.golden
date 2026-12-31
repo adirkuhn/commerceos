@@ -199,6 +199,7 @@ DELETE /api/v1/integrations/connections/:id/category-links/:linkId -> integratio
 POST /api/v1/integrations/connections/:id/fetch-order -> integrations.connections.fetch_order
 POST /api/v1/integrations/connections/:id/import -> integrations.connections.import
 DELETE /api/v1/integrations/connections/:id/imported-products -> integrations.connection_imported_products.delete
+POST /api/v1/integrations/connections/:id/payment-webhook -> integrations.connections.payment_webhook
 POST /api/v1/integrations/connections/:id/provider-webhooks -> integrations.connection_provider_webhooks.create
 DELETE /api/v1/integrations/connections/:id/provider-webhooks/:webhookId -> integrations.connection_provider_webhooks.delete
 POST /api/v1/integrations/connections/:id/push-product -> integrations.connections.push_product

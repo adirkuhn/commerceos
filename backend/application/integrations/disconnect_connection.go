@@ -3,6 +3,7 @@ package integrations
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
@@ -16,6 +17,21 @@ type DisconnectConnectionUseCase struct {
 	db       *gorm.DB
 	connRepo integrationsDomain.ConnectionRepository
 	outbox   eventrecord.Enqueuer
+	webhooks paymentWebhookRemoval
+}
+
+// paymentWebhookRemoval removes a payment connection's webhook at the
+// provider (RegisterPaymentWebhookUseCase.Unregister).
+type paymentWebhookRemoval interface {
+	Unregister(ctx context.Context, connectionID string) error
+}
+
+// WithWebhookRemoval makes Execute remove a payment connection's webhook
+// at the provider first (#413). A failure is logged and never keeps the
+// connection: the merchant can still delete the endpoint by hand.
+func (uc *DisconnectConnectionUseCase) WithWebhookRemoval(r paymentWebhookRemoval) *DisconnectConnectionUseCase {
+	uc.webhooks = r
+	return uc
 }
 
 func NewDisconnectConnectionUseCase(db *gorm.DB, connRepo integrationsDomain.ConnectionRepository, outbox eventrecord.Enqueuer) *DisconnectConnectionUseCase {
@@ -23,6 +39,11 @@ func NewDisconnectConnectionUseCase(db *gorm.DB, connRepo integrationsDomain.Con
 }
 
 func (uc *DisconnectConnectionUseCase) Execute(ctx context.Context, id string) error {
+	if uc.webhooks != nil {
+		if err := uc.webhooks.Unregister(ctx, id); err != nil {
+			log.Printf("disconnectConnection %s: remove webhook at provider: %v", id, err)
+		}
+	}
 	err := tenant.WithTenant(ctx, uc.db, func(ctx context.Context) error {
 		conn, err := uc.connRepo.FindByID(ctx, id)
 		if err != nil {

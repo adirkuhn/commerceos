@@ -12,6 +12,10 @@ var (
 		"A connection's credentials were tested against the provider (changes: status). data: provider, succeeded.")
 	ConnectionWebhookSecretSet = defineAction("integrations.connection.webhook_secret_set",
 		"A connection's webhook signing secret was set or rotated (the secret itself is never in the event). data: provider.")
+	ConnectionWebhookRegistered = defineAction("integrations.connection.webhook_registered",
+		"CommerceOS created a payment connection's webhook endpoint at the provider (Stripe, Revolut) and saved the signing secret it returned (never in the event). data: provider.")
+	ConnectionWebhookUnregistered = defineAction("integrations.connection.webhook_unregistered",
+		"A disconnected payment connection's webhook endpoint was removed at the provider. data: provider.")
 	ProviderWebhookCreated = defineAction("integrations.provider_webhook.created",
 		"CommerceOS subscribed to a provider webhook (e.g. WooCommerce order.updated). data: connection_id, provider, topic.")
 	ProviderWebhookDeleted = defineAction("integrations.provider_webhook.deleted",
