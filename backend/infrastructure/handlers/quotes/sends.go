@@ -87,7 +87,12 @@ func (h *Handler) GetQuoteEmail(c *gin.Context, id genquotes.Id, params genquote
 	if to == nil {
 		to = []string{}
 	}
-	c.JSON(http.StatusOK, genquotes.DocumentEmailResponse{Data: &genquotes.DocumentEmail{To: to, Subject: e.Subject, Body: e.Body, Language: e.Language}})
+	out := genquotes.DocumentEmail{To: to, Subject: e.Subject, Body: e.Body, Language: e.Language}
+	if e.TemplateKey != "" {
+		key := genquotes.DocumentEmailTemplateKey(e.TemplateKey)
+		out.TemplateKey = &key
+	}
+	c.JSON(http.StatusOK, genquotes.DocumentEmailResponse{Data: &out})
 }
 
 func (h *Handler) BulkSendQuotes(c *gin.Context) {

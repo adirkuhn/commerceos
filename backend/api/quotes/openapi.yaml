@@ -713,6 +713,10 @@ components:
         subject: { type: string }
         body: { type: string }
         language: { type: string }
+        template_key:
+          type: string
+          enum: [quote, quote_online]
+          description: The Message Center template the subject and body are from, where the shop edits them (#409). Left out for the workflow's own online quote text.
 
     DocumentEmailResponse:
       type: object

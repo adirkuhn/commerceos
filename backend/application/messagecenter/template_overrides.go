@@ -34,8 +34,9 @@ func NewTemplateOverridesUseCase(w workflowLister) *TemplateOverridesUseCase {
 }
 
 // ownTexts are the workflow's texts that go instead of document email
-// key's template: a subject and a message by language. None for a credit
-// note (a workflow has no credit note texts) or any other template.
+// key's template: a subject and a message by language. None for the
+// emails a workflow writes no text for (a credit note, a quote to read, a
+// signed quote, an order confirmation) or any other template.
 func ownTexts(w workflows.Workflow, key string) []map[string]string {
 	switch key {
 	case mcDomain.DefaultInvoiceDue:
@@ -44,6 +45,8 @@ func ownTexts(w workflows.Workflow, key string) []map[string]string {
 		return []map[string]string{w.PaidEmailSubjects, w.PaidEmailBodies}
 	case mcDomain.DefaultInvoiceReminder:
 		return []map[string]string{w.ReminderSubjects, w.ReminderBodies}
+	case mcDomain.DefaultQuoteOnline:
+		return []map[string]string{w.QuoteEmailSubjects, w.QuoteEmailBodies}
 	}
 	return nil
 }
@@ -51,7 +54,7 @@ func ownTexts(w workflows.Workflow, key string) []map[string]string {
 // For is every workflow with a text of its own for template key, with the
 // languages it has one in.
 func (uc *TemplateOverridesUseCase) For(ctx context.Context, key string) ([]WorkflowOverride, error) {
-	if !mcDomain.IsDocumentEmail(key) || key == mcDomain.DefaultCreditNote {
+	if ownTexts(workflows.Workflow{}, key) == nil { // no workflow writes a text for it
 		return nil, nil
 	}
 	all, err := uc.workflows.List(ctx)

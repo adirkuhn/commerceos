@@ -26,7 +26,8 @@ func (l listedWorkflows) List(context.Context) ([]workflows.Workflow, error) { r
 func TestTemplateOverrides_TheWorkflowsWithTextsOfTheirOwn(t *testing.T) {
 	uc := appmc.NewTemplateOverridesUseCase(listedWorkflows{all: []workflows.Workflow{
 		{ID: "wf-b2b", Name: "B2B", EmailBodies: map[string]string{"nl": "Eigen", "en": ""}, EmailSubjects: map[string]string{"pt-BR": "Própria"}},
-		{ID: "wf-shop", Name: "Shop", PaidEmailBodies: map[string]string{"en": "Paid"}, ReminderSubjects: map[string]string{"nl": "Late"}},
+		{ID: "wf-shop", Name: "Shop", PaidEmailBodies: map[string]string{"en": "Paid"}, ReminderSubjects: map[string]string{"nl": "Late"},
+			QuoteEmailBodies: map[string]string{"nl": "Zie {link}"}},
 		{ID: "wf-std", Name: "Standard"},
 	}})
 
@@ -42,6 +43,11 @@ func TestTemplateOverrides_TheWorkflowsWithTextsOfTheirOwn(t *testing.T) {
 
 	credit, _ := uc.For(context.Background(), mcDomain.DefaultCreditNote)
 	assert.Empty(t, credit, "a workflow has no credit note texts")
+
+	online, _ := uc.For(context.Background(), mcDomain.DefaultQuoteOnline)
+	assert.Equal(t, []appmc.WorkflowOverride{{WorkflowID: "wf-shop", WorkflowName: "Shop", Languages: []locale.Locale{locale.Dutch}}}, online)
+	quote, _ := uc.For(context.Background(), mcDomain.DefaultQuote)
+	assert.Empty(t, quote, "a quote to read has no workflow text")
 
 	other, _ := uc.For(context.Background(), mcDomain.DefaultOrderStatus)
 	assert.Empty(t, other, "only document emails")

@@ -52,3 +52,32 @@ func TestEmailValues_CreditNote(t *testing.T) {
 	assert.Equal(t, "2026-0042", v["credited_invoice_number"])
 	assert.Equal(t, Money(499, "EUR", "en"), v["amount"], "the amount credited")
 }
+
+// #409 phase 2: a quote's and an order confirmation's Message Center
+// values.
+func TestEmailValues_QuoteAndOrder(t *testing.T) {
+	d := emailInvoice()
+	d.Kind, d.Number, d.OrderNumber = KindQuote, "Q-0007", ""
+	until := time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)
+	d.ValidUntil = &until
+
+	q := EmailValues(d)
+	assert.Equal(t, "Q-0007", q["quote_number"])
+	assert.Equal(t, Date(d.Date), q["quote_date"])
+	assert.Equal(t, Date(&until), q["valid_until"])
+	assert.Equal(t, Money(1493, "EUR", "en"), q["amount"])
+	assert.Equal(t, "Ana", q["customer_first_name"])
+	assert.Equal(t, "Ana Souza", q["customer_name"])
+	assert.Equal(t, "Shop", q["store_name"])
+	assert.NotContains(t, q, "payment_reference", "a quote asks for no payment")
+
+	d.ValidUntil = nil
+	assert.Equal(t, "", EmailValues(d)["valid_until"], "no end date: the text leaves it out")
+
+	d.Kind, d.Number, d.OrderNumber = KindOrder, "1001", "CO-1001"
+	o := EmailValues(d)
+	assert.Equal(t, "CO-1001", o["order_number"], "the number the customer knows")
+	assert.Equal(t, Date(d.Date), o["order_date"])
+	d.OrderNumber = ""
+	assert.Equal(t, "1001", EmailValues(d)["order_number"])
+}

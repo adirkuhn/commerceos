@@ -261,12 +261,13 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	}
 	lang := string(shop.Language)
 	var workflowID *string
+	firstName := ""
 	if res.SalesOrder.CustomerID != nil {
 		if c, err := s.d.Customers.Execute(ctx, *res.SalesOrder.CustomerID); err == nil {
 			if c.Invoicing.Language != "" {
 				lang = c.Invoicing.Language
 			}
-			workflowID = c.Invoicing.WorkflowID
+			workflowID, firstName = c.Invoicing.WorkflowID, strings.TrimSpace(c.FirstName)
 		}
 	}
 	w, err := s.workflow(ctx, workflowID)
@@ -288,6 +289,10 @@ func (s *Service) orderDocument(ctx context.Context, id string) (documents.Docum
 	}
 	d := documents.FromOrder(res.SalesOrder, append(append([]omsDomain.SalesOrderLineItem{}, res.LineItems...), res.ChargeLines...), rates, lang, sender)
 	d.SenderIdentityID = senderID
+	d.OrderNumber, d.CustomerFirstName = res.SalesOrder.DisplayNumber(), firstName
+	if d.CustomerFirstName == "" {
+		d.CustomerFirstName = strings.TrimSpace(res.SalesOrder.Billing.FirstName)
+	}
 	if err := s.withFields(ctx, &d, customfields.SalesOrder, id); err != nil {
 		return documents.Document{}, err
 	}
@@ -418,13 +423,14 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 	}
 	lang := string(shop.Language)
 	var to documents.Party
-	email := ""
+	email, firstName := "", ""
 	if q.Customer != nil {
 		c, err := s.d.Customers.Execute(ctx, q.Customer.ID)
 		if err != nil {
 			return documents.Document{}, err
 		}
 		to = recipient(*c)
+		firstName = strings.TrimSpace(c.FirstName)
 		if c.Invoicing.Language != "" {
 			lang = c.Invoicing.Language
 		}
@@ -434,7 +440,7 @@ func (s *Service) quoteDocument(ctx context.Context, id string) (documents.Docum
 		}
 	}
 	d := documents.FromQuote(*q, lines, to, lang, sender)
-	d.RecipientEmail, d.SenderIdentityID = email, senderID
+	d.RecipientEmail, d.SenderIdentityID, d.CustomerFirstName = email, senderID, firstName
 	if err := s.withFields(ctx, &d, customfields.Quote, id); err != nil {
 		return documents.Document{}, err
 	}

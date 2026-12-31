@@ -117,9 +117,22 @@ func TestMessageTemplateRepo_Integration_RoundTripsTextBodyDesignAndDefaultKey(t
 	assert.Nil(t, again.Design, "a cleared design reads back as none")
 }
 
-// #409: the invoice emails are templates of their own category.
+// #409: the invoice and the quote emails are templates of their own
+// categories.
 func TestMessageTemplateRepo_Integration_KeepsAnInvoicesTemplate(t *testing.T) {
 	t.Parallel()
+	for _, c := range []struct {
+		category mcDomain.Category
+		key      string
+	}{{mcDomain.CategoryInvoices, mcDomain.DefaultCreditNote}, {mcDomain.CategoryQuotes, mcDomain.DefaultQuoteSigned}} {
+		t.Run(string(c.category), func(t *testing.T) {
+			t.Parallel()
+			keepsADocumentTemplate(t, c.category, c.key)
+		})
+	}
+}
+
+func keepsADocumentTemplate(t *testing.T, category mcDomain.Category, key string) {
 	db := newIntegrationDB(t)
 	_, ctx := newTestTenant()
 	repo := repositories.NewMessageTemplateRepo(db)
@@ -128,8 +141,8 @@ func TestMessageTemplateRepo_Integration_KeepsAnInvoicesTemplate(t *testing.T) {
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		now := time.Now()
 		created = mcDomain.MessageTemplate{
-			TenantID: tenant.IDFromContext(ctx), Name: "Credit note", Category: mcDomain.CategoryInvoices,
-			Channels: []messaging.Channel{messaging.ChannelEmail}, Body: "<p>Hi</p>", DefaultKey: mcDomain.DefaultCreditNote,
+			TenantID: tenant.IDFromContext(ctx), Name: "Document email", Category: category,
+			Channels: []messaging.Channel{messaging.ChannelEmail}, Body: "<p>Hi</p>", DefaultKey: key,
 			Enabled: true, CreatedAt: now, UpdatedAt: now,
 		}
 		return repo.Create(ctx, &created)
@@ -138,7 +151,7 @@ func TestMessageTemplateRepo_Integration_KeepsAnInvoicesTemplate(t *testing.T) {
 	require.NoError(t, tenant.WithTenant(ctx, db, func(ctx context.Context) error {
 		found, err := repo.FindByID(ctx, created.ID)
 		require.NoError(t, err)
-		assert.Equal(t, mcDomain.CategoryInvoices, found.Category)
+		assert.Equal(t, category, found.Category)
 		return nil
 	}))
 }

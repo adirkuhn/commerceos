@@ -168,7 +168,12 @@ func (h *Handler) GetSalesOrderEmail(c *gin.Context, id genoms.Id) {
 	if to == nil {
 		to = []string{}
 	}
-	c.JSON(http.StatusOK, genoms.OrderEmailResponse{Data: &genoms.OrderEmail{To: to, Subject: e.Subject, Body: e.Body, Language: e.Language}})
+	out := genoms.OrderEmail{To: to, Subject: e.Subject, Body: e.Body, Language: e.Language}
+	if e.TemplateKey != "" {
+		key := genoms.OrderEmailTemplateKey(e.TemplateKey)
+		out.TemplateKey = &key
+	}
+	c.JSON(http.StatusOK, genoms.OrderEmailResponse{Data: &out})
 }
 
 func (h *Handler) BulkSendSalesOrders(c *gin.Context) {

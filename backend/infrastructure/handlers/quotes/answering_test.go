@@ -78,6 +78,7 @@ func TestQuoteEmail_online(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.True(t, s.gotOnline)
 	assert.Contains(t, w.Body.String(), `"body":"Zie {link}"`)
+	assert.Contains(t, w.Body.String(), `"template_key":"quote_online"`, "#409: where the shop edits it")
 }
 
 func TestListQuotes_byStatus(t *testing.T) {
