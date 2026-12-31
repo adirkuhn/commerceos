@@ -24,3 +24,16 @@ func TestResolve(t *testing.T) {
 		assert.ErrorIs(t, err, locale.ErrUnsupported, string(bad))
 	}
 }
+
+// #409: a language read from a customer or an order ("pt", "nl-BE",
+// "PT-br") is the language CommerceOS speaks for it.
+func TestOf_readsALanguageTagAsOneCommerceOSSpeaks(t *testing.T) {
+	for in, want := range map[string]locale.Locale{
+		"pt": locale.Portuguese, "pt-BR": locale.Portuguese, "PT-br": locale.Portuguese, "pt_PT": locale.Portuguese,
+		"nl": locale.Dutch, "nl-BE": locale.Dutch, "en": locale.English, "en-GB": locale.English, "": "", "de": "", "  nl ": locale.Dutch,
+	} {
+		if got := locale.Of(in); got != want {
+			t.Errorf("Of(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

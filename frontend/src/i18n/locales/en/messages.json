@@ -6,7 +6,8 @@
     "purchase": "Purchase",
     "quotes": "Quotes",
     "stock_info": "Stock info",
-    "tracking": "Tracking"
+    "tracking": "Tracking",
+    "account": "Customer account"
   },
   "channel": {
     "email": "Email",
@@ -284,7 +285,6 @@
     "category": "Category",
     "channels": "Channels",
     "colBody": "Body",
-    "colCategory": "Category",
     "colChannels": "Channels",
     "colName": "Name",
     "colStatus": "Status",
@@ -306,19 +306,24 @@
     "sentWith": {
       "invoices": "Sent with the invoices",
       "orders": "Sent with the orders",
-      "quotes": "Sent with the quotes"
+      "quotes": "Sent with the quotes",
+      "storefront": "Sent by the shop's site",
+      "customers": "Sent from the customer pages"
     },
     "sentWithHint": {
       "invoices": "The invoices send this email themselves -- by hand, by an order rule, planned or as a reminder -- with the PDF attached. No rule is needed and it cannot be switched off here.",
       "orders": "The sales orders send this email themselves when you send an order's confirmation, by hand or planned, with the PDF attached. No rule is needed and it cannot be switched off here.",
-      "quotes": "The quotes send this email themselves -- by hand, planned, or when a customer signs one online -- with the PDF attached. No rule is needed and it cannot be switched off here."
+      "quotes": "The quotes send this email themselves -- by hand, planned, or when a customer signs one online -- with the PDF attached. No rule is needed and it cannot be switched off here.",
+      "storefront": "The shop's site sends this email itself -- when a shopper asks for a sign-in link or subscribes to the newsletter -- with its link. No rule is needed and it cannot be switched off here.",
+      "customers": "The customer pages send this email themselves -- when a customer's email address changes or a customer asks for a WhatsApp link -- with its link. No rule is needed and it cannot be switched off here."
     },
     "startBlank": "Blank",
     "startBlankHint": "Write the message yourself.",
     "startFrom": "Start from",
     "subject": "Subject (email only)",
     "textBody": "WhatsApp / SMS text",
-    "tokensHint": "Use {{token}} placeholders -- available tokens depend on which event sends this template. Repeat a list with {{loop}}; show text only when a value is set with {{ifSet}}, or only when it is empty with {{ifEmpty}}."
+    "tokensHint": "Use {{token}} placeholders -- available tokens depend on which event sends this template. Repeat a list with {{loop}}; show text only when a value is set with {{ifSet}}, or only when it is empty with {{ifEmpty}}.",
+    "topics": "Topics"
   },
   "trigger": {
     "categoryChanged": "Category changed",
@@ -344,7 +349,12 @@
     "shipmentUpdate": "Shipment status update",
     "stockChanged": "Stock changed",
     "stockCloseToExpiry": "Stock close to expiry report",
-    "storefrontOrderPlaced": "Storefront order placed"
+    "storefrontOrderPlaced": "Storefront order placed",
+    "signInLink": "Sign-in link",
+    "newsletterConfirmation": "Newsletter confirmation",
+    "emailChangeConfirm": "New email address: confirm",
+    "emailChangedNotice": "Email address changed",
+    "whatsAppLink": "WhatsApp confirmation link"
   },
   "whatsapp": {
     "deleteChat": "Delete chat",
@@ -389,5 +399,24 @@
     "saved": "Saved",
     "previewTitle": "Email preview",
     "previewHint": "Preview: “Out for delivery” with sample data, as your customers would get it."
+  },
+  "topic": {
+    "all": "All",
+    "orders": "Orders",
+    "shipping": "Shipping",
+    "invoices": "Invoices",
+    "quotes": "Quotes",
+    "account": "Customer account",
+    "stock": "Stock",
+    "other": "Other"
+  },
+  "topicHint": {
+    "orders": "Order confirmations, status changes, refunds and changed items",
+    "shipping": "Labels, tracking and delivery",
+    "invoices": "Invoices, credit notes and reminders",
+    "quotes": "Quotes to read, answer and sign",
+    "account": "Sign-in, newsletter, email address and WhatsApp links",
+    "stock": "Low stock and close-to-expiry, to your team",
+    "other": "Your own templates"
   }
 }

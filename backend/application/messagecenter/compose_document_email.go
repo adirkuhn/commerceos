@@ -44,7 +44,7 @@ func (uc *ComposeDocumentEmailUseCase) WithEmailLook(l emailLookReader) *Compose
 // Template is document email key (mcDomain.DefaultInvoiceDue, ...) in
 // lang, with values -- the document's -- over the shop's details.
 func (uc *ComposeDocumentEmailUseCase) Template(ctx context.Context, key string, lang locale.Locale, values map[string]any) (*DocumentEmail, error) {
-	if !mcDomain.IsDocumentEmail(key) {
+	if !mcDomain.IsSelfSentEmail(key) {
 		return nil, fmt.Errorf("composeDocumentEmail: %s: %w", key, mcDomain.ErrTemplateNotFound)
 	}
 	shop, err := uc.shopLanguage(ctx)

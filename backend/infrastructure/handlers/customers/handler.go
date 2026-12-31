@@ -18,6 +18,7 @@ import (
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	whatsappDomain "github.com/adirkuhn/commerceos/domain/whatsapp"
+	"github.com/adirkuhn/commerceos/infrastructure/emailcompose"
 	"github.com/adirkuhn/commerceos/infrastructure/evolutionapi"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -85,7 +86,7 @@ var _ gencustomers.ServerInterface = (*Handler)(nil)
 func EmailChanges(db *gorm.DB, mail messaging.Client, frontendBaseURL string) appcustomers.EmailChangeDeps {
 	return appcustomers.EmailChangeDeps{DB: db, Customers: repositories.NewCustomerRepo(db), Requests: repositories.NewCustomerEmailChangeRepo(),
 		History: repositories.NewCustomerContactChangeRepo(), Mail: mail, Outbox: repositories.NewOutboxRepository(db), LinkBase: frontendBaseURL,
-		Languages: repositories.NewReplyLanguages(db),
+		Languages: repositories.NewReplyLanguages(db), Emails: emailcompose.New(db),
 		Notifier: appnotifications.NewDeliverNotificationUseCase(db, repositories.NewNotificationRepo(db), repositories.NewNotificationPreferencesRepo(db),
 			repositories.NewOutboxRepository(db))}
 }
@@ -157,7 +158,7 @@ func ChannelContacts(db *gorm.DB, encryptionSecret string, emailChanges appcusto
 		EmailChange: appcustomers.NewRequestEmailChangeUseCase(emailChanges),
 		PhoneLink:   appcustomers.NewCreatePhoneLinkUseCase(phones),
 		Stop:        appcustomers.NewStopWhatsAppUseCase(phones),
-		Shop:        phones.Shop, Mail: emailChanges.Mail, Languages: phones.Languages,
+		Shop:        phones.Shop, Mail: emailChanges.Mail, Languages: phones.Languages, Emails: emailChanges.Emails,
 	})
 }
 

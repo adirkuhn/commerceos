@@ -6,8 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
-	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"log"
 	"net/http"
 
@@ -16,6 +14,7 @@ import (
 
 	appbookkeeping "github.com/adirkuhn/commerceos/application/bookkeeping"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	appcustomfields "github.com/adirkuhn/commerceos/application/customfields"
 	appdocuments "github.com/adirkuhn/commerceos/application/documents"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
 	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
@@ -36,7 +35,9 @@ import (
 	"github.com/adirkuhn/commerceos/domain/vat"
 	"github.com/adirkuhn/commerceos/infrastructure/contentdisposition"
 	"github.com/adirkuhn/commerceos/infrastructure/einvoice/ubl"
+	"github.com/adirkuhn/commerceos/infrastructure/emailcompose"
 	pmshandler "github.com/adirkuhn/commerceos/infrastructure/handlers/pms"
+	vatreturnhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/vatreturn"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/tenantmail"
 	"github.com/adirkuhn/commerceos/infrastructure/middleware"
@@ -93,8 +94,7 @@ func NewService(db *gorm.DB, outbox eventrecord.Enqueuer, mailer messaging.Clien
 		EmailLook: repositories.NewEmailLookRepo(),
 		// The invoice, credit note and reminder emails are the shop's
 		// Message Center templates (#409).
-		Emails: appmc.NewComposeDocumentEmailUseCase(db, repositories.NewMessageTemplateRepo(db), repositories.NewCompanyProfileRepo(db),
-			appsettings.NewGetTenantSettingsUseCase(db, repositories.NewTenantSettingsRepo(db))).WithEmailLook(repositories.NewEmailLookRepo()),
+		Emails: emailcompose.New(db),
 	})
 }
 

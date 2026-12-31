@@ -9,9 +9,6 @@ package storefront
 
 import (
 	"context"
-	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
-	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
-	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -21,7 +18,9 @@ import (
 	appapikeys "github.com/adirkuhn/commerceos/application/apikeys"
 	appcollections "github.com/adirkuhn/commerceos/application/collections"
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	appintegrations "github.com/adirkuhn/commerceos/application/integrations"
 	appinventory "github.com/adirkuhn/commerceos/application/inventory"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appnewsletter "github.com/adirkuhn/commerceos/application/newsletter"
 	appoms "github.com/adirkuhn/commerceos/application/oms"
 	apppms "github.com/adirkuhn/commerceos/application/pms"
@@ -32,11 +31,13 @@ import (
 	apptax "github.com/adirkuhn/commerceos/application/tax"
 	apptheme "github.com/adirkuhn/commerceos/application/theme"
 	apikeysDomain "github.com/adirkuhn/commerceos/domain/apikeys"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	pmsDomain "github.com/adirkuhn/commerceos/domain/pms"
 	reviewsDomain "github.com/adirkuhn/commerceos/domain/reviews"
 	storefrontDomain "github.com/adirkuhn/commerceos/domain/storefront"
 	"github.com/adirkuhn/commerceos/infrastructure/carriers"
+	"github.com/adirkuhn/commerceos/infrastructure/emailcompose"
 	newsletterhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/newsletter"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 	"github.com/adirkuhn/commerceos/infrastructure/revolut"
@@ -311,7 +312,7 @@ func Register(rg gin.IRouter, db *gorm.DB, encryptionSecret, publicBaseURL, stor
 		appstorefront.NewToggleWishlistItemUseCase(db, wishlistRepo, channelRepo, overrideRepo, productRepo, outboxRepo),
 		appstorefront.NewGetProductRecommendationsUseCase(db, channelRepo, overrideRepo, productRepo, variantRepo, skuRepo, mediaRepo, skuCurrencyPriceRepo, fxRepo, getCartRecommendations),
 		appstorefront.NewRequestMagicLinkUseCase(db, channelRepo, customerRepo, createCustomer, magicLinkTokenRepo,
-			appmc.NewRecordingEmailClient(emailClient, sentEmails, mcDomain.SentEmailSourceSignInLink), storefrontURL, outboxRepo),
+			appmc.NewRecordingEmailClient(emailClient, sentEmails, mcDomain.SentEmailSourceSignInLink), emailcompose.New(db), storefrontURL, outboxRepo),
 		appstorefront.NewVerifyMagicLinkUseCase(db, magicLinkTokenRepo, customerSessionRepo, outboxRepo),
 		appstorefront.NewGetAccountUseCase(db, customerSessionRepo, customerRepo),
 		appstorefront.NewListAccountOrdersUseCase(db, customerSessionRepo, salesRepo),

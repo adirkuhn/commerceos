@@ -11,7 +11,7 @@ CommerceOS is a back office for a multi-channel shop: orders, stock, buying, shi
 - [Changes while packing](packing-changes.md): refunds, added items, the invoice and the customer message
 - [Invoicing past orders](past-order-invoices.md): invoice paid orders from before an order rule, with their payment, in one go
 - [Stock alerts](stock-alerts.md): an email to your team when a product runs low or out of stock, once per crossing
-- [Document emails](document-emails.md): invoices, credit notes, reminders, quotes and order confirmations with their Message Center templates, and a workflow's own text
+- [Document and account emails](document-emails.md): invoices, credit notes, reminders, quotes, order confirmations, sign-in, newsletter, email change and WhatsApp link emails with their Message Center templates, the templates' topics, and a workflow's own text
 - [Refund messages](refund-messages.md): one email per refund, full or partial, with the credit note once it is issued
 - [Parcel messages](parcel-messages.md): one email or WhatsApp per parcel and stage, from label to delivery
 - [Email look](email-look.md): the shop's colour and logo in every built-in customer email

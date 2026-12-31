@@ -10,9 +10,12 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	"github.com/adirkuhn/commerceos/internal/tenant"
@@ -38,7 +41,10 @@ type EmailChangeDeps struct {
 	// Mail sends through the shop's own email connection.
 	Mail     messaging.Client
 	Notifier staffNotifier
-	Outbox   eventrecord.Enqueuer
+	// Emails writes the emails from the shop's Message Center templates
+	// (#409).
+	Emails appmc.Composer
+	Outbox eventrecord.Enqueuer
 	// LinkBase is the app's public URL; the link is LinkBase/e/<token>.
 	LinkBase string
 	// Languages are what the emails' language is chosen from (#386): the
@@ -55,9 +61,15 @@ func (d EmailChangeDeps) now() time.Time {
 	return time.Now()
 }
 
-func (d EmailChangeDeps) send(ctx context.Context, to, customerID, subject, body string) error {
-	return d.Mail.Send(ctx, messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: subject, Body: body,
-		Kept: messaging.Kept{CustomerID: customerID}})
+// send is the email of template key to to, about customerID, in
+// language; the history keeps it without the values named in notKept.
+func (d EmailChangeDeps) send(ctx context.Context, to, customerID, key, language string, values map[string]any, notKept ...string) error {
+	msg, err := appmc.SelfSentEmail(ctx, d.Emails, key, locale.Of(language), to, values, notKept...)
+	if err != nil {
+		return err
+	}
+	msg.Kept.CustomerID = customerID
+	return d.Mail.Send(ctx, msg)
 }
 
 // EmailChangeLink is the confirmation page for token.
@@ -90,12 +102,13 @@ func NewRequestEmailChangeUseCase(d EmailChangeDeps) *RequestEmailChangeUseCase 
 
 func (uc *RequestEmailChangeUseCase) Execute(ctx context.Context, customerID, email, requestedBy string) (*customersDomain.EmailChange, error) {
 	var out customersDomain.EmailChange
-	var token, language string
+	var token, language, firstName string
 	err := tenant.WithTenant(ctx, uc.d.DB, func(ctx context.Context) error {
 		c, err := uc.d.Customers.FindByID(ctx, customerID)
 		if err != nil {
 			return err
 		}
+		firstName = c.FirstName
 		now := uc.d.now()
 		e, tok, err := customersDomain.NewEmailChange(*c, email, requestedBy, now)
 		if err != nil {
@@ -129,8 +142,11 @@ func (uc *RequestEmailChangeUseCase) Execute(ctx context.Context, customerID, em
 	if err != nil {
 		return nil, fmt.Errorf("requestEmailChange: %w", err)
 	}
-	subject, body := customersDomain.EmailChangeMail(EmailChangeLink(uc.d.LinkBase, token), language)
-	if err := uc.d.send(ctx, out.NewEmail, out.CustomerID, subject, body); err != nil {
+	// Kept without its working link: only the new address may confirm.
+	if err := uc.d.send(ctx, out.NewEmail, out.CustomerID, mcDomain.DefaultEmailChangeConfirm, language, map[string]any{
+		"customer_first_name": firstName, "new_email": out.NewEmail, "link": EmailChangeLink(uc.d.LinkBase, token),
+		"hours": int(customersDomain.EmailChangeTTL / time.Hour),
+	}, "link"); err != nil {
 		return nil, fmt.Errorf("requestEmailChange: send link: %w", err)
 	}
 	return &out, nil
@@ -200,7 +216,7 @@ func NewDecideEmailChangeUseCase(d EmailChangeDeps) *DecideEmailChangeUseCase {
 
 func (uc *DecideEmailChangeUseCase) Approve(ctx context.Context, customerID, changeID, actor string) (*customersDomain.EmailChange, error) {
 	var out customersDomain.EmailChange
-	var language string
+	var language, firstName string
 	err := tenant.WithTenant(ctx, uc.d.DB, func(ctx context.Context) error {
 		e, err := uc.d.owned(ctx, customerID, changeID)
 		if err != nil {
@@ -215,6 +231,7 @@ func (uc *DecideEmailChangeUseCase) Approve(ctx context.Context, customerID, cha
 			return err
 		}
 		before := c.Email
+		firstName = c.FirstName
 		c.Email, c.DateModified = e.NewEmail, now
 		if err := uc.d.Customers.Update(ctx, c); err != nil {
 			return err
@@ -237,9 +254,10 @@ func (uc *DecideEmailChangeUseCase) Approve(ctx context.Context, customerID, cha
 		return nil, fmt.Errorf("approveEmailChange: %w", err)
 	}
 	if out.OldEmail != "" {
-		subject, body := customersDomain.EmailChangedNotice(out.NewEmail, language)
 		// The change is made: a notice that fails is logged, not undone.
-		if err := uc.d.send(ctx, out.OldEmail, out.CustomerID, subject, body); err != nil {
+		if err := uc.d.send(ctx, out.OldEmail, out.CustomerID, mcDomain.DefaultEmailChangedNotice, language, map[string]any{
+			"customer_first_name": firstName, "new_email": out.NewEmail,
+		}); err != nil {
 			log.Printf("approveEmailChange %s: tell old address: %v", out.ID, err)
 		}
 	}

@@ -91,7 +91,7 @@ func TestEnsureMessageCenterDefaults_createsEveryDefaultTemplateAndRule(t *testi
 func shopBeforeInvoiceEmails() *stubSetupRepo {
 	var given []string
 	for _, k := range mcDomain.DefaultKeys() {
-		if !mcDomain.IsDocumentEmail(k) {
+		if !mcDomain.IsSelfSentEmail(k) {
 			given = append(given, k)
 		}
 	}
@@ -106,11 +106,13 @@ func TestEnsureMessageCenterDefaults_anExistingShopGetsTheInvoiceEmails(t *testi
 
 	require.NoError(t, uc.Execute(tenant.AsTenant(context.Background(), "tenant-1")))
 
-	require.Len(t, templates.created, 8, "the invoices', the quotes' and the orders'")
+	require.Len(t, templates.created, 13, "the invoices', the quotes', the orders' and the account emails")
 	assert.Equal(t, "Factuur", templates.created[0].Name)
 	assert.Equal(t, mcDomain.CategoryInvoices, templates.created[0].Category)
 	assert.Equal(t, mcDomain.CategoryQuotes, templates.created[4].Category)
 	assert.Equal(t, mcDomain.DefaultOrderDocument, templates.created[7].DefaultKey)
+	assert.Equal(t, mcDomain.CategoryAccount, templates.created[8].Category)
+	assert.Equal(t, "Inloglink", templates.created[8].Name)
 	assert.Empty(t, rules.created)
 }
 

@@ -5,10 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"gorm.io/gorm"
 
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
+	"github.com/adirkuhn/commerceos/domain/locale"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -77,6 +81,9 @@ type ChannelContactDeps struct {
 	// Languages are what the link email's language is chosen from (#386);
 	// nil: the customer's own.
 	Languages replyLanguageSource
+	// Emails writes the link email from the shop's Message Center
+	// template (#409).
+	Emails appmc.Composer
 }
 
 // ContactView is what a shop's server may read of a customer's contact
@@ -178,10 +185,15 @@ func (s *ChannelContacts) SendWhatsAppLink(ctx context.Context, req LinkRequest)
 	if err != nil {
 		return wrapChannel("SendWhatsAppLink", err)
 	}
-	subject, body := customersDomain.PhoneLinkMail(link.URL, language)
-	err = s.d.Mail.Send(ctx, messaging.Message{Channel: messaging.ChannelEmail, To: c.Email, Subject: subject, Body: body,
-		Kept: messaging.Kept{CustomerID: c.ID}})
-	return wrapChannel("SendWhatsAppLink", err)
+	// Kept without its working link: it confirms the customer's number.
+	msg, err := appmc.SelfSentEmail(ctx, s.d.Emails, mcDomain.DefaultWhatsAppLink, locale.Of(language), c.Email, map[string]any{
+		"customer_first_name": c.FirstName, "link": link.URL, "hours": int(customersDomain.PhoneLinkTTL / time.Hour),
+	}, "link")
+	if err != nil {
+		return wrapChannel("SendWhatsAppLink", err)
+	}
+	msg.Kept.CustomerID = c.ID
+	return wrapChannel("SendWhatsAppLink", s.d.Mail.Send(ctx, msg))
 }
 
 // mailLanguage is the language the link email to c goes in, for the link

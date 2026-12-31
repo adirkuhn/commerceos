@@ -3,11 +3,12 @@ package newsletter
 import (
 	"context"
 	"fmt"
-	"github.com/adirkuhn/commerceos/application/eventrecord"
-	"github.com/adirkuhn/commerceos/application/shopperemail"
-	"github.com/adirkuhn/commerceos/domain/events"
+	"time"
 
-	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
+	"github.com/adirkuhn/commerceos/domain/events"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/newsletter"
 	"github.com/adirkuhn/commerceos/internal/tenant"
 )
@@ -79,18 +80,20 @@ func (uc *SubscribeUseCase) Execute(ctx context.Context, in SubscribeInput) erro
 	if send == nil {
 		return nil
 	}
-	if err := uc.deps.Mailer.Send(ctx, confirmationEmail(store, email,
-		uc.deps.ConfirmURL(in.SalesChannelID, token), uc.deps.UnsubscribeURL(in.SalesChannelID, send.UnsubscribeToken))); err != nil {
+	// Kept without its working links, like a sign-in email.
+	msg, err := appmc.SelfSentEmail(ctx, uc.deps.Emails, mcDomain.DefaultNewsletterConfirmation, store.Locale, email, map[string]any{
+		"store_name":       store.Name,
+		"confirm_link":     uc.deps.ConfirmURL(in.SalesChannelID, token),
+		"unsubscribe_link": uc.deps.UnsubscribeURL(in.SalesChannelID, send.UnsubscribeToken),
+		"days":             int(newsletter.ConfirmationTTL / (24 * time.Hour)),
+	}, "confirm_link", "unsubscribe_link")
+	if err != nil {
+		return fmt.Errorf("subscribe: %w", err)
+	}
+	if err := uc.deps.Mailer.Send(ctx, msg); err != nil {
 		return fmt.Errorf("subscribe: send confirmation: %w", err)
 	}
 	return nil
-}
-
-func confirmationEmail(store Store, to, confirmURL, unsubscribeURL string) messaging.Message {
-	subject, body := shopperemail.NewsletterConfirmation(store.Locale, store.Name, confirmURL, unsubscribeURL)
-	// Kept without its working links, like a sign-in email.
-	_, kept := shopperemail.NewsletterConfirmation(store.Locale, store.Name, shopperemail.LinkNotKept, shopperemail.LinkNotKept)
-	return messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: subject, HTMLBody: body, Kept: messaging.Kept{Body: kept}}
 }
 
 func recordSubscribed(ctx context.Context, deps Deps, s newsletter.Subscriber, resubscribed bool) error {

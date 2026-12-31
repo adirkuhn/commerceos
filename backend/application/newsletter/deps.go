@@ -7,12 +7,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/adirkuhn/commerceos/domain/locale"
 	"time"
 
 	"gorm.io/gorm"
 
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/events"
+	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	"github.com/adirkuhn/commerceos/domain/newsletter"
 	"github.com/adirkuhn/commerceos/internal/idgen"
@@ -50,6 +51,9 @@ type Deps struct {
 	// ConfirmURL / UnsubscribeURL build the storefront links sent by email.
 	ConfirmURL     func(salesChannelID, token string) string
 	UnsubscribeURL func(salesChannelID, token string) string
+	// Emails writes the confirmation from the shop's Message Center
+	// template (#409).
+	Emails appmc.Composer
 }
 
 func (d Deps) enqueue(ctx context.Context, ev events.DomainEvent) error {

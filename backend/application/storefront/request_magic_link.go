@@ -3,7 +3,6 @@ package storefront
 import (
 	"context"
 	"fmt"
-	"github.com/adirkuhn/commerceos/application/shopperemail"
 	"strings"
 	"time"
 
@@ -11,9 +10,11 @@ import (
 
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	"github.com/adirkuhn/commerceos/application/eventrecord"
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/events"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	storefrontDomain "github.com/adirkuhn/commerceos/domain/storefront"
 	"github.com/adirkuhn/commerceos/internal/idgen"
@@ -38,6 +39,9 @@ type RequestMagicLinkUseCase struct {
 	createCustomer customerCreator
 	tokenRepo      storefrontDomain.MagicLinkTokenRepository
 	emailClient    messaging.Client
+	// emails writes the sign-in email from the shop's Message Center
+	// template (#409).
+	emails appmc.Composer
 	// hostedStorefrontURL is where CommerceOS serves themed storefronts.
 	hostedStorefrontURL string
 	outbox              eventrecord.Enqueuer
@@ -50,12 +54,13 @@ func NewRequestMagicLinkUseCase(
 	createCustomer customerCreator,
 	tokenRepo storefrontDomain.MagicLinkTokenRepository,
 	emailClient messaging.Client,
+	emails appmc.Composer,
 	hostedStorefrontURL string,
 	outbox eventrecord.Enqueuer,
 ) *RequestMagicLinkUseCase {
 	return &RequestMagicLinkUseCase{
 		db: db, channelRepo: channelRepo, customerRepo: customerRepo,
-		createCustomer: createCustomer, tokenRepo: tokenRepo, emailClient: emailClient,
+		createCustomer: createCustomer, tokenRepo: tokenRepo, emailClient: emailClient, emails: emails,
 		hostedStorefrontURL: hostedStorefrontURL, outbox: outbox,
 	}
 }
@@ -92,9 +97,9 @@ func (uc *RequestMagicLinkUseCase) Execute(ctx context.Context, in RequestMagicL
 		return fmt.Errorf("requestMagicLink: %w", err)
 	}
 
-	customerID := ""
+	customerID, firstName := "", ""
 	if existing != nil {
-		customerID = existing.ID
+		customerID, firstName = existing.ID, existing.FirstName
 	} else {
 		created, err := uc.createCustomer.Execute(ctx, appcustomers.CreateCustomerInput{Email: email})
 		if err != nil {
@@ -130,12 +135,15 @@ func (uc *RequestMagicLinkUseCase) Execute(ctx context.Context, in RequestMagicL
 	// Sending email is external I/O -- deliberately outside every
 	// transaction above, same "never do external I/O inside
 	// tenant.WithTenant" rule this codebase applies to NATS publishes.
-	subject, body := shopperemail.SignIn(channel.StorefrontLocale, link)
 	// The sent-message history keeps the email without its working link:
 	// anyone reading it there must not be able to sign in as the shopper.
-	_, kept := shopperemail.SignIn(channel.StorefrontLocale, shopperemail.LinkNotKept)
-	msg := messaging.Message{Channel: messaging.ChannelEmail, To: email, Subject: subject, HTMLBody: body,
-		Kept: messaging.Kept{CustomerID: customerID, Body: kept}}
+	msg, err := appmc.SelfSentEmail(ctx, uc.emails, mcDomain.DefaultSignInLink, channel.StorefrontLocale, email, map[string]any{
+		"link": link, "minutes": int(magicLinkTokenTTL / time.Minute), "customer_first_name": firstName,
+	}, "link")
+	if err != nil {
+		return fmt.Errorf("requestMagicLink: %w", err)
+	}
+	msg.Kept.CustomerID = customerID
 	if err := uc.emailClient.Send(ctx, msg); err != nil {
 		return fmt.Errorf("requestMagicLink: %w", err)
 	}

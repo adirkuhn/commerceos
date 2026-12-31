@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	appstorefront "github.com/adirkuhn/commerceos/application/storefront"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
 	couponsDomain "github.com/adirkuhn/commerceos/domain/coupons"
@@ -176,7 +177,7 @@ func TestRequestMagicLink_RecordsRequestedWithoutEmailOrToken(t *testing.T) {
 	uc := appstorefront.NewRequestMagicLinkUseCase(newMockGormDB(t, 2),
 		&fakeChannelRepo{byID: map[string]channelsDomain.SalesChannel{"channel-1": headlessChannel("channel-1", "https://shop.example.com/auth/verify")}},
 		&fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"shopper@example.com": {ID: "customer-1"}}},
-		&fakeCustomerCreator{}, tokenRepo, &fakeEmailClient{}, hostedStorefronts, outbox)
+		&fakeCustomerCreator{}, tokenRepo, &fakeEmailClient{}, &messagecentertest.BuiltIn{}, hostedStorefronts, outbox)
 
 	err := uc.Execute(context.Background(), appstorefront.RequestMagicLinkInput{SalesChannelID: "channel-1", Email: "shopper@example.com"})
 

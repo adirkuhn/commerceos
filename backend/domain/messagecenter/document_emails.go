@@ -69,9 +69,18 @@ func invoiceVariablesWith(extra ...Variable) []Variable {
 	return append(append([]Variable{}, invoiceVariables...), extra...)
 }
 
-// DocumentTriggers are the document emails' triggers: the invoices',
-// then the quotes' and the orders'.
-var DocumentTriggers = append(invoiceTriggers, quoteOrderTriggers...)
+// SelfSentTriggers are the triggers of every email something sends
+// itself (no rule): the invoices', the quotes' and the orders', then the
+// account emails'.
+var SelfSentTriggers = concat(invoiceTriggers, quoteOrderTriggers, accountTriggers)
+
+func concat[T any](lists ...[]T) []T {
+	var out []T
+	for _, l := range lists {
+		out = append(out, l...)
+	}
+	return out
+}
 
 var invoiceTriggers = []Trigger{
 	{Subject: TriggerInvoiceDue, Audience: Audience{Kind: AudienceCustomer}, SentWith: SentWithInvoices, EventVariables: invoiceVariables},
@@ -85,8 +94,9 @@ var invoiceTriggers = []Trigger{
 		EventVariables: invoiceVariablesWith(text("reminder_count", 1), text("days_overdue", 7))},
 }
 
-// documentEmail is one document email: its template's key, the trigger
-// it previews with, what sends it and the category it is listed under.
+// documentEmail is one email something sends itself: its template's key,
+// the trigger it previews with, what sends it and the category it is
+// listed under.
 type documentEmail struct {
 	key, trigger, sentWith string
 	category               Category
@@ -105,26 +115,30 @@ var documentEmails = []documentEmail{
 	{DefaultOrderDocument, TriggerOrderDocument, SentWithOrders, CategoryPurchase},
 }
 
-// documentEmailsByKey: each document email by its template's key.
-var documentEmailsByKey = func() map[string]documentEmail {
-	out := make(map[string]documentEmail, len(documentEmails))
-	for _, e := range documentEmails {
+// selfSentEmails are every email something sends itself, no rule: the
+// document emails, then the account emails.
+var selfSentEmails = concat(documentEmails, accountEmails)
+
+// selfSentByKey: each of selfSentEmails by its template's key.
+var selfSentByKey = func() map[string]documentEmail {
+	out := make(map[string]documentEmail, len(selfSentEmails))
+	for _, e := range selfSentEmails {
 		out[e.key] = e
 	}
 	return out
 }()
 
-// DocumentTriggerFor is the trigger of document email key and what sends
-// it (SentWithInvoices, ...); ok false for a key that is no document
-// email.
-func DocumentTriggerFor(key string) (trigger, sentWith string, ok bool) {
-	e, ok := documentEmailsByKey[key]
+// SelfSentEmailFor is the trigger of the email of template key and what
+// sends it (SentWithInvoices, ...); ok false for a key a rule sends.
+func SelfSentEmailFor(key string) (trigger, sentWith string, ok bool) {
+	e, ok := selfSentByKey[key]
 	return e.trigger, e.sentWith, ok
 }
 
-// IsDocumentEmail reports whether key is a document email's.
-func IsDocumentEmail(key string) bool {
-	_, ok := documentEmailsByKey[key]
+// IsSelfSentEmail reports whether template key is an email something
+// sends itself.
+func IsSelfSentEmail(key string) bool {
+	_, ok := selfSentByKey[key]
 	return ok
 }
 
@@ -276,14 +290,18 @@ func documentDefaults(lang locale.Locale, layout layoutTexts) []DefaultTemplate 
 		if e.key == DefaultQuoteOnline {
 			content += linkButton(quoteLinkLabel(lang))
 		}
-		out = append(out, DefaultTemplate{Key: e.key, TriggerSubject: e.trigger, Description: m.description, SentWith: e.sentWith,
-			Template: MessageTemplate{
-				Name: m.name, Category: e.category, Channels: []messaging.Channel{messaging.ChannelEmail},
-				Subject: m.subject, Body: emailLayout(layout, content),
-				TextBody: m.text, DefaultKey: e.key, Enabled: true,
-			}})
+		out = append(out, selfSentDefault(e, m.name, m.description, m.subject, emailLayout(layout, content), m.text))
 	}
 	return out
+}
+
+// selfSentDefault is the built-in template of e: an email, no rule.
+func selfSentDefault(e documentEmail, name, description, subject, body, text string) DefaultTemplate {
+	return DefaultTemplate{Key: e.key, TriggerSubject: e.trigger, Description: description, SentWith: e.sentWith,
+		Template: MessageTemplate{
+			Name: name, Category: e.category, Channels: []messaging.Channel{messaging.ChannelEmail},
+			Subject: subject, Body: body, TextBody: text, DefaultKey: e.key, Enabled: true,
+		}}
 }
 
 // messageMarker stands for a written message in TextEmailLayout: the

@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 )
@@ -82,7 +83,8 @@ func (m channelMail) Send(_ context.Context, msg messaging.Message) error {
 func newChannelContacts(t *testing.T, found *customersDomain.Customer, txs int) (*appcustomers.ChannelContacts, *channelWorld) {
 	w := &channelWorld{}
 	return appcustomers.NewChannelContacts(appcustomers.ChannelContactDeps{
-		DB: newMockGormDBTxs(t, txs), Customers: &stubCustomerRepo{findResult: found},
+		Emails: &messagecentertest.BuiltIn{},
+		DB:     newMockGormDBTxs(t, txs), Customers: &stubCustomerRepo{findResult: found},
 		Preference: setPref{w}, EmailChange: askEmail{w}, PhoneLink: makeLink{w}, Stop: stopWA{w},
 		Shop: shopNumber{w}, Mail: channelMail{w},
 	}), w
@@ -137,6 +139,12 @@ func TestChannelContacts_mailsTheWhatsAppLink(t *testing.T) {
 	assert.Equal(t, messaging.ChannelEmail, w.mail[0].Channel)
 	assert.Contains(t, w.mail[0].Body, "https://wa.me/31612345678?text=CONFIRM-ABCD2345")
 	assert.Equal(t, "c-1", w.mail[0].Kept.CustomerID)
+	// #409: the shop's template, the link as a button the history does
+	// not keep.
+	assert.Contains(t, w.mail[0].HTMLBody, `href="https://wa.me/31612345678?text=CONFIRM-ABCD2345"`)
+	assert.Contains(t, w.mail[0].HTMLBody, "24")
+	assert.NotContains(t, w.mail[0].Kept.Body, "CONFIRM-ABCD2345")
+	assert.NotEmpty(t, w.mail[0].Kept.Body)
 }
 
 // What the caller got wrong is said whether or not the email is known.

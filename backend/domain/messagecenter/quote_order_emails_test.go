@@ -27,10 +27,10 @@ func TestQuoteAndOrderEmails_AreBuiltInTemplatesWithoutARule(t *testing.T) {
 			assert.Equal(t, w.category, d.Template.Category, key)
 			assert.Contains(t, d.Template.Body, "{{brand_color}}", "the shop's look")
 			assert.NotEmpty(t, d.Template.TextBody)
-			trigger, _, ok := DocumentTriggerFor(key)
+			trigger, _, ok := SelfSentEmailFor(key)
 			require.True(t, ok)
 			assert.Equal(t, trigger, d.TriggerSubject)
-			assert.True(t, IsDocumentEmail(key))
+			assert.True(t, IsSelfSentEmail(key))
 			tr, _ := TriggerFor(trigger)
 			assert.Equal(t, w.sentWith, tr.SentWith)
 			assert.False(t, ValidTriggerSubject(trigger), "no rule fires on it")
@@ -78,7 +78,7 @@ func TestDocumentTriggerFor_namesWhatSendsIt(t *testing.T) {
 	for key, want := range map[string]string{
 		DefaultInvoiceDue: SentWithInvoices, DefaultQuote: SentWithQuotes, DefaultQuoteSigned: SentWithQuotes, DefaultOrderDocument: SentWithOrders,
 	} {
-		_, sentWith, ok := DocumentTriggerFor(key)
+		_, sentWith, ok := SelfSentEmailFor(key)
 		if !ok || sentWith != want {
 			t.Errorf("%s: sent with %q, want %q", key, sentWith, want)
 		}

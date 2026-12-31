@@ -57,7 +57,7 @@ describe('MessageTemplatesPanel document emails (#409)', () => {
     renderAt(<MessageTemplatesPanel />, '/message-center')
 
     expect(await screen.findByText('Sent with the invoices')).toBeInTheDocument()
-    expect(screen.getByText('Invoices')).toBeInTheDocument()
+    expect(screen.getByRole('rowheader', { name: /^Invoices/ })).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'B2B' })
     expect(link).toHaveAttribute('href', expect.stringContaining('wf-b2b'))
     expect(link.parentElement).toHaveTextContent('B2B (Dutch, Portuguese)')

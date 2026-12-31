@@ -13,6 +13,7 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	appnewsletter "github.com/adirkuhn/commerceos/application/newsletter"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -124,7 +125,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{repo: &fakeRepo{byID: map[string]newsletter.Subscriber{}}, mail: &fakeMailer{}, outbox: &fakeOutbox{}, clock: time.Date(2026, 9, 28, 12, 0, 0, 0, time.UTC)}
 	n := 0
 	w.deps = appnewsletter.Deps{
-		DB: mockDB(t), Repo: w.repo, Mailer: w.mail, Outbox: w.outbox, Stores: fakeStores{},
+		DB: mockDB(t), Repo: w.repo, Mailer: w.mail, Outbox: w.outbox, Stores: fakeStores{}, Emails: &messagecentertest.BuiltIn{},
 		Now:      func() time.Time { return w.clock },
 		NewToken: func() (string, error) { n++; return fmt.Sprintf("tok%d", n), nil },
 		ConfirmURL: func(channelID, token string) string {

@@ -13,6 +13,7 @@ import (
 
 	appnewsletter "github.com/adirkuhn/commerceos/application/newsletter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
+	"github.com/adirkuhn/commerceos/infrastructure/emailcompose"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/smtp"
 	"github.com/adirkuhn/commerceos/infrastructure/messaging/tenantmail"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
@@ -55,5 +56,6 @@ func NewDeps(db *gorm.DB, encryptionSecret string, platformEmail messaging.Clien
 		Stores: channelStores{channels: repositories.NewSalesChannelRepo(db)},
 		Now:    time.Now, NewToken: newToken,
 		ConfirmURL: link("confirm"), UnsubscribeURL: link("unsubscribe"),
+		Emails: emailcompose.New(db),
 	}
 }

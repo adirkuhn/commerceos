@@ -13,6 +13,7 @@ import (
 
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
 	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -118,7 +119,7 @@ func (r emailRequests) Save(_ context.Context, e *customersDomain.EmailChange) e
 }
 
 func (w *emailWorld) deps(t *testing.T, txs int) appcustomers.EmailChangeDeps {
-	return appcustomers.EmailChangeDeps{DB: newMockGormDBTxs(t, txs), Customers: w, Requests: emailRequests{w}, History: w.history,
+	return appcustomers.EmailChangeDeps{Emails: &messagecentertest.BuiltIn{}, DB: newMockGormDBTxs(t, txs), Customers: w, Requests: emailRequests{w}, History: w.history,
 		Mail: w, Notifier: w, Outbox: w.outbox, LinkBase: "https://app.example/", Now: func() time.Time { return w.now }}
 }
 
