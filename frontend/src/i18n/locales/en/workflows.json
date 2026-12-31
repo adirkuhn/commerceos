@@ -60,7 +60,9 @@
     "quote_number": "Quote number",
     "quote_date": "Quote date",
     "valid_until": "Valid until",
-    "link": "Link to answer"
+    "link": "Link to answer",
+    "customer_first_name": "Customer first name",
+    "order_number": "Order number"
   },
   "picker": {
     "label": "Workflow",
@@ -100,7 +102,9 @@
     "sample": "As an invoice of yours would get it",
     "insert": "Insert in the invoice email",
     "paidEmail": "Email for a paid invoice",
-    "paidHelp": "Used when an invoice with nothing left to pay is emailed, by you, on a schedule, by an order rule or a recurring invoice. You can still change it in the send form."
+    "paidHelp": "Used when an invoice with nothing left to pay is emailed, by you, on a schedule, by an order rule or a recurring invoice. You can still change it in the send form.",
+    "messageCenter": "While this is the standard text, the email goes with its Message Center template, in your shop's look. A text you change here goes instead of it.",
+    "messageCenterLink": "Edit the templates"
   },
   "quotes": {
     "title": "Quotes",

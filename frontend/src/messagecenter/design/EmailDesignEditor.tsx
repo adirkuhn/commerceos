@@ -44,7 +44,7 @@ export function EmailDesignEditor({ template, onSave, onReset, onBack, language,
   const [tab, setTab] = useState<SidePanelTab>('blocks')
   const [triggers, setTriggers] = useState<MessageTrigger[]>([])
   const [subject, setSubject] = useState(template.subject)
-  const [previewAs, setPreviewAs] = useState<TriggerSubject>(previewTriggerFor(template.category))
+  const [previewAs, setPreviewAs] = useState<TriggerSubject>(previewTriggerFor(template))
   const [preview, setPreview] = useState<TemplatePreview | null>(null)
   const [busy, setBusy] = useState<'' | 'saving' | 'previewing' | 'resetting'>('')
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null)

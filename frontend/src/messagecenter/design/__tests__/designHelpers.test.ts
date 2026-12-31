@@ -31,11 +31,15 @@ describe('EMAIL_BLOCKS', () => {
 
 describe('previewTriggerFor', () => {
   it('picks a sensible trigger per category', () => {
-    expect(previewTriggerFor('order_status')).toBe('oms.sales_order.status_changed')
-    expect(previewTriggerFor('tracking')).toBe('shipping.shipment.fulfillment_signal')
-    expect(previewTriggerFor('stock_info')).toBe('inventory.stock.close_to_expiry_reported')
-    expect(previewTriggerFor('purchase')).toBe('storefront.order.placed')
-    expect(previewTriggerFor('custom')).toBe('storefront.order.placed')
+    expect(previewTriggerFor({ category: 'order_status' })).toBe('oms.sales_order.status_changed')
+    expect(previewTriggerFor({ category: 'tracking' })).toBe('shipping.shipment.fulfillment_signal')
+    expect(previewTriggerFor({ category: 'stock_info' })).toBe('inventory.stock.close_to_expiry_reported')
+    expect(previewTriggerFor({ category: 'purchase' })).toBe('storefront.order.placed')
+    expect(previewTriggerFor({ category: 'custom' })).toBe('storefront.order.placed')
+  })
+
+  it('an invoice email previews with its own trigger (#409)', () => {
+    expect(previewTriggerFor({ category: 'invoices', preview_trigger: 'documents.credit_note.email' })).toBe('documents.credit_note.email')
   })
 })
 

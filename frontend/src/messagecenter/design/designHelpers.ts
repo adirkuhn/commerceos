@@ -1,8 +1,14 @@
-import type { MessageCategory, TemplateVariable, TriggerSubject } from '../types'
+import type { MessageCategory, MessageTemplate, TemplateVariable, TriggerSubject } from '../types'
 
-// previewTriggerFor is the trigger whose sample data a template of this
-// category previews with, until the user picks another.
-export function previewTriggerFor(category: MessageCategory): TriggerSubject {
+// previewTriggerFor is the trigger whose sample data a template previews
+// with, until the user picks another: its own (an invoice email's, #409),
+// else its category's.
+export function previewTriggerFor(template: Pick<MessageTemplate, 'category' | 'preview_trigger'>): TriggerSubject {
+  if (template.preview_trigger) return template.preview_trigger
+  return categoryTrigger(template.category)
+}
+
+function categoryTrigger(category: MessageCategory): TriggerSubject {
   switch (category) {
     case 'order_status': return 'oms.sales_order.status_changed'
     case 'tracking': return 'shipping.shipment.fulfillment_signal'

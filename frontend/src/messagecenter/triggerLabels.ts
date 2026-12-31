@@ -19,5 +19,9 @@ export const triggerLabels = (t: TFunction<'messages'>): Record<TriggerSubject, 
   'inventory.product_stock.out_reached': t('trigger.productStockOut'),
   'oms.sales_order.created': t('trigger.orderCreated'),
   'oms.sales_order.items_changed': t('trigger.itemsChanged'),
+  'documents.invoice.email_due': t('trigger.invoiceDue'),
+  'documents.invoice.email_paid': t('trigger.invoicePaid'),
+  'documents.credit_note.email': t('trigger.creditNote'),
+  'documents.invoice.email_reminder': t('trigger.invoiceReminder'),
 })
 

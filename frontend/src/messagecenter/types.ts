@@ -1,6 +1,7 @@
 export type MessageChannel = 'email' | 'sms' | 'whatsapp'
 
-export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom'
+// invoices: the emails sent with an invoice, a credit note or a reminder (#409).
+export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom' | 'invoices'
 
 // The languages a template has words in (#297 part 4).
 export type TemplateLanguage = 'en' | 'nl' | 'pt-BR'
@@ -41,9 +42,22 @@ export interface MessageTemplate {
   translations: Partial<Record<TemplateLanguage, TemplateText>>
   // The built-in default this template came from ('' when none).
   default_key?: string
+  // Set when no rule sends it: the invoices send it themselves (#409).
+  sent_with?: 'invoices'
+  // The trigger it previews with and takes its variables from.
+  preview_trigger?: TriggerSubject
+  // The workflows whose own text goes instead, in these languages.
+  overridden_by?: TemplateOverride[]
   enabled: boolean
   created_at: string
   updated_at: string
+}
+
+// A workflow sending a text of its own instead of a template (#409).
+export interface TemplateOverride {
+  workflow_id: string
+  workflow_name: string
+  languages: TemplateLanguage[]
 }
 
 export interface CreateMessageTemplateInput {
@@ -82,6 +96,10 @@ export type TriggerSubject =
   | 'inventory.product_stock.out_reached'
   | 'oms.sales_order.created'
   | 'oms.sales_order.items_changed'
+  | 'documents.invoice.email_due'
+  | 'documents.invoice.email_paid'
+  | 'documents.credit_note.email'
+  | 'documents.invoice.email_reminder'
 
 export type Operator = 'eq' | 'neq' | 'in' | 'gt' | 'lt'
 
@@ -142,6 +160,8 @@ export interface MessageTrigger {
   subject: TriggerSubject
   audience: 'customer' | 'staff'
   has_order: boolean
+  // Set for the emails the invoices send themselves: no rule fires on them.
+  sent_with?: 'invoices'
   variables: TemplateVariable[]
   sample_data: Record<string, unknown>
 }

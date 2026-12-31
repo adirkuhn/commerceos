@@ -60,7 +60,9 @@
     "quote_number": "Número do orçamento",
     "quote_date": "Data do orçamento",
     "valid_until": "Válido até",
-    "link": "Link para responder"
+    "link": "Link para responder",
+    "customer_first_name": "Primeiro nome do cliente",
+    "order_number": "Número do pedido"
   },
   "picker": {
     "label": "Fluxo",
@@ -100,7 +102,9 @@
     "sample": "Como uma fatura sua o receberia",
     "insert": "Inserir no e-mail da fatura",
     "paidEmail": "E-mail para uma fatura paga",
-    "paidHelp": "Usado quando uma fatura sem nada em aberto é enviada por e-mail: por você, agendada, por uma regra de pedido ou por uma fatura recorrente. Você ainda pode alterá-lo no formulário de envio."
+    "paidHelp": "Usado quando uma fatura sem nada em aberto é enviada por e-mail: por você, agendada, por uma regra de pedido ou por uma fatura recorrente. Você ainda pode alterá-lo no formulário de envio.",
+    "messageCenter": "Enquanto este for o texto padrão, o e-mail vai com o modelo da Central de mensagens, no visual da sua loja. Um texto que você alterar aqui vai no lugar dele.",
+    "messageCenterLink": "Editar os modelos"
   },
   "quotes": {
     "title": "Orçamentos",

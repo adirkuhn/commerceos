@@ -311,7 +311,9 @@
     "failed": "De factuur kon niet worden verstuurd.",
     "sent": "Verstuurd",
     "planned": "E-mail ingepland",
-    "marked": "Gemarkeerd als verstuurd"
+    "marked": "Gemarkeerd als verstuurd",
+    "fromTemplate": "Uit het sjabloon in het Berichtencentrum.",
+    "editTemplate": "Daar bewerken"
   },
   "bulk": {
     "label": "Geselecteerde facturen",

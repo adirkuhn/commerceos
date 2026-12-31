@@ -19,6 +19,7 @@ import { plainTextExcerpt } from './design/designHelpers'
 import { useQueryEnum } from '../routing/useQueryState'
 import { useTemplateDefaults } from './hooks/useTemplateDefaults'
 import { TemplateTextsFields } from './languages/TemplateTextsFields'
+import { WorkflowOverrides } from './WorkflowOverrides'
 import { DesignLanguageSwitch } from './languages/DesignLanguageSwitch'
 import {
   LANGUAGE_NAME_KEYS, TEMPLATE_LANGUAGES, draftOf, draftsOf, emptyDrafts, isTemplateLanguage, languageView, missingLanguages, ownLanguage,
@@ -33,6 +34,7 @@ const CHANNEL_ICONS: Record<MessageChannel, typeof Mail> = {
 }
 
 const ALL_CHANNELS: MessageChannel[] = ['email', 'sms', 'whatsapp']
+// invoices is left out: those templates come built in, one per invoice email (#409).
 const ALL_CATEGORIES: MessageCategory[] = ['purchase', 'order_status', 'stock_info', 'tracking', 'custom']
 
 interface FormState {
@@ -63,7 +65,7 @@ export default function MessageTemplatesPanel() {
   const { t } = useTranslation(['messages', 'common'])
   const CATEGORY_LABELS: Record<MessageCategory, string> = {
     purchase: t('category.purchase'), order_status: t('category.order_status'), stock_info: t('category.stock_info'),
-    tracking: t('category.tracking'), custom: t('category.custom'),
+    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'),
   }
   const CHANNEL_LABELS: Record<MessageChannel, string> = { email: t('channel.email'), sms: t('channel.sms'), whatsapp: t('channel.whatsapp') }
   const { templates, loading, error, create, update, reset, remove } = useMessageTemplates(token ?? '')
@@ -224,6 +226,7 @@ export default function MessageTemplatesPanel() {
                 <td className="px-3 py-2.5 font-medium text-ink">
                   {tpl.name}
                   <MissingLanguages tpl={tpl} shop={shop} />
+                  <WorkflowOverrides tpl={tpl} />
                 </td>
                 <td className="px-3 py-2.5 text-ink-3">{CATEGORY_LABELS[tpl.category]}</td>
                 <td className="px-3 py-2.5">
@@ -236,9 +239,13 @@ export default function MessageTemplatesPanel() {
                 </td>
                 <td className="px-3 py-2.5 max-w-[320px] truncate text-ink-3">{plainTextExcerpt(tpl.body || tpl.text_body || '')}</td>
                 <td className="px-3 py-2.5">
-                  <span className={tpl.enabled ? 'text-success' : 'text-ink-4'}>
-                    {tpl.enabled ? t('common:status.enabled') : t('common:status.disabled')}
-                  </span>
+                  {tpl.sent_with ? (
+                    <span className="text-ink-3">{t('templates.sentWithInvoices')}</span>
+                  ) : (
+                    <span className={tpl.enabled ? 'text-success' : 'text-ink-4'}>
+                      {tpl.enabled ? t('common:status.enabled') : t('common:status.disabled')}
+                    </span>
+                  )}
                 </td>
                 <td className="px-3 py-2.5">
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
@@ -346,7 +353,14 @@ export default function MessageTemplatesPanel() {
                 {t('templates.tokensHint', { token: '{{token}}', loop: '{{#items}}…{{/items}}', ifSet: '{{#sale_price}}…{{/sale_price}}', ifEmpty: '{{^sale_price}}…{{/sale_price}}' })}
               </p>
 
-              {editingTemplate && (
+              {editingTemplate?.sent_with && (
+                <div className="space-y-1">
+                  <p className="text-2xs text-ink-4">{t('templates.sentWithInvoicesHint')}</p>
+                  <WorkflowOverrides tpl={editingTemplate} />
+                </div>
+              )}
+
+              {editingTemplate && !editingTemplate.sent_with && (
                 <div className="flex items-center justify-between">
                   <span className="text-2xs text-ink-4 caps-label">{t('templates.enabled')}</span>
                   <label className="relative flex items-center shrink-0 cursor-pointer">

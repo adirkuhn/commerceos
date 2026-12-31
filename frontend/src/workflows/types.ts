@@ -8,7 +8,7 @@ export type PaymentTexts = Partial<Record<WorkflowLanguage, string>>
 /** The values a payment text can name in braces, e.g. {amount}. */
 export const PLACEHOLDERS = [
   'amount', 'unpaid', 'due_date', 'invoice_date', 'invoice_number', 'payment_reference',
-  'iban', 'account_holder', 'company', 'customer',
+  'iban', 'account_holder', 'company', 'customer', 'customer_first_name', 'order_number',
 ] as const
 export type Placeholder = typeof PLACEHOLDERS[number]
 
