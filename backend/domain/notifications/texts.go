@@ -90,36 +90,6 @@ func isOne(v any) bool {
 	}
 }
 
-// EmailTexts is the fixed wording around a notification email.
-type EmailTexts struct {
-	SubjectPrefix string
-	OpenLink      string
-	Footer        string
-}
-
-var emailTexts = map[locale.Locale]EmailTexts{
-	locale.English: {
-		SubjectPrefix: "CommerceOS: ", OpenLink: "Open in CommerceOS",
-		Footer: "You get this because of your notification settings in CommerceOS (Settings, Notifications).",
-	},
-	locale.Portuguese: {
-		SubjectPrefix: "CommerceOS: ", OpenLink: "Abrir no CommerceOS",
-		Footer: "Você recebe isto por causa das suas configurações de notificação no CommerceOS (Configurações, Notificações).",
-	},
-	locale.Dutch: {
-		SubjectPrefix: "CommerceOS: ", OpenLink: "Openen in CommerceOS",
-		Footer: "Je ontvangt dit vanwege je meldingsinstellingen in CommerceOS (Instellingen, Meldingen).",
-	},
-}
-
-// EmailTextsFor is the email wording in lang (English when unset).
-func EmailTextsFor(lang locale.Locale) EmailTexts {
-	if e, ok := emailTexts[lang.OrDefault()]; ok {
-		return e
-	}
-	return emailTexts[locale.English]
-}
-
 var typeTexts = map[Type]map[locale.Locale]TypeText{
 	TypeImportStarted: {
 		locale.English:    {Title: "Import started", Message: "Importing WooCommerce products…"},

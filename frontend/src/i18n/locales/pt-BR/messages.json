@@ -8,7 +8,8 @@
     "stock_info": "Informação de estoque",
     "tracking": "Rastreamento",
     "account": "Conta do cliente",
-    "suppliers": "Fornecedores"
+    "suppliers": "Fornecedores",
+    "staff": "Equipe"
   },
   "channel": {
     "email": "E-mail",
@@ -312,7 +313,8 @@
       "quotes": "Enviado com os orçamentos",
       "storefront": "Enviado pelo site da loja",
       "customers": "Enviado pelas páginas de clientes",
-      "purchase_orders": "Enviado pelos pedidos de compra"
+      "purchase_orders": "Enviado pelos pedidos de compra",
+      "notifications": "Enviado pelas notificações"
     },
     "sentWithHint": {
       "invoices": "As faturas enviam este e-mail elas mesmas -- à mão, por uma regra de pedido, agendado ou como lembrete -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
@@ -320,7 +322,8 @@
       "quotes": "Os orçamentos enviam este e-mail eles mesmos -- à mão, agendado, ou quando um cliente assina um online -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
       "storefront": "O site da loja envia este e-mail ele mesmo -- quando um cliente pede um link de acesso ou assina a newsletter -- com o link. Não precisa de regra e não pode ser desligado aqui.",
       "customers": "As páginas de clientes enviam este e-mail elas mesmas -- quando o e-mail de um cliente muda ou um cliente pede um link do WhatsApp -- com o link. Não precisa de regra e não pode ser desligado aqui.",
-      "purchase_orders": "A página de um pedido de compra envia este e-mail ela mesma quando você manda a um fornecedor os itens faltando, danificados ou perdidos. Nenhuma regra é necessária e ele não pode ser desligado aqui."
+      "purchase_orders": "A página de um pedido de compra envia este e-mail ela mesma quando você manda a um fornecedor os itens faltando, danificados ou perdidos. Nenhuma regra é necessária e ele não pode ser desligado aqui.",
+      "notifications": "Cada notificação que as suas configurações de notificação enviam por e-mail à equipe vai neste e-mail: o título e a mensagem da própria notificação e um link para ela. Nenhuma regra é necessária e ele não pode ser desligado aqui; quem recebe qual notificação se define em Configurações, Notificações."
     },
     "startBlank": "Em branco",
     "startBlankHint": "Escreva a mensagem você mesmo.",
@@ -360,7 +363,8 @@
     "emailChangeConfirm": "Novo e-mail: confirmar",
     "emailChangedNotice": "E-mail alterado",
     "whatsAppLink": "Link de confirmação do WhatsApp",
-    "supplierIssues": "E-mail de problemas com o fornecedor"
+    "supplierIssues": "E-mail de problemas com o fornecedor",
+    "staffNotification": "Notificação da equipe"
   },
   "whatsapp": {
     "deleteChat": "Excluir conversa",
@@ -415,6 +419,7 @@
     "account": "Conta do cliente",
     "suppliers": "Fornecedores",
     "stock": "Estoque",
+    "team": "Equipe",
     "other": "Outros"
   },
   "topicHint": {
@@ -425,6 +430,7 @@
     "account": "Acesso, newsletter, e-mail e links do WhatsApp",
     "suppliers": "Itens faltando, danificados e perdidos a reclamar",
     "stock": "Estoque baixo e perto do vencimento, para sua equipe",
+    "team": "Notificações enviadas por e-mail à sua equipe",
     "other": "Seus próprios modelos"
   }
 }

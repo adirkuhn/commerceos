@@ -17,6 +17,7 @@ import (
 	"github.com/adirkuhn/commerceos/infrastructure/assistanttools"
 	"github.com/adirkuhn/commerceos/infrastructure/bankfeeds"
 	"github.com/adirkuhn/commerceos/infrastructure/ecb"
+	"github.com/adirkuhn/commerceos/infrastructure/emailcompose"
 	emailininfra "github.com/adirkuhn/commerceos/infrastructure/emailin"
 	"log"
 	"os/signal"
@@ -758,6 +759,8 @@ func main() {
 		messagecenterapp.NewRecordingEmailClientFactory(smtp.NewClientFactory(), recordSentEmailUC, mcDomain.SentEmailSourceNotification),
 		messagecenterapp.NewRecordingEmailClient(automationEmailClient, recordSentEmailUC, mcDomain.SentEmailSourceNotification), cfg.FrontendBaseURL,
 		settingsapp.NewGetTenantSettingsUseCase(db, settingsRepo),
+		// The email is the shop's Message Center template (#409).
+		emailcompose.New(db),
 	)
 	notificationEmailConsumer := consumers.NewNotificationEmailConsumer(processedEventRepo, sendNotificationEmailUC, js)
 	if sub := subscribeConsumer(js, events.NotificationEmailRequested{}.EventName(), "notification-email-scheduler",

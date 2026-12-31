@@ -32,6 +32,7 @@ func TestDefaultTemplates_catalog(t *testing.T) {
 		mc.DefaultQuote, mc.DefaultQuoteOnline, mc.DefaultQuoteSigned, mc.DefaultOrderDocument,
 		mc.DefaultSignInLink, mc.DefaultNewsletterConfirmation, mc.DefaultEmailChangeConfirm, mc.DefaultEmailChangedNotice, mc.DefaultWhatsAppLink,
 		mc.DefaultSupplierIssues,
+		mc.DefaultStaffNotification,
 		mc.DefaultProductStockLow, mc.DefaultProductStockOut, mc.DefaultStockCloseToExpiry,
 	}, keys)
 }
@@ -50,7 +51,9 @@ func TestDefaultTemplates_everyDefaultIsAValidTemplateInEveryLanguage(t *testing
 			if slices.Contains(d.Template.Channels, messaging.ChannelEmail) {
 				assert.NotEmpty(t, d.Template.Subject, "%s %s", d.Key, lang)
 			}
-			if lang != locale.English {
+			// The team notification's subject is the product name and the
+			// notification's own title, which comes translated.
+			if lang != locale.English && d.Key != mc.DefaultStaffNotification {
 				en, _ := mc.DefaultTemplateFor(d.Key, locale.English)
 				assert.NotEqual(t, en.Template.Subject, d.Template.Subject, "translated: %s %s", d.Key, lang)
 			}

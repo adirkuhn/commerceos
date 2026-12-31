@@ -2,7 +2,7 @@ import type { MessageCategory } from './types'
 
 // The topics the Message Center groups its templates under (#409): what
 // the messages are about, in the order a shop goes through them.
-export const TEMPLATE_TOPICS = ['orders', 'shipping', 'invoices', 'quotes', 'account', 'suppliers', 'stock', 'other'] as const
+export const TEMPLATE_TOPICS = ['orders', 'shipping', 'invoices', 'quotes', 'account', 'suppliers', 'stock', 'team', 'other'] as const
 export type TemplateTopic = typeof TEMPLATE_TOPICS[number]
 
 const TOPIC_OF: Record<MessageCategory, TemplateTopic> = {
@@ -13,6 +13,7 @@ const TOPIC_OF: Record<MessageCategory, TemplateTopic> = {
   quotes: 'quotes',
   account: 'account',
   suppliers: 'suppliers',
+  staff: 'team',
   stock_info: 'stock',
   custom: 'other',
 }

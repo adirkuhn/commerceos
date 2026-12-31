@@ -12,6 +12,8 @@ describe('template topics', () => {
     expect(topicOf('invoices')).toBe('invoices')
     expect(topicOf('quotes')).toBe('quotes')
     expect(topicOf('account')).toBe('account')
+    expect(topicOf('suppliers')).toBe('suppliers')
+    expect(topicOf('staff')).toBe('team')
     expect(topicOf('stock_info')).toBe('stock')
     expect(topicOf('custom')).toBe('other')
   })

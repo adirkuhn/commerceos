@@ -124,7 +124,7 @@ func TestMessageTemplateRepo_Integration_KeepsAnInvoicesTemplate(t *testing.T) {
 	for _, c := range []struct {
 		category mcDomain.Category
 		key      string
-	}{{mcDomain.CategoryInvoices, mcDomain.DefaultCreditNote}, {mcDomain.CategoryQuotes, mcDomain.DefaultQuoteSigned}, {mcDomain.CategoryAccount, mcDomain.DefaultSignInLink}, {mcDomain.CategorySuppliers, mcDomain.DefaultSupplierIssues}} {
+	}{{mcDomain.CategoryInvoices, mcDomain.DefaultCreditNote}, {mcDomain.CategoryQuotes, mcDomain.DefaultQuoteSigned}, {mcDomain.CategoryAccount, mcDomain.DefaultSignInLink}, {mcDomain.CategorySuppliers, mcDomain.DefaultSupplierIssues}, {mcDomain.CategoryStaff, mcDomain.DefaultStaffNotification}} {
 		t.Run(string(c.category), func(t *testing.T) {
 			t.Parallel()
 			keepsADocumentTemplate(t, c.category, c.key)

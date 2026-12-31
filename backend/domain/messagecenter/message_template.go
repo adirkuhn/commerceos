@@ -28,13 +28,14 @@ const (
 	// invoice, a credit note or a reminder, CategoryQuotes
 	// (quote_order_emails.go) those sent with a quote, CategoryAccount
 	// (account_emails.go) those about a customer's account,
-	// CategorySuppliers (supplier_issues_email.go) those to a supplier
+	// CategorySuppliers (supplier_issues_email.go) those to a supplier,
+	// CategoryStaff (staff_notification_email.go) those to the shop's team.
 	// (#409).
 )
 
 func (c Category) Valid() bool {
 	switch c {
-	case CategoryPurchase, CategoryOrderStatus, CategoryStockInfo, CategoryTracking, CategoryCustom, CategoryInvoices, CategoryQuotes, CategoryAccount, CategorySuppliers:
+	case CategoryPurchase, CategoryOrderStatus, CategoryStockInfo, CategoryTracking, CategoryCustom, CategoryInvoices, CategoryQuotes, CategoryAccount, CategorySuppliers, CategoryStaff:
 		return true
 	default:
 		return false

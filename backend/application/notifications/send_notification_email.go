@@ -3,11 +3,12 @@ package notifications
 import (
 	"context"
 	"fmt"
-	"html"
 	"strings"
 
+	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	"github.com/adirkuhn/commerceos/application/tenantemail"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -48,12 +49,15 @@ type SendNotificationEmailUseCase struct {
 	fallback         messaging.Client
 	appBaseURL       string
 	settings         tenantSettingsGetter
+	emails           appmc.Composer
 }
 
-func NewSendNotificationEmailUseCase(db *gorm.DB, conns connectionLister, encryptionSecret string, factory messaging.EmailClientFactory, fallback messaging.Client, appBaseURL string, settings tenantSettingsGetter) *SendNotificationEmailUseCase {
+// emails writes the email from the shop's Message Center template "Team
+// notification" (#409).
+func NewSendNotificationEmailUseCase(db *gorm.DB, conns connectionLister, encryptionSecret string, factory messaging.EmailClientFactory, fallback messaging.Client, appBaseURL string, settings tenantSettingsGetter, emails appmc.Composer) *SendNotificationEmailUseCase {
 	return &SendNotificationEmailUseCase{
 		db: db, conns: conns, encryptionSecret: encryptionSecret, factory: factory, fallback: fallback,
-		appBaseURL: strings.TrimRight(appBaseURL, "/"), settings: settings,
+		appBaseURL: strings.TrimRight(appBaseURL, "/"), settings: settings, emails: emails,
 	}
 }
 
@@ -77,14 +81,18 @@ func (uc *SendNotificationEmailUseCase) Execute(ctx context.Context, in SendNoti
 		return fmt.Errorf("sendNotificationEmail: %w", err)
 	}
 
-	chrome := notificationsDomain.EmailTextsFor(lang)
 	text := notificationsDomain.Text{Title: in.Subject, Message: in.Body}
 	if translated, ok := in.Type.Render(lang, in.Params); ok {
 		text = translated
 	}
-	body := uc.htmlBody(text, in.Link, chrome)
+	email, err := uc.emails.Template(ctx, mcDomain.DefaultStaffNotification, lang, map[string]any{
+		"title": text.Title, "message": text.Message, "link": uc.linkTo(in.Link),
+	})
+	if err != nil {
+		return fmt.Errorf("sendNotificationEmail: %w", err)
+	}
 	for _, to := range in.Recipients {
-		msg := messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: chrome.SubjectPrefix + text.Title, HTMLBody: body, Body: text.Message}
+		msg := messaging.Message{Channel: messaging.ChannelEmail, To: to, Subject: email.Subject, HTMLBody: email.HTML, Body: email.Text}
 		if err := client.Send(ctx, msg); err != nil {
 			return fmt.Errorf("sendNotificationEmail: send to %s: %w", to, err)
 		}
@@ -92,15 +100,10 @@ func (uc *SendNotificationEmailUseCase) Execute(ctx context.Context, in SendNoti
 	return nil
 }
 
-func (uc *SendNotificationEmailUseCase) htmlBody(text notificationsDomain.Text, link string, chrome notificationsDomain.EmailTexts) string {
-	var b strings.Builder
-	b.WriteString("<p><strong>" + html.EscapeString(text.Title) + "</strong></p>")
-	if text.Message != "" {
-		b.WriteString("<p>" + html.EscapeString(text.Message) + "</p>")
+// linkTo is the notification's page in the admin, or "" without one.
+func (uc *SendNotificationEmailUseCase) linkTo(link string) string {
+	if link == "" || uc.appBaseURL == "" {
+		return ""
 	}
-	if link != "" && uc.appBaseURL != "" {
-		b.WriteString(`<p><a href="` + html.EscapeString(uc.appBaseURL+link) + `">` + html.EscapeString(chrome.OpenLink) + `</a></p>`)
-	}
-	b.WriteString(`<p style="color:#6b7280;font-size:12px">` + html.EscapeString(chrome.Footer) + `</p>`)
-	return b.String()
+	return uc.appBaseURL + link
 }
