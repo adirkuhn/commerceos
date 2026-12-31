@@ -37,6 +37,10 @@ func (h *Handler) ListMessageTemplateDefaults(c *gin.Context) {
 		}
 		lang, texts := string(t.TextLanguage), toGenTexts(mcDomain.DefaultTexts(d.Key))
 		out[i].TextLanguage, out[i].Texts = &lang, &texts
+		if d.SentWith != "" {
+			sentWith := genmc.MessageTemplateDefaultSentWith(d.SentWith)
+			out[i].SentWith = &sentWith
+		}
 	}
 	middleware.OK(c, out)
 }

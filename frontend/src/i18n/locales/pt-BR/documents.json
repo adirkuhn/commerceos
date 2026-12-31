@@ -142,7 +142,9 @@
     "failed": "Não foi possível enviar.",
     "sent": "Enviado",
     "planned": "E-mail agendado",
-    "marked": "Marcado como enviado"
+    "marked": "Marcado como enviado",
+    "fromTemplate": "Do modelo da Central de mensagens.",
+    "editTemplate": "Editar lá"
   },
   "sends": {
     "title": "Envio",

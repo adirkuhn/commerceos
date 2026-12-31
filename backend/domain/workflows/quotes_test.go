@@ -54,3 +54,13 @@ func TestQuotes_Refused(t *testing.T) {
 		})
 	}
 }
+
+// #409: a workflow's own online quote text goes instead of the Message
+// Center template, in the languages it wrote one.
+func TestWorkflow_OwnQuoteEmail(t *testing.T) {
+	w := workflows.Workflow{QuoteEmailSubjects: map[string]string{"nl": "Offerte"}, QuoteEmailBodies: map[string]string{"en": "Hi {link}"}}
+	assert.True(t, w.OwnQuoteEmail("nl"))
+	assert.True(t, w.OwnQuoteEmail("en"))
+	assert.False(t, w.OwnQuoteEmail("pt-BR"))
+	assert.False(t, workflows.Workflow{}.OwnQuoteEmail("en"))
+}

@@ -4,6 +4,7 @@
     "invoices": "Facturen",
     "order_status": "Orderstatus",
     "purchase": "Aankoop",
+    "quotes": "Offertes",
     "stock_info": "Voorraadinfo",
     "tracking": "Track & trace"
   },
@@ -302,8 +303,16 @@
     "newTitle": "Nieuw berichtsjabloon",
     "overriddenBy": "De eigen tekst van een workflow gaat in plaats daarvan:",
     "search": "Sjablonen zoeken...",
-    "sentWithInvoices": "Verstuurd met de facturen",
-    "sentWithInvoicesHint": "De facturen versturen deze e-mail zelf -- met de hand, door een orderregel, ingepland of als herinnering -- met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit.",
+    "sentWith": {
+      "invoices": "Verstuurd met de facturen",
+      "orders": "Verstuurd met de orders",
+      "quotes": "Verstuurd met de offertes"
+    },
+    "sentWithHint": {
+      "invoices": "De facturen versturen deze e-mail zelf -- met de hand, door een orderregel, ingepland of als herinnering -- met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit.",
+      "orders": "De verkooporders versturen deze e-mail zelf als je de bevestiging van een order verstuurt, met de hand of ingepland, met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit.",
+      "quotes": "De offertes versturen deze e-mail zelf -- met de hand, ingepland, of als een klant er een online ondertekent -- met de pdf als bijlage. Er is geen regel nodig en hij kan hier niet uit."
+    },
     "startBlank": "Leeg",
     "startBlankHint": "Schrijf het bericht zelf.",
     "startFrom": "Beginnen met",
@@ -320,11 +329,15 @@
     "invoiceReminder": "Betalingsherinnering",
     "itemsChanged": "Inpakken heeft artikelen terugbetaald of vervangen",
     "orderCreated": "Order aangemaakt (elke bron)",
+    "orderDocument": "Orderbevestiging (pdf)",
     "orderStatusChanged": "Orderstatus gewijzigd",
     "productChanged": "Product gewijzigd",
     "productDeleted": "Product verwijderd",
     "productStockLow": "Product bijna op (team)",
     "productStockOut": "Product uitverkocht (team)",
+    "quote": "Offerte",
+    "quoteOnline": "Offerte om online te beantwoorden",
+    "quoteSigned": "Offerte online ondertekend",
     "refundIssued": "Terugbetaling uitgevoerd",
     "refundReview": "Terugbetaling moet handmatig worden gecontroleerd",
     "shipmentStage": "Pakket bereikte een stap (één keer per pakket)",

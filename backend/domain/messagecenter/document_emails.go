@@ -8,11 +8,12 @@ import (
 )
 
 // Document emails (#409) are the emails CommerceOS sends with a document
-// attached: an invoice, a credit note, a payment reminder. Their texts are
-// Message Center templates like every other email, but no automation rule
-// sends them: the invoice's send (by hand, by an order rule, planned) or
-// its workflow's reminders do, with the PDF. A workflow may still have a
-// text of its own for them, which then goes instead.
+// attached: an invoice, a credit note, a payment reminder, a quote (to
+// read, or to answer online, or signed), an order confirmation. Their
+// texts are Message Center templates like every other email, but no
+// automation rule sends them: the document's send (by hand, by an order
+// rule, planned) or its workflow's reminders do, with the PDF. A workflow
+// may still have a text of its own for some, which then goes instead.
 
 // DocumentEmail is a document email ready to go: subject, HTML in the
 // shop's look and its plain-text version, and the language its words are
@@ -68,8 +69,11 @@ func invoiceVariablesWith(extra ...Variable) []Variable {
 	return append(append([]Variable{}, invoiceVariables...), extra...)
 }
 
-// DocumentTriggers are the document emails' triggers.
-var DocumentTriggers = []Trigger{
+// DocumentTriggers are the document emails' triggers: the invoices',
+// then the quotes' and the orders'.
+var DocumentTriggers = append(invoiceTriggers, quoteOrderTriggers...)
+
+var invoiceTriggers = []Trigger{
 	{Subject: TriggerInvoiceDue, Audience: Audience{Kind: AudienceCustomer}, SentWith: SentWithInvoices, EventVariables: invoiceVariables},
 	{Subject: TriggerInvoicePaid, Audience: Audience{Kind: AudienceCustomer}, SentWith: SentWithInvoices, EventVariables: invoiceVariables},
 	{Subject: TriggerCreditNote, Audience: Audience{Kind: AudienceCustomer}, SentWith: SentWithInvoices, EventVariables: []Variable{
@@ -81,22 +85,46 @@ var DocumentTriggers = []Trigger{
 		EventVariables: invoiceVariablesWith(text("reminder_count", 1), text("days_overdue", 7))},
 }
 
-// documentEmailTriggers: each document email's trigger.
-var documentEmailTriggers = map[string]string{
-	DefaultInvoiceDue: TriggerInvoiceDue, DefaultInvoicePaid: TriggerInvoicePaid,
-	DefaultCreditNote: TriggerCreditNote, DefaultInvoiceReminder: TriggerInvoiceReminder,
+// documentEmail is one document email: its template's key, the trigger
+// it previews with, what sends it and the category it is listed under.
+type documentEmail struct {
+	key, trigger, sentWith string
+	category               Category
 }
 
-// DocumentTriggerFor is the trigger of document email key; ok false for a
-// key that is no document email.
-func DocumentTriggerFor(key string) (string, bool) {
-	t, ok := documentEmailTriggers[key]
-	return t, ok
+// documentEmails are the document emails in the order a gallery shows
+// them.
+var documentEmails = []documentEmail{
+	{DefaultInvoiceDue, TriggerInvoiceDue, SentWithInvoices, CategoryInvoices},
+	{DefaultInvoicePaid, TriggerInvoicePaid, SentWithInvoices, CategoryInvoices},
+	{DefaultCreditNote, TriggerCreditNote, SentWithInvoices, CategoryInvoices},
+	{DefaultInvoiceReminder, TriggerInvoiceReminder, SentWithInvoices, CategoryInvoices},
+	{DefaultQuote, TriggerQuote, SentWithQuotes, CategoryQuotes},
+	{DefaultQuoteOnline, TriggerQuoteOnline, SentWithQuotes, CategoryQuotes},
+	{DefaultQuoteSigned, TriggerQuoteSigned, SentWithQuotes, CategoryQuotes},
+	{DefaultOrderDocument, TriggerOrderDocument, SentWithOrders, CategoryPurchase},
+}
+
+// documentEmailsByKey: each document email by its template's key.
+var documentEmailsByKey = func() map[string]documentEmail {
+	out := make(map[string]documentEmail, len(documentEmails))
+	for _, e := range documentEmails {
+		out[e.key] = e
+	}
+	return out
+}()
+
+// DocumentTriggerFor is the trigger of document email key and what sends
+// it (SentWithInvoices, ...); ok false for a key that is no document
+// email.
+func DocumentTriggerFor(key string) (trigger, sentWith string, ok bool) {
+	e, ok := documentEmailsByKey[key]
+	return e.trigger, e.sentWith, ok
 }
 
 // IsDocumentEmail reports whether key is a document email's.
 func IsDocumentEmail(key string) bool {
-	_, ok := documentEmailTriggers[key]
+	_, ok := documentEmailsByKey[key]
 	return ok
 }
 
@@ -112,21 +140,10 @@ func firstNameGreeting(hi string) string {
 	return hi + "{{#customer_first_name}} {{customer_first_name}}{{/customer_first_name}},"
 }
 
+// documentTexts are the document emails' words in one language, by key.
 type documentTexts struct {
-	greeting                    string
-	due, paid, credit, reminder messageTexts
-}
-
-func (d documentTexts) of(key string) messageTexts {
-	switch key {
-	case DefaultInvoicePaid:
-		return d.paid
-	case DefaultCreditNote:
-		return d.credit
-	case DefaultInvoiceReminder:
-		return d.reminder
-	}
-	return d.due
+	greeting string
+	texts    map[string]messageTexts
 }
 
 // docText is the plain text of a document email: the greeting, the intro,
@@ -135,17 +152,24 @@ func docText(greeting, intro string) string {
 	return greeting + "\n\n" + intro + "\n\n{{store_name}}"
 }
 
-func newDocumentTexts(greeting string, m map[string]messageTexts) documentTexts {
-	for k, t := range m {
-		t.text = docText(greeting, t.intro)
+// newDocumentTexts are the invoices' texts and quotesAndOrders, each with
+// its plain text; the online quote's names its link above the shop.
+func newDocumentTexts(greeting string, m, quotesAndOrders map[string]messageTexts) documentTexts {
+	for k, t := range quotesAndOrders {
 		m[k] = t
 	}
-	return documentTexts{greeting: greeting, due: m[DefaultInvoiceDue], paid: m[DefaultInvoicePaid],
-		credit: m[DefaultCreditNote], reminder: m[DefaultInvoiceReminder]}
+	for k, t := range m {
+		t.text = docText(greeting, t.intro)
+		if k == DefaultQuoteOnline {
+			t.text = docText(greeting, t.intro+"\n\n{{link}}")
+		}
+		m[k] = t
+	}
+	return documentTexts{greeting: greeting, texts: m}
 }
 
 var documentTextsByLocale = map[locale.Locale]documentTexts{
-	locale.English: newDocumentTexts(firstNameGreeting("Hi"), map[string]messageTexts{
+	locale.English: newDocumentTexts(firstNameGreeting("Hi"), quoteOrderTexts[locale.English], map[string]messageTexts{
 		DefaultInvoiceDue: {
 			name: "Invoice", description: "Sent with an invoice that is still to be paid -- by hand, by an order rule or when planned: the amount, the due date and how to pay. The PDF is attached.",
 			subject: orderOr("Invoice for your order #{{order_number}}", "Invoice {{invoice_number}} from {{store_name}}"),
@@ -175,7 +199,7 @@ var documentTextsByLocale = map[locale.Locale]documentTexts{
 				" of {{invoice_date}} was due on {{due_date}}, and {{unpaid}} of it is still open. Could you pay it to {{iban}} ({{account_holder}}), mentioning {{payment_reference}}? If you have paid in the meantime, please ignore this message.",
 		},
 	}),
-	locale.Portuguese: newDocumentTexts(firstNameGreeting("Olá"), map[string]messageTexts{
+	locale.Portuguese: newDocumentTexts(firstNameGreeting("Olá"), quoteOrderTexts[locale.Portuguese], map[string]messageTexts{
 		DefaultInvoiceDue: {
 			name: "Fatura", description: "Enviado com uma fatura ainda a pagar -- manualmente, por uma regra de pedido ou agendado: o valor, o vencimento e como pagar. O PDF vai em anexo.",
 			subject: orderOr("Fatura do seu pedido #{{order_number}}", "Fatura {{invoice_number}} de {{store_name}}"),
@@ -205,7 +229,7 @@ var documentTextsByLocale = map[locale.Locale]documentTexts{
 				" de {{invoice_date}} venceu em {{due_date}}, e ainda há {{unpaid}} em aberto. Poderia pagar para {{iban}} ({{account_holder}}), mencionando {{payment_reference}}? Se já pagou, por favor desconsidere esta mensagem.",
 		},
 	}),
-	locale.Dutch: newDocumentTexts(firstNameGreeting("Hoi"), map[string]messageTexts{
+	locale.Dutch: newDocumentTexts(firstNameGreeting("Hoi"), quoteOrderTexts[locale.Dutch], map[string]messageTexts{
 		DefaultInvoiceDue: {
 			name: "Factuur", description: "Verstuurd met een factuur die nog betaald moet worden -- met de hand, door een orderregel of ingepland: het bedrag, de vervaldatum en hoe te betalen. De pdf zit in de bijlage.",
 			subject: orderOr("Factuur voor je bestelling #{{order_number}}", "Factuur {{invoice_number}} van {{store_name}}"),
@@ -237,10 +261,6 @@ var documentTextsByLocale = map[locale.Locale]documentTexts{
 	}),
 }
 
-// documentEmailKeys are the document emails in the order a gallery shows
-// them.
-var documentEmailKeys = []string{DefaultInvoiceDue, DefaultInvoicePaid, DefaultCreditNote, DefaultInvoiceReminder}
-
 // documentDefaults is every document email in lang, words in lang only,
 // in the shop's layout; no rule sends them.
 func documentDefaults(lang locale.Locale, layout layoutTexts) []DefaultTemplate {
@@ -249,14 +269,18 @@ func documentDefaults(lang locale.Locale, layout layoutTexts) []DefaultTemplate 
 		texts = documentTextsByLocale[locale.English]
 	}
 	layout.greeting = texts.greeting
-	out := make([]DefaultTemplate, 0, len(documentEmailKeys))
-	for _, key := range documentEmailKeys {
-		m := texts.of(key)
-		out = append(out, DefaultTemplate{Key: key, TriggerSubject: documentEmailTriggers[key], Description: m.description, SentWith: SentWithInvoices,
+	out := make([]DefaultTemplate, 0, len(documentEmails))
+	for _, e := range documentEmails {
+		m := texts.texts[e.key]
+		content := heading(m.heading) + paragraph(m.intro)
+		if e.key == DefaultQuoteOnline {
+			content += linkButton(quoteLinkLabel(lang))
+		}
+		out = append(out, DefaultTemplate{Key: e.key, TriggerSubject: e.trigger, Description: m.description, SentWith: e.sentWith,
 			Template: MessageTemplate{
-				Name: m.name, Category: CategoryInvoices, Channels: []messaging.Channel{messaging.ChannelEmail},
-				Subject: m.subject, Body: emailLayout(layout, heading(m.heading)+paragraph(m.intro)),
-				TextBody: m.text, DefaultKey: key, Enabled: true,
+				Name: m.name, Category: e.category, Channels: []messaging.Channel{messaging.ChannelEmail},
+				Subject: m.subject, Body: emailLayout(layout, content),
+				TextBody: m.text, DefaultKey: e.key, Enabled: true,
 			}})
 	}
 	return out

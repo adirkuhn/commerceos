@@ -46,6 +46,9 @@ func (s *stubDocs) DocumentEmail(_ context.Context, _ appdocuments.SendKind, id 
 	if id == "so-none" {
 		return &appdocuments.DocumentEmail{Subject: "Orderbevestiging"}, nil
 	}
+	if id == "so-template" {
+		return &appdocuments.DocumentEmail{Subject: "Orderbevestiging", TemplateKey: "order_document"}, nil
+	}
 	return &appdocuments.DocumentEmail{To: []string{"jan@example.com"}, Subject: "Orderbevestiging", Body: "Hallo", Language: "nl"}, nil
 }
 
@@ -122,6 +125,10 @@ func TestSalesOrderEmailAndSends(t *testing.T) {
 	w := draftsRouterDo(t, http.MethodGet, "/api/v1/sales-orders/so-1/email", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
 	assert.JSONEq(t, `{"data":{"to":["jan@example.com"],"subject":"Orderbevestiging","body":"Hallo","language":"nl"}}`, w.Body.String())
+
+	w = draftsRouterDo(t, http.MethodGet, "/api/v1/sales-orders/so-template/email", "")
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), `"template_key":"order_document"`, "#409: where the shop edits it")
 
 	w = draftsRouterDo(t, http.MethodGet, "/api/v1/sales-orders/so-1/sends", "")
 	require.Equal(t, http.StatusOK, w.Code, w.Body.String())

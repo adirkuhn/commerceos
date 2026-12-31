@@ -18,13 +18,13 @@ var emailPlaceholders = map[string]workflows.Placeholder{
 // identity). A credit note gives its own
 // number, the invoice it credits and the amount credited.
 func EmailValues(d Document) map[string]any {
+	switch d.Kind {
+	case KindQuote, KindOrder:
+		return quoteOrderValues(d)
+	}
 	pay := PaymentValues(d)
 	v := map[string]any{"customer_first_name": d.CustomerFirstName, "order_number": d.OrderNumber}
-	for name, value := range map[string]string{"store_name": d.Sender.Name, "store_email": d.Sender.Email, "store_phone": d.Sender.Phone} {
-		if value != "" {
-			v[name] = value
-		}
-	}
+	withSender(v, d)
 	for name, p := range emailPlaceholders {
 		if _, set := v[name]; !set {
 			v[name] = pay[p]
@@ -39,6 +39,37 @@ func EmailValues(d Document) map[string]any {
 		v["amount"] = Money(gross, d.Currency, d.Language)
 	}
 	return v
+}
+
+// quoteOrderValues are a quote's or an order confirmation's values: its
+// number (an order's as the customer knows it), date and total, whom it
+// is for and from.
+func quoteOrderValues(d Document) map[string]any {
+	v := map[string]any{"customer_name": d.Recipient.Name, "customer_first_name": d.CustomerFirstName,
+		"amount": Money(d.Gross, d.Currency, d.Language)}
+	if d.Kind == KindQuote {
+		v["quote_number"], v["quote_date"], v["valid_until"] = d.Number, Date(d.Date), ""
+		if d.ValidUntil != nil {
+			v["valid_until"] = Date(d.ValidUntil)
+		}
+	} else {
+		v["order_number"], v["order_date"] = d.Number, Date(d.Date)
+		if d.OrderNumber != "" {
+			v["order_number"] = d.OrderNumber
+		}
+	}
+	withSender(v, d)
+	return v
+}
+
+// withSender sets the shop's name, email and phone in v as the document
+// goes out (its sender identity), where they are set.
+func withSender(v map[string]any, d Document) {
+	for name, value := range map[string]string{"store_name": d.Sender.Name, "store_email": d.Sender.Email, "store_phone": d.Sender.Phone} {
+		if value != "" {
+			v[name] = value
+		}
+	}
 }
 
 // EmailPlaceholders is EmailValues with each value a workflow placeholder

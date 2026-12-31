@@ -599,8 +599,8 @@ components:
 
     Category:
       type: string
-      enum: [purchase, order_status, stock_info, tracking, custom, invoices]
-      description: invoices holds the emails sent with an invoice, a credit note or a payment reminder (#409).
+      enum: [purchase, order_status, stock_info, tracking, custom, invoices, quotes]
+      description: invoices holds the emails sent with an invoice, a credit note or a payment reminder, quotes those sent with a quote (#409).
 
     MessageTemplate:
       type: object
@@ -645,11 +645,12 @@ components:
           description: The built-in default this template was created from (can be reset to it); empty otherwise.
         sent_with:
           type: string
-          enum: [invoices]
+          enum: [invoices, quotes, orders]
           description: >-
-            Set for a template no automation rule sends (#409): the invoices
-            send it themselves -- by hand, by an order rule, planned or as a
-            reminder -- with the PDF attached. Left out otherwise.
+            Set for a template no automation rule sends (#409): the
+            invoices, the quotes or the sales orders send it themselves --
+            by hand, by an order rule, planned, as a reminder or when a
+            quote is signed -- with the PDF attached. Left out otherwise.
         preview_trigger:
           allOf: [{ $ref: '#/components/schemas/TriggerSubject' }]
           description: The trigger a template sent with the invoices previews with and takes its variables from; left out otherwise.
@@ -817,6 +818,10 @@ components:
             "start from the built-in text" fills a missing language with.
           additionalProperties:
             $ref: '#/components/schemas/TemplateText'
+        sent_with:
+          type: string
+          enum: [invoices, quotes, orders]
+          description: Set for a default no rule sends (#409) -- the invoices, quotes or sales orders send it -- so no new template starts from it. Left out otherwise.
 
     MessageTemplateDefaultListResponse:
       type: object
@@ -1147,6 +1152,10 @@ components:
         - documents.invoice.email_paid
         - documents.credit_note.email
         - documents.invoice.email_reminder
+        - documents.quote.email
+        - documents.quote.email_online
+        - documents.quote.email_signed
+        - documents.sales_order.email
 
     PreviewMessageTemplateRequest:
       type: object
@@ -1218,8 +1227,8 @@ components:
           description: The trigger carries a sales order, so order and customer variables are filled.
         sent_with:
           type: string
-          enum: [invoices]
-          description: Set for the emails the invoices send themselves (#409); no rule can fire on such a trigger.
+          enum: [invoices, quotes, orders]
+          description: Set for the emails the invoices, the quotes or the sales orders send themselves (#409); no rule can fire on such a trigger.
         variables:
           type: array
           items: { $ref: '#/components/schemas/TemplateVariable' }

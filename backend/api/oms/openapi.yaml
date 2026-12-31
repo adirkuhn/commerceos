@@ -404,7 +404,7 @@ paths:
     get:
       operationId: getSalesOrderEmail
       summary: The email the order confirmation is sent with unless changed
-      description: The billing address and the standard subject and message in the customer's language.
+      description: The billing address and the subject and message in the customer's language -- the Message Center's order confirmation template (#409).
       parameters:
         - $ref: '#/components/parameters/id'
       responses:
@@ -3406,6 +3406,10 @@ components:
         subject: { type: string }
         body: { type: string }
         language: { type: string }
+        template_key:
+          type: string
+          enum: [order_document]
+          description: The Message Center template the subject and body are from, where the shop edits them (#409).
 
     OrderEmailResponse:
       type: object

@@ -423,7 +423,7 @@ export function cancelSalesOrderSend(token: string, id: string, sendId: string):
 }
 
 /** The email the order confirmation is sent with unless changed. */
-export function salesOrderEmail(token: string, id: string): Promise<DocumentEmailStart & { language: string }> {
+export function salesOrderEmail(token: string, id: string): Promise<DocumentEmailStart & { language: string; template_key?: 'order_document' }> {
   return request(`${base()}/${encodeURIComponent(id)}/email`, token)
 }
 

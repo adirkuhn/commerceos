@@ -22,14 +22,14 @@ func (h *Handler) WithTemplateOverrides(o templateOverridesUC) *Handler {
 	return h
 }
 
-// documentEmailFields marks a template the invoices send themselves: what
-// sends it and the trigger it previews with.
+// documentEmailFields marks a template the documents send themselves:
+// what sends it and the trigger it previews with.
 func documentEmailFields(t mcDomain.MessageTemplate, out *genmc.MessageTemplate) {
-	trigger, ok := mcDomain.DocumentTriggerFor(t.DefaultKey)
+	trigger, sender, ok := mcDomain.DocumentTriggerFor(t.DefaultKey)
 	if !ok {
 		return
 	}
-	sentWith, subject := genmc.MessageTemplateSentWith(mcDomain.SentWithInvoices), genmc.TriggerSubject(trigger)
+	sentWith, subject := genmc.MessageTemplateSentWith(sender), genmc.TriggerSubject(trigger)
 	out.SentWith, out.PreviewTrigger = &sentWith, &subject
 }
 

@@ -20,9 +20,9 @@ export function StartFromSelect({ value, onChoose }: Props) {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    // The invoice emails are built in once each and sent by the invoices,
-    // not by a rule: no new template starts from one (#409).
-    api.listMessageTemplateDefaults(token ?? '').then(all => setDefaults(all.filter(d => d.category !== 'invoices')),
+    // The document emails are built in once each and sent by the
+    // documents, not by a rule: no new template starts from one (#409).
+    api.listMessageTemplateDefaults(token ?? '').then(all => setDefaults(all.filter(d => !d.sent_with)),
       err => setError(apiErrorText(err) ?? t('common:status.error')))
   }, [token, t])
 

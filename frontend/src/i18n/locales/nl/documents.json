@@ -142,7 +142,9 @@
     "failed": "Het kon niet worden verstuurd.",
     "sent": "Verstuurd",
     "planned": "E-mail ingepland",
-    "marked": "Gemarkeerd als verstuurd"
+    "marked": "Gemarkeerd als verstuurd",
+    "fromTemplate": "Uit het sjabloon in het Berichtencentrum.",
+    "editTemplate": "Daar bewerken"
   },
   "sends": {
     "title": "Versturen",

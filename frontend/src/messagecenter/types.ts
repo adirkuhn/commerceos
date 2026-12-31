@@ -1,7 +1,11 @@
 export type MessageChannel = 'email' | 'sms' | 'whatsapp'
 
-// invoices: the emails sent with an invoice, a credit note or a reminder (#409).
-export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom' | 'invoices'
+// invoices: the emails sent with an invoice, a credit note or a reminder;
+// quotes: those sent with a quote (#409).
+export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom' | 'invoices' | 'quotes'
+
+// What sends a template no rule sends (#409).
+export type SentWith = 'invoices' | 'quotes' | 'orders'
 
 // The languages a template has words in (#297 part 4).
 export type TemplateLanguage = 'en' | 'nl' | 'pt-BR'
@@ -42,8 +46,8 @@ export interface MessageTemplate {
   translations: Partial<Record<TemplateLanguage, TemplateText>>
   // The built-in default this template came from ('' when none).
   default_key?: string
-  // Set when no rule sends it: the invoices send it themselves (#409).
-  sent_with?: 'invoices'
+  // Set when no rule sends it: the invoices, quotes or orders do (#409).
+  sent_with?: SentWith
   // The trigger it previews with and takes its variables from.
   preview_trigger?: TriggerSubject
   // The workflows whose own text goes instead, in these languages.
@@ -100,6 +104,10 @@ export type TriggerSubject =
   | 'documents.invoice.email_paid'
   | 'documents.credit_note.email'
   | 'documents.invoice.email_reminder'
+  | 'documents.quote.email'
+  | 'documents.quote.email_online'
+  | 'documents.quote.email_signed'
+  | 'documents.sales_order.email'
 
 export type Operator = 'eq' | 'neq' | 'in' | 'gt' | 'lt'
 
@@ -160,8 +168,8 @@ export interface MessageTrigger {
   subject: TriggerSubject
   audience: 'customer' | 'staff'
   has_order: boolean
-  // Set for the emails the invoices send themselves: no rule fires on them.
-  sent_with?: 'invoices'
+  // Set for the emails the documents send themselves: no rule fires on them.
+  sent_with?: SentWith
   variables: TemplateVariable[]
   sample_data: Record<string, unknown>
 }
@@ -201,6 +209,8 @@ export interface MessageTemplateDefault {
   text_language?: string
   // The built-in words in every language.
   texts?: Partial<Record<TemplateLanguage, TemplateText>>
+  // Set when no rule sends it (#409): no new template starts from it.
+  sent_with?: SentWith
 }
 
 // Sent messages (GET /sent-emails): every email and WhatsApp message.

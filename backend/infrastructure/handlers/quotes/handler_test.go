@@ -151,7 +151,7 @@ func (s docStub) QuoteOnlineEmail(_ context.Context, id string) (*appdocuments.D
 	if s.err != nil {
 		return nil, s.err
 	}
-	return &appdocuments.DocumentEmail{To: []string{"jan@example.com"}, Subject: "Offerte Q-0007", Body: "Zie {link}", Language: "nl"}, nil
+	return &appdocuments.DocumentEmail{To: []string{"jan@example.com"}, Subject: "Offerte Q-0007", Body: "Zie {link}", Language: "nl", TemplateKey: "quote_online"}, nil
 }
 
 func (s docStub) PreviewQuote(_ context.Context, id string) (*appdocuments.PublicQuote, error) {

@@ -36,6 +36,9 @@ type DocumentEmail struct {
 	Subject  string
 	Body     string
 	Language string
+	// TemplateKey is the Message Center template the words are from
+	// (#409); "" for the standard words or a workflow's own.
+	TemplateKey string
 }
 
 // sendable is how one kind of document is sent and recorded.
@@ -91,12 +94,22 @@ func (s *Service) DocumentEmail(ctx context.Context, kind SendKind, id string) (
 	if err != nil {
 		return nil, fmt.Errorf("documentEmail: %w", err)
 	}
-	subject, body := documents.DefaultEmail(d)
 	var to []string
 	if d.RecipientEmail != "" {
 		to = []string{d.RecipientEmail}
 	}
-	return &DocumentEmail{To: to, Subject: subject, Body: body, Language: d.Language}, nil
+	out := &DocumentEmail{To: to, Language: d.Language}
+	if s.d.Emails == nil {
+		out.Subject, out.Body = documents.DefaultEmail(d)
+		return out, nil
+	}
+	out.TemplateKey = quoteOrderKey(k.source, false)
+	e, err := s.quoteOrderEmail(ctx, out.TemplateKey, d, "")
+	if err != nil {
+		return nil, fmt.Errorf("documentEmail: %w", err)
+	}
+	out.Subject, out.Body = e.Subject, e.Text
+	return out, nil
 }
 
 // SendDocument sends a quote or an order confirmation: emails it now,
@@ -306,7 +319,11 @@ func (s *Service) emailDocument(ctx context.Context, source mcDomain.SentEmailSo
 	if err != nil {
 		return nil, err
 	}
-	if link != "" {
+	msg, templated, err := s.quoteOrderMessage(ctx, source, d, msg, subject, body, link)
+	if err != nil {
+		return nil, err
+	}
+	if link != "" && !templated { // the template has its own button
 		look, err := s.emailLook(ctx)
 		if err != nil {
 			return nil, err

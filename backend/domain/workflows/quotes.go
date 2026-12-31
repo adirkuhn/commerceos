@@ -82,6 +82,13 @@ var (
 	}
 )
 
+// OwnQuoteEmail reports whether the workflow wrote its own subject or
+// message for quotes to answer online in lang; else they go with the
+// Message Center's template (#409).
+func (w Workflow) OwnQuoteEmail(lang string) bool {
+	return w.QuoteEmailSubjects[lang] != "" || w.QuoteEmailBodies[lang] != ""
+}
+
 // QuoteEmailSubject is the subject its quotes are sent with to be answered
 // online in lang: its own, else the standard one.
 func (w Workflow) QuoteEmailSubject(lang string) string {

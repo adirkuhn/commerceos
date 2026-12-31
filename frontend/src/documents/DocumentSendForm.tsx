@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import clsx from 'clsx'
 import { Plus, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
+import { TEMPLATES_PATH } from '../messagecenter/messageCenterPaths'
 import { apiErrorText } from '../api/apiErrorText'
 import { CodedApiError } from '../api/codedApiError'
 import { Dialog } from '../components/common/Dialog'
@@ -29,6 +31,9 @@ export interface DocumentEmailStart {
   subject: string
   body: string
   values?: Record<string, string>
+  // The Message Center template the words are from (#409); the form
+  // links to where the shop edits it.
+  template_key?: string
 }
 
 const MAX_RECIPIENTS = 10
@@ -76,6 +81,7 @@ export function DocumentSendForm({ title, initialTo, load, fallback, method: ini
   const { t } = useTranslation('documents')
   const [method, setMethod] = useState<DocumentSendMethod>(initialMethod)
   const [values, setValues] = useState<Record<string, string>>({})
+  const [fromTemplate, setFromTemplate] = useState(false)
   const [to, setTo] = useState<string[]>(initialTo.length > 0 ? initialTo : [''])
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
@@ -92,6 +98,7 @@ export function DocumentSendForm({ title, initialTo, load, fallback, method: ini
     load().then(e => {
       if (!live) return
       setValues(e.values ?? {})
+      setFromTemplate(!fallback && !!e.template_key)
       if (e.to.length > 0) setTo(e.to)
       setSubject(fallback?.subject ?? e.subject)
       setBody(fallback?.message ?? e.body)
@@ -194,6 +201,12 @@ export function DocumentSendForm({ title, initialTo, load, fallback, method: ini
               <p data-testid="send-preview-subject" className="text-xs font-semibold text-ink-2">{fillPlaceholders(subject, values)}</p>
               <p data-testid="send-preview" className="mt-1 text-xs text-ink-2 whitespace-pre-line">{fillPlaceholders(body, values)}</p>
             </div>
+          )}
+          {fromTemplate && (
+            <p className="text-2xs text-ink-4">
+              {t('sendForm.fromTemplate')}{' '}
+              <Link to={TEMPLATES_PATH} className="text-accent hover:underline">{t('sendForm.editTemplate')}</Link>
+            </p>
           )}
           {emailExtra}
           <fieldset className="space-y-1.5">

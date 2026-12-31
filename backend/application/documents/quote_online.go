@@ -159,8 +159,15 @@ func (s *Service) QuoteOnlineEmail(ctx context.Context, id string) (*DocumentEma
 	if d.RecipientEmail != "" {
 		to = []string{d.RecipientEmail}
 	}
-	return &DocumentEmail{To: to, Subject: documents.FillQuoteText(d, w.QuoteEmailSubject(d.Language), ""),
-		Body: documents.FillQuoteText(d, w.QuoteEmailBody(d.Language), ""), Language: d.Language}, nil
+	if s.d.Emails == nil || w.OwnQuoteEmail(d.Language) {
+		return &DocumentEmail{To: to, Subject: documents.FillQuoteText(d, w.QuoteEmailSubject(d.Language), ""),
+			Body: documents.FillQuoteText(d, w.QuoteEmailBody(d.Language), ""), Language: d.Language}, nil
+	}
+	e, err := s.quoteOrderEmail(ctx, mcDomain.DefaultQuoteOnline, d, linkPlaceholder)
+	if err != nil {
+		return nil, fmt.Errorf("quoteOnlineEmail: %w", err)
+	}
+	return &DocumentEmail{To: to, Subject: e.Subject, Body: e.Text, Language: d.Language, TemplateKey: mcDomain.DefaultQuoteOnline}, nil
 }
 
 // onlineQuote is a final quote that can be sent to be answered online,
@@ -418,10 +425,16 @@ func (s *Service) mailSigned(ctx context.Context, q *quotes.Quote, signer string
 	if shop := strings.TrimSpace(d.Sender.Email); shop != "" && !strings.EqualFold(shop, signer) {
 		to = append(to, shop)
 	}
-	subject, body := documents.SignedQuoteEmail(d)
+	subject, body, html, err := s.signedQuoteMessage(ctx, d)
+	if err != nil {
+		return err
+	}
 	msg, err := checkSend(SendInput{To: signer, Subject: subject, Message: body})
 	if err != nil {
 		return err
+	}
+	if html != "" {
+		msg.HTMLBody, msg.Body = html, body
 	}
 	msg.Attachments = []messaging.Attachment{{Filename: pdf.Name, ContentType: "application/pdf", Data: pdf.Data}}
 	msg = fromSender(msg, d.Sender)
