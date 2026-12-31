@@ -8,9 +8,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	appnotifications "github.com/adirkuhn/commerceos/application/notifications"
 	integrationsDomain "github.com/adirkuhn/commerceos/domain/integrations"
 	"github.com/adirkuhn/commerceos/domain/locale"
+	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
 	notificationsDomain "github.com/adirkuhn/commerceos/domain/notifications"
 	settingsDomain "github.com/adirkuhn/commerceos/domain/settings"
@@ -51,7 +53,7 @@ func emailInput() appnotifications.SendNotificationEmailInput {
 
 func TestSendNotificationEmail_sendsOneEmailPerRecipient(t *testing.T) {
 	client := &recordingClient{}
-	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "https://commerceos.example.nl", &stubTenantLanguage{})
+	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "https://commerceos.example.nl", &stubTenantLanguage{}, &messagecentertest.BuiltIn{})
 
 	require.NoError(t, uc.Execute(tctx(), emailInput()))
 
@@ -67,7 +69,7 @@ func TestSendNotificationEmail_sendsOneEmailPerRecipient(t *testing.T) {
 
 func TestSendNotificationEmail_noLinkNoButton(t *testing.T) {
 	client := &recordingClient{}
-	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "https://commerceos.example.nl", &stubTenantLanguage{})
+	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "https://commerceos.example.nl", &stubTenantLanguage{}, &messagecentertest.BuiltIn{})
 	in := emailInput()
 	in.Link = ""
 
@@ -78,11 +80,11 @@ func TestSendNotificationEmail_noLinkNoButton(t *testing.T) {
 
 func TestSendNotificationEmail_propagatesErrors(t *testing.T) {
 	t.Run("connections", func(t *testing.T) {
-		uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{err: errBoom}, "secret", unusedFactory{}, &recordingClient{}, "", &stubTenantLanguage{})
+		uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{err: errBoom}, "secret", unusedFactory{}, &recordingClient{}, "", &stubTenantLanguage{}, &messagecentertest.BuiltIn{})
 		assert.True(t, errors.Is(uc.Execute(tctx(), emailInput()), errBoom))
 	})
 	t.Run("send", func(t *testing.T) {
-		uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, &recordingClient{err: errBoom}, "", &stubTenantLanguage{})
+		uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, &recordingClient{err: errBoom}, "", &stubTenantLanguage{}, &messagecentertest.BuiltIn{})
 		assert.True(t, errors.Is(uc.Execute(tctx(), emailInput()), errBoom))
 	})
 }
@@ -102,7 +104,7 @@ func (s *stubTenantLanguage) Execute(context.Context) (*settingsDomain.TenantSet
 func TestSendNotificationEmail_translatedTypeUsesTheCompanyLanguage(t *testing.T) {
 	client := &recordingClient{}
 	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "https://commerceos.example.nl",
-		&stubTenantLanguage{lang: locale.Dutch})
+		&stubTenantLanguage{lang: locale.Dutch}, &messagecentertest.BuiltIn{})
 
 	err := uc.Execute(tctx(), appnotifications.SendNotificationEmailInput{
 		Recipients: []string{"ops@example.nl"}, Type: notificationsDomain.TypeImportFailed, Params: map[string]any{"error": "Woo <500>"},
@@ -115,13 +117,13 @@ func TestSendNotificationEmail_translatedTypeUsesTheCompanyLanguage(t *testing.T
 	assert.Contains(t, m.HTMLBody, "Woo &lt;500&gt;")
 	assert.Contains(t, m.HTMLBody, "Openen in CommerceOS")
 	assert.Contains(t, m.HTMLBody, "meldingsinstellingen")
-	assert.Equal(t, "Woo <500>", m.Body, "plain-text part translated too")
+	assert.Contains(t, m.Body, "Import mislukt\n\nWoo <500>\n\nOpenen in CommerceOS: https://commerceos.example.nl/sync-log", "plain-text part translated too")
 }
 
 func TestSendNotificationEmail_untranslatedTypeKeepsItsTextWithTranslatedChrome(t *testing.T) {
 	client := &recordingClient{}
 	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "",
-		&stubTenantLanguage{lang: locale.Portuguese})
+		&stubTenantLanguage{lang: locale.Portuguese}, &messagecentertest.BuiltIn{})
 
 	require.NoError(t, uc.Execute(tctx(), appnotifications.SendNotificationEmailInput{
 		Recipients: []string{"ops@example.nl"}, Type: "something.new", Subject: "Hello", Body: "World",
@@ -133,7 +135,33 @@ func TestSendNotificationEmail_untranslatedTypeKeepsItsTextWithTranslatedChrome(
 
 func TestSendNotificationEmail_languageErrorPropagates(t *testing.T) {
 	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, &recordingClient{}, "",
-		&stubTenantLanguage{err: errBoom})
+		&stubTenantLanguage{err: errBoom}, &messagecentertest.BuiltIn{})
 
 	assert.ErrorIs(t, uc.Execute(tctx(), emailInput()), errBoom)
+}
+
+// #409: the email is the shop's Message Center template "Team
+// notification", in the company language, with the notification's words.
+func TestSendNotificationEmail_isTheMessageCenterTemplate(t *testing.T) {
+	emails := &messagecentertest.BuiltIn{}
+	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, &recordingClient{}, "https://commerceos.example.nl",
+		&stubTenantLanguage{lang: locale.Dutch}, emails)
+
+	require.NoError(t, uc.Execute(tctx(), appnotifications.SendNotificationEmailInput{
+		Recipients: []string{"a@example.nl", "b@example.nl"}, Type: "something.new", Subject: "Hello", Body: "World", Link: "/sync-log",
+	}))
+
+	require.Len(t, emails.Asked, 1, "written once for every recipient")
+	assert.Equal(t, mcDomain.DefaultStaffNotification, emails.Asked[0].Key)
+	assert.Equal(t, locale.Dutch, emails.Asked[0].Lang)
+	assert.Equal(t, map[string]any{"title": "Hello", "message": "World", "link": "https://commerceos.example.nl/sync-log"}, emails.Asked[0].Values)
+}
+
+func TestSendNotificationEmail_templateErrorSendsNothing(t *testing.T) {
+	client := &recordingClient{}
+	uc := appnotifications.NewSendNotificationEmailUseCase(newMockGormDB(t), &stubConnLister{}, "secret", unusedFactory{}, client, "",
+		&stubTenantLanguage{}, &messagecentertest.BuiltIn{Err: errBoom})
+
+	assert.ErrorIs(t, uc.Execute(tctx(), emailInput()), errBoom)
+	assert.Empty(t, client.sent)
 }

@@ -1,7 +1,6 @@
 package notifications_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,14 +59,4 @@ func TestRender_unsetLanguageIsEnglish(t *testing.T) {
 	en, _ := notifications.TypeImportStarted.Render(locale.English, nil)
 	unset, _ := notifications.TypeImportStarted.Render("", nil)
 	assert.Equal(t, en, unset)
-}
-
-func TestEmailTexts_inEveryLanguage(t *testing.T) {
-	for _, lang := range languages {
-		e := notifications.EmailTextsFor(lang)
-		assert.True(t, strings.HasPrefix(e.SubjectPrefix, "CommerceOS"), lang)
-		assert.NotEmpty(t, e.OpenLink, lang)
-		assert.NotEmpty(t, e.Footer, lang)
-	}
-	assert.NotEqual(t, notifications.EmailTextsFor(locale.English).Footer, notifications.EmailTextsFor(locale.Dutch).Footer)
 }
