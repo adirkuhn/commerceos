@@ -17,6 +17,7 @@ import (
 	genmc "github.com/adirkuhn/commerceos/api/messagecenter"
 	appmc "github.com/adirkuhn/commerceos/application/messagecenter"
 	appsettings "github.com/adirkuhn/commerceos/application/settings"
+	appworkflows "github.com/adirkuhn/commerceos/application/workflows"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -75,6 +76,7 @@ type Handler struct {
 
 	getReadReceiptSettings    getReadReceiptSettingsUC
 	trackingSettings          trackingSettingsUC
+	overrides                 templateOverridesUC
 	emailLook                 emailLookUC
 	updateReadReceiptSettings updateReadReceiptSettingsUC
 	listTemplates             listMessageTemplatesUC
@@ -196,6 +198,7 @@ func Register(rg gin.IRouter, db *gorm.DB, storage pmsDomain.FileStorage, mailer
 		appmc.NewUpdateReadReceiptSettingsUseCase(db, receiptSettings, outboxRepo, mailer, mailbox),
 	)
 	h.WithTrackingSettings(appmc.NewTrackingSettingsUseCase(db, repositories.NewTrackingSettingsRepo(), outboxRepo))
+	h.WithTemplateOverrides(appmc.NewTemplateOverridesUseCase(appworkflows.NewService(db, repositories.NewWorkflowRepo(db), outboxRepo)))
 	genmc.RegisterHandlers(rg, h)
 }
 
@@ -208,6 +211,7 @@ func (h *Handler) ListMessageTemplates(c *gin.Context) {
 	for i, t := range templates {
 		out[i] = toGenTemplate(t)
 	}
+	h.withOverrides(c.Request.Context(), out)
 	middleware.OK(c, out)
 }
 
@@ -317,6 +321,10 @@ func (h *Handler) ListMessageTriggers(c *gin.Context) {
 			Subject: genmc.TriggerSubject(t.Subject), Audience: genmc.MessageTriggerAudience(t.Audience.Kind),
 			HasOrder: t.OrderIDField != "", Variables: toGenVariables(t.Variables()), SampleData: t.SampleData(),
 		}
+		if t.SentWith != "" {
+			sentWith := genmc.MessageTriggerSentWith(t.SentWith)
+			out[i].SentWith = &sentWith
+		}
 	}
 	middleware.OK(c, out)
 }
@@ -396,12 +404,14 @@ func toGenChannels(t mcDomain.MessageTemplate) []genmc.Channel {
 }
 
 func toGenTemplate(t mcDomain.MessageTemplate) genmc.MessageTemplate {
-	return genmc.MessageTemplate{
+	out := genmc.MessageTemplate{
 		Id: t.ID, Name: t.Name, Category: genmc.Category(t.Category), Channels: toGenChannels(t),
 		Subject: t.Subject, Body: t.Body, TextBody: t.TextBody, Design: designMap(t.Design), DefaultKey: t.DefaultKey,
 		TextLanguage: string(t.TextLanguage), Translations: toGenTexts(t.Translations),
 		Enabled: t.Enabled, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 	}
+	documentEmailFields(t, &out)
+	return out
 }
 
 // toGenTexts is a template's words by language, the missing ones left out.
