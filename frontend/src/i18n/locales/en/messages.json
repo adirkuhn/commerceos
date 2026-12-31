@@ -7,7 +7,8 @@
     "quotes": "Quotes",
     "stock_info": "Stock info",
     "tracking": "Tracking",
-    "account": "Customer account"
+    "account": "Customer account",
+    "suppliers": "Suppliers"
   },
   "channel": {
     "email": "Email",
@@ -308,14 +309,16 @@
       "orders": "Sent with the orders",
       "quotes": "Sent with the quotes",
       "storefront": "Sent by the shop's site",
-      "customers": "Sent from the customer pages"
+      "customers": "Sent from the customer pages",
+      "purchase_orders": "Sent from the purchase orders"
     },
     "sentWithHint": {
       "invoices": "The invoices send this email themselves -- by hand, by an order rule, planned or as a reminder -- with the PDF attached. No rule is needed and it cannot be switched off here.",
       "orders": "The sales orders send this email themselves when you send an order's confirmation, by hand or planned, with the PDF attached. No rule is needed and it cannot be switched off here.",
       "quotes": "The quotes send this email themselves -- by hand, planned, or when a customer signs one online -- with the PDF attached. No rule is needed and it cannot be switched off here.",
       "storefront": "The shop's site sends this email itself -- when a shopper asks for a sign-in link or subscribes to the newsletter -- with its link. No rule is needed and it cannot be switched off here.",
-      "customers": "The customer pages send this email themselves -- when a customer's email address changes or a customer asks for a WhatsApp link -- with its link. No rule is needed and it cannot be switched off here."
+      "customers": "The customer pages send this email themselves -- when a customer's email address changes or a customer asks for a WhatsApp link -- with its link. No rule is needed and it cannot be switched off here.",
+      "purchase_orders": "A purchase order's page sends this email itself when you email a supplier its missing, damaged or lost items. No rule is needed and it cannot be switched off here."
     },
     "startBlank": "Blank",
     "startBlankHint": "Write the message yourself.",
@@ -354,7 +357,8 @@
     "newsletterConfirmation": "Newsletter confirmation",
     "emailChangeConfirm": "New email address: confirm",
     "emailChangedNotice": "Email address changed",
-    "whatsAppLink": "WhatsApp confirmation link"
+    "whatsAppLink": "WhatsApp confirmation link",
+    "supplierIssues": "Supplier issues email"
   },
   "whatsapp": {
     "deleteChat": "Delete chat",
@@ -407,6 +411,7 @@
     "invoices": "Invoices",
     "quotes": "Quotes",
     "account": "Customer account",
+    "suppliers": "Suppliers",
     "stock": "Stock",
     "other": "Other"
   },
@@ -416,6 +421,7 @@
     "invoices": "Invoices, credit notes and reminders",
     "quotes": "Quotes to read, answer and sign",
     "account": "Sign-in, newsletter, email address and WhatsApp links",
+    "suppliers": "Missing, damaged and lost items to claim",
     "stock": "Low stock and close-to-expiry, to your team",
     "other": "Your own templates"
   }

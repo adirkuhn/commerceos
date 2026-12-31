@@ -23,9 +23,17 @@ So do the emails about a customer's account, sent by the shop's site or the cust
 | Email address changed | Customer account | to the old address, once the shop approved the change |
 | WhatsApp confirmation link | Customer account | a customer asking for shipment updates on WhatsApp; the link confirms their number |
 
+And the email to a supplier about a purchase order's missing, damaged and lost items, in the shop's language:
+
+| Template | Category | Goes with |
+|---|---|---|
+| Supplier issues | Suppliers | a purchase order's issues, emailed (or copied) from its page; the items grouped by kind, each in the supplier's own words |
+
+The purchase order's page starts the email and the copied text from it, for the issues you picked. Sent unchanged, it goes as the template, in the shop's look; changed, as you wrote it, in the shop's frame.
+
 How long a link works (`{{minutes}}`, `{{days}}`, `{{hours}}`) comes from the link itself, so the text always says the truth. The sent-message history keeps these emails without their working links.
 
-Every shop gets them, in English, Dutch and Portuguese. No automation rule sends them: the documents send them, by hand, by an order rule, planned, from a recurring invoice, as a reminder, in a bulk send or when a quote is signed; the shop's site and the customer pages send the account emails. So they have no *Enabled* switch, a rule cannot use them, and no new template starts from one.
+Every shop gets them, in English, Dutch and Portuguese. No automation rule sends them: the documents send them, by hand, by an order rule, planned, from a recurring invoice, as a reminder, in a bulk send or when a quote is signed; the shop's site and the customer pages send the account emails, a purchase order's page the supplier issues. So they have no *Enabled* switch, a rule cannot use them, and no new template starts from one.
 
 ## What they say
 
@@ -40,11 +48,12 @@ The variables:
 - Newsletter confirmation: `confirm_link`, `unsubscribe_link`, `days`; `store_name` is the shop's site's name.
 - New email address: `customer_first_name`, `new_email`, `link`, `hours`. Email address changed: `customer_first_name`, `new_email`.
 - WhatsApp confirmation link: `customer_first_name`, `link`, `hours`.
+- Supplier issues: `supplier_name`, `po_ref` (`#` and the start of the order's id), `order_date`; per kind `has_missing`/`missing_items`, `has_damaged`/`damaged_items`, `has_lost`/`lost_items`, each item with `quantity`, `item`, `supplier_code`, `reason`, and a missing one with `ordered` and `received`.
 - All: the shop's `store_name`, `store_email` and `store_phone`.
 
 ## Topics
 
-Message Center ▸ *Templates* lists every template under its topic: Orders (confirmations, status changes, refunds, changed items), Shipping, Invoices, Quotes, Customer account, Stock and Other (your own). The buttons above the list show one topic; the address keeps it (`?topic=account`), so a refresh or a shared link opens the same list.
+Message Center ▸ *Templates* lists every template under its topic: Orders (confirmations, status changes, refunds, changed items), Shipping, Invoices, Quotes, Customer account, Suppliers, Stock and Other (your own). The buttons above the list show one topic; the address keeps it (`?topic=account`), so a refresh or a shared link opens the same list.
 
 ## A workflow's own text
 

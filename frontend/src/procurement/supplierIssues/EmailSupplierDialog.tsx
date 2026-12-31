@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router-dom'
 import { Dialog } from '../../components/common/Dialog'
 import { apiErrorText } from '../../api/apiErrorText'
+import { TEMPLATES_PATH } from '../../messagecenter/messageCenterPaths'
 import type { EmailSupplierIssuesInput, EmailSupplierIssuesResult, SupplierIssueRef } from '../types'
 
 interface EmailSupplierDialogProps {
@@ -18,8 +20,9 @@ interface EmailSupplierDialogProps {
 
 const FIELD = 'w-full rounded-lg border border-line bg-raised px-3 py-2 text-xs text-ink'
 
-// The message is prefilled from the issue list and stays editable: it goes
-// out as typed (plain text).
+// The message is prefilled with the shop's Message Center template for the
+// issues (#409) and stays editable: sent unchanged it goes as the template,
+// changed it goes as typed (plain text) in the shop's frame.
 export function EmailSupplierDialog({ initialTo, initialSubject, initialBody, issues, onSend, onSent, onClose }: EmailSupplierDialogProps) {
   const { t } = useTranslation(['procurement', 'common'])
   const [to, setTo] = useState(initialTo)
@@ -64,6 +67,10 @@ export function EmailSupplierDialog({ initialTo, initialSubject, initialBody, is
             <span className="text-2xs font-medium text-ink-3">{t('supplierIssues.email.body')}</span>
             <textarea required rows={14} maxLength={20000} value={body} onChange={e => setBody(e.target.value)} className={`${FIELD} font-mono leading-relaxed`} />
           </label>
+          <p className="text-2xs text-ink-4">
+            {t('supplierIssues.email.fromTemplate')}{' '}
+            <Link to={TEMPLATES_PATH} className="text-accent hover:underline">{t('supplierIssues.email.editTemplate')}</Link>
+          </p>
           <p className="text-2xs text-ink-4">{t('supplierIssues.email.claimHint')}</p>
           {error && <p role="alert" className="text-2xs text-danger bg-red-50 dark:bg-red-500/10 rounded-lg px-2 py-1.5">{error}</p>}
         </div>

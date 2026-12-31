@@ -1,4 +1,4 @@
-<!-- source: 8a5787b3754d -->
+<!-- source: 0b7dca73c243 -->
 # E-mails de documentos e de conta
 
 Faturas, notas de crédito, lembretes de pagamento, orçamentos e confirmações de pedido vão por e-mail com os seus próprios modelos da Central de mensagens, na [aparência dos e-mails](email-look.md) da loja, com o PDF em anexo (e o arquivo UBL de uma fatura quando você pede). Central de mensagens ▸ *Modelos*:
@@ -24,9 +24,17 @@ O mesmo vale para os e-mails sobre a conta de um cliente, enviados pelo site da 
 | E-mail alterado | Conta do cliente | para o endereço antigo, quando a loja aprova a troca |
 | Link de confirmação do WhatsApp | Conta do cliente | um cliente pedindo as atualizações do envio pelo WhatsApp; o link confirma o número |
 
+E o e-mail a um fornecedor sobre os itens faltando, danificados e perdidos de um pedido de compra, no idioma da loja:
+
+| Modelo | Categoria | Vai com |
+|---|---|---|
+| Problemas com o fornecedor | Fornecedores | os problemas de um pedido de compra, enviados por e-mail (ou copiados) da sua página; os itens agrupados por tipo, cada um nas palavras do próprio fornecedor |
+
+A página do pedido de compra começa o e-mail e o texto copiado por ele, para os problemas que você escolheu. Enviado sem mudanças, vai como o modelo, na aparência da loja; alterado, vai como você escreveu, na moldura da loja.
+
 Quanto tempo um link vale (`{{minutes}}`, `{{days}}`, `{{hours}}`) vem do próprio link, então o texto sempre diz a verdade. O histórico de mensagens enviadas guarda esses e-mails sem os links que funcionam.
 
-Toda loja recebe todos, em inglês, holandês e português. Nenhuma regra de automação os envia: os próprios documentos os enviam, à mão, por uma regra de pedido, agendados, de uma fatura recorrente, como lembrete, num envio em lote ou quando um orçamento é assinado; o site da loja e as páginas de clientes enviam os e-mails de conta. Por isso não têm o botão *Ativado*, uma regra não pode usá-los e nenhum modelo novo começa de um deles.
+Toda loja recebe todos, em inglês, holandês e português. Nenhuma regra de automação os envia: os próprios documentos os enviam, à mão, por uma regra de pedido, agendados, de uma fatura recorrente, como lembrete, num envio em lote ou quando um orçamento é assinado; o site da loja e as páginas de clientes enviam os e-mails de conta, a página de um pedido de compra os problemas com o fornecedor. Por isso não têm o botão *Ativado*, uma regra não pode usá-los e nenhum modelo novo começa de um deles.
 
 ## O que dizem
 
@@ -41,11 +49,12 @@ As variáveis:
 - Confirmação da newsletter: `confirm_link`, `unsubscribe_link`, `days`; `store_name` é o nome do site da loja.
 - Novo e-mail: `customer_first_name`, `new_email`, `link`, `hours`. E-mail alterado: `customer_first_name`, `new_email`.
 - Link de confirmação do WhatsApp: `customer_first_name`, `link`, `hours`.
+- Problemas com o fornecedor: `supplier_name`, `po_ref` (`#` e o começo do id do pedido), `order_date`; por tipo `has_missing`/`missing_items`, `has_damaged`/`damaged_items`, `has_lost`/`lost_items`, cada item com `quantity`, `item`, `supplier_code`, `reason`, e um faltando com `ordered` e `received`.
 - Todos: da loja `store_name`, `store_email` e `store_phone`.
 
 ## Assuntos
 
-Central de mensagens ▸ *Modelos* lista cada modelo sob o seu assunto: Pedidos (confirmações, mudanças de status, reembolsos, itens alterados), Envio, Faturas, Orçamentos, Conta do cliente, Estoque e Outros (os seus). Os botões acima da lista mostram um assunto; o endereço o guarda (`?topic=account`), então recarregar ou compartilhar o link abre a mesma lista.
+Central de mensagens ▸ *Modelos* lista cada modelo sob o seu assunto: Pedidos (confirmações, mudanças de status, reembolsos, itens alterados), Envio, Faturas, Orçamentos, Conta do cliente, Fornecedores, Estoque e Outros (os seus). Os botões acima da lista mostram um assunto; o endereço o guarda (`?topic=account`), então recarregar ou compartilhar o link abre a mesma lista.
 
 ## O texto próprio de um fluxo
 

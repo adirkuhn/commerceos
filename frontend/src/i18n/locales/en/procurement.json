@@ -305,17 +305,10 @@
       "print": "Print / PDF",
       "email": "Email supplier"
     },
-    "message": {
-      "subject": "Problems with purchase order {{ref}}",
-      "greeting": "Hello {{name}},",
-      "greetingNoName": "Hello,",
-      "intro": "We found these problems with purchase order {{ref}} of {{date}}:",
-      "line": "- {{qty}} × {{item}}",
-      "yourCode": "(your code {{code}})",
-      "closing": "Please send us a credit note or the replacement items.",
-      "signOff": "Kind regards"
-    },
     "email": {
+      "textFailed": "The supplier email could not be written. Reload the page.",
+      "fromTemplate": "From the Message Center template.",
+      "editTemplate": "Edit the template",
       "title": "Email supplier",
       "to": "To",
       "subject": "Subject",

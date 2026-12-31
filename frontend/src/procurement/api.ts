@@ -9,6 +9,7 @@ import type {
   SupplierIssueList, SupplierIssue, SupplierIssueRef, SupplierIssueStatus,
   EmailSupplierIssuesInput, EmailSupplierIssuesResult,
   APIResponse,
+  SupplierIssuesEmail,
 } from './types'
 import { CodedApiError } from '../api/codedApiError'
 import { appEnv } from '../config/appEnv'
@@ -181,6 +182,13 @@ export function updateSupplierIssueStatus(
   return request<SupplierIssue>(`${base()}/purchase-orders/${purchaseOrderId}/supplier-issues/${ref.source}/${ref.source_id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status, note }),
+  }, token)
+}
+
+export function composeSupplierIssuesEmail(token: string, purchaseOrderId: string, issues: SupplierIssueRef[]): Promise<SupplierIssuesEmail> {
+  return request<SupplierIssuesEmail>(`${base()}/purchase-orders/${purchaseOrderId}/supplier-issues/email-text`, {
+    method: 'POST',
+    body: JSON.stringify({ issues }),
   }, token)
 }
 
