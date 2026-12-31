@@ -240,7 +240,8 @@ export default function MessageTemplatesPanel() {
             )}
             {groups.flatMap(g => [
               <tr key={`topic-${g.topic}`} className="bg-sunken/60">
-                <th colSpan={5} scope="rowgroup" id={`topic-${g.topic}`} className="px-3 pt-4 pb-1.5 text-left">
+                {/* role: Chromium exposes a rowgroup header as a plain cell. */}
+                <th colSpan={5} scope="rowgroup" role="rowheader" id={`topic-${g.topic}`} className="px-3 pt-4 pb-1.5 text-left">
                   <span className="text-xs font-semibold text-ink-2">{t(`topic.${g.topic}`)}</span>
                   <span className="ml-2 text-2xs font-normal text-ink-4">{t(`topicHint.${g.topic}`)}</span>
                 </th>
