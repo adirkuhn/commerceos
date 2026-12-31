@@ -57,7 +57,8 @@
     "shopNumber": "WhatsApp number",
     "assistant": "WhatsApp assistant",
     "assistantOn": "WhatsApp assistant on",
-    "assistantOff": "WhatsApp assistant off: messages are not answered"
+    "assistantOff": "WhatsApp assistant off: messages are not answered",
+    "paymentWebhook": "Webhook"
   },
   "connect": {
     "connecting": "Connecting…",
@@ -159,6 +160,8 @@
     "title": "Connected integrations"
   },
   "payment": {
+    "autoFailed": "CommerceOS could not set up the webhook itself: {{reason}}",
+    "orByHand": "Or register it by hand:",
     "publishableKey": "Publishable key",
     "publishableKeyHint": "Optional — required only to offer an embedded card form at checkout instead of a hosted payment link.",
     "registerWebhook": "Connected! Register this URL as a webhook endpoint in {{dashboard}}, then paste the signing secret it gives you below.",
@@ -167,10 +170,16 @@
     "revolutWebhookHint": "Revolut Business → Merchant API → Webhooks",
     "secretKey": "Secret key",
     "secretSaved": "Webhook secret saved.",
+    "setUpAuto": "Set up automatically",
+    "settingUp": "Setting up…",
     "signingSecret": "{{provider}} webhook signing secret",
     "skip": "Skip for now",
     "stripeKeyHint": "From your Stripe Dashboard → Developers → API keys.",
-    "stripeWebhookHint": "Stripe Dashboard → Developers → Webhooks"
+    "stripeWebhookHint": "Stripe Dashboard → Developers → Webhooks",
+    "webhookIntro": "{{provider}} tells CommerceOS about payments through a webhook. CommerceOS creates it with this connection's key; an earlier one for the same address is replaced.",
+    "webhookRegistered": "Connected! CommerceOS set up the {{provider}} webhook itself, so there is nothing left to do.",
+    "webhookSetUp": "Webhook set up. {{provider}} now sends payment events to CommerceOS.",
+    "webhookTitle": "{{provider}} webhook"
   },
   "postnl": {
     "apiKey": "API key",

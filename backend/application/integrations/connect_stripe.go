@@ -42,6 +42,11 @@ type ConnectStripeInput struct {
 type ConnectStripeResult struct {
 	Connection *integrationsDomain.Connection
 	WebhookURL string
+	// WebhookRegistered: CommerceOS created the webhook at Stripe and saved
+	// its signing secret (#413); else WebhookErrorCode says why not, and
+	// the merchant registers WebhookURL by hand.
+	WebhookRegistered bool
+	WebhookErrorCode  string
 }
 
 // ConnectStripeUseCase saves a Stripe secret key encrypted, same
@@ -52,6 +57,14 @@ type ConnectStripeUseCase struct {
 	outboxRepo       outbox.Repository
 	encryptionSecret string
 	publicAPIBaseURL string
+	webhooks         paymentWebhookRegistration
+}
+
+// WithWebhookRegistration makes Execute create the webhook at Stripe
+// once connected (#413).
+func (uc *ConnectStripeUseCase) WithWebhookRegistration(r paymentWebhookRegistration) *ConnectStripeUseCase {
+	uc.webhooks = r
+	return uc
 }
 
 func NewConnectStripeUseCase(db *gorm.DB, connRepo integrationsDomain.ConnectionRepository, outboxRepo outbox.Repository, encryptionSecret, publicAPIBaseURL string) *ConnectStripeUseCase {
@@ -98,8 +111,11 @@ func (uc *ConnectStripeUseCase) Execute(ctx context.Context, in ConnectStripeInp
 	if err != nil {
 		return nil, fmt.Errorf("connectStripe: %w", err)
 	}
+	registered, code := registerWebhookAfterConnect(ctx, uc.webhooks, conn.ID)
 	return &ConnectStripeResult{
-		Connection: &conn,
-		WebhookURL: providerWebhookIngestURL(uc.publicAPIBaseURL, tenantID, integrationsDomain.ProviderStripe),
+		Connection:        &conn,
+		WebhookURL:        providerWebhookIngestURL(uc.publicAPIBaseURL, tenantID, integrationsDomain.ProviderStripe),
+		WebhookRegistered: registered,
+		WebhookErrorCode:  code,
 	}, nil
 }

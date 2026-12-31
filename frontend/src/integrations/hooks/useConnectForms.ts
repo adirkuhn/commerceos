@@ -58,8 +58,17 @@ export interface EmailConnectFormState {
   connect: SubmitHandler
 }
 
+export interface PaymentWebhook {
+  connectionId: string
+  url: string
+  // Set up at the provider by CommerceOS (#413): nothing left to paste.
+  registered: boolean
+  // Why it was not, when not.
+  errorCode?: string
+}
+
 export interface PaymentWebhookState {
-  webhook: { connectionId: string; url: string } | null
+  webhook: PaymentWebhook | null
   secret: string
   setSecret: (v: string) => void
   save: SubmitHandler
@@ -115,7 +124,7 @@ export function useConnectForms(token: string, onConnected: () => void, onClose:
   // Reversed from WhatsApp's flow (there we generate the secret) since
   // Stripe/Revolut generate their own when a webhook endpoint is registered
   // in their dashboard.
-  const [paymentWebhook, setPaymentWebhook] = useState<{ connectionId: string; url: string } | null>(null)
+  const [paymentWebhook, setPaymentWebhook] = useState<PaymentWebhook | null>(null)
   const [paymentWebhookSecret, setPaymentWebhookSecret] = useState('')
   const [savingPaymentWebhookSecret, setSavingPaymentWebhookSecret] = useState(false)
   const [paymentWebhookSecretError, setPaymentWebhookSecretError] = useState('')
@@ -139,10 +148,10 @@ export function useConnectForms(token: string, onConnected: () => void, onClose:
       }
     }
 
-  const connectPayment = (connectFn: () => Promise<{ connection: { id: string }; webhook_url: string }>) =>
+  const connectPayment = (connectFn: () => Promise<api.ConnectPaymentProviderResult>) =>
     submit(async () => {
-      const { connection, webhook_url } = await connectFn()
-      setPaymentWebhook({ connectionId: connection.id, url: webhook_url })
+      const { connection, webhook_url, webhook_registered, webhook_error_code } = await connectFn()
+      setPaymentWebhook({ connectionId: connection.id, url: webhook_url, registered: webhook_registered, errorCode: webhook_error_code })
       onConnected()
     }, i18next.t('integrations:connect.failed'))
 

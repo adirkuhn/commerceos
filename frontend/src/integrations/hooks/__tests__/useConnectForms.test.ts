@@ -61,12 +61,12 @@ describe('useConnectForms', () => {
   })
 
   it('Stripe connect switches to the webhook step, then saves the pasted secret', async () => {
-    vi.mocked(api.connectStripe).mockResolvedValue({ connection: conn('s1'), webhook_url: 'https://stripe-hook' })
+    vi.mocked(api.connectStripe).mockResolvedValue({ connection: conn('s1'), webhook_url: 'https://stripe-hook', webhook_registered: false, webhook_error_code: 'PAYMENT_WEBHOOK_PERMISSION' })
     vi.mocked(api.setWebhookSecret).mockResolvedValue({ connection_id: 's1', webhook_secret: 'whsec' })
     const { hook } = setup()
     act(() => hook.result.current.stripe.setSecretKey('sk'))
     await act(() => hook.result.current.stripe.connect(event()))
-    expect(hook.result.current.paymentWebhook.webhook).toEqual({ connectionId: 's1', url: 'https://stripe-hook' })
+    expect(hook.result.current.paymentWebhook.webhook).toEqual({ connectionId: 's1', url: 'https://stripe-hook', registered: false, errorCode: 'PAYMENT_WEBHOOK_PERMISSION' })
 
     act(() => hook.result.current.paymentWebhook.setSecret('whsec'))
     await act(() => hook.result.current.paymentWebhook.save(event()))
@@ -75,13 +75,21 @@ describe('useConnectForms', () => {
   })
 
   it('surfaces a webhook-secret save failure', async () => {
-    vi.mocked(api.connectRevolut).mockResolvedValue({ connection: conn('r1'), webhook_url: 'u' })
+    vi.mocked(api.connectRevolut).mockResolvedValue({ connection: conn('r1'), webhook_url: 'u', webhook_registered: false })
     vi.mocked(api.setWebhookSecret).mockRejectedValue(new Error('nope'))
     const { hook } = setup()
     await act(() => hook.result.current.revolut.connect(event()))
     await act(() => hook.result.current.paymentWebhook.save(event()))
     expect(hook.result.current.paymentWebhook.error).toBe('nope')
     expect(hook.result.current.paymentWebhook.saving).toBe(false)
+  })
+
+  // #413: the backend set the webhook up at the provider itself.
+  it('Stripe connect knows when the webhook was set up for it', async () => {
+    vi.mocked(api.connectStripe).mockResolvedValue({ connection: conn('s2'), webhook_url: 'u', webhook_registered: true })
+    const { hook } = setup()
+    await act(() => hook.result.current.stripe.connect(event()))
+    expect(hook.result.current.paymentWebhook.webhook).toEqual({ connectionId: 's2', url: 'u', registered: true, errorCode: undefined })
   })
 
   it('Email connect closes the catalog and reloads', async () => {

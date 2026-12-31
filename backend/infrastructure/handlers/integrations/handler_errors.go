@@ -74,6 +74,12 @@ func mapError(c *gin.Context, err error) error {
 		errors.Is(err, channelsDomain.ErrInvalidPriceAdjustment),
 		errors.Is(err, channelsDomain.ErrInvalidQuantityBreak):
 		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, integrationsDomain.ErrPaymentWebhookPermission),
+		errors.Is(err, integrationsDomain.ErrPaymentWebhookKeyRejected),
+		errors.Is(err, integrationsDomain.ErrPaymentWebhookUnsupported):
+		middleware.FailErr(c, http.StatusUnprocessableEntity, "VALIDATION_ERROR", err)
+	case errors.Is(err, integrationsDomain.ErrPaymentWebhookFailed):
+		middleware.FailErr(c, http.StatusBadGateway, "UPSTREAM_ERROR", err)
 	case errors.Is(err, integrationsDomain.ErrStateInvalid):
 		middleware.FailErr(c, http.StatusUnauthorized, "UNAUTHORIZED", err)
 	case errors.Is(err, integrationsDomain.ErrConnectionTestFailed):

@@ -1,5 +1,15 @@
+import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
+
+// codeText is an error code in the admin's language.
+export const webhookErrorText = (code: string) =>
+  i18next.exists(`errors:${code}`) ? i18next.t(`errors:${code}` as 'errors:INTERNAL') : i18next.t('errors:INTERNAL')
+
 interface PaymentWebhookSetupStepProps {
+  // CommerceOS already set the webhook up at the provider (#413).
+  registered?: boolean
+  // Why it could not, when it tried.
+  errorCode?: string
   providerLabel: string
   dashboardHint: string
   webhookUrl: string
@@ -18,11 +28,31 @@ interface PaymentWebhookSetupStepProps {
 // as a webhook endpoint in their own dashboard, so this step shows the URL
 // to register there, then collects THEIR secret to paste back into us.
 export function PaymentWebhookSetupStep({
-  providerLabel, dashboardHint, webhookUrl, secret, onSecretChange, onSubmit, saving, error, saved, onDone,
+  registered, errorCode, providerLabel, dashboardHint, webhookUrl, secret, onSecretChange, onSubmit, saving, error, saved, onDone,
 }: PaymentWebhookSetupStepProps) {
   const { t } = useTranslation(['integrations', 'common'])
+  if (registered) {
+    return (
+      <div className="space-y-3">
+        <p role="status" className="text-xs text-success bg-green-50 dark:bg-green-500/10 rounded-lg px-2 py-1.5">
+          {t('payment.webhookRegistered', { provider: providerLabel })}
+        </p>
+        <button
+          onClick={onDone}
+          className="w-full py-2 rounded-lg bg-accent-solid text-white text-xs font-medium hover:bg-accent-solid-hover transition-colors"
+        >
+          {t('done')}
+        </button>
+      </div>
+    )
+  }
   return (
     <div className="space-y-3">
+      {errorCode && (
+        <p role="alert" className="text-xs text-warning bg-amber-50 dark:bg-amber-500/10 rounded-lg px-2 py-1.5">
+          {t('payment.autoFailed', { reason: webhookErrorText(errorCode) })}
+        </p>
+      )}
       <p className="text-xs text-ink-2">
         {t('payment.registerWebhook', { dashboard: dashboardHint })}
       </p>

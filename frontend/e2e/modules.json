@@ -29,6 +29,7 @@
     "evolutionapi": "whatsapp",
     "webhookforward": "webhooks",
     "webhookproviders": "webhooks",
+    "paymentwebhooks": "integrations",
     "moneybirdapi": "mbimport",
     "mbimporttargets": "mbimport",
     "carriers": "shipping",

@@ -50,7 +50,7 @@ Payload (`events.EntityAction`):
 
 ## Catalog
 
-541 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
+543 events. **action** = standard `EntityAction` envelope above; **typed** = its own payload (fields listed).
 
 ### apikeys
 
@@ -346,7 +346,9 @@ Payload (`events.EntityAction`):
 | `integrations.connection.disconnected` | action | A third-party connection (WooCommerce, Bol, MyParcel, WhatsApp, ...) was removed. data: provider. | envelope |
 | `integrations.connection.tested` | action | A connection's credentials were tested against the provider (changes: status). data: provider, succeeded. | envelope |
 | `integrations.connection.updated` | action | A connection's settings changed (changes: default_currency, default_warehouse_id, bol_economic_operator_id, bol_delivery_code, bol_shipping_cost_minor_units, whatsapp_test_mode_enabled, whatsapp_test_phone, whatsapp_shop_phone, whatsapp_ai_parsing_enabled, whatsapp_assistant_enabled, base_url, instance_name, customer_code, customer_number, sandbox, api_key -- "changed" only, never the key). data: provider. | envelope |
+| `integrations.connection.webhook_registered` | action | CommerceOS created a payment connection's webhook endpoint at the provider (Stripe, Revolut) and saved the signing secret it returned (never in the event). data: provider. | envelope |
 | `integrations.connection.webhook_secret_set` | action | A connection's webhook signing secret was set or rotated (the secret itself is never in the event). data: provider. | envelope |
+| `integrations.connection.webhook_unregistered` | action | A disconnected payment connection's webhook endpoint was removed at the provider. data: provider. | envelope |
 | `integrations.moneybird_import.cancelled` | action | The owner stopped a Moneybird import; its token is forgotten. entity_id is the import. data: state, step, records, problems (counts). | envelope |
 | `integrations.moneybird_import.contact_decided` | action | The owner decided a Moneybird contact held because only its company name matched a customer or supplier here: merged into that one or added new. entity_id is the Moneybird contact id. data: kind (customer\|supplier), decision (merge\|create). Never the contact's name or details. | envelope |
 | `integrations.moneybird_import.failed` | action | A Moneybird import stopped after failing too often or its token was refused; the token is forgotten and it can be resumed. entity_id is the import. data: state, step, records, problems (counts). | envelope |

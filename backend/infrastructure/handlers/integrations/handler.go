@@ -25,6 +25,7 @@ import (
 	bolinfra "github.com/adirkuhn/commerceos/infrastructure/bol"
 	"github.com/adirkuhn/commerceos/infrastructure/carriers"
 	"github.com/adirkuhn/commerceos/infrastructure/myparcel"
+	"github.com/adirkuhn/commerceos/infrastructure/paymentwebhooks"
 	"github.com/adirkuhn/commerceos/infrastructure/repositories"
 )
 
@@ -96,6 +97,7 @@ type Handler struct {
 	abandonAllWebhookFallbackEvents abandonAllWebhookFallbackEventsUC
 	setWhatsAppTestMode             setWhatsAppTestModeUC
 	setWhatsAppShopNumber           setWhatsAppShopNumberUC
+	registerPaymentWebhook          registerPaymentWebhookUC
 	getWhatsAppLink                 getWhatsAppLinkUC
 	setWhatsAppGatewayKey           setWhatsAppGatewayKeyUC
 	setWhatsAppAssistant            setWhatsAppAssistantUC
@@ -390,6 +392,7 @@ func Register(
 	resyncProductToChannelsUC := appchannels.NewResyncProductToChannelsUseCase(
 		db, variantRepo, skuRepo, syncProductToChannelsUC, syncStockToChannelsUC, enrollProductInChannelsUC,
 	)
+	paymentWebhooksUC := appintegrations.NewRegisterPaymentWebhookUseCase(db, connRepo, paymentwebhooks.Registrars{}, encryptionSecret, publicAPIBaseURL, outboxRepo)
 	listAllProviderWebhooksUC := appintegrations.NewListAllProviderWebhooksUseCase(db, connRepo, wooFactory, myparcel.NewClientFactory(), encryptionSecret)
 
 	h := NewHandler(
@@ -397,7 +400,7 @@ func Register(
 		appintegrations.NewStartWooConnectUseCase(stateSecret, publicAPIBaseURL, frontendBaseURL),
 		appintegrations.NewCompleteWooConnectUseCase(db, connRepo, outboxRepo, stateSecret, encryptionSecret),
 		appintegrations.NewManualConnectWooCommerceUseCase(db, connRepo, outboxRepo, encryptionSecret),
-		appintegrations.NewDisconnectConnectionUseCase(db, connRepo, outboxRepo),
+		appintegrations.NewDisconnectConnectionUseCase(db, connRepo, outboxRepo).WithWebhookRemoval(paymentWebhooksUC),
 		appintegrations.NewTestConnectionUseCase(db, connRepo, wooFactory, encryptionSecret, outboxRepo),
 		appintegrations.NewListWooTaxesUseCase(db, connRepo, wooFactory, encryptionSecret),
 		appchannels.NewCreateImportJobUseCase(
@@ -449,8 +452,8 @@ func Register(
 		appintegrations.NewDeleteProviderWebhookUseCase(db, connRepo, wooFactory, myparcel.NewClientFactory(), encryptionSecret, outboxRepo),
 		appintegrations.NewConnectBolUseCase(db, connRepo, outboxRepo, encryptionSecret),
 		appintegrations.NewConnectWhatsAppUseCase(db, connRepo, outboxRepo, encryptionSecret, publicAPIBaseURL),
-		appintegrations.NewConnectStripeUseCase(db, connRepo, outboxRepo, encryptionSecret, publicAPIBaseURL),
-		appintegrations.NewConnectRevolutUseCase(db, connRepo, outboxRepo, encryptionSecret, publicAPIBaseURL),
+		appintegrations.NewConnectStripeUseCase(db, connRepo, outboxRepo, encryptionSecret, publicAPIBaseURL).WithWebhookRegistration(paymentWebhooksUC),
+		appintegrations.NewConnectRevolutUseCase(db, connRepo, outboxRepo, encryptionSecret, publicAPIBaseURL).WithWebhookRegistration(paymentWebhooksUC),
 		appintegrations.NewListPaymentConnectionsUseCase(db, connRepo),
 		pushProductToBolUC,
 		appchannels.NewGetBolProductOverrideUseCase(db, bolOverrideRepo),
@@ -471,6 +474,7 @@ func Register(
 			apptax.NewTaxRateResolver(repositories.NewVATCodeRepo(db))),
 	)
 	h.WithWhatsAppShopNumber(appintegrations.NewSetWhatsAppShopNumberUseCase(db, connRepo, outboxRepo))
+	h.WithPaymentWebhooks(paymentWebhooksUC)
 	h.WithWhatsAppLink(appintegrations.NewGetWhatsAppLinkUseCase(db, connRepo, evolutionapi.NewClientFactory(), encryptionSecret),
 		appintegrations.NewSetWhatsAppGatewayKeyUseCase(db, connRepo, encryptionSecret, outboxRepo))
 	h.WithWhatsAppAssistant(appintegrations.NewSetWhatsAppAssistantUseCase(db, connRepo, outboxRepo))

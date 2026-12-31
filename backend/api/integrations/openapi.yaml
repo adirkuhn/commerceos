@@ -336,6 +336,43 @@ paths:
         '404':
           $ref: '#/components/responses/Error'
 
+  /integrations/connections/{id}/payment-webhook:
+    post:
+      operationId: registerPaymentWebhook
+      summary: >
+        Create this Stripe or Revolut connection's webhook endpoint at the
+        provider with the connection's own key, and save the signing secret
+        the provider returns (#413). An endpoint the provider already has
+        for CommerceOS's URL is replaced, since its secret cannot be read
+        back. Connecting Stripe or Revolut already does this; use it for a
+        connection made before, or after giving the key the permission.
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: ok
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentWebhookResponse'
+        '404':
+          $ref: '#/components/responses/Error'
+        '422':
+          description: >
+            PAYMENT_WEBHOOK_PERMISSION (the key may not manage webhooks),
+            PAYMENT_WEBHOOK_KEY_REJECTED (the provider refused the key) or
+            PAYMENT_WEBHOOK_UNSUPPORTED (not a Stripe or Revolut connection).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: PAYMENT_WEBHOOK_FAILED -- the provider could not create it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /integrations/connections/{id}/whatsapp-test-mode:
     post:
       operationId: setWhatsAppTestMode
@@ -2477,19 +2514,46 @@ components:
     ConnectPaymentProviderResponse:
       type: object
       properties:
-        data:
-          type: object
-          properties:
-            connection: { $ref: '#/components/schemas/Connection' }
-            webhook_url:
-              type: string
-              description: >
-                Register this URL as a webhook endpoint in the provider's
-                own dashboard (Stripe: Developers → Webhooks; Revolut:
-                Merchant API → Webhooks) -- the provider then generates its
-                own signing secret; paste that back via setWebhookSecret's
-                `secret` field, the reverse of MyParcel/WhatsApp's flow.
+        data: { $ref: '#/components/schemas/ConnectPaymentProviderData' }
         error: { nullable: true }
+
+    ConnectPaymentProviderData:
+      type: object
+      required: [connection, webhook_url, webhook_registered]
+      properties:
+        connection: { $ref: '#/components/schemas/Connection' }
+        webhook_url:
+          type: string
+          description: >
+            CommerceOS's webhook URL for this connection. When
+            webhook_registered is false, register it as a webhook
+            endpoint in the provider's own dashboard (Stripe:
+            Developers → Webhooks; Revolut: Merchant API → Webhooks) and
+            paste the signing secret back via setWebhookSecret's
+            `secret` field.
+        webhook_registered:
+          type: boolean
+          description: >
+            CommerceOS created the webhook at the provider and saved its
+            signing secret (#413); nothing left to do.
+        webhook_error_code:
+          type: string
+          description: >
+            Set when webhook_registered is false: why not
+            (PAYMENT_WEBHOOK_PERMISSION, PAYMENT_WEBHOOK_KEY_REJECTED,
+            PAYMENT_WEBHOOK_FAILED).
+
+    PaymentWebhookResponse:
+      type: object
+      properties:
+        data: { $ref: '#/components/schemas/PaymentWebhookData' }
+        error: { nullable: true }
+
+    PaymentWebhookData:
+      type: object
+      required: [registered]
+      properties:
+        registered: { type: boolean }
 
     ConnectWhatsAppResponse:
       type: object

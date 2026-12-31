@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { PaymentWebhookState, RevolutConnectFormState, StripeConnectFormState } from '../hooks/useConnectForms'
+import type { PaymentWebhook, PaymentWebhookState, RevolutConnectFormState, StripeConnectFormState } from '../hooks/useConnectForms'
 import { PaymentWebhookSetupStep } from '../PaymentWebhookSetupStep'
 import { ConnectFormFooter } from './ConnectFormFooter'
 
@@ -14,13 +14,15 @@ interface PaymentFormProps<F> {
 // After a payment provider connects, the form becomes the "register this
 // URL in your dashboard, paste back its secret" step.
 function WebhookStep({ webhook, providerLabel, dashboardHint, onDone }: {
-  webhook: PaymentWebhookState & { webhook: { url: string } }
+  webhook: PaymentWebhookState & { webhook: PaymentWebhook }
   providerLabel: string
   dashboardHint: string
   onDone: () => void
 }) {
   return (
     <PaymentWebhookSetupStep
+      registered={webhook.webhook.registered}
+      errorCode={webhook.webhook.errorCode}
       providerLabel={providerLabel}
       dashboardHint={dashboardHint}
       webhookUrl={webhook.webhook.url}
@@ -35,7 +37,7 @@ function WebhookStep({ webhook, providerLabel, dashboardHint, onDone }: {
   )
 }
 
-function hasWebhook(w: PaymentWebhookState): w is PaymentWebhookState & { webhook: { connectionId: string; url: string } } {
+function hasWebhook(w: PaymentWebhookState): w is PaymentWebhookState & { webhook: PaymentWebhook } {
   return w.webhook !== null
 }
 

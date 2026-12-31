@@ -317,10 +317,7 @@ func (h *Handler) ConnectStripe(c *gin.Context) {
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	middleware.OK(c, struct {
-		Connection genintegrations.Connection `json:"connection"`
-		WebhookURL string                     `json:"webhook_url"`
-	}{Connection: toGenConnection(*result.Connection), WebhookURL: result.WebhookURL})
+	middleware.OK(c, paymentConnectResponse(toGenConnection(*result.Connection), result.WebhookURL, result.WebhookRegistered, result.WebhookErrorCode))
 }
 
 func (h *Handler) ConnectRevolut(c *gin.Context) {
@@ -337,10 +334,7 @@ func (h *Handler) ConnectRevolut(c *gin.Context) {
 	if err := mapError(c, err); err != nil {
 		return
 	}
-	middleware.OK(c, struct {
-		Connection genintegrations.Connection `json:"connection"`
-		WebhookURL string                     `json:"webhook_url"`
-	}{Connection: toGenConnection(*result.Connection), WebhookURL: result.WebhookURL})
+	middleware.OK(c, paymentConnectResponse(toGenConnection(*result.Connection), result.WebhookURL, result.WebhookRegistered, result.WebhookErrorCode))
 }
 
 func (h *Handler) ListPaymentConnections(c *gin.Context) {
@@ -428,3 +422,34 @@ func toGenConnection(c integrationsDomain.Connection) genintegrations.Connection
 }
 
 func ptrBool(b bool) *bool { return &b }
+
+// paymentConnectResponse is ConnectPaymentProviderResponse's data: the
+// connection, its webhook URL, and whether CommerceOS registered the
+// webhook itself (#413).
+func paymentConnectResponse(conn genintegrations.Connection, url string, registered bool, code string) genintegrations.ConnectPaymentProviderData {
+	out := genintegrations.ConnectPaymentProviderData{Connection: conn, WebhookUrl: url, WebhookRegistered: registered}
+	if code != "" {
+		out.WebhookErrorCode = &code
+	}
+	return out
+}
+
+// registerPaymentWebhookUC registers a payment connection's webhook at the
+// provider (#413).
+type registerPaymentWebhookUC interface {
+	Execute(ctx context.Context, connectionID string) error
+}
+
+// WithPaymentWebhooks serves registering an existing Stripe or Revolut
+// connection's webhook at the provider.
+func (h *Handler) WithPaymentWebhooks(uc registerPaymentWebhookUC) *Handler {
+	h.registerPaymentWebhook = uc
+	return h
+}
+
+func (h *Handler) RegisterPaymentWebhook(c *gin.Context, id genintegrations.Id) {
+	if err := mapError(c, h.registerPaymentWebhook.Execute(c.Request.Context(), id)); err != nil {
+		return
+	}
+	middleware.OK(c, genintegrations.PaymentWebhookData{Registered: true})
+}

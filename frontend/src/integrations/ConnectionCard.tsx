@@ -32,6 +32,9 @@ export const PROVIDER_CARD_ACTIONS: Record<string, CardAction[]> = {
     panel(() => i18next.t('integrations:card.editCredentials'), 'credentials'),
     panel(() => i18next.t('integrations:card.webhook'), 'whatsapp-webhook'),
   ],
+  // #413: set the payment webhook up at the provider.
+  stripe: [panel(() => i18next.t('integrations:card.paymentWebhook'), 'payment-webhook')],
+  revolut: [panel(() => i18next.t('integrations:card.paymentWebhook'), 'payment-webhook')],
 }
 
 interface Props {

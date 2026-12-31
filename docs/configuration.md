@@ -132,11 +132,13 @@ Connect these under **Integrations**, then configure each under **Sales Channels
 |---|---|
 | WooCommerce | Approve access from your store, or make a REST API key under WooCommerce ▸ Settings ▸ Advanced ▸ REST API |
 | Bol | Credentials from the Bol Retailer API portal, and your EU economic operator ID |
-| Stripe | Secret key from Stripe ▸ Developers ▸ API keys, and a webhook |
-| Revolut | Merchant API key from Revolut Business, and a webhook |
+| Stripe | Secret key from Stripe ▸ Developers ▸ API keys |
+| Revolut | Merchant API key from Revolut Business |
 | WhatsApp | Your own Evolution API server. This is an unofficial gateway, not the WhatsApp Business API |
 
-The Stripe and Revolut connections are for payment links. They do not import payouts.
+The Stripe and Revolut connections are for payment links. The Stripe connection also reads Stripe's payout reports, set up on the Stripe account under **Bank** ([bank-and-payouts.md](bank-and-payouts.md)).
+
+When you connect Stripe or Revolut, CommerceOS creates the webhook at the provider with the key and saves its signing secret, so payments are confirmed as they happen. The key needs permission to manage webhooks: in Stripe, a restricted key needs write access to Webhook Endpoints; in Revolut, the key needs the Webhooks permission. Without it, the connect step says so and shows the URL to register by hand, with the signing secret pasted back. For a connection made earlier, open its **Webhook** button under **Integrations** and click **Set up automatically**. This replaces a webhook you registered by hand for the same address.
 
 For WooCommerce, also:
 

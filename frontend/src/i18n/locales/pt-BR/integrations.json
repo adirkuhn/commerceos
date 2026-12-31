@@ -57,7 +57,8 @@
     "shopNumber": "Número do WhatsApp",
     "assistant": "Assistente do WhatsApp",
     "assistantOn": "Assistente do WhatsApp ligado",
-    "assistantOff": "Assistente do WhatsApp desligado: as mensagens não são respondidas"
+    "assistantOff": "Assistente do WhatsApp desligado: as mensagens não são respondidas",
+    "paymentWebhook": "Webhook"
   },
   "connect": {
     "connecting": "Conectando…",
@@ -165,6 +166,8 @@
     "title": "Integrações conectadas"
   },
   "payment": {
+    "autoFailed": "O CommerceOS não conseguiu configurar o webhook sozinho: {{reason}}",
+    "orByHand": "Ou registre manualmente:",
     "publishableKey": "Chave publicável",
     "publishableKeyHint": "Opcional — necessária apenas para oferecer um formulário de cartão embutido no checkout em vez de um link de pagamento hospedado.",
     "registerWebhook": "Conectado! Cadastre esta URL como endpoint de webhook em {{dashboard}} e cole abaixo o segredo de assinatura gerado.",
@@ -173,10 +176,16 @@
     "revolutWebhookHint": "Revolut Business → Merchant API → Webhooks",
     "secretKey": "Chave secreta",
     "secretSaved": "Segredo do webhook salvo.",
+    "setUpAuto": "Configurar automaticamente",
+    "settingUp": "Configurando…",
     "signingSecret": "Segredo de assinatura do webhook {{provider}}",
     "skip": "Pular por enquanto",
     "stripeKeyHint": "No seu Stripe Dashboard → Developers → API keys.",
-    "stripeWebhookHint": "Stripe Dashboard → Developers → Webhooks"
+    "stripeWebhookHint": "Stripe Dashboard → Developers → Webhooks",
+    "webhookIntro": "O {{provider}} avisa o CommerceOS sobre pagamentos por um webhook. O CommerceOS o cria com a chave desta conexão; um anterior para o mesmo endereço é substituído.",
+    "webhookRegistered": "Conectado! O CommerceOS configurou o webhook do {{provider}} sozinho, não falta nada.",
+    "webhookSetUp": "Webhook configurado. O {{provider}} agora envia os eventos de pagamento ao CommerceOS.",
+    "webhookTitle": "Webhook do {{provider}}"
   },
   "postnl": {
     "apiKey": "Chave de API",
