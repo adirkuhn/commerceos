@@ -3,7 +3,7 @@ package documents
 import "github.com/adirkuhn/commerceos/domain/workflows"
 
 // emailPlaceholders are the Message Center variables (domain/messagecenter
-// DocumentTriggers) that are a workflow placeholder too.
+// SelfSentTriggers) that are a workflow placeholder too.
 var emailPlaceholders = map[string]workflows.Placeholder{
 	"customer_name": workflows.PCustomer, "customer_first_name": workflows.PCustomerFirstName, "order_number": workflows.POrderNumber,
 	"invoice_number": workflows.PInvoiceNumber, "invoice_date": workflows.PInvoiceDate, "due_date": workflows.PDueDate,

@@ -4,6 +4,8 @@
 package locale
 
 import (
+	"strings"
+
 	"github.com/adirkuhn/commerceos/domain/errs"
 )
 
@@ -49,6 +51,22 @@ func (l Locale) OrDefault() Locale {
 func Known(l Locale) Locale {
 	if l.Valid() {
 		return l
+	}
+	return ""
+}
+
+// Of is the language CommerceOS speaks for tag, a language read from
+// outside in any case or region ("pt", "pt_PT", "nl-BE"); "" when it
+// speaks none of it.
+func Of(tag string) Locale {
+	base, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(strings.ReplaceAll(tag, "_", "-"))), "-")
+	switch base {
+	case "pt":
+		return Portuguese
+	case "nl":
+		return Dutch
+	case "en":
+		return English
 	}
 	return ""
 }

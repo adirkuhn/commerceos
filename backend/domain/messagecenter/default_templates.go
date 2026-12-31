@@ -242,7 +242,7 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 		refund = refundTextsByLocale[locale.English]
 	}
 	texts.refund, texts.layout.refund = refund, refund.labels
-	out := make([]DefaultTemplate, 0, len(defaultSpecs)+len(documentEmails)+1)
+	out := make([]DefaultTemplate, 0, len(defaultSpecs)+len(selfSentEmails)+1)
 	for _, s := range defaultSpecs {
 		m := s.texts(texts)
 		rule := defaultRule(m.name, s.trigger, s.conditions)
@@ -259,6 +259,7 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 			}})
 	}
 	out = append(out, documentDefaults(lang, texts.layout)...)
+	out = append(out, accountDefaults(lang, texts.layout)...)
 	out = append(out, defaultStockAlerts(lang)...)
 	stock := DefaultStockExpiry(lang)
 	return append(out, DefaultTemplate{

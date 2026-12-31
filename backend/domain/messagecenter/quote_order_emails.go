@@ -65,11 +65,15 @@ func quoteLinkLabel(lang locale.Locale) string {
 	return quoteLinkLabels[locale.English]
 }
 
-// linkButton is {{link}} as a button in the shop's main colour, with the
-// address under it for a mail program that shows no buttons.
-func linkButton(label string) string {
-	return `{{#link}}<p style="margin:0 0 8px"><a href="{{link}}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:{{brand_color}};color:{{brand_text_color}};text-decoration:none">` +
-		label + `</a></p>` + "\n" + `<p style="margin:0 0 16px;font-size:12px;color:#6b7280">{{link}}</p>{{/link}}` + "\n"
+// linkButton is {{link}} as a button: buttonFor("link", label).
+func linkButton(label string) string { return buttonFor("link", label) }
+
+// buttonFor is link variable v as a button in the shop's main colour, with
+// the address under it for a mail program that shows no buttons; nothing
+// when v is empty.
+func buttonFor(v, label string) string {
+	return `{{#` + v + `}}<p style="margin:0 0 8px"><a href="{{` + v + `}}" style="display:inline-block;padding:10px 18px;border-radius:6px;background:{{brand_color}};color:{{brand_text_color}};text-decoration:none">` +
+		label + `</a></p>` + "\n" + `<p style="margin:0 0 16px;font-size:12px;color:#6b7280">{{` + v + `}}</p>{{/` + v + `}}` + "\n"
 }
 
 // validUntil is ", valid until <date>" in a language, or nothing for a

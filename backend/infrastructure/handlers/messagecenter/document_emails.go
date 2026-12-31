@@ -25,7 +25,7 @@ func (h *Handler) WithTemplateOverrides(o templateOverridesUC) *Handler {
 // documentEmailFields marks a template the documents send themselves:
 // what sends it and the trigger it previews with.
 func documentEmailFields(t mcDomain.MessageTemplate, out *genmc.MessageTemplate) {
-	trigger, sender, ok := mcDomain.DocumentTriggerFor(t.DefaultKey)
+	trigger, sender, ok := mcDomain.SelfSentEmailFor(t.DefaultKey)
 	if !ok {
 		return
 	}

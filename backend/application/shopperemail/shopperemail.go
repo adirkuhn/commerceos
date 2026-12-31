@@ -1,6 +1,6 @@
-// Package shopperemail writes the texts the backend sends shoppers (sign-in
-// link and newsletter confirmation emails, the payment-page description)
-// in their store's language. Texts live in
+// Package shopperemail writes the texts the backend gives shoppers (the
+// payment-page description) in their store's language; the emails they
+// get are Message Center templates (#409). Texts live in
 // locales/<lang>.json -- the same shape as the frontends' translation
 // files -- so translators edit them the same way (see docs/i18n.md).
 package shopperemail
@@ -67,26 +67,6 @@ func escaped(l locale.Locale, key string, params map[string]string) string {
 		safe[k] = html.EscapeString(v)
 	}
 	return text(l, key, safe)
-}
-
-// SignIn is the magic-link email.
-// LinkNotKept stands for a working link (sign-in, confirmation) in the
-// copy of an email the sent-message history keeps.
-const LinkNotKept = "#link-not-kept"
-
-func SignIn(l locale.Locale, link string) (subject, htmlBody string) {
-	return text(l, "signIn.subject", nil),
-		fmt.Sprintf(`<p>%s</p><p><a href="%s">%s</a></p>`,
-			escaped(l, "signIn.intro", nil), html.EscapeString(link), escaped(l, "signIn.button", nil))
-}
-
-// NewsletterConfirmation is the double opt-in email.
-func NewsletterConfirmation(l locale.Locale, storeName, confirmURL, unsubscribeURL string) (subject, htmlBody string) {
-	store := map[string]string{"store": storeName}
-	return text(l, "newsletterConfirm.subject", store),
-		fmt.Sprintf(`<p>%s</p><p><a href="%s">%s</a></p><p>%s</p><p style="font-size:12px;color:#666"><a href="%s">%s</a></p>`,
-			escaped(l, "newsletterConfirm.intro", store), html.EscapeString(confirmURL), escaped(l, "newsletterConfirm.button", nil),
-			escaped(l, "newsletterConfirm.ignore", nil), html.EscapeString(unsubscribeURL), escaped(l, "newsletterConfirm.unsubscribe", nil))
 }
 
 // PaymentDescription is what the shopper's payment page (Stripe, Revolut)

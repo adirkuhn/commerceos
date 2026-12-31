@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 )
 
@@ -57,7 +58,8 @@ func linkDeps(t *testing.T, txs int) (appcustomers.ChannelContactDeps, *channelW
 		"c-3": {ID: "c-3", Email: "bia@example.com"},
 	}
 	return appcustomers.ChannelContactDeps{
-		DB: newMockGormDBTxs(t, txs), Customers: customers, Orders: orderOwners{"1001": "c-2", "1002": "c-3", "1003": ""},
+		Emails: &messagecentertest.BuiltIn{},
+		DB:     newMockGormDBTxs(t, txs), Customers: customers, Orders: orderOwners{"1001": "c-2", "1002": "c-3", "1003": ""},
 		Preference: setPref{w}, EmailChange: askEmail{w}, PhoneLink: makeLink{w}, Stop: stopWA{w},
 		Shop: shopNumber{w}, Mail: channelMail{w},
 	}, w

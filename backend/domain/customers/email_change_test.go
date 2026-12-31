@@ -71,12 +71,3 @@ func TestEmailCannotBeRemoved(t *testing.T) {
 	assert.NoError(t, customers.EmailRemovable("ana@old.example", "ana@new.example"))
 	assert.NoError(t, customers.EmailRemovable("", ""), "a customer who never had one")
 }
-
-func TestEmailChangeMails(t *testing.T) {
-	s, b := customers.EmailChangeMail("https://app.example/e/tok", "nl")
-	assert.Equal(t, "Bevestig je nieuwe e-mailadres", s)
-	assert.Contains(t, b, "https://app.example/e/tok")
-	s, b = customers.EmailChangedNotice("ana@new.example", "pt-BR")
-	assert.Equal(t, "Seu e-mail foi alterado", s)
-	assert.Contains(t, b, "ana@new.example")
-}

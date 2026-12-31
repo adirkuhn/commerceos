@@ -50,6 +50,10 @@ type Message struct {
 	Kept Kept
 }
 
+// LinkNotKept stands for a working link (sign-in, confirmation) in the
+// copy of an email the sent-message history keeps.
+const LinkNotKept = "#link-not-kept"
+
 // Kept links a message to what it is about in the sent-message history,
 // and can keep other words than those sent.
 type Kept struct {

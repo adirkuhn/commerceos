@@ -3,11 +3,12 @@ package storefront_test
 import (
 	"context"
 	"errors"
-	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/adirkuhn/commerceos/application/eventrecord/eventrecordtest"
+	"github.com/adirkuhn/commerceos/application/messagecenter/messagecentertest"
 	appstorefront "github.com/adirkuhn/commerceos/application/storefront"
 	channelsDomain "github.com/adirkuhn/commerceos/domain/channels"
 	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
@@ -26,7 +27,7 @@ func headlessChannel(id, signInURL string) channelsDomain.SalesChannel {
 }
 
 func newMagicLinkUC(t *testing.T, txs int, channels map[string]channelsDomain.SalesChannel, customers *fakeCustomerRepo, creator *fakeCustomerCreator, tokens *fakeMagicLinkTokenRepo, email *fakeEmailClient) *appstorefront.RequestMagicLinkUseCase {
-	return appstorefront.NewRequestMagicLinkUseCase(newMockGormDB(t, txs), &fakeChannelRepo{byID: channels}, customers, creator, tokens, email, hostedStorefronts, &eventrecordtest.Outbox{})
+	return appstorefront.NewRequestMagicLinkUseCase(newMockGormDB(t, txs), &fakeChannelRepo{byID: channels}, customers, creator, tokens, email, &messagecentertest.BuiltIn{}, hostedStorefronts, &eventrecordtest.Outbox{})
 }
 
 func TestRequestMagicLink_existingCustomer_createsTokenAndEmailsTheLink(t *testing.T) {
@@ -117,10 +118,15 @@ func TestRequestMagicLink_emailIsInTheStoreLanguage(t *testing.T) {
 	channel.StorefrontLocale = channelsDomain.StorefrontLocalePortuguese
 	emailClient := &fakeEmailClient{}
 	uc := newMagicLinkUC(t, 2, map[string]channelsDomain.SalesChannel{"channel-1": channel},
-		&fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"ana@example.com": {ID: "c1"}}}, &fakeCustomerCreator{}, &fakeMagicLinkTokenRepo{}, emailClient)
+		&fakeCustomerRepo{byEmail: map[string]customersDomain.Customer{"ana@example.com": {ID: "c1", FirstName: "Ana"}}}, &fakeCustomerCreator{}, &fakeMagicLinkTokenRepo{}, emailClient)
 
 	require.NoError(t, uc.Execute(context.Background(), appstorefront.RequestMagicLinkInput{SalesChannelID: "channel-1", Email: "ana@example.com"}))
 
-	require.Equal(t, "Seu link de acesso", emailClient.sent[0].Subject)
+	// #409: the shop's Message Center template, greeting by first name and
+	// saying how long the link works.
+	require.Equal(t, "Seu link de acesso a Shop", emailClient.sent[0].Subject)
 	require.Contains(t, emailClient.sent[0].HTMLBody, ">Entrar</a>")
+	require.Contains(t, emailClient.sent[0].HTMLBody, "Olá Ana,")
+	require.Contains(t, emailClient.sent[0].HTMLBody, "expira em 15 minutos")
+	require.Contains(t, emailClient.sent[0].Body, "https://loja.example/entrar", "the plain text has the link")
 }

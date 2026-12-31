@@ -310,15 +310,3 @@ type PhoneVerificationRepository interface {
 	// CountLinksSince is how many links were made for customerID since since.
 	CountLinksSince(ctx context.Context, customerID string, since time.Time) (int, error)
 }
-
-// PhoneLinkMail is the email with a WhatsApp confirmation link, sent when
-// a customer asks for one from the shop's site (#344), in language.
-func PhoneLinkMail(link, language string) (subject, body string) {
-	switch {
-	case strings.HasPrefix(language, "pt"):
-		return "Confirme seu WhatsApp", fmt.Sprintf("Olá,\n\nPara receber as atualizações do envio pelo WhatsApp, abra este link no celular e envie a mensagem que aparecer (vale 24 horas):\n\n%s\n\nSe não foi você que pediu, ignore este e-mail.\n", link)
-	case strings.HasPrefix(language, "nl"):
-		return "Bevestig je WhatsApp", fmt.Sprintf("Hallo,\n\nWil je updates over je zending via WhatsApp? Open deze link op je telefoon en verstuur het bericht dat verschijnt (24 uur geldig):\n\n%s\n\nHeb je hier niet om gevraagd, negeer deze e-mail dan.\n", link)
-	}
-	return "Confirm your WhatsApp", fmt.Sprintf("Hello,\n\nTo get shipment updates on WhatsApp, open this link on your phone and send the message that appears (valid for 24 hours):\n\n%s\n\nIf you did not ask for this, ignore this email.\n", link)
-}

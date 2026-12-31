@@ -270,7 +270,7 @@ func TriggerFor(subject string) (Trigger, bool) {
 	if t, ok := ruleTriggerFor(subject); ok {
 		return t, true
 	}
-	for _, t := range DocumentTriggers {
+	for _, t := range SelfSentTriggers {
 		if t.Subject == subject {
 			return t, true
 		}

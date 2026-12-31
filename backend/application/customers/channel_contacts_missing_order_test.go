@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	appcustomers "github.com/adirkuhn/commerceos/application/customers"
-	customersDomain "github.com/adirkuhn/commerceos/domain/customers"
 )
 
 // shopOrders imports an order on demand (#384): on arrival it belongs to
@@ -112,8 +111,7 @@ func TestChannelContacts_mailsTheLinkInTheOrdersLanguage(t *testing.T) {
 	require.NoError(t, s.SendWhatsAppLink(context.Background(), appcustomers.LinkRequest{Email: "ana@example.com", OrderNumber: "1001"}))
 
 	require.Len(t, w.mail, 1)
-	subject, _ := customersDomain.PhoneLinkMail("", "pt-BR")
-	assert.Equal(t, subject, w.mail[0].Subject)
+	assert.Equal(t, "Confirme seu WhatsApp", w.mail[0].Subject)
 	assert.Equal(t, []string{"link c-2"}, w.calls)
 	assert.Equal(t, []string{"so-1001"}, w.linkOrders)
 }

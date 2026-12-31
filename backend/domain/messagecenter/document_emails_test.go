@@ -29,7 +29,7 @@ func TestDocumentEmails_AreBuiltInTemplatesWithoutARule(t *testing.T) {
 			assert.Equal(t, []messaging.Channel{messaging.ChannelEmail}, d.Template.Channels)
 			assert.Contains(t, d.Template.Body, "{{brand_color}}", "the shop's look")
 			assert.NotEmpty(t, d.Template.TextBody, "a plain-text version")
-			trigger, _, ok := DocumentTriggerFor(key)
+			trigger, _, ok := SelfSentEmailFor(key)
 			require.True(t, ok)
 			assert.Equal(t, trigger, d.TriggerSubject)
 			assert.Len(t, d.Template.Translations, len(Languages)-1)

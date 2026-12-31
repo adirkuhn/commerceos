@@ -161,27 +161,3 @@ type EmailChangeRepository interface {
 	// Save writes the status and its times.
 	Save(ctx context.Context, e *EmailChange) error
 }
-
-// EmailChangeMail is the message with the confirmation link sent to the new
-// address, in language.
-func EmailChangeMail(link, language string) (subject, body string) {
-	switch {
-	case strings.HasPrefix(language, "pt"):
-		return "Confirme seu novo e-mail", fmt.Sprintf("Olá,\n\nFoi pedido que este endereço passe a ser o seu e-mail conosco. Para confirmar, abra o link abaixo (vale 48 horas):\n\n%s\n\nDepois, a loja aprova a troca. Se não foi você que pediu, ignore este e-mail: nada muda.\n", link)
-	case strings.HasPrefix(language, "nl"):
-		return "Bevestig je nieuwe e-mailadres", fmt.Sprintf("Hallo,\n\nEr is gevraagd om dit adres je e-mailadres bij ons te maken. Open de link hieronder om het te bevestigen (48 uur geldig):\n\n%s\n\nDaarna keurt de winkel de wijziging goed. Heb je hier niet om gevraagd, negeer deze e-mail dan: er verandert niets.\n", link)
-	}
-	return "Confirm your new email address", fmt.Sprintf("Hello,\n\nIt was asked to make this address your email with us. To confirm, open the link below (valid for 48 hours):\n\n%s\n\nThe shop then approves the change. If you did not ask for this, ignore this email: nothing changes.\n", link)
-}
-
-// EmailChangedNotice tells the old address its email with the shop is now
-// newEmail, in language.
-func EmailChangedNotice(newEmail, language string) (subject, body string) {
-	switch {
-	case strings.HasPrefix(language, "pt"):
-		return "Seu e-mail foi alterado", fmt.Sprintf("Olá,\n\nSeu e-mail conosco agora é %s. As próximas mensagens vão para lá.\n\nSe não foi você que pediu, responda a este e-mail ou fale com a loja.\n", newEmail)
-	case strings.HasPrefix(language, "nl"):
-		return "Je e-mailadres is gewijzigd", fmt.Sprintf("Hallo,\n\nJe e-mailadres bij ons is nu %s. Volgende berichten gaan daarheen.\n\nHeb je hier niet om gevraagd, antwoord dan op deze e-mail of neem contact op met de winkel.\n", newEmail)
-	}
-	return "Your email address was changed", fmt.Sprintf("Hello,\n\nYour email with us is now %s. Next messages go there.\n\nIf you did not ask for this, reply to this email or contact the shop.\n", newEmail)
-}

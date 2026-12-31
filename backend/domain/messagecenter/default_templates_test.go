@@ -30,6 +30,7 @@ func TestDefaultTemplates_catalog(t *testing.T) {
 		mc.DefaultItemRefunded, mc.DefaultItemReplaced, mc.DefaultItemsRefundedReplaced,
 		mc.DefaultInvoiceDue, mc.DefaultInvoicePaid, mc.DefaultCreditNote, mc.DefaultInvoiceReminder,
 		mc.DefaultQuote, mc.DefaultQuoteOnline, mc.DefaultQuoteSigned, mc.DefaultOrderDocument,
+		mc.DefaultSignInLink, mc.DefaultNewsletterConfirmation, mc.DefaultEmailChangeConfirm, mc.DefaultEmailChangedNotice, mc.DefaultWhatsAppLink,
 		mc.DefaultProductStockLow, mc.DefaultProductStockOut, mc.DefaultStockCloseToExpiry,
 	}, keys)
 }
