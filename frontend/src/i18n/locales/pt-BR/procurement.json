@@ -305,17 +305,10 @@
       "print": "Imprimir / PDF",
       "email": "Enviar e-mail ao fornecedor"
     },
-    "message": {
-      "subject": "Problemas com o pedido de compra {{ref}}",
-      "greeting": "Olá {{name}},",
-      "greetingNoName": "Olá,",
-      "intro": "Encontramos estes problemas no pedido de compra {{ref}} de {{date}}:",
-      "line": "- {{qty}} × {{item}}",
-      "yourCode": "(seu código {{code}})",
-      "closing": "Por favor, envie uma nota de crédito ou os itens de reposição.",
-      "signOff": "Atenciosamente"
-    },
     "email": {
+      "textFailed": "Não foi possível escrever o e-mail ao fornecedor. Recarregue a página.",
+      "fromTemplate": "Do modelo da Central de mensagens.",
+      "editTemplate": "Editar o modelo",
       "title": "Enviar e-mail ao fornecedor",
       "to": "Para",
       "subject": "Assunto",

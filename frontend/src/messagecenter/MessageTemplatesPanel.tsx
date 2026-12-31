@@ -68,7 +68,7 @@ export default function MessageTemplatesPanel() {
   const { t } = useTranslation(['messages', 'common'])
   const CATEGORY_LABELS: Record<MessageCategory, string> = {
     purchase: t('category.purchase'), order_status: t('category.order_status'), stock_info: t('category.stock_info'),
-    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'), quotes: t('category.quotes'), account: t('category.account'),
+    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'), quotes: t('category.quotes'), account: t('category.account'), suppliers: t('category.suppliers'),
   }
   const CHANNEL_LABELS: Record<MessageChannel, string> = { email: t('channel.email'), sms: t('channel.sms'), whatsapp: t('channel.whatsapp') }
   const { templates, loading, error, create, update, reset, remove } = useMessageTemplates(token ?? '')

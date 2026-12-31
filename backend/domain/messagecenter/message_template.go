@@ -27,12 +27,14 @@ const (
 	// CategoryInvoices (document_emails.go) holds the emails sent with an
 	// invoice, a credit note or a reminder, CategoryQuotes
 	// (quote_order_emails.go) those sent with a quote, CategoryAccount
-	// (account_emails.go) those about a customer's account (#409).
+	// (account_emails.go) those about a customer's account,
+	// CategorySuppliers (supplier_issues_email.go) those to a supplier
+	// (#409).
 )
 
 func (c Category) Valid() bool {
 	switch c {
-	case CategoryPurchase, CategoryOrderStatus, CategoryStockInfo, CategoryTracking, CategoryCustom, CategoryInvoices, CategoryQuotes, CategoryAccount:
+	case CategoryPurchase, CategoryOrderStatus, CategoryStockInfo, CategoryTracking, CategoryCustom, CategoryInvoices, CategoryQuotes, CategoryAccount, CategorySuppliers:
 		return true
 	default:
 		return false

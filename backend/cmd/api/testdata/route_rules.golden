@@ -423,6 +423,7 @@ POST /api/v1/procurement/purchase-orders/:id/invoices -> buying.purchase_order_i
 POST /api/v1/procurement/purchase-orders/:id/line-items -> buying.purchase_order_line_items.create
 PATCH /api/v1/procurement/purchase-orders/:id/supplier-issues/:source/:sourceId -> buying.purchase_order_supplier_issues.update
 POST /api/v1/procurement/purchase-orders/:id/supplier-issues/email -> buying.purchase_order_supplier_issues.email
+POST /api/v1/procurement/purchase-orders/:id/supplier-issues/email-text -> read
 POST /api/v1/procurement/purchase-orders/documents -> buying.purchase_orders.create_from_document
 POST /api/v1/procurement/receiving-discrepancies/:id/acknowledge -> buying.receiving_discrepancies.acknowledge
 POST /api/v1/procurement/receiving-discrepancies/link -> buying.receiving_discrepancies.link

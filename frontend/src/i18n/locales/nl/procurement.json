@@ -305,17 +305,10 @@
       "print": "Afdrukken / PDF",
       "email": "Leverancier mailen"
     },
-    "message": {
-      "subject": "Problemen met inkooporder {{ref}}",
-      "greeting": "Beste {{name}},",
-      "greetingNoName": "Beste,",
-      "intro": "We vonden deze problemen bij inkooporder {{ref}} van {{date}}:",
-      "line": "- {{qty}} × {{item}}",
-      "yourCode": "(uw code {{code}})",
-      "closing": "Wilt u ons een creditnota of de vervangende artikelen sturen?",
-      "signOff": "Met vriendelijke groet"
-    },
     "email": {
+      "textFailed": "De e-mail aan de leverancier kon niet worden opgesteld. Laad de pagina opnieuw.",
+      "fromTemplate": "Uit het sjabloon in het Berichtencentrum.",
+      "editTemplate": "Sjabloon bewerken",
       "title": "Leverancier mailen",
       "to": "Aan",
       "subject": "Onderwerp",

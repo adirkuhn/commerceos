@@ -2,9 +2,12 @@
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../../../auth/AuthContext', () => ({ useAuth: () => ({ token: 'tok' }) }))
-vi.mock('../../api', () => ({ listSupplierIssues: vi.fn(), updateSupplierIssueStatus: vi.fn(), emailSupplierIssues: vi.fn() }))
+vi.mock('../../api', () => ({
+  listSupplierIssues: vi.fn(), updateSupplierIssueStatus: vi.fn(), emailSupplierIssues: vi.fn(), composeSupplierIssuesEmail: vi.fn(),
+}))
 vi.mock('../../../newsletter/download', () => ({ downloadBlob: vi.fn() }))
 
 import * as api from '../../api'
@@ -37,13 +40,32 @@ function listOf(issues: SupplierIssue[], extra: Partial<SupplierIssueList> = {})
 }
 
 function renderSection() {
-  return render(<SupplierIssuesSection purchaseOrderId={PO_ID} orderDate="2026-09-20T00:00:00Z" hasCompletedBooking />)
+  return render(<MemoryRouter><SupplierIssuesSection purchaseOrderId={PO_ID} orderDate="2026-09-20T00:00:00Z" hasCompletedBooking /></MemoryRouter>)
 }
+
+// The server's template (#409), one line per chosen issue.
+const LINES: Record<string, string> = {
+  'line-1': '- 3 × Pao de queijo 1kg (your code B-100) — ordered 10, received 7',
+  'scan-3': '- 2 × Guarana 2L — crushed',
+}
+let supplierEmail = 'orders@bauducco.example'
 
 beforeEach(() => {
   vi.clearAllMocks()
+  supplierEmail = 'orders@bauducco.example'
   vi.mocked(api.listSupplierIssues).mockResolvedValue(listOf([missing, damaged, resolved]))
+  vi.mocked(api.composeSupplierIssuesEmail).mockImplementation(async (_token, _po, issues) => ({
+    to: supplierEmail, subject: 'Problems with purchase order #3F6D1C2A', template_key: 'supplier_issues',
+    body: ['Hello Bauducco NL,', ...issues.map(i => LINES[i.source_id])].join('\n'),
+  }))
 })
+
+// Email waits for the template's words.
+async function openEmail() {
+  const button = await screen.findByRole('button', { name: 'Email supplier' })
+  await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+  await userEvent.click(button)
+}
 
 describe('SupplierIssuesSection', () => {
   it('lists unresolved issues with kind, item and quantity; resolved ones behind a toggle', async () => {
@@ -131,6 +153,8 @@ describe('SupplierIssuesSection', () => {
     renderSection()
 
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Select Guarana 2L' }))
+    await waitFor(() => expect(api.composeSupplierIssuesEmail).toHaveBeenLastCalledWith('tok', PO_ID, [{ source: 'booking_shortfall', source_id: 'line-1' }]))
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Copy for supplier' }) as HTMLButtonElement).disabled).toBe(false))
     await userEvent.click(screen.getByRole('button', { name: 'Copy for supplier' }))
 
     expect(writeText).toHaveBeenCalledOnce()
@@ -161,7 +185,7 @@ describe('SupplierIssuesSection', () => {
     vi.mocked(api.emailSupplierIssues).mockResolvedValue({ sent_to: 'orders@bauducco.example', claimed: 1 })
     renderSection()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Email supplier' }))
+    await openEmail()
     const dialog = screen.getByRole('dialog', { name: 'Email supplier' })
     expect((within(dialog).getByLabelText('To') as HTMLInputElement).value).toBe('orders@bauducco.example')
     expect((within(dialog).getByLabelText('Subject') as HTMLInputElement).value).toBe('Problems with purchase order #3F6D1C2A')
@@ -178,11 +202,30 @@ describe('SupplierIssuesSection', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('says the words are the Message Center template and links to it', async () => {
+    renderSection()
+
+    await openEmail()
+
+    const dialog = screen.getByRole('dialog', { name: 'Email supplier' })
+    expect(within(dialog).getByText(/From the Message Center template/)).toBeTruthy()
+    expect(within(dialog).getByRole('link', { name: 'Edit the template' }).getAttribute('href')).toBe('/message-center/templates')
+  })
+
+  it('says so when the server cannot write the email, and offers no Copy or Email', async () => {
+    vi.mocked(api.composeSupplierIssuesEmail).mockRejectedValue(new Error('down'))
+    renderSection()
+
+    expect(await screen.findByText('The supplier email could not be written. Reload the page.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Email supplier' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Copy for supplier' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('keeps the email dialog open with the server’s reason when sending fails', async () => {
     vi.mocked(api.emailSupplierIssues).mockRejectedValue(new CodedApiError('SUPPLIER_EMAIL_NOT_SENT', 'x', '550 mailbox unavailable'))
     renderSection()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Email supplier' }))
+    await openEmail()
     const dialog = screen.getByRole('dialog', { name: 'Email supplier' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send' }))
 
@@ -192,9 +235,10 @@ describe('SupplierIssuesSection', () => {
 
   it('asks for an address when the supplier has none', async () => {
     vi.mocked(api.listSupplierIssues).mockResolvedValue(listOf([missing], { supplier: { id: 's', name: 'X', email: '' } }))
+    supplierEmail = ''
     renderSection()
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Email supplier' }))
+    await openEmail()
 
     expect(screen.getByText(/has no email address yet/)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Send' }) as HTMLButtonElement).disabled).toBe(true)

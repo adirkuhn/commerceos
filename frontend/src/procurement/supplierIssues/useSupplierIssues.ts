@@ -1,7 +1,7 @@
 import i18next from 'i18next'
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../api'
-import type { EmailSupplierIssuesInput, EmailSupplierIssuesResult, SupplierIssueList, SupplierIssueRef, SupplierIssueStatus } from '../types'
+import type { EmailSupplierIssuesInput, EmailSupplierIssuesResult, SupplierIssueList, SupplierIssueRef, SupplierIssueStatus, SupplierIssuesEmail } from '../types'
 import { apiErrorText } from '../../api/apiErrorText'
 import { issueKey } from './supplierIssueText'
 
@@ -42,5 +42,9 @@ export function useSupplierIssues(token: string, purchaseOrderId: string) {
     return result
   }, [token, purchaseOrderId, load])
 
-  return { list, loading, error, refresh: load, updateStatus, email }
+  // The email's words for issues: the shop's template (#409).
+  const emailText = useCallback((issues: SupplierIssueRef[]): Promise<SupplierIssuesEmail> =>
+    api.composeSupplierIssuesEmail(token, purchaseOrderId, issues), [token, purchaseOrderId])
+
+  return { list, loading, error, refresh: load, updateStatus, email, emailText }
 }

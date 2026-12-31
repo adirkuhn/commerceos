@@ -2,7 +2,7 @@
 import { renderHook, act, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('../../api', () => ({ listSupplierIssues: vi.fn(), updateSupplierIssueStatus: vi.fn(), emailSupplierIssues: vi.fn() }))
+vi.mock('../../api', () => ({ listSupplierIssues: vi.fn(), updateSupplierIssueStatus: vi.fn(), emailSupplierIssues: vi.fn(), composeSupplierIssuesEmail: vi.fn() }))
 
 import * as api from '../../api'
 import { useSupplierIssues } from '../useSupplierIssues'
@@ -72,5 +72,16 @@ describe('useSupplierIssues', () => {
     expect(sent).toEqual({ sent_to: 'a@b.example', claimed: 1 })
     expect(api.emailSupplierIssues).toHaveBeenCalledWith('tok', 'po-1', input)
     expect(api.listSupplierIssues).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks the server for the email\'s words', async () => {
+    vi.mocked(api.listSupplierIssues).mockResolvedValue(list)
+    const words = { to: 'a@b.example', subject: 's', body: 'b', template_key: 'supplier_issues' as const }
+    vi.mocked(api.composeSupplierIssuesEmail).mockResolvedValue(words)
+    const { result } = renderHook(() => useSupplierIssues('tok', 'po-1'))
+    const refs = [{ source: issue.source, source_id: issue.source_id }]
+
+    await expect(result.current.emailText(refs)).resolves.toEqual(words)
+    expect(api.composeSupplierIssuesEmail).toHaveBeenCalledWith('tok', 'po-1', refs)
   })
 })

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ClipboardCopy, Download, Mail, Printer } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -11,7 +11,8 @@ import { useSupplierIssues } from './useSupplierIssues'
 import { SupplierIssueRow } from './SupplierIssueRow'
 import { EmailSupplierDialog } from './EmailSupplierDialog'
 import { SupplierIssuesPrintView } from './SupplierIssuesPrintView'
-import { buildSupplierMessage, defaultSelection, issueKey, purchaseOrderRef, supplierIssuesCsv } from './supplierIssueText'
+import { useSupplierEmailText } from './useSupplierEmailText'
+import { defaultSelection, issueKey, purchaseOrderRef, supplierIssuesCsv } from './supplierIssueText'
 
 interface SupplierIssuesSectionProps {
   purchaseOrderId: string
@@ -30,7 +31,7 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
   const { token } = useAuth()
   const { t } = useTranslation(['procurement', 'common'])
   const { formatDate } = useDateFormat()
-  const { list, loading, error, updateStatus, email } = useSupplierIssues(token ?? '', purchaseOrderId)
+  const { list, loading, error, updateStatus, email, emailText } = useSupplierIssues(token ?? '', purchaseOrderId)
   const [showResolved, setShowResolved] = useState(false)
   // null = the default (everything not resolved), until the user picks.
   const [picked, setPicked] = useState<Set<string> | null>(null)
@@ -46,10 +47,8 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
   const chosen = issues.filter(i => selected.has(issueKey(i)))
   const poRef = purchaseOrderRef(purchaseOrderId)
   const supplierName = list?.supplier?.name ?? null
-  const message = useMemo(
-    () => buildSupplierMessage(chosen, { supplierName, poRef, orderDate: formatDate(orderDate) }, t as TFunction<'procurement'>),
-    [chosen, supplierName, poRef, orderDate, formatDate, t],
-  )
+  // The words to copy or send: the shop's Message Center template (#409).
+  const { text: message, failed: messageFailed } = useSupplierEmailText(emailText, chosen)
 
   function toggle(issue: SupplierIssue) {
     const next = new Set(selected)
@@ -75,6 +74,7 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
   async function handleCopy() {
     setActionError('')
     setNotice('')
+    if (!message) return
     try {
       await navigator.clipboard.writeText(message.body)
       setNotice(t('supplierIssues.actions.copied'))
@@ -95,6 +95,8 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
   }
 
   const nothingChosen = chosen.length === 0
+  // Copy and Email wait for the template's words.
+  const noMessage = nothingChosen || message === null
 
   return (
     <div className="relative rounded-xl border border-line overflow-hidden">
@@ -105,7 +107,7 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
         </div>
         {issues.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" onClick={handleCopy} disabled={nothingChosen} className={ACTION}>
+            <button type="button" onClick={handleCopy} disabled={noMessage} className={ACTION}>
               <ClipboardCopy size={11} /> {t('supplierIssues.actions.copy')}
             </button>
             <button type="button" onClick={handleCsv} disabled={nothingChosen} className={ACTION}>
@@ -114,7 +116,7 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
             <button type="button" onClick={() => setPrintOpen(true)} disabled={nothingChosen} className={ACTION}>
               <Printer size={11} /> {t('supplierIssues.actions.print')}
             </button>
-            <button type="button" onClick={() => { setNotice(''); setEmailOpen(true) }} disabled={nothingChosen} className={ACTION}>
+            <button type="button" onClick={() => { setNotice(''); setEmailOpen(true) }} disabled={noMessage} className={ACTION}>
               <Mail size={11} /> {t('supplierIssues.actions.email')}
             </button>
           </div>
@@ -124,8 +126,10 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
       {list?.booking_in_progress && (
         <p className="text-2xs text-warning bg-amber-50 dark:bg-amber-500/10 px-4 py-1.5">{t('supplierIssues.bookingInProgress')}</p>
       )}
-      {(error || actionError) && (
-        <p role="alert" className="text-2xs text-danger bg-red-50 dark:bg-red-500/10 px-4 py-1.5">{error || actionError}</p>
+      {(error || actionError || messageFailed) && (
+        <p role="alert" className="text-2xs text-danger bg-red-50 dark:bg-red-500/10 px-4 py-1.5">
+          {error || actionError || t('supplierIssues.email.textFailed')}
+        </p>
       )}
       {notice && <p role="status" className="text-2xs text-success px-4 py-1.5">{notice}</p>}
 
@@ -178,9 +182,9 @@ export function SupplierIssuesSection({ purchaseOrderId, orderDate, hasCompleted
         </>
       )}
 
-      {emailOpen && (
+      {emailOpen && message && (
         <EmailSupplierDialog
-          initialTo={list?.supplier?.email ?? ''}
+          initialTo={message.to}
           initialSubject={message.subject}
           initialBody={message.body}
           issues={chosen.map(i => ({ source: i.source, source_id: i.source_id }))}

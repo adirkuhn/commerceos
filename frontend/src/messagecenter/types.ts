@@ -2,11 +2,11 @@ export type MessageChannel = 'email' | 'sms' | 'whatsapp'
 
 // invoices: the emails sent with an invoice, a credit note or a reminder;
 // quotes: those sent with a quote; account: those about a customer's
-// account (#409).
-export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom' | 'invoices' | 'quotes' | 'account'
+// account; suppliers: those to a supplier (#409).
+export type MessageCategory = 'purchase' | 'order_status' | 'stock_info' | 'tracking' | 'custom' | 'invoices' | 'quotes' | 'account' | 'suppliers'
 
 // What sends a template no rule sends (#409).
-export type SentWith = 'invoices' | 'quotes' | 'orders' | 'storefront' | 'customers'
+export type SentWith = 'invoices' | 'quotes' | 'orders' | 'storefront' | 'customers' | 'purchase_orders'
 
 // The languages a template has words in (#297 part 4).
 export type TemplateLanguage = 'en' | 'nl' | 'pt-BR'
@@ -114,6 +114,7 @@ export type TriggerSubject =
   | 'customers.email_change.email_confirm'
   | 'customers.email_change.email_changed'
   | 'customers.channel_contact.email_whatsapp_link'
+  | 'procurement.supplier_issues.email'
 
 export type Operator = 'eq' | 'neq' | 'in' | 'gt' | 'lt'
 

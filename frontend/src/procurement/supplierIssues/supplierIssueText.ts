@@ -21,44 +21,6 @@ export function defaultSelection(issues: SupplierIssue[]): Set<string> {
   return new Set(issues.filter(i => i.status !== 'resolved').map(issueKey))
 }
 
-export interface SupplierMessageContext {
-  supplierName: string | null
-  poRef: string
-  // Already formatted in the tenant's date format.
-  orderDate: string
-}
-
-// buildSupplierMessage writes the plain-text message for the supplier
-// (copied, or the starting text of the email): items grouped by kind, each
-// in the supplier's own words.
-export function buildSupplierMessage(issues: SupplierIssue[], ctx: SupplierMessageContext, t: TFunction<'procurement'>): { subject: string; body: string } {
-  const lines: string[] = [
-    ctx.supplierName ? t('supplierIssues.message.greeting', { name: ctx.supplierName }) : t('supplierIssues.message.greetingNoName'),
-    '',
-    t('supplierIssues.message.intro', { ref: ctx.poRef, date: ctx.orderDate }),
-  ]
-  for (const kind of SUPPLIER_ISSUE_KINDS) {
-    const ofKind = issues.filter(i => i.kind === kind)
-    if (ofKind.length === 0) continue
-    lines.push('', t(`supplierIssues.kind.${kind}`))
-    for (const issue of ofKind) lines.push(messageLine(issue, t))
-  }
-  lines.push('', t('supplierIssues.message.closing'), '', t('supplierIssues.message.signOff'))
-  return {
-    subject: t('supplierIssues.message.subject', { ref: ctx.poRef }),
-    body: lines.join('\n'),
-  }
-}
-
-function messageLine(issue: SupplierIssue, t: TFunction<'procurement'>): string {
-  let line = t('supplierIssues.message.line', { qty: issue.quantity, item: issueItemName(issue) })
-  if (issue.supplier_sku) line += ` ${t('supplierIssues.message.yourCode', { code: issue.supplier_sku })}`
-  const detail = issue.kind === 'missing' && issue.expected_qty != null
-    ? t('supplierIssues.orderedReceived', { expected: issue.expected_qty, received: issue.received_qty ?? 0 })
-    : issue.reason
-  return detail ? `${line} — ${detail}` : line
-}
-
 // supplierIssuesCsv is the list as a spreadsheet; formatDate renders an ISO
 // timestamp in the tenant's date format.
 export function supplierIssuesCsv(issues: SupplierIssue[], t: TFunction<'procurement'>, formatDate: (iso: string) => string): string {

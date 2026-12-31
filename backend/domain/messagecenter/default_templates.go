@@ -260,6 +260,7 @@ func defaultTemplatesIn(lang locale.Locale) []DefaultTemplate {
 	}
 	out = append(out, documentDefaults(lang, texts.layout)...)
 	out = append(out, accountDefaults(lang, texts.layout)...)
+	out = append(out, supplierIssueDefaults(lang, texts.layout)...)
 	out = append(out, defaultStockAlerts(lang)...)
 	stock := DefaultStockExpiry(lang)
 	return append(out, DefaultTemplate{

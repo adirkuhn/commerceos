@@ -329,3 +329,13 @@ export interface EmailSupplierIssuesResult {
   // Issues that went from open to claimed.
   claimed: number
 }
+
+// The shop's Message Center template for some issues (#409): what the
+// email (or the copied text) starts from, in the shop's language.
+export interface SupplierIssuesEmail {
+  // The supplier's address; '' when it has none.
+  to: string
+  subject: string
+  body: string
+  template_key: 'supplier_issues'
+}

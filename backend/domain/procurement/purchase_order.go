@@ -1,6 +1,9 @@
 package procurement
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 type PurchaseOrderStatus string
 
@@ -160,4 +163,13 @@ func (li PurchaseOrderLineItem) EffectiveUnitsPerPurchasedItem() int64 {
 		return 1
 	}
 	return li.UnitsPerPurchasedItem
+}
+
+// PurchaseOrderRef is how a purchase order is quoted to a supplier: POs
+// have no number, so "#" and the start of the id.
+func PurchaseOrderRef(id string) string {
+	if len(id) > 8 {
+		id = id[:8]
+	}
+	return "#" + strings.ToUpper(id)
 }

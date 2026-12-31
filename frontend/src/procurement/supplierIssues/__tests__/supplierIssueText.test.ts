@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import type { TFunction } from 'i18next'
 import type { SupplierIssue } from '../../types'
 import {
-  buildSupplierMessage, defaultSelection, issueKey, issueItemName, purchaseOrderRef, supplierIssuesCsv,
+  defaultSelection, issueKey, issueItemName, purchaseOrderRef, supplierIssuesCsv,
 } from '../supplierIssueText'
 
 const t = i18next.getFixedT('en', 'procurement') as TFunction<'procurement'>
@@ -41,36 +41,6 @@ describe('purchaseOrderRef', () => {
 describe('defaultSelection', () => {
   it('selects everything not resolved yet', () => {
     expect(defaultSelection([missing, damaged, lost])).toEqual(new Set([issueKey(missing), issueKey(damaged)]))
-  })
-})
-
-describe('buildSupplierMessage', () => {
-  it('groups the items by kind in the supplier’s own words', () => {
-    const { subject, body } = buildSupplierMessage([missing, damaged], { supplierName: 'Bauducco NL', poRef: '#3F6D1C2A', orderDate: '01/10/2026' }, t)
-
-    expect(subject).toBe('Problems with purchase order #3F6D1C2A')
-    expect(body).toBe([
-      'Hello Bauducco NL,',
-      '',
-      'We found these problems with purchase order #3F6D1C2A of 01/10/2026:',
-      '',
-      'Missing',
-      '- 3 × Pao de queijo 1kg (your code B-100) — ordered 10, received 7',
-      '',
-      'Damaged',
-      '- 2 × Guaraná 2L — crushed "box"',
-      '',
-      'Please send us a credit note or the replacement items.',
-      '',
-      'Kind regards',
-    ].join('\n'))
-  })
-
-  it('greets without a name when the PO has no supplier', () => {
-    const { body } = buildSupplierMessage([lost], { supplierName: null, poRef: '#1', orderDate: '01/10/2026' }, t)
-
-    expect(body.startsWith('Hello,\n')).toBe(true)
-    expect(body).toContain('Lost\n- 1 × —')
   })
 })
 
