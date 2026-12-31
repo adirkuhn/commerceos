@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { MessageCenterNote } from './MessageCenterNote'
 import { listWarehouses } from '../inventory/api'
 import { WorkflowEmailTexts, type EmailTexts } from './WorkflowEmailTexts'
 import { QUOTE_PLACEHOLDERS, type QuoteSettings } from './types'
@@ -78,6 +79,7 @@ export function WorkflowQuotes({ token, value, standard, onChange }: {
           labels={{ insert: t('quotes.insert'), subject: t('email.subject'), text: t('email.text'), sample: t('email.sample') }}
           value={value.email} standard={standard} onChange={email => onChange({ ...value, email })} />
         <p className="text-2xs text-ink-4">{t('quotes.linkNote')}</p>
+        <MessageCenterNote />
       </>}
     </section>
   )

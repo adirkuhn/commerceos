@@ -1,7 +1,7 @@
-<!-- source: bf6a335c8195 -->
+<!-- source: 1830e2887b8c -->
 # Aparência dos e-mails
 
-Uma cor principal e um logo para todos os e-mails prontos enviados aos clientes (confirmação do pedido, atualizações de status, as [mensagens do pacote](parcel-messages.md), reembolsos, alterações na embalagem, os [e-mails de fatura](invoice-emails.md)), em todos os idiomas. Central de mensagens ▸ *Aparência dos e-mails* (`/message-center/look`).
+Uma cor principal e um logo para todos os e-mails prontos enviados aos clientes (confirmação do pedido, atualizações de status, as [mensagens do pacote](parcel-messages.md), reembolsos, alterações na embalagem, os [e-mails de documentos](document-emails.md)), em todos os idiomas. Central de mensagens ▸ *Aparência dos e-mails* (`/message-center/look`).
 
 ## Cor
 

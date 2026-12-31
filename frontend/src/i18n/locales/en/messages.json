@@ -4,6 +4,7 @@
     "invoices": "Invoices",
     "order_status": "Order status",
     "purchase": "Purchase",
+    "quotes": "Quotes",
     "stock_info": "Stock info",
     "tracking": "Tracking"
   },
@@ -302,8 +303,16 @@
     "newTitle": "New message template",
     "overriddenBy": "A workflow's own text goes instead:",
     "search": "Search templates...",
-    "sentWithInvoices": "Sent with the invoices",
-    "sentWithInvoicesHint": "The invoices send this email themselves -- by hand, by an order rule, planned or as a reminder -- with the PDF attached. No rule is needed and it cannot be switched off here.",
+    "sentWith": {
+      "invoices": "Sent with the invoices",
+      "orders": "Sent with the orders",
+      "quotes": "Sent with the quotes"
+    },
+    "sentWithHint": {
+      "invoices": "The invoices send this email themselves -- by hand, by an order rule, planned or as a reminder -- with the PDF attached. No rule is needed and it cannot be switched off here.",
+      "orders": "The sales orders send this email themselves when you send an order's confirmation, by hand or planned, with the PDF attached. No rule is needed and it cannot be switched off here.",
+      "quotes": "The quotes send this email themselves -- by hand, planned, or when a customer signs one online -- with the PDF attached. No rule is needed and it cannot be switched off here."
+    },
     "startBlank": "Blank",
     "startBlankHint": "Write the message yourself.",
     "startFrom": "Start from",
@@ -320,11 +329,15 @@
     "invoiceReminder": "Payment reminder",
     "itemsChanged": "Packing refunded or replaced items",
     "orderCreated": "Order created (any source)",
+    "orderDocument": "Order confirmation (PDF)",
     "orderStatusChanged": "Order status changed",
     "productChanged": "Product changed",
     "productDeleted": "Product deleted",
     "productStockLow": "Product low in stock (staff)",
     "productStockOut": "Product out of stock (staff)",
+    "quote": "Quote",
+    "quoteOnline": "Quote to answer online",
+    "quoteSigned": "Quote signed online",
     "refundIssued": "Refund issued",
     "refundReview": "Refund needs manual review",
     "shipmentStage": "Parcel reached a stage (once per parcel)",

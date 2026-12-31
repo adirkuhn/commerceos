@@ -1,7 +1,5 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router-dom'
-import { TEMPLATES_PATH } from '../messagecenter/messageCenterPaths'
 import { DocumentSendForm } from '../documents/DocumentSendForm'
 import { PLACEHOLDERS } from '../workflows/types'
 import { invoiceEmail, sendInvoice } from './api'
@@ -24,25 +22,14 @@ export function SendInvoiceForm({ token, invoice, method = 'email', onClose, onS
 }) {
   const { t } = useTranslation('invoices')
   const [ubl, setUbl] = useState(false)
-  const [fromTemplate, setFromTemplate] = useState(false)
   const isCreditNote = invoice.credits_invoice_id !== null
   const title = t(isCreditNote ? 'send.titleCreditNote' : 'send.title', { number: invoice.number })
 
   return (
     <DocumentSendForm title={title} initialTo={invoice.bill_to.email ? [invoice.bill_to.email] : []} method={method}
       peppol placeholders={PLACEHOLDERS} manualText={t('send.manualText')} failedText={t('send.failed')}
-      load={async () => {
-        const e = await invoiceEmail(token, invoice.id)
-        setFromTemplate(!!e.template_key)
-        return e
-      }}
+      load={() => invoiceEmail(token, invoice.id)}
       emailExtra={<>
-        {fromTemplate && (
-          <p className="text-2xs text-ink-4">
-            {t('send.fromTemplate')}{' '}
-            <Link to={TEMPLATES_PATH} className="text-accent hover:underline">{t('send.editTemplate')}</Link>
-          </p>
-        )}
         <label className="flex items-start gap-2 text-xs text-ink-2">
           <input type="checkbox" role="switch" checked={ubl} onChange={e => setUbl(e.target.checked)} aria-describedby="send-ubl-help" className="mt-0.5" />
           <span>{t('send.ubl')}</span>

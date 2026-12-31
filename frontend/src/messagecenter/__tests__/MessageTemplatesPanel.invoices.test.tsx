@@ -34,19 +34,25 @@ const invoiceDue: MessageTemplate = {
   created_at: '2026-06-01T00:00:00Z', updated_at: '2026-06-01T00:00:00Z',
 }
 
-const defaultOf = (key: string, category: MessageTemplateDefault['category'], name: string): MessageTemplateDefault => ({
-  key, trigger_subject: 'storefront.order.placed', name, description: '', category, channels: ['email'], subject: '', body: '', text_body: '',
+const defaultOf = (key: string, category: MessageTemplateDefault['category'], name: string, sent_with?: MessageTemplateDefault['sent_with']): MessageTemplateDefault => ({
+  key, trigger_subject: 'storefront.order.placed', name, description: '', category, channels: ['email'], subject: '', body: '', text_body: '', sent_with,
 })
+
+const orderDocument: MessageTemplate = {
+  ...invoiceDue, id: 't-order', name: 'Order confirmation (PDF)', category: 'purchase', default_key: 'order_document',
+  sent_with: 'orders', preview_trigger: 'documents.sales_order.email', overridden_by: [],
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(messagecenterApi.listMessageTemplates).mockResolvedValue([invoiceDue])
   vi.mocked(messagecenterApi.listMessageTemplateDefaults).mockResolvedValue([
-    defaultOf('order_confirmation', 'purchase', 'Order confirmation'), defaultOf('invoice_due', 'invoices', 'Invoice to pay'),
+    defaultOf('order_confirmation', 'purchase', 'Order confirmation'), defaultOf('invoice_due', 'invoices', 'Invoice to pay', 'invoices'),
+    defaultOf('order_document', 'purchase', 'Order confirmation (PDF)', 'orders'),
   ])
 })
 
-describe('MessageTemplatesPanel invoice emails (#409)', () => {
+describe('MessageTemplatesPanel document emails (#409)', () => {
   it('lists an invoice template as sent with the invoices, naming the workflows that override it', async () => {
     renderAt(<MessageTemplatesPanel />, '/message-center')
 
@@ -64,10 +70,20 @@ describe('MessageTemplatesPanel invoice emails (#409)', () => {
     expect(screen.queryByRole('switch', { name: 'Enabled' })).not.toBeInTheDocument()
   })
 
-  it('a new template cannot start from an invoice email', async () => {
+  it('a new template cannot start from a document email', async () => {
     renderAt(<MessageTemplatesPanel />, '/message-center', '/message-center/templates/new')
 
     await screen.findByRole('option', { name: 'Order confirmation' })
     expect(screen.queryByRole('option', { name: 'Invoice to pay' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Order confirmation (PDF)' })).not.toBeInTheDocument()
+  })
+
+  it('the order confirmation is sent with the orders', async () => {
+    vi.mocked(messagecenterApi.listMessageTemplates).mockResolvedValue([orderDocument])
+
+    renderAt(<MessageTemplatesPanel />, '/message-center/templates/t-order')
+
+    expect(await screen.findByText(/The sales orders send this email themselves/)).toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Enabled' })).not.toBeInTheDocument()
   })
 })

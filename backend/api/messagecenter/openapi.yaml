@@ -818,6 +818,10 @@ components:
             "start from the built-in text" fills a missing language with.
           additionalProperties:
             $ref: '#/components/schemas/TemplateText'
+        sent_with:
+          type: string
+          enum: [invoices, quotes, orders]
+          description: Set for a default no rule sends (#409) -- the invoices, quotes or sales orders send it -- so no new template starts from it. Left out otherwise.
 
     MessageTemplateDefaultListResponse:
       type: object

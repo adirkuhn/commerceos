@@ -61,6 +61,16 @@ func TestListMessageTemplateDefaultsHandler_returnsContractShape(t *testing.T) {
 	assert.Equal(t, []genmc.Channel{"email", "whatsapp"}, first.Channels)
 	assert.Equal(t, defaults[0].Template.Body, first.Body)
 	assert.Equal(t, defaults[0].Template.TextBody, first.TextBody)
+	assert.Nil(t, first.SentWith, "a rule sends it")
+
+	sentWith := map[string]genmc.MessageTemplateDefaultSentWith{}
+	for _, d := range body.Data {
+		if d.SentWith != nil {
+			sentWith[d.Key] = *d.SentWith
+		}
+	}
+	assert.Equal(t, genmc.MessageTemplateDefaultSentWith("orders"), sentWith[mcDomain.DefaultOrderDocument], "#409: the orders send it")
+	assert.Equal(t, genmc.MessageTemplateDefaultSentWith("quotes"), sentWith[mcDomain.DefaultQuoteOnline])
 }
 
 func TestListMessageTemplateDefaultsHandler_errorIs500(t *testing.T) {

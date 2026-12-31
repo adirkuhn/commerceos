@@ -65,7 +65,7 @@ export default function MessageTemplatesPanel() {
   const { t } = useTranslation(['messages', 'common'])
   const CATEGORY_LABELS: Record<MessageCategory, string> = {
     purchase: t('category.purchase'), order_status: t('category.order_status'), stock_info: t('category.stock_info'),
-    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'),
+    tracking: t('category.tracking'), custom: t('category.custom'), invoices: t('category.invoices'), quotes: t('category.quotes'),
   }
   const CHANNEL_LABELS: Record<MessageChannel, string> = { email: t('channel.email'), sms: t('channel.sms'), whatsapp: t('channel.whatsapp') }
   const { templates, loading, error, create, update, reset, remove } = useMessageTemplates(token ?? '')
@@ -240,7 +240,7 @@ export default function MessageTemplatesPanel() {
                 <td className="px-3 py-2.5 max-w-[320px] truncate text-ink-3">{plainTextExcerpt(tpl.body || tpl.text_body || '')}</td>
                 <td className="px-3 py-2.5">
                   {tpl.sent_with ? (
-                    <span className="text-ink-3">{t('templates.sentWithInvoices')}</span>
+                    <span className="text-ink-3">{t(`templates.sentWith.${tpl.sent_with}`)}</span>
                   ) : (
                     <span className={tpl.enabled ? 'text-success' : 'text-ink-4'}>
                       {tpl.enabled ? t('common:status.enabled') : t('common:status.disabled')}
@@ -355,7 +355,7 @@ export default function MessageTemplatesPanel() {
 
               {editingTemplate?.sent_with && (
                 <div className="space-y-1">
-                  <p className="text-2xs text-ink-4">{t('templates.sentWithInvoicesHint')}</p>
+                  <p className="text-2xs text-ink-4">{t(`templates.sentWithHint.${editingTemplate.sent_with}`)}</p>
                   <WorkflowOverrides tpl={editingTemplate} />
                 </div>
               )}

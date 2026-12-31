@@ -2,6 +2,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import { MemoryRouter } from 'react-router-dom'
 import { CodedApiError } from '../../api/codedApiError'
 import { DocumentSendForm, type DocumentSendRequest } from '../DocumentSendForm'
 
@@ -14,6 +15,21 @@ function renderForm(props: Partial<Parameters<typeof DocumentSendForm>[0]> = {})
 }
 
 describe('document send form', () => {
+  it('says the email is from a Message Center template and links to it (#409)', async () => {
+    render(<MemoryRouter><DocumentSendForm title="Send quote Q-0007" initialTo={[]} load={async () => ({ ...email, template_key: 'quote' })}
+      onSubmit={vi.fn()} onClose={vi.fn()} /></MemoryRouter>)
+
+    const form = screen.getByRole('dialog', { name: 'Send quote Q-0007' })
+    expect(await within(form).findByRole('link', { name: 'Edit it there' })).toHaveAttribute('href', '/message-center/templates')
+    expect(within(form).getByText(/From the Message Center template/)).toBeInTheDocument()
+  })
+
+  it('without a template, no link', async () => {
+    const { form } = renderForm()
+    await waitFor(() => expect(within(form).getByLabelText('Subject')).toHaveValue('Quote Q-0007'))
+    expect(within(form).queryByRole('link', { name: 'Edit it there' })).not.toBeInTheDocument()
+  })
+
   it('starts from the loaded email and plans it for later', async () => {
     const { onSubmit, form } = renderForm()
     await waitFor(() => expect(within(form).getByLabelText('Subject')).toHaveValue('Quote Q-0007'))

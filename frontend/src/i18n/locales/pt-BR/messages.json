@@ -4,6 +4,7 @@
     "invoices": "Faturas",
     "order_status": "Status do pedido",
     "purchase": "Compra",
+    "quotes": "Orçamentos",
     "stock_info": "Informação de estoque",
     "tracking": "Rastreamento"
   },
@@ -304,8 +305,16 @@
     "newTitle": "Novo modelo de mensagem",
     "overriddenBy": "O texto próprio de um fluxo vai no lugar:",
     "search": "Buscar modelos...",
-    "sentWithInvoices": "Enviado com as faturas",
-    "sentWithInvoicesHint": "As faturas enviam este e-mail elas mesmas -- à mão, por uma regra de pedido, agendado ou como lembrete -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
+    "sentWith": {
+      "invoices": "Enviado com as faturas",
+      "orders": "Enviado com os pedidos",
+      "quotes": "Enviado com os orçamentos"
+    },
+    "sentWithHint": {
+      "invoices": "As faturas enviam este e-mail elas mesmas -- à mão, por uma regra de pedido, agendado ou como lembrete -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
+      "orders": "Os pedidos de venda enviam este e-mail eles mesmos quando você envia a confirmação de um pedido, à mão ou agendado, com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui.",
+      "quotes": "Os orçamentos enviam este e-mail eles mesmos -- à mão, agendado, ou quando um cliente assina um online -- com o PDF em anexo. Não precisa de regra e não pode ser desligado aqui."
+    },
     "startBlank": "Em branco",
     "startBlankHint": "Escreva a mensagem você mesmo.",
     "startFrom": "Começar de",
@@ -322,11 +331,15 @@
     "invoiceReminder": "Lembrete de pagamento",
     "itemsChanged": "A embalagem reembolsou ou substituiu itens",
     "orderCreated": "Pedido criado (qualquer origem)",
+    "orderDocument": "Confirmação do pedido (PDF)",
     "orderStatusChanged": "Status do pedido alterado",
     "productChanged": "Produto alterado",
     "productDeleted": "Produto excluído",
     "productStockLow": "Produto com estoque baixo (equipe)",
     "productStockOut": "Produto sem estoque (equipe)",
+    "quote": "Orçamento",
+    "quoteOnline": "Orçamento para responder online",
+    "quoteSigned": "Orçamento assinado online",
     "refundIssued": "Reembolso feito",
     "refundReview": "Reembolso precisa de revisão manual",
     "shipmentStage": "Pacote chegou a uma etapa (uma vez por pacote)",

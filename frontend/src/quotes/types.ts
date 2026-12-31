@@ -156,6 +156,9 @@ export interface QuoteEmail {
   subject: string
   body: string
   language: string
+  // The Message Center template the words are from (#409); left out for
+  // a workflow's own online quote text.
+  template_key?: 'quote' | 'quote_online'
 }
 
 export type QuoteBulkAction = 'send' | 'mark-sent' | 'finalise' | 'delete'
