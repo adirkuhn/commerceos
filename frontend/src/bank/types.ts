@@ -368,7 +368,7 @@ export interface TransactionPage {
   meta: { total: number; page: number; per_page: number }
 }
 
-export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv' | 'api' | 'stripe_payouts' | 'payouts_csv' | 'revolut_payouts'
+export type ImportFormat = 'camt' | 'mt940' | 'revolut' | 'csv' | 'api' | 'stripe_payouts' | 'payouts_csv' | 'revolut_payouts' | 'revolut_payout_statements'
 
 export interface BankImport {
   id: string

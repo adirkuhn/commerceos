@@ -9,13 +9,20 @@ import { useCanWrite } from '../auth/useCanWrite'
 import { useDateFormat } from '../format/DateFormatProvider'
 import { listConnections } from '../integrations/api/connections'
 import type { Connection } from '../integrations/types'
-import { deletePayoutSync, getPayoutSync, runPayoutSync, setPayoutSync } from './api'
+import { deletePayoutSync, getPayoutSync, listPayouts, runPayoutSync, setPayoutSync } from './api'
 import type { PayoutSync } from './types'
 import { input, label, primary, secondary } from './ui'
 
 // Providers whose payout reports are read automatically, with the
-// connection provider each needs (#329).
-const SYNCED: Record<string, string> = { stripe: 'stripe' }
+// connection provider each needs (#329, Revolut #412).
+const SYNCED: Record<string, string> = { stripe: 'stripe', revolut: 'revolut' }
+
+// dayAfter is the ISO day after day (YYYY-MM-DD).
+export const dayAfter = (day: string) => {
+  const d = new Date(`${day}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
 
 // errorText is a sync's recorded failure in the admin's language.
 const errorText = (code: string) => i18next.exists(`errors:${code}`) ? i18next.t(`errors:${code}` as 'errors:INTERNAL') : code
@@ -35,6 +42,8 @@ export function PayoutSyncSection({ token, accountId, provider, onSynced }: {
   const [conns, setConns] = useState<Connection[]>([])
   const [connectionId, setConnectionId] = useState('')
   const [from, setFrom] = useState('')
+  // afterLast: the form starts the day after the last payout imported.
+  const [afterLast, setAfterLast] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const wanted = SYNCED[provider]
@@ -43,14 +52,16 @@ export function PayoutSyncSection({ token, accountId, provider, onSynced }: {
   useEffect(() => {
     if (!wanted) return
     let live = true
-    Promise.all([getPayoutSync(token, accountId), listConnections(token)])
-      .then(([s, cs]) => {
+    Promise.all([getPayoutSync(token, accountId), listConnections(token), listPayouts(token, accountId, { page: 1, per_page: 1 })])
+      .then(([s, cs, last]) => {
         if (!live) return
         const mine = cs.filter(c => c.provider === wanted)
+        const lastDay = last.data[0]?.paid_on
         setSync(s)
         setConns(mine)
         setConnectionId(s?.connection_id ?? mine[0]?.id ?? '')
-        setFrom(s?.sync_from ?? '')
+        setFrom(s?.sync_from ?? (lastDay ? dayAfter(lastDay) : ''))
+        setAfterLast(!s && !!lastDay)
       })
       .catch(e => { if (live) setError(apiErrorText(e) ?? t('payoutSync.loadFailed')) })
     return () => { live = false }
@@ -107,7 +118,7 @@ export function PayoutSyncSection({ token, accountId, provider, onSynced }: {
         <p className="text-xs text-ink-4">{t('payoutSync.noConnection', { provider: providerName })}</p>
       ) : can ? (
         <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void act(() => setPayoutSync(token, accountId, connectionId, from)) }}>
-          <p className="w-full text-xs text-ink-4">{t('payoutSync.hint')}</p>
+          <p className="w-full text-xs text-ink-4">{t('payoutSync.hint')}{afterLast && <> {t('payoutSync.afterLast')}</>}</p>
           {conns.length > 1 && (
             <div>
               <label htmlFor="payout-sync-connection" className={label}>{t('payoutSync.connection')}</label>

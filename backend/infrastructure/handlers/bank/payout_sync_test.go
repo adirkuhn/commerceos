@@ -15,6 +15,7 @@ import (
 	"github.com/adirkuhn/commerceos/domain/banking"
 	"github.com/adirkuhn/commerceos/domain/integrations"
 	bankhandler "github.com/adirkuhn/commerceos/infrastructure/handlers/bank"
+	"github.com/adirkuhn/commerceos/infrastructure/revolut"
 )
 
 // #329: the payout sync routes.
@@ -91,4 +92,15 @@ func TestPayoutSyncRoutes_errors(t *testing.T) {
 			assert.Equal(t, tc.want, w.Code, w.Body.String())
 		})
 	}
+}
+
+// #412: Stripe and Revolut connections read payout reports; no other.
+func TestPayoutSources_ByProvider(t *testing.T) {
+	src, err := bankhandler.PayoutSources{}.NewPayoutReportSource(integrations.ProviderRevolut, "k")
+	require.NoError(t, err)
+	assert.IsType(t, &revolut.PayoutReports{}, src)
+	_, err = bankhandler.PayoutSources{}.NewPayoutReportSource(integrations.ProviderStripe, "k")
+	require.NoError(t, err)
+	_, err = bankhandler.PayoutSources{}.NewPayoutReportSource(integrations.ProviderWooCommerce, "k")
+	assert.ErrorIs(t, err, banking.ErrPayoutSyncProvider)
 }

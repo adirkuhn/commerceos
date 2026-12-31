@@ -99,6 +99,9 @@ func ParsePayouts(data []byte) ([]Payout, Format, error) {
 	case isStripePayouts(trimmed):
 		out, err := parseStripePayouts(trimmed)
 		return out, StripePayouts, err
+	case isRevolutPayoutStatements(trimmed):
+		out, err := parseRevolutPayoutStatements(trimmed)
+		return out, RevolutPayoutStatements, err
 	case isRevolutPayouts(trimmed):
 		out, err := parseRevolutPayouts(trimmed)
 		return out, RevolutPayouts, err
@@ -328,6 +331,8 @@ func PayoutFormat(data []byte) (Format, bool) {
 	switch {
 	case isStripePayouts(trimmed):
 		return StripePayouts, true
+	case isRevolutPayoutStatements(trimmed):
+		return RevolutPayoutStatements, true
 	case isRevolutPayouts(trimmed):
 		return RevolutPayouts, true
 	}
@@ -338,5 +343,5 @@ func PayoutFormat(data []byte) (Format, bool) {
 // recognises.
 func IsPayoutReport(data []byte) bool {
 	trimmed := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf")))
-	return isStripePayouts(trimmed) || isRevolutPayouts(trimmed)
+	return isStripePayouts(trimmed) || isRevolutPayoutStatements(trimmed) || isRevolutPayouts(trimmed)
 }

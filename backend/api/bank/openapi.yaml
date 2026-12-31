@@ -1419,8 +1419,8 @@ components:
       enum: [file, manual, api]
     ImportFormat:
       type: string
-      description: "a statement's format, or a payout report's: stripe_payouts (Stripe's itemized payout reconciliation report), revolut_payouts (Revolut's merchant reconciliation statement) or payouts_csv (a provider's CSV read with the account's mapping)"
-      enum: [camt, mt940, revolut, csv, api, stripe_payouts, payouts_csv, revolut_payouts]
+      description: "a statement's format, or a payout report's: stripe_payouts (Stripe's itemized payout reconciliation report), revolut_payouts (Revolut's merchant reconciliation statement), revolut_payout_statements (Revolut Merchant API payout statements, read automatically) or payouts_csv (a provider's CSV read with the account's mapping)"
+      enum: [camt, mt940, revolut, csv, api, stripe_payouts, payouts_csv, revolut_payouts, revolut_payout_statements]
     DateFormat:
       type: string
       enum: [yyyy-mm-dd, dd-mm-yyyy, dd/mm/yyyy, mm/dd/yyyy, dd.mm.yyyy, yyyymmdd]

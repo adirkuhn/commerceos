@@ -25,6 +25,7 @@
     "api": "Live connection",
     "stripe_payouts": "Stripe payout report",
     "revolut_payouts": "Revolut merchant statement",
+    "revolut_payout_statements": "Revolut payout statement",
     "payouts_csv": "Payout CSV"
   },
   "accounts": {
@@ -580,6 +581,7 @@
     "loadFailed": "Could not load how payout reports are read.",
     "failed": "Could not change how payout reports are read.",
     "hint": "Read this account's payout reports automatically every day, from the day you pick. Payouts already here are not added again.",
+    "afterLast": "It starts the day after the last payout imported.",
     "connection": "Connection",
     "from": "Read payouts from",
     "start": "Read automatically",
