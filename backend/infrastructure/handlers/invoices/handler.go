@@ -136,12 +136,16 @@ func (o orderLines) ListAllBySalesOrder(ctx context.Context, id string) ([]oms.S
 // as printed (documents fills it in; it sends no mail for this).
 func NewService(db *gorm.DB, outbox eventrecord.Enqueuer) *appinvoices.Service {
 	repo := repositories.NewInvoiceRepo(db)
+	// The documents service fills in the payment texts and says which email
+	// a planned send still says (#409).
+	docs := dochttp.NewService(db, outbox, nil, "")
 	return appinvoices.NewService(db, repo, repositories.NewCustomerRepo(db),
 		orderLines{repositories.NewSalesOrderRepo(db), repositories.NewSalesOrderLineItemRepo(db)},
 		repositories.NewVATCodeRepo(db), repositories.NewTenantSettingsRepo(db), outbox).
 		WithRecurring(repositories.NewRecurringInvoiceRepo(db)).
 		WithWorkflows(repositories.NewWorkflowRepo(db)).
-		WithPaymentTexts(dochttp.NewService(db, outbox, nil, "")).
+		WithPaymentTexts(docs).
+		WithEmailTexts(docs).
 		WithReminders(repositories.NewInvoiceReminderRepo(db)).
 		WithSends(repositories.NewInvoiceSendRepo(db)).
 		WithOSS(vatreturnhandler.NewService(db, outbox)).

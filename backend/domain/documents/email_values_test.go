@@ -38,7 +38,10 @@ func TestEmailPlaceholders_KeepTheWorkflowPlaceholders(t *testing.T) {
 	assert.Equal(t, "{unpaid}", v["unpaid"], "filled when it goes out")
 	assert.Equal(t, "{customer_first_name}", v["customer_first_name"])
 	assert.Equal(t, "", v["order_number"], "empty stays empty")
-	assert.Equal(t, "Shop", v["store_name"])
+	assert.Equal(t, "{company}", v["store_name"], "the same text whether the shop's name is set or not")
+
+	d.Sender.Name = ""
+	assert.Equal(t, "{company}", EmailPlaceholders(d)["store_name"])
 }
 
 func TestEmailValues_CreditNote(t *testing.T) {

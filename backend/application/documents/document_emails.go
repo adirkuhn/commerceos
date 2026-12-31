@@ -2,9 +2,11 @@ package documents
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/adirkuhn/commerceos/domain/documents"
+	"github.com/adirkuhn/commerceos/domain/invoices"
 	"github.com/adirkuhn/commerceos/domain/locale"
 	mcDomain "github.com/adirkuhn/commerceos/domain/messagecenter"
 	"github.com/adirkuhn/commerceos/domain/messaging"
@@ -55,6 +57,23 @@ func (s *Service) invoiceText(ctx context.Context, d documents.Document, w workf
 		return "", "", false, err
 	}
 	return e.Subject, e.Text, true, nil
+}
+
+// InvoiceEmailText is the email inv offers in workflow w, paid or not, its
+// placeholders unfilled (invoiceText): what a planned send of it says
+// unless the shop changed it, so moving it to another workflow can give
+// it the new one's.
+func (s *Service) InvoiceEmailText(ctx context.Context, inv invoices.Invoice, w workflows.Workflow, paid bool) (invoices.EmailText, error) {
+	d, err := s.invoiceAsPrinted(ctx, inv, w)
+	if err != nil {
+		return invoices.EmailText{}, fmt.Errorf("invoiceEmailText: %w", err)
+	}
+	s.withOrderDiscount(ctx, &d, inv)
+	subject, body, _, err := s.invoiceText(ctx, d, w, paid)
+	if err != nil {
+		return invoices.EmailText{}, fmt.Errorf("invoiceEmailText: %w", err)
+	}
+	return invoices.EmailText{Subject: subject, Body: body}, nil
 }
 
 // invoiceMessage is the email an invoice goes out as, its texts as sent

@@ -57,5 +57,8 @@ func EmailPlaceholders(d Document) map[string]any {
 			v[name] = "{" + string(p) + "}"
 		}
 	}
+	// The shop's name as the workflows name it: filled in as the email
+	// goes out, so a text is the same with or without a name set yet.
+	v["store_name"] = "{" + string(workflows.PCompany) + "}"
 	return v
 }
